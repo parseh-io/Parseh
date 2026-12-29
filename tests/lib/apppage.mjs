@@ -115,6 +115,19 @@ export async function tapInPlace(page, sel, what = 'a tap on ' + sel) {
   await page.touchscreen.tap(at.x, at.y);
 }
 
+/** Past the editor's own upkeep: every 3 s it says it is alive on its channel and then lines the text and the preview up
+    again (markdown/app/static/editor.js, the setInterval beside paintLive).  Two of those are heard, so one whole
+    line-up has run in between, and the page is then at rest.  Heard, not timed: a page held up is waited for. */
+export async function pastLineUp(page) {
+  const heard = await page.evaluate(() => new Promise(go => {
+    const ch = new BroadcastChannel(StudioLive.CHANNEL), late = setTimeout(() => { ch.close(); go(false); }, 20000);
+    let n = 0;
+    ch.onmessage = e => { if (e.data && e.data.t === 'alive' && e.data.from === 'editor' && ++n === 2) { clearTimeout(late); ch.close(); go(true); } };
+  }));
+  if (!heard) throw new Error('FAIL: the editor was not heard twice on its channel in 20 s');
+  await rest(page, "the panes after the editor's line-up");
+}
+
 /* WHETHER A DRAFT SET OUT IN TIME.  "Kept as it is typed, at most 1 s after the last key" and "sent at once on the
    hiding" are promises of the page, and a pause followed by a look at the server measures the whole computer with
    them.  Here the page's own clock measures it: every draft the page sends (a PUT to /__drafts/) is noted, and every

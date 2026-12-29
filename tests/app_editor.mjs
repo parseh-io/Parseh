@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_editor.mjs            (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      ED_SHOTS=<dir> deno run --allow-all tests/app_editor.mjs   also photographs the built screens in the five forms
                                                                 (and each layout), with an index.html contact sheet
-     ED_ONLY=forms,trip,draft,back,note,fixb,review,broken   runs only those parts
+     ED_ONLY=forms,end,trip,draft,back,note,fixb,review,broken   runs only those parts
 
    Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, touch scrolls); the keyboard by a shrunken viewport.  A real studio document
@@ -17,6 +17,8 @@
      * decision 1 the row; 3 and 4 the LaTeX drawing and the maths sheets from More; 5 a tap marks a block and gives
        a 48 px ✎, its sheet goes to the text; 7 Title and languages writes the header; 6 back closes at once, the
        draft kept, the document page and the shelf say "Changes not saved yet" (Continue, Save them, Throw away);
+     * side by side, the preview scrolled to its end stays there past the editor's next line-up, and the block marked
+       there keeps its mark and its ✎ (a0.8.8: every 3 s the editor scrolled the preview up and took them away);
      * real round trips: text typed, a selection wrapped by [tl], a picture (the device's chooser) and a recording
        (the fake microphone) inserted, an exercise added through 3C's form, a footnote, saved -> in the file;
        a rename, a name in use answered in the kit's dialog;
@@ -34,7 +36,7 @@
    pause is left, and says why. */
 import { startDevice } from './lib/applaunch.mjs';
 import { check, done, until, watch, sleep, tap as fingerTap } from './lib/check.mjs';
-import { rest as restOf, turned as turnedTo, waitFor as waitOn, keyboardUp, keyboardDown, tapInPlace as tapThere, draftClock } from './lib/apppage.mjs';
+import { rest as restOf, turned as turnedTo, waitFor as waitOn, keyboardUp, keyboardDown, tapInPlace as tapThere, draftClock, pastLineUp } from './lib/apppage.mjs';
 
 const HOME = Deno.env.get('HOME');
 const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/app-editor-run';
@@ -372,6 +374,30 @@ async function forms() {
   await p.evaluate(() => { Object.keys(localStorage).filter(k => /^parseh_editor_layout:/.test(k)).forEach(k => localStorage.removeItem(k)); });
   await turned('phone');
   await dropDrafts();
+}
+
+/* ======================= the preview's end, side by side ======================= */
+async function atTheEnd() {
+  console.log('\nthe end of the preview, side by side');
+  const f = 'tablet-sideways';
+  await turned(f);
+  await p.evaluate(() => { try { Object.keys(localStorage).filter(k => /^parseh_editor_layout:/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} });
+  await openEditor(DOC);
+  await previewDrawn();
+  const look = () => p.evaluate(() => { const s = document.querySelector('.preview-scroll');
+    return {scroll: Math.round(s.scrollTop), end: Math.round(s.scrollHeight - s.clientHeight), room: parseFloat(document.querySelector('#sheet').style.marginTop) || 0,
+            marked: !!document.querySelector('#sheet .dk-picked'), pen: !document.querySelector('#ae-pencil').hidden}; });
+  await p.evaluate(() => { const s = document.querySelector('.preview-scroll'); s.scrollTop = s.scrollHeight; });
+  await rest('the preview at its end');
+  const at = await look();
+  check(at.room > 20 && Math.abs(at.scroll - at.end) <= 1, `${f}: the preview has room put above it to line up with the text, and is at its end`, at);
+  const b = await p.evaluate(() => { const r = [...document.querySelectorAll('#sheet > [data-src-line]')].pop().getBoundingClientRect(); return {x: r.left + 30, y: r.top + 10}; });
+  await tapAt(b.x, b.y);
+  await waitFor(() => !!document.querySelector('#sheet .dk-picked') && !document.querySelector('#ae-pencil').hidden, null, 5000, 'the last block marked, its ✎ shown');
+  await pastLineUp(p);
+  const then = await look();
+  check(Math.abs(then.scroll - at.scroll) <= 1, `${f}: the preview at its end stays there when the editor lines the panes up again`, {before: at.scroll, after: then.scroll});
+  check(then.marked && then.pen, `${f}: the block marked there keeps its mark and its ✎`, then);
 }
 
 /* ======================= 2. round trips: typed, wrapped, a picture, a recording, an exercise, saved ======================= */
@@ -996,6 +1022,7 @@ async function broken() {
 
 try {
   if (want('forms')) await forms();
+  if (want('end')) await atTheEnd();
   if (want('trip')) await trip();
   if (want('draft')) await draft();
   if (want('back')) await backOrder();
