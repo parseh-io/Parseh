@@ -29,6 +29,7 @@ guide-pages.yml: the strings it must say and the order it says them in.
 import hashlib
 import json
 import os
+import pickle
 import re
 import shutil
 import subprocess
@@ -1012,11 +1013,17 @@ class TheWorkflow(unittest.TestCase):
         self.assertIsNone(re.search(r"\b[ab]?\d+\.\d+\.\d+\b", self.wf))
 
     def test_the_yaml_itself(self):
-        try:
-            import yaml
-        except ImportError:
-            self.skipTest("PyYAML is not installed; the shape is held above as text")
-        doc = yaml.safe_load(self.wf)
+        # by the first Python of this computer that has PyYAML: Parseh's own need not
+        doc = None
+        for python in dict.fromkeys((sys.executable, "/usr/bin/python3", shutil.which("python3") or sys.executable)):
+            r = subprocess.run([python, "-c", "import pickle, sys, yaml; sys.stdout.buffer.write("
+                                "pickle.dumps(yaml.safe_load(sys.stdin.buffer.read().decode('utf-8'))))"],
+                               input=self.wf.encode("utf-8"), capture_output=True, env={"PATH": os.environ["PATH"]})
+            if r.returncode == 0:
+                doc = pickle.loads(r.stdout)
+                break
+        if doc is None:
+            self.skipTest("no Python here has PyYAML; the shape is held above as text")
         self.assertEqual(doc[True]["push"]["tags"], ["*"])          # `on:` reads as True
         self.assertIn("workflow_dispatch", doc[True])
         self.assertEqual(doc["permissions"], {"contents": "write"})

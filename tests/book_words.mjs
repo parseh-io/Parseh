@@ -158,7 +158,7 @@ await Promise.all([...editions.map(n => build(`${TMP}/plain/${n}`)),
 if (haveBase)
   await Promise.all([...editions.map(n => py(BASE_BUILD, BASE, `${TMP}/pbase/${n}`)),
                      ...Object.keys(LINES).map(n => py(BASE_BUILD, BASE, `${TMP}/wbase/${n}`))]);
-else console.log('no ' + BASE + ' in this repository: the comparisons with its reader are skipped');
+else console.log('no ' + BASE + ' in this repository: the comparisons with its reader are skipped');   // listed: tests/notrun.json
 
 for (const n of editions) {
   const now = pieces(await Deno.readTextFile(reader('plain', n)));

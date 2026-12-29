@@ -5,7 +5,7 @@
 Every case names the diagnosis chunk it comes from (lane a087-diag-d's rows: «en-tr 40» is chunk 40 of the English
 text glossed in Turkish), today's line and the form it lacked.  The rules need no dictionary; the table languages
 read a fixture of rows copied from the computer's dictionaries (tests/fixtures/glossforms_rows.json); a last class
-runs the same chunks against the computer's own dictionaries when PARSEH_FORMS_DICT names their folder."""
+runs the same chunks against the set-up's own dictionaries (or those of the folder PARSEH_FORMS_DICT names)."""
 import json
 import os
 import shutil
@@ -18,6 +18,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import glossforms as G  # noqa: E402
+import installed  # noqa: E402
 import lookup  # noqa: E402
 
 Z = "\u200c"
@@ -1185,7 +1186,6 @@ class Apply(_Dicts):
         self.assertNotIn("marker", ws[1])
 
 
-@unittest.skipUnless(os.environ.get("PARSEH_FORMS_DICT"), "PARSEH_FORMS_DICT names no folder of dictionaries")
 class AgainstTheComputersDictionaries(unittest.TestCase):
     """The same chunks against dict/<code>.db as built on this computer: each rule's form is one the table holds."""
 
@@ -1193,9 +1193,10 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
         G._ENTRY_CACHE.clear()
         G._FORMS_CACHE.clear()
         G._FORMSET_CACHE.clear()
-        p = mock.patch.object(lookup, "DICT_DIR", os.environ["PARSEH_FORMS_DICT"])
+        p = mock.patch.object(lookup, "DICT_DIR", os.environ.get("PARSEH_FORMS_DICT") or installed.folder("dict"))
         p.start()
         self.addCleanup(p.stop)
+        installed.needs_dictionaries(self, "fa", "tr")
 
     def test_turkish(self):
         for lemma, f, want in [("bırakmak", F("past", 3, "sg"), "bıraktı"), ("temin etmek", F("past", 3, "sg"),
@@ -1264,8 +1265,8 @@ class FormedDriven(unittest.TestCase):
     glossing.read_sentence (dictionary, analyzer, translator, sentence), each row's chunk line is the same with FORMS
     on as off, its source included.  Red at c530a466, where apply's marker made a formed verb or noun a grammar word
     that claimed nothing («Gatsby'nin evini aradım» -> «Gatsby'nin evini»).  Rows: the second fresh draw.  Needs the
-    engine's seam, the dictionaries and a translator; PARSEH_FORMS_DRIVE_LEX names a folder of lex-<gloss> lexicons
-    holding the cached translations (skipped without)."""
+    engine's seam, the dictionaries, the analyzer and a translator (the full set-up); the lexicon it fills is the test's
+    own, or the lex-<gloss> folders of PARSEH_FORMS_DRIVE_LEX, whose cached translations it then reads and adds to."""
     ROWS = [
         [
                 "tr",
@@ -1384,7 +1385,9 @@ class FormedDriven(unittest.TestCase):
     def test_rows(self):
         lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
         if not lex:
-            self.skipTest("PARSEH_FORMS_DRIVE_LEX not set")
+            installed.needs_installed(self, "analysis", "corpus", "mt")
+            lex = tempfile.mkdtemp(prefix="forms-lex-")
+            self.addCleanup(shutil.rmtree, lex, ignore_errors=True)
         import glossing
         import glosslexicon
         if not getattr(glossing, "FORMS_SEAM", False):

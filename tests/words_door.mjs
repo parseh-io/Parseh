@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, eq, has, until, still, failed, done } from './lib/check.mjs';
+import { assert, eq, has, until, still, failed, skipped, done } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_door.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
@@ -864,7 +864,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       }
       await page.evaluate(() => { document.documentElement.removeAttribute('data-theme'); document.body.removeAttribute('data-theme'); });
       await page.emulateMedia({colorScheme: 'light'});
-    } else console.log('     (no other words for this exercise: the grey not checked here)');
+    } else skipped('the grey of the other words\' line', 'no other words for this exercise');
     await page.route('**/words/api/answer', async route => { await sleep(1500); await route.continue(); });   // the answer's write held 1.5 s: Next is pressed while it is on its way
     const s0 = await seqOf(page);
     await page.locator('#btn-override').click();

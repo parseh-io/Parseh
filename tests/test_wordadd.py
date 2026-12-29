@@ -14,7 +14,8 @@ the analyzers are not in the running Python -- comes out as it always did.
 Runs under any Python: the analyzers are stood in for (words.line and
 words.available patched), so what is written is proved everywhere.  Where
 SudachiPy, spacy-pkuseg and pypinyin are installed the real proposals are made
-too; where they are not, the real doors are held to what they wrote before.
+too; and with them pinned off (tests/noinstalls.py) the real doors are held to
+what they wrote before.
 """
 import contextlib
 import glob
@@ -35,6 +36,7 @@ import books      # noqa: E402
 import chunker    # noqa: E402
 import draft      # noqa: E402  (puts youtube/lib on the path)
 import languages  # noqa: E402
+import noinstalls  # noqa: E402
 import texparse   # noqa: E402
 import wordline   # noqa: E402
 import words      # noqa: E402
@@ -186,10 +188,9 @@ class Assemble(unittest.TestCase):
                     self.the_chapter_it_always_wrote(d, *assemble(d, batch(d)))
         self.assertEqual(set(asked), set(WORDED), 'only a language with words asks')
 
-    @unittest.skipIf(ANALYZERS, 'the analyzers are in %s' % sys.executable)
     def test_without_the_analyzers_every_edition_is_unchanged(self):
         for d in EDITIONS:
-            with self.subTest(d):
+            with self.subTest(d), noinstalls.words():
                 self.the_chapter_it_always_wrote(d, *assemble(d, batch(d)))
 
     def test_a_chunk_without_words_is_given_the_proposal(self):
@@ -334,11 +335,10 @@ class Video(VideoDoor, unittest.TestCase):
                             self.assertEqual(list(ch), shape)
         self.assertEqual(set(asked), {'ja', 'zh'}, 'only a language with words asks')
 
-    @unittest.skipIf(ANALYZERS, 'the analyzers are in %s' % sys.executable)
     def test_without_the_analyzers_every_video_is_unchanged(self):
         for vj in VIDEOS:
             for how in chunker.WAYS:
-                with self.subTest((vj, how)):
+                with self.subTest((vj, how)), noinstalls.words():
                     real = self.draft(vj, how)
                     with patch.object(words, 'line', nothing):
                         self.assertEqual(self.draft(vj, how), real)

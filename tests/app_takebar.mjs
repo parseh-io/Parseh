@@ -343,10 +343,14 @@ try {
                      stop: b && {h: Math.round(b.getBoundingClientRect().height), r: parseFloat(getComputedStyle(b).borderTopLeftRadius)}}; });
       check(task && task.line !== task.title && /\d+ of 12/.test(task.line), 'the running Take all says how many have come: ' + JSON.stringify(task));
       check(task && task.stop && task.stop.h >= 48 && task.stop.r >= 10, 'its Stop is the bar\'s own button, 48 px and rounded: ' + JSON.stringify(task && task.stop));
+      await page.evaluate(() => { window.__tbBeforeRestart = true; });
       await dev.killBySystem();
       await dev.partnerBack();
       const deDocs = () => page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.json()).then(j => j.cards.filter(c => c.kind === 'doc' && c.code === 'de').length));
       check(await until(async () => (await deDocs()) === 0, 'no German document left on the computer only', {ms: 120000, every: 1500}), 'after the restart the task went on by itself: no German document is left on the computer only');
+      // its page reloads itself here too: going elsewhere at that moment is a navigation cut short
+      await onPage(page, () => !window.__tbBeforeRestart && document.readyState === 'complete' && !!document.querySelector('.tb-bar'), null,
+                   'the studio reloaded after the Take all that went on', {ms: 30000});
       const rec = await page.evaluate(() => fetch('/settings/api/tasks/state?kinds=take-all').then(r => r.json()));
       console.log('   tasks:', JSON.stringify((rec.tasks || []).map(t => [t.state, t.say, t.resumed])));
     }

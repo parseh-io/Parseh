@@ -159,22 +159,26 @@ class Against(unittest.TestCase):
 
     def test_a_releases_record_is_kept_without_this_computers_paths_and_read_as_release(self):
         with tempfile.TemporaryDirectory() as d:
-            rec = self.rec("full", a=("fail", 1), b=("partial", 0))
+            rec = self.rec("full", a=("pass", 0), b=("partial", 0))
             home = str(testrecord.Path.home())
             rec["items"][0]["log"] = home + "/x.log"
             rec["items"][1]["skips"][0]["reason"] = "no %s/mt" % home
             rec["setup"]["probe"] = {"root": home}
             p = testrecord.write(rec, testrecord.Path(d) / "r.json")
             said = testrecord.keep([p], d)
-            self.assertEqual(said, ["py-full.json: 2 items, 1 red, commit 1111111111"])
+            self.assertEqual(said, ["py-full.json: 2 items, commit 1111111111"])
             text = testrecord.kept_path("py", "full", d).read_text(encoding="utf-8")
             self.assertNotIn(home, text)
             with mock.patch.object(testrecord, "KEPT", testrecord.Path(d)):
                 base, why = testrecord.read_base("release", "py", "full")
-                self.assertEqual((why, testrecord.against(rec, base)["before"]), (None, ["a"]))
+                red = self.rec("full", a=("fail", 1), b=("partial", 0))
+                self.assertEqual((why, testrecord.against(red, base)["new"]), (None, ["a"]))
                 self.assertIsNone(testrecord.read_base("release", "py", "bare")[0])
             gate = testrecord.write({**rec, "tier": "gate"}, testrecord.Path(d) / "g.json")
             self.assertRaises(ValueError, testrecord.keep, [gate], d)
+            rec["items"][0]["status"] = "fail"
+            with self.assertRaisesRegex(ValueError, "a release's record has no red, this has 1: a"):
+                testrecord.keep([testrecord.write(rec, testrecord.Path(d) / "red.json")], d)
 
     def test_another_set_up_is_said(self):
         now, base = self.rec("full", a=("pass", 0)), self.rec("bare", a=("pass", 0))
@@ -195,6 +199,105 @@ class Against(unittest.TestCase):
             testrecord.write(self.rec(a=("pass", 0)), p)
             self.assertIn("of the py side, this run is the browser side", testrecord.read_base(p, "browser")[1])
             self.assertEqual(testrecord.read_base(p, "py")[0]["side"], "py")
+
+
+class Verdict(unittest.TestCase):
+    """May this commit be released?  Every record of the whole check read together: nothing red, and nothing left unrun
+    without a word."""
+    LISTED = {"skips": [{"side": "browser", "name": "tests/ipad.mjs", "reason": "WebKit", "why": "none here"}],
+              "parts": [{"side": "browser", "name": "tests/a.mjs", "part": "the real thing", "switch": "REAL", "why": "fetches"}]}
+
+    def whole(self):
+        """Eight records of a commit that may be released: a method of the full set-up alone, a module of each other
+        tier, a listed skip and a listed part."""
+        recs = []
+        for side in ("py", "browser"):
+            ext = "test_%s.py" if side == "py" else "%s.mjs"
+            for tier, setup in (("full", "bare"), ("full", "full"), ("installed", "full"), ("timing", None)):
+                r = testrecord.new(side, tier, commit="2" * 40, dirty=False)
+                if setup:
+                    r["setup"] = {"name": setup, "probe": {}}
+                if tier == "full":
+                    gone = [{"test": "A.test_real", "reason": "needs a model"}] if (side, setup) == ("py", "bare") else []
+                    testrecord.add(r, "tests/" + ext % "a", "full", "partial" if gone else "pass", 0, 1, skips=gone)
+                    r["left_out"] += [{"name": ("" if side == "py" else "tests/") + ext % t, "tier": t} for t in ("installed", "timing")]
+                    r["left_out"].append({"name": "tests/shots.mjs", "tier": "full", "why": "Not a suite"})
+                    r["left_out"] += testrecord.parts_left(side, ["tests/a.mjs"], self.LISTED)
+                    if side == "browser":
+                        testrecord.add(r, "tests/ipad.mjs", "full", "skip", 77, 1,
+                                       skips=[{"test": None, "reason": "Playwright's WebKit is not here"}])
+                else:
+                    testrecord.add(r, "tests/" + ext % tier, tier, "pass", 0, 1)
+                recs.append(testrecord.finish(r, {"before": "a", "after": "a", "changed": []}))
+        return recs
+
+    def says(self, recs, *want):
+        got = testrecord.verdict(recs, self.LISTED)
+        self.assertEqual(len(got), len(want), got)
+        for g, w in zip(got, want):
+            self.assertIn(w, g)
+
+    def test_green_with_every_skip_run_elsewhere_or_listed_may_be_released(self):
+        self.says(self.whole())
+
+    def test_one_red_in_any_record_and_it_may_not(self):
+        recs = self.whole()
+        recs[7]["items"][0]["status"] = "timeout"
+        self.says(recs, "browser timing: tests/timing.mjs is red (timeout)")
+
+    def test_a_check_that_ran_in_no_record_is_said(self):
+        recs = self.whole()
+        full = recs[1]["items"][0]
+        full.update(status="partial", skips=[{"test": "A.test_real", "reason": "PARSEH_X is not set"}])
+        self.says(recs, "py bare full: tests/test_a.py A.test_real ran in no record",
+                  "py full full: tests/test_a.py A.test_real ran in no record, and tests/notrun.json does not have it: PARSEH_X is not set")
+
+    def test_a_module_skipped_whole_elsewhere_did_not_run_the_check(self):
+        recs = self.whole()
+        recs[1]["items"][0].update(status="skip", skips=[{"test": None, "reason": "no model"}])
+        self.says(recs, "py bare full: tests/test_a.py A.test_real ran in no record")
+        recs[0]["items"][0].update(status="skip", skips=[{"test": None, "reason": "no dictionary"}])
+        self.says(recs, "py bare full: tests/test_a.py ran in no record", "py full full: tests/test_a.py ran in no record")
+
+    def test_a_tier_not_run_and_what_it_left_out_are_said(self):
+        recs = self.whole()
+        del recs[2]
+        self.says(recs, "no record of py installed", "py bare full: test_installed.py was left out (installed)",
+                  "py full full: test_installed.py was left out (installed)")
+
+    def test_a_method_of_another_tier_must_have_run_there(self):
+        recs = self.whole()
+        for r in recs[:2]:
+            r["items"][0]["left_out"] = ["A.test_slow"]
+        self.says(recs, "py bare full: tests/test_a.py A.test_slow is of another tier", "py full full: tests/test_a.py A.test_slow")
+        testrecord.add(recs[3], "tests/test_a.py", "timing", "pass", 0, 1)
+        self.says(recs)
+
+    def test_two_commits_an_uncommitted_change_and_a_moved_checkout(self):
+        recs = self.whole()
+        recs[0]["commit"], recs[1]["dirty"] = "3" * 40, True
+        recs[2]["checkout"]["changed"] = ["x: appeared"]
+        self.says(recs, "of 2 commits: 2222222222, 3333333333", "py full full: run with changes", "py installed: the checkout changed")
+
+    def test_what_came_after_the_check_undoes_it_but_for_the_releases_own_words(self):
+        self.assertEqual(testrecord.after(["CHANGELOG.md", "html-guide/site/index.html", "tests/baseline/py-bare.json",
+                                           "tests/reach.json.gz", "docs/releasing.md", ""]), [])
+        self.assertEqual(testrecord.after(["CHANGELOG.md", "tests/fixtures/x.tex", "lib/lookup.py"]),
+                         ["changed after the check, so the check is made again: tests/fixtures/x.tex, lib/lookup.py"])
+
+    def test_a_listed_check_that_ran_leaves_the_list(self):
+        recs = self.whole()
+        for r in recs[4:6]:
+            r["items"][1].update(status="pass", skips=[])
+        self.says(recs, "tests/notrun.json has tests/ipad.mjs, and it ran: take it off the list")
+
+    def test_the_list_names_what_is_there_with_why(self):
+        listed = testrecord.not_run()
+        for e in listed["skips"] + listed["parts"]:
+            text = (HERE.parent / e["name"]).read_text(encoding="utf-8")
+            self.assertTrue(e["why"].strip(), e)
+            self.assertIn(e["switch"] if "switch" in e else e["reason"], text, e["name"])
+        self.assertEqual(testrecord.not_run_lines(self.LISTED)[1:], ["  tests/ipad.mjs: none here", "  tests/a.mjs, the real thing: fetches"])
 
 
 class CommandLine(unittest.TestCase):

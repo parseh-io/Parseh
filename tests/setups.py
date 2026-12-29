@@ -12,7 +12,7 @@ run), shows every one of those folders in every module's sandbox at its own plac
 would write into the copy, which is why a set-up is a throwaway copy, never a worktree), writes the set-up and what
 it found into the record, and names the set-up on every line it prints.  The final run is made in two such copies.
 
-Every module is green in both, or red with its cause and owner named.  A test that can only run in one set-up says
+Every module is green in both.  A test that can only run in one set-up says
 so by tests/installed.py's markers (needs_dictionaries, needs_analyzer, needs_sentence_model, ...): it skips in the
 other, it never fails there.  A test that needs a part to be ABSENT does not skip: it pins the part off for itself
 (test_wordpack's Tree, test_words_transliteration's Tmp), so it holds in both.

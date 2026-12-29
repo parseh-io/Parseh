@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { existsSync } from 'node:fs';
+import { assert, done, eq, failed, skipped, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_seam.mjs
 //      MT_SHOTS=<dir> saves the screenshots
-//      PARSEH_MT_FROM=<an install's mt/ folder> also drives a REAL model it holds (Italian into English), copied
-//      into the temporary tree: nothing is fetched, the folder is only read
+//      A REAL model (Italian into English) is driven too, copied into the temporary tree from the set-up's own mt/ or
+//      from PARSEH_MT_FROM=<an install's mt/ folder>: nothing is fetched, the folder is only read
 //
 // THE TRANSLATORS' SEAM AND A MACHINE'S READING IN WORDS (the after-the-second-evaluation brief, 5.1 and 5.2),
 // driven on the real hub (tests/words_harness.py's tree, the Italian pack with tests/words_fixture.py's
@@ -33,7 +34,7 @@ import { startServer } from './lib/server.mjs';
 //     same addresses, the button offered; the pair's page removes it and the button is gone
 //  d2) the same install ON A DEVICE (the app mode at a phone's width): the pair's page says it is here, removes it,
 //     and offers it again with its size and the room left
-//  e) (PARSEH_MT_FROM) A REAL MODEL in that layout translates a chunk in the reader, and a sentence nobody
+//  e) A REAL MODEL in that layout translates a chunk in the reader, and a sentence nobody
 //     translated in Words, in the app mode at a phone's width
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was, no request outside
 //
@@ -43,7 +44,7 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('MT_SHOTS') || '';
-const REAL = Deno.env.get('PARSEH_MT_FROM') || '';
+const REAL = Deno.env.get('PARSEH_MT_FROM') || (existsSync(root + '/mt/it-en/meta.json') && existsSync(root + '/mt/engine') ? root + '/mt' : '');
 const HOME = Deno.env.get('HOME');
 await Deno.mkdir(`${Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp'}`, {recursive: true});
 const TMP = await Deno.makeTempDir({prefix: 'parseh-mt-seam-', dir: `${Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp'}`});
@@ -925,7 +926,7 @@ if (REAL) {
   await shot(st, 'e-words-real-phone');
   await st.close();
   await phone.close();
-} else console.log('e) skipped: PARSEH_MT_FROM names no real install');
+} else skipped('e) a real model, Italian into English', 'no such model here (mt/it-en, the full set-up\'s) and PARSEH_MT_FROM unset');
 
 await stop();
 console.log('f) nothing went wrong');

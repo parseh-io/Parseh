@@ -23,6 +23,7 @@ import glossmodelearn       # noqa: E402
 import glossmodelsent       # noqa: E402
 import glossmodelwriteget   # noqa: E402
 import glossmodelwrite      # noqa: E402
+import installed            # noqa: E402
 
 
 def _field(n, wire, payload):
@@ -2247,11 +2248,17 @@ class ComposeSeam(unittest.TestCase):
             self.assertIsNone(glossmodel.seconds_per_chunk("large"))
 
 
-@unittest.skipUnless(os.environ.get("PARSEH_TEST_GGUF") and os.environ.get("PARSEH_TEST_LLAMA_PY"),
-                     "a real GGUF file and the llama.cpp runtime: PARSEH_TEST_GGUF, PARSEH_TEST_LLAMA_PY")
 class WritingForReal(unittest.TestCase):
+    """The set-up's own writing model and its llama.cpp (or PARSEH_TEST_GGUF and PARSEH_TEST_LLAMA_PY)."""
+
+    def setUp(self):
+        given = os.environ.get("PARSEH_TEST_GGUF"), os.environ.get("PARSEH_TEST_LLAMA_PY")
+        self.real = given if all(given) else installed.the_writer()
+        if not self.real:
+            self.skipTest("needs the installed writing model and its llama.cpp (glossmodel/, llm-scoring/runtime)")
+
     def test_a_real_model_writes_one_short_line_under_the_grammar(self):
-        w = glossmodelwrite.Writer(os.environ["PARSEH_TEST_GGUF"], python=os.environ["PARSEH_TEST_LLAMA_PY"])
+        w = glossmodelwrite.Writer(self.real[0], python=self.real[1])
         try:
             units = Writing.UNITS
             got = w.write_detail("fa", "en", "دیشب با خودم حرف می‌زدم.", "Last night I talked to myself.",
@@ -2267,7 +2274,7 @@ class WritingForReal(unittest.TestCase):
         self.assertEqual(got["text"], again["text"], "the likeliest each time: the same answer twice")
 
     def test_a_real_model_divides_a_translation_under_its_grammar(self):
-        w = glossmodelwrite.Writer(os.environ["PARSEH_TEST_GGUF"], python=os.environ["PARSEH_TEST_LLAMA_PY"])
+        w = glossmodelwrite.Writer(self.real[0], python=self.real[1])
         try:
             raw = w.divide("fa", "en", Dividing.SENT, Dividing.TR, Dividing.CHUNKS)
         finally:
