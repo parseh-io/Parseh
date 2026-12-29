@@ -3067,6 +3067,7 @@ def queue_stop(code):
 
 
 QUEUE_TASK = {"t": None, "now": None}     # the queue's task while its worker runs, and the step it is on
+QUEUE_SAVE = threading.Lock()             # one save of its record at a time (_queue_save)
 
 
 def _queue_saved(now):
@@ -3079,25 +3080,39 @@ def _queue_saved(now):
 
 
 def _queue_save():
-    t = QUEUE_TASK["t"]
-    if t is not None:
-        now = QUEUE_TASK["now"]
-        q = QUEUES.get(now[2]) if now else None
-        if q and q.get("started"):
-            # the language's own entry on the list (activity_now) is this task's: /__work lists it once
-            t.update(shown_as="lookup:all:%s@%.3f" % (now[2], q["started"]))
-        t.update(queue=_queue_saved(now),
-                 langs={c: q.get("gloss") or "en" for c, q in QUEUES.items() if q.get("running")})
+    """The queue's record as the queue is now.  Read and written in one go: two threads save (the request that starts
+    a queue, and the worker), and what was read first must not be written last.  Never called with QUEUE_LOCK held, nor
+    is QUEUE_LOCK held over t.update: a Cancel holds the tasks' lock as it asks for QUEUE_LOCK (queue_stop)."""
+    with QUEUE_SAVE:
+        with QUEUE_LOCK:
+            t, now = QUEUE_TASK["t"], QUEUE_TASK["now"]
+            if t is None:
+                return
+            fields = {"queue": _queue_saved(now),
+                      "langs": {c: q.get("gloss") or "en" for c, q in QUEUES.items() if q.get("running")}}
+            q = QUEUES.get(now[2]) if now else None
+            if q and q.get("started"):
+                # the language's own entry on the list (activity_now) is this task's: /__work lists it once
+                fields["shown_as"] = "lookup:all:%s@%.3f" % (now[2], q["started"])
+        t.update(**fields)
+
+
+def _queue_task_end(t):
+    """The queue's task is over -- unless a queue started since has taken its place."""
+    with QUEUE_LOCK:
+        if QUEUE_TASK["t"] is t:
+            QUEUE_TASK.update(t=None, now=None)
 
 
 def _queue_task(t):
     """The queue's task: its worker, in the task's thread; its Cancel stops every language's queue."""
-    QUEUE_TASK["t"] = t
+    with QUEUE_LOCK:
+        QUEUE_TASK["t"] = t
     t.record["_on_cancel"] = lambda: [queue_stop(c) for c in list(QUEUES)]
     try:
         _queue_work()
     finally:
-        QUEUE_TASK.update(t=None, now=None)
+        _queue_task_end(t)
     if t.cancelled():
         raise tasks.Cancelled("Cancelled")
     return {"line": "Done"}
@@ -3117,6 +3132,7 @@ def _queue_resume(t):
         if QUEUE_WORKER["running"]:
             raise tasks.Stopped("Another queue is running", dismissed=True)
         QUEUE_WORKER["running"] = True
+        QUEUE_TASK["t"] = t         # from here, not from the first step: what is added while it waits for Wi-Fi is kept
         for kind, key, code in steps:
             if reading_check(kind, key)[0] or (kind, key) in QUEUE:
                 continue
@@ -3143,6 +3159,7 @@ def _queue_resume(t):
             queue_stop(code)
         with QUEUE_LOCK:
             QUEUE_WORKER["running"] = False
+            _queue_task_end(t)
         raise
     return _queue_task(t)
 
@@ -3163,8 +3180,8 @@ def _queue_work():
                 QUEUE_TASK["now"] = None
                 break
             kind, key = QUEUE.pop(0)
-        code = (reading_job(kind, key) or {}).get("queue")
-        QUEUE_TASK["now"] = (kind, key, code)
+            code = (reading_job(kind, key) or {}).get("queue")
+            QUEUE_TASK["now"] = (kind, key, code)       # taken and named in one go: no save finds it in neither place
         _queue_save()
         q = QUEUES.get(code) or {}
         q["now"] = reading_named(kind, key)

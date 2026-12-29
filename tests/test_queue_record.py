@@ -73,6 +73,34 @@ class TheRunningStepIsInTheRecord(unittest.TestCase):
             self.assertFalse(serve.QUEUE_WORKER["running"])
             self.assertEqual(records[-1], [], "and nothing is left once it is through")
 
+    def test_a_queue_that_ends_leaves_the_place_to_the_one_started_since(self):
+        old, new = (tasks.Task({"id": i, "state": "running"}) for i in ("old", "new"))
+        step = ("dict", "de", "de")
+        with mock.patch.object(serve, "QUEUE_TASK", {"t": None, "now": None}), \
+                mock.patch.object(serve, "_queue_work", lambda: serve.QUEUE_TASK.update(t=new, now=step)):
+            serve._queue_task(old)
+            self.assertEqual(serve.QUEUE_TASK, {"t": new, "now": step})
+
+    def test_what_is_added_while_a_resumed_queue_waits_for_wifi_is_in_the_record(self):
+        import metered
+        task = tasks.Task({"id": "held", "state": "running", "queue": [["dict", "fr", "fr"]], "langs": {"fr": "en"}})
+        kept = []
+
+        def hold(t, left):
+            answer, code = serve.queue_start("de", "en")
+            self.assertEqual((code, answer["ok"]), (200, True))
+            kept.extend(s[:2] for s in t.record["queue"])
+            raise tasks.Cancelled("Cancelled")
+
+        with mock.patch.object(serve, "QUEUE", []), mock.patch.object(serve, "QUEUES", {}), \
+                mock.patch.object(serve, "queue_steps", lambda *a: STEPS), \
+                mock.patch.object(serve, "reading_check", lambda *a: ("", 200)), \
+                mock.patch.object(serve, "reading_plan", lambda *a: {"download": 1, "kept": 1, "disk_peak": 0}), \
+                mock.patch.object(metered, "hold", hold), mock.patch.object(tasks, "_write", lambda t: None):
+            self.assertRaises(tasks.Cancelled, serve._queue_resume, task)
+            self.assertEqual(kept, [["dict", "fr"], ["dict", "de"], ["corpus", "de-en"]])
+            self.assertEqual((serve.QUEUE_WORKER["running"], serve.QUEUE_TASK["t"]), (False, None))
+
 
 if __name__ == "__main__":
     unittest.main()
