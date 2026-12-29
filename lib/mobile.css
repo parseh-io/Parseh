@@ -676,7 +676,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .pdst{color:var(--dim)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .pwhy{color:var(--faint);font-size:12px;font-style:italic}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict a{color:var(--accent)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button{font:inherit;font-size:14px;
-  min-height:40px;margin:6px 0 0;padding:6px 14px;color:var(--dim);background:var(--bg);
+  min-height:48px;min-width:48px;margin:6px 0 0;padding:6px 14px;color:var(--dim);background:var(--bg);
   border:1px solid var(--rule);border-radius:9px;cursor:pointer}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button:hover{color:var(--accent);
   border-color:var(--accent)}

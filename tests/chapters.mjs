@@ -173,7 +173,12 @@ try {
   await ph.goto(READER, {waitUntil: 'load'});
   const hidden = () => ph.evaluate(() => document.body.classList.contains('barhidden'));
   assert(!(await hidden()), 'it starts with the bar');
+  // the page's own scroll, as it goes to a place at opening, leaves the bar (a0.8.8); the person's takes it away
   await ph.evaluate(() => window.scrollTo(0, 900));
+  await sleep(300);
+  assert(!(await hidden()), 'the page going down by itself leaves it');
+  await ph.mouse.move(195, 400);
+  await ph.mouse.wheel(0, 300);
   await ph.waitForFunction(() => document.body.classList.contains('barhidden'));
   assert(true, 'moving down takes it away');
   // the smallest move up, and NOT only at the top of the page

@@ -33,7 +33,9 @@ them. They stay exactly as they are:
 
 * the bar that gets out of the way on a scroll under 560px (`bars()` in
   `lib/parseh.js`, `body.barhidden`), and the reader's and the studio's bars
-  put away by hand (`body.chrome-off`) — in the mobile mode the same `bars()`
+  put away by hand (`body.chrome-off`). It goes only once the person has
+  touched the page: a book that goes to a place by itself as it opens keeps
+  its bar (a0.8.8; a studio document opened at a heading puts both bars away). In the mobile mode the same `bars()`
   follows the scroll at every width, and only the mobile pages' own sheets
   answer it there (a phone held sideways is wider than 560px); a browser page
   opened in the mobile mode still hides its bar under 560px only;

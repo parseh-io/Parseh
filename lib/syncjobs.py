@@ -2750,6 +2750,9 @@ def start(tick=None):
                     step(QUICK)                       # a button's job, looked at often; the others every TICK
             except Exception as e:                    # noqa: BLE001 -- never stops Parseh
                 print("!! jobs: %s" % e, flush=True)
+            with contextlib.suppress(Exception):
+                import jobplace
+                jobplace.warm()                       # what the pages open with, asked before one is opened
             _LOOP["wake"].wait(timeout=min(tick, QUICK_TICK) if _quick_open() else tick)
 
     t = threading.Thread(target=run, name="syncjobs", daemon=True)

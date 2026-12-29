@@ -1282,6 +1282,13 @@ panel draws as *Do it on this computer* and *Send to <name>*. A press that names
 computer could have done it. So a button with no room for a choice (a card's **build**) asks, and nothing starts before
 the answer. An add page's transcription has two places: `send_to`, and `align_on` for the exact word times alone.
 
+**The choice a page opens with** (a0.8.8). In the bar at the head of a page (a book's PDF, a document's) the choice is
+drawn as the page opens, from the last answer: drawn when the answer came, it added a row and moved the text down. The
+answer is kept in `config/sync/jobs-before.json` (this install's, never synced) and goes with the page in the cookie
+`parseh_where_<kind>`; it cannot be used until the fresh answer is there. `syncjobs`' own thread asks the paired
+computers once after a start, a pairing, a computer that came back and the switch turned on, so a browser's first
+opening has it too. With nobody to send to there is no cookie.
+
 **The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
 else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts
 or can no longer do it is said (`lost`) and **nothing** is chosen in its place. A choice made on the page behaves the

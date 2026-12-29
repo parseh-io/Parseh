@@ -16,6 +16,7 @@
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_words_chose.mjs */
 import { eq, assert, until, still, failed, done } from './lib/check.mjs';
 import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
+import { small } from './lib/targets.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();
@@ -62,8 +63,10 @@ try {
     await still(() => p.evaluate(() => { const e = document.querySelector('.vocab-wrap .vr-pch'); e.__n = e.__n || Math.random(); return [e.__n, e.getBoundingClientRect().y]; }), `${what}: the list drawn`, {quiet: 1500, ms: 15000});
     if (meanwhile) await meanwhile();
     else {
-      const h = await b.first().evaluate(e => e.getBoundingClientRect().height);
-      assert(h >= 44, `${what}, Vocabulary: "what Parseh chose here" is a finger's size (${h}px)`);
+      eq(await small(p, '.vocab-wrap'), [], `${what}, Vocabulary: every control of the list is a finger's size, 48 px`);
+      await p.locator('.vocab-wrap .vocab-test').tap();
+      eq(await small(p, '.vocab-wrap'), [], `${what}, Vocabulary, Test myself: every control 48 px`);
+      await p.locator('.vocab-wrap .vocab-test').tap();
     }
     // a row's word is its dictionary form: the stand-in, which knows no forms, has something for a word the chunk writes
     // as the list does, so the rows are pressed in turn until one says what was chosen, or why nothing could be asked
@@ -76,6 +79,7 @@ try {
       t = await said.evaluateAll(a => (a.find(e => /^\[/.test(e.textContent)) || a[0]).textContent);
       if (!/nothing of its own/.test(t)) break;
     }
+    eq(await small(p, '.vocab-wrap'), [], `${what}, Vocabulary, answered: every control 48 px`);
     return t;
   };
   // a tap on a word of a Words exercise the exercise does not ask -> the cloud
@@ -132,6 +136,8 @@ try {
     await until(async () => await b.isVisible() || await p.locator('.m-dsheet').count(), what + ': the cloud', {ms: 8000});
     if (await b.isVisible()) await b.tap();
     await waited(what);
+    eq(await small(p, '.m-dsheet, #cloud'), [], what + ': every control of the sheet 48 px');
+    await p.evaluate(() => { document.querySelector('.m-dsbody').scrollTop = 0; });
     eq(await p.evaluate(() => document.querySelector('.m-dsbody').scrollTop), 0, what + ': the phrase\'s own gloss, over the answer, is still in view');
   };
 
@@ -177,6 +183,7 @@ try {
   const eqv = p.locator('[data-wd-cloud] [data-wd-chose] .pch-eq');
   await until(() => eqv.count(), 'Words: the computer\'s choice', {ms: 40000});
   assert((await eqv.textContent()).startsWith('[' + word), `Words: what the computer chose for ${word}`);
+  eq(await small(p, '[data-wd-cloud]'), [], 'Words, the cloud: every control 48 px');
   // c) nothing kept
   for (const [tree, who] of [[dev.tree, 'the device']]) {
     let doc = null;
