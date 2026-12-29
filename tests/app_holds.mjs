@@ -156,7 +156,11 @@ w.close(); print('1')`, Pt);
   }
   async function draw(x0, y0, x1, y1, steps = 14) {
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x0, y: y0}]});
-    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps}]}); await sleep(25); }   // the finger's own pace
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps - (i === steps ? 1 : 0)}]}); await sleep(25); }   // the finger's own pace
+    // the finger comes to rest, then lifts: lifted while it still moves it starts the browser's own fling, and for half a
+    // second the next tap only stops that fling and is no click (measured in tests/phone_clouds.mjs, swipe())
+    await sleep(120);
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x1, y: y1}]});
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
     // the sweep's ticks, standing (the sheet's rows are ticked as the finger passes them)
     await still(() => page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked)), 'the ticks after the stroke', {quiet: 200});
@@ -236,9 +240,10 @@ w.close(); print('1')`, Pt);
   same([held('books/english/mini-far/audio/part1.mp3'), held('books/english/mini-far/audio/far6.mp3')], [false, false], 'the others stayed on the partner');
   same(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the hash did not move: fetching is never a change');
   // the sheet asks again what is on the device while it fetches (lib/appholds.js poll, 1.5 s) and draws its rows anew:
-  // waited for the four drawn as held (the finger had ticked them: the ticks alone would be true before any answer)
+  // waited for the four drawn as held: "here", or "done" while the fetch that brought it is still on the list
+  // (lib/syncheavy.py; the finger had ticked them: the ticks alone would be true before any answer)
   await seen(() => page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row[data-sweep]')].filter(r =>
-    r.querySelector('input').dataset.was === '1' && r.getAttribute('data-state') === 'here').length === 4), 20000, 200);
+    r.querySelector('input').dataset.was === '1' && /^(here|done)$/.test(r.getAttribute('data-state'))).length === 4), 20000, 200);
   const rows = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
   same(rows, [false, true, true, true, true, false], 'the sheet, read again, shows what is ON the device (checked by syncheavy)');
   await dev.back();
@@ -475,7 +480,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
       // the finger held until the kit's long press has fired (lib/devkit.js: 500 ms still, then the select mode with
       // this card ticked, and its bar), and lifted then: the check after each hold says what the bar holds
-      await seen(() => page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].some(b => !b.hidden && /\b1 selected/.test(b.textContent))), 10000, 50);
+      await seen(() => page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].some(b => !b.hidden && /(^|\D)1 selected/.test(b.textContent))), 10000, 50);
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
       await calm();
     }
@@ -526,7 +531,10 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     check(rmDoc.status === 200 && await reloaded(), 'the document\'s remove was answered (' + rmDoc.status + ', ' + rmDoc.took + ' s) and the library drawn again');
     check(!onDevice(docRel), 'the document left the device');
     check(onPartner(docRel), 'and stays on the partner');
-    // the only copy: a document made here a moment ago is refused, never deleted
+    // the only copy: a document made here a moment ago is refused, never deleted.  The device sends a change by itself
+    // 5 s after it (lib/syncexchange.py, CHANGE_DEBOUNCE), so the partner is away until the document is in the bin: with
+    // it there, a run slow enough found the document already on it, and rightly removable
+    dev.partnerAway();
     const made = await page.evaluate(() => fetch('/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({markdown: '---\nlang: en\ntitle: Only here\n---\n# Only here\n\nA line.\n'})}).then(r => r.json()));
     const newId = (made.meta || made.doc || made).id;
@@ -547,10 +555,14 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await tap('#ah-sel-delete');
     const ask = await sheetUp(/Delete “/, 90000);
     check(/Delete “Only here”\?/.test(ask) && /bin on this device/.test(ask) && /30 days/.test(ask), 'Delete… asks, naming the bin and the 30 days: ' + ask.slice(0, 140));
+    await markPage();
     await tap('.dk-dialog.dk-in .dk-primary');
     const inBin = await seen(() => sh(`ls ${D}/library/.trash 2>/dev/null | grep -c -- '--${newId}--' || true`).trim() === '1', 15000);
     check(inBin && sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() === '',
            'the document went to library/.trash/, not erased');
+    // the library draws itself again once the delete is answered: another page opened before that is overtaken by it
+    if (!await reloaded()) failed('the library was not drawn again after Delete…');
+    dev.partnerBack();
     await dev.open('/m/settings/holds/');
     await until(() => page.evaluate(() => !!document.querySelector('[data-putback-doc]')), 'the documents\' bin with its Put back', {ms: 15000});
     const binOrder = await page.evaluate(() => [...document.querySelectorAll('.ah-binhead ~ .as-card h3')].map(h => h.textContent));
@@ -562,7 +574,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
 
     console.log('\n== the one select bar on the books\' shelf, Delete… to the bin, Put back (review lane F1, decision 2)');
     await dev.open('/m/books/');
-    await until(() => page.evaluate(() => !!document.querySelector('.m-shelf [data-ah-del]')), 'the shelf\'s cards made ready for the select mode', {ms: 10000});
+    await until(() => page.evaluate(() => !!document.querySelector('.m-book[data-ah-del]')), 'the shelf\'s cards made ready for the select mode', {ms: 10000});
     const UNB = dev.seeded.unbuilt.replace(/^\/books\//, '');          // italian/mini-it, no reader
     const hasB = rel => { try { Deno.statSync(D + '/root/books/' + rel + '/book.json'); return true; } catch (_) { return false; } };
     // C5: the card of a book with no reader is a button and opens its sheet
@@ -606,10 +618,11 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await tap('#ah-sel-delete');
     const askB = await sheetUp(/bin on this device/, 90000);
     check(/bin on this device/.test(askB), 'Delete… asks: ' + askB.slice(0, 120));
+    await markPage();
     await tap('.dk-dialog.dk-in .dk-primary');
     check(await seen(() => !hasB(UNB), 15000), 'the book left the shelf');
     check(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
-    await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 'the books\' shelf drawn again', {ms: 10000});
+    await until(() => page.evaluate(() => !window.__ahBefore && location.pathname === '/m/books/' && document.readyState === 'complete'), 'the books\' shelf drawn again', {ms: 10000});
     await dev.open('/m/settings/holds/');
     await until(() => page.evaluate(() => !!document.querySelector('[data-putback-book]')), 'the books\' bin with its Put back', {ms: 15000});
     await tap('[data-putback-book]');
