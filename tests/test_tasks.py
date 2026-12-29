@@ -330,10 +330,10 @@ class StopAndStartAgain(Base):
 
 
 # A PRESS IS FINAL on the disk for these kinds (tasks.resumer(..., final=True)) ...
-FINAL = {"reading-queue", "glosscount", "gloss", "textgloss"}
+FINAL = {"reading", "reading-queue", "glosscount", "gloss", "textgloss"}
 # ... and these are left as they were before a0.8.8: pressed, then killed before the work noticed, they go on at the next
 # start.  A NEW KIND GOES IN ONE OF THE TWO, by what a person who pressed Stop or Cancel would find after a kill.
-GOES_ON = {"reading", "wordpack", "words-pack-get", "wordmachine", "take-all", "arasaac", "analysis-install",
+GOES_ON = {"wordpack", "words-pack-get", "wordmachine", "take-all", "arasaac", "analysis-install",
            "sentmodel-install", "fetch-queue", "backup-load"}
 # the tasks with no recipe, which nothing goes on with: where each is started
 NO_RECIPE = {"lib/appadd.py", "lib/glossmodelsent.py", "lib/glossmodelwriteget.py"}
