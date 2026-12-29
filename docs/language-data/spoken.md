@@ -171,6 +171,12 @@ word first. A word that changes by a rule should not become a row. A row is for 
 **Take care with a spelling that is also a word.** Use `certain` only when formal writing never has it. Otherwise add a `policy` row, and choose with `show` when the
 spoken reading appears.
 
+**A past the dictionary does not list comes before speech's reading.** Half of Persian's verbs have no table in Wiktionary, so `پوسیدم` is found by a rule that
+rebuilds the infinitive (`add` in the affix rules). Where that makes the very headword of a verb, the word stands as firmly as a listed form (`Rules._rebuilt`):
+`پوسیدن` first, `پوسیده` with the copula second. Two lists say where that is not so. An infinitive that is only how speech says another verb's (اومدن, فرسادن)
+belongs in the verb table, by its `spoken_past`. `unsaid_verbs` in the `spoken` section names rare verbs one of whose pasts is, letter for letter, an everyday word of
+speech (خستم, I am tired; نگند, they don't say; سهست, it is three): there speech's reading stays first, on every page. Add to it by the count its note gives, not for one sentence.
+
 **Run the tests.**
 
 ```

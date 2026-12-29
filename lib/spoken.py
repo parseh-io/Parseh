@@ -196,6 +196,8 @@ class Rules:
         if not hits:
             return 0
         if entry.get("kind") == "affix":
+            if self._rebuilt(lk, entry):
+                return 3
             rule = entry.get("_rule") or {}
             if len(rule.get("suffix") or rule.get("prefix") or "") > 1:
                 return 2
@@ -212,6 +214,27 @@ class Rules:
         if all(h.get("_tier", 0) == lk.T_FORM and (h.get("note") or "").startswith("alternative") for h in hits):
             return 2
         return 3
+
+    def _rebuilt(self, lk, entry):
+        """Whether the word is a form of the written language that the dictionary does not list, REBUILT and not shaved: an affix rule
+        that puts letters back (`add`: the past's ending off, the infinitive's ن back) and asks for a class (`pos`) made the very
+        headword of an entry of that class.  پوسیدم made پوسیدن as رسیدم, which the dictionary lists, is of رسیدن, so it stands as firmly:
+        half of Persian's verbs come without a table.  Landing on another entry's form is not that (میام made میان, a form of آمدن), nor is
+        an infinitive that is only how speech says another verb's, by the table of speech's verbs (اومدند is آمدن's, not اومدن's);
+        nor a verb nobody says where speech has an everyday word (`unsaid_verbs`: خستم is I am tired, نگند is they don't say)."""
+        landed = (entry.get("tried") or [""])[-1]
+        if self.verbs and landed in self.verbs.infinitive or landed in (self.S.get("unsaid_verbs") or ()):
+            return False
+        if not any(lk._fold(h.get("headword") or "", self.L) == landed for h in entry.get("hits") or []):
+            return False
+        word = lk._fold(entry.get("word") or "", self.L)
+        for r in lk.rules(self.L.code).get("affixes") or []:
+            add, off = r.get("add"), r.get("suffix")
+            if add and off and r.get("pos") and landed.endswith(add) and word.endswith(off) \
+                    and word[:-len(off)].endswith(landed[:-len(add)]) \
+                    and all(h.get("pos") in r["pos"] for h in entry["hits"] if lk._fold(h.get("headword") or "", self.L) == landed):
+                return True
+        return False
 
     def _known(self, lk, c, forms):
         forms = list(dict.fromkeys(f for f in forms if f))
@@ -502,7 +525,10 @@ class Rules:
         # a word the dictionary knows, on a page of speech: what it also is with an ending of speech on it.  Where all the dictionary has
         # is the bare literary present of a verb (خونم, زنه), or a form of a verb that is no verb of speech (بچم of چمیدن, پاش of پاشیدن),
         # that reading stands first
-        if strength == 3 and self.peeler and not first and not after and not same_lines and ctx is not None and ctx.evidence(i) and not self.policy.get(key):
+        # (and, on any page, beside a past the dictionary does not list: پوسیدم, which is پوسیدن's and is also پوسیده and the copula)
+        rebuilt = strength == 3 and entry.get("kind") == "affix" and self._rebuilt(lk, entry)
+        if strength == 3 and self.peeler and not first and not after and not same_lines and ctx is not None and \
+                (ctx.evidence(i) or rebuilt) and not self.policy.get(key):
             bare_form = bool(direct) and all(self._literary_form(lk, L, h, key) for h in direct)
             own_page = not bare_form and any(lk._fold(h.get("headword") or "", L) == key for h in direct)
             found = self.peeler.homograph(lk, c, L, self._nomarks(L, w), ctx, i, {h.get("entry") for h in direct}, own_page)

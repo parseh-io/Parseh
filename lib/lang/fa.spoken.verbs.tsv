@@ -29,6 +29,7 @@ infinitive	past	present	spoken_present	spoken_past	formal	flags	src
 خواندن	خواند	خوان	خون	خوند			note+hazm
 ماندن	ماند	مان	مون	موند			note+hazm
 نشستن	نشست	نشین	شین|نشین	نشست			note
+فرستادن	فرستاد	فرست		فرساد			note
 گذاشتن	گذاشت	گذار	ذار|زار|گذار	ذاشت|زاشت|گذاشت			note+hazm
 آوردن	آورد	آور	ار|آر|اور	اورد|آورد	subj=بیاور;neg=نیاور;neg_past=نیاورد		note+hazm
 افتادن	افتاد	افت	فت|وفت|افت	فتاد|وفتاد|افتاد	subj=بیفت;neg=نیفت;neg_past=نیفتاد		note

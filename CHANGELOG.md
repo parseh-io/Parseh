@@ -9,6 +9,8 @@
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
 - App: a job's notice never lies over the Close of what is open
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
+- Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
+- Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
 
 ## [a0.8.7] - 2026-12-27
 ### Added
