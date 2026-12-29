@@ -3964,8 +3964,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:            # with a book's reader, a file: whether its «dictionary» will be drawn (lib/parseh.js barRoom)
             path = re.match(r"/books/[^?#]+/reader/", self.path).group(0)
             b = booklib.Book(self._book_dir())
-            said = str(int(bool(self._help_here(b.lang.code, b.gloss_lang.code, b.variety))))
-            return [] if self._cookie("parseh_help") == said else ["parseh_help=%s; Path=%s; SameSite=Strict" % (said, path)]
+            said = "%d%s" % (bool(self._help_here(b.lang.code, b.gloss_lang.code, b.variety)), path)     # one cookie, of the book opened last
+            return [] if self._cookie("parseh_help") == said else ["parseh_help=%s; Path=/; SameSite=Strict" % said]
         except Exception:                               # noqa: BLE001 -- not a reader, or served without it
             return []
 

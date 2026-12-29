@@ -509,7 +509,7 @@ async function otherBooks() {
   };
   const said = await open();
   check(said.moved <= 1 && said.gap === 0 && !said.kept.length, 'a book with no dictionary, the first time: no room is kept for its button', JSON.stringify(said));
-  await p.route('**/mini-en/reader/', async r => { const a = await r.fetch(), h = a.headers(); h['set-cookie'] = 'parseh_help=1; Path=/books/english/mini-en/reader/'; await r.fulfill({response: a, headers: h}); });
+  await p.route('**/mini-en/reader/', async r => { const a = await r.fetch(), h = a.headers(); h['set-cookie'] = 'parseh_help=1/books/english/mini-en/reader/; Path=/'; await r.fulfill({response: a, headers: h}); });
   const one = await open(), two = await open();
   check(one.moved <= 1 && one.gap > 0 && one.gap <= 45, 'told it has one, the first time: a row too much under the bar, and the text still', JSON.stringify(one));
   check(two.moved <= 1 && two.gap === 0 && two.kept.length === 1, 'and the second time none: the height it came to is kept for this book', JSON.stringify(two));

@@ -133,6 +133,39 @@ async function built(harness) {
 }
 async function stopped(srv) { const r = await srv.stop(); check(r.checkout === 'same', 'stopped, the checkout as it was: ' + (r.said || []).join('; ')); }
 
+/* A PAGE WITHOUT THE "?" AND THE GUIDE LINK IS A PAGE: their scripts are written into the head, so a copy a device has not
+   got, asked of a computer that says nothing, held a kept page blank for half a minute (lib/sw.js EXTRAS). */
+async function without(srv) {
+  const two = ['/lib/explain.js', '/lib/guidelink.js'], phone = {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true};
+  const url = '/books/persian/mini-fa/reader/', text = p => p.waitForFunction(() => { const t = document.querySelector('.para'); return t && t.getClientRects().length > 0; }, null, {timeout: 50000, polling: 100});
+  const ctx = await browser.newContext(phone), p = await ctx.newPage();
+  await p.goto(srv.base + url);
+  await p.evaluate(() => localStorage.setItem('parseh_mode', 'mobile'));
+  await p.reload();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.reload();
+  await p.waitForFunction(() => navigator.serviceWorker.controller && document.querySelector('header .pg-gear'), null, {timeout: 30000});
+  const kept = await p.evaluate(async two => {
+    const c = await caches.open('parseh-kept-suite'), of = performance.getEntriesByType('resource').map(e => new URL(e.name)).filter(u => u.origin === location.origin && /\.(js|css|otf|ttf|woff2?|json)$/.test(u.pathname)).map(u => u.pathname + u.search);
+    for (const u of new Set([location.pathname, ...of])) await c.add(u).catch(() => {});
+    for (const k of await caches.keys()) for (const u of two) await (await caches.open(k)).delete(u, {ignoreVary: true});
+    return (await c.keys()).length;
+  }, two);
+  srv.pause();
+  const t = Date.now();
+  await p.goto(srv.base + url, {waitUntil: 'commit'}).then(() => text(p)).catch(() => {});
+  const took = Date.now() - t;
+  srv.resume();
+  check(kept > 20 && took < 5000, `a kept book whose device lacks those two scripts, the computer silent: the text is there in ${took} ms`);
+  await ctx.close();
+  const q = await (await browser.newContext(phone)).newPage();
+  await q.route(u => two.includes(u.pathname) && !u.search, r => r.abort());
+  await q.goto(srv.base + url);
+  await q.waitForFunction(() => document.querySelector('header .px-guide') && document.querySelector('header .px-ask'), null, {timeout: 15000}).catch(() => {});
+  check(await q.evaluate(() => !!document.querySelector('header .px-guide') && !!document.querySelector('header .px-ask')), 'the two scripts refused the first time: asked for again, the guide link and the "?" come after all');
+  await q.context().close();
+}
+
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
 try {
   if (!PART || PART === 'browser') {
@@ -146,6 +179,7 @@ try {
     check(!unknown.length, 'every page with a bar that Parseh links to is in the list of this suite', unknown.join(' '));
     check(settings.length >= 10, `Settings' own index names its pages: ${settings.join(' ')}`);
     await table(browser, srv.base, [...PAGES, ['Settings', null, () => '/settings/'], ...settings.map(u => ['Settings, ' + u.split('/').slice(2, -1).join(' '), null, () => u])], made);
+    await without(srv);
     await stopped(srv);
   }
   if (!PART || PART === 'words') {
