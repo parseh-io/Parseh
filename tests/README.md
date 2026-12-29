@@ -46,7 +46,7 @@ touches a test:
   `skipTest` or `tests/installed.py`'s markers in Python. A printed line is not counted by anybody, and
   `tests/lib/browserlint.py` (`silent-skip`) refuses it.
 - **A part that needs a switch no run gives** (a real fetch, WebKit) is declared in `tests/notrun.json`, with the switch and
-  why. A new entry is the owner's to accept.
+  why. Only what this computer cannot run, or downloads the real thing, is entered.
 - **A check over a list first asserts that the list is not empty.** `rows.every(…)` of no rows is true.
 - **A test says what it needs and gets it**: what the set-up has installed (`tests/installed.py`), what it makes for
   itself, or `tests/noinstalls.py` for the lack of it. Not an environment variable that no run sets.

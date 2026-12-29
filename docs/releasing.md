@@ -104,7 +104,7 @@ release updated to this one (step 5).
   Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
   `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
   Where it cannot be had (Ubuntu 26.04) the two suites skip, and `tests/notrun.json` lists them with the WebKit halves of
-  three others: an iPad's narration and its Words page held sideways are then held by nothing, and the owner is told so.
+  three others: an iPad's narration and its Words page held sideways are then held by nothing, and the record says so.
 - **Free memory, and a temporary folder on the main disk.** Both runners put the tests' files in memory (`/dev/shm`),
   in a folder of the run's own that is removed at its end, and refuse to start (exit 2, the numbers said) when the
   computer has less free than the run needs: about 1.5 GB for Python at eight jobs, 6 GB for the browser at eight
@@ -198,8 +198,8 @@ So four things hold, and a machine refuses a release that breaks one (`python3 t
 1. **Nothing red**, in any record of the whole check.
 2. **Nothing silently not run.** A check that did not run says so (`skip`, `skipped`, `skipTest`: never a printed line,
    which `tests/lib/browserlint.py` refuses), and it ran in another record of the same check or it is in
-   `tests/notrun.json`: the short list of what this computer cannot run, with why. The owner is given that list with
-   each release, and nothing joins it without them. **A check over a list, a menu or a page's rows first asserts that
+   `tests/notrun.json`: the short list of what this computer cannot run, with why, which each release's records name
+   as not run (the owner, 2026-12-29: named there, and nothing more asked of them). A check that could be made never joins it. **A check over a list, a menu or a page's rows first asserts that
    there is one**: a check that finds nothing to look at has not passed.
 3. **The commit that was checked is the commit released.** After the whole check only the release's own words, the
    guide, the records and the map may change. Anything else, and the check is made again.
@@ -466,7 +466,7 @@ and why, red. A red is mended, not reported. A merge adds no whole run.
    It refuses, naming each reason: a red; a record missing, of another commit, or of a commit not wholly committed; a
    suite, module, method or part that ran in none of the eight and is not in `tests/notrun.json`; an entry of that list
    that did run; a file changed since the commit that was checked, other than the release's words, the guide, the
-   records and the map. Otherwise it prints *MAY BE RELEASED* and the list for the owner. **Each reason is mended, and
+   records and the map. Otherwise it prints *MAY BE RELEASED* and what is named as not run. **Each reason is mended, and
    the check begins again at 3.** Ask it once more just before the tag (step 8).
 
 6. **The baseline and the map of the next version**, committed with the release: the four records, slimmed (no log, no
@@ -882,8 +882,8 @@ releases, **Go back to <previous>**).
    release (a test holds it so).
 6. **The baseline.** Keep step 1's records (`../parseh-run/`) with the
    hand-over: the four of the full tier are already in
-   `tests/baseline/`, the next release's baseline. Give the owner the list of
-   what this computer did not run, as `tests/testrecord.py release` printed it.
+   `tests/baseline/`, the next release's baseline, and they name what this
+   computer did not run.
 7. **Open the next version.** Decide its number (the next `a0.x.y`; it can
    be renamed while it is unreleased), then, in one commit:
    - `VERSION` — the next version;

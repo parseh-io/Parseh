@@ -1,5 +1,5 @@
 {
- "_what": "WHAT THE WHOLE CHECK DOES NOT RUN ON THIS COMPUTER, with why (a0.8.8). The release's verdict (python3 tests/testrecord.py release <records>) refuses any other check that did not run, and the owner is given this list with a release. skips: a check that says itself that it was not made (test: the method, or none for a whole suite; reason: words its reason holds). parts: a part of a suite that needs a switch no run gives (switch) and that would otherwise say nothing: the runners write it into every record. An entry goes when what it needs is here; a new one is the owner's to accept.",
+ "_what": "WHAT THE WHOLE CHECK DOES NOT RUN ON THIS COMPUTER, with why (a0.8.8). The release's verdict (python3 tests/testrecord.py release <records>) refuses any other check that did not run, and each release's records name it as not run (the owner, 2026-12-29). skips: a check that says itself that it was not made (test: the method, or none for a whole suite; reason: words its reason holds). parts: a part of a suite that needs a switch no run gives (switch) and that would otherwise say nothing: the runners write it into every record. An entry goes when what it needs is here; a check that could be made is never entered.",
  "skips": [
   {
    "side": "browser",
@@ -47,7 +47,7 @@
    "name": "tests/book_words.mjs",
    "part": "the reader compared with the one built by d231de8, the commit before the word layer",
    "switch": "PARSEH_BASE",
-   "why": "that commit is in no repository since the history was made one commit (2026-09-21): it can never run again, and is for the owner to delete"
+   "why": "that commit is in no repository since the history was made one commit (2026-09-21): it can never run again"
   },
   {
    "side": "browser",

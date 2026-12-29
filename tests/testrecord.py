@@ -42,7 +42,7 @@ THE RELEASE'S VERDICT (a0.8.8; the owner, 2026-12-29: "If this passes, it means 
 record of the whole check together -- both sides in both set-ups of the full tier, and the installed and timing tiers
 of both sides -- and says yes only when all are of one clean commit, nothing is red, and NOTHING WAS LEFT UNRUN
 WITHOUT A WORD: each skipped check ran in another of these records, or is in tests/notrun.json, the short list of what
-this computer cannot run, which the owner is given.  An entry of the list that did run is refused too, so that the
+this computer cannot run, which the records name.  An entry of the list that did run is refused too, so that the
 list does not outlive its reason.  Standard library only.
 """
 import datetime
@@ -370,7 +370,7 @@ def after(files):
 
 
 def not_run_lines(listed=None):
-    """What the owner is given with a release: what this computer did not run, with why."""
+    """What a release names as not run on this computer, with why."""
     listed = listed or not_run()
     return (["not run on this computer (tests/notrun.json):"]
             + ["  %s%s: %s" % (e["name"], " " + e["test"] if e.get("test") else "", e["why"]) for e in listed["skips"]]
