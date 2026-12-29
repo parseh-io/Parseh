@@ -19,7 +19,7 @@
         lands on the add flow, filled; "Not this one" fails a job in words (Send it again, Paste a transcript
         instead); Settings → Work sent to a computer (no send switch, Under way, The last day, a job's sheet, Remove);
         a document's LaTeX drawing drawn there and back in its frame; a document's PDF and a book's PDF made there (the PDF sheet, the
-        shelf's chip); a film's transcript, the film sent in pieces.
+        shelf's chip); a film's transcript, the film sent in pieces; the working pill off the editor's bar (alone: JOBS_PART=P).
    Last, the suite's own check: a broken kit (the review choice never remembered, served through page.route) must
    make its check fail. */
 import { startDevice, settle, FORMS, PY } from './lib/applaunch.mjs';
@@ -572,6 +572,7 @@ async function partB() {
     }
   }
   // fix B: the editor (3D) and an exercise's LaTeX field (3C) send theirs too
+  await editorPill();
   await editorJobs();
   await exformDrawing();
   // a book's PDF (the partner's book build is the harness's stand-in)
@@ -635,6 +636,47 @@ async function editorJobs() {
   ok('the document\'s PDF, asked from the editor, made there and kept here', here && pdfr.status === 200 && pdfr.text.startsWith('%PDF'), String(pdfr.status));
   await shot('b18-editor-pdf-here', 'The editor: its PDF is here.');
   await closeSheets();
+}
+
+/* THE WORKING PILL AND THE EDITOR'S BAR (a0.8.8).  The pill of a running task (lib/activity.js) keeps off the page's
+   controls by going up over them, and the editor's text fills the window: it went over the bar and lay on the ⋯ for as
+   long as the task ran.  A task runs, the text shows: the pill is over no button of the bar, and a finger on the ⋯ opens
+   More -- in each form the editor is drawn in, light and dark.  The task is the page's own (no job sent), so it runs
+   exactly as long as the check wants it to. */
+async function editorPill() {
+  const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Under the pill\nlang: en\n---\n# Under the pill\n\nSome text.\n'});
+  const id = made.body && (made.body.id || (made.body.meta || {}).id);
+  const was = dev.form;
+  await open('/studio/');
+  for (const theme of ['light', 'dark']) {
+    await p.evaluate(t => localStorage.setItem('parseh_theme', t), theme);       // the studio's pages wear it as they load
+    await open('/studio/doc/' + id + '/edit');
+    await waitFor(t => window.__appEdit && document.querySelector('#sheet [data-src-line]') && (document.body.dataset.theme || 'light') === t,
+                  theme, 20000, 'the editor, ' + theme);
+    for (const form of ['phone', 'phone-sideways', 'tablet']) {
+      await dev.turn(form);
+      await calm();
+      await p.evaluate(() => { window.__pillTask = ParsehActivity.local('Draw the LaTeX of “Under the pill”'); });
+      const at = await still(() => p.evaluate(() => {
+        const box = e => { const r = e.getBoundingClientRect(); return r.width && r.height ? {l: r.left, t: r.top, r: r.right, b: r.bottom} : null; };
+        const pill = box(document.querySelector('#parseh-activity .pa-pill')), src = box(document.querySelector('#src'));
+        const over = b => !!(pill && b && b.l < pill.r && b.r > pill.l && b.t < pill.b && b.b > pill.t);
+        const bar = [...document.querySelectorAll('.ae-bar button, .ae-bar a')].filter(e => box(e));
+        return {pill: pill && [pill.l, pill.t, pill.r, pill.b].map(Math.round), text: !!src, buttons: bar.map(e => e.id || e.className),
+                under: bar.filter(e => over(box(e))).map(e => e.id || e.className)};
+      }), 'the pill of the task, placed', {quiet: 700});      // it is placed as it is drawn, and again twice a second
+      ok(form + ', ' + theme + ': a task runs and the text shows: its pill is over no button of the editor\'s bar',
+         at.pill && at.text && at.buttons.includes('ae-more') && !at.under.length, JSON.stringify(at));
+      let more = '';
+      try { await tap('#ae-more'); await waitFor(() => !!document.querySelector('.ae-moresheet.dk-in'), null, 8000, 'More'); }
+      catch (e) { more = e.message; }
+      ok(form + ', ' + theme + ': … and a finger on the ⋯ opens More', !more, more);
+      await closeSheets();
+      await p.evaluate(() => window.__pillTask.end(false));
+    }
+  }
+  await p.evaluate(() => localStorage.setItem('parseh_theme', 'light'));
+  await dev.turn(was);
 }
 
 /* fix B: AN EXERCISE'S LATEX FIELD (3C): the form's preview frame sends the card's drawing; drawn, the preview shows it */
@@ -773,6 +815,7 @@ try {
   if (PART === 'all' || PART === 'C') await broken();
   if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await stopAll('D'); }
   if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await stopAll('E'); }
+  if (PART === 'P') { await boot('p', {caps: {recorder: false}, run_seconds: 1}); await editorPill(); await stopAll('P'); }
 } catch (e) {
   failed('the suite ran to its end: ' + (e.stack || e.message));
   try { if (p) await p.screenshot({path: TMP + '/failed.png'}); } catch (_) {}
