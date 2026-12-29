@@ -26,6 +26,7 @@ arasaac/ -- the checkout's own is never touched.  What is held:
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -820,6 +821,32 @@ class Job(Tree):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(ga.main(["remove", "en"]), 0)
         self.assertEqual(ga.locales_here(), [])
+
+
+class ParsehStops(Tree):
+    def test_a_download_too_slow_to_notice_goes_on_at_the_next_start(self):
+        """serve.py's own end calls stop_all, which waits a moment: nobody pressed Stop, so it is not one (a0.8.8)."""
+        self.world.gate.clear()
+        self.assertEqual(ga.start(["en"], 300)[1], 200)
+        self.wait(lambda: self.fake.count(r"/pictograms/\d+/") >= 1 and ga.job().get("task"))
+        tid = ga.job()["task"]
+        ga.stop_all(0.2)
+        self.assertTrue(ga.running(), "it has not noticed")
+        after = str(self.tmp / "after")
+        shutil.copytree(tasks.where(), after)               # what is on the disk as the server goes
+        self.world.gate.set()
+        self.wait(lambda: not ga.running())           # the old server's thread
+        settle_tasks()
+        ga.JOB.clear()
+        with mock.patch.object(tasks, "STORE", after), mock.patch.object(tasks, "_TASKS", {}), \
+                mock.patch.object(tasks, "_STATE", {"loaded": False}), \
+                mock.patch.dict(tasks._RESUMERS, {"arasaac": ga.resume}):
+            tasks.start_up()
+            self.assertEqual(tasks.get(tid).get("resumed"), True, tasks.get(tid))
+            self.wait(lambda: tasks.get(tid)["state"] not in tasks.LIVE)
+            settle_tasks()
+            self.assertEqual(tasks.get(tid)["state"], "done", tasks.get(tid))
+        self.assertTrue(ga.manifest().get("complete"))
 
 
 if __name__ == "__main__":

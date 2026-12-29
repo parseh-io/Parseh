@@ -1020,7 +1020,7 @@ def _resume(t):
     return _work(t)
 
 
-tasks.resumer(KIND, _resume)
+tasks.resumer(KIND, _resume, final=True)
 tasks.canceller(KIND, _drop_side)
 
 

@@ -298,6 +298,20 @@ class BackupLoad(unittest.TestCase):
         self.assertEqual(self.record(tid)["loaded"], self.PARTS)
         self.assertFalse(os.path.exists(kept), "the kept zip goes when the load ends")
 
+    def test_cancelled_and_killed_it_still_loads_every_part(self):
+        """A load does not look at its Cancel, so a kill after the press must not leave it half loaded (a0.8.8)."""
+        tid = self.look_and_load()
+        until(lambda: len(self.record(tid).get("loaded") or []) == 1, what="the first part loaded")
+        self.assertEqual(self.app.json("POST", "/settings/api/tasks/act", {"task": tid, "do": "cancel"}),
+                         (200, {"ok": True}))
+        self.app.kill()
+        self.assertEqual((self.record(tid)["state"], self.record(tid)["loaded"]), ("running", self.PARTS[:1]),
+                         "killed in the second part")
+        self.app.start()
+        until(lambda: self.record(tid).get("state") not in ("running", "waiting"), what="the load over")
+        self.assertEqual((self.record(tid)["state"], self.record(tid)["loaded"]), ("done", self.PARTS))
+        self.assertEqual(sorted(self.restored()), sorted(self.PARTS))
+
     def test_the_file_gone_it_says_which_parts_and_loads_only_the_others(self):
         tid = self.look_and_load()
         kept = self.record(tid)["resume"]["path"]

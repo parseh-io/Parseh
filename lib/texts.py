@@ -589,7 +589,7 @@ def _work(t):
     return {"line": "Glossed %d sentence%s" % (total, "" if total == 1 else "s"), "glossed": total}
 
 
-tasks.resumer(KIND, _work)
+tasks.resumer(KIND, _work, final=True)
 
 
 def _wanted(rec, again):

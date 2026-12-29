@@ -216,4 +216,4 @@ def counted(code, gloss):
         return False
 
 
-tasks.resumer(KIND, _work)
+tasks.resumer(KIND, _work, final=True)

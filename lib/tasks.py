@@ -16,7 +16,8 @@ THE API
         task: t(line, done=None, total=None) says how far it is; t.wait(reason, unmetered=False) blocks it as
         `waiting` until wake(reason); t.args is its resume recipe; t.record the live record.  It is registered in
         /__activity (lib/activity.py, kind `act`) while it runs.  Raising ends it `failed` with the sentence.
-    resumer(name, fn)        fn(t) goes on with a task whose recipe says {"kind": name}: the same `t` as work's.
+    resumer(name, fn, final=False)   fn(t) goes on with a task whose recipe says {"kind": name}: the same `t` as
+                             work's.  `final`: A PRESS IS FINAL (below) for this kind.
     load()                   at a start: reads the records; each one left running or waiting is kept to resume
                              (a resumer is registered for its recipe) or closed (see below).  Cheap, synchronous.
     start_up()               load(), then each record kept to resume runs its resumer in its own thread.
@@ -36,8 +37,10 @@ THE API
                              canceller its recipe names (canceller(name, fn), fn(record)) throws its leftovers away.
     again(tid, fresh=False)  **Go on** (or, fresh, **Start again**): a stopped or failed record whose recipe has a
                              resumer runs again under the same id, `fresh` in its recipe's args.
-    BOTH ARE KEPT ON THE DISK AT THE PRESS (a0.8.8: `asked`, "stop" or "cancel", until the work has ended): work
-    stopped and then killed before it noticed is closed at the next start as it was asked, never gone on with.
+    A PRESS IS FINAL (a0.8.8), for the kinds that say so (resumer(..., final=True)): it is on the disk before stop() or
+    cancel() answers (`asked`, "stop" or "cancel", until the work has ended), so work killed before it noticed is closed
+    at the next start as it was asked, never gone on with.  Every other kind goes on: a backup's load, which runs to its
+    end whatever is pressed, must not be left half loaded.  tests/test_tasks.py lists which kind is which.
     THE LOCK (a0.8.8): _LOCK (_COND's too) is the innermost lock there is.  Nothing is called with it held that could
     take another -- no hook, no listener, no work -- so whoever holds a lock of their own may call this module.
     raise Stopped(line, **fields)   from work: ends the task `stopped` with that sentence (and fields: an offer).
@@ -79,6 +82,7 @@ _LOCK = threading.RLock()
 _COND = threading.Condition(_LOCK)
 _TASKS = {}
 _RESUMERS = {}
+_FINAL = set()               # the recipes' kinds whose Stop and Cancel are final on the disk (resumer(final=True))
 _CANCELLERS = {}
 _LISTENERS = []
 _STATE = {"loaded": False}
@@ -133,8 +137,9 @@ def on_change(fn):
         _LISTENERS.append(fn)
 
 
-def resumer(name, fn):
+def resumer(name, fn, final=False):
     _RESUMERS[name] = fn
+    (_FINAL.add if final else _FINAL.discard)(name)
 
 
 def canceller(name, fn):
@@ -488,7 +493,7 @@ def _stopped_line(t):
 
 
 def _ask(tid, how):
-    """Stop or Cancel said to a live task: its record's mark on the disk, a wait woken, the work's own hook called --
+    """Stop or Cancel said to a live task: its mark on the disk where a press is final for its kind, a wait woken, the work's own hook called --
     the hook with no lock held (the module's docstring, THE LOCK) -> the task, or None when it is not live here."""
     with _COND:
         t = _TASKS.get(tid)
@@ -497,10 +502,14 @@ def _ask(tid, how):
         if how == "stop":
             t["_stop"] = True
         t["_cancel"] = True
-        t["asked"] = "stop" if t.get("_stop") else how
+        r = t.get("resume")
+        final = isinstance(r, dict) and r.get("kind") in _FINAL
+        if final:
+            t["asked"] = "stop" if t.get("_stop") else how
         _COND.notify_all()
         hook = t.get("_on_cancel")
-    _write(t)
+    if final:
+        _write(t)
     if hook:
         try:
             hook()                          # the work's own stop (a download's cancel event)

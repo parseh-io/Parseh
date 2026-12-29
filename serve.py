@@ -2454,8 +2454,9 @@ PLAN_FOR = 600                  # seconds a plan is believed before it is asked 
 QUEUE = []                      # the steps "get everything" waits to run: [(kind, key)]
 QUEUES = {}                     # language -> "get everything" as one entry on the list
 QUEUE_LOCK = threading.RLock()   # re-entrant: the queue's task is started under it (a0.7.5)
-# THE ORDER OF THE QUEUE'S LOCKS (a0.8.8), the one order anywhere: QUEUE_RUN, QUEUE_SAVE, QUEUE_LOCK, then the leaves
-# (DECOMPOSITION_LOCK, lib/tasks.py's own); a speech part's start lock (_speech_start_lock) before them all.  A thread that holds one takes only those after it: so _queue_save and
+# THE ORDER OF THE QUEUE'S LOCKS (a0.8.8), the one order anywhere: QUEUE_RUN, a speech part's start lock (the worker
+# takes it as it begins that step: _speech_start_lock), QUEUE_SAVE, QUEUE_LOCK, then the leaves (DECOMPOSITION_LOCK,
+# lib/tasks.py's own).  A thread that holds one takes only those after it: so _queue_save and
 # _queue_cancel are never called with QUEUE_LOCK held, and lib/tasks.py calls a Cancel's hook holding nothing.
 QUEUE_WORKER = {"running": False}
 
@@ -3232,7 +3233,7 @@ def _queue_resume(t):
     return _queue_task(t)
 
 
-tasks.resumer("reading-queue", _queue_resume)
+tasks.resumer("reading-queue", _queue_resume, final=True)
 
 
 def _queue_work(t):
