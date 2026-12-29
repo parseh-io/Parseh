@@ -359,7 +359,8 @@ w.close(); print('1')`, Pt);
 
   console.log('\n== Fetch from the card');
   await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
-  const fsheet = await sheetUp(/Take with everything/);
+  // the room free is the sheet's last line: it is written once the device has answered how much there is, after the rest
+  const fsheet = await sheetUp(/free on this device/);
   check(/Take with everything/.test(fsheet) && /Take · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
   // the card goes when the page has seen the fetch's task done (it asks every 0.7 s) and drawn the shelf again
