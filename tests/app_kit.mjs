@@ -824,7 +824,7 @@ async function lateReads() {
       if (route.request().method() === 'PUT') { await sleep(1500); wrote++; }   // the thing tested: the hide's write slow to land (a busy device)
       return route.continue();
     });
-    const answered = r => { if (r.request().method() === 'GET' && /\/__drafts\/kit%3Adraft$/.test(new URL(r.url()).pathname) && wrote) readAfter++; };
+    const answered = q => { if (q.method() === 'GET' && /\/__drafts\/kit%3Adraft$/.test(new URL(q.url()).pathname) && wrote) readAfter++; };
     p.on('requestfinished', answered);
     await p.evaluate(() => { const f = document.querySelector('#draft'); f.value = 'typed just before leaving';
       f.dispatchEvent(new Event('input', {bubbles: true})); });
