@@ -11,6 +11,7 @@
 - Get everything: Start again after Stop goes on with what was left
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Reader and studio documents: the text no longer moves down while the bar's buttons arrive as a page opens
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
 - Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
