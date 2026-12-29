@@ -65,7 +65,8 @@ class ReviewFromADevice(unittest.TestCase):
     def setUpClass(cls):
         cls.base = tempfile.mkdtemp(prefix="review-e2e-")
         import dictdoor_harness
-        dictdoor_harness.fixture(os.path.join(cls.base, "B", "dict"))      # the device's dictionaries; A has none
+        dictdoor_harness.fixture(os.path.join(cls.base, "B", "dict"))      # the device's dictionaries; A has none:
+        os.makedirs(os.path.join(cls.base, "A", "dict"))                   # a folder of its own, not the copy's dict/
         cls.A = Install(cls.base, "A", env={"SYNC_JOBS_FAKE": json.dumps(FAKE)})
         cls.B = Device(cls.base, "B", env={"SYNC_JOBS_FAKE": json.dumps(FAKE), "PARSEH_APP": "android",
                                                  "PARSEH_APP_KEY": KEY, "PARSEH_APP_NAME": "Phone"})

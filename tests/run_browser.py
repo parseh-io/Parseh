@@ -412,6 +412,9 @@ def short_tmp_root(run_folder=None):
     return str(short)
 
 
+ENDING = 3.0        # seconds a program that is ending has, once its suite has ended, before it is one that outlived it
+
+
 def outlived(pgid, *folders):
     """The processes still alive once a suite has ended: of its own process group, or working in its copy or its TMPDIR
     (a server that left the group still works there) -> [(pid, its command line)].  Linux's /proc; elsewhere []."""
@@ -473,7 +476,7 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
     t0 = time.time()
     timed_out = False
     with open(log, "w", encoding="utf-8") as lf:
-        p = subprocess.Popen(["deno", "run", "--allow-all", f"tests/{name}.mjs"], cwd=copy.path, env=env,
+        p = subprocess.Popen(["deno", "run", "--allow-all", *reach.deno(seen), f"tests/{name}.mjs"], cwd=copy.path, env=env,
                              stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
         memfiles.LIVE.add(p.pid)
         try:
@@ -492,10 +495,17 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
     memfiles.LIVE.discard(p.pid)
     # A SERVER THAT OUTLIVES ITS SUITE is red, and stopped here: an orphan of a run once held the lanes' run lock for
     # an hour (12-26; tests/lib/server.mjs reaps its own on every exit, a suite's own spawn may not)
+    # -- one that is ENDING is not one that lives on: a worker told to stop puts a model of 2 GB down after its server is
+    # gone, and is let do it for ENDING seconds; the row says how long it took
+    seconds = round(time.time() - t0, 1)
+    over = time.time()
     stray = outlived(p.pid, copy.path, tmp)
+    while stray and time.time() - over < ENDING:
+        time.sleep(0.1)
+        stray = outlived(p.pid, copy.path, tmp)
+    ending = round(time.time() - over, 1)
     if stray:
         stop_all(stray)
-    seconds = round(time.time() - t0, 1)
     text = log.read_text(encoding="utf-8", errors="replace")
     skips = [l[5:].strip() for l in text.splitlines() if l.startswith("SKIP:")]
     skip = skips[0] if skips else ""
@@ -540,7 +550,7 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
                      if status in ("skip", "partial") else [],
             "left_out": [], "checkout": checkout,
-            "outlived": [{"pid": pid, "args": a} for pid, a in stray],
+            "outlived": [{"pid": pid, "args": a} for pid, a in stray], **({"ending": ending} if ending >= 0.3 else {}),
             "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
             "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
 
@@ -741,7 +751,8 @@ def main(argv=None):
                           (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
                           (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else "") +
                           (f"  OUTLIVED its suite, stopped: {'; '.join(f'{o['pid']} {o['args']}' for o in row['outlived'])}"
-                           if row.get("outlived") else ""), flush=True)
+                           if row.get("outlived") else f"  (its programs took {row['ending']} s to end)" if row.get("ending") else ""),
+                          flush=True)
         finally:
             pass
 

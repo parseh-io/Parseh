@@ -22,6 +22,7 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_holds.mjs [gallery dir] */
 import { startDevice, FORMS, PY, settle } from './lib/applaunch.mjs';
+import { still } from './lib/check.mjs';
 
 let passed = 0;
 const fails = [];
@@ -438,8 +439,9 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     assert(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
            'the partner holds the seeded deck and document (the first sync sent them)');
     async function hold(sel) {
-      const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
-        return {x: b.x + b.width / 2, y: b.y + 20}; }, sel);
+      // once it stands still: the lines of where each card is come after the cards, and the finger came down on another's
+      const r = await still(() => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
+        return {x: b.x + b.width / 2, y: b.y + 20}; }, sel), 'the card to hold', {quiet: 600});
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
       await sleep(800);
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});

@@ -1,0 +1,2 @@
+{"imports": {"npm:playwright-core@1.52.0": "./playwright.mjs"},
+ "scopes": {"./playwright.mjs": {"npm:playwright-core@1.52.0": "npm:playwright-core@1.52.0"}}}

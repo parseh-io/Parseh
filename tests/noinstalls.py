@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A test's own "nothing is installed": the dictionaries or the translators pinned off for one test.
 
 A run may show the copy's installs (tests/sandbox.py, `--setup full`), so a test whose words say "no translator on this

@@ -353,6 +353,18 @@ async function partA() {
   const jl = (await get('/__jobs/list')).json.jobs;
   check('cancelled: the job taken back, the field and its tools back', jl[0].state === 'cancelled', JSON.stringify(jl[0]));
   dev.partnerBack();
+  // the computer had the job in hand when it stopped answering: it is back, learns of the cancelling and
+  // closes the hidden browser it may have begun with, before the two are stopped
+  const hidden = async () => {        // Linux's list of programs, as the runner's own look (tests/run_browser.py outlived)
+    let n = 0;
+    const mine = '--user-data-dir=' + (Deno.env.get('TMPDIR') || '/tmp') + '/parseh-rec-';
+    for (const e of Deno.readDirSync('/proc')) if (/^\d+$/.test(e.name))
+      try { n += +(Deno.readTextFileSync(`/proc/${e.name}/cmdline`).split('\0').some(a => a.startsWith(mine))); } catch (_) { /* gone */ }
+    return n;
+  };
+  let none = 0;
+  for (const t = Date.now(); none < 8 && Date.now() - t < 60000; await sleep(500)) none = await hidden() ? 0 : none + 1;
+  check('cancelled: the computer keeps no hidden browser recording for it', none >= 8, `${await hidden()} left`);
   await dev.close();
 }
 

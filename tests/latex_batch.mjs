@@ -104,6 +104,9 @@ async function suite(browser, mode) {
     const answered = Date.now() - clicked;
     assert(answered < 400, `the button answered the click at once, before the server had: ${answered} ms`);
     await until(async () => /^Making drawings…/.test(await button.textContent()), 'the button says the work has begun', {ms: 60000});
+    // the pill asks by itself, up to a second after the button: until then it may still say the end of the documents'
+    // own count, looked through first (100 %)
+    if (mode === 'parseh') await until(() => page.evaluate(() => document.querySelector('#parseh-activity .pa-pct').textContent !== '100%'), 'the pill has begun on the drawings', {ms: 5000});
     const seen = {pct: [], done: [], ownBar: [], rows: [], hub: []};
     let sawEntry = null, ended = false;
     for (let i = 0; i < 600 && !ended; i++) {
@@ -206,8 +209,13 @@ async function suite(browser, mode) {
 
     /* ---------------- e) a reload ---------------- */
     console.log('e) the page left and opened again while it runs');
-    await page.fill('#search', 'Delta');
-    await until(async () => (await shown()) === 6, 'the Delta documents again', {ms: 60000});
+    // 72 drawings of its own (some 8 s: ten a second, --latex-slow): what Stop had left of the Delta ones was made
+    // within one second where files are in memory, between two of the page's questions
+    for (let d = 0; d < 6; d++) await api('POST', '/api/docs', {markdown: front(`Epsilon ${d}`, [...Array(12).keys()].map(k => block(`\\textbf{epsilon ${d} ${k}}`)).join('\n\n'))});
+    await page.reload();
+    await page.waitForSelector('.card');
+    await page.fill('#search', 'Epsilon');
+    await until(async () => (await shown()) === 6, 'the Epsilon documents', {ms: 60000});
     await button.click();
     await until(async () => /Making drawings… [1-9]\d* of \d+/.test(await button.textContent()), 'it is under way', {ms: 60000});
     await page.reload();

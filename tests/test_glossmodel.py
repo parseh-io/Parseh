@@ -12,6 +12,7 @@ import os
 import sys
 import shutil
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -952,6 +953,9 @@ class Dividing(unittest.TestCase):
         q = {"job": "divide", "sentence": self.SENT, "translation": self.TR, "chunks": self.CHUNKS,
              "meanings": [[], [], []], "anchors": {"0": 0}}
         slow = iter([0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 13.0])     # one stalled question of four
+        # the module's own clock: `time` itself is everybody's, and a thread of another test's worker that asked the time
+        # meanwhile took one of these
+        clock = types.SimpleNamespace(**dict(vars(time), monotonic=lambda: next(slow)))
 
         class Writer(object):
             def divide(self, *a, **k):
@@ -963,7 +967,7 @@ class Dividing(unittest.TestCase):
                 mock.patch.object(glossmodelearn, "write_items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "divide_items", return_value=[dict(q) for _ in range(4)]), \
                 mock.patch.object(glossmodel, "sentence", return_value=__import__("contextlib").nullcontext(object())), \
-                mock.patch.object(glossmodelwriteget.time, "monotonic", side_effect=lambda: next(slow)), \
+                mock.patch.object(glossmodelwriteget, "time", clock), \
                 mock.patch.object(glossmodelwriteget.os, "getloadavg", return_value=(5.5, 4.0, 3.0)):
             rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
             glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())

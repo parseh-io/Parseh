@@ -18,7 +18,10 @@ the run's lists into the map.  What it says of a change:
   * a Python FUNCTION changed: whoever ran it.  A comment or a docstring changed: nobody.  A name of the module or a
     class changed (a table, a page's template): whoever ran a function that uses the name, in that file or another.
     Another statement at the top of the file: whoever imported it
-  * any other file (a script, a style, a page, data, a document): whoever opened it.  A file that came or went: whoever
+  * a page's SCRIPT changed: whoever's page ran the function changed (Chromium's own coverage, tests/reachsite/
+    playwright.mjs), or a function round it where the change is between two; a whole new function: nobody, whoever calls
+    it is changed too.  A suite that opened the script and whose page was not seen running it: always
+  * any other file (a style, a style, a page, data, a document): whoever opened it.  A file that came or went: whoever
     listed its folder, too
   * a module or a suite changed: itself; a shared .mjs of the suites: every suite that imports it
 
@@ -57,6 +60,54 @@ def env(out, root, base):
             "PYTHONPATH": os.pathsep.join(first + [str(SITE)] + keep), "DENO_AUDIT_PERMISSIONS": str(Path(out) / "deno.jsonl")}
 
 
+def deno(out):
+    """What `deno run` is given besides, when a run records: the suites' Playwright is then tests/reachsite's."""
+    return ["--import-map", str(SITE / "imports.json")] if out else []
+
+
+def _scripts(out, root, read, own):
+    """The scripts of the checkout that pages ran -> {path: [[first line, last line, 1 where it stands at the start of
+    its line, ran, name]]}, outer before inner.  A script is known by its address's end among the files that were
+    opened, and by its length: one served otherwise than it is on disk is left out, and so is one the suite itself
+    opened (it may hold its text to something)."""
+    seen = {}
+    for f in Path(out).glob("js-*.jsonl"):
+        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            fns = seen.setdefault((d["path"], d["length"]), {})
+            for s, e, ran, name in d["fns"]:
+                fns[s, e] = (max(ran, fns.get((s, e), (0, ""))[0]), name)
+    texts, got = {}, {}
+    for (url, length), fns in seen.items():
+        base = url.rsplit("/", 1)[-1]
+        for p in read:
+            if p in own or p.rsplit("/", 1)[-1] != base:
+                continue
+            if p not in texts:
+                try:
+                    texts[p] = Path(root, p).read_text(encoding="utf-8").encode("utf-16-le")
+                except (OSError, UnicodeDecodeError):
+                    texts[p] = b""
+            raw = texts[p]
+            if len(raw) != 2 * length:
+                continue
+            nl = "\n".encode("utf-16-le")
+            to = got.setdefault(p, {})
+            for (s, e), (ran, name) in fns.items():
+                if s == 0 and e == length:
+                    continue                            # the script itself: whoever opened it
+                before = raw[:2 * s]
+                start = before.count(nl) + 1
+                lead = before.decode("utf-16-le", "replace").rsplit("\n", 1)[-1].strip()
+                k = (s, -e)
+                to[k] = [start, start + raw[2 * s:2 * e].count(nl), int(lead in ("", "async")),
+                         max(ran, to[k][3] if k in to else 0), name]
+    return {p: [fns[k] for k in sorted(fns)] for p, fns in sorted(got.items()) if fns}
+
+
 def _stamp(path, by):
     """A product's own hashing of its sources (a pack's or a lexicon's stamp, the app's digests) is no use of them."""
     return path.endswith(".py") and not by.startswith("tests/")
@@ -64,10 +115,12 @@ def _stamp(path, by):
 
 def fold(out, root):
     """What one item's programs wrote in `out` -> {"ran": {file: [functions]}, "got": [...], "read": [...],
-    "list": [...]}."""
+    "list": [...], "js": {script: functions}}."""
     root = os.path.realpath(root) + os.sep
-    ran, got, read, listed = {}, set(), set(), set()
+    ran, got, read, listed, own = {}, set(), set(), set(), set()
     for f in Path(out).iterdir():
+        if f.name.startswith("js-"):
+            continue
         if f.name == "deno.jsonl":
             for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
                 try:
@@ -78,7 +131,7 @@ def fold(out, root):
                     continue
                 p = os.path.realpath(os.path.join(root, d["value"]))
                 if p.startswith(root):
-                    (listed if os.path.isdir(p) else read).add(p[len(root):])
+                    (listed if os.path.isdir(p) else own).add(p[len(root):])
             continue
         for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
             kind, _s, rest = line.partition(" ")
@@ -91,8 +144,10 @@ def fold(out, root):
                 read.add(path)
             elif kind == "list":
                 listed.add(path)
+    js = _scripts(out, root, read, own)
+    read |= own
     return {"ran": {p: sorted(v) for p, v in sorted(ran.items())}, "got": sorted(got), "read": sorted(read),
-            "list": sorted(listed)}
+            "list": sorted(listed), **({"js": js} if js else {})}
 
 
 def write_lists(path, rec, items):
@@ -109,9 +164,16 @@ def write_lists(path, rec, items):
 def make(docs, before=None):
     """The map from the lists of runs: an item of several (two set-ups) is their union, and an item no list has is kept
     from the map as it was (a run of some suites refreshes those)."""
-    items = {}
+    items, js = {}, {}
     for d in docs:
         for name, it in d["items"].items():
+            for p, fns in (it.get("js") or {}).items():
+                at = js.setdefault(p, {}).setdefault(d["commit"], {"by": set(), "fns": {}})
+                at["by"].add(name)
+                for k, (s, e, lead, ran, fn) in enumerate(fns):
+                    who = at["fns"].setdefault((s, -e, lead, fn), set())
+                    if ran:
+                        who.add(name)
             to = items.setdefault(name, {"ran": {}, "got": set(), "read": set(), "list": set()})
             for p, fs in it["ran"].items():
                 to["ran"].setdefault(p, set()).update(fs)
@@ -139,9 +201,17 @@ def make(docs, before=None):
                 kept = f[k] - set(items)
                 if kept:
                     at(p)[k].update(kept)
+        for p, ats in before.get("js", {}).items():
+            for commit, was in ats.items():
+                kept = was["by"] - set(items)
+                if kept:
+                    at_ = js.setdefault(p, {}).setdefault(commit, {"by": set(), "fns": {}})
+                    at_["by"].update(kept)
+                    for k, who in was["fns"].items():
+                        at_["fns"].setdefault(k, set()).update(who - set(items))
         now = {(r["side"], r["setup"]) for r in runs}
         runs += [r for r in before["runs"] if (r["side"], r["setup"]) not in now]
-    return {"schema": SCHEMA, "runs": runs, "files": files}
+    return {"schema": SCHEMA, "runs": runs, "files": files, "js": js}
 
 
 def save(m, path=MAP):
@@ -166,7 +236,10 @@ def save(m, path=MAP):
             if f[k]:
                 out[k] = group(f[k])
         files[p] = out
-    doc = {"schema": SCHEMA, "runs": m["runs"], "names": names, "groups": groups, "files": files}
+    js = {p: {c: {"by": group(at["by"]), "fns": [[s, -e, lead, fn, group(who)] for (s, e, lead, fn), who in
+                                                 sorted(at["fns"].items())]} for c, at in sorted(ats.items())}
+          for p, ats in sorted(m["js"].items())}
+    doc = {"schema": SCHEMA, "runs": m["runs"], "names": names, "groups": groups, "files": files, "js": js}
     raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     with open(path, "wb") as fh, gzip.GzipFile(filename="", mode="wb", fileobj=fh, mtime=0) as z:
         z.write(raw)
@@ -186,7 +259,9 @@ def load(path=MAP):
     files = {p: {"ran": {fn: sets[g] for fn, g in f.get("ran", {}).items()},
                  **{k: sets[f[k]] if k in f else frozenset() for k in ("got", "read", "list")}}
              for p, f in doc["files"].items()}
-    return {"schema": SCHEMA, "runs": doc["runs"], "names": set(names), "files": files}
+    js = {p: {c: {"by": sets[at["by"]], "fns": {(s, -e, lead, fn): sets[g] for s, e, lead, fn, g in at["fns"]}}
+              for c, at in ats.items()} for p, ats in doc.get("js", {}).items()}
+    return {"schema": SCHEMA, "runs": doc["runs"], "names": set(names), "files": files, "js": js}
 
 
 def read_lists(path):
@@ -417,6 +492,94 @@ def of_python(m, old, new, path, head):
     return who, nobody
 
 
+def _hunks(root, base, head, old, new):
+    """[(first old line, how many, [new lines])] of one file; how many 0: put in after that line."""
+    r = subprocess.run(["git", "-C", str(root), "diff", "-U0", "--no-color", "--no-ext-diff", "%s:%s" % (base, old),
+                        "%s:%s" % (head, new)], capture_output=True)
+    if r.returncode:
+        raise ValueError(r.stderr.decode("utf-8", "replace").strip())
+    out = []
+    for line in r.stdout.decode("utf-8", "replace").split("\n"):
+        at = re.match(r"@@ -(\d+)(?:,(\d+))? \+", line)
+        if at:
+            out.append((int(at[1]), int(at[2] if at[2] is not None else 1), []))
+        elif out and line[:1] == "+":
+            out[-1][2].append(line[1:])
+    return out
+
+
+def _words_only(lines):
+    return all(not x.strip() or x.strip().startswith("//") for x in lines)
+
+
+def _new_functions(lines):
+    """Whole functions put in, and nothing else: whoever calls them is changed too."""
+    text = re.sub(r"/\*.*?\*/", "", "\n".join(x for x in lines if not x.strip().startswith("//")), flags=re.S).strip()
+    return bool(re.match(r"(async\s+)?function\b", text)) and text.count("{") == text.count("}") and text[-1:] == "}"
+
+
+def of_script(m, root, base, head, old, new):
+    """Who ran what changed in a page's script -> ({name: {why}}, [what no page ran]), or None where that is not known:
+    then whoever opened it."""
+    ats = m.get("js", {}).get(old)
+    if not ats:
+        return None
+    try:
+        hunks = _hunks(root, base, head, old, new)
+        was = {c: _hunks(root, base, c, old, old) for c in ats}
+        text = Tree(root, base).text(old).split("\n")
+    except (ValueError, AttributeError):
+        return None                                     # the commit of the run is not in this repository any more
+    who, nobody = {}, []
+    everyone = set(m["files"].get(old, {}).get("read") or ())
+    seen = set().union(*(at["by"] for at in ats.values()))
+    for n in everyone - seen:
+        who.setdefault(n, set()).add("%s (which functions its pages ran is not known)" % old)
+
+    def there(line, hs):
+        """A line of the base as lines of the run's own copy: itself moved, or where it was not the same, the ones
+        round it."""
+        moved = 0
+        for a, n, lines in hs:
+            if n and a <= line < a + n:
+                return [a + moved - 1, a + moved + len(lines)]
+            if (a if n else a + 1) > line:
+                break
+            moved += len(lines) - n
+        return [line + moved]
+
+    def owners(fns, line, between):
+        """The functions a changed line belongs to: the innermost, and the one it is written in where the line is also
+        that one's.  between: put in after the line, so a function that ends or starts there is not it."""
+        out = []
+        for (s, e, lead, fn), names in reversed(list(fns)):
+            e = -e
+            if not (s <= line and line + between <= e):
+                continue
+            out.append((fn, names))
+            if between or ((lead or s < line) and (lead or line < e)):
+                return out
+        return out + [None]                             # the script's own statements
+
+    for a, n, lines in hunks:
+        gone = text[a - 1:a - 1 + n]
+        if _words_only(gone) and (_words_only(lines) or _new_functions(lines)):
+            continue
+        for c, at in ats.items():
+            for line in range(a, a + max(n, 1)):
+                if n and _words_only([text[line - 1]]):
+                    continue
+                for t in there(line, was[c]):
+                    for one in owners(at["fns"].items(), t, 0 if n else 1):
+                        name = one[0] or "a function at line %d" % line if one else "its own statements"
+                        names = one[1] if one else at["by"]
+                        for x in names:
+                            who.setdefault(x, set()).add("%s: %s" % (old, name + "()" if one and one[0] else name))
+                        if not names:
+                            nobody.append(name)
+    return who, sorted(set(nobody))
+
+
 def reach(m, root, base, head):
     """-> {"who": {item: {why, ...}}, "unknown": [(path, why)], "quiet": [paths whose change runs nothing],
     "nobody": {path: [functions no item ran]}}."""
@@ -457,6 +620,14 @@ def reach(m, root, base, head):
                 quiet.append(path)                      # words, or a function that is new and called by a changed one
                 found = True
             found = found or bool(got)
+        elif letter in "MR" and path.endswith(".js") and (ran := of_script(m, root, base, head, old, new)):
+            for n, why in ran[0].items():
+                who.setdefault(n, set()).update(why)
+            if ran[1]:
+                nobody[path] = ran[1]
+            if not ran[0] and not ran[1]:
+                quiet.append(path)
+            found = True
         elif letter != "A":
             add(entry.get("read") or (), path)
             if path.endswith(".py"):                    # gone

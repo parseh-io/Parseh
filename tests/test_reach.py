@@ -2,6 +2,7 @@
 """What a change reaches (tests/reach.py, a0.8.8): the recorder, the map and the answer, on a small repository."""
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -137,6 +138,83 @@ class Repo(unittest.TestCase):
         who, r = self.ask(self.map(test_a={"read": ["lib/page.js"]}, test_b={"read": ["lib/data/x.json"]}),
                           "lib/page.js", "2")
         self.assertEqual((who, r["unknown"]), ({"test_a"}, []))
+
+    PAGE = """(function () {
+  var N = 1;
+  // a word
+  function draw(x) {
+    x.forEach(function (e) {
+      e.go();
+    });
+  }
+  function other() { return N; }
+  draw([]);
+})();
+"""
+
+    def pages(self):
+        """What two pages ran, as Chromium says it (tests/reachsite/playwright.mjs): one drew, one did not; a third suite
+        opened the script and its page was not seen, and a fourth reads its text itself."""
+        self.write("lib/page.js", self.PAGE)
+        self.base = self.commit()
+        at = {}
+        for name, start in (("", "(function () {"), ("draw", "function draw"), ("in", "function (e)"), ("other", "function other")):
+            s = self.PAGE.index("function", self.PAGE.index(start))
+            d = 0
+            for k in range(self.PAGE.index("{", s), len(self.PAGE)):
+                d += {"{": 1, "}": -1}.get(self.PAGE[k], 0)
+                if not d:
+                    break
+            at[name] = [s, k + 1]
+        lists = {}
+        for who, ran in (("draws", {"", "draw", "in"}), ("opens", {"", "other"}), ("unseen", None), ("reads", {"", "draw"})):
+            out = self.top / who
+            out.mkdir()
+            (out / "1").write_text("read lib/page.js\tlib/serve.py:send\n", encoding="utf-8")
+            if ran is not None:
+                (out / "js-1.jsonl").write_text(json.dumps({"path": "/a/lib/page.js", "length": len(self.PAGE), "fns": [
+                    [0, len(self.PAGE), 1, ""]] + [[*at[n], int(n in ran), n] for n in at]}) + "\n", encoding="utf-8")
+            if who == "reads":
+                (out / "deno.jsonl").write_text(json.dumps({"permission": "read", "value": "lib/page.js"}) + "\n", encoding="utf-8")
+            lists["tests/%s.mjs" % who] = reach.fold(out, self.root)
+        self.assertNotIn("js", lists["tests/reads.mjs"])
+        m = reach.make([{"side": "browser", "commit": self.base, "setup": "bare", "started": "s", "items": lists}])
+        return reach.load(reach.save(m, self.top / "map.gz"))
+
+    def who_of(self, m, old, new):
+        self.write("lib/page.js", self.PAGE.replace(old, new))
+        self.commit()
+        r = reach.reach(m, self.root, self.base, "HEAD")
+        return {n[6:-4] for n in r["who"]}, r
+
+    def test_a_scripts_function_changed_names_whose_page_ran_it_and_who_was_not_seen(self):
+        m, always = self.pages(), {"unseen", "reads"}
+        for old, new, who in (("e.go()", "e.went()", {"draws"}), ("x.forEach", "y.forEach", {"draws"}),
+                              ("return N;", "return N + 1;", {"opens"}), ("var N = 1", "var N = 2", {"draws", "opens"}),
+                              ("  draw([]);", "  draw([1]);", {"draws", "opens"}),
+                              ("    });\n", "    });\n    x.push(1);\n", {"draws"})):
+            with self.subTest(new):
+                got, r = self.who_of(m, old, new)
+                self.assertEqual((got, r["unknown"]), (who | always, []))
+
+    def test_a_scripts_comment_or_a_new_function_names_only_who_was_not_seen(self):
+        m = self.pages()
+        for old, new in (("// a word", "// another"),
+                         ("  draw([]);", "  /* new */\n  function third() {\n    return 3;\n  }\n  draw([]);")):
+            with self.subTest(new):
+                self.assertEqual(self.who_of(m, old, new)[0], {"unseen", "reads"})
+
+    def test_a_script_that_moved_since_the_map_was_made_is_followed(self):
+        m = self.pages()
+        self.PAGE = self.PAGE.replace("  // a word", "  var M = 2;\n  var O = 3;\n  // a word")
+        self.write("lib/page.js", self.PAGE)
+        self.base = self.commit()
+        self.assertEqual(self.who_of(m, "return N;", "return M;")[0], {"opens", "unseen", "reads"})
+
+    def test_a_commit_of_the_map_that_is_gone_goes_by_who_opened_the_script(self):
+        m = self.pages()
+        m["js"]["lib/page.js"] = {"0" * 40: v for v in m["js"]["lib/page.js"].values()}
+        self.assertEqual(self.who_of(m, "e.go()", "e.went()")[0], {"draws", "opens", "unseen", "reads"})
 
     def test_a_file_nobody_is_known_to_read_is_said_and_the_gate_is_part_of_the_answer(self):
         who, r = self.ask(self.map(test_b={"read": ["lib/data/x.json"]}), "lib/page.js", "2")

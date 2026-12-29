@@ -34,7 +34,7 @@ async function snapshot(dir) {
     }
   }
   await walk(dir);
-  return out;
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a < b ? -1 : 1));   // a folder says its names in no order
 }
 
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN')});

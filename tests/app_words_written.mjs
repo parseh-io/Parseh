@@ -33,6 +33,14 @@ try {
     for (let n = 0; n < 12 && !(wrote && none); n++) {
       await p.goto(new URL('/words/fa-en/study', p.url()).href);
       await until(() => p.locator('#study-stage [data-wd-sentence] .wd-w').count(), 'an exercise with a sentence', {ms: 15000});
+      // the day's date draws the sentence: where it has not the word of the written entries, the page is asked for others
+      const there = async () => (await p.locator('#study-stage [data-wd-sentence] .wd-w').allTextContents()).map(t => t.trim()).includes(KEY);
+      const other = p.locator('[data-wd-another]');
+      while (!wrote && !await there() && await other.count() && await other.isEnabled()) {
+        const was = await other.textContent();
+        await other.tap();
+        await until(async () => await other.textContent() !== was, 'another sentence', {ms: 8000});
+      }
       const right = p.locator('#study-stage .ex-option[data-correct="1"]');
       if (await right.count()) await right.first().tap();
       else if (await p.locator('#study-stage .ex-typed-input').count()) await p.locator('#study-stage .ex-typed-input').first().fill('x');
