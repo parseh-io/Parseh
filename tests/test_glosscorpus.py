@@ -7,6 +7,7 @@ unit one key), so the aligner and the earned rule are what is tested: nothing is
 but the stand-in's."""
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -158,6 +159,98 @@ class Counts(Base):
     def test_no_collection_none(self):
         got = glosscorpus.compile("ca", "en", workers=1)
         self.assertEqual(got["state"], "no collection")
+
+
+class LargeCollection(Base):
+    """What only a large collection reaches, on one made here: more chunks than there are processes, the words asked of
+    the dictionaries in processes too (2,000 of them), the aligner's second block and the second look at the cancel
+    while counting (20,000 pairs).  tests/glosscount_page.mjs counts a small part of a real collection."""
+    WORDS, PAIRS = 2400, 20600
+
+    def setUp(self):
+        super().setUp()
+        c = corpus.create(os.path.join(self.cdir, "fa-en.db"))
+        # each word in 17 sentences or so, with another neighbour each time, so that the aligner tells them apart
+        rows = [(n + 1, "ka%d ka%d." % (n % self.WORDS, (n * 7 + n // self.WORDS) % self.WORDS),
+                 "en%d en%d." % (n % self.WORDS, (n * 7 + n // self.WORDS) % self.WORDS)) for n in range(self.PAIRS)]
+        rows[10] = (11, "boom ka1.", "en1.")                    # the reader refuses it
+        rows[20] = (21, "ka1 " * 61, "en1.")                    # a paragraph, not a sentence
+        c.executemany("INSERT INTO pair (id, src, dst) VALUES (?, ?, ?)", rows)
+        c.commit()
+        c.close()
+        glosscorpus.CHUNK = 1000                                # 21 chunks
+
+        def read(code, sentence):
+            if "boom" in sentence:
+                raise ValueError("a sentence the reader refuses")
+            return units(code, sentence)
+        glosscorpus.units_of = read
+        self.asked = os.path.join(self.tmp, "asked")
+
+        def named(code, gloss, text):
+            with open(self.asked, "a") as f:
+                f.write("%d\n" % os.getpid())
+            return ["en" + text[2:]]                          # ka5: en5
+        glosscorpus.named_of = named
+        glosscorpus.PHRASES = False
+
+    def rows(self):
+        c = sqlite3.connect(glosscorpus.path_for("fa", "en"))
+        try:
+            tables = sorted(r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'") if r[0] != "meta")
+            return {t: sorted(map(repr, c.execute("SELECT * FROM %s" % t))) for t in tables}
+        finally:
+            c.close()
+
+    @unittest.skipIf(os.name == "nt", "the made reader reaches the processes by a fork")
+    def test_many_processes_stopped_and_resumed_count_as_one_does(self):
+        alone = glosscorpus.compile("fa", "en", workers=1)
+        self.assertEqual((alone["state"], alone["pairs"]), ("done", self.PAIRS - 2))    # those two left out, no more
+        want = self.rows()
+        self.assertEqual([x[0] for x in glosscorpus.counts("fa", "en", "ka5")][:1], ["en5"])
+        os.unlink(self.asked)
+        shutil.rmtree(glosscorpus._work_dir("fa", "en"), ignore_errors=True)       # read again, from nothing
+        said = []
+        got = glosscorpus.compile("fa", "en", workers=3, force=True, say=lambda *a: said.append(a),
+                                  cancel=lambda: ("reading", 5, 21) in said)
+        self.assertEqual(got["state"], "stopped")
+        self.assertEqual(said[-1], ("reading", 5, 21))          # heard between two chunks, others still to be read
+        said = []
+        got = glosscorpus.compile("fa", "en", workers=3, force=True, say=lambda *a: said.append(a))
+        self.assertEqual((got["state"], got["resumed"], got["pairs"]), ("done", 5, self.PAIRS - 2))
+        self.assertIn(("counting", 20000, self.PAIRS - 2), said)
+        with open(self.asked) as f:
+            pids = set(f.read().split())
+        self.assertGreater(len(pids), 1)                        # the dictionaries were asked in processes
+        self.assertNotIn(str(os.getpid()), pids)
+        self.assertEqual(self.rows(), want)
+
+    @unittest.skipIf(glosscorpus._np() is None, "numpy is not here: the aligner has no blocks without it")
+    def test_the_aligner_in_blocks_links_as_in_one(self):
+        np = glosscorpus._np()
+        seen = []
+
+        One = glosscorpus._Side
+
+        class Side(One):
+            def __init__(self, np, A, Aoff, B, Boff, nA, nB):
+                super().__init__(np, A, Aoff, B, Boff, nA, nB)
+                seen.append(len(self.chunks))
+                whole = One(np, A, Aoff, B, Boff, nA, nB, chunk_pairs=10 ** 9)
+                whole.train()
+                self.whole = whole
+
+            def best(self):
+                got = super().best()
+                np.testing.assert_allclose(self.t, self.whole.t)
+                np.testing.assert_array_equal(got, self.whole.best())
+                return got
+        glosscorpus._Side = Side
+        try:
+            self.assertEqual(glosscorpus.compile("fa", "en", workers=1)["state"], "done")
+        finally:
+            glosscorpus._Side = One
+        self.assertEqual(seen, [2, 2])                          # each direction, in two blocks
 
 
 class Phrases(Base):

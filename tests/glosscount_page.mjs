@@ -9,7 +9,9 @@ import { startServer } from './lib/server.mjs';
 //
 // HOW COMMON EACH MEANING IS, FROM THE READING HELP (a0.8.7, lib/glosscount.py, lib/glosscount.js).  The real
 // serve.main over a temporary tree (tests/glossjob_harness.py), its dictionaries linked from GLOSSCOUNT_DATA and the
-// count reading GLOSSCOUNT_SENTENCES (a small real collection: the real lib/glosscorpus.compile runs).  Every action
+// count reading A SMALL FIXED PART of GLOSSCOUNT_SENTENCES' collection (some 12,000 pairs, the same every run: the real
+// lib/glosscorpus.compile runs over them).  The whole of the full set-up's, 523,000 pairs, took 11 to 13 minutes of a
+// 15-minute limit; what only its size reached is held by tests/test_glosscorpus.py (LargeCollection).  Every action
 // the page's own: the Persian card's row says what the count is and how long, Count starts it, its progress shows,
 // Stop stops it with what was read kept, Go on finishes it, and the row says "Counted on <date>"; a language (no
 // sentences) is refused with the row that fetches them; nothing starts by itself on a load; light and dark, 1280 and
@@ -39,11 +41,33 @@ async function shot(page, name) {
 const TMP = await Deno.makeTempDir({prefix: 'parseh-glosscount-', dir: Deno.env.get('TMPDIR') || undefined});
 const b = await run(PY, ['tests/glossjob_harness.py', 'build', TMP]);
 if (b.code) throw Error(b.err);
+// THE PART: one pair in so many through the whole collection, so that each of its own collections is in it, its short
+// sentences and its long.  Some 12,000 are three full chunks of the reading (glosscorpus.CHUNK) and the start of a
+// fourth: Stop, heard as the first is kept, always finds others unread
+const PART = TMP + '/sentences';
+await Deno.mkdir(PART);
+const p = await run(PY, ['-c', `import sqlite3, sys
+src, dst = sys.argv[1:]
+c = sqlite3.connect(dst, uri=True)
+c.execute("ATTACH ? AS whole", ("file:%s?mode=ro" % src,))
+tables = [r for r in c.execute("SELECT name, sql FROM whole.sqlite_master WHERE type = 'table' AND name IN ('pair', 'xpair')")]
+step = max(1, sum(c.execute("SELECT COALESCE(MAX(id), 0) FROM whole.%s" % t).fetchone()[0] for t, _ in tables) // 12000)
+n = 0
+for t, sql in tables:
+    c.execute(sql)
+    last = c.execute("SELECT COALESCE(MAX(id), 0) FROM whole.%s" % t).fetchone()[0]
+    for i in range(1, last + 1, step):
+        n += c.execute("INSERT INTO main.%s SELECT * FROM whole.%s WHERE id = ?" % (t, t), (i,)).rowcount
+c.commit()
+print(n)`, SENT + '/fa-en.db', PART + '/fa-en.db']);
+if (p.code) throw Error(p.err);
+const PAIRS = +p.out;
+console.log(`the part: ${PAIRS} pairs of ${SENT}/fa-en.db`);
 // the computer over the tree built above (TMP, kept across its three starts), through the one launcher
 async function boot(extra) {
   const lan = extra.includes('--lan');
   const srv = await startServer({harness: 'tests/glossjob_harness.py',
-    args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only', '--sentences', SENT, ...extra], ready: '/__version',
+    args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only', '--sentences', PART, ...extra], ready: '/__version',
     // only a device on the network needs what it prints (the code); a computer's run prints into nothing (with its
     // output piped and never read, the count once hung after Go on)
     stdout: lan ? 'piped' : 'null', env: lan ? {PYTHONUNBUFFERED: '1'} : {}});
@@ -130,6 +154,10 @@ try {
   await rowState(page, 'fa-en', s => s === 'done', 1500, 'Go on finishes it');
   const done = await row(page, 'fa-en').innerText();
   assert(/Counted on \d+ \w+ 20\d\d/.test(done), 'done with the date: ' + done.split('\n').find(l => /Counted/.test(l)));
+  // what the Stop interrupted is all in the count: a side of over 60 words, or with none, is left out, and no more
+  const n = await page.evaluate(async () => (await (await fetch('/lookup/api/countstate', {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: 'fa', gloss: 'en'})})).json()).done.pairs);
+  assert(n <= PAIRS && n > PAIRS * 0.9, `the count has the part's pairs, those read before the Stop and after it: ${n} of ${PAIRS}`);
   await shot(page, 'count-done-1280-light');
   await ctx.close();
   for (const [w, scheme] of [[390, 'dark'], [1280, 'dark'], [390, 'light']]) {
