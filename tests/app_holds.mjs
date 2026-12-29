@@ -473,6 +473,18 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const docRel = docAt(D).slice(D.length + 1);
     check(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
            'the partner holds the seeded deck and document (the first sync sent them)');
+    // A LIST WITH THE TAKE BAR goes back to where it was left, and again 0.3, 0.8, 1.5 and 2.5 s later, until a finger
+    // touches the page (lib/takebar.js restorePlace).  A script that scrolls touches nothing, and the list went back
+    // from under the tap: so a finger drags the list a little first, as a person's does
+    async function openList(path) {
+      await dev.open(path);
+      await until(() => page.evaluate(() => !!document.querySelector('.tb-list')), path + ': the list drawn by the take bar', {ms: 20000});
+      const {width: w, height: h} = page.viewportSize(), at = dy => [{x: Math.round(w / 2), y: Math.round(h * 0.6) - dy}];
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: at(0)});
+      for (const dy of [12, 24, 36]) await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: at(dy)});
+      await sleep(120);          // the finger rests before it lifts: lifted while moving, the list would run on
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    }
     async function hold(sel) {
       // once it stands still: the lines of where each card is come after the cards, and the finger came down on another's
       const r = await still(() => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
@@ -485,7 +497,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
       await calm();
     }
     // the decks' shelf: a hold on a card, then Remove from this device (a card's ⋯ menu is not drawn in the app)
-    await dev.open('/exercises/');
+    await openList('/exercises/');
     await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 'the deck\'s card, its state read', {ms: 10000});
     await hold(`article[data-path="${DECK}"] .badges`);
     const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
@@ -515,7 +527,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await sheetGone('Keep it');
     check(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
     // the studio's library: a hold, then Remove from this device
-    await dev.open('/studio/');
+    await openList('/studio/');
     await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 'the document\'s card, its state read', {ms: 10000});
     await hold(`#cards a.card[data-id="${DOC}"]`);
     const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
@@ -538,7 +550,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const made = await page.evaluate(() => fetch('/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({markdown: '---\nlang: en\ntitle: Only here\n---\n# Only here\n\nA line.\n'})}).then(r => r.json()));
     const newId = (made.meta || made.doc || made).id;
-    await dev.open('/studio/');
+    await openList('/studio/');
     await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), newId), 'the new document\'s card, its state read', {ms: 10000});
     await hold(`#cards a.card[data-id="${newId}"]`);
     // review lane F1 (decision 2): Remove from this device is live only for a thing a computer holds; a document
@@ -563,7 +575,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     // the library draws itself again once the delete is answered: another page opened before that is overtaken by it
     if (!await reloaded()) failed('the library was not drawn again after Delete…');
     dev.partnerBack();
-    await dev.open('/m/settings/holds/');
+    await openList('/m/settings/holds/');
     await until(() => page.evaluate(() => !!document.querySelector('[data-putback-doc]')), 'the documents\' bin with its Put back', {ms: 15000});
     const binOrder = await page.evaluate(() => [...document.querySelectorAll('.ah-binhead ~ .as-card h3')].map(h => h.textContent));
     check(binOrder[0] === 'Recently deleted books' && binOrder[1] === 'Recently deleted documents', 'Settings: the books\' and the documents\' bins under the heading: ' + binOrder.join(' | '));
@@ -573,7 +585,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
            'Put back: the document is in the library again');
 
     console.log('\n== the one select bar on the books\' shelf, Delete… to the bin, Put back (review lane F1, decision 2)');
-    await dev.open('/m/books/');
+    await openList('/m/books/');
     await until(() => page.evaluate(() => !!document.querySelector('.m-book[data-ah-del]')), 'the shelf\'s cards made ready for the select mode', {ms: 10000});
     const UNB = dev.seeded.unbuilt.replace(/^\/books\//, '');          // italian/mini-it, no reader
     const hasB = rel => { try { Deno.statSync(D + '/root/books/' + rel + '/book.json'); return true; } catch (_) { return false; } };
@@ -623,7 +635,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     check(await seen(() => !hasB(UNB), 15000), 'the book left the shelf');
     check(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
     await until(() => page.evaluate(() => !window.__ahBefore && location.pathname === '/m/books/' && document.readyState === 'complete'), 'the books\' shelf drawn again', {ms: 10000});
-    await dev.open('/m/settings/holds/');
+    await openList('/m/settings/holds/');
     await until(() => page.evaluate(() => !!document.querySelector('[data-putback-book]')), 'the books\' bin with its Put back', {ms: 15000});
     await tap('[data-putback-book]');
     check(await seen(() => hasB(UNB), 10000), 'Put back: the book is on the shelf again');
