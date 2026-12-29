@@ -253,11 +253,12 @@ def sizes():
 
 def status():
     """Everything the page draws, from files alone.  It loads nothing."""
-    here = os.path.isdir(FOLDER)
+    now = job()             # before the files (a0.8.8): an install that ends meanwhile is still running in this answer, and
+    here = os.path.isdir(FOLDER)                            # the page asks again; "done, not installed" was its last word
     return {"folder": FOLDER, "python": python(), "serving_python": sys.executable, "platform": platform_key(),
             "cannot": cannot_run(), "runtime": runtime_here(), "model": model_here(), "installed": installed(),
             "pin": pin() if installed() else None, "sizes": sizes(), "on_disk": _tree_size(FOLDER) if here else 0,
-            "job": job(), "in_use": in_use(), "worker_running": WORKER_PROGRAM.alive(),
+            "job": now, "in_use": in_use(), "worker_running": WORKER_PROGRAM.alive(),
             "model_id": pins.MODEL_REPO, "revision": pins.MODEL_REVISION, "torch": pins.TORCH_VERSION,
             "transformers": pins.TRANSFORMERS_VERSION}
 
