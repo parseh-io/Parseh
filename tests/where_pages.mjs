@@ -399,7 +399,8 @@ const tl = async () => flat(await page.locator('.tl-stat').textContent());
    others hid -- each control that a script of its own puts in the bar pushed the text down too (lib/parseh.js barRoom).
    So those scripts are held until the text has been drawn, and the answer until they are in: no delay is guessed. */
 const LATE = /\/lib\/(jobs|pagesettings|gear-reader|later|later-cards|later-reader|vocab|vocab-reader|names-reader|written|mobilereader|explain)\.js/;
-async function firstOpening(url, host, bar, text, what, phone = true) {
+const LATE_DOC = /\/(static\/gear|lib\/(guidelink|jobs))\.js/;
+async function firstOpening(url, host, bar, text, what, {phone = true, late = LATE, whole = ['.pg-gear', '.later-btn', '.vocab-btn', '.px-guide', '#nmdoor', '#dictmode:not([hidden])'], least = 6} = {}) {
   for (const t = Date.now(); Date.now() - t < 60000 && !await Deno.stat(mac.tree + '/config/sync/jobs-before.json').catch(() => null); await sleep(200));
   const forms = [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
                  ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]];
@@ -415,24 +416,25 @@ async function firstOpening(url, host, bar, text, what, phone = true) {
     }, [host, bar, text]);
     let drawn, ready, held = 0;
     const isDrawn = new Promise(r => { drawn = r; }), isReady = new Promise(r => { ready = r; });
-    if (phone) await p.route(LATE, async r => { held++; await isDrawn; await r.continue().catch(() => {}); });
+    await p.route(late, async r => { held++; await isDrawn; await r.continue().catch(() => {}); });
     await p.route(/__jobs\/where/, async r => { await isReady; await r.continue().catch(() => {}); });
     await p.goto(mac.base + url, {waitUntil: 'commit'});
     await seen(() => p.evaluate(() => (window.__bar || []).length > 2), `${tag}: the text is on the screen`, {every: 30});
     const first = await p.evaluate(() => __bar.at(-1));
     drawn();
     await p.waitForLoadState('load');
-    if (phone) await seen(() => p.evaluate(() => ['.pg-gear', '.later-btn', '.vocab-btn', '.px-guide', '#nmdoor', '#dictmode:not([hidden])'].every(x => document.querySelector('header ' + x))), `${tag}: the bar's own controls are in it`);
-    const early = await p.evaluate(() => __bar.at(-1));
+    // the choice too, as it was the last time: it is drawn while the answer is still held
+    await seen(() => p.evaluate(([bar, all]) => all.every(x => document.querySelector(bar + ' ' + x)), [bar, [...whole, host + ' select']]), `${tag}: the bar's own controls are in it`);
+    const early = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(__bar.at(-1))))));
     ready();
     await seen(() => p.evaluate(h => [...document.querySelectorAll(h + ' option')].map(o => o.textContent).join().includes('Linux box'), host), `${what}, ${form}: the choice is there`);
     await seen(() => p.evaluate(() => __bar.some(x => x[2])), `${what}, ${form}: and to be used`);
     await sleep(300);
     const got = await p.evaluate(() => { const S = __bar, z = S.at(-1); return {first: S[0], last: z, frames: S.length, text: Math.max(...S.map(x => Math.abs(x[1] - z[1])))}; });
-    if (phone) check(held > 5 && first[0] < got.last[0], `${tag}: the text was drawn before the bar was whole (${held} scripts held; the bar ${first[0]}px, then ${got.last[0]}px)`);
+    check(held >= least && !first[2] && (!phone || first[0] < got.last[0]), `${tag}: the text was drawn before the bar was whole (${held} scripts held; the bar ${first[0]}px, then ${got.last[0]}px)`);
     check(!early[2] && Math.abs(early[0] - got.last[0]) <= 1, `${tag}: the bar keeps its height when the answer comes`, JSON.stringify([early, got.last]));
     check(got.text <= 1, `${tag}: the text keeps its place from the first frame it is in (${got.text}px; ${JSON.stringify(got)})`);
-    if (SHOTS && phone) await p.screenshot({path: `${SHOTS}/first-${form.replace(/ /g, '-')}-${theme}.png`});
+    if (SHOTS) await p.screenshot({path: `${SHOTS}/first-${phone ? '' : 'doc-'}${form.replace(/ /g, '-')}-${theme}.png`});
     await ctx.close();
   }
 }
@@ -507,7 +509,10 @@ async function estimatePart() {
 async function studioPart() {
   const made = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page\nlanguage: english\n---\n\n# A page\n\nSome words.\n'});
   const id = made.j.id || (made.j.meta || {}).id;
-  await firstOpening(`/studio/doc/${id}`, '#build-where', 'header.topbar', '.metabar', 'a studio document', false)       // a phone's layout has no such bar;
+  const ex = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page with an exercise\nlanguage: english\n---\n\n# A page\n\n:::exercise single-choice\nprompt: Which one is a shop?\n- [x] a bookshop\n- [ ] a cloud\n:::\n'});
+  // a phone's layout has no such bar
+  for (const [doc, what, more] of [[id, 'a studio document', []], [ex.j.id || (ex.j.meta || {}).id, 'a studio document with an exercise', ['#btn-add-all:not([hidden])']]])
+    await firstOpening(`/studio/doc/${doc}`, '#build-where', 'header.topbar', '.metabar', what, {phone: false, late: LATE_DOC, whole: ['.pg-gear', '.px-guide', ...more], least: 3});
   await page.goto(`${mac.base}/studio/doc/${id}`);
   await compact('#build-where', 'Linux box');
   await shoot(page, 'studio-before');

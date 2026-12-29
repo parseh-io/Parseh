@@ -1018,6 +1018,7 @@ def page_doc(h, doc_id):
                                   docs=store.doc_index(),
                                   deck_button=decks_here, latex_defer=True)
     m = _lang_mapping(doc["target"])
+    glosses = htmlgen.glosses(markdown)
     m.update({
         "DECKS_BASE": DECKS_BASE if decks_here else "",
         "NOTES_SOURCE": htmlgen.esc(source),
@@ -1029,7 +1030,9 @@ def page_doc(h, doc_id):
         "BACKLINKS": linked,
         "BACKLINKS_N": str(linked_n),
         "META_JSON": json_for_script(meta),
-        "GLOSSES_JSON": json_for_script(htmlgen.glosses(markdown)),
+        "GLOSSES_JSON": json_for_script(glosses),
+        # shown from the first frame where static/app.js will show it: it widens the bar, and the text went down
+        "ADD_ALL_HIDDEN": "" if decks_here and (glosses or 'class="ex-to-deck"' in doc["html"]) else " hidden",
         # ?live=1: this page is the preview of an editor open in another tab
         # (static/live.js); the page is the same one, drawn from the editor's
         # text as it is typed
