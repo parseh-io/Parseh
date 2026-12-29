@@ -22,7 +22,10 @@ python3 tests/run_browser.py --tier gate
 
 **Where the files are.** Both runners keep what the tests write in memory (`tests/memfiles.py`; `--files disk` for the
 old place), because Parseh asks the disk to have every record of a sync and a test's disk is thrown away. The timing
-tier stays on the disk. A test that needs a real disk finds a folder of one in `PARSEH_TEST_DISK`.
+tier stays on the disk. A test that needs a real disk finds a folder of one in `PARSEH_TEST_DISK`. The run's first line
+and its record (`memory`) say where the files are: read it before a red is called slow. A browser suite's `TMPDIR` must
+be short, for the browser's socket: where yours is long the suites' files are in a second folder of the run's, in memory
+when the run is and in `~/.cache/pb` when it is on the disk, and the same line says which.
 
 **The tools around the runners**, each with its use in `docs/releasing.md`, step 1:
 

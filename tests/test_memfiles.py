@@ -74,11 +74,52 @@ class Choice(unittest.TestCase):
                           memfiles.asked("auto", "full")], ["disk", "memory", "auto"])
 
 
+    # --- the short folder, for a browser's socket
+
+    LONG = "/shm-stand-in/" + "a-long-folder/" * 5
+
+    def short(self, base, memory, files="auto", tail=57):
+        return memfiles.short_base(base, memory, tail, 40, files, shm="/shm-stand-in")
+
+    def test_a_run_whose_own_folder_is_short_enough_has_no_other(self):
+        self.stand_in(100, 50, 60)
+        self.assertIsNone(self.short("/shm-stand-in", True)[0])
+        self.assertIsNone(self.short(self.LONG, True, tail=0)[0], "nothing in the run makes a socket")
+
+    def test_files_in_memory_have_their_short_folder_in_memory(self):
+        self.stand_in(100, 50, 60)
+        for files in ("auto", "memory"):
+            base, _, memory, said = self.short(self.LONG, True, files)
+            self.assertEqual((base, memory), ("/shm-stand-in", True))
+            self.assertIn("in memory too", said)
+
+    def test_no_room_for_the_short_folder_refuses_the_run(self):
+        self.stand_in(100, 30, 60)
+        with self.assertRaisesRegex(memfiles.Refused, "has .* free"):
+            self.short(self.LONG, True)
+
+    def test_a_short_folder_on_the_disk_is_said_and_never_under_files_memory(self):
+        with mock.patch.dict(os.environ, HOME="/h"):
+            for memory in (True, False):                # no memory folder to be short in; a run on the disk
+                base, _, there, said = self.short(self.LONG, memory)
+                self.assertEqual((base, there), ("/h/.cache/pb", False))
+                self.assertIn("ON THE DISK, in /h/.cache/pb", said)
+            with self.assertRaisesRegex(memfiles.Refused, "no memory folder.*shorter TMPDIR"):
+                self.short(self.LONG, True, "memory")
+        with mock.patch.dict(os.environ, HOME=self.LONG), self.assertRaisesRegex(memfiles.Refused, "shorter TMPDIR"):
+            self.short(self.LONG, False)
+
+
 @unittest.skipUnless(MEMORY, "no memory folder on this computer (/dev/shm)")
 class Folder(unittest.TestCase):
     def child(self, code):
+        # a home in memory: the run a test kills leaves no folder on the person's disk
+        home = tempfile.mkdtemp(prefix="memfiles-home-", dir=memfiles.SHM)
+        self.addCleanup(shutil.rmtree, home, True)
+        env = {k: v for k, v in os.environ.items() if k not in ("PARSEH_TEST_DISK", "TMPDIR")}
         return subprocess.Popen([sys.executable, "-c", "import sys, time, subprocess\nsys.path.insert(0, %r)\n"
-                                 "import memfiles\n%s" % (str(HERE), code)], stdout=subprocess.PIPE, text=True)
+                                 "import memfiles\n%s" % (str(HERE), code)], stdout=subprocess.PIPE, text=True,
+                                env=dict(env, HOME=home, TMPDIR=home))
 
     def test_the_folder_is_watched_and_gone_at_the_end(self):
         with memfiles.place(1, "memory", every=0.05) as at:
@@ -94,6 +135,24 @@ class Folder(unittest.TestCase):
         self.assertFalse(at.path.exists())
         self.assertFalse(Path(at.disk).exists())
         self.assertEqual(at.record()["files"], "memory")
+
+    def test_a_test_that_needs_a_disk_is_given_one_when_tmpdir_is_in_memory(self):
+        disk = os.environ.get("PARSEH_TEST_DISK") or tempfile.gettempdir()
+        if memfiles.in_memory(disk):
+            self.skipTest("no disk is known here (PARSEH_TEST_DISK)")
+        disk = tempfile.mkdtemp(prefix="memfiles-disk-", dir=disk)
+        self.addCleanup(shutil.rmtree, disk, True)
+        long = tempfile.mkdtemp(prefix="a-long-folder-of-a-test-", dir=memfiles.SHM)
+        self.addCleanup(shutil.rmtree, long, True)
+        with mock.patch.dict(os.environ, PARSEH_TEST_DISK=disk):
+            with memfiles.place(1, disk_base=long, tail=57) as at:
+                self.assertEqual(str(at.disk.parent), disk)
+                self.assertFalse(memfiles.in_memory(at.disk))
+                (at.short / "x").write_bytes(b"x" * 100000)
+                time.sleep(0.1)
+                made = [at.path, at.short, at.disk]
+                self.assertEqual([memfiles.in_memory(d) for d in made], [True, True, False])
+        self.assertEqual([d for d in made if d.exists()], [], "all of the run's folders are removed")
 
     def test_a_run_ended_by_a_signal_removes_its_folder_and_stops_what_it_started(self):
         p = self.child("with memfiles.place(1, 'memory') as at:\n"
