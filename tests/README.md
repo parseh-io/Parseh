@@ -55,6 +55,11 @@ touches a test:
   can take it in between, with suites side by side. In a browser suite `tests/lib/server.mjs` or `applaunch.mjs` does it
   (the lint's `port-range` refuses the old way, and a port drawn from a range); in Python `tests/heldport.py`:
   `Held()` for a server, `nobody(test)` for a port that refuses (`tests/test_heldport.py` reads every file of `tests/`).
+- **No outcome depends on the date.** What the Words door draws by the day (the next word, its exercise) is drawn as on
+  one fixed day in every server a suite starts (`tests/lib/drawday.py`, put in place by `bindfree.py`; a server started
+  past both is a fault). For what is counted by the day, and for any new suite with a date in it, try it:
+  `python3 tests/onday.py 2026-12-31,2027-02-28 deno run --allow-all tests/<suite>.mjs` moves the clock of the server,
+  the browser and the test. No rule of the lint can see this; the drive can.
 - **A check over a list first asserts that the list is not empty.** `rows.every(…)` of no rows is true.
 - **A test says what it needs and gets it**: what the set-up has installed (`tests/installed.py`), what it makes for
   itself, or `tests/noinstalls.py` for the lack of it. Not an environment variable that no run sets.
