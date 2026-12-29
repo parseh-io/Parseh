@@ -1,0 +1,89 @@
+{
+ "_what": "WHAT THE WHOLE CHECK DOES NOT RUN ON THIS COMPUTER, with why (a0.8.8). The release's verdict (python3 tests/testrecord.py release <records>) refuses any other check that did not run, and the owner is given this list with a release. skips: a check that says itself that it was not made (test: the method, or none for a whole suite; reason: words its reason holds). parts: a part of a suite that needs a switch no run gives (switch) and that would otherwise say nothing: the runners write it into every record. An entry goes when what it needs is here; a new one is the owner's to accept.",
+ "skips": [
+  {
+   "side": "browser",
+   "name": "tests/ipad_narration.mjs",
+   "reason": "WebKit",
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+  },
+  {
+   "side": "browser",
+   "name": "tests/words_ipad.mjs",
+   "reason": "WebKit",
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+  },
+  {
+   "side": "py",
+   "name": "tests/smoke.py",
+   "reason": "no example document in exlex/examples/",
+   "why": "the folder ships empty; the same checks run on the fixtures' documents"
+  }
+ ],
+ "parts": [
+  {
+   "side": "browser",
+   "name": "tests/words_list_columns.mjs",
+   "part": "the layout in WebKit",
+   "switch": "PLAYWRIGHT_BROWSERS_PATH",
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+  },
+  {
+   "side": "browser",
+   "name": "tests/words_ui_review.mjs",
+   "part": "the layout in WebKit",
+   "switch": "PLAYWRIGHT_BROWSERS_PATH",
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+  },
+  {
+   "side": "browser",
+   "name": "tests/words_pair_topics.mjs",
+   "part": "the phone's and the tablet's pages in WebKit",
+   "switch": "WEBKIT",
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+  },
+  {
+   "side": "browser",
+   "name": "tests/book_words.mjs",
+   "part": "the reader compared with the one built by d231de8, the commit before the word layer",
+   "switch": "PARSEH_BASE",
+   "why": "that commit is in no repository since the history was made one commit (2026-09-21): it can never run again, and is for the owner to delete"
+  },
+  {
+   "side": "browser",
+   "name": "tests/analysis_door.mjs",
+   "part": "the real analyzers fetched and installed",
+   "switch": "REAL",
+   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
+  },
+  {
+   "side": "browser",
+   "name": "tests/sentmodel_door.mjs",
+   "part": "PyTorch and LaBSE fetched and installed",
+   "switch": "REAL",
+   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
+  },
+  {
+   "side": "browser",
+   "name": "tests/own_dict_pages.mjs",
+   "part": "Get it: the Persian Wiktionary's dump fetched and built",
+   "switch": "OWN_FETCH",
+   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
+  },
+  {
+   "side": "browser",
+   "name": "tests/app_words_after.mjs",
+   "part": "quickmt fetched through the computer's own door",
+   "switch": "WAFTER_REAL",
+   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
+  },
+  {
+   "side": "browser",
+   "name": "tests/youtube_capture.mjs",
+   "part": "two stretches of a real YouTube video recorded",
+   "switch": "YT_REAL",
+   "tier": "timing",
+   "why": "plays from YouTube: a test asks nobody outside the computer"
+  }
+ ]
+}

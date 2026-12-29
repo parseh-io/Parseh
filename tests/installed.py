@@ -2,7 +2,9 @@
 """What a test ABOUT an installed part needs, said in its skip (the tests rework, 12-24): a bare checkout (dict/ holding
 only .gitkeep, no models, no lexicon data, a copy without .git) skips such a test naming the part; where the part is
 installed the test runs.  One place for every suite: needs_dictionaries (the units lane's dbf77790, moved here),
-needs_writer, needs_lexicon, needs_git, needs_analyzer, needs_sentence_model."""
+needs_writer, needs_lexicon, needs_git, needs_analyzer, needs_sentence_model; and folder(), beside_checkout(), the_writer(): WHERE
+a real install is, so that a test which asks one runs wherever the set-up has it, with no variable to remember (a0.8.8:
+eleven tests waited for a PARSEH_... that no run ever gave them)."""
 import os
 import subprocess
 import sys
@@ -10,6 +12,35 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "lib"))
+
+
+def folder(kind):
+    """The set-up's installed folder `kind` (dict, stt, glossmodel ...) as this process may read it -> str: the
+    sandbox's under the runner, the checkout's in a plain run; empty or not there when it is not installed."""
+    import sandbox
+    return str(sandbox.place(kind))
+
+
+def beside_checkout(name):
+    """`name` beside the repository's own checkout -> str: a worktree or a laid copy stands elsewhere, and what lies
+    beside the checkout (the converted translators' folder) is found from the repository they share."""
+    r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True,
+                       text=True)
+    main = os.path.dirname(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else ROOT
+    return os.path.join(os.path.dirname(main), name)
+
+
+def the_writer():
+    """(the writing model's file, a Python that has llama.cpp), or None where one of them is not installed."""
+    import json
+    try:
+        with open(os.path.join(folder("glossmodel"), "writing.json"), encoding="utf-8") as fh:
+            model = json.load(fh).get("path") or ""
+    except (OSError, ValueError):
+        model = ""
+    model = os.path.join(folder("glossmodel"), model) if model else ""
+    python = os.path.join(ROOT, "llm-scoring", "runtime", "bin", "python3")
+    return (model, python) if os.path.isfile(model) and os.path.isfile(python) else None
 
 
 def needs_dictionaries(test, *codes):

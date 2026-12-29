@@ -30,8 +30,26 @@ tier stays on the disk. A test that needs a real disk finds a folder of one in `
 |---|---|
 | `tests/reach.py <base>` | the modules and suites that read what changed since `<base>`, and the commands that run exactly them. **Run what it names before every report.** `tests/reach.json.gz` is its map, made by a whole run with `--reach` |
 | `tests/laysetup.py bare\|full <folder>` | lays a set-up in one command, the files git ignores included; `check` says what a copy lacks |
-| `--against release` | on either runner: which reds are new, which as before (`tests/baseline/`, the last release's records) |
+| `--against release` | on either runner: which reds are new, which as before (`tests/baseline/`, the last release's records). A red as before is a red |
+| `tests/testrecord.py release <records>` | may this commit be released? It reads the whole check's eight records together and names every reason why not |
+| `tests/notrun.json` | what this computer cannot run, with why. A check that ran nowhere and is not in it stops a release |
 | `tests/noinstalls.py` | a test whose words say "no translator", "no dictionary" or "nothing installed" makes it so itself, or it is red in the full set-up |
+
+## No red is carried, and nothing is silently not run
+
+The rule is the owner's (2026-12-29) and `docs/releasing.md`, *No red is carried*, says it whole. For whoever writes or
+touches a test:
+
+- **A red is mended when it is found**, in Parseh or in the test, whoever made it. There is no list of known reds.
+- **A suite red once is mended, not run again.** `tests/repeat.py <suite> -n 20` before the mend is committed.
+- **A part that does not run says so**: `skip(reason)` for a suite, `skipped(what, reason)` for a part of one,
+  `skipTest` or `tests/installed.py`'s markers in Python. A printed line is not counted by anybody, and
+  `tests/lib/browserlint.py` (`silent-skip`) refuses it.
+- **A part that needs a switch no run gives** (a real fetch, WebKit) is declared in `tests/notrun.json`, with the switch and
+  why. A new entry is the owner's to accept.
+- **A check over a list first asserts that the list is not empty.** `rows.every(…)` of no rows is true.
+- **A test says what it needs and gets it**: what the set-up has installed (`tests/installed.py`), what it makes for
+  itself, or `tests/noinstalls.py` for the lack of it. Not an environment variable that no run sets.
 
 **Parallel lanes share three run locks** in one folder (the coordinator's ruling of 2026-12-26; on the owner's
 computer `~/.cache/parseh-tests-tmp/s3/`). Each lets one run at a time, in the form

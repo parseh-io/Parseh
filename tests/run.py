@@ -357,6 +357,7 @@ def main(argv=None):
         testrecord.add(rec, name, r["tier"], r["status"], r["exit"], r["seconds"], counts=r["counts"],
                        skips=r["skips"], parts=r["parts"], copy=r["copy"], log=r["log"], left_out=r["left_out"],
                        checkout=r.get("checkout"))
+    rec["left_out"] += testrecord.parts_left("py", [i["name"] for i in rec["items"]])
     after = checkoutguard.snapshot(Path(a.checkout))
     changed = checkoutguard.changes(before, after)
     if testparts.folder_of():
@@ -373,7 +374,7 @@ def main(argv=None):
     for line in changed:
         print("%sCHECKOUT CHANGED  %s" % (tag, line))
     for left in rec["left_out"]:
-        print("%sleft out (%s): %s" % (tag, left["tier"], left["name"]))
+        print("%sleft out (%s): %s%s" % (tag, left["tier"], left["name"], ", " + left["part"] if "part" in left else ""))
     code = testrecord.exit_code(rec)
     for line in testrecord.summary(rec):
         print(tag + line)

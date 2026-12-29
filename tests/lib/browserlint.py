@@ -9,6 +9,9 @@ is any finding (what the tree will run once the suites are migrated, B5).
 The rules (TODOs/tests-audit/AUDIT-browser.md, section 3):
   async-wait       page.waitForFunction given an async function: its Promise is truthy, so it passes at once (W1)
   skip-exit-0      Deno.exit(0) beside a SKIP: a suite that tested nothing written down green (W2); exit 77 or skip()
+  silent-skip      a suite that prints that something was skipped or not driven and goes on to end green (a0.8.8: four
+                   parts said so in every run and no record had it): check.mjs's skipped(what, reason) counts it; or,
+                   for a part that needs what no run has, tests/notrun.json and `// listed: tests/notrun.json` beside it
   check-true       assert(true, …) / check(true, …) not right after a wait that throws (W7): nothing can make it red
   no-checks        a tests/*.mjs that runs nothing when run and has no "Not a suite" line: the loop calls it green
                    (W3); a shared module belongs in tests/lib/
@@ -35,8 +38,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-RULES = ("async-wait", "skip-exit-0", "check-true", "no-checks", "discarded-until", "long-sleep", "port-range",
+RULES = ("async-wait", "skip-exit-0", "silent-skip", "check-true", "no-checks", "discarded-until", "long-sleep", "port-range",
          "no-toolbox", "own-helper", "own-server", "helper-unread", "tiers")
+SILENT = re.compile(r"""console\.log\(.*(?:\bskipped['"`):]|\bskipped:|\bSKIP\b|\bnot run here\b|\bnot driven\b|"""
+                    r"""\bnot checked\b|\bnothing to drive\b)""")
 OWN_HELPER = re.compile(r"^\s*(?:(?:async\s+)?function\s+(until|eq|assert|check|has|lacks|near|freePort)\s*\(|"
                         r"(?:const|let|var)\s+(until|eq|assert|check|has|lacks|near|freePort)\s*=)")
 TOOLBOX = re.compile(r"""(?:from|import\()\s*['"]\./lib/check\.mjs['"]""")
@@ -156,6 +161,9 @@ def lint_text(name, text, resolve=None):
             add("async-wait", i)
         if re.search(r"Deno\.exit\(\s*0\s*\)", line) and any(re.search(r"skip", raw[j], re.I) for j in range(max(0, i - 3), i + 1)):
             add("skip-exit-0", i)
+        if suite and SILENT.search(line) and "// listed: tests/notrun.json" not in raw[i] and not any(
+                "Deno.exit" in code[j] for j in range(i, min(len(code), i + 3))):
+            add("silent-skip", i)
         if re.search(r"(?<![\w$.])" + CHECK_NAMES + r"\(\s*true\s*,", line):
             # the statement before it, gathered back to its start
             j = i - 1

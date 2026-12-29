@@ -37,6 +37,7 @@ import appmode                                                  # noqa: E402
 import download                                                 # noqa: E402
 import getmt                                                    # noqa: E402
 import getopusmt                                                # noqa: E402
+import installed                                                # noqa: E402
 import languages                                                # noqa: E402
 import notices                                                  # noqa: E402
 import opusmtpins                                               # noqa: E402
@@ -44,7 +45,7 @@ import translators                                              # noqa: E402
 
 TMP_ROOT = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
 # the conversion's folder (lane 3): beside the checkout, or where OPUSMT_CONVERTED says (a worktree elsewhere)
-LANE3 = Path(os.environ.get("OPUSMT_CONVERTED") or REPO.parent / "Parseh-translator-models")
+LANE3 = Path(os.environ.get("OPUSMT_CONVERTED") or installed.beside_checkout("Parseh-translator-models"))
 APP = {"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40}
 OURS = [c for c in languages.LANGS if c != "en"]
 SPEC_KEYS = ["kind", "format", "direction", "encoder", "decoder", "decoder_form", "source_spm", "target_spm", "vocab",

@@ -155,9 +155,31 @@ export async function still(read, what, {quiet = 200, ms = 20000, every = 50} = 
 
 // ---------------------------------------------------------------- checking
 
+// A CHECK OVER AN EMPTY LIST: `assert(rows.every(…), m)` of no rows is true and has looked at nothing (a0.8.8: a button
+// shorter than a finger passed a release that way).  An `every` of nothing leaves where it was written; a check written
+// around it is then marked in the log, "(over an empty list)", and counted at the end.  Of this side's lists alone: what
+// runs in a page is not seen.
+const place = skip => {
+  const at = (new Error().stack || '').split('\n').slice(skip).map(l => /((?:file|https?):\/\/\S+?):(\d+):\d+\)?$/.exec(l)).find(m => m && !m[1].includes('/tests/lib/check.mjs'));
+  return at && /\/tests\/(?:lib\/)?[^/]+\.mjs$/.test(at[1]) ? {file: at[1], line: +at[2]} : null;
+};
+let nothing = [];
+const every = Array.prototype.every;
+Object.defineProperty(Array.prototype, 'every', {configurable: true, writable: true, value: function (...a) {
+  if (this.length === 0 && nothing.length < 200) { const p = place(2); if (p) nothing.push(p); }
+  return every.apply(this, a);
+}});
+/** Whether the check being made now is written around an `every` that had nothing to look at. */
+function overNothing() {
+  if (!nothing.length) return false;
+  const were = nothing, here = place(2);
+  nothing = [];
+  return !!here && were.some(p => p.file === here.file && p.line >= here.line && p.line <= here.line + 8);
+}
+
 export function checks(name = '', {quiet = false} = {}) {
-  const t = {name, passed: 0, failures: [], skips: []};
-  const ok = m => { t.passed++; if (!quiet) console.log('  ok', m); };
+  const t = {name, passed: 0, failures: [], skips: [], empty: 0};
+  const ok = (m, empty = false) => { t.passed++; if (empty) t.empty++; if (!quiet) console.log('  ok', m + (empty ? '  (over an empty list)' : '')); };
   const fail = text => { throw new Error('FAIL: ' + text); };
   const msg = (m, who) => { if (typeof m !== 'string' || !m.trim()) throw new Error(`${who}: a check says what it checks (its message)`); return m; };
   t.eq = (got, want, m) => {
@@ -180,7 +202,7 @@ export function checks(name = '', {quiet = false} = {}) {
     msg(m, 'assert');
     if (isThenable(v)) throw new Error(`assert: ${m}: was given a Promise (await it first)`);
     if (!v) fail(m + (seen === undefined ? '' : `\n     saw  ${fmt(seen)}`));
-    ok(m);
+    ok(m, overNothing());
   };
   t.near = (got, want, tol, m) => {
     msg(m, 'near');
@@ -192,7 +214,7 @@ export function checks(name = '', {quiet = false} = {}) {
   t.check = (v, m, seen) => {
     msg(m, 'check');
     if (isThenable(v)) throw new Error(`check: ${m}: was given a Promise (await it first)`);
-    if (v) ok(m); else t.failed(m + (seen === undefined ? '' : `  (saw ${fmt(seen)})`));
+    if (v) ok(m, overNothing()); else t.failed(m + (seen === undefined ? '' : `  (saw ${fmt(seen)})`));
   };
   t.failed = m => { m = String(m).replace(/^FAIL: /, ''); t.failures.push(m); console.log('  FAIL', m); };
   // a check that could not be made here (a part not installed, a form not available): said, with its reason, and
@@ -213,6 +235,7 @@ export function checks(name = '', {quiet = false} = {}) {
                 (t.skips.length ? `, ${t.skips.length} SKIPPED (not green)` : '') +
                 (t.failures.length ? `, ${t.failures.length} FAILED:\n  ` + t.failures.join('\n  ') : '') +
                 (t.passed === 0 && !t.failures.length && !t.skips.length ? ' -- nothing was checked, which is red' : ''));
+    if (t.empty) console.log(`${t.empty} of them over an empty list`);
     for (const k of t.skips) console.log('SKIP: ' + (k.test ? k.test + ': ' : '') + k.reason);
     tell();
     Deno.exit(c);

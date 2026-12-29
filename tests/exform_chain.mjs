@@ -20,7 +20,7 @@
 //  paste)    a chain pasted in the grid opens in the form with its steps; a step with a mistake is named
 //  phone)    rows 48 px, the arrows, ✎ and ⋯ fingers' targets, the rest under ⋯
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, eq, until, sleep, done } from './lib/check.mjs';
+import { assert, eq, until, skipped, sleep, done } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -411,7 +411,7 @@ meaning: platform
 
     /* ---------------- draw ---------------- */
     console.log('draw) a drawing in a step');
-    if (!hasTeX) console.log('  SKIP: no xelatex on this computer -- a drawing is made by TeX');
+    if (!hasTeX) skipped('draw) a drawing in a step', 'no xelatex on this computer: a drawing is made by TeX');
     else {
       const made4 = await (await ctx.request.post(url(S + '/api/docs'), {data: {markdown: DRAWN}})).json();
       const id4 = made4.id || (made4.doc && made4.doc.id) || (made4.meta && made4.meta.id);

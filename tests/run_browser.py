@@ -789,6 +789,8 @@ def main(argv=None):
         changed = labelled(sorted(f"{l[3:]}: changed" for l in (was ^ now) if "__pycache__" not in l and not l.endswith(".pyc")))
         h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
         before_d, after_d = h(run_status), h(after_status)
+    parts_unrun = testrecord.parts_left("browser", [r["name"] for r in rows])
+    rec["left_out"] += parts_unrun
     rec["seconds"] = round(time.monotonic() - t0, 3)
     rec["checkout"] = {"before": before_d, "after": after_d, "changed": changed}
     if earlier:
@@ -817,7 +819,9 @@ def main(argv=None):
              four("skipped in part", count("partial"), "partial"),
              four("skipped whole", count("skip"), "skip"),
              four("red", count("fail", "error", "timeout"), "fail", "error", "timeout"),
-             *(["why:"] + why if why else [])]
+             *(["why:"] + why if why else []),
+             *([f"parts no run makes here (tests/notrun.json): {len(parts_unrun)}"]
+               + [f"  {p['name'][6:-4]}: {p['part']}" for p in parts_unrun] if parts_unrun else [])]
     if changed:
         lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
     if invalid:

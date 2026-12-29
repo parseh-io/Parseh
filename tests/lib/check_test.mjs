@@ -282,3 +282,17 @@ Deno.test('check refuses a Promise and a missing message', () => {
   assertThrows(() => t.check(Promise.resolve(true), 'a promise'), Error, 'was given a Promise');
   assertThrows(() => t.check(true), Error, 'a check says what it checks');
 });
+
+Deno.test('a check over an empty list is marked: the every of its own statement, not one elsewhere', () => {
+  const t = C.checks('e', {quiet: true}), rows = [], full = [1];
+  t.assert(rows.every(r => r > 1), 'no rows');
+  assertEquals(t.empty, 1);
+  t.check(true && rows
+    .every(r => r > 1), 'on the next line');
+  assertEquals(t.empty, 2);
+  t.assert(full.every(r => r === 1), 'one row');
+  assertEquals(t.empty, 2);
+  const before = rows.every(r => r);
+  t.assert(before, 'read before the check');
+  assertEquals([t.empty, t.passed], [2, 4]);
+});

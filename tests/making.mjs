@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, failed, sleep } from './lib/check.mjs';
+import { assert, done, eq, failed, skipped, sleep } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/making.mjs
 //      SHOTS=<dir> saves a screenshot of every view it looks at (1280 and 390 px, the three themes)
@@ -179,7 +179,7 @@ const ownBefore = await py(['-c', OWN]);
 // the PDF of a few chapters and the full build are LaTeX's: where there is none the suite says so and
 // checks what such a machine does instead (Finish builds the reader and leaves the PDF)
 const HAS_TEX = (await run('which', ['lualatex'])).code === 0;
-if (!HAS_TEX) console.log('  note: no lualatex on this machine -- the draft PDF and the full build are not driven');
+if (!HAS_TEX) skipped('the draft PDF and the full build', 'no lualatex on this computer');
 
 /* ---------------- the scratch install, the original, the servers ---------------- */
 await agent('scratch', INSTALL);
@@ -945,7 +945,7 @@ console.log('l) a prompt of the person\'s own for the instructions, chosen in th
   let hasMenu = true;
   try { await own.waitForSelector(MENU, {timeout: 6000}); } catch (e) { hasMenu = false; }
   if (!hasMenu) {
-    console.log('   (this row has no prompt menu in this tree: nothing to drive here)');
+    skipped('the row\'s prompt menu', 'the row has none in this tree');
   } else {
     await own.evaluate(async () => (await fetch('/settings/api/prompts/save', {method: 'POST',
       headers: {'Content-Type': 'application/json'},

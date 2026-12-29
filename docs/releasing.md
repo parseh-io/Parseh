@@ -37,7 +37,7 @@ it is only ever a tag's name.
 
 - [What the machines check, and what they do not](#what-the-machines-check-and-what-they-do-not)
 - [Before you start](#before-you-start)
-- [The known-red baseline](#the-known-red-baseline)
+- [No red is carried](#no-red-is-carried)
 - [The checklist](#the-checklist)
   1. [The suites](#1-the-suites)
   2. [The version](#2-the-version)
@@ -71,8 +71,9 @@ A step a machine enforces is a step nobody can forget. These are enforced:
 | `tests/test_release.py` | an `export-ignore` list in `.gitattributes`, a `/dist/` rule in `.gitignore`, or a release workflow that drifted from what this page relies on (its steps and their order — check, guide, build, notes, pre-release or not, the draft — and no test suite in it) — and the builder's own refusals, each driven in a scratch repository. |
 
 **Not enforced — this page is the only guard:** that the suites were run
-and are no redder than the baseline (GitHub runs none: they need a browser
-and the whole toolchain, which are on your computer); the rehearsal on
+at all (GitHub runs none: they need a browser and the whole toolchain, which
+are on your computer; once run, `tests/testrecord.py release` says whether the
+commit may be released); the rehearsal on
 GitHub (step 6); the publishing; the guide's run on GitHub Pages, launched by you (8.4);
 Parseh-mine's update from GitHub; everything under *Afterwards*. **And not
 looked at by anybody before publishing:** a real install of the previous
@@ -102,7 +103,8 @@ release updated to this one (step 5).
   build, in a folder named by `PLAYWRIGHT_BROWSERS_PATH`. On a Linux newer than Playwright knows, it is launched as
   Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
   `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
-  Without it the suites say so and are red: an iPad's narration and its Words page held sideways are held by nothing else.
+  Where it cannot be had (Ubuntu 26.04) the two suites skip, and `tests/notrun.json` lists them with the WebKit halves of
+  three others: an iPad's narration and its Words page held sideways are then held by nothing, and the owner is told so.
 - **Free memory, and a temporary folder on the main disk.** Both runners put the tests' files in memory (`/dev/shm`),
   in a folder of the run's own that is removed at its end, and refuse to start (exit 2, the numbers said) when the
   computer has less free than the run needs: about 1.5 GB for Python at eight jobs, 6 GB for the browser at eight
@@ -176,46 +178,35 @@ timing` takes them itself when `PARSEH_RUN_LOCKS` names the folder; such a run i
 would wait on itself).
 `PARSEH_SUITE_SLOTS=2` brings the script back to two slots if the computer is busy with something else.
 
-## The known-red baseline
+## No red is carried
 
-**None, and none accepted as flaky.** Any red is new breakage and stops the
-release. One that is red and then green when it is run again alone is not
-"flaky, accepted": it has a cause nobody has found yet (*Flaky tests*, below).
+**A release has zero reds, and there is no list of exceptions** (the owner, 2026-12-29): "if they were faults they
+were supposed to be fixed at the time in which they first appeared". A red is a fault of Parseh or of its test; either
+is mended before the tag, by whoever finds it. It is never named, given an owner and left for the next version, and
+"it was red at the last release too" is not an answer: that is how two faults of Parseh lived for many versions.
 
-`tests/test_sync_one_record.py`'s *"went idle once, at the end"* (2 != 1) was
-set aside from 2026-12-12 (a0.8.3) to 2026-12-27 (a0.8.7). The product was
-wrong: a sync asked for a change that another sync had already brought over ran
-with nothing in it, so the pages said a first sync over and then running again
-(14 of 20 runs with the trees on a fast disk, none of 20 on a slow one: give a
-red the disk it was seen on, `TMPDIR`, before calling it gone). A rarer way to
-the same line, 2026-12-12's own cause, was mended next: a side that had asked
-the partner for a pull back and took one more step meanwhile forgot that it had
-asked, and closed; the pull back then showed it again.
-`tests/test_sync_exchange.py` holds it with no clock and no load, by running
-the two sides' steps in 150 orders (37 were wrong). The branch `sessid` mended
-it by waiting for the partner's *session*, so the two sides could wait for each
-other (65 s, or without an end): do not merge it.
+- *A past tense found by the wrong verb* (پوسیدم) was red in `smoke.py` from a0.5.1, wherever a Persian dictionary
+  was: written down as "old" at each release and carried.
+- *A button shorter than a finger* came with a0.8.7, and its check was green: no dictionary was laid where it ran, the
+  suite took "the dictionary has nothing" for a pass, and nothing counted it as not run.
+- The commit tagged a0.8.7 had a `smoke.py` that stopped with a Python error part of the way through: two fixtures
+  had come after its last whole run, and nobody ran it again.
 
-It was not always so. Three suites were red from a0.3.0 to a0.4.3 —
-`decomposition`, `exercises` and `studio_narrow` — and were mended on
-2026-10-05, each by finding out whose fault it was: `decomposition` and
-`exercises` were wrong TESTS (the first appended its click target under a
-floating bar on a hand-assembled page and now serves the real player page;
-the second expected the wrong arrow for a right-to-left fixture and served
-its mocked editor page without the files the real one links), and
-`studio_narrow` was a REAL layout fault (the editor bar's group of insert
-buttons could not shrink, so the bar was wider than the screen from 721 to
-about 780 px and the colour palette ran off the edge; it wraps now, with no
-control hidden). The same day the suites of a0.4.3's work, which had not been
-run on this machine, were brought up to what it now does (`add_stt`,
-`youtube_capture`, `speech_door`, `editor_dir`, `draft_end_to_end` and
-`smoke.py`'s two player checks), and that turned up one more real fault: the
-title bar of the transcription window was a `<header>`, which the video pages'
-stylesheet pins to the top of the screen.
+So four things hold, and a machine refuses a release that breaks one (`python3 tests/testrecord.py release`, step 1):
 
-**The baseline is the last release's records, and they are in the repository**: `tests/baseline/`, one of the full
-tier for each side and set-up (`py-bare.json`, `py-full.json`, `browser-bare.json`, `browser-full.json`), what was
-green, what skipped and why, and how long each took. Step 1 puts them there. Any run is held against them, or against
+1. **Nothing red**, in any record of the whole check.
+2. **Nothing silently not run.** A check that did not run says so (`skip`, `skipped`, `skipTest`: never a printed line,
+   which `tests/lib/browserlint.py` refuses), and it ran in another record of the same check or it is in
+   `tests/notrun.json`: the short list of what this computer cannot run, with why. The owner is given that list with
+   each release, and nothing joins it without them. **A check over a list, a menu or a page's rows first asserts that
+   there is one**: a check that finds nothing to look at has not passed.
+3. **The commit that was checked is the commit released.** After the whole check only the release's own words, the
+   guide, the records and the map may change. Anything else, and the check is made again.
+4. **The records stay in the repository**, so the next version starts from a check that was green.
+
+**The baseline is the last release's records**: `tests/baseline/`, one of the full tier for each side and set-up
+(`py-bare.json`, `py-full.json`, `browser-bare.json`, `browser-full.json`), what was green, what skipped and why, and
+how long each took. Step 1 puts them there, and refuses a record with a red. Any run is held against them, or against
 any other record:
 
 ```bash
@@ -223,11 +214,20 @@ python3 tests/run.py --setup bare --tier full --jobs 8 --against release
 ```
 
 It ends with the reds that are **new** and those that are **as before**, those that were red there and are not here,
-and what ran there and is skipped here. The exit code does not change: a red as before is still a red.
+and what ran there and is skipped here. It is a help to find the cause, never a pass: the exit code does not change.
 
-A new red is breakage. One the records cannot settle (a test that is itself new) is run on the previous release's
-tag, in a copy laid with `python3 tests/laysetup.py bare <folder> --commit <tag>`: red there too, it is old; if not, it
-is yours. Never in a bare `git worktree`: it lacks the files git ignores, and is red for that alone.
+A red that a lane did not make is still mended in that version. To know who made it, run it on the previous release's
+tag, in a copy laid with `python3 tests/laysetup.py bare <folder> --commit <tag>`. Never in a bare `git worktree`: it
+lacks the files git ignores, and is red for that alone.
+
+**How a red was wrong before**, for whoever looks for a cause. `tests/test_sync_one_record.py`'s *"went idle once, at
+the end"* (2 != 1) was set aside from a0.8.3 to a0.8.7 and was Parseh's fault: a sync asked for a change that another
+sync had already brought over ran with nothing in it (14 of 20 runs with the trees on a fast disk, none of 20 on a slow
+one: give a red the disk it was seen on, `TMPDIR`, before calling it gone); and, more rarely, a side that had asked the
+partner for a pull back and took one more step meanwhile forgot that it had asked. `tests/test_sync_exchange.py` holds
+it with no clock and no load, by running the two sides' steps in 150 orders. (The branch `sessid` mended it by waiting
+for the partner's *session*, so the two sides could wait for each other: do not merge it.) `decomposition`,
+`exercises` and `studio_narrow` were red from a0.3.0 to a0.4.3: two wrong tests, and one real fault of the layout.
 
 **No suite is accepted as flaky.** Until a0.5.2 this page kept a list of suites that "failed now and then and
 passed when run again". a0.5.3 went through it with the tool below: every check on it that could be made to fail had a
@@ -313,9 +313,9 @@ depends on what is being checked: **a merge is not a release**.
 
 | | What is run | About |
 |---|---|---|
-| a lane, before every report | what `tests/reach.py` names for its own commits | 2 to 25 minutes |
+| a lane, before every report | what `tests/reach.py` names for its own commits, files in memory: all green, and what is red is mended before the report | 2 to 25 minutes |
 | a merge of lanes | the lint, the runners' own tests, what `tests/reach.py` names for the merge, against the baseline | about 20 minutes |
-| a release | everything below, in both set-ups | about 1 hour 15 minutes, and the installed and timing tiers |
+| a release | everything below, in both set-ups, once, at the end, on the final commit | about 1 hour 15 minutes, and the installed and timing tiers |
 
 **What each takes** on the owner's computer (24 cores, 62 GB, a 7200-rpm disk; measured 2026-12-29, each run alone on the computer, files in memory, `--reach` on):
 
@@ -418,8 +418,8 @@ On the merged commit, against `<base>`, the commit the lanes were cut from:
    `--setup bare --against release`. In the full copy too when the merge touches what an installed part does (the
    glossing, the lookup, the Words door, the models' doors).
 
-Each lane does the same for its own commits before it reports, and gives the raw counts: how many ran, green, skipped,
-red as before, red new. A merge adds no whole run.
+Each lane does the same for its own commits before it reports, and gives the raw counts: how many ran, green, skipped
+and why, red. A red is mended, not reported. A merge adds no whole run.
 
 #### A release
 
@@ -446,17 +446,29 @@ red as before, red new. A merge adds no whole run.
    (each side takes the lock whole):
 
    ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json && python3 tests/run_browser.py --setup full --tier installed --out ../parseh-run/browser-installed && python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json && python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json; python3 tests/run_browser.py --setup full --tier installed --out ../parseh-run/browser-installed; python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json; python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
    ```
 
-5. **The baseline and the map of the next version**, committed with the release: the four records, slimmed (no log, no
+5. **May it be released?** The eight records are read together:
+
+   ```bash
+   python3 tests/testrecord.py release ../parseh-run/*.json ../parseh-run/browser-*/record-browser.json
+   ```
+
+   It refuses, naming each reason: a red; a record missing, of another commit, or of a commit not wholly committed; a
+   suite, module, method or part that ran in none of the eight and is not in `tests/notrun.json`; an entry of that list
+   that did run; a file changed since the commit that was checked, other than the release's words, the guide, the
+   records and the map. Otherwise it prints *MAY BE RELEASED* and the list for the owner. **Each reason is mended, and
+   the check begins again at 3.** Ask it once more just before the tag (step 8).
+
+6. **The baseline and the map of the next version**, committed with the release: the four records, slimmed (no log, no
    path of this computer), and what the four runs saw:
 
    ```bash
    python3 tests/testrecord.py keep ../parseh-run/py-bare.json ../parseh-run/py-full.json ../parseh-run/browser-bare/record-browser.json ../parseh-run/browser-full/record-browser.json && python3 tests/reach.py --keep ../parseh-run/py-bare-reach.json.gz ../parseh-run/py-full-reach.json.gz ../parseh-run/browser-bare/record-browser-reach.json.gz ../parseh-run/browser-full/record-browser-reach.json.gz
    ```
 
-6. **Remove the two copies**, and keep `../parseh-run/` for the hand-over:
+7. **Remove the two copies**, and keep `../parseh-run/` for the hand-over:
 
    ```bash
    python3 tests/laysetup.py remove ../parseh-run-bare && python3 tests/laysetup.py remove ../parseh-run-full
@@ -471,17 +483,24 @@ says, since what is not committed is not run. Exit codes, both sides: **0** gree
 **77** skipped in part or whole — a skip is never green —, **2** refused, nothing run. A module that changes the
 checkout makes its run red and is named.
 
-**Reading the reds.** Every red is said with its cause and its owner before the release goes on: **stop, mend it,
-and begin again at 3.** A red that is green when run again alone is not flaky, accepted:
-it has a cause (*Finding the cause*, above). A module stopped at the runner's ceiling (`timeout`) says how far it got
+**Reading the reds.** **Stop, mend it, and begin again at 3.** A suite red once in a whole run is mended, never run
+again into green: that it is green alone says only that its cause is something else on the computer (*Finding the
+cause*, above). A module stopped at the runner's ceiling (`timeout`) says how far it got
 in its log.
+
+**How many times.** Once, green, when nothing was red. **Three whole checks in a row, all green, when one of them had
+a red that no change explains** (a suite green alone, or green in the run before). A check runs nearly every suite
+twice, once in each set-up; so three checks are six runs, and a fault that shows in two runs of five or more often
+passes six in fewer than one case of twenty. One that shows in one of three passes a single check in four cases of
+nine. Rarer faults are not found by whole runs at all: `tests/repeat.py` finds them, on the one suite, and **a mended
+suite is run twenty times with it, green, before the mend is committed** (it lets a fault of one run in seven through
+once in twenty). On 2026-12-29 each of four whole browser runs had such a red, and one of two Python ones: five suites in all.
 
 **Once, not twice.** A version built on a branch of its own is run there, all of it as this step says, before the
 branch comes to `main`. If `main` then holds exactly the commit that was run, that run *is* this step: keep its records
-and go on to 2. If commits came after it, run again only what `tests/reach.py <the commit that was run>` names, and say
-in the hand-over which were not run again (a narrow fix found in a rehearsal is the same: its own, a new rehearsal's
-name, and on to 6). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at
-3.
+and go on to 2. If a commit came after it that touches anything of Parseh or of its tests, the check is made again,
+however narrow the fix, also for one found in a rehearsal (its own, a new rehearsal's name, and on to 6). What
+`tests/reach.py` names is for the way there, not for the tag.
 
 ### 2. The version
 
@@ -683,7 +702,14 @@ before you tag.
 
 ### 8. Tag and push: GitHub's draft
 
-1. Tag the release commit and push it, with `main`:
+1. On the release commit, step 1's question once more: it must still answer *MAY BE RELEASED*, or something other
+   than the release's words has changed since the check.
+
+   ```bash
+   python3 tests/testrecord.py release ../parseh-run/*.json ../parseh-run/browser-*/record-browser.json
+   ```
+
+   Tag the release commit and push it, with `main`:
 
    ```bash
    git tag -a <version> -m "Parseh <version>"
@@ -847,8 +873,9 @@ releases, **Go back to <previous>**).
 5. **README.md** needs nothing: it names no version and links to the newest
    release (a test holds it so).
 6. **The baseline.** Keep step 1's records (`../parseh-run/`) with the
-   hand-over: they are the next release's baseline. If a known red was mended
-   or a new one set aside by the owner, say so in *The known-red baseline*.
+   hand-over: the four of the full tier are already in
+   `tests/baseline/`, the next release's baseline. Give the owner the list of
+   what this computer did not run, as `tests/testrecord.py release` printed it.
 7. **Open the next version.** Decide its number (the next `a0.x.y`; it can
    be renamed while it is unreleased), then, in one commit:
    - `VERSION` — the next version;
@@ -1050,7 +1077,7 @@ a0.3.2 is the first version released this way: every Parseh before it has
 no `.parseh-release.json`, and **Settings → Updating Parseh** refuses such an
 install, saying to install afresh from a release. So, that once:
 
-- **The baseline** is the table above, taken on the a0.3.2 tree itself;
+- **The baseline** was taken on the a0.3.2 tree itself;
   there is no earlier tag to take it on.
 - **The update** was rehearsed on a second install, Parseh-test, made fresh
   from the rehearsal's local build. That rehearsal is no longer done

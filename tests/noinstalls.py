@@ -8,6 +8,7 @@ empty, put back at the test's end.
 
     noinstalls.translators(self)     no translator, the Mozilla ones and the synthetic ones included
     noinstalls.dictionaries(self)    no dictionary
+    noinstalls.words()               a context: this Python cuts no Japanese and no Chinese into words
     noinstalls.models(tmp)           in a harness, for its whole process: no word analyzer, no model, no speech program,
                                      none of the translators (the harness's own dictionary and corpus are its own to set)
 """
@@ -41,6 +42,12 @@ def translators(test):
 def dictionaries(test):
     import lookup
     return _empty(test, "dict", (lookup, "DICT_DIR"))
+
+
+def words():
+    """This Python without SudachiPy, spacy-pkuseg and pypinyin, whatever it has: lib/segmenter.py answers no."""
+    import segmenter
+    return mock.patch.object(segmenter, "available", lambda _code: False)
 
 
 def models(tmp):
