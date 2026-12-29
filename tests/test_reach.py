@@ -260,6 +260,12 @@ class Repo(unittest.TestCase):
         self.assertEqual(later["files"].get("d", {"read": set()})["read"], set())
         self.assertEqual([(r["setup"], r["commit"]) for r in later["runs"]], [("bare", "2"), ("full", "1")])
 
+    def test_what_git_does_not_know_is_not_kept(self):
+        m = reach.make([{"side": "py", "commit": "gone", "setup": None, "started": "", "items": {"tests/test_a.py": {
+            "ran": {}, "got": [], "read": ["VERSION", "file:/home/somebody/x.js", "a-note-1"], "list": ["tests", "store"]}}}])
+        got = reach.only_known(m, Path(reach.ROOT))
+        self.assertEqual(sorted(got["files"]), ["VERSION", "tests"])
+
     def test_two_set_ups_differ_where_an_item_ran_something_else(self):
         same = {"ran": {"lib/a.py": ["f"]}, "got": [], "read": ["lib/x.js"], "list": ["dict"]}
         more = {**same, "ran": {"lib/a.py": ["f", "g"]}}

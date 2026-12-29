@@ -275,8 +275,12 @@ def slot_lock(alone, slots):
         if alone:
             fcntl.flock(main, fcntl.LOCK_EX)
         else:
+            # any of the computer's four, as suite-run.sh: a run of one suite waited for the first, held by another
+            # lane, with three free
+            many, since = max(slots, int(os.environ.get("PARSEH_SUITE_SLOTS") or 4)), time.monotonic()
+            told = False
             while slot is None:
-                for s in range(1, slots + 1):
+                for s in range(1, many + 1):
                     f = open(d / f"parseh-suite-slot{s}.lock", "a+")
                     try:
                         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -285,6 +289,9 @@ def slot_lock(alone, slots):
                     except BlockingIOError:
                         f.close()
                 if slot is None:
+                    if not told and time.monotonic() - since > 5:
+                        told = True
+                        print(f"waiting for a slot: other runs hold all {many} ({d}/parseh-suite-slot*.lock)", flush=True)
                     time.sleep(2)
             fcntl.flock(main, fcntl.LOCK_SH)
         yield

@@ -214,6 +214,22 @@ def make(docs, before=None):
     return {"schema": SCHEMA, "runs": runs, "files": files, "js": js}
 
 
+def only_known(m, root):
+    """The map without what git has never heard of: the names tests make up in trees of their own (two entries of three),
+    which no change between two commits can name -- and a folder of this computer among them."""
+    known = set()
+    for c in {x.get("commit") for x in m["runs"]} | {"HEAD"}:
+        r = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", "-z", c or "HEAD"], capture_output=True, text=True)
+        if r.returncode == 0:
+            known.update(p for p in r.stdout.split("\0") if p)
+    for p in list(known):
+        while "/" in p:
+            p = p.rsplit("/", 1)[0]
+            known.add(p)
+    known.add(".")
+    return dict(m, files={p: f for p, f in m["files"].items() if p in known}, js={p: a for p, a in m["js"].items() if p in known})
+
+
 def save(m, path=MAP):
     """Names and groups of names said once: a group is a number of the names' places."""
     names = sorted({n for f in m["files"].values() for who in [*f["ran"].values(), f["got"], f["read"], f["list"]]
@@ -680,7 +696,7 @@ def main(argv=None):
     ap.add_argument("head", nargs="?", default="HEAD")
     ap.add_argument("--keep", nargs="+", metavar="FILE", help="make the map again from a recorded run's lists")
     ap.add_argument("--differ", nargs=2, metavar=("BARE", "FULL"), help="the items that behave differently in two set-ups")
-    ap.add_argument("--why", nargs="?", const="", metavar="NAME", help="say what of the change each reads")
+    ap.add_argument("--why", nargs="?", const="", metavar="NAME", help="say what of the change each reads (put last)")
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--root", default=str(ROOT))
     a = ap.parse_args(argv)
@@ -698,7 +714,7 @@ def main(argv=None):
         return 0
     if a.keep:
         before = load(a.map) if Path(a.map).is_file() else None
-        m = make(docs, before)
+        m = only_known(make(docs, before), a.root)
         save(m, a.map)
         print("%s: %d items, %d files, %.1f MB" % (a.map, len(load(a.map)["names"]), len(m["files"]),
                                                   os.path.getsize(a.map) / 1e6))

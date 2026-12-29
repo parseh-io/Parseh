@@ -633,6 +633,13 @@ for n in os.listdir(top):
         ids |= {p for (p,) in sqlite3.connect(os.path.join(top, n)).execute("SELECT DISTINCT pid FROM pict") if isinstance(p, int) and p > 0}
 have = {int(n[:-4]) for n in os.listdir(d) if n.endswith(".png") and n[:-4].isdigit()}
 print(json.dumps({"ids": len(ids), "missing": len(ids - have)}))`;
+  // the sentences got again above have their pack built again by itself, after their own job (serve.py
+  // _words_after_corpus): the pack written into below was replaced by that one under the pages (12-29)
+  await until(async () => {
+    const id = (await corpusJob('es-en'))?.pack_task;
+    const b = (await (await fetch(B + '/words/api/state?code=es&gloss=en')).json()).build;
+    return id && b && b.id === id && !['running', 'waiting', 'queued'].includes(b.state) && b.state;
+  }, 'the pack to be built again after its sentences', {ms: 120000});
   const made = await run(PY, ['-c', PICT, `${TMP}/corpus/es-en.words.db`, `${TMP}/arasaac`]);
   eq(made.code, 0, 'the pack names five more pictograms, three of their pictures here');
   const want = JSON.parse(made.out.trim().split('\n').pop());

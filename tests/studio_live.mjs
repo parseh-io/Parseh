@@ -77,8 +77,15 @@ const wordPoint = (page, selector, word, nth = 0, within = '') => page.evaluate(
   return null;
 }, [selector, word, nth, within]);
 const dbl = async (page, selector, word, nth = 0, within = '') => {
-  const p = await wordPoint(page, selector, word, nth, within);
-  if (!p) throw Error(`no ${word} #${nth} in ${selector}`);
+  // the word standing still: the double-click before this one scrolled the source, and the preview follows it a frame
+  // later -- the word measured before that was 2371 px away when the click came
+  let p = null;
+  for (let was = null, n = 0; n < 40; n++, was = p) {
+    p = await wordPoint(page, selector, word, nth, within);
+    if (!p) throw Error(`no ${word} #${nth} in ${selector}`);
+    if (was && Math.abs(was.x - p.x) < 1 && Math.abs(was.y - p.y) < 1) break;
+    await page.waitForTimeout(100);
+  }
   await page.mouse.dblclick(p.x, p.y);
 };
 const selection = page => page.evaluate(() => {

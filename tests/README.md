@@ -11,8 +11,8 @@ The lists are in `tests/lib/tiers.json`.
 | tier | what runs | when |
 |---|---|---|
 | `lint` | `tests/lib/browserlint.py` over every suite | at every change, in seconds |
-| `gate` | the suites `tiers.json` names `gate`: a person's main path on each page and form | before a merge (about 15 minutes) |
-| `full` | every suite except the timing and installed ones | before a release, four at once |
+| `gate` | the suites `tiers.json` names `gate`: a person's main path on each page and form | when `tests/reach.py` meets a file it does not know (nine minutes of suites, run several at once) |
+| `full` | every suite except the timing and installed ones | before a release (`docs/releasing.md`, step 1) |
 | `timing` | the suites that assert on seconds | alone on a quiet computer, one after another, with their numbers recorded |
 | `installed` | the suites that need a named real part (a model, the network) | where the parts are |
 

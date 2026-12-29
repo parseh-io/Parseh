@@ -266,6 +266,13 @@ class JobsSentToAComputer(Base):
         J.CAPS_FORCE[self.C.id] = {"whisper": ["large-v3-turbo"], "latex": True}
         J.CAPS_FORCE[self.D.id] = {"whisper": [], "latex": False}
         J.KINDS["transcribe"]["here"] = lambda args: (True, "")
+        # a job's own thread is C's whoever's tree is on by the time it runs: World.on() turns the whole process from one
+        # install to the other, and a thread that started after the offer had returned looked for its job in D's file
+        real = J._path
+        with self.w.on(self.C):
+            its = real()
+        J._path = lambda: its if threading.current_thread().name.startswith("job-") else real()
+        self.addCleanup(setattr, J, "_path", real)
         self.runs = []
 
         def runner(rec, say):

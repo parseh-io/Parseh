@@ -269,6 +269,17 @@ class Runner(unittest.TestCase):
         self.assertEqual(rows["measures"]["numbers"], {"first frame": {"value": 41, "unit": "ms", "bound": 1000}})
         self.assertTrue(rec[0]["alone"])
 
+    def test_a_run_of_one_suite_takes_any_of_the_four_slots(self):
+        # the first is another lane's: a run with --slots 1 waited for it with three free (12-29)
+        holder = subprocess.Popen(["flock", "-x", str(self.locks / "parseh-suite-slot1.lock"), "sleep", "60"])
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        time.sleep(0.3)
+        t = time.time()
+        p, _rec = self.run_tier("--tier", "full", "--only", "green", "--slots", "1")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertLess(time.time() - t, 50)
+
     def test_a_timing_run_waits_for_the_slots_to_empty(self):
         # a slot held by someone else (as suite-run.sh holds one): the alone run waits for it
         holder = subprocess.Popen(["flock", "-s", str(self.locks / "parseh-suite.lock"), "sleep", "3"])

@@ -541,9 +541,13 @@ async function partReader() {
       let lines, want;
       // ---- a) from the shelf
       await page.goto(B + '/m/books/');
+      // the book asks the computer what it can gloss, and its header has "gloss a stretch" or not by the answer: read
+      // before the answer, the header was another one a moment later (the full set-up at 8 at once)
+      const told = page.waitForResponse(r => r.url().includes('/__glossjob/state'), {timeout: 30000});
       await Promise.all([page.waitForURL(B + MADE.readers[code]),
                          tap(page, `a.m-book[data-lang=${code}]`)]);
       await page.waitForFunction(() => document.querySelector('[data-parseh-gear]'));
+      await (await told).finished();
       await settle(page);
       await answerPlace(page);
       await reveal(page);
