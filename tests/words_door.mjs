@@ -912,6 +912,33 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     });
     assert(m.end <= m.bar && m.res >= 0, 'phone: the verdict and the line under it end above the answer bar: ' + JSON.stringify(m));
     await page.close();
+    // A LINE THAT COMES LATE (a0.8.8): what translator reads the sentence is asked at Check and its line comes above the
+    // verdict; after the scroll it left the verdict under the bar, on a slow phone or from a slow server.  Its answer
+    // held here until the page has scrolled and stands: the verdict is brought back above the bar -- and where the
+    // person has touched the page meanwhile, the page stays where they put it
+    for (const touched of [false, true]) {
+      page = await studyFirst(ctx, '/words/it-en/study', 'the late line' + (touched ? ', touched' : ''));
+      let letGo;
+      const held = new Promise(go => { letGo = go; });
+      await page.route('**/mt/api/which*', async route => { await held; await route.continue(); });
+      await page.locator('#study-stage .ex-typed-input').fill('qqq');
+      await page.locator('#btn-check').tap();
+      await verdict(page, /^Not quite\./);
+      const where = () => page.evaluate(() => {
+        const last = document.querySelector('[data-wd-self-rate]'), live = document.querySelector('#study-stage [data-wd-live]');
+        return {bar: Math.round(document.querySelector('.dk-answerbar').getBoundingClientRect().top), end: Math.round(last.getBoundingClientRect().bottom),
+                y: Math.round(scrollY), late: live ? Math.round(live.getBoundingClientRect().height) : 0};
+      });
+      const first = await still(where, 'the page scrolled to the verdict, the late line not yet there', {quiet: 300});
+      assert(first.late === 0 && first.y > 0 && first.end <= first.bar, 'phone: the verdict is above the bar, and the late line is not there yet: ' + JSON.stringify(first));
+      if (touched) await page.locator('#study-result').tap();
+      letGo();
+      await until(async () => (await where()).late > 0, 'the late line above the verdict', {ms: 10000});
+      const then = await still(where, 'the page after the late line', {quiet: 300});
+      if (touched) eq(then.y, first.y, 'phone: a page the person has touched is not scrolled for a late line: ' + JSON.stringify(then));
+      else assert(then.end <= then.bar, 'phone: a line that comes late above the verdict leaves it above the bar: ' + JSON.stringify(then));
+      await page.close();
+    }
     await ctx.close();
     // the miss left cane due again: put back what it was, the checks below draw their own words
     if (was === null) await Deno.remove(sched('it-en', 'cane')).catch(() => {});
@@ -1119,6 +1146,14 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     const ctx = where === 'app' ? await appPhone('it') : await ctxOf('phone', 'it');
     const st = await studyFirst(ctx, '/words/it-en/study', 'U1 sheet ' + where);
     eq((await cur(st)).unit, 'cane', where + ': cane, with its pictogram');
+    // what a press of the toggle came to, for a wait of it that ends red (a0.8.8: once "and back" did, and its log could
+    // not say whether the press was never sent or never answered)
+    const sent = [];
+    st.on('request', q => { if (/\/words\/api\/form1$/.test(q.url())) sent.push({q, at: Date.now(), after: null}); });
+    st.on('response', a => { const x = sent.find(y => y.q === a.request()); if (x) x.after = Date.now() - x.at; });
+    const turned = (label, what) => until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === label), what, {ms: 5000,
+      show: async () => 'the presses sent: ' + JSON.stringify(sent.map(x => ({body: x.q.postData(), ago: Date.now() - x.at, answered: x.after}))) + '; the page: ' +
+        JSON.stringify(await st.evaluate(() => [...document.querySelectorAll('.wd-sheet [data-wd-form1], .wd-toast:not([hidden])')].map(e => e.textContent + (e.disabled ? ' (greyed)' : ''))))});
     await st.locator('#btn-origin').tap();
     await st.waitForSelector('.wd-sheet');
     eq(await st.locator('.wd-sheet-acts .wd-btn').allTextContents(), ['Bad sentence', 'Let me choose this word, not type it', 'Copy into a deck…'],
@@ -1132,7 +1167,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
            where + ': the pictogram\'s credit in plain words: ' + text.replace(/\s+/g, ' '));
     eq((text.match(/CC BY-NC-SA/g) || []).length, 1, where + ': its licence said once');
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 'the toggle turned', {ms: 5000});
+    await turned('Ask me to type this word again', 'the toggle turned');
     await toast(st, /^From its next exercise on, you choose this word from four\.$/);
     eq(await st.evaluate(() => !!document.querySelector('.wd-sheet .wd-toast')), true, where + ': what it did is said in the sheet');
     eq(await under(st, '.wd-toast'), [], where + ': over none of its buttons');
@@ -1151,7 +1186,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq(bad, ['rgb(23, 18, 20)', 'rgb(231, 155, 132)'], where + ': a fault\'s line in the dark theme is dark on light red');
     await st.evaluate(() => document.body.removeAttribute('data-theme'));
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 'and back', {ms: 5000});
+    await turned('Let me choose this word, not type it', 'and back');
     await st.locator('.wd-sheet .wd-x').tap();
     await ctx.close();
   }
