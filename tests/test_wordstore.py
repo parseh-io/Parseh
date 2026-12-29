@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 import words_fixture as F                                      # noqa: E402
 import wordpack                                                # noqa: E402
@@ -204,6 +205,76 @@ class Answers(Base):
         rows = {r["level"]: r for r in wordstore.levels(*self.pair, T0)["levels"]}
         self.assertEqual(rows[1]["learning"] + rows[1]["known"], 1)
         self.assertEqual(rows[3]["learning"] + rows[3]["known"], 0)
+
+
+class OnTheDisk(Base):
+    """WHAT IS SAID TO BE WRITTEN IS ON THE DISK (a0.8.8).  Each write of the store goes to a temp file, asks the disk to
+    have the whole of it (os.fsync), and only then puts it in place: a power cut leaves the old file or the new one,
+    never half of one.  The pages' suites answer without that wait (tests/words_harness.py no_disk_wait), so it is
+    asserted here, for each of the store's three ways to write."""
+
+    def placed(self, do):
+        """What `do` put in place, by name; each asked of the disk first, with nothing written to it since."""
+        asked, named = {}, []
+        real_fsync, real_replace = os.fsync, os.replace
+
+        def fsync(fd):
+            st = os.fstat(fd)
+            real_fsync(fd)
+            asked[st.st_dev, st.st_ino] = st.st_size
+
+        def replace(a, b):
+            st = os.stat(a)
+            self.assertEqual(asked.get((st.st_dev, st.st_ino)), st.st_size,
+                             "%s is put in place before the disk was asked to have the whole of it" % os.path.basename(b))
+            self.assertGreater(st.st_size, 0)
+            named.append(os.path.basename(b))
+            return real_replace(a, b)
+        with mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace):
+            do()
+        return named
+
+    def test_an_answer_a_choice_and_a_setting_are_on_the_disk_before_they_are_in_place(self):
+        said = []
+        named = self.placed(lambda: said.extend(self.study(T0)))
+        unit = said[0][0]["unit"]
+        self.assertIn(wordstore.file_of(unit), named)
+        self.assertEqual(self.placed(lambda: wordstore.keep_on_form1(*self.pair, unit, True, now=T0)),
+                         [wordstore.file_of(unit)])
+        self.assertEqual(self.placed(lambda: wordstore.set_settings(*self.pair, {"new_per_day": 7})), ["pair.json"])
+
+    def test_a_file_put_back_as_it_was_is_on_the_disk_before_it_is_in_place(self):
+        path = os.path.join(self.tmp, "back.json")
+        self.assertEqual(self.placed(lambda: wordstore._write_text(path, "{}\n")), ["back.json"])
+
+    def test_many_files_at_once_are_on_the_disk_before_any_is_in_place(self):
+        # where sync_file_range serves (Linux) every file is written out and one fsync, the last's, flushes them all;
+        # where it does not, each has its own (tests/test_words_list.py drives that one through "bring back")
+        items = [(os.path.join(self.tmp, "many", "%d.json" % i), {"n": i}) for i in range(5)]
+        done, real_out, real_fsync, real_replace = [], wordstore._write_out, os.fsync, os.replace
+
+        def write_out(paths):
+            ok = real_out(paths)
+            done.append(("out", len(paths) if ok else 0))
+            return ok
+
+        def fsync(fd):
+            real_fsync(fd)
+            done.append(("fsync", os.fstat(fd).st_size))
+
+        def replace(a, b):
+            done.append(("place", os.path.basename(b)))
+            return real_replace(a, b)
+        with mock.patch.object(wordstore, "_write_out", write_out), mock.patch.object(os, "fsync", fsync), \
+                mock.patch.object(os, "replace", replace):
+            wordstore._write_many(items)
+        first = [k for k, _ in done].index("place")
+        self.assertEqual([k for k, _ in done[first:]], ["place"] * 5)
+        out = [n for k, n in done[:first] if k == "out"]
+        fsyncs = [n for k, n in done[:first] if k == "fsync"]
+        self.assertEqual(len(out), 1)
+        self.assertEqual(len(fsyncs), 1 if out == [5] else 5)
+        self.assertTrue(all(fsyncs), "the disk was asked while a file was still empty")
 
 
 class Queue(Base):

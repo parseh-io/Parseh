@@ -1675,6 +1675,27 @@ a partner's. `<book>/.reader-turn` holds when the one in place began. It is in
 no download and no backup, and a book brought in over this one throws it away
 with the reader (`lib/bundle.py` `_is_derived`).
 
+**A lent job's reader and PDF, and a book edited meanwhile** (a0.8.8,
+`lib/syncjobs.py` `_write_outputs`). The computer that made them says which text
+each was made from (`jobs.state`'s `made_from`, its own record), and hands over
+the files as it made them, kept beside the job (`_keep`,
+`config/sync/jobs/<id>/made/`: no part of a book, of sync, of a backup or of an
+export) -- the reader's linked, or copied where the disk has no links, the PDF
+copied, since LaTeX writes into the one there is. The edit, brought there by
+sync before they were fetched, replaced the files, and the job never ended.
+They go with the job: fetched, failed, cancelled on either computer, given
+back, or forgotten by a restart; after `KEEP_DONE` if the asker never comes.
+The asker,
+after the sync that brings the job's own changes, compares that text with the
+one it has: the reader is taken when the two are the same, else refused, and
+made here if the one here is not of this text either; the PDF is taken, as one
+out of date if it is of another text, unless the one here is of this text. No
+time of the other computer is compared. A partner before a0.8.8 does not say:
+its build is of the text it was sent, its alignment's or glosses' reader is
+made here. WHICH TEXT stays is the ordinary rule's (the newest change of the
+whole book): new times written there before the edit arrived replace the edit
+if they are the later of the two, or go if they are the earlier.
+
 **Builds are not units of their own.** They are files attached to their
 source's unit, carried beside the change log rather than in it: a build has no
 history to compare and nothing to ask, so it needs no version vector,

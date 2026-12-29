@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* WHAT A PAGE OF THE APP MODE IS WAITED FOR (a0.8.8), for the suites that drive the kit's sheets by touch on
-   tests/lib/applaunch.mjs's device (tests/app_settings.mjs, tests/app_media_edit.mjs).  Internal: under tests/, which
+   tests/lib/applaunch.mjs's device (tests/app_settings.mjs, tests/app_media_edit.mjs); frames and soft serve any
+   page of Parseh's (tests/glossjob_pages.mjs, tests/html_guide.mjs).  Internal: under tests/, which
    no release carries.  Each of these stands where those suites had a fixed pause; all of them are the toolbox's waits
    (tests/lib/check.mjs), so each throws on its timeout and says what it last saw.
 
