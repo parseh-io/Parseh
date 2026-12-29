@@ -35,10 +35,10 @@ FAKE = {"deadline": 6, "caps_ttl": 1, "timeout": 4}
 GLOSS = ("en", "tr", "voc", "kana")
 
 
-def blank_book(tree):
+def blank_book(tree, name="mini-fa"):
     """The Persian fixture book in B's shelf, every gloss taken off, its reader built."""
     src = Path(HERE) / "fixtures" / "books" / "persian" / "mini-fa"
-    d = Path(tree) / "root" / "books" / "persian" / "mini-fa"
+    d = Path(tree) / "root" / "books" / "persian" / name
     shutil.copytree(src, d, ignore=shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc",
                                                           "glossing.json"))
     p = str(d / "ch1.tex")
@@ -54,7 +54,8 @@ class GlossJob(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = tempfile.mkdtemp(prefix="gloss-jobs-e2e-")
-        can = dict(FAKE, gloss=0.05, caps={"reader": True})
+        cls.hold = os.path.join(cls.base, "hold")
+        can = dict(FAKE, gloss=0.05, caps={"reader": True}, hold=cls.hold)
         cannot = dict(FAKE, gloss_none=True, caps={"reader": True})
         cls.A = Install(cls.base, "A", env={"SYNC_JOBS_FAKE": json.dumps(can)})
         cls.B = Install(cls.base, "B", env={"SYNC_JOBS_FAKE": json.dumps(cannot)})
@@ -135,6 +136,33 @@ class GlossJob(unittest.TestCase):
         self.assertEqual(st, 409, out)
         a = [p for p in out["jobs"]["send"] if p["id"] == self.A_id][0]
         self.assertEqual(a.get("levels"), ["dictionary"], "A's levels for fa-en, as it said them: %r" % a)
+
+    def test_3_a_book_edited_here_while_it_is_glossed_there(self):
+        """An edit is saved here as A glosses: whichever text sync keeps, the page here shows that one."""
+        reader = READER.replace("mini-fa", "mini-fa-2")
+        book = blank_book(self.B.tree, "mini-fa-2")
+        recs = X.read_chunks(str(book / "ch1.tex"))
+        with open(self.hold, "w") as fh:
+            fh.write("0")
+        st, out = ask(self.B, "POST", reader + "__glossjob/start",
+                      {"first": 0, "last": len(recs) - 1, "send_to": self.A_id})
+        self.assertEqual(st, 202, out)
+        jid = out["job"]["id"]
+        until("A at it", lambda: " of " in (self.job(jid).get("say") or ""))
+        st, out = ask(self.B, "POST", reader + "__edit/chunk", {"index": 0, "fields": {"en": "glossa-qui"}})
+        self.assertEqual((st, out["reader"]["ok"]), (200, True), out)
+        os.remove(self.hold)
+        j = until("the gloss job ended", lambda: (lambda j: j["state"] not in ("waiting", "taken") and j)(self.job(jid)),
+                  wait=180)
+        self.assertEqual(j["state"], "done", j)
+
+        def same():
+            tex = X.read_chunks(str(book / "ch1.tex"))
+            page = "".join(p.read_text(encoding="utf-8") for p in (book / "reader").glob("*.html"))
+            words = {r["en"] for r in tex if r["macro"] != "chp" and r["en"]}
+            return len(words) > 1 and all(w in page for w in words) and \
+                ("glossa-qui" in page) == ("glossa-qui" in words) and words
+        until("the page of the text here", same, wait=60)
 
 
 if __name__ == "__main__":

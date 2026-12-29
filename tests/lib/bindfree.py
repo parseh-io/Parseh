@@ -124,6 +124,8 @@ def run(harness, args):
 
 
 def main():
+    import drawday                          # tests/lib/drawday.py: the Words door draws as on one day, in every suite
+    drawday.install()
     portfile, harness, args = sys.argv[1], sys.argv[2], sys.argv[3:]
     given = int(os.environ.pop("PARSEH_BIND_PORT", "0") or 0)
     if given in OWNERS:

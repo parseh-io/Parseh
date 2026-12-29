@@ -135,6 +135,7 @@ def _doc():
         # nothing is sent twice (_inputs_needed, _fetch_file)
         for jid in [j for j, r in doc["doing"].items() if r.get("state") == "taken"]:
             doc["doing"].pop(jid)
+            shutil.rmtree(_made(jid), ignore_errors=True)       # stopped as it was made ready to be fetched
         # a transcription asked by the add page of a COMPUTER lived in that page's job
         # (lib/sttjobs.py), in memory, and its recording in a temporary file a restart
         # sweeps: it cannot come back to anything, so it is taken back from whoever has
@@ -2173,8 +2174,10 @@ def _work(jid):
             out = RUNNERS[rec["kind"]](rec, say)
         if not isinstance(out, dict):                 # a runner that answered True, or nothing
             out = {}
-        outputs = {}
-        for inner, path in (out.get("outputs") or {}).items():
+        outputs, files, made = {}, out.get("outputs") or {}, {}
+        if files and rec.get("unit"):
+            files, made = _keep(rec, files)
+        for inner, path in files.items():
             outputs[inner] = {"path": path, "sha": _sha(path), "size": os.path.getsize(path)}
         if rec.get("unit"):
             with contextlib.suppress(Exception):
@@ -2182,7 +2185,7 @@ def _work(jid):
         with _LOCK:
             if rec["state"] == "taken":
                 rec.update(state="done", say="done", result=out.get("result"), outputs=outputs,
-                           at=time.time())
+                           made_from=made, at=time.time())
     except stopping.Stopped as e:                     # its asker cancelled it; or Parseh itself is stopping
         with _LOCK:
             if rec["state"] == "taken":
@@ -2199,6 +2202,8 @@ def _work(jid):
         gone = jid not in _doc()["doing"]
         if not gone:
             _save()
+    if rec["state"] != "done":
+        shutil.rmtree(_made(jid), ignore_errors=True)
     if gone:                                          # dropped while it ran: its files go too
         shutil.rmtree(_files_dir(jid), ignore_errors=True)
     if rec.get("kind") in QUICK:
@@ -2206,6 +2211,30 @@ def _work(jid):
     with contextlib.suppress(Exception):
         import syncexchange
         syncexchange.request(rec["asked_by"], "a job's result")
+
+
+def _made(jid):
+    return os.path.join(_files_dir(jid), "made")
+
+
+def _keep(rec, files):
+    """The reader and the PDF made in this computer's copy of a book, kept beside the job until it goes (`_made`): an
+    edit of the asker's that sync brings before they are fetched replaces them there, and the asker, told of other
+    files, never had the job over -> ({inner: path}, {part: the text it was made from}).  A reader's file is linked: a
+    new one is moved over it, never written into it.  LaTeX writes into the PDF there is, so that one is copied."""
+    import syncbuilds
+    kept = {}
+    shutil.rmtree(_made(rec["id"]), ignore_errors=True)
+    with syncbuilds._LOCK:              # no partner's build comes in between the files and what is said of them
+        made = {k: v.get("source") for k, v in syncbuilds.read_record(syncunits.locate(rec["unit"])).items()}
+        for inner, path in files.items():
+            kept[inner] = dst = os.path.join(_made(rec["id"]), *inner.split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            try:
+                (os.link if inner.startswith("reader/") else shutil.copyfile)(path, dst)
+            except OSError:             # another disk, or one that has no links (a full one refuses this too)
+                shutil.copyfile(path, dst)
+    return kept, made
 
 
 def _sha(path):
@@ -2228,6 +2257,7 @@ def op_state(partner, payload, body):
             out["result"] = rec.get("result")
             out["outputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
                               for k, v in sorted(rec["outputs"].items())]
+            out["made_from"] = rec.get("made_from") or {}
         return out, None
 
 
@@ -2273,8 +2303,9 @@ def op_drop(partner, payload, body):
     # FAILURE, or a job given back, says only that the asker no longer follows it: what goes on goes on (_taken_up)
     if payload.get("cancelled") is True and (rec is None or rec.get("asked_by") == partner):
         _end_lent(payload.get("id"))
-    if rec is not None and rec.get("asked_by") == partner and rec["state"] != "cancelled":
-        shutil.rmtree(_files_dir(rec["id"]), ignore_errors=True)
+    if rec is not None and rec.get("asked_by") == partner:
+        # (cancelled: its runner may be reading what it was sent; it takes the rest away itself, _work)
+        shutil.rmtree(_made(rec["id"]) if rec["state"] == "cancelled" else _files_dir(rec["id"]), ignore_errors=True)
     return {"ok": True}, None
 
 
@@ -2710,19 +2741,7 @@ def _collect(rec, pid, ans):
                  news=True, stage=None, waits=None, progress=None)
             return
     elif staged and rec.get("unit"):
-        _write_outputs(rec, staged)
-        if rec["kind"] == "doc-build":
-            # the PDF records the source it was built from: this computer's, now that the
-            # partner's meta.json (which says it was built) came back through the exchange
-            with contextlib.suppress(Exception):
-                import syncbuilds
-                syncbuilds.record(syncunits.locate(rec["unit"]).where, ["pdf"])
-        if rec["kind"] in ("book-build", "narration-align"):
-            with contextlib.suppress(Exception):
-                import syncbuilds
-                syncbuilds.record(syncunits.locate(rec["unit"]).where,
-                                  ["reader", "pdf"] if (rec.get("args") or {}).get("what") != "html"
-                                  and rec["kind"] == "book-build" else ["reader"])
+        _write_outputs(rec, staged, ans.get("made_from") or {})
     elif staged and rec.get("deliver"):
         # a job on no unit (a transcription): its files handed to the code that asked
         for inner, src in staged.items():
@@ -2744,28 +2763,33 @@ def _safe_inner(inner):
         and "\\" not in inner and "\0" not in inner
 
 
-def _write_outputs(rec, staged):
+def _write_outputs(rec, staged, made):
+    """The reader and the PDF a lent job made, put in place here, each recorded with the text it was made from (`made`,
+    as the other computer said).  THE BOOK MAY HAVE BEEN EDITED HERE MEANWHILE (a0.8.8): a reader of another text than
+    the one here now is not taken, and one is made here where there is none of this text; a PDF of another text is
+    taken, and says it is out of date, unless the one here is of this text."""
+    import syncbuilds
     u = syncunits.locate(rec["unit"])
-    hold = contextlib.nullcontext()
-    with contextlib.suppress(Exception):
-        import pathlock
-        hold = pathlock.held(u.where)
-    with hold:
-        if rec["kind"] in ("book-build", "narration-align") and any(i.startswith("reader/") for i in staged):
-            # the reader is replaced whole: a file the new build no longer makes goes
-            old = os.path.join(u.where, "reader")
-            for here, _dirs, files in os.walk(old):
-                for f in files:
-                    inner = os.path.relpath(os.path.join(here, f), u.where).replace(os.sep, "/")
-                    if inner not in staged:
-                        with contextlib.suppress(OSError):
-                            os.remove(os.path.join(here, f))
-        for inner, src in staged.items():
-            dst = os.path.join(u.where, *inner.split("/"))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            tmp = dst + ".tmp"
-            shutil.copyfile(src, tmp)
-            os.replace(tmp, dst)
+    parts = {"reader": {}, "pdf": {}}
+    for inner, src in staged.items():
+        parts["reader" if inner.startswith("reader/") else "pdf"][inner] = src
+    # a computer before a0.8.8 does not say: it built the text it was sent; what it aligned or glossed is not known
+    unsaid = rec.get("unit_hash") if rec["kind"] == "book-build" else ""
+    import pathlock
+    with pathlock.held(u.where):
+        began, now = time.time_ns(), syncbuilds.source_hash(u)
+        for part, files in parts.items():
+            of = made.get(part) or unsaid or ""
+            there = (syncbuilds.read_record(u).get(part) or {}).get("source")
+            if files and (of == now or part == "pdf" and there != now) \
+                    and syncbuilds._write_part(u, part, {i: i for i in files}, files, began):
+                syncbuilds.record(u, [part], of)
+        there = (syncbuilds.read_record(u).get("reader") or {}).get("source")
+    import glossjob
+    if parts["reader"] and there != now and glossjob.REBUILD:
+        got = glossjob.REBUILD(u.where)
+        if got and not got.get("ok"):
+            print("!! jobs: the reader of %s could not be made again: %s" % (rec["unit"], got.get("error")), flush=True)
 
 
 def _prune():

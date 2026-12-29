@@ -21,6 +21,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 from test_sync_jobs import Jobs  # noqa: E402
 import latexdraw                 # noqa: E402
@@ -102,6 +103,23 @@ class DocBuild(Jobs):
             self.assertEqual(rec["pdf"]["source"], SB.source_hash(u), "the PDF names B's source as it is now")
             self.assertFalse(SB.is_out_of_date(DOC))
             self.assertEqual(J.waiting_here(), [])
+
+    def test_a_document_edited_meanwhile_has_a_pdf_that_says_it_is_of_the_older_text(self):
+        doc(self.B)
+        with self.on(self.B):
+            jid = J.ask("doc-build", {"scale": 1.6}, "Build", unit=DOC, prefer=self.A.id)["id"]
+        with mock.patch.object(J, "_collect", lambda *a: None):
+            self.step(self.B, 5)
+        self.B.w(D + "source.md", MD.replace("Text.", "Edited."))
+        self.step(self.B, 2)
+        self.assertEqual(self.state(self.B, jid)["state"], "done")
+        self.assertIn(b"Edited.", self.B.read(D + "source.md"))
+        self.assertEqual(self.B.read(D + "build/main.pdf"), b"%PDF built on A at scale 1.60\n")
+        with self.on(self.B):
+            u = syncunits.locate(DOC)
+            made = SB.read_record(u)["pdf"]["source"]
+            self.assertTrue(made)
+            self.assertNotEqual(made, SB.source_hash(u))
 
     def test_a_build_that_fails_on_A_comes_back_in_words(self):
         doc(self.B)

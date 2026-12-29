@@ -40,7 +40,10 @@ __pycache__ aside) and anything it wrote is a red that names the paths.  The cop
 this run made.  Uncommitted changes are NOT in the copies: the run says so.
 
 WHERE THE COPIES AND THE SUITES' FILES ARE: in memory where the computer has it (tests/memfiles.py), in one folder of
-the run's own, removed at the end; under TMPDIR for the timing tier, on a computer without, and with `--files disk`.  The record, the logs and the numbers are in --out either way.  A set-up's installs
+the run's own, removed at the end; under TMPDIR for the timing tier, on a computer without, and with `--files disk`.
+Each suite's TMPDIR is short, for the browser's socket: where TMPDIR is long the suites' files are in a second folder of
+the run's, in memory when the run's files are, and the first lines and the record say where.  The record, the logs and
+the numbers are in --out either way.  A set-up's installs
 stay links: gigabytes of models are never copied into memory.  The run says the most its files took, and is refused
 (exit 2) where there is less memory free than it needs.
 
@@ -407,18 +410,6 @@ class Copy:
 SOCKET_TAIL = len("/pb-XXXXXXXX/org.chromium.Chromium.XXXXXX/SingletonSocket")
 
 
-def short_tmp_root(run_folder=None):
-    """The run's own folder (tests/memfiles.py), else the runner's TMPDIR, when a suite's socket path fits under it in 100 bytes; else $HOME/.cache/pb, the runner's
-    own short root (a deep TMPDIR, such as the Python runner's sandbox, is not trusted).  Never /tmp unless TMPDIR is
-    unset: /tmp is a small memory disk."""
-    root = str(run_folder or os.environ.get("TMPDIR") or "/tmp")
-    if len(root) + SOCKET_TAIL <= 100:
-        return root
-    short = Path.home() / ".cache" / "pb"
-    short.mkdir(parents=True, exist_ok=True)
-    return str(short)
-
-
 ENDING = 3.0        # seconds a program that is ending has, once its suite has ended, before it is one that outlived it
 
 
@@ -461,11 +452,12 @@ def stop_all(procs):
         time.sleep(1)
 
 
-def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
+def run_one(copy, name, tier, timeout, out, slot, at, reached=None):
     copy.reset()
-    # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
-    # Chromium puts its SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
-    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=short_tmp_root(at.path if at else None)))
+    # the suite's TMPDIR is SHORT, in the run's short folder (tests/memfiles.py: in memory when the run's files are) and
+    # never under --out: Chromium puts its SingletonSocket there, and a unix socket's path is at most 107 bytes
+    # ("Socket path too long", then abort)
+    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=str(at.short)))
     numbers = out / "numbers" / f"{name}.jsonl"
     numbers.parent.mkdir(parents=True, exist_ok=True)
     log = out / "logs" / f"{name}.log"
@@ -474,8 +466,7 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
     before.parent.mkdir(parents=True, exist_ok=True)
     how = copy.guard_save(before)
     env = dict(os.environ, TMPDIR=str(tmp), NO_COLOR="1", PARSEH_NUMBERS=str(numbers))
-    if at:
-        env["PARSEH_TEST_DISK"] = str(at.disk)
+    env["PARSEH_TEST_DISK"] = str(at.disk)
     seen = None
     if reached is not None:                 # --reach: what the suite, its server and their programs run and open
         seen = Path(tempfile.mkdtemp(prefix="reach-", dir=str(at.path)))
@@ -675,7 +666,8 @@ def main(argv=None):
     need = at_once * (NEED_EACH + sum(memfiles.size_of(base / rel) if (base / rel).is_dir() else (base / rel).stat().st_size
                                       for rel, base in parts.items()))       # --parts copies them into every slot
     try:
-        memfiles.choose(need, files)
+        base_, mem_, _ = memfiles.choose(need, files)
+        memfiles.short_base(base_, mem_, SOCKET_TAIL, need, files)
     except memfiles.Refused as e:
         print(f"{tag}NOT STARTED: {e}", flush=True)
         return 2
@@ -774,7 +766,7 @@ def main(argv=None):
             pass
 
     threads = [threading.Thread(target=worker, args=(n,)) for n in range(1, min(slots, max(1, len(suites))) + 1)]
-    with memfiles.place(need, files) as at:
+    with memfiles.place(need, files, tail=SOCKET_TAIL) as at:
         at.at_end.append(lambda: [c.remove() for c in copies])
         print(f"{tag}{at.said}", flush=True)
         for t in threads:

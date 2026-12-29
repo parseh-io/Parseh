@@ -13,10 +13,13 @@
 //   d) a double-click there lands the editor on the text; a Persian line too, right to left
 //   e) closing the editor, and a page opened with no editor, say so
 //   f) the page opened with `?live=1` and none of this is the reading page it always was
+//   g) h) i) the choice kept over a reload, a narrow window, a document not saved yet
+//   j) beside the text, the preview scrolled to its end stays there when the editor lines the two up again (every 3 s)
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/studio_live.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
 import { assert, done, eq, failed, sleep } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
+import { pastLineUp, rest } from './lib/apppage.mjs';
 
 async function startHarness() {
   const srv = await startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
@@ -318,6 +321,23 @@ try {
   await fresh.waitForSelector('.pg-panel [data-pg-group="editor"] [data-pg-row="dir"]', {state: 'visible'});
   eq(await fresh.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group="editor"] .pg-row')].filter(r => !r.hidden).map(r => r.getAttribute('data-pg-row'))),
      ['dir'], 'and the gear offers none of it');
+  // ------------------------------------------------------------------ j) the end of the half-page preview
+  console.log('j) the preview at its end stays there');
+  await again.evaluate(() => localStorage.setItem('parseh_editor_preview_tab', '0'));
+  const long = await (await fetch(`${B}/api/docs`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({markdown: await Deno.readTextFile(new URL('./app_editor_sample.md', import.meta.url))})})).json();
+  const end = await open(`/doc/${(long.meta || long).id}/edit`);
+  await end.waitForSelector('#sheet [data-src-line]');
+  await pastLineUp(end);                 // the panes lined up with the faces in
+  const look = () => end.evaluate(() => { const s = document.querySelector('.preview-scroll');
+    return {scroll: Math.round(s.scrollTop), end: Math.round(s.scrollHeight - s.clientHeight), room: parseFloat(document.querySelector('#sheet').style.marginTop) || 0}; });
+  await end.evaluate(() => { const s = document.querySelector('.preview-scroll'); s.scrollTop = s.scrollHeight; });
+  await rest(end, 'the preview at its end');
+  const atEnd = await look();
+  assert(atEnd.room > 20 && Math.abs(atEnd.scroll - atEnd.end) <= 1, 'the preview has room put above it to line up with the text, and is at its end', atEnd);
+  await pastLineUp(end);
+  const later = await look();
+  assert(Math.abs(later.scroll - atEnd.scroll) <= 1, 'the preview at its end stays there when the editor lines the two up again', {before: atEnd, after: later});
   assert(!errors.length, `no page errors (${errors.join('; ')})`);
   await ctx.close();
 } catch (error) {

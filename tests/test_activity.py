@@ -460,8 +460,9 @@ class OverHttp(unittest.TestCase):
                                        runner=lambda cmd, say: (say("lualatex, pass 1"),
                                                                 gate.wait(10), 0)[-1])
         self.assertTrue(started)
-        j = self.now()
         name = "build:english/mini-en@%.3f" % job["started"]
+        # (start() answers before its thread has said a word: the build reads the book's text first)
+        j = self.wait_for(lambda j: any(x["id"] == name and x["stage"] for x in j["running"]))
         e = next(x for x in j["running"] if x["id"] == name)
         self.assertEqual((e["kind"], e["stage"], e["page"]),
                          ("build", "lualatex, pass 1", "/books/"))
