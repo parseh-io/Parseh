@@ -197,6 +197,42 @@ async function boot(name, fake) {
   await sleep(1500);
 }
 
+/* NOTHING OF PARSEH'S OUTLIVES IT (a0.8.8, lib/ownprograms.py).  Both installs are stopped as a person stops them, and
+   every program seen running under them just before -- its children, theirs, and their process groups', which a hidden
+   Chrome's helpers stay in -- is gone, by process id and the moment it started.  Linux's list of programs. */
+function programs() {
+  const all = new Map();
+  if (Deno.build.os === 'linux') for (const e of Deno.readDirSync('/proc')) if (/^\d+$/.test(e.name)) try {
+    const s = Deno.readTextFileSync(`/proc/${e.name}/stat`), f = s.slice(s.lastIndexOf(')') + 2).split(' ');
+    if (!'ZX'.includes(f[0])) all.set(+e.name, {parent: +f[1], group: +f[2], born: f[19],
+      line: Deno.readTextFileSync(`/proc/${e.name}/cmdline`).replaceAll('\0', ' ').trim().slice(0, 160)});
+  } catch (_) { /* gone meanwhile */ }
+  return all;
+}
+function under(pids) {
+  const all = programs(), own = new Set(pids), groups = new Set();
+  for (let n = -1; n !== own.size;) {
+    n = own.size;
+    for (const [pid, q] of all) if (own.has(pid) || own.has(q.parent) || groups.has(q.group)) {
+      own.add(pid);
+      if (!pids.includes(pid) && q.group !== all.get(Deno.pid)?.group) groups.add(q.group);
+    }
+  }
+  return [...own].filter(pid => all.has(pid) && !pids.includes(pid)).map(pid => [pid, all.get(pid)]);
+}
+async function stopAll(part) {
+  const were = under([dev.server, dev.partner].map(s => s.proc.pid));
+  // where nothing was running there is nothing to have gone, and that is no check
+  console.log(`   stopped with ${were.length} programs of its own running` + (were.length ? ': ' + [...new Set(were.map(([, q]) => q.line.split(' ')[0].split('/').pop()))].join(', ') : ''));
+  await dev.close();
+  const left = () => { const now = programs(); return were.filter(([pid, q]) => now.get(pid)?.born === q.born); };
+  for (const t = Date.now(); left().length && Date.now() - t < 3000;) await sleep(50);      // as long as the runner gives a program that is ending
+  const stay = left();
+  if (were.length) check(part + ': Parseh stopped, no program it started is left running', !stay.length, stay.map(([pid, q]) => pid + ' ' + q.line).join(' | '));
+  for (const [pid] of stay) try { Deno.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ }      // a red run leaves none behind either
+  return were;
+}
+
 /* ============================================================ A: by itself, reviewed there */
 async function partA() {
   console.log('A: the partner records by itself; reviewed there');
@@ -359,19 +395,18 @@ async function partA() {
   for (const t = Date.now(); Date.now() - t < 12000; await sleep(300))
     again.add(((await get('/__jobs/list')).json.jobs.find(j => j.id === jl[0].id) || {}).state);
   check('cancelled while the computer did not answer: it stays cancelled once it does', [...again].join() === 'cancelled', [...again].join(' -> '));
-  // THE RECORDING IS WAITED OUT, and this checks nothing: an install stopped while it records leaves its hidden browser
-  // running (a fault of Parseh's, a0.8.8), and the runner would say so of this suite, which is about something else
-  const hidden = async () => {        // Linux's list of programs, as the runner's own look (tests/run_browser.py outlived)
-    let n = 0;
-    const mine = '--user-data-dir=' + (Deno.env.get('TMPDIR') || '/tmp') + '/parseh-rec-';
-    for (const e of Deno.readDirSync('/proc')) if (/^\d+$/.test(e.name))
-      try { n += +(Deno.readTextFileSync(`/proc/${e.name}/cmdline`).split('\0').some(a => a.startsWith(mine))); } catch (_) { /* gone */ }
-    return n;
-  };
-  const from = Date.now();
-  while (await hidden() && Date.now() - from < 30000) await sleep(500);
-  console.log(`   the recording's hidden browser waited out: ${((Date.now() - from) / 1000).toFixed(1)} s`);
-  await dev.close();
+  // PARSEH IS STOPPED WHILE IT RECORDS: one more transcript sent, and both installs stopped as soon as the computer's
+  // hidden browser is up.  (Until a0.8.8 that browser, 11 to 15 programs, played on with nobody listening.)
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet.dk-in, .dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the send sheet once more');
+  await sleep(400);        // the sheet slides in: a tap lands where it stands
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  const recorder = () => under([dev.partner.proc.pid]).filter(([, q]) => q.line.includes('--user-data-dir=') && q.line.includes('/parseh-rec-'));
+  const up = Date.now();
+  while (!recorder().length && Date.now() - up < 60000) await sleep(50);
+  const were = await stopAll('A');
+  check('A: it was recording when it was stopped: its hidden browser was running', were.some(([, q]) => q.line.includes('/parseh-rec-')),
+        were.map(([, q]) => q.line.slice(0, 60)).join(' | '));
 }
 
 /* ============================================================ B: by a person, notified, the other kinds */
@@ -527,7 +562,7 @@ async function partB() {
   await exformDrawing();
   // a book's PDF (the partner's book build is the harness's stand-in)
   await bookPdf();
-  await dev.close();
+  await stopAll('B');
 }
 
 /* fix B: THE EDITOR sends a drawing typed in it (not saved: the text itself goes) and the document's PDF (its changes
@@ -702,7 +737,7 @@ async function partN() {
   await tap('#job');
   await sleep(1200);
   check('E1: a tap on the greyed card opens no sheet that then refuses', !(await p.$('.dk-send-sheet')));
-  await dev.close();
+  await stopAll('N');
 }
 
 /* ============================================================ the suite's own check: a broken kit */
@@ -721,7 +756,7 @@ async function broken() {
   await waitFor(() => !!document.querySelector('.dk-send-review'), null, 15000, 'the send sheet');
   const kept = await p.getAttribute('.dk-send-review [data-v=review]', 'aria-checked');
   check('THE CHECK CATCHES IT: with the broken kit the last choice is not marked', kept !== 'true', kept);
-  await dev.close();
+  await stopAll('C');
 }
 
 try {
@@ -729,8 +764,8 @@ try {
   if (PART === 'all' || PART === 'B') await partB();
   if (PART === 'all' || PART === 'N') await partN();
   if (PART === 'all' || PART === 'C') await broken();
-  if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await dev.close(); }
-  if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await dev.close(); }
+  if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await stopAll('D'); }
+  if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await stopAll('E'); }
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
   try { if (p) await p.screenshot({path: TMP + '/failed.png'}); } catch (_) {}
