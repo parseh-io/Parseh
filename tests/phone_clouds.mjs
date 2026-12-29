@@ -486,7 +486,9 @@ async function openReader(page, path, hover) {
 }
 async function tapWord(page, sel) {
   await page.locator(sel).first().evaluate(e => e.scrollIntoView({block: 'center'}));
-  await press(page, sel);
+  // the finger on the phrase's first word: a phrase that wraps has its box's middle between its two lines, on nothing
+  const word = sel + ' .wd';
+  await press(page, await page.locator(word).count() ? word : sel);
   await waitFor(page, () => !document.getElementById('cloud').hidden || !!document.querySelector('.m-dback'), null,
                 'a cloud or a sheet');
   await calm(page, 'the cloud or the sheet laid out');
@@ -653,9 +655,14 @@ async function swipe(page, sel, dy, steps = 8, stepMs = 16, at = 0.3) {
   const send = (type, touchPoints) => page.touch.send('Input.dispatchTouchEvent', {type, touchPoints});
   await send('touchStart', [{x: p.x, y: p.y}]);
   for (let k = 1; k <= steps; k++) {
-    await send('touchMove', [{x: p.x, y: p.y + dy * k / steps}]);
+    await send('touchMove', [{x: p.x, y: p.y + dy * k / steps - (k === steps ? Math.sign(dy) : 0)}]);
     await sleep(stepMs);   // the finger's own pace
   }
+  // the finger comes to rest, then lifts: one lifted while it still moves starts the browser's own fling, and for half a
+  // second the next tap only stops that fling and is no click (measured: a word tapped under 0.5 s after such a swipe
+  // opened nothing; after one that rested, every tap opened its cloud)
+  await sleep(120);
+  await send('touchMove', [{x: p.x, y: p.y + dy}]);
   await send('touchEnd', []);
 }
 // the underline each of `sels` wears: its line, style, thickness, whether it
