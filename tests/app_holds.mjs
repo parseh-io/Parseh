@@ -21,15 +21,14 @@
    Every screen: targets >= 48 px, no sideways scroll; back closes a sheet first.
 
      CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_holds.mjs [gallery dir] */
-import { startDevice, FORMS, PY, settle } from './lib/applaunch.mjs';
-import { still } from './lib/check.mjs';
+import { startDevice, FORMS, PY } from './lib/applaunch.mjs';
+import { check, counts, done, failed, until, still, sleep, tap as press } from './lib/check.mjs';
 
-let passed = 0;
-const fails = [];
-const assert = (v, m) => { if (!v) { fails.push(m); console.log('  FAIL', m); return false; } passed++; console.log('  ok', m); return true; };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+// the suite's checks are SOFT (each counted, the run goes on to say every failure): the toolbox's check; `ok` is the
+// same, answering whether it held, for the few places that then say more
+const ok = (v, m) => { check(!!v, m); return !!v; };
+const same = (got, want, m) => ok(JSON.stringify(got) === JSON.stringify(want),
   m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const GALLERY = Deno.args[0] || '';
 if (GALLERY) await Deno.mkdir(GALLERY, {recursive: true});
 const shots = [];
@@ -46,11 +45,13 @@ function pyRun(code, ...args) {
 }
 const SQL = 'import json,sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nprint(json.dumps(c.execute(sys.argv[2]).fetchall()))';
 const sql = (db, q) => pyRun(SQL, db, q);
-async function until(fn, ms = 30000, every = 300) {
-  const t = Date.now();
-  // a page that navigates while it is asked (a reload after Remove) answers nothing this round: asked again
-  for (;;) { let v; try { v = await fn(); } catch (e) { if (!/context was destroyed|navigation/i.test(String(e))) throw e; }
-    if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
+/* A WAIT WHOSE TIMEOUT IS THE RED OF THE CHECK WRITTEN RIGHT AFTER IT (soft, so the run goes on): fn's first truthy
+   answer; run out, it says so and gives fn's last answer, which that check then finds wrong.  Every other wait is the
+   toolbox's until, which throws.  (A page that navigates while it is asked is asked again: until reads on after an error.) */
+async function seen(fn, ms = 30000, every = 300) {
+  let last;
+  return until(async () => (last = await fn()), String(fn).replace(/\s+/g, ' ').slice(0, 140), {ms, every})
+    .catch(e => { console.log('    (' + String(e.message).split('\n')[0].slice(0, 400) + ')'); return last; });
 }
 
 Deno.env.set('TEST_FETCH_BOUNDARY', '1');
@@ -83,7 +84,7 @@ one=b''.join(struct.pack('<h',int(8000*math.sin(2*math.pi*440*i/16000))) for i i
 for s in range(1250): w.writeframes(one)
 w.close(); print('1')`, Pt);
   const paired = await dev.pair();
-  eq(paired.status, 200, 'paired with the real partner');
+  same(paired.status, 200, 'paired with the real partner');
   const pid = (await dev.devicePost('/settings/api/devices/state')).body.partners[0].id;
   const pname = (await dev.devicePost('/settings/api/devices/state')).body.partners[0].name;
   async function syncNow() {
@@ -92,25 +93,25 @@ w.close(); print('1')`, Pt);
     return await until(async () => {
       const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
       return s.sent && s.sent.at > t0 && s.state === 'idle' ? s : null;
-    }, 120000, 700);
+    }, 'a sync sent and the partner idle again', {ms: 120000, every: 700});
   }
   const s1 = await syncNow();
-  assert(s1 && s1.last && s1.last.complete, 'the device synced with the partner: pulled and sent');
+  check(s1 && s1.last && s1.last.complete, 'the device synced with the partner: pulled and sent');
   // lane G lends a computer's reader to the device; this partner never ran a build, so its reader is copied in (a
   // stand-in for the lent build; a reader is a build, never a unit's file: it changes no hash)
   sh(`cp -r ${Pt}/root/books/english/mini-far/reader ${D}/root/books/english/mini-far/`);
 
   // -- the light take
-  const has = rel => { try { Deno.statSync(D + '/root/' + rel); return true; } catch (_) { return false; } };
-  eq([has('books/english/mini-far/book.json'), has('books/english/mini-far/audio/part1.mp3'), has('books/english/mini-far/audio/far3.mp3'),
-      has('youtube/videos/english/far-market-c0ffee/annotations.json'), has('youtube/videos/english/far-market-c0ffee/media.wav')],
+  const held = rel => { try { Deno.statSync(D + '/root/' + rel); return true; } catch (_) { return false; } };
+  same([held('books/english/mini-far/book.json'), held('books/english/mini-far/audio/part1.mp3'), held('books/english/mini-far/audio/far3.mp3'),
+      held('youtube/videos/english/far-market-c0ffee/annotations.json'), held('youtube/videos/english/far-market-c0ffee/media.wav')],
      [true, false, false, true, false], 'the book and the video came WITHOUT their recordings and film (decision 2)');
   const rec = JSON.parse(Deno.readTextFileSync(D + '/root/books/english/mini-far/.held-without.json'));
-  eq(Object.keys(rec.files).sort(), ['audio/far2.mp3', 'audio/far3.mp3', 'audio/far4.mp3', 'audio/far5.mp3', 'audio/far6.mp3', 'audio/part1.mp3'],
+  same(Object.keys(rec.files).sort(), ['audio/far2.mp3', 'audio/far3.mp3', 'audio/far4.mp3', 'audio/far5.mp3', 'audio/far6.mp3', 'audio/part1.mp3'],
      'each absent recording is named in the unit\'s record, by sha and size');
   const hashOf = (root, uid) => (sql(root + '/config/sync/log.sqlite', `SELECT hash FROM units WHERE unit='${uid}'`)[0] || [null])[0];
-  eq(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the book held light has exactly the partner\'s hash');
-  eq(hashOf(D, VID), hashOf(Pt, VID), 'the video held without its film has exactly the partner\'s hash');
+  same(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the book held light has exactly the partner\'s hash');
+  same(hashOf(D, VID), hashOf(Pt, VID), 'the video held without its film has exactly the partner\'s hash');
   const devId = (await dev.devicePost('/settings/api/devices/state')).body.me?.id ||
                 sql(D + '/config/sync/log.sqlite', "SELECT install FROM changes WHERE op='put' LIMIT 1")[0][0];
 
@@ -119,7 +120,23 @@ w.close(); print('1')`, Pt);
   page.on('pageerror', e => { errors.push(e.message); console.log('  pageerror:', e.message.slice(0, 300), (e.stack || '').split('\n').slice(0, 3).join(' / ')); });
   const cdp = await page.context().newCDPSession(page);
   const vis = sel => page.locator(sel).filter({visible: true}).first();
-  async function tap(sel) { const l = vis(sel); await l.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(200); await l.tap(); await sleep(500); }
+  // a finger on the drawn target's middle once it stands in view, never on what covers it (the toolbox's tap); what
+  // the tap leads to is waited for where it is used
+  const tap = sel => press(page, vis(sel), 'a tap on ' + sel);
+  // every animation of the page that ends (a sheet sliding up, the gear's stage) has ended
+  const calm = () => until(() => page.evaluate(() => document.getAnimations().every(a => a.playState !== 'running' ||
+    !Number.isFinite(a.effect && a.effect.getComputedTiming().endTime))), 'every slide of the page to end', {ms: 10000});
+  // the sheet on top (the kit's .dk-sheet.dk-in) saying `re`, come to rest: its text (soft: the check after it reads it)
+  const sheetUp = async (re, ms = 20000) => {
+    let text = '';
+    await seen(async () => { text = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '');
+      return re.test(text); }, ms, 150);
+    await calm();
+    return text;
+  };
+  const sheetGone = what => until(() => page.evaluate(() => !document.querySelector('.dk-sheet.dk-in')), what + ': the sheet closed', {ms: 10000});
+  const recsheetUp = async () => { await until(() => page.evaluate(() => !!document.querySelector('.ah-recsheet.dk-in')), 'the recordings sheet up', {ms: 20000}); await calm(); };
+  const gearUp = async () => { await until(() => page.evaluate(() => { const p = document.querySelector('.pg-panel'); return !!p && !p.hidden; }), 'the gear\'s panel up', {ms: 10000}); await calm(); };
   const smallTargets = () => page.evaluate(() => {
     const out = [];
     for (const e of document.querySelectorAll('.dk-sheet button, .dk-sheet .ah-row, .app-else button, .dk-cover button, .ah-gear button, .ah-settings button, .ah-settings .ah-switchrow, .dk-pickbar button')) {
@@ -134,30 +151,35 @@ w.close(); print('1')`, Pt);
     form = form || dev.form;
     if (GALLERY) { const f = `${name}--${form}.png`; await page.screenshot({path: GALLERY + '/' + f}); shots.push({f, name, form}); }
     const s = await smallTargets();
-    assert(!s.length, name + ' (' + form + '): every target of 4A at least 48 px' + (s.length ? ': ' + s.join(', ') : ''));
-    assert(!(await hscroll()), name + ' (' + form + '): no sideways scroll');
+    check(!s.length, name + ' (' + form + '): every target of 4A at least 48 px' + (s.length ? ': ' + s.join(', ') : ''));
+    check(!(await hscroll()), name + ' (' + form + '): no sideways scroll');
   }
   async function draw(x0, y0, x1, y1, steps = 14) {
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x0, y: y0}]});
-    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps}]}); await sleep(25); }
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps}]}); await sleep(25); }   // the finger's own pace
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-    await sleep(400);
+    // the sweep's ticks, standing (the sheet's rows are ticked as the finger passes them)
+    await still(() => page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked)), 'the ticks after the stroke', {quiet: 200});
   }
   // the page's own state first: the ⚙'s *On this device* group is drawn once the device has answered what it holds of
   // this thing (lib/appholds.js loadUnit, an ask that may wait on the computer); a gear opened before that has no
   // such row on its index and is not moved to it when the row comes (review integration: the red of "the five
   // forms" and once of "Remove from this device", both on a busy computer)
   async function groupDrawn() {
-    const n = await until(() => page.evaluate(() => (document.getElementById('ah-gear') || {}).childElementCount || 0), 30000, 300);
-    assert(n > 0, 'the ⚙\'s On this device group is drawn (the device answered what it holds of the book)');
+    const n = await seen(() => page.evaluate(() => (document.getElementById('ah-gear') || {}).childElementCount || 0), 30000, 300);
+    check(n > 0, 'the ⚙\'s On this device group is drawn (the device answered what it holds of the book)');
   }
   async function openGroup() {
     await groupDrawn();
     await tap('[data-parseh-gear]');            // the app bar's ⚙ (the review's lane C), which presses the gear
-    await sleep(500);
+    await gearUp();
     const idx = page.locator('[data-pg-index=ondevice]').filter({visible: true});
-    if (await idx.count()) await idx.first().tap();
-    await sleep(600);
+    if (await idx.count()) {
+      await idx.first().tap();
+      // the sheet slid to the theme On this device
+      await until(() => page.evaluate(() => document.querySelector('.pg-panel').getAttribute('data-pg-stage') === 'ondevice'), 'the gear at On this device', {ms: 10000});
+      await calm();
+    }
   }
   // Remove's answer: the page asks /m/holds/api/remove once and goes on (a reload, another page) only when it is
   // answered, after a sync with the partner; `act` is the tap that asks
@@ -172,17 +194,16 @@ w.close(); print('1')`, Pt);
   }
   // a page about to reload is marked; the mark gone and the page loaded = the reload came
   const markPage = () => page.evaluate(() => { window.__ahBefore = 1; });
-  const reloaded = (ms = 30000) => until(() => page.evaluate(() => !window.__ahBefore && document.readyState === 'complete'), ms);
+  const reloaded = (ms = 30000) => seen(() => page.evaluate(() => !window.__ahBefore && document.readyState === 'complete'), ms);
 
   console.log('\n== the reader: ⚙ -> On this device -> the recordings sheet');
   await dev.open('/books/english/mini-far/reader/');
-  await sleep(1500);
   await openGroup();
   const line = await page.evaluate(() => document.getElementById('ah-gear')?.textContent || '');
-  assert(/Recordings · 0 of 6 here/.test(line) && line.includes('more on ' + (pname || '')), 'the gear\'s group says "Recordings · 0 of 6 here" and what is on the partner: ' + line.slice(0, 120));
+  check(/Recordings · 0 of 6 here/.test(line) && line.includes('more on ' + (pname || '')), 'the gear\'s group says "Recordings · 0 of 6 here" and what is on the partner: ' + line.slice(0, 120));
   await shot('gear-on-this-device');
   await tap('#ah-gear button:has-text("Choose")');
-  await sleep(600);
+  await recsheetUp();
   const sheet = await page.evaluate(() => {
     const s = document.querySelector('.ah-recsheet'), l = s && s.querySelector('.ah-list'), r = s && s.querySelector('.ah-row');
     return s && {rows: s.querySelectorAll('.ah-row[data-sweep]').length, list: Math.round(l.getBoundingClientRect().width),
@@ -190,82 +211,87 @@ w.close(); print('1')`, Pt);
       gearOpen: !!(window.ParsehGear && ParsehGear.mounted() && ParsehGear.mounted().isOpen()),
       foot: s.querySelector('.dk-sheet-foot .dk-primary').textContent};
   });
-  assert(sheet && sheet.rows === 6, 'the sheet lists the six recordings');
-  assert(sheet && Math.abs(sheet.row - sheet.list * 0.8) <= 2 && sheet.rowH >= 56, 'rows are four fifths of the list (' + (sheet && sheet.row + ' of ' + sheet.list) + '), each at least 56 px');
-  assert(sheet && !sheet.gearOpen, 'opening the sheet closed the ⚙ (no two sheets at once)');
-  eq(sheet && sheet.foot, 'Nothing to change', 'the foot says what it will do: nothing yet');
+  check(sheet && sheet.rows === 6, 'the sheet lists the six recordings');
+  check(sheet && Math.abs(sheet.row - sheet.list * 0.8) <= 2 && sheet.rowH >= 56, 'rows are four fifths of the list (' + (sheet && sheet.row + ' of ' + sheet.list) + '), each at least 56 px');
+  check(sheet && !sheet.gearOpen, 'opening the sheet closed the ⚙ (no two sheets at once)');
+  same(sheet && sheet.foot, 'Nothing to change', 'the foot says what it will do: nothing yet');
   await shot('recordings-sheet');
   // the finger drawn down rows 2..5
   const boxes = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row[data-sweep]')].map(r => { const b = r.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; }));
   const before = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
   await draw(boxes[1].x + 30, boxes[1].y + boxes[1].h / 2, boxes[4].x + 30, boxes[4].y + boxes[4].h / 2);
   const after = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
-  eq(after.map((v, i) => v !== before[i]), [false, true, true, true, true, false], 'a finger drawn down rows 2-5 ticked exactly those four');
+  same(after.map((v, i) => v !== before[i]), [false, true, true, true, true, false], 'a finger drawn down rows 2-5 ticked exactly those four');
   // a stroke in the strip ticks nothing
   const stripX = boxes[0].x + boxes[0].w + (sheet.list - sheet.row) / 2;
   await draw(stripX, boxes[0].y + 10, stripX, boxes[5].y + 10);
   const after2 = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
-  eq(after2, after, 'the same stroke in the strip ticked nothing');
+  same(after2, after, 'the same stroke in the strip ticked nothing');
   const foot = await page.evaluate(() => document.querySelector('.ah-recsheet .dk-sheet-foot .dk-primary').textContent);
-  assert(/^Fetch 4 · /.test(foot), 'the foot says "Fetch 4 · …": ' + foot);
+  check(/^Fetch 4 · /.test(foot), 'the foot says "Fetch 4 · …": ' + foot);
   await shot('recordings-ticked');
   await tap('.ah-recsheet .dk-sheet-foot .dk-primary');
-  const fetched = await until(() => ['far2', 'far3', 'far4', 'far5'].every(n => has('books/english/mini-far/audio/' + n + '.mp3')), 40000);
-  assert(fetched, 'the four ticked recordings were fetched, one after another, onto the device');
-  eq([has('books/english/mini-far/audio/part1.mp3'), has('books/english/mini-far/audio/far6.mp3')], [false, false], 'the others stayed on the partner');
-  eq(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the hash did not move: fetching is never a change');
-  await sleep(2000);
+  const fetched = await seen(() => ['far2', 'far3', 'far4', 'far5'].every(n => held('books/english/mini-far/audio/' + n + '.mp3')), 40000);
+  check(fetched, 'the four ticked recordings were fetched, one after another, onto the device');
+  same([held('books/english/mini-far/audio/part1.mp3'), held('books/english/mini-far/audio/far6.mp3')], [false, false], 'the others stayed on the partner');
+  same(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the hash did not move: fetching is never a change');
+  // the sheet asks again what is on the device while it fetches (lib/appholds.js poll, 1.5 s) and draws its rows anew:
+  // waited for the four drawn as held (the finger had ticked them: the ticks alone would be true before any answer)
+  await seen(() => page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row[data-sweep]')].filter(r =>
+    r.querySelector('input').dataset.was === '1' && r.getAttribute('data-state') === 'here').length === 4), 20000, 200);
   const rows = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
-  eq(rows, [false, true, true, true, true, false], 'the sheet, read again, shows what is ON the device (checked by syncheavy)');
+  same(rows, [false, true, true, true, true, false], 'the sheet, read again, shows what is ON the device (checked by syncheavy)');
   await dev.back();
-  await sleep(400);
-  eq(await page.evaluate(() => !!document.querySelector('.ah-recsheet')), false, 'back closed the recordings sheet first');
+  await seen(() => page.evaluate(() => !document.querySelector('.ah-recsheet')), 10000, 100);
+  same(await page.evaluate(() => !!document.querySelector('.ah-recsheet')), false, 'back closed the recordings sheet first');
 
   console.log('\n== the narration meets a recording not here (decision 5)');
   await dev.open('/books/english/mini-far/reader/');
-  await sleep(1500);
+  // the page knows what the device holds of the book (lib/appholds.js's unit) and its narration's ▶ is drawn
+  await until(() => page.evaluate(() => !!(window.AppHolds && AppHolds.unit()) && !!document.querySelector('.nc-play')), 'what the device holds of the book, and its ▶', {ms: 30000});
   await tap('.nc-play');
-  const bar = await until(() => page.evaluate(() => document.querySelector('.dk-pickbar')?.textContent || ''), 10000);
-  if (!assert(/is on .* · /.test(bar || '') && /Fetch and go on/.test(bar || ''), 'it stopped; the bar says the next recording is on the partner, with Fetch and go on: ' + (bar || '').slice(0, 100)))
+  const bar = await seen(() => page.evaluate(() => document.querySelector('.dk-pickbar')?.textContent || ''), 10000);
+  if (!ok(/is on .* · /.test(bar || '') && /Fetch and go on/.test(bar || ''), 'it stopped; the bar says the next recording is on the partner, with Fetch and go on: ' + (bar || '').slice(0, 100)))
     console.log(await page.evaluate(() => JSON.stringify({a: [...document.querySelectorAll('audio')].map(a => [a.currentSrc, a.src, a.paused, a.error && a.error.code]),
       u: window.AppHolds && AppHolds.unit() && AppHolds.unit().files.map(f => [f.inner, f.here])})));
   await shot('narration-bar');
   await tap('.dk-pickbar button:has-text("Fetch and go on")');
-  const playing = await until(() => page.evaluate(() => [...document.querySelectorAll('audio')].some(a => !a.paused && a.currentTime > 0.05)), 30000);
-  assert(has('books/english/mini-far/audio/part1.mp3') && playing, 'Fetch and go on fetched the recording and the narration went on');
+  const playing = await seen(() => page.evaluate(() => [...document.querySelectorAll('audio')].some(a => !a.paused && a.currentTime > 0.05)), 30000);
+  check(held('books/english/mini-far/audio/part1.mp3') && playing, 'Fetch and go on fetched the recording and the narration went on');
 
   console.log('\n== the player: a film on the partner, watched streamed (decision 7)');
   const ranges = [];
   page.on('response', r => { if (r.url().includes('/m/holds/stream/')) ranges.push(r.status()); });
   await dev.open('/youtube/v/far-market-c0ffee/');
-  await sleep(2000);
+  // the cover drawn once the device has said where the film is
+  await seen(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return !!c && !c.hidden && /Watch from/.test(c.textContent); }), 30000, 200);
   const cov = await page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden ? c.textContent : ''; });
-  assert(/The film is on .* · 40 MB/.test(cov) && /Watch from/.test(cov), 'the cover says the film is on the partner, with its size: ' + cov.slice(0, 90));
+  check(/The film is on .* · 40 MB/.test(cov) && /Watch from/.test(cov), 'the cover says the film is on the partner, with its size: ' + cov.slice(0, 90));
   await shot('player-cover');
   await tap('.dk-cover button:has-text("Watch from")');
-  const t1 = await until(() => page.evaluate(() => { const f = document.getElementById('film'); return f && f.currentTime > 1 ? f.currentTime : 0; }), 30000);
-  assert(t1 > 1, 'it plays from the partner (' + t1 + ' s)');
-  assert(ranges.length && ranges.every(s => s === 206 || s === 200) && ranges.includes(206), 'by range through the device\'s own server: ' + ranges.join(','));
+  const t1 = await seen(() => page.evaluate(() => { const f = document.getElementById('film'); return f && f.currentTime > 1 ? f.currentTime : 0; }), 30000);
+  check(t1 > 1, 'it plays from the partner (' + t1 + ' s)');
+  check(ranges.length && ranges.every(s => s === 206 || s === 200) && ranges.includes(206), 'by range through the device\'s own server: ' + ranges.join(','));
   const chip = await page.evaluate(() => document.querySelector('.ah-chip')?.textContent || '');
-  assert(/from .* · nothing kept here/.test(chip), 'the chip: ' + chip);
+  check(/from .* · nothing kept here/.test(chip), 'the chip: ' + chip);
   await shot('player-streamed');
   const big = sh(`find ${D} -type f -size +1M -newer ${D}/seeded.json | grep -v -E '\\.sqlite|/reader/' || true`).trim();
-  eq([has('youtube/videos/english/far-market-c0ffee/media.wav'), big], [false, ''], 'NOTHING of the film was written on the device');
+  same([held('youtube/videos/english/far-market-c0ffee/media.wav'), big], [false, ''], 'NOTHING of the film was written on the device');
   // the partner gone mid-film: seek past what came, so a range must be asked
   dev.partnerAway();
   await page.evaluate(() => { const f = document.getElementById('film'); f.currentTime = 1000; f.play().catch(() => {}); });
-  const lostSaid = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && /cannot be reached/.test(c.textContent) ? c.textContent : ''; }), 60000, 500);
-  assert(/cannot be reached.*Stopped at/.test(lostSaid), 'the partner SIGSTOPped mid-film: the cover says it cannot be reached and where it stopped: ' + lostSaid.slice(0, 100));
+  const lostSaid = await seen(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && /cannot be reached/.test(c.textContent) ? c.textContent : ''; }), 60000, 500);
+  check(/cannot be reached.*Stopped at/.test(lostSaid), 'the partner SIGSTOPped mid-film: the cover says it cannot be reached and where it stopped: ' + lostSaid.slice(0, 100));
   await shot('player-lost');
   dev.partnerBack();
-  const back = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && / is back$/.test(c.querySelector('.dk-cover-title').textContent) ? c.textContent : ''; }), 40000, 500);
+  const back = await seen(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && / is back$/.test(c.querySelector('.dk-cover-title').textContent) ? c.textContent : ''; }), 40000, 500);
   if (!/is back/.test(back)) console.log('reach now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/reach?owner=' + encodeURIComponent('video:english/far-market-c0ffee')).then(r => r.text()))));
-  assert(/is back.*Go on from/.test(back), 'SIGCONT: the cover says it is back, with Go on from, and nothing plays by itself: ' + back.slice(0, 80));
-  eq(await page.evaluate(() => document.getElementById('film').paused), true, 'it did not play by itself (decision 2)');
+  check(/is back.*Go on from/.test(back), 'SIGCONT: the cover says it is back, with Go on from, and nothing plays by itself: ' + back.slice(0, 80));
+  same(await page.evaluate(() => document.getElementById('film').paused), true, 'it did not play by itself (decision 2)');
   await shot('player-back');
   await tap('.dk-cover button:has-text("Go on from")');
-  const t2 = await until(() => page.evaluate(() => { const f = document.getElementById('film'); return f && !f.paused && f.currentTime > 999 ? f.currentTime : 0; }), 30000);
-  assert(t2 > 999, 'Go on from played on from where it stopped (' + t2 + ')');
+  const t2 = await seen(() => page.evaluate(() => { const f = document.getElementById('film'); return f && !f.paused && f.currentTime > 999 ? f.currentTime : 0; }), 30000);
+  check(t2 > 999, 'Go on from played on from where it stopped (' + t2 + ')');
 
   // A real fetch survives leaving the page. The headless shell reads its byte count while
   // Chromium has no Parseh document, and a newly opened page learns when the worker went idle.
@@ -278,61 +304,58 @@ w.close(); print('1')`, Pt);
   const callsBefore = dev.calls.length;
   try {
     await page.getByRole('button', {name: /Fetch the film/}).tap();
-    const live = await until(async () => (await work()).work.find(w => w.what === 'fetch' && w.bytes_done === 1048576));
-    assert(live && live.title === 'Far market' && live.bytes_total === filmBytes,
+    const live = await seen(async () => (await work()).work.find(w => w.what === 'fetch' && w.bytes_done === 1048576));
+    check(live && live.title === 'Far market' && live.bytes_total === filmBytes,
            'headless door reports the real film and first committed chunk: ' + JSON.stringify(live));
-    const busy = await until(() => dev.calls.slice(callsBefore).find(c => c.method === 'busy' && c.args.includes('Far market')));
-    assert(busy, 'visible player delivered fetch progress to the bridge: ' + busy?.args);
+    const busy = await seen(() => dev.calls.slice(callsBefore).find(c => c.method === 'busy' && c.args.includes('Far market')));
+    check(busy, 'visible player delivered fetch progress to the bridge: ' + busy?.args);
     await page.goto('about:blank');
     const offscreen = await work();
-    assert(offscreen.busy && offscreen.work.some(w => w.what === 'fetch' && w.bytes_done === 1048576),
+    check(offscreen.busy && offscreen.work.some(w => w.what === 'fetch' && w.bytes_done === 1048576),
            'the headless worker still sees the held transfer without a page');
   } finally { await Deno.remove(marker); }
-  const completed = await until(async () => has(localFilm) && !(await work()).busy, 60000);
-  assert(completed && (await Deno.stat(D + '/root/' + localFilm)).size === filmBytes,
+  const completed = await seen(async () => held(localFilm) && !(await work()).busy, 60000);
+  check(completed && (await Deno.stat(D + '/root/' + localFilm)).size === filmBytes,
          'the complete film is local and the headless worker sees idle');
   const beforeReopen = dev.calls.length;
   await dev.open('/');
-  assert(await until(() => dev.calls.slice(beforeReopen).some(c => c.method === 'idle')),
+  check(await seen(() => dev.calls.slice(beforeReopen).some(c => c.method === 'idle')),
          'a reopened page delivers current idle to the shell');
 
   console.log('\n== Remove from this device, and the computer never hears of it');
   await dev.open('/books/english/mini-far/reader/');
-  await sleep(1500);
   await openGroup();
   await tap('#ah-gear button:has-text("Where it is")');
-  await sleep(1200);
-  const dlg = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
-  assert(/“A Book Far Away” · where it is/.test(dlg) && /and on .* \(as of its sync/.test(dlg) && /nothing deleted anywhere/.test(dlg),
+  const dlg = await sheetUp(/where it is/);
+  check(/“A Book Far Away” · where it is/.test(dlg) && /and on .* \(as of its sync/.test(dlg) && /nothing deleted anywhere/.test(dlg),
          'a0.8.1: Where it is says it is here and on the partner, as of its sync, and that Leave deletes nothing: ' + dlg.slice(0, 140));
   await shot('remove-dialog');
   const partnerBefore = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
   // the remove syncs with the partner first (syncexchange.remove_here): its answer, which comes after the folder is
   // gone, is what is waited for, then the shelf the page goes to -- never a time (15-20 s were seen; the old 20 + 1.5 s lost the race)
   const rmBook = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
-  assert(rmBook.status === 200, 'the remove was answered (' + rmBook.status + ', ' + rmBook.took + ' s)');
-  assert(await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 30000),
+  check(rmBook.status === 200, 'the remove was answered (' + rmBook.status + ', ' + rmBook.took + ' s)');
+  check(await seen(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 30000),
          'the page went to the books\' shelf after the answer');
-  if (!assert(!has('books/english/mini-far'), 'the device\'s copy went'))
+  if (!ok(!held('books/english/mini-far'), 'the device\'s copy went'))
     console.log('left in the folder:', sh(`find ${D}/root/books/english/mini-far | head -40`));
-  const cardTxt = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="book:english/mini-far"]')?.textContent || ''), 10000);
-  assert(/On .* · \d+ (KB|MB), 6 recordings \d+ (KB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
+  const cardTxt = await seen(() => page.evaluate(() => document.querySelector('.app-else[data-owner="book:english/mini-far"]')?.textContent || ''), 10000);
+  check(/On .* · \d+ (KB|MB), 6 recordings \d+ (KB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
   await shot('shelf-elsewhere');
   await syncNow();
   await syncNow();
   const partnerAfter = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
-  eq(partnerAfter, partnerBefore, 'after two syncs the partner\'s row is unchanged: no tombstone, no put');
-  eq(sql(Pt + '/config/sync/log.sqlite', `SELECT count(*) FROM changes WHERE unit LIKE '%mini-far%' AND op!='adopt' AND install!=(SELECT install FROM changes WHERE unit='${BOOK}' ORDER BY seq LIMIT 1)`)[0][0], 0,
+  same(partnerAfter, partnerBefore, 'after two syncs the partner\'s row is unchanged: no tombstone, no put');
+  same(sql(Pt + '/config/sync/log.sqlite', `SELECT count(*) FROM changes WHERE unit LIKE '%mini-far%' AND op!='adopt' AND install!=(SELECT install FROM changes WHERE unit='${BOOK}' ORDER BY seq LIMIT 1)`)[0][0], 0,
      'the partner\'s log has no change of the book from anyone else');
-  assert(Deno.statSync(Pt + '/root/books/english/mini-far/audio/far6.mp3').isFile, 'the partner still has the book, recordings and all');
+  check(Deno.statSync(Pt + '/root/books/english/mini-far/audio/far6.mp3').isFile, 'the partner still has the book, recordings and all');
   const pov = (await dev.partnerPost('/settings/api/devices/overview')).body;
-  eq([('questions' in pov), (pov.settled || []).length], [false, 0], 'nothing is asked or settled on the partner');
+  same([('questions' in pov), (pov.settled || []).length], [false, 0], 'nothing is asked or settled on the partner');
 
   console.log('\n== Fetch from the card');
   await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
-  await sleep(800);
-  const fsheet = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
-  assert(/Take with everything/.test(fsheet) && /Take · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
+  const fsheet = await sheetUp(/Take with everything/);
+  check(/Take with everything/.test(fsheet) && /Take · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
   // the card goes when the page has seen the fetch's task done (it asks every 0.7 s) and drawn the shelf again
   // (lib/appholds.js track -> location.reload); book.json lands midway through the fetch, so that reload and the
@@ -345,18 +368,18 @@ w.close(); print('1')`, Pt);
   page.on('framenavigated', onNav);
   page.on('response', onElse);
   await tap('.dk-sheet .dk-sheet-foot .dk-primary');
-  const back2 = await until(() => has('books/english/mini-far/book.json'), 90000);
+  const back2 = await seen(() => held('books/english/mini-far/book.json'), 90000);
   if (!back2) console.log('fetch state:', await page.evaluate(() => fetch('/m/holds/api/fetching').then(r => r.text())),
                           await page.evaluate(() => document.querySelector('.app-else')?.textContent || 'no card'));
-  assert(back2 && !has('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
+  check(back2 && !held('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
   const t3 = Date.now();
-  const drawn = await reloaded(60000) && await until(() => navAt && elseAt.some(t => t > navAt), 20000);
+  const drawn = await reloaded(60000) && await seen(() => navAt && elseAt.some(t => t > navAt), 20000);
   page.off('framenavigated', onNav);
   page.off('response', onElse);
-  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.tb-shelf .m-book[data-book="english/mini-far"], .m-shelf .m-book[data-book="english/mini-far"]'),
+  const cardNow = () => seen(() => page.evaluate(() => ({plain: !!document.querySelector('.tb-shelf .m-book[data-book="english/mini-far"], .m-shelf .m-book[data-book="english/mini-far"]'),
     dashed: !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')})).then(c => c.plain && !c.dashed ? c : null), 10000);
   const became = drawn && await cardNow();
-  if (!assert(became, 'its card became an ordinary card (the shelf drawn again ' + ((Date.now() - t3) / 1000).toFixed(1) + ' s after its book.json came' +
+  if (!ok(became, 'its card became an ordinary card (the shelf drawn again ' + ((Date.now() - t3) / 1000).toFixed(1) + ' s after its book.json came' +
                       (drawn ? '' : '; the page never reloaded') + ')'))
     console.log('the card now:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-book="english/mini-far"], .app-else')].map(e => e.className + ' ' + (e.getAttribute('data-owner') || '')))),
                 'elsewhere now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.text()))).slice(0, 600));
@@ -366,37 +389,43 @@ w.close(); print('1')`, Pt);
   await dev.open('/m/settings/holds/');
   // drawn when the page has heard what is held: waited for, not a fixed 2.5 s (too few once, after other suites)
   // a0.8.3 item 5: one list under the take bar, its Kind filter standing for the rows by kind
-  await until(() => page.evaluate(() => !!document.querySelector('.ah-holdlist .tb-item') && !!document.querySelector('[data-light]')), 20000);
+  await until(() => page.evaluate(() => !!document.querySelector('.ah-holdlist .tb-item') && !!document.querySelector('[data-light]')), 'the list of what is held, drawn', {ms: 20000});
   const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('select[data-tb-f="kind"] option')].map(b => b.textContent),
     sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
     bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));
-  assert(st.kinds.length >= 4 && /^Every kind · \d+$/.test(st.kinds[0]) && st.kinds.some(k => /^Books · \d+$/.test(k)), 'by kind: ' + st.kinds.join(' | '));
-  eq(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
-  assert(st.bins, 'the bins come under "Recently deleted, for 30 days"');
+  check(st.kinds.length >= 4 && /^Every kind · \d+$/.test(st.kinds[0]) && st.kinds.some(k => /^Books · \d+$/.test(k)), 'by kind: ' + st.kinds.join(' | '));
+  same(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
+  check(st.bins, 'the bins come under "Recently deleted, for 30 days"');
   await page.locator('select[data-tb-f="kind"]').selectOption('book');
-  await sleep(400);
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
+  // the take bar's filter applied: the rows shown, standing
+  await still(shown, 'the rows of the kind chosen', {quiet: 200});
   const order = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
-  assert(order.length >= 2 && order.every(x => /^Book · /.test(x)), 'the books shown, each with its size and state: ' + order.join(' | '));
+  check(order.length >= 2 && order.every(x => /^Book · /.test(x)), 'the books shown, each with its size and state: ' + order.join(' | '));
   // T4 (the owner, 2026-12-11): one name for the kind, "Exercise decks", in the rows and the bin as in the Kind filter
   await page.locator('select[data-tb-f="kind"]').selectOption('deck');
-  await sleep(400);
+  await still(shown, 'the rows of the kind chosen', {quiet: 200});
   const deckRows = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
-  assert(st.kinds.some(k => /^Exercise decks · [1-9]/.test(k)) && deckRows.length >= 1 && deckRows.every(x => /^Exercise deck · /.test(x)),
+  check(st.kinds.some(k => /^Exercise decks · [1-9]/.test(k)) && deckRows.length >= 1 && deckRows.every(x => /^Exercise deck · /.test(x)),
          'the decks\' rows say their kind "Exercise deck": ' + deckRows.slice(0, 3).join(' | ') + ' (kinds: ' + st.kinds.join(' | ') + ')');
-  eq(await page.evaluate(() => document.querySelector('[data-bin] h3').textContent), 'Recently deleted exercise decks', 'the decks\' bin says the kind\'s one name');
+  same(await page.evaluate(() => document.querySelector('[data-bin] h3').textContent), 'Recently deleted exercise decks', 'the decks\' bin says the kind\'s one name');
   await page.locator('select[data-tb-f="kind"]').selectOption('');
   await shot('settings-holds');
 
   console.log('\n== the hub\'s Studio door (review lane F1, section I)');
   await dev.open('/');
-  await sleep(800);
-  assert(/Documents you read and write/.test(await page.evaluate(() => [...document.querySelectorAll('.m-door[href="/studio/"] .m-dwhat')].map(e => e.textContent).join('|'))),
+  await seen(() => page.evaluate(() => !!document.querySelector('.m-door[href="/studio/"] .m-dwhat')), 15000, 100);
+  check(/Documents you read and write/.test(await page.evaluate(() => [...document.querySelectorAll('.m-door[href="/studio/"] .m-dwhat')].map(e => e.textContent).join('|'))),
          'the hub\'s Studio door says "Documents you read and write"');
 
   console.log('\n== the floating + Add is not drawn on an add page');
   await dev.open('/m/videos/add/');
-  await sleep(1500);
-  eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
+  // the page made: the bridge's page side in (lib/appbridge.js, which adds the shelf's script where the address
+  // looks like a shelf), the flow's steps built, and that script, if it was added, run (window.__appShelf: its
+  // start runs at once on a page already loaded, and draws its + Add there or decides it is no shelf)
+  await until(() => page.evaluate(() => !!window.ParsehBridge && document.readyState === 'complete' && !!document.querySelector('#flow > [data-step].dk-current') &&
+                                       (!document.querySelector('script[data-appshelf]') || !!window.__appShelf)), 'the add page made, its scripts run', {ms: 20000});
+  same(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
      '/m/videos/add/: no floating "+ Add" over Next');
 
   console.log('\n== a channel\'s page shows only its own "on <partner>" videos');
@@ -408,10 +437,11 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const OTHER = 'video:english/far-other-c0ffee';
     const rm = await page.evaluate(owners => fetch('/m/holds/api/remove', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({owners, sync: true})}).then(r => r.json()), [VID, OTHER]);
-    assert(rm.answers && rm.answers[VID].ok && rm.answers[OTHER].ok, 'both partner videos removed from this device: ' + JSON.stringify(rm).slice(0, 200));
-    const cards = async url => { await dev.open(url); await until(() => page.evaluate(() => document.querySelectorAll('.app-else').length), 8000);
-      await sleep(600); return await page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()); };
-    eq(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
+    check(rm.answers && rm.answers[VID].ok && rm.answers[OTHER].ok, 'both partner videos removed from this device: ' + JSON.stringify(rm).slice(0, 200));
+    const cards = async url => { await dev.open(url); await seen(() => page.evaluate(() => document.querySelectorAll('.app-else').length), 8000);
+      // every card the shelf draws of what is elsewhere, once they stand
+      return await still(() => page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()), 'the cards of what is elsewhere', {quiet: 400}); };
+    same(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
     // review lane F1 (D2, decision 3): the shelf shows the videos themselves under their channel's heading
     const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.tb-shelf .m-book[data-video], .m-shelf .m-book[data-video]').length,
       chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead, .tb-sub')].filter(h => h.getClientRects().length).map(h => h.textContent.replace(/\s+/g, ' ').trim()),
@@ -419,12 +449,12 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
       links: [...document.querySelectorAll('.m-chead a, a.tb-sub')].map(a => a.getAttribute('href')), text: document.body.innerText}));
     // (here the device's own videos name no channel, so they stand under no heading of their own: the headings are
     // tests/test_app_shelves_review.py's and the after shots')
-    assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),
+    check(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),
            'D2: /m/videos/ shows the videos under their channel\'s heading (a link to its page), no channel cards, no "Unknown channel": ' + JSON.stringify(d2.heads));
     await shot('videos-by-channel');
-    eq(await cards('/m/videos/' + seeded + '/'), [VID], 'the seeded channel\'s page: only its own channel\'s video, not "Another channel far away"\'s');
+    same(await cards('/m/videos/' + seeded + '/'), [VID], 'the seeded channel\'s page: only its own channel\'s video, not "Another channel far away"\'s');
     const crumb = await page.evaluate(() => { const a = document.querySelector('.m-tagline a'); return a && {c: getComputedStyle(a).color, h: a.getBoundingClientRect().height}; });
-    assert(crumb && crumb.c !== 'rgb(0, 0, 238)' && crumb.h >= 47.5, 'section I: the channel page\'s "‹ all channels" in the page\'s colours, 48 px: ' + JSON.stringify(crumb));
+    check(crumb && crumb.c !== 'rgb(0, 0, 238)' && crumb.h >= 47.5, 'section I: the channel page\'s "‹ all channels" in the page\'s colours, 48 px: ' + JSON.stringify(crumb));
     await shot('channel-elsewhere');
   }
 
@@ -436,119 +466,123 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const onDevice = rel => at(D, rel), onPartner = rel => at(Pt, rel);
     const docAt = tree => sh(`find ${tree}/library -maxdepth 2 -type d -name '${DOC}' | head -1`).trim();
     const docRel = docAt(D).slice(D.length + 1);
-    assert(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
+    check(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
            'the partner holds the seeded deck and document (the first sync sent them)');
     async function hold(sel) {
       // once it stands still: the lines of where each card is come after the cards, and the finger came down on another's
       const r = await still(() => page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
         return {x: b.x + b.width / 2, y: b.y + 20}; }, sel), 'the card to hold', {quiet: 600});
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
-      await sleep(800);
+      // the finger held until the kit's long press has fired (lib/devkit.js: 500 ms still, then the select mode with
+      // this card ticked, and its bar), and lifted then: the check after each hold says what the bar holds
+      await seen(() => page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].some(b => !b.hidden && /\b1 selected/.test(b.textContent))), 10000, 50);
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-      await sleep(500);
+      await calm();
     }
     // the decks' shelf: a hold on a card, then Remove from this device (a card's ⋯ menu is not drawn in the app)
     await dev.open('/exercises/');
-    await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 10000);
+    await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 'the deck\'s card, its state read', {ms: 10000});
     await hold(`article[data-path="${DECK}"] .badges`);
     const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
-    assert(/1 selected/.test(dbar) && /Where it is/.test(dbar) && !/Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Where it is… (a0.8.1): ' + dbar);
+    check(/1 selected/.test(dbar) && /Where it is/.test(dbar) && !/Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Where it is… (a0.8.1): ' + dbar);
     await tap('.dk-actionbar:not([hidden]) button:has-text("Where it is")');
-    const sheetText = () => until(() => page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || ''), 90000, 300);
     const said = () => page.evaluate(() => [...document.querySelectorAll('[aria-live]')].map(s => s.textContent).filter(Boolean).join(' | '));
-    const dd = await sheetText();       // can-remove looks at every row of the deck first: it may take a moment
-    assert(/“Everyday English” · where it is/.test(dd) && /and on /.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
+    const dd = await sheetUp(/where it is/, 90000);       // can-remove looks at every row of the deck first: it may take a moment
+    check(/“Everyday English” · where it is/.test(dd) && /and on /.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
     await shot('decks-remove');
     // the select bar reloads the shelf once the remove is answered (after a sync with the partner): both waited for
     await markPage();
     const rmDeck = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
-    assert(rmDeck.status === 200 && await reloaded(), 'the deck\'s remove was answered (' + rmDeck.status + ', ' + rmDeck.took + ' s) and the shelf drawn again');
-    assert(!onDevice('exercises/' + DECK + '/deck.json'), 'the deck left the device');
-    assert(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
+    check(rmDeck.status === 200 && await reloaded(), 'the deck\'s remove was answered (' + rmDeck.status + ', ' + rmDeck.took + ' s) and the shelf drawn again');
+    check(!onDevice('exercises/' + DECK + '/deck.json'), 'the deck left the device');
+    check(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
     await dev.open('/exercises/');
-    const dcard = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="deck:english/everyday-english"]')?.textContent || ''), 10000);
-    assert(/On /.test(dcard || ''), 'the decks\' shelf shows it "On <partner>": ' + (dcard || '').replace(/\s+/g, ' ').slice(0, 80));
+    const dcard = await seen(() => page.evaluate(() => document.querySelector('.app-else[data-owner="deck:english/everyday-english"]')?.textContent || ''), 10000);
+    check(/On /.test(dcard || ''), 'the decks\' shelf shows it "On <partner>": ' + (dcard || '').replace(/\s+/g, ' ').slice(0, 80));
     // a deck's own ⋯
     await dev.open('/exercises/deck/persian/persian-words/');
-    await sleep(1500);
+    await until(() => page.evaluate(() => !!document.querySelector('#ad-deckmore')), 'the deck\'s ⋯', {ms: 20000});
     await tap('#ad-deckmore');
     await tap('#ad-rmdeck');
-    await until(async () => /where it is/.test(await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '')), 20000, 300);
-    const pd = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '');
-    assert(/“Persian words” · where it is/.test(pd), 'a deck\'s ⋯ has Where it is…, the same sheet: ' + pd.slice(0, 100));
+    const pd = await sheetUp(/where it is/);
+    check(/“Persian words” · where it is/.test(pd), 'a deck\'s ⋯ has Where it is…, the same sheet: ' + pd.slice(0, 100));
     await tap('.dk-sheet button:has-text("Keep it")');
-    assert(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
+    await sheetGone('Keep it');
+    check(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
     // the studio's library: a hold, then Remove from this device
     await dev.open('/studio/');
-    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 10000);
+    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 'the document\'s card, its state read', {ms: 10000});
     await hold(`#cards a.card[data-id="${DOC}"]`);
     const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
-    assert(/1 selected/.test(bar) && /Where it is/.test(bar) && new URL(page.url()).pathname === '/studio/',
+    check(/1 selected/.test(bar) && /Where it is/.test(bar) && new URL(page.url()).pathname === '/studio/',
            'the studio\'s library: a hold selects, with Where it is…: ' + bar);
     await shot('studio-select');
     await tap('.dk-actionbar:not([hidden]) button:has-text("Where it is")');
-    await sheetText();
+    await sheetUp(/where it is/, 90000);
     // the library reloads once the remove is answered (8-15 s, a sync with the partner first): both waited for, so
     // that what follows is asked of the page drawn again, not of one going away
     await markPage();
     const rmDoc = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
-    assert(rmDoc.status === 200 && await reloaded(), 'the document\'s remove was answered (' + rmDoc.status + ', ' + rmDoc.took + ' s) and the library drawn again');
-    assert(!onDevice(docRel), 'the document left the device');
-    assert(onPartner(docRel), 'and stays on the partner');
+    check(rmDoc.status === 200 && await reloaded(), 'the document\'s remove was answered (' + rmDoc.status + ', ' + rmDoc.took + ' s) and the library drawn again');
+    check(!onDevice(docRel), 'the document left the device');
+    check(onPartner(docRel), 'and stays on the partner');
     // the only copy: a document made here a moment ago is refused, never deleted
     const made = await page.evaluate(() => fetch('/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({markdown: '---\nlang: en\ntitle: Only here\n---\n# Only here\n\nA line.\n'})}).then(r => r.json()));
     const newId = (made.meta || made.doc || made).id;
     await dev.open('/studio/');
-    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), newId), 10000);
+    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), newId), 'the new document\'s card, its state read', {ms: 10000});
     await hold(`#cards a.card[data-id="${newId}"]`);
     // review lane F1 (decision 2): Remove from this device is live only for a thing a computer holds; a document
     // no computer has yet greys it, and Delete… (to the bin) is the door that applies
     const only = await page.evaluate(() => { const r = document.querySelector('#ah-sel-where'), d = document.querySelector('#ah-sel-delete');
       return {remove: r && r.disabled, del: d && !d.disabled, first: [...document.querySelectorAll('.dk-actionbar')].find(b => !b.hidden).firstElementChild.getAttribute('data-dk')}; });
-    eq(only, {remove: true, del: true, first: 'seldone'}, 'a document no computer has yet: Where it is greyed, Delete… live, Done first');
+    same(only, {remove: true, del: true, first: 'seldone'}, 'a document no computer has yet: Where it is greyed, Delete… live, Done first');
     await shot('studio-only-copy');
     // the only-copy dialog is still what a thing's own page says (a deck's ⋯ above, Settings' Remove…)
     const said1 = await page.evaluate(id => fetch('/m/holds/api/can-remove', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({owners: [document.querySelector(`#cards a.card[data-id="${id}"]`).getAttribute('data-ah-item')]})}).then(r => r.json()), newId);
-    assert(Object.values(said1.answers || {}).every(a => a.ok === false && /only-copy|unsent/.test(a.reason)), 'and can-remove refuses it: ' + JSON.stringify(said1).slice(0, 160));
+    check(Object.values(said1.answers || {}).every(a => a.ok === false && /only-copy|unsent/.test(a.reason)), 'and can-remove refuses it: ' + JSON.stringify(said1).slice(0, 160));
     // Delete… : asked, to the bin, put back from Settings
     await tap('#ah-sel-delete');
-    const ask = await sheetText();
-    assert(/Delete “Only here”\?/.test(ask) && /bin on this device/.test(ask) && /30 days/.test(ask), 'Delete… asks, naming the bin and the 30 days: ' + ask.slice(0, 140));
+    const ask = await sheetUp(/Delete “/, 90000);
+    check(/Delete “Only here”\?/.test(ask) && /bin on this device/.test(ask) && /30 days/.test(ask), 'Delete… asks, naming the bin and the 30 days: ' + ask.slice(0, 140));
     await tap('.dk-dialog.dk-in .dk-primary');
-    const inBin = await until(() => sh(`ls ${D}/library/.trash 2>/dev/null | grep -c -- '--${newId}--' || true`).trim() === '1', 15000);
-    assert(inBin && sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() === '',
+    const inBin = await seen(() => sh(`ls ${D}/library/.trash 2>/dev/null | grep -c -- '--${newId}--' || true`).trim() === '1', 15000);
+    check(inBin && sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() === '',
            'the document went to library/.trash/, not erased');
     await dev.open('/m/settings/holds/');
-    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-doc]')), 15000);
+    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-doc]')), 'the documents\' bin with its Put back', {ms: 15000});
     const binOrder = await page.evaluate(() => [...document.querySelectorAll('.ah-binhead ~ .as-card h3')].map(h => h.textContent));
-    assert(binOrder[0] === 'Recently deleted books' && binOrder[1] === 'Recently deleted documents', 'Settings: the books\' and the documents\' bins under the heading: ' + binOrder.join(' | '));
+    check(binOrder[0] === 'Recently deleted books' && binOrder[1] === 'Recently deleted documents', 'Settings: the books\' and the documents\' bins under the heading: ' + binOrder.join(' | '));
     await shot('settings-doc-bin');
     await tap('[data-putback-doc]');
-    assert(await until(() => sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() !== '', 10000),
+    check(await seen(() => sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() !== '', 10000),
            'Put back: the document is in the library again');
 
     console.log('\n== the one select bar on the books\' shelf, Delete… to the bin, Put back (review lane F1, decision 2)');
     await dev.open('/m/books/');
-    await until(() => page.evaluate(() => !!document.querySelector('.m-shelf [data-ah-del]')), 10000);
+    await until(() => page.evaluate(() => !!document.querySelector('.m-shelf [data-ah-del]')), 'the shelf\'s cards made ready for the select mode', {ms: 10000});
     const UNB = dev.seeded.unbuilt.replace(/^\/books\//, '');          // italian/mini-it, no reader
     const hasB = rel => { try { Deno.statSync(D + '/root/books/' + rel + '/book.json'); return true; } catch (_) { return false; } };
     // C5: the card of a book with no reader is a button and opens its sheet
     await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
-    const c5 = await until(() => page.evaluate(() => { const s = document.querySelector('.app-unbuilt-sheet.dk-in'); return s && /built yet/.test(s.textContent) && s.querySelector('#app-unbuilt-remove') ? s.textContent : ''; }), 10000);
-    assert(c5 && /Where it is/.test(c5) && /This device does not build a reader/.test(c5),
+    const c5 = await seen(() => page.evaluate(() => { const s = document.querySelector('.app-unbuilt-sheet.dk-in'); return s && /built yet/.test(s.textContent) && s.querySelector('#app-unbuilt-remove') ? s.textContent : ''; }), 10000);
+    check(c5 && /Where it is/.test(c5) && /This device does not build a reader/.test(c5),
            'C5: a book without its reader opens a sheet saying what this device cannot do, with Where it is…: ' + (c5 || '').slice(0, 200));
     const canBuild = await page.evaluate(() => !!document.querySelector('#app-build'));
-    assert(canBuild ? /Have .* build it/.test(c5) : /cannot build it either/.test(c5),
+    check(canBuild ? /Have .* build it/.test(c5) : /cannot build it either/.test(c5),
            'C5: Have <partner> build it when the partner can, else the reason it cannot: ' + c5.slice(0, 200));
     await shot('c5-sheet');
     if (canBuild) {
       await tap('#app-build');
-      const send = await until(() => page.evaluate(() => (document.querySelector('.dk-send-sheet.dk-in') || {}).textContent || ''), 10000);
-      assert(/builds its reader/.test(send), 'C5: the send sheet says the partner builds its reader: ' + send.slice(0, 160));
-      await dev.back(); await sleep(400);
-    } else { await dev.back(); await sleep(400); }
+      const send = await seen(() => page.evaluate(() => (document.querySelector('.dk-send-sheet.dk-in') || {}).textContent || ''), 10000);
+      check(/builds its reader/.test(send), 'C5: the send sheet says the partner builds its reader: ' + send.slice(0, 160));
+      await dev.back();
+    } else { await dev.back(); }
+    // back closed the sheet (nothing of the kit's up any more)
+    await sheetGone('back');
+    await calm();
     // the select bar: Done first, Remove, Delete…, nothing filled, all greyed at 0
     await hold(`.m-book[data-unbuilt][data-book="${UNB}"]`);
     const sbar = await page.evaluate(() => { const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden);
@@ -556,56 +590,59 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
               text: b.textContent, filled: b.querySelectorAll('.dk-primary').length, oneRow: b.getBoundingClientRect().height < 90,
               fits: b.scrollWidth <= b.clientWidth + 1 && [...b.children].filter(c => c.getClientRects().length).every((c, i, k) => !i ||
                 (c.getBoundingClientRect().left >= k[i - 1].getBoundingClientRect().right - 0.5 && k[i - 1].scrollWidth <= k[i - 1].clientWidth + 1))}; });
-    assert(sbar.order[0] === 'seldone' && /Where it is/.test(sbar.text) && !/Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
+    check(sbar.order[0] === 'seldone' && /Where it is/.test(sbar.text) && !/Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
            'the books\' select bar: Done first, Where it is…, Delete…, neither filled, one row: ' + JSON.stringify(sbar));
     await shot('books-select');
-    eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
+    same(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
        'section I: the floating "+ Add" is not drawn behind the select bar');
+    const barSays = n => until(() => page.evaluate(n => [...document.querySelectorAll('.dk-actionbar')].some(b => !b.hidden && new RegExp('(^|\\D)' + n + ' selected').test(b.textContent)), n),
+                               'the select bar says ' + n + ' selected', {ms: 10000});
     await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);    // untick: nothing selected
+    await barSays(0);
     const zero = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar:not([hidden]) [data-dk=selact]')].map(b => b.disabled));
-    assert(zero.length === 2 && zero.every(Boolean), 'nothing selected: both greyed: ' + JSON.stringify(zero));
+    check(zero.length === 2 && zero.every(Boolean), 'nothing selected: both greyed: ' + JSON.stringify(zero));
     await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
+    await barSays(1);
     await tap('#ah-sel-delete');
-    const askB = await sheetText();
-    assert(/bin on this device/.test(askB), 'Delete… asks: ' + askB.slice(0, 120));
+    const askB = await sheetUp(/bin on this device/, 90000);
+    check(/bin on this device/.test(askB), 'Delete… asks: ' + askB.slice(0, 120));
     await tap('.dk-dialog.dk-in .dk-primary');
-    assert(await until(() => !hasB(UNB), 15000), 'the book left the shelf');
-    assert(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
-    await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 10000);
+    check(await seen(() => !hasB(UNB), 15000), 'the book left the shelf');
+    check(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
+    await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 'the books\' shelf drawn again', {ms: 10000});
     await dev.open('/m/settings/holds/');
-    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-book]')), 15000);
+    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-book]')), 'the books\' bin with its Put back', {ms: 15000});
     await tap('[data-putback-book]');
-    assert(await until(() => hasB(UNB), 10000), 'Put back: the book is on the shelf again');
+    check(await seen(() => hasB(UNB), 10000), 'Put back: the book is on the shelf again');
     await dev.open('/m/books/');
-    assert(await until(() => page.evaluate(u => !!document.querySelector(`.m-book[data-book="${u}"]`), UNB), 8000), 'and its card is back');
+    check(await seen(() => page.evaluate(u => !!document.querySelector(`.m-book[data-book="${u}"]`), UNB), 8000), 'and its card is back');
   }
 
   console.log('\n== the five forms: the shelf card, the recordings sheet');
   for (const form of Object.keys(FORMS)) {
     await dev.turn(form);
     await dev.open('/m/books/');
-    await sleep(1200);
+    await until(() => page.evaluate(() => !!document.querySelector('.m-shelf, .tb-shelf')), 'the books\' shelf', {ms: 20000});
     // the book is held again: Remove it once more is not wanted here; the gear sheet in each form instead
     await dev.open('/books/english/mini-far/reader/');
-    await sleep(1200);
     // the ⚙ is opened by its handle in each form (on a phone turned sideways the reader's header button sits outside
     // the viewport in the harness: the reader's layout, not 4A's -- noted for the integrator); then by touch again
     await groupDrawn();
     await page.evaluate(() => ParsehGear.mounted().open('ondevice'));
-    await sleep(600);
+    await gearUp();
     await tap('#ah-gear button:has-text("Choose")');
-    await sleep(500);
+    await recsheetUp();
     const m = await page.evaluate(() => { const s = document.querySelector('.ah-recsheet'); const l = s.querySelector('.ah-list'), r = s.querySelector('.ah-row');
       return {list: Math.round(l.getBoundingClientRect().width), row: Math.round(r.getBoundingClientRect().width), sheet: Math.round(s.getBoundingClientRect().width)}; });
-    assert(Math.abs(m.row - m.list * 0.8) <= 2, form + ': rows four fifths (' + m.row + ' of ' + m.list + ', sheet ' + m.sheet + ')');
+    check(Math.abs(m.row - m.list * 0.8) <= 2, form + ': rows four fifths (' + m.row + ' of ' + m.list + ', sheet ' + m.sheet + ')');
     await shot('recordings-sheet', form);
     await dev.back();
-    await sleep(300);
+    await until(() => page.evaluate(() => !document.querySelector('.ah-recsheet')), form + ': back closed the recordings sheet', {ms: 10000});
   }
   await dev.turn('phone');
-  eq(errors.filter(e => /appholds|devkit|AppHolds/.test(e)), [], 'no page error from 4A\'s scripts');
+  same(errors.filter(e => /appholds|devkit|AppHolds/.test(e)), [], 'no page error from 4A\'s scripts');
 } catch (e) {
-  fails.push('the suite stopped: ' + (e.stack || e));
+  failed('the suite stopped: ' + (e.stack || e));
   console.log(e);
 } finally {
   await dev.close();
@@ -614,8 +651,7 @@ if (GALLERY) {
   const rows = shots.map(s => `<figure><img src="${s.f}" loading="lazy" alt="${s.name} ${s.form}"><figcaption>${s.name} · ${s.form}</figcaption></figure>`).join('\n');
   await Deno.writeTextFile(GALLERY + '/index.html', `<!doctype html><meta charset="utf-8"><title>4A as built</title>
 <style>body{font:15px system-ui;margin:16px;background:#f3eff1}figure{display:inline-block;margin:8px;vertical-align:top}img{max-width:300px;max-height:600px;border:1px solid #ccc}figcaption{font-size:13px}</style>
-<h1>What a device holds (a0.7.1, 4A) — as built</h1><p>tests/app_holds.mjs, the launcher's device paired with a real partner, by touch. ${passed} checks passed, ${fails.length} failed.</p>
+<h1>What a device holds (a0.7.1, 4A) — as built</h1><p>tests/app_holds.mjs, the launcher's device paired with a real partner, by touch. ${counts().passed} checks passed, ${counts().failed} failed.</p>
 ${rows}`);
 }
-console.log(`\napp_holds: ${passed} passed, ${fails.length} failed`);
-if (fails.length) { console.log(fails.join('\n')); Deno.exit(1); }
+done();

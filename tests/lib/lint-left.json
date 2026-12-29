@@ -3,7 +3,6 @@
   "app_changed_notice": "not reached in a0.8.7",
   "app_editor": "not reached in a0.8.7",
   "app_exercises": "not reached in a0.8.7",
-  "app_holds": "not reached in a0.8.7",
   "app_jobs": "not reached in a0.8.7",
   "app_kit": "not reached in a0.8.7",
   "app_media_edit": "27 unexplained settle sleeps (90 in all) between gestures, each needing its own thing to wait for: a redesign of its waits",
