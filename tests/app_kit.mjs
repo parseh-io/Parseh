@@ -1549,6 +1549,8 @@ try {
   // KIT_C=only: drafts/progress/IME in every form, the bridge's hooks, the shortcuts and vertical text alone
   if (Deno.env.get('KIT_LATE') === 'only') { await lateReads(); throw 'only'; }
   if (Deno.env.get('KIT_REAL') === 'only') { await realShortcuts(); throw 'only'; }
+  // KIT_B=only: the turns, the mouse, the pages that load the kit and the broken kits alone
+  if (Deno.env.get('KIT_B') === 'only') { await turns(); await mouse(); await hooks(); await broken(); throw 'only'; }
   if (Deno.env.get('KIT_C') === 'only') {
     await lateReads();
     for (const form of Object.keys(FORMS)) await bridgeHooks(form);
