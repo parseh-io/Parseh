@@ -159,6 +159,7 @@ async function openEditor(id, query = '') {
 // the source's caret put somewhere (by the page: a finger's tap on a line of a textarea lands on that line)
 async function caretAt(index) {
   await p.evaluate(i => { const s = document.querySelector('#src'); s.focus(); const k = i < 0 ? s.value.length : i; s.setSelectionRange(k, k); }, index);
+  await waitFor(() => document.activeElement === document.querySelector('#src'), null, 5000, 'the focus in the text');
   await rest('the caret placed');
 }
 async function caret() {
@@ -600,18 +601,23 @@ async function draft() {
   // Save them, from the document page
   await dev.open('/studio/doc/' + DOC);
   await waitFor(() => document.querySelector('.dk-unsaved'), null, 10000, 'the card on the document page');
+  await p.evaluate(() => { window.__before = true; });
   await tap('.dk-unsaved button:nth-child(2)');
-  // the draft written into the file and dropped on the server (then the page reloads itself)
+  // the draft written into the file and dropped on the server
   await seenHere(async () => (await fileOf(DOC)).includes('Kept as a draft.') && !(await draftOf(DOC)),
     'the draft saved into the file and dropped', 10000);
   check((await fileOf(DOC)).includes('Kept as a draft.') &&
     !(await draftOf(DOC)), 'Save them writes the draft into the file and drops it');
+  // then the page reloads itself (lib/devkit.js unsaved): waited for, or that reload meets the next page being opened
+  await waitFor(() => !window.__before && document.readyState === 'complete', null, 15000, 'the document page reloaded by Save them');
   // Throw them away
   await openEditor(DOC);
   await caretAt(-1); await p.keyboard.insertText('\nTo be thrown away.');
   await seenHere(() => draftHas(DOC, 'To be thrown away'), 'the draft to be thrown away on the server');
   await p.evaluate(() => document.activeElement.blur());
+  await rest('the editor with the field left');           // the row goes 150 ms after the field is left
   await tap('#ae-back');
+  await waitFor(() => !/\/edit$/.test(location.pathname), null, 15000, 'the editor left by ←');
   await waitFor(() => document.querySelector('.dk-unsaved'), null, 10000, 'the card');
   await tap('.dk-unsaved button:nth-child(3)');
   await waitFor(() => document.querySelector('.dk-in .dk-primary'), null, 15000, 'the question');

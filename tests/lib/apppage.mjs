@@ -63,9 +63,19 @@ export async function rest(page, what = 'the page', {quiet = 300, ms = 20000} = 
   }, what + ' at rest', {ms, show: () => 'what moved last: ' + last});
 }
 
-/** A state of the page, waited for: throws, naming it, when it never comes. */
+/** What a page shows, for a wait that never came true: where it is, what has the focus, the keyboard and the insert
+    row as the kit has them, the sheets, and whether it is still loading. */
+const standing = page => page.evaluate(() => {
+  const a = document.activeElement, h = document.documentElement;
+  return 'the page: ' + JSON.stringify({at: location.pathname, loading: document.readyState, focus: a ? a.tagName + '#' + a.id : null,
+    has: document.hasFocus(), window: innerWidth + 'x' + innerHeight, screen: screen.width + 'x' + screen.height,
+    form: h.getAttribute('data-form'), keyboard: h.getAttribute('data-keyboard'),
+    rows: [...document.querySelectorAll('.dk-keybar')].map(x => !x.hidden), sheets: [...document.querySelectorAll('.dk-sheet')].map(x => x.className)});
+});
+/** A state of the page, waited for: throws, naming it and saying how the page stands, when it never comes. */
 export const waitFor = (page, pred, arg, ms, what) =>
-  onPage(page, pred, arg, (what || String(pred).replace(/\s+/g, ' ').slice(0, 160)) + ' (on ' + page.url() + ')', {ms});
+  onPage(page, pred, arg, (what || String(pred).replace(/\s+/g, ' ').slice(0, 160)) + ' (on ' + page.url() + ')',
+         {ms, show: () => standing(page)});
 
 // the form the kit measures for each of the launcher's (lib/devkit.js formOf: short under 500 px high, then by width)
 export const KIT_FORM = {'phone': 'narrow', 'phone-sideways': 'short', 'split': 'medium', 'tablet': 'medium', 'tablet-sideways': 'wide'};
