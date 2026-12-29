@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE TEXT KEEPS ITS PLACE UNDER A BAR WHOSE CONTROLS COME LATE (a0.8.8).  Every page that wears a bar -- PAGES below --
+   is opened as a new browser opens it, with every script but the head's own held back until the page is drawn, and then let
+   go: from the first frame to the last
+
+     1. the first thing under the bar does not move, at any width, in the browser layout and the mobile one;
+     2. and once the bar is whole there is no empty room: nothing holds it taller than its controls make it, no place kept
+        for one of them is left, and the room under a fixed bar is the bar's own height (a book's reader keeps 6px of air more, lib/parseh.js).
+
+   The app's forms: tests/app_bar_rooms.mjs.
+
+   PAGES IS THE WHOLE LIST: the pages Parseh links to are followed from the hub, Settings' own index among them, and one
+   that is not in PAGES is red until it is named there.  A book's reader, whose bar no page can know before it is told, has
+   its cases in tests/where_pages.mjs and tests/gear_reader.mjs.
+
+     CHROME_BIN=... PARSEH_PYTHON=... deno run --allow-all tests/bar_rooms.mjs
+   BAR_ONLY=<regex on the page's name>, BAR_PART=browser|words: less of it.  BAR_TABLE=1 prints every page's px. */
+import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { heads, measured, watch, wrong } from './lib/barrooms.mjs';
+import { check, done } from './lib/check.mjs';
+
+Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', PART = Deno.env.get('BAR_PART') || '', TABLE = !!Deno.env.get('BAR_TABLE');
+const ONLY = new RegExp(Deno.env.get('BAR_ONLY') || '.');
+const AT_ONCE = 5;
+
+/* name, address as a pattern, and the address opened (made: what the harness built) */
+const PAGES = [
+  ['the hub', /^\/$/, () => '/'],
+  ['Books', /^\/books\/$/, () => '/books/'],
+  ['Add a book', /^\/books\/add\/$/, () => '/books/add/'],
+  ['Videos', /^\/youtube\/$/, () => '/youtube/'],
+  ['a channel', /^\/youtube\/c\/[^/]+\/$/, m => m.channel],
+  ['the player', /^\/youtube\/v\/[^/]+\/$/, m => `/youtube/v/${m.video}/`],
+  ['Add a video', /^\/youtube\/add\/$/, () => '/youtube/add/'],
+  ['the studio library', /^\/studio\/$/, () => '/studio/'],
+  ['the studio editor, a new page', /^\/studio\/new$/, () => '/studio/new'],
+  ['the studio editor', /^\/studio\/doc\/[^/]+\/edit$/, m => `/studio/doc/${m.doc}/edit`],
+  ['a studio document', /^\/studio\/doc\/[^/]+$/, m => `/studio/doc/${m.doc}`],
+  ['the studio prompt', /^\/studio\/prompt$/, () => '/studio/prompt'],
+  ['Exercises', /^\/exercises\/$/, () => '/exercises/'],
+  ['a deck', /^\/exercises\/deck\/[^/]+\/[^/]+\/$/, m => m.deck + '/'],
+  ['studying a deck', /^\/exercises\/deck\/[^/]+\/[^/]+\/study$/, m => m.deck + '/study'],
+  ['cramming a deck', /^\/exercises\/deck\/[^/]+\/[^/]+\/cram$/, m => m.deck + '/cram'],
+  ['Texts', /^\/texts\/$/, () => '/texts/'],
+  ['Dictionary', /^\/dictionary\/$/, () => '/dictionary/'],
+  ['Review later', /^\/later\/$/, () => '/later/'],
+  ['the clip tray', /^\/clips\/$/, () => '/clips/'],
+  ['Anki', /^\/anki\/sync\/$/, () => '/anki/sync/'],
+  ['names', /^\/names\//, m => `/names/video/${m.video}/`],
+  ['Licences', /^\/licences\/$/, () => '/licences/'],
+  ['Parseh on a phone', /^\/m\/install\/$/, () => '/m/install/'],
+  ['the phone\'s books', /^\/m\/books\/$/, () => '/m/books/'],
+  ['the phone\'s videos', /^\/m\/videos\/$/, () => '/m/videos/'],
+];
+// on the Words tree: a pack, words studied
+const WORDS = [
+  ['Words', /^\/words\/$/, () => '/words/'],
+  ['Words, a pair', /^\/words\/[a-z]+-[a-z]+\/$/, () => '/words/it-en/'],
+  ['Words, the sentences', /^\/words\/[^/]+\/sentences\/?$/, () => '/words/it-en/sentences/'],
+  ['Words, studying', /^\/words\/[^/]+\/study\/?$/, () => '/words/it-en/study'],
+  ['Words, a word', /^\/words\/[^/]+\/word\/[^/]+$/, () => '/words/it-en/word/cane'],
+  ['Dictionary, a language', /^\/dictionary\/[a-z]+\/$/, () => '/dictionary/it/'],
+];
+const widths = (list, extra) => list.map(width => ({width, ...extra}));
+const CASES = [...widths([1920, 1440, 1280, 1000, 860, 780, 700, 640, 560, 520, 480, 430, 390, 360]),
+  ...widths([1000, 430, 390, 360], {mobile: true}), ...widths([700, 390], {touch: true}),
+  {width: 1280, zoom: 200}, {width: 700, zoom: 150}, {width: 1000, zoom: 70}, {width: 390, zoom: 150, mobile: true}];
+const said = c => c.width + (c.mobile ? ' mobile' : '') + (c.touch ? ' touch' : '') + (c.zoom ? ` at ${c.zoom} %` : '');
+
+const errors = [];
+async function table(browser, base, pages, made) {
+  for (const [name, , at] of pages) {
+    if (!ONLY.test(name)) continue;
+    const url = at(made), {ok, wait} = await heads(base, url);
+    check(ok, `${name}: ${url} opens`);
+    if (!ok) continue;
+    const todo = [...CASES], bad = [], all = [];
+    let drawn = 0;
+    await Promise.all(Array.from({length: AT_ONCE}, async () => {
+      for (let c; (c = todo.shift());) {
+        const ctx = await browser.newContext({viewport: {width: c.width, height: 860}, ...(c.mobile || c.touch ? {isMobile: true, hasTouch: true} : {})});
+        await ctx.route(u => u.hostname !== 'localhost' && u.hostname !== '127.0.0.1', r => r.abort());
+        await ctx.addInitScript(([mobile, zoom]) => {
+          if (mobile) { localStorage.setItem('parseh_mode', 'mobile'); document.cookie = 'parseh_mode=mobile; Path=/'; }
+          if (zoom) localStorage.setItem('parseh_zoom', String(zoom));
+        }, [!!c.mobile, c.zoom || 0]);
+        await ctx.addInitScript(watch);
+        const page = await ctx.newPage();
+        page.on('pageerror', e => errors.push(`${name} ${said(c)}: ${e.message}`));
+        const g = await measured(page, base, url, wait);
+        await ctx.close();
+        if (!g) { all.push(said(c) + ': no bar'); continue; }
+        drawn++;
+        all.push(`${said(c)}: ${g.moved} (${g.bar[1]})${g.early ? '' : ' (not held)'}`);
+        if (wrong(g)) bad.push(said(c) + ': ' + wrong(g));
+      }
+    }));
+    if (TABLE) console.log('  ==', name, '|', all.join('; '));
+    check(drawn > 0, `${name}: its bar is drawn`);
+    check(!bad.length, `${name}: what is under the bar keeps its place, and no empty room is left (${drawn} cases)`, bad.join(' | '));
+  }
+}
+/* the pages Parseh links to, from the hub on: each is in PAGES */
+async function everyPage(base, known, not) {
+  const seen = new Set(), next = ['/', '/settings/'], unknown = [], settings = [];
+  while (next.length && seen.size < 400) {
+    const url = next.shift();
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const r = await fetch(base + url);
+    if (!r.ok || !/text\/html/.test(r.headers.get('content-type') || '')) { await r.body?.cancel(); continue; }
+    const html = await r.text(), at = new URL(r.url).pathname;
+    if (/^\/settings\/./.test(at)) settings.push(at);
+    else if (/class="(parseh-bar|topbar|m-topbar)|<header/.test(html) && !not.test(at) && at !== '/settings/' && !known.some(([, re]) => re.test(at))) unknown.push(at);
+    if (/^\/names\//.test(at)) continue;
+    for (const m of html.replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/<a\b[^>]*\bhref="([^"#?]+)/g)) {
+      const u = new URL(m[1].replace(/&amp;/g, '&'), base + at);
+      if (u.origin === base && !/\/(guide|api|lib|download)\/|__|\.(zip|pdf|md|tex)$/.test(u.pathname) && !seen.has(u.pathname)) next.push(u.pathname);
+    }
+  }
+  return {unknown: [...new Set(unknown)], settings: [...new Set(settings)].sort()};
+}
+async function built(harness) {
+  let made = {};
+  const srv = await startServer({harness, args: ['serve', '{tree}', '{port}'], ready: '/', build: async tree => {
+    const o = await new Deno.Command(PY, {args: [harness, 'build', tree], stdout: 'piped', stderr: 'piped'}).output();
+    if (!o.success) throw Error(new TextDecoder().decode(o.stderr));
+    try { made = JSON.parse(new TextDecoder().decode(o.stdout).trim().split('\n').pop()); } catch (_) { /* it says nothing */ }
+  }});
+  return {srv, made};
+}
+async function stopped(srv) { const r = await srv.stop(); check(r.checkout === 'same', 'stopped, the checkout as it was: ' + (r.said || []).join('; ')); }
+
+const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
+try {
+  if (!PART || PART === 'browser') {
+    const {srv, made} = await built('tests/mobile_harness.py');
+    const post = async (route, body) => await (await fetch(srv.base + route, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: srv.base}, body: JSON.stringify(body)})).json();
+    const doc = await post('/studio/api/docs', {markdown: '---\ntitle: A page\nlanguage: english\n---\n\n# A page\n\nA line.\n'});
+    made.doc = doc.id || doc.meta.id;
+    made.deck = `/exercises/deck/${made.decks.en.folder}/${made.decks.en.slug}`;
+    made.channel = ((await (await fetch(srv.base + '/youtube/')).text()).match(/href="(\/youtube\/c\/[^"]+)"/) || [])[1];
+    const {unknown, settings} = await everyPage(srv.base, [...PAGES, ...WORDS], /\/reader\/|^\/(studio\/note|lookup)\//);
+    check(!unknown.length, 'every page with a bar that Parseh links to is in the list of this suite', unknown.join(' '));
+    check(settings.length >= 10, `Settings' own index names its pages: ${settings.join(' ')}`);
+    await table(browser, srv.base, [...PAGES, ['Settings', null, () => '/settings/'], ...settings.map(u => ['Settings, ' + u.split('/').slice(2, -1).join(' '), null, () => u])], made);
+    await stopped(srv);
+  }
+  if (!PART || PART === 'words') {
+    const {srv, made} = await built('tests/words_harness.py');
+    await table(browser, srv.base, WORDS, made);
+    await stopped(srv);
+  }
+  check(!errors.length, 'no page error: ' + errors.slice(0, 5).join('; '));
+} finally { await browser.close().catch(() => {}); }
+done();

@@ -119,6 +119,11 @@ body{margin:0;background:var(--bg);color:var(--ink);
 .parseh-bar .home{display:inline-flex;align-items:center;gap:8px;
   text-decoration:none;color:var(--ink);
   font-family:'TeX Gyre Chorus','Apple Chancery',cursive;font-weight:400;font-size:20px;line-height:1}
+/* THE NAME TAKES ITS OWN FACE'S ROOM WHILE THAT FACE IS STILL COMING (a0.8.8): the stand-in's is 7px wider, and a bar
+   that wrapped under it lost a line, and the page moved up, as the face came.  2.36em is the sum of the six letters'
+   widths in fonts/texgyrechorus-mediumitalic.otf; the 28px and the 8px are the glyph and the gap here */
+.parseh-bar .home .word{width:2.36em;white-space:nowrap}
+.parseh-bar .home:not(:has(.word)){width:calc(28px + 8px + 2.36em);white-space:nowrap}
 /* the پ of the home link is the brand, Persian on every page -- including a
    Japanese reader whose <html data-lang="ja"> would otherwise hand it the
    gothic face -- so it names the Persian token, not the inherited one */
@@ -130,6 +135,8 @@ body{margin:0;background:var(--bg);color:var(--ink);
 /* the پ of a reader's and the player's header (header a.home.glyph): the same face, here so that a reader
    built before a0.7.3, whose own rule names Nastaliq, has it without a rebuild (one element more: it wins) */
 html header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif}
+/* and its box from the first frame: that face comes later and is 2.7px wider than its stand-in (a0.8.8) */
+html:not([data-mode=mobile]) header a.home.glyph{box-sizing:border-box;min-width:38px;height:30px;text-align:center}
 /* IN THE APP, NO NASTALIQ AT ALL (the owner, 2026-12-01: "deactivate level 4 font for Persian books on app-mode,
    so that this will never cause any issue in opening a Persian book").  Persian's alternate face is its main face
    there -- a shelf's Persian titles, a document's {tl font=nastaliq}, a video's title -- so no page of the app asks
@@ -901,3 +908,10 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
    ink keeps 4.5 : 1 and the dim lines 3 : 1 in light, dark and sepia; at .6 sepia's dim lines were 2.3 : 1, and at
    .8 the kit's 7.2 : 1 grey fell to 4.45 : 1 on the light paper */
 [data-last-known] { opacity: .85; transition: opacity .2s; }
+
+/* «names», the door to a book's or a video's list of names (lib/names-reader.js), in the reader's and the player's header:
+   7px at its sides, not 9: at 1280 the reader's second row holds that much and no more, and two pixels over sent
+   "hide bars" to a third */
+header a#nmdoor{font:inherit;font-size:13px;line-height:1.4;padding:5px 7px;border:1px solid var(--rule);
+  background:var(--bg);color:var(--ink);border-radius:6px;text-decoration:none;white-space:nowrap}
+header a#nmdoor:hover{border-color:var(--accent);color:var(--accent)}

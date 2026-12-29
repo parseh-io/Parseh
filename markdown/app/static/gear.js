@@ -52,6 +52,7 @@ if (!["doc", "edit", "deck", "study", "cram"].includes(kind)) return;
    and keep.js: the one control that would have opened it has nothing to open. */
 const aa = document.getElementById("btn-typo");
 if (!window.ParsehGear) {
+  document.querySelectorAll(".pg-gear[data-early]").forEach(e => e.remove());      // the place kept for it
   if (aa) aa.hidden = true;
   return;
 }

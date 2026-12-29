@@ -81,7 +81,7 @@ html[data-mode=mobile] .pg-gear-word,.pg-gear.pg-mobile .pg-gear-word{display:no
 @media (max-width:599px){.pg-gear-word{display:none}}
 /* A FINGER'S TARGET: the mobile layout, a window as narrow as a phone's, and
    any screen whose pointer is a finger */
-html[data-mode=mobile] .pg-gear,.pg-gear.pg-mobile,.pg-gear.pg-phone{min-width:48px;min-height:48px;
+html[data-mode=mobile] .pg-gear,html.pg-narrow .pg-gear,.pg-gear.pg-mobile,.pg-gear.pg-phone{min-width:48px;min-height:48px;
   padding:0 12px;font-size:15px}
 @media (max-width:560px){.pg-gear{min-width:48px;min-height:48px;padding:0 12px;font-size:15px}}
 @media (pointer:coarse){.pg-gear{min-width:48px;min-height:48px}}
