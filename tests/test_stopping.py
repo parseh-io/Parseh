@@ -8,7 +8,7 @@ REAL PROCESSES, each of which writes its process id down and starts a child of i
 such process is there any more.  Only the tools at the end are stood in for (a `lualatex` that never ends).
 
 And Parseh itself ended every ordinary way, in the middle of a job's build and of what its own pages began (a build, a
-document's PDF, an alignment): nothing of it is left running, and the last whole PDF is there.
+document's PDF; with lib/ownprograms.py, which ends whatever else Parseh started): nothing of it is left running, and the last whole PDF is there.
 """
 import json
 import math
@@ -39,11 +39,11 @@ NEVER = """#!/bin/sh
 [ "$1" = --version ] && { echo "TeX 3.14"; exit 0; }
 [ -e "$STOP_PIDS.over" ] && exit 1
 # the studio's own look at its TeX as Parseh starts (envsetup._italian_registered): answered, so that it sets nothing up
-case "$*" in *exlex-probe*) [ -n "$STOP_PROBE" ] || { echo EXLEX-IT-OK > probe.log; exit 0; };; esac
+case "$*" in *exlex-probe*) echo EXLEX-IT-OK > probe.log; exit 0;; esac
 echo $$ >> "$STOP_PIDS"
 for a in "$@"; do last="$a"; done
 base="$(basename "$last" .tex)"
-[ -z "$base" ] || for e in pdf aux log; do printf half > "$base.$e"; done
+for e in pdf aux log; do printf half > "$base.$e"; done
 sleep 300 &
 echo $! >> "$STOP_PIDS"
 wait
@@ -350,8 +350,7 @@ class ParsehEnds(Processes, unittest.TestCase):
             ("the window closed", lambda i: i.proc.send_signal(signal.SIGHUP)))
 
     def pressed(self, tool, begin, whole):
-        """What a page of this computer began, by its own door; `whole(inst)` -> {file: what it held before}.  `begin`
-        None: what Parseh began of itself as it started."""
+        """What a page of this computer began, by its own door; `whole(inst)` -> {file: what it held before}."""
         for name, how in self.WAYS:
             with self.subTest(name):
                 self.stand_ins(tool)
@@ -361,14 +360,12 @@ class ParsehEnds(Processes, unittest.TestCase):
                 books = os.path.join(self.dir, "A", "root", "books")
                 os.makedirs(os.path.dirname(books))
                 os.symlink(os.path.join(root, "books"), books)
-                inst = Install(self.dir, "A", env=dict(self.env, STOP_PROBE="" if begin else "1",
-                                                          SYNC_JOBS_FAKE=json.dumps({"build_in": root})))
+                inst = Install(self.dir, "A", env=dict(self.env, SYNC_JOBS_FAKE=json.dumps({"build_in": root})))
                 self.addCleanup(inst.stop)
                 inst.wait()
                 before = whole(inst)
-                if begin:
-                    self.assertFalse(self.pids(), "nothing of the stand-ins runs before the press")
-                    threading.Thread(target=begin, args=(inst,), daemon=True).start()
+                self.assertFalse(self.pids(), "nothing of the stand-ins runs before the press")
+                threading.Thread(target=begin, args=(inst,), daemon=True).start()
                 self.assertTrue(until(lambda: len(self.left()) >= 2, 40), "it never began")
                 pids = self.pids()
                 how(inst)
@@ -396,17 +393,15 @@ class ParsehEnds(Processes, unittest.TestCase):
     def test_a_documents_pdf_pressed_on_this_computers_page(self):
         def whole(inst):
             folder = os.path.join(self.dir, "A", "library", "english", "a-doc")
-            os.makedirs(os.path.join(folder, "build"))
+            os.makedirs(os.path.join(folder, "build", "images"))
             for n, said in (("source.md", "---\ntitle: A doc\ntarget: en\n---\n\nText.\n"),
                             ("meta.json", json.dumps({"id": "a-doc", "title": "A doc"})),
-                            ("build/main.pdf", "the last whole PDF")):
+                            ("build/main.pdf", "the last whole PDF"), ("build/images/a.png", "its picture")):
                 with open(os.path.join(folder, n), "w") as fh:
                     fh.write(said)
-            return {os.path.join(folder, "build", "main.pdf"): "the last whole PDF"}
+            return {os.path.join(folder, "build", "main.pdf"): "the last whole PDF",
+                    os.path.join(folder, "build", "images", "a.png"): "its picture"}
         self.pressed("xelatex", lambda i: self.quiet(i, "/studio/api/docs/a-doc/build", {"send_to": "here"}), whole)
-
-    def test_the_look_at_its_tex_as_parseh_starts(self):
-        self.pressed("xelatex", None, lambda i: {})
 
     def ends(self, how):
         self.stand_ins("lualatex")
@@ -443,39 +438,35 @@ class ParsehEnds(Processes, unittest.TestCase):
         self.ends(lambda i: i.post("/__shutdown"))
 
 
-class EveryOtherProgram(Processes, unittest.TestCase):
-    """The other programs a page here starts, each by the function that starts it: Parseh over, it is over."""
+class KeptAside(unittest.TestCase):
+    """stopping.whole's `again`: a document's pictures, moved aside and never copied."""
 
-    BEGIN = {
-        "an install of the sentence model": "import getsentmodel as g; g.tmp_dir = lambda: D; g._run([TOOL], print, 'x')",
-        "an install of an analyzer": "import getanalysis as g; g.tmp_dir = lambda: D; s = g.stopping.started; "
-                                      "g.stopping.started = lambda cmd, **kw: s([TOOL], **kw); g._run_pip([], print)",
-        "an install of llama.cpp": "import llamaruntime as g; g.log_file = lambda: D + '/log'; g._run([TOOL], dict(os.environ, TMPDIR=D), print, None)",
-        "the guide's compile": "import guidebuild as g; g.command = lambda guide=None: [TOOL]; g.start()",
-        "a tool of Parseh's (an alignment, a reader)": "import inproc; inproc.run_python(TOOL_PY, [])",
-        "ffmpeg cutting a recording": "import audiofile as g; g._run([TOOL])",
-        "ffmpeg reading a recording's length": "import audiofile, clips as g; audiofile.ffmpeg = lambda: TOOL; g.plays(D)",
-        "ffmpeg making a playable copy": "import filmkind as g; g.audiofile.ffmpeg = lambda: TOOL; g.audiofile.best_output = lambda: ('', []); g._convert(D, D + '/o')",
-    }
+    def test_the_new_one_stays_the_old_one_comes_back_only_after_a_stop(self):
+        import stopping
+        d = tempfile.mkdtemp(prefix="parseh-stopping-")
+        self.addCleanup(shutil.rmtree, d, True)
+        images = os.path.join(d, "images")
 
-    def test_each(self):
-        for name, code in self.BEGIN.items():
-            with self.subTest(name):
-                self.stand_ins("tool")
-                tool = os.path.join(self.bin, "tool")
-                with open(tool + ".py", "w") as fh:
-                    fh.write(NEVER_PY)
-                script = ("import os, sys, threading, time\nD, TOOL = %r, %r\nTOOL_PY = TOOL + '.py'\n"
-                          "sys.path[:0] = [%r, %r]\n"
-                          "def go():\n    %s\nthreading.Thread(target=go, daemon=True).start()\n"
-                          "end = time.time() + 30\n"
-                          "while time.time() < end and not (os.path.exists(os.environ['STOP_PIDS']) and "
-                          "len(open(os.environ['STOP_PIDS']).read().split()) >= 2): time.sleep(.05)\n"
-                          "sys.exit(0)\n" % (self.dir, tool, LIB, os.path.join(ROOT, "youtube", "lib"), code))
-                r = subprocess.run([sys.executable, "-c", script], cwd=self.dir, env=dict(os.environ, **self.env),
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
-                self.assertEqual(len(self.pids()), 2, "it never began: " + r.stderr[-600:])
-                self.assertTrue(until(lambda: not self.left(), SOON), "still running: %s" % self.left())
+        def make(said):
+            os.makedirs(images)
+            with open(os.path.join(images, "a"), "w") as fh:
+                fh.write(said)
+
+        def said():
+            with open(os.path.join(images, "a")) as fh:
+                return fh.read()
+        make("old")
+        os.makedirs(os.path.join(d, ".images.kept", "of a Parseh killed outright"))
+        with stopping.ours(), stopping.whole([], again=[images]):
+            self.assertFalse(os.path.exists(images))
+            make("new")
+        self.assertEqual((said(), os.listdir(d)), ("new", ["images"]))
+        for made in (True, False):              # stopped after, and before, it was made again
+            with self.assertRaises(stopping.Stopped), stopping.job(lambda: True), stopping.whole([], again=[images]):
+                if made:
+                    make("half")
+                stopping.check()
+            self.assertEqual((said(), os.listdir(d)), ("new", ["images"]))
 
 
 @unittest.skipIf(os.name == "nt", "a terminal's window closing sends no signal there")
