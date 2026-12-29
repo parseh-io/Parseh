@@ -35,6 +35,7 @@
    answer counts as caught: a broken run that stops for another reason stops the suite. */
 import { startDevice, FORMS } from './lib/applaunch.mjs';
 import { check, counts, done, failed, helper, onPage as onPageFor, still, until } from './lib/check.mjs';
+import { lose, named, WAYS } from './lib/lostanswer.mjs';
 import { asked, backStep, drawn, soft, soon, syncOver, tapOn } from './lib/kitrest.mjs';
 
 // this suite's ordinary limit for a wait, 15 s, where a call names no other
@@ -731,10 +732,76 @@ ${names.map(n => `<h2>${n}</h2>` + shots.filter(s => s.name === n).map(s =>
   await Deno.writeTextFile(SHOTS + '/index.html', html);
 }
 
+/* ================================================================ one answer lost on the way (a0.8.8) */
+/* what these pages follow -- the start's walk of the shelves, a count, a download -- goes on, so one answer that does not
+   come is asked for again and the end is said, with no reload.  The server's own answers, made to say "under way" for the
+   first two questions. */
+async function lostAnswers() {
+  await dev.turn('phone');
+  const p = dev.page, errs = p.errors.length;
+  async function one(name, {url, busy, over, open, ended, says}) {
+    for (const how of WAYS) {
+      let n = 0;
+      const answer = async route => {
+        const r = await route.fetch(), j = await r.json();
+        (++n <= 2 ? busy : over)(j, n);
+        await route.fulfill({response: r, json: j});
+      };
+      await p.route(url, answer);
+      const l = await lose(p, url, how, {when: () => n >= 1});
+      await open();
+      await until(() => l.lost, `${name}: ${named(how)}`);
+      const ok = await until(ended, name, {ms: 15000}).then(() => true, () => false);
+      check(ok, `${name}: ${named(how)}, and it is followed to its end all the same`, ok ? undefined : await says());
+      if (!ok) {
+        await p.reload();
+        console.log('      a reload ' + (await until(ended, name, {ms: 10000}).then(() => 'mends', () => 'does not mend') + ' it'));
+      }
+      await l.off();
+      await p.unroute(url, answer);
+    }
+  }
+  const text = sel => p.locator(sel).first().textContent().then(t => t.replace(/\s+/g, ' ').trim(), () => '');
+  const summary = '**/m/settings/api/summary';
+  const walking = j => { j.pending = true; j.backup = {...j.backup, said: 'the walk is not over', warn: false}; };
+  const walked = j => { j.pending = false; j.backup = {...j.backup, said: 'the walk is over', warn: true}; };
+  // the hub's page as the server writes it while that walk goes on (lib/appsettings.py hub_door)
+  const hub = async route => {
+    const r = await route.fetch();
+    await route.fulfill({response: r, body: (await r.text()).replace(/<span class="tag[^>]*data-settings-backup.*?<\/span>/, '').replace(/(app-settings-door[\s\S]*?<div class="m-tags">)/,
+      '$1<span class="tag" data-settings-backup data-settings-backup-pending data-count-placeholder="No backup yet" aria-hidden="true"></span>')});
+  };
+  await p.route(dev.base + '/', hub);
+  await one('the hub\'s backup reminder', {url: summary, busy: walking, over: walked, open: () => dev.open('/'),
+    ended: async () => await text('.app-settings-door [data-settings-backup]') === 'the walk is over', says: () => text('.app-settings-door')});
+  await p.unroute(dev.base + '/', hub);
+  await one('the list of Settings, its line about the backup', {url: summary, busy: walking, over: walked, open: () => dev.open('/m/settings/'),
+    ended: async () => await text('[data-said=backups]') === 'the walk is over', says: () => text('[data-said=backups]')});
+  const count = (state, more) => j => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', about: '', can: true, ...more,
+                                                              task: state && {state, line: 'Counting', done: 3, total: 10}}; };
+  const row = '[data-gc="fa-en"]';
+  await one('the count of the meanings', {url: '**/lookup/api/countstate', busy: count('running'), over: count(null, {done: {when: 'today'}}),
+    open: async () => { await openSection('reading'); }, ended: async () => /counted on today/.test(await text(row)), says: () => text(row)});
+  // sent to a computer from this device: the first look after the press is the one lost
+  const sent = (j, n) => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', device: true, sends: [{id: 'x'}],
+    sent: n === 1 ? null : {state: n === 2 ? 'taken' : 'done', say: 'counting', taken_by_name: 'Desk', result: {words: 12}}}; };
+  const taken = r => r.fulfill({status: 202, contentType: 'application/json', body: '{"ok": true, "lent": true, "job": {"id": "x"}}'});
+  await p.route('**/lookup/api/count', taken);
+  await one('the count sent to a computer, its first look', {url: '**/lookup/api/countstate', busy: sent, over: sent,
+    open: async () => { await openSection('reading'); await p.locator(row + ' [data-gc-do="send"]').first().evaluate(b => b.click()); },
+    ended: async () => /counted on Desk/.test(await text(row)), says: () => text(row)});
+  await p.unroute('**/lookup/api/count', taken);
+  const job = state => j => { j.jobs = {...j.jobs, dict: state ? {it: {state, running: true, line: 'fetching', done: 3, total: 10}} : {}}; };
+  const dict = '[data-item="dict:it"]';
+  await one('a download of Reading help', {url: '**/lookup/api/status', busy: job('running'), over: job(''),
+    open: () => openSection('reading'), ended: async () => { const t = await text(dict); return t && !/fetching|Stop/.test(t); }, says: () => text(dict)});
+  p.errors.splice(errs);                      // the answers lost are this step's own
+}
+
 // ONLY=pairing,backups runs just those steps (while working on one): the log says that it is not the suite
 const ONLY = (Deno.env.get('ONLY') || '').split(',').filter(Boolean);
 const STEPS = [['hub', hubAndShelves], ['pairing', pairing], ['questions', questions], ['draft', pairDraft], ['forms', forms], ['keyboard', keyboard],
-  ['backups', backups], ['words', words], ['versions', aboutVersions], ['reading', reading], ['prompts', prompts], ['broken', brokenRuns]];
+  ['backups', backups], ['words', words], ['versions', aboutVersions], ['reading', reading], ['prompts', prompts], ['lost', lostAnswers], ['broken', brokenRuns]];
 try {
   for (const name of ONLY) if (!STEPS.some(s => s[0] === name)) throw Error('ONLY names no step of this suite: ' + name + ' (' + STEPS.map(s => s[0]).join(', ') + ')');
   if (ONLY.length) console.log('A PART OF THE SUITE, not the suite: ONLY=' + ONLY.join(','));

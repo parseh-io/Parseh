@@ -28,6 +28,7 @@
 import {chromium} from 'npm:playwright-core@1.52.0';
 import { assert, done, eq, skip, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
+import { lose, named, WAYS } from './lib/lostanswer.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const settingsOnly = Deno.env.get('LATEX_DRAWINGS_SETTINGS_ONLY') === '1';
@@ -499,6 +500,27 @@ prompt: Decide.
       await mhchem.locator('[data-remove]').click();
       await mhchem.locator('[data-remove-yes]').click();
       await until(async () => /Not installed/.test(await rowText('mhchem')), 'Remove takes it out again, and it is offered again');
+      // one answer lost while it is got (a0.8.8): followed to its end all the same, with no reload
+      const gotIt = async () => /Got/.test(await rowText('mhchem'));
+      for (const how of WAYS) {
+        polls = 0;
+        const l = await lose(page, '**/settings/api/latex/package-status', how);
+        await mhchem.locator('[data-package-get]').click();
+        await until(() => l.lost, `the package under way: ${named(how)}`);
+        const ok = await until(gotIt, 'the package got', {ms: 15000}).then(() => true, () => false);
+        const what = `a package being got: ${named(how)}, and it is followed to its end all the same` +
+          (ok ? '' : ': the row says "' + await rowText('mhchem') + '", the line "' + await panel.locator('[data-pkg-said]').textContent() + '"');
+        if (!ok) {
+          await page.reload();
+          await page.waitForSelector('.lx [data-package-row="mhchem"]');
+          console.log('  ' + what + '\n      a reload ' + (await until(gotIt, 'got', {ms: 8000}).then(() => 'mends', () => 'does not mend') + ' it'));
+        }
+        assert(ok, what);
+        await l.off();
+        await mhchem.locator('[data-remove]').click();
+        await mhchem.locator('[data-remove-yes]').click();
+        await until(async () => /Not installed/.test(await rowText('mhchem')), 'taken out again');
+      }
       for (const name of ['package-get', 'package-status', 'state', 'package-remove']) await page.unroute(`**/settings/api/latex/${name}`);
       await page.locator('.lx [data-edit="default"]').click();
       eq(await page.locator('.lx .grp h4').first().textContent(), 'Base packages',

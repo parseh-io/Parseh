@@ -1055,7 +1055,7 @@ SCRIPT = r"""
     polling = true;
     function check() {
       post('package-status').then(function (st) {
-        if (!st.ok) { packageMessage = st.error || 'Could not check package progress.'; polling = false; renderPackages(); return; }
+        if (!st.ok) { again(); return; }
         S.packages = st;
         renderPackages();
         var busy = Object.keys(st.jobs || {}).some(function (name) {
@@ -1065,8 +1065,11 @@ SCRIPT = r"""
         if (busy) { setTimeout(check, 1000); return; }
         polling = false;
         refreshPackageFacts();
-      }).catch(function () { packageMessage = 'Could not check package progress.'; polling = false; renderPackages(); });
+      }, again);
     }
+    // an answer that does not come is asked for again (as lib/words.js follows a download), never the end of the
+    // following: the package goes on being got, and its row said "Waiting" until the page was loaded again
+    function again() { if (root.isConnected) setTimeout(check, 4000); else polling = false; }
     check();
   }
 

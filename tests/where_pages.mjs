@@ -10,15 +10,18 @@
      3. the chosen computer silent (SIGSTOP): said, nothing chosen in its place; a job sent to it waits, says so, and
         is taken back by the person;
      4. "send" off: one line, "Runs on this computer", and one that a paired computer could, with the switch's link;
-     5. the same choice in a book's reader, the Texts shelf and Add a book.
+     5. the same choice in a book's reader, the Texts shelf and Add a book;
+     6. (part `lost`) a gloss, a translation and a count followed to their end though one answer is lost on the way
+        (tests/lib/lostanswer.mjs): the Dictionary, the Texts shelf, Settings -> Reading help.
    SHOTS=<dir>: screenshots, light and dark, a computer's width and a phone's.
 
-   WHERE_PART=dictionary|reader|player|texts|add runs one part (each its own two installs, so they can run at once).
+   WHERE_PART=dictionary|reader|player|texts|add|lost runs one part (each its own two installs, so they can run at once).
 
      CHROME_BIN=... PARSEH_PYTHON=... deno run --allow-all tests/where_pages.mjs */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
 import { check, done, eq, sleep, still, until } from './lib/check.mjs';
+import { lose, named, WAYS } from './lib/lostanswer.mjs';
 
 Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -641,10 +644,129 @@ async function latePart() {
   await page.unroute(/\/lib\/jobs\.js/);
 }
 
+/* ONE ANSWER LOST ON THE WAY (a0.8.8): the job goes on where it runs, so the page follows it to its end all the same,
+   with no reload.  Real jobs, of this computer and of the Linux box; only the one answer is the test's.  LOST_ONLY=<a
+   part of a case's name> runs those cases; what the page says when it does not come is printed, and after a reload. */
+const WORDS_LOST = ['uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
+async function lostPair() {
+  extra = {fake: {gloss: 0.9}, boxFake: {translate: 1.5, count: 5},
+           mac: {gloss_count: []}, box: {translate: ['it-en'], gloss_count: ['fa-en']}};
+  await pair(async tree => {
+    await py('-c', `
+import sys
+sys.path[:0] = ['lib', 'tests']
+import owndict, dictdoor_harness as H
+from pathlib import Path
+p = Path(sys.argv[1]) / 'dict' / 'it.own.wiktionary.db'
+p.unlink()
+w = owndict.Writer(str(p), 'it')
+for x in sys.argv[2].split(','):
+    w.add({'word': x, 'pos': 'noun', 'page': x, 'senses': [{'gloss': 'Il numero %s.' % x, 'examples': [{'text': 'Ne ho %s.' % x}]}]})
+w.close(H._meta('it.wiktionary', 'Italian Wiktionary'))`, tree, WORDS_LOST.join(','));
+  });
+  extra = null;
+}
+async function lostPart() {
+  const only = Deno.env.get('LOST_ONLY') || '', words = [...WORDS_LOST];
+  const says = s => page.locator(s).first().innerText().then(flat, () => '');
+  const body = () => page.locator('main, #dd, body').first().innerText().then(flat, () => '');
+  // one follower: `open` its page, `press`, the answer `url` lost, and `ended` true with no reload
+  async function one(name, {open, press, url, when, skip, ended, line, ms = 30000}) {
+    if (only && !name.includes(only)) return;
+    for (const how of WAYS) {
+      await open();
+      const l = await lose(page, url, how, {when, skip});
+      await press();
+      const begin = page.locator('[data-dd-gloss-start]');       // a pair never timed asks before it starts
+      await seen(async () => { if (await begin.count()) await begin.click({timeout: 2000}).catch(() => {}); return l.lost; }, `${name}: ${named(how)}`, {ms: 30000, every: 40});
+      const t0 = Date.now();
+      const ok = await until(ended, name, {ms, every: 100}).then(() => true, () => false);
+      check(ok, `${name}: ${named(how)}, and it is followed to its end all the same` + (ok ? '' : ': the page says "' + await line() + '"'));
+      if (!ok) {
+        await page.reload();
+        const mended = await until(ended, name, {ms: 10000}).then(() => true, () => false);
+        console.log(`      ${Math.round((Date.now() - t0) / 1000)} s after; a reload ${mended ? 'mends' : 'does not mend'} it`);
+      }
+      await l.off();
+    }
+  }
+  /* the Dictionary: a word of its own each time, since a gloss is kept */
+  const word = async where => {
+    const id = await entry('it', words.shift());
+    await page.goto(`${mac.base}/dictionary/it/e/${encodeURIComponent(id)}`);
+    await page.waitForSelector('[data-dd-where] input[type=radio]');
+    await page.locator('[data-dd-where] label', {hasText: where}).click();
+  };
+  const glossed = async () => await page.locator('[data-dd-gl]').count() >= 2;
+  const press = () => page.locator('[data-dd-gloss]').click();
+  const said = () => says('[data-dd-said]');
+  await one('the Dictionary glossing here', {open: () => word('This computer'), press, url: '**/dictionary/api/glossed**',
+    when: r => /[?&]task=/.test(r.url()), ended: glossed, line: said});
+  await one('the Dictionary glossing on the Linux box', {open: () => word('Linux box'), press, url: '**/__jobs/state**',
+    skip: 1, ended: glossed, line: said});
+  await one('the Dictionary waiting for what the Linux box glossed', {open: () => word('Linux box'), press, url: '**/dictionary/api/glossed**', ended: glossed, line: said});
+  await one('the Dictionary translating on the Linux box', {
+    open: () => word('This computer'),
+    press: async () => {
+      const b = page.locator('[data-dd-send] button', {hasText: 'Send to Linux box'});
+      await seen(async () => { if (!await b.count()) await page.locator('[data-dd-translate]').click(); return await b.count(); }, 'Translate offers the Linux box', {ms: 25000, every: 1500});
+      await b.click();
+    },
+    url: '**/dictionary/api/follow**', ended: async () => /\(en\) Ne ho/.test(await body()), line: () => says('[data-dd-send]')});
+
+  // an answer that REFUSES is the end, said, and the button is there again
+  if (!only || 'refused'.includes(only)) {
+    await word('This computer');
+    const l = await lose(page, '**/dictionary/api/glossed**', '404', {when: r => /[?&]task=/.test(r.url())});
+    await press();
+    await seen(async () => { const b = page.locator('[data-dd-gloss-start]'); if (await b.count()) await b.click({timeout: 2000}).catch(() => {}); return l.lost; }, 'the job refused', {every: 40});
+    await seen(async () => /no such thing here/.test(await said()) && await page.locator('[data-dd-gloss]').isEnabled(), 'a refusal is said, and Gloss with Parseh can be pressed again');
+    await l.off();
+  }
+
+  /* the Texts shelf: a text of its own each time */
+  let n = 0;
+  const text = where => async () => {
+    await page.goto(mac.base + '/texts/');
+    await page.fill('.tx-paste', `سلام دنیا ${++n}. من کتاب را خواندم ${n}. او رفت ${n}.`);
+    await page.locator('.tx-row select').first().selectOption('fa');
+    const w = await choice('.tx-where');
+    await pick(w, where);
+  };
+  const go = () => page.click('.tx-go');
+  const whole = async () => / (\d+) of \1 sentences glossed/.test(await says('.tx-meta'));
+  await one('a text glossed here', {open: text('This computer'), press: go, url: '**/texts/api/task**', ended: whole, line: () => says('.tx-line')});
+  // the first question about the text is the page's own opening; those after the job is done are the wait for the sync
+  let opened = 0;
+  await one('a text waiting for what the Linux box glossed', {open: async () => { opened = 0; await text('Linux box')(); }, press: go, url: '**/texts/api/text?**',
+    when: () => ++opened > 1, ended: whole, line: () => says('.tx-line')});
+
+  /* Settings -> Reading help: how common each meaning is, counted on the Linux box */
+  const row = page.locator('[data-gc="fa-en"]');
+  let pressed = false;
+  const counted = async () => { const t = flat(await row.innerText().catch(() => '')); return pressed && /Counted on Linux box/.test(t) && !/Sent:|server error/.test(t) && await row.locator('[data-gc-do="start"]').isEnabled(); };
+  const atCount = async () => {
+    pressed = false;
+    await page.goto(mac.base + '/settings/reading-help/#lang-fa');
+    await seen(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
+    await row.locator('label', {hasText: 'Linux box'}).click();
+  };
+  await one('the count of the meanings', {
+    open: atCount,
+    press: async () => { await row.locator('[data-gc-do="start"]').click(); await seen(async () => /Sent:/.test(await says('.gc-sent')), 'the count is sent', {every: 40}); pressed = true; },
+    url: '**/lookup/api/countstate', when: r => pressed && /fa/.test(r.postData() || ''),
+    ended: counted, line: () => row.innerText().then(flat, () => '')});
+  await one('the count of the meanings, its first look after the press', {
+    open: atCount,
+    press: () => { pressed = true; return row.locator('[data-gc-do="start"]').click(); },
+    url: '**/lookup/api/countstate', when: r => pressed && /fa/.test(r.postData() || ''), ended: counted, line: () => row.innerText().then(flat, () => '')});
+  errors.splice(0, errors.length, ...errors.filter(e => !/^failed |^500 |unhandled|Failed to fetch/i.test(e)));       // the answers lost are this part's own
+}
+
 const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
-                  texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
+                  texts: [shelfPair, textsPart], add: [shelfPair, addPart], lost: [lostPair, lostPart]};
 async function stop() {
   if (browser) await browser.close().catch(() => {});
   for (const i of [mac, box]) if (i) {
