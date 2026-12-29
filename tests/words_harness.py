@@ -238,23 +238,30 @@ def serve_it(tmp, port):
         return plan(kind, key, fresh)
     serve.reading_plan = no_network
 
-    # a corpus fetched again: lib/getcorpus.py's stand-in, a second's work, then the file with a new stamp
+    # a corpus fetched again: lib/getcorpus.py's stand-in, a second's work, then the file with a new stamp.  MADE HERE,
+    # before the server answers, and only copied and moved into place by the job (a0.8.8): corpus.create asks the disk
+    # sixteen times (a commit a statement, inside SQLite: a no-op os.fsync does not spare them), on a busy disk of 1 to 4 s
+    # each more than any wait of a suite; and written in its place the file was locked while the page asked
+    import sqlite3
+    import corpus
+    ready = str(Path(tmp) / "corpus-got-again.db")
+    c = sqlite3.connect(ready)
+    c.execute("PRAGMA synchronous=OFF")                 # (thrown away at the end)
+    c.executescript(corpus.SCHEMA)
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-09')")
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
+    c.commit()
+    c.close()
+
     class FakeCorpus:
         @staticmethod
         def build(code, gloss="en", keep=False, say=print, progress=None, cancel=None):
-            import corpus
             say("downloading")
             if progress:
                 progress(1, 2)
             time.sleep(1)
-            # made beside the old one and moved over it, as getcorpus.build does: written in its place it was locked
-            # while the page asked, and an answer waited for it (a0.8.8)
             path = corpus.path_for(code, gloss)
-            c = corpus.create(path + ".part")
-            c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-09')")
-            c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
-            c.commit()
-            c.close()
+            shutil.copyfile(ready, path + ".part")
             os.replace(path + ".part", path)
     module = serve._reading_module
     serve._reading_module = lambda kind, *a, **k: FakeCorpus if kind == "corpus" else module(kind, *a, **k)
