@@ -41,6 +41,7 @@ if LIB not in sys.path:
 import runtime  # noqa: E402
 import appmode  # noqa: E402  inside an app: no sh, no TeX, no second Python (a0.7.1)
 import inproc   # noqa: E402
+import stopping  # noqa: E402  a build made for a paired computer ends when its job is cancelled (a0.8.8)
 import background  # noqa: E402  a build gives way to the pages (a0.7.5 P2)
 
 WAYS = {"pdf": "the PDF and the reader", "html": "the reader",
@@ -178,25 +179,35 @@ def _record(book_dir, what):
         pass
 
 
+def _written(book_dir, what):
+    """What a build of this book writes over, for one that is stopped in the middle (stopping.whole): the last whole
+    PDF and reader stay, and the keys build.sh knows them by, so that neither is taken for the stopped one's."""
+    import books
+    base = os.path.splitext(os.path.basename(books.Book(book_dir).main))[0]
+    if what == "draft":
+        base = "frankdraft"
+    names = [base + e for e in (".pdf", ".aux", ".toc", ".out", ".log")] + [".build-key"] if what != "html" else []
+    return [os.path.join(book_dir, n) for n in names + ([] if what == "draft" else ["reader", ".reader-key"])]
+
+
 def _run(job, cmd, runner, book_dir=None):
     background.lower_this_thread()              # a build gives way to the pages (a0.7.5 P2)
+    # a build a paired computer asked for (start's `stopped`) ends with its job, unless somebody here asked for it since
+    # one pressed on a page here ends with Parseh alone (a0.8.8: it went on after Parseh was stopped)
+    for_job = stopping.NEVER if job.get("stopped") is None else (lambda: bool(job.get("stopped") and job["stopped"]()))
+    with stopping.job(for_job):
+        _build_job(job, cmd, runner, book_dir)
+
+
+def _build_job(job, cmd, runner, book_dir):
     try:
-        if runner is not None:
-            code = runner(cmd, lambda line: _say(job, line))
-        elif appmode.on():
-            # one process (lib/inproc.py): the Python build below, run here,
-            # rather than this file run as a second Python
-            code = 0 if build(book_dir or cmd[2], html_only="--html" in cmd,
-                              say=lambda line: _say(job, line)) else 1
-        else:
-            env = runtime.environ_for(runtime.find_env()[0])
-            env["PYTHONUNBUFFERED"] = "1"
-            p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                 text=True, encoding="utf-8", errors="replace", bufsize=1)
-            for line in p.stdout:
-                _say(job, line)
-            code = p.wait()
+        code = _build_code(job, cmd, runner, book_dir)
+    except stopping.Ended:
+        _say(job, "stopped: Parseh was stopped")
+        code = 130
+    except stopping.Stopped:
+        _say(job, "stopped: the computer that had asked for it cancelled it")
+        code = 130
     except Exception as e:                      # sh missing, the environment gone
         _say(job, "the build could not run: %s" % e)
         code = 127
@@ -207,10 +218,33 @@ def _run(job, cmd, runner, book_dir=None):
                    finished=time.time())
 
 
-def start(book_dir, what="pdf", runner=None, chapters=()):
+def _build_code(job, cmd, runner, book_dir):
+    if runner is not None:
+        code = runner(cmd, lambda line: _say(job, line))
+    elif appmode.on():
+        # one process (lib/inproc.py): the Python build below, run here,
+        # rather than this file run as a second Python
+        code = 0 if build(book_dir or cmd[2], html_only="--html" in cmd,
+                          say=lambda line: _say(job, line)) else 1
+    else:
+        env = runtime.environ_for(runtime.find_env()[0])
+        env["PYTHONUNBUFFERED"] = "1"
+        with stopping.whole(_written(book_dir, job.get("what"))), \
+             stopping.started(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, encoding="utf-8", errors="replace", bufsize=1) as p:
+            for line in p.stdout:
+                _say(job, line)
+            code = p.wait()
+    return code
+
+
+def start(book_dir, what="pdf", runner=None, chapters=(), stopped=None):
     """Start building this book -> (job, True), or (the build already
     running, False).  `runner(cmd, say) -> exit status` stands in for the
-    subprocess, for a test.  A refusal to start is a ValueError with the
+    subprocess, for a test.  `stopped()`: a paired computer's job began it, and
+    it ends once that says True -- until somebody else asks for the same build:
+    then it is theirs too, and goes on.  A refusal to start is a ValueError with the
     sentence to show; only the draft can be refused, for `chapters` it has not
     got or a machine that cannot make it."""
     if what not in WAYS:
@@ -225,9 +259,10 @@ def start(book_dir, what="pdf", runner=None, chapters=()):
     with LOCK:
         job = JOBS.get(key)
         if job and job["state"] == "running":
+            job["stopped"] = None
             return _view(job), False
         job = {"state": "running", "what": what, "log": [], "started": time.time(),
-               "finished": None, "ok": None, "code": None}
+               "finished": None, "ok": None, "code": None, "stopped": stopped}
         JOBS[key] = job
         view = _view(job)
     # the chapters go to `command` only for the draft: the other ways are called as they always were

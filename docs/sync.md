@@ -1282,6 +1282,13 @@ panel draws as *Do it on this computer* and *Send to <name>*. A press that names
 computer could have done it. So a button with no room for a choice (a card's **build**) asks, and nothing starts before
 the answer. An add page's transcription has two places: `send_to`, and `align_on` for the exact word times alone.
 
+**The choice a page opens with** (a0.8.8). In the bar at the head of a page (a book's PDF, a document's) the choice is
+drawn as the page opens, from the last answer: drawn when the answer came, it added a row and moved the text down. The
+answer is kept in `config/sync/jobs-before.json` (this install's, never synced) and goes with the page in the cookie
+`parseh_where_<kind>`; it cannot be used until the fresh answer is there. `syncjobs`' own thread asks the paired
+computers once after a start, a pairing, a computer that came back and the switch turned on, so a browser's first
+opening has it too. With nobody to send to there is no cookie.
+
 **The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
 else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts
 or can no longer do it is said (`lost`) and **nothing** is chosen in its place. A choice made on the page behaves the
@@ -1443,6 +1450,25 @@ ask(kind, args, title, unit=None, prefer=None) -> job;  view(job_id);  latest_fo
 start(), stop(), step(), register()        # serve.py starts the asker's loop after the exchange
 activity_entries(entry, keep, now)         # kind "job" on the activity list
 ```
+
+### A job cancelled while it runs
+
+The computer that has the job stops working on it (a0.8.8, `lib/stopping.py`): within about half a second of the
+asker's `jobs.drop`, by one mechanism for every kind. The job's thread says how it learns of the cancel
+(`stopping.job`); a program is started through `stopping.run` (a process group of its own, all of it ended), and work
+of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound it reads).
+
+- **Only what the job began is ended.** A build or a count already running there, or asked for there since, goes on.
+- **What it writes over is whole after.** A book keeps the last whole PDF and reader, a document its last PDF
+  (`stopping.whole`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
+- **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
+- **Left to finish, a few seconds each:** one sentence translated, *What Parseh chose*, a review prepared or taken in.
+- **Parseh itself stopped** in the middle (the page's Stop, SIGTERM, Ctrl-C, the terminal's window closed):
+  `stopping.end_all()` ends every such group and puts back what was being written over. **A build pressed on this
+  computer's own page** is started the same way, under `stopping.ours()`: no cancel of a job ends it, Parseh's own end
+  does; so are Parseh's other tools and programs (`stopping.run_ours`: an alignment, a document's PDF, the guide,
+  ffmpeg, an install). With neither round it `stopping.run` is `subprocess.run`. What is meant to outlive Parseh, the
+  updater's helper and a program opened for the person, is not started through it.
 
 ### The doors the pages use
 

@@ -67,6 +67,7 @@ ROOT = os.path.dirname(LIB)
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 
+import stopping    # noqa: E402  a cancel stops the work, whatever kind it is (a0.8.8)
 import syncid      # noqa: E402
 import workstate
 import synclog     # noqa: E402
@@ -417,8 +418,9 @@ def _run_book(rec, say):
     d = syncunits.locate(rec["unit"]).where
     what = _book_args(rec["args"])
     t0 = time.time()
-    bookbuild.start(d, what)
+    bookbuild.start(d, what, stopped=lambda: _stopped(rec))      # one already running here is only followed
     while True:
+        stopping.check()
         st = bookbuild.status(d)
         if st.get("state") != "running":
             break
@@ -485,9 +487,11 @@ def _run_align(rec, say):
         import audiofile
         if not audiofile.have_ffmpeg():
             cmd.append("--no-snap")
-    for what, c in (("aligning", cmd), ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")])):
+    # a cancel ends the alignment; once its times are in the book, the reader that shows them is made all the same
+    for what, c, go in (("aligning", cmd, stopping.run),
+                        ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")], stopping.run_ours)):
         say(what + "…")
-        r = subprocess.run(c, cwd=d, capture_output=True, text=True, timeout=3600)
+        r = go(c, cwd=d, capture_output=True, text=True, timeout=3600)
         if r.returncode:
             tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
             raise JobFailed("%s failed on %s: %s" % (what, syncid.name(), tail[0]))
@@ -565,8 +569,8 @@ def _run_words(rec, say):
         env.update(getstt.worker_env())
     env.update(PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     say("making exact word times…")
-    r = subprocess.run([sys.executable, "-B", os.path.join(LIB, "ctcalign.py"), spec], env=env,
-                       capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
+    r = stopping.run([sys.executable, "-B", os.path.join(LIB, "ctcalign.py"), spec], env=env,
+                     capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
     if r.returncode or not os.path.isfile(out):
         tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
         raise JobFailed("the aligner failed on %s: %s" % (syncid.name(), tail[0]))
@@ -640,6 +644,7 @@ def _run_draw(rec, say):
         ck = str(b.get("ck") or "")
         if not latexdraw.KEY_RE.match(ck):
             continue
+        stopping.check()
         say("drawing %d of %d…" % (i, len(blocks)), progress=[i - 1, len(blocks)])
         tex, theme, inline = str(b.get("tex") or ""), b.get("theme") or None, bool(b.get("inline"))
         p = latexdraw.plan(tex, theme, inline=inline)
@@ -1338,11 +1343,15 @@ def _run_count(rec, say):
     a = rec["args"]
     code, gloss = a.get("code") or "", a.get("gloss") or "en"
     try:
-        tid = glosscount.start(code, gloss)
+        begun = []
+        tid = glosscount.start(code, gloss, begun)
     except ValueError as e:
         raise JobFailed(str(e))
     last = None
     while True:
+        if _stopped(rec) and begun and not glosscount.wanted(tid):
+            tasks.cancel(tid)
+        stopping.check()
         t = tasks.get(tid) or {}
         st = t.get("state")
         if st in ("done", "failed", "stopped", "paused", "cancelled") or not t:
@@ -2104,7 +2113,8 @@ def _work(jid):
             rec["progress"] = list(progress) if progress else None
 
     try:
-        out = RUNNERS[rec["kind"]](rec, say)
+        with stopping.job(lambda: _stopped(rec)):
+            out = RUNNERS[rec["kind"]](rec, say)
         if not isinstance(out, dict):                 # a runner that answered True, or nothing
             out = {}
         outputs = {}
@@ -2117,6 +2127,10 @@ def _work(jid):
             if rec["state"] == "taken":
                 rec.update(state="done", say="done", result=out.get("result"), outputs=outputs,
                            at=time.time())
+    except stopping.Stopped as e:                     # its asker cancelled it; or Parseh itself is stopping
+        with _LOCK:
+            if rec["state"] == "taken":
+                rec.update(state="failed", reason="%s was stopped" % syncid.name(), say=str(e), at=time.time())
     except JobFailed as e:
         with _LOCK:
             rec.update(state="failed", reason=str(e), say=str(e), at=time.time())
@@ -2750,6 +2764,9 @@ def start(tick=None):
                     step(QUICK)                       # a button's job, looked at often; the others every TICK
             except Exception as e:                    # noqa: BLE001 -- never stops Parseh
                 print("!! jobs: %s" % e, flush=True)
+            with contextlib.suppress(Exception):
+                import jobplace
+                jobplace.warm()                       # what the pages open with, asked before one is opened
             _LOOP["wake"].wait(timeout=min(tick, QUICK_TICK) if _quick_open() else tick)
 
     t = threading.Thread(target=run, name="syncjobs", daemon=True)

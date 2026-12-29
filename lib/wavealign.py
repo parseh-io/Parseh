@@ -76,6 +76,8 @@ from typing import Callable, Optional, Sequence
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+import stopping             # an estimate made for a paired computer ends when it is cancelled (a0.8.8)
+
 __all__ = [
     "AlignmentOptions", "WordAlignment", "Pause", "BoundaryCandidate",
     "AlignmentResult", "align_transcript_to_waveform", "estimate_pieces",
@@ -1585,6 +1587,7 @@ class DynamicProgrammingAligner:
         store = []
         Fs = [F] if marginals else None
         for i in range(n):
+            stopping.check()
             st = self._step(U, C, i, lo, hi)
             if st is None:
                 return None
@@ -1743,6 +1746,7 @@ class DynamicProgrammingAligner:
         hist = []                               # (j, q, parent) per boundary
         beam = [(js.copy(), F.copy())]          # (j, best cost into it) per boundary
         for i in range(n):
+            stopping.check()
             # the candidates the surviving states stand at, each once --
             # what a unit costs depends on where it starts and ends, not on
             # the pace it is read at -- stretched over the candidates the
@@ -2051,6 +2055,7 @@ class _Engine:
         self.timing = {}
 
     def _tick(self, name, t0):
+        stopping.check()
         self.timing[name] = self.timing.get(name, 0.0) + (time.perf_counter() - t0)
         return time.perf_counter()
 

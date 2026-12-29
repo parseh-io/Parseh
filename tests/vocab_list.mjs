@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
+import { small } from './lib/targets.mjs';
 import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/vocab_list.mjs
 //      VOCAB_SHOTS=<dir> saves the screenshots; VOCAB_ONLY=a,c runs those scenes alone
@@ -478,8 +479,11 @@ await scene('d) a phone', async () => {
   eq(await page.evaluate(() => !!document.querySelector('.pg-sheet:not([hidden]), .pg-panel:not([hidden])') &&
                                getComputedStyle(document.querySelector('.pg-sheet, .pg-panel')).display !== 'none' &&
                                document.querySelector('.pg-sheet, .pg-panel').getClientRects().length > 0), false, 'the gear\'s sheet went down for it');
-  const h = await page.locator('.vocab-wrap .vr-go').first().boundingBox();
-  assert(h.height >= 44, 'a word is a finger\'s height (' + Math.round(h.height) + 'px)');
+  eq(await small(page, '.vocab-wrap'), [], 'every control of the sheet is a finger\'s size, 48 px: the words, the tools, the ✕');
+  await page.locator('.vocab-wrap .vocab-test').tap();
+  eq(await small(page, '.vocab-wrap'), [], 'and «show the meaning», under Test myself');
+  await page.locator('.vocab-wrap .vocab-test').tap();
+  await page.evaluate(() => { document.querySelector('.vocab-wrap .lp-body').scrollTop = 0; });
   await shot(page, 'd-sheet');
   await page.locator('.vocab-wrap .vr-go').nth(3).tap();
   const l = await until(async () => { const x = await lit(page); return x.c.length && x; }, 'the place lit', {ms: 6000});

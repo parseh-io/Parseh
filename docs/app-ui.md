@@ -538,7 +538,8 @@ the launcher opens.
   falling to one pane, with a way to the other, on narrower forms; never a reload on a turn; scroll anchored by
   words in each pane.
 * **Bars that fold.** On `short`, the top bar slides away while reading or typing and comes back with a tap at the
-  top or a scroll up.
+  top or a scroll up. It goes only once the person has touched the page (a finger, a wheel, a key): a page that goes to
+  a place by itself as it opens (a link to a paragraph, a saved place, a /later/ link) keeps it (a0.8.8).
 * **Drafts on the server.** One small store and one page helper: saved as typed (at most 1 s after the last key,
   and on hidden), brought back on a reload, a resume, or a restart of the server; cleared on save or discard.
   Where it lives, and that it does not sync, is 2C's to say.

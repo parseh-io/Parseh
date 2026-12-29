@@ -328,6 +328,104 @@ def places(kind, args, remote=False):
     out["computers"] = rows(kind, args)
     out["chosen"], out["lost"] = _start(kind, mine, out["computers"])
     out["kept"] = bool(kept(kind))
+    if kind in BEFORE and (args.get("what") or "pdf") == "pdf":
+        _remember(kind, out)
+    return out
+
+
+# ------------------------------------------------------------------ the choice a page opens with (a0.8.8)
+# A quiet choice in a bar at the head of a page (a book's reader, a studio document) was drawn when its answer came: the
+# bar grew a row and the page's text went down 42 px under the reader's eyes.  So the last answer is kept here and goes
+# WITH the page, in a cookie (serve.py send_header), and lib/jobs.js draws it as the page opens, not to be used until
+# the fresh answer is there.  warm() has it ready before any page is opened: a pairing, the switch, a start.
+BEFORE = {"book-build": {"what": "pdf"}, "doc-build": {}}
+COOKIE = "parseh_where_"
+COOKIE_MAX = 3000            # a browser takes 4,096 bytes for a cookie, its name and attributes included
+WARM_AGAIN = 60.0            # a computer that did not answer is asked again no sooner
+_WARM = {"for": None, "at": 0.0, "again": False}
+
+
+def _before_path():
+    return os.path.join(os.path.dirname(_path()), "jobs-before.json")
+
+
+def _before():
+    try:
+        with open(_before_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _remember(kind, out):
+    """The answer of places(), kept where some computer can do it, taken away where none can.  Never fails."""
+    row = None
+    if any(c.get("can") is True for c in out["computers"]):
+        row = {"here": out["here"], "computers": out["computers"]}
+    with contextlib.suppress(OSError), _LOCK:
+        d = _before()
+        if d.get(kind) == row:
+            return
+        d[kind] = row
+        p = _before_path()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump({k: v for k, v in d.items() if v}, fh, ensure_ascii=False, sort_keys=True)
+        os.replace(p + ".tmp", p)
+
+
+def warm(now=None):
+    """Asks the paired computers once after a start, a pairing, a computer that came back and the switch turned on
+    (syncjobs' own thread; never a page's), and again where one of them did not answer."""
+    sj = _sj()
+    now = time.time() if now is None else now
+    pairs = sj._partners() if sj.switches()["send"] else []
+    key = sorted((p["id"], str(p.get("name")), p.get("reachable") is not False) for p in pairs)
+    if key == _WARM["for"] and not (_WARM["again"] and now - _WARM["at"] > WARM_AGAIN):
+        return
+    _WARM.update({"for": key, "at": now, "again": False})
+    if not pairs:
+        return
+    for kind, args in BEFORE.items():
+        got = places(kind, args)
+        _WARM["again"] = _WARM["again"] or any(c["can"] is None for c in got["computers"])
+
+
+def opens_with(kind, remote=False):
+    """What a page draws of this choice before it has asked -> {"here", "computers", "chosen", "lost"} or None.  Asks
+    nobody.  A computer unpaired since, and the switch turned off, count at once; so does the last place chosen."""
+    d = _before().get(kind)
+    sj = _sj()
+    if not d or not sj.switches()["send"]:
+        return None
+    paired = {p["id"] for p in sj._partners()}
+    comps = [c for c in d.get("computers") or [] if c.get("id") in paired]
+    if not any(c.get("can") is True for c in comps):
+        return None
+    mine = d.get("here")
+    if mine:
+        mine = dict(mine, label=mine["name"] if remote else "this %s" % ("device" if _app() else "computer"))
+    chosen, lost = _start(kind, mine, comps)
+    return {"here": mine, "computers": comps, "chosen": chosen, "lost": lost}
+
+
+def cookies(has, remote=False):
+    """The Set-Cookie values a page's answer carries, only where the browser holds something else.  `has(name)`: the
+    value the browser sent, "" for none."""
+    import urllib.parse
+    out = []
+    for kind in BEFORE:
+        name, got = COOKIE + kind, None
+        with contextlib.suppress(Exception):
+            got = opens_with(kind, remote)
+        value = urllib.parse.quote(json.dumps(got, ensure_ascii=False, separators=(",", ":")), safe="") if got else ""
+        if len(value) > COOKIE_MAX:
+            value = ""
+        if value and value != has(name):
+            out.append("%s=%s; Path=/; SameSite=Strict" % (name, value))
+        elif not value and has(name):
+            out.append("%s=; Path=/; SameSite=Strict; Max-Age=0" % name)
     return out
 
 

@@ -73,6 +73,18 @@ def _bind(b):
     HERE, BOOK, SIDECAR = b.dir, b.main, b.timings
 
 
+def _write(path, text):
+    """Whole or not at all: a paired computer's alignment is ended when it is cancelled (lib/stopping.py), and a chapter
+    cut in the middle of its writing would be the book's own text gone."""
+    path = os.path.realpath(path)
+    tmp = os.path.join(os.path.dirname(path), ".%s.tmp" % os.path.basename(path))
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if os.path.exists(path):
+        shutil.copymode(path, tmp)
+    os.replace(tmp, path)
+
+
 def subkey(sub):
     """Stable id for a subparagraph.  The label alone collides -- chapter 1 and
     chapter 2 both have a 4.3 -- so the text is what makes it unique: hashed
@@ -636,7 +648,7 @@ def write_comments(path, chapter, dry=False):
         out.append(ln)
     text = "\n".join(out)
     if not dry:
-        open(path, "w", encoding="utf-8").write(text)
+        _write(path, text)
     return sum(len(v) for v in ins.values())
 
 
@@ -713,8 +725,7 @@ def main():
                 doc = {}
             doc.update({"generated_by": "timestamp.py --apply-review",
                         "subs": merged})
-            json.dump(doc, open(SIDECAR, "w", encoding="utf-8"),
-                      ensure_ascii=False, indent=1)
+            _write(SIDECAR, json.dumps(doc, ensure_ascii=False, indent=1))
         print("applied %d hand corrections" % n)
         return
 
@@ -820,8 +831,7 @@ def main():
                                   "transcript": n["transcript_rel"],
                                   "from": n["from"], "to": n["to"]} for n in narrs]
         if not args.dry_run:
-            json.dump(out, open(SIDECAR, "w", encoding="utf-8"),
-                      ensure_ascii=False, indent=1)
+            _write(SIDECAR, json.dumps(out, ensure_ascii=False, indent=1))
         print("spread %.1f s of %s over the %d subparagraphs it covers "
               "(%s-%s), %d comments written"
               % (seconds, os.path.basename(audio), len(region),
@@ -979,8 +989,7 @@ def main():
                               "transcript": n["transcript_rel"],
                               "from": n["from"], "to": n["to"]} for n in narrs]
     if not args.dry_run:
-        json.dump(out, open(SIDECAR, "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1)
+        _write(SIDECAR, json.dumps(out, ensure_ascii=False, indent=1))
 
     # ---- review sidecar: the doubtful chunks, with the transcript words that
     # fell in their window.  The transcript is evidence about *timing*; it is
@@ -1011,9 +1020,8 @@ def main():
         review = [r for r in old
                   if r.get("n") != nid and r.get("key") not in mine] + review
     if not args.dry_run:
-        json.dump({"audio": os.path.relpath(audio, HERE), "items": review},
-                  open(os.path.join(HERE, "review.json"), "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1)
+        _write(os.path.join(HERE, "review.json"),
+               json.dumps({"audio": os.path.relpath(audio, HERE), "items": review}, ensure_ascii=False, indent=1))
     print("review.json: %d subparagraphs to check by ear" % len(review))
 
     # ---- report

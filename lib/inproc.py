@@ -65,6 +65,7 @@ import threading
 import traceback
 
 import appmode
+import stopping             # Parseh stopped while a tool runs ends the tool (a0.8.8)
 
 _LOCK = threading.RLock()
 _LOCAL = threading.local()
@@ -235,7 +236,7 @@ def run_python(script, args=(), cwd=None, timeout=None, **kw):
     """One of Parseh's Python tools -> subprocess.CompletedProcess.
 
     Off: `subprocess.run([sys.executable, script, *args], cwd=cwd,
-    capture_output=True, timeout=timeout, **kw)` -- `text=True` and the like as
+    capture_output=True, timeout=timeout, **kw)` (stopping.run_ours: the same, ended with Parseh) -- `text=True` and the like as
     the caller passes them -- raising what it raises.  On: the way `way()`
     names -- the shell's :build process and this process answer text; a
     subprocess answers as with the mode off."""
@@ -248,7 +249,7 @@ def run_python(script, args=(), cwd=None, timeout=None, **kw):
     if w == "process":
         try:
             argv = _argv(script, args) if appmode.on() else [sys.executable, script] + [str(a) for a in args]
-            return subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, **kw)
+            return stopping.run_ours(argv, cwd=cwd, capture_output=True, timeout=timeout, **kw)
         except subprocess.SubprocessError:
             raise
         except OSError as e:

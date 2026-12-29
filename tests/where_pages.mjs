@@ -392,7 +392,37 @@ async function compact(host, name) {                    // the one-line choice: 
 const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast,#toast,#editmsg,[role=status]')].map(e => e.textContent).join(' | '));
 
 const tl = async () => flat(await page.locator('.tl-stat').textContent());
+/* THE FIRST TIME A BROWSER OPENS A PAGE WITH THE CHOICE IN ITS BAR (a0.8.8): drawn once the answer came, the choice
+   added a row to the bar and pushed the text 42 px down.  The computers were asked before (lib/jobplace.py warm), and what
+   they said comes with the page.  Every frame is looked at, in a browser that has never been here. */
+async function firstOpening(url, host, bar, text, what, phone = true) {
+  for (const t = Date.now(); Date.now() - t < 60000 && !await Deno.stat(mac.tree + '/config/sync/jobs-before.json').catch(() => null); await sleep(200));
+  const forms = [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
+                 ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]];
+  for (const [form, opts] of forms.slice(0, phone ? 3 : 2)) for (const theme of ['light', 'dark']) {
+    const ctx = await browser.newContext({...opts, colorScheme: theme}), p = await ctx.newPage();
+    await p.addInitScript(([host, bar, text]) => {
+      const S = window.__bar = [];
+      (function f() {
+        const h = document.querySelector(bar), t = document.querySelector(text), w = document.querySelector(host);
+        if (h && t && t.getClientRects().length) S.push([Math.round(h.getBoundingClientRect().height), Math.round(t.getBoundingClientRect().top + scrollY), !!(w && w.querySelector('select:not([disabled])'))]);
+        requestAnimationFrame(f);
+      })();
+    }, [host, bar, text]);
+    // the answer is held back a second: the page is drawn, and read, before it comes
+    await p.route(/__jobs\/where/, async r => { await sleep(1000); await r.continue().catch(() => {}); });
+    await p.goto(mac.base + url);
+    await seen(() => p.evaluate(h => [...document.querySelectorAll(h + ' option')].map(o => o.textContent).join().includes('Linux box'), host), `${what}, ${form}: the choice is there`);
+    await seen(() => p.evaluate(() => __bar.some(x => x[2])), `${what}, ${form}: and to be used`);
+    await sleep(300);
+    const got = await p.evaluate(() => { const S = __bar, i = S.findIndex(x => x[2]), settled = S.slice(Math.max(0, i - 20)); return {before: settled[0], after: S.at(-1), frames: S.length, moved: Math.max(...settled.map(x => Math.abs(x[1] - S.at(-1)[1])), ...settled.map(x => Math.abs(x[0] - S.at(-1)[0])))}; });
+    check(got.moved <= 1, `${what}, ${form}, ${theme}, a browser's first time: the bar keeps its height and the text its place when the answer comes (${got.moved}px; ${JSON.stringify(got)})`);
+    await ctx.close();
+  }
+}
+
 async function buildsPart() {
+  await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', 'the reader');
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await compact('#buildwhere', 'Linux box');
   await shoot(page, 'build-before');
@@ -421,6 +451,7 @@ async function estimatePart() {
 async function studioPart() {
   const made = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page\nlanguage: english\n---\n\n# A page\n\nSome words.\n'});
   const id = made.j.id || (made.j.meta || {}).id;
+  await firstOpening(`/studio/doc/${id}`, '#build-where', 'header.topbar', '.metabar', 'a studio document', false)       // a phone's layout has no such bar;
   await page.goto(`${mac.base}/studio/doc/${id}`);
   await compact('#build-where', 'Linux box');
   await shoot(page, 'studio-before');

@@ -3846,9 +3846,20 @@ class Handler(SimpleHTTPRequestHandler):
             # Read by the synchronous device kit, including readers built by earlier versions.
             theme, stamp = prefs.app_theme()
             super().send_header("Set-Cookie", "parseh_app_palette=%s:%s; Path=/; SameSite=Strict" % (theme, stamp))
+        if key.lower() == "content-type" and value.startswith("text/html") and self._code == 200:
+            # where a build runs, as the page opens with it (a0.8.8, lib/jobplace.py): drawn later, it pushed the text
+            for c in self._where_cookies():
+                super().send_header("Set-Cookie", c)
         if key.lower() == "cache-control":
             self._cc = True
         super().send_header(key, value)
+
+    def _where_cookies(self):
+        try:
+            import jobplace
+            return jobplace.cookies(self._cookie, self._where() != network.SELF)
+        except Exception:                               # noqa: BLE001 -- a page is served without it
+            return []
 
     def end_headers(self):
         # THE APP MODE (lib/appmode.py): every answer says so, for the pages'
