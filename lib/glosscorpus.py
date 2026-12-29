@@ -703,6 +703,12 @@ def _work_dir(code, gloss):
     return path_for(code, gloss) + ".work"
 
 
+def _clear_work(work):
+    """The pair's work folder away, once its count is done.  Only one compile() made: it holds its stamp."""
+    if os.path.isfile(os.path.join(work, "stamp")) and not os.path.islink(work):
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def _corpus_stamp(code, gloss):
     return _stamp(corpus_path(code, gloss))
 
@@ -933,6 +939,8 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
             m = dict(c.execute("SELECT key, value FROM meta"))
             c.close()
             if m.get("state") == "done" and m.get("stamp") == stamp and os.path.isfile(cp):
+                if not keep:
+                    _clear_work(_work_dir(code, gloss))         # what a count finished on a0.8.7 left (209 MB, fa-en)
                 return {"state": "kept", "pairs": int(m.get("pairs", 0)), "words": int(m.get("words", 0)),
                         "seconds": 0.0, "resumed": 0, "through": m.get("through", "")}
         except sqlite3.Error:
@@ -969,7 +977,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         done = resumed
         say("reading", done, len(chunks))
 
-        def keep(k, got):
+        def put(k, got):
             tmp = files[k] + ".tmp"
             with open(tmp, "wb") as f:
                 pickle.dump(got, f, protocol=4)
@@ -977,13 +985,13 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         if workers <= 1:
             for k in todo:
                 check()
-                keep(k, _read_rows((code, gloss, chunks[k])))
+                put(k, _read_rows((code, gloss, chunks[k])))
                 done += 1
                 say("reading", done, len(chunks))
         else:
             with _working(workers) as pool:
                 for k, got in zip(todo, pool.imap(_read_rows, [(code, gloss, chunks[k]) for k in todo])):
-                    keep(k, got)
+                    put(k, got)
                     done += 1
                     say("reading", done, len(chunks))
                     check()
@@ -1223,7 +1231,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         n_words = _write(out, stamp, rows, {"pairs": n_pairs, "rows": n_rows, "aligner": aligner, "through": "",
                                             "code": L.key, "gloss": G.code}, t0, ph_rows)
         if not keep:
-            shutil.rmtree(work, ignore_errors=True)
+            _clear_work(work)
         close_all()
         return {"state": "done", "pairs": n_pairs, "words": n_words, "seconds": round(time.time() - t0, 1),
                 "resumed": resumed, "through": "", "aligner": aligner}
