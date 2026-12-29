@@ -1146,6 +1146,14 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     const ctx = where === 'app' ? await appPhone('it') : await ctxOf('phone', 'it');
     const st = await studyFirst(ctx, '/words/it-en/study', 'U1 sheet ' + where);
     eq((await cur(st)).unit, 'cane', where + ': cane, with its pictogram');
+    // what a press of the toggle came to, for a wait of it that ends red (a0.8.8: once "and back" did, and its log could
+    // not say whether the press was never sent or never answered)
+    const sent = [];
+    st.on('request', q => { if (/\/words\/api\/form1$/.test(q.url())) sent.push({q, at: Date.now(), after: null}); });
+    st.on('response', a => { const x = sent.find(y => y.q === a.request()); if (x) x.after = Date.now() - x.at; });
+    const turned = (label, what) => until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === label), what, {ms: 5000,
+      show: async () => 'the presses sent: ' + JSON.stringify(sent.map(x => ({body: x.q.postData(), ago: Date.now() - x.at, answered: x.after}))) + '; the page: ' +
+        JSON.stringify(await st.evaluate(() => [...document.querySelectorAll('.wd-sheet [data-wd-form1], .wd-toast:not([hidden])')].map(e => e.textContent + (e.disabled ? ' (greyed)' : ''))))});
     await st.locator('#btn-origin').tap();
     await st.waitForSelector('.wd-sheet');
     eq(await st.locator('.wd-sheet-acts .wd-btn').allTextContents(), ['Bad sentence', 'Let me choose this word, not type it', 'Copy into a deck…'],
@@ -1159,7 +1167,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
            where + ': the pictogram\'s credit in plain words: ' + text.replace(/\s+/g, ' '));
     eq((text.match(/CC BY-NC-SA/g) || []).length, 1, where + ': its licence said once');
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 'the toggle turned', {ms: 5000});
+    await turned('Ask me to type this word again', 'the toggle turned');
     await toast(st, /^From its next exercise on, you choose this word from four\.$/);
     eq(await st.evaluate(() => !!document.querySelector('.wd-sheet .wd-toast')), true, where + ': what it did is said in the sheet');
     eq(await under(st, '.wd-toast'), [], where + ': over none of its buttons');
@@ -1178,7 +1186,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq(bad, ['rgb(23, 18, 20)', 'rgb(231, 155, 132)'], where + ': a fault\'s line in the dark theme is dark on light red');
     await st.evaluate(() => document.body.removeAttribute('data-theme'));
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 'and back', {ms: 5000});
+    await turned('Let me choose this word, not type it', 'and back');
     await st.locator('.wd-sheet .wd-x').tap();
     await ctx.close();
   }

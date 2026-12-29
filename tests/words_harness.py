@@ -145,7 +145,17 @@ AFTER_BUILD = None
 KEPT = []                                       # sockets kept until this process ends
 
 
+def no_disk_wait():
+    """Parseh asks the disk to have a file (os.fsync) at every write, and a press on a page is answered only then.  The
+    tree here is thrown away at the end, so nothing is gained by the wait, and where the tree is on a busy disk (a
+    computer without /dev/shm, a TMPDIR too long for a socket's path) it was most of what a suite waited for: 1 to
+    4 s a press, and once more than the 5 s a wait of tests/words_door.mjs has (a0.8.8).  What a power cut leaves is
+    the unit tests' business (tests/test_words_list.py)."""
+    os.fsync = lambda fd: None
+
+
 def serve_it(tmp, port):
+    no_disk_wait()
     point(tmp)
     import wordpack
     import words_fixture
