@@ -557,12 +557,13 @@ await scene('g) what Parseh chose, answered late', async () => {
     window.__t = {sounds: held(), asked: [], at: [], went: [], held};
     window.ParsehChoice = {block: cs => { const d = document.createElement('div'); d.className = 'vr-pchoice'; d.textContent = 'chose ' + cs[0].written; return d; }};
     __t.panel = ParsehVocab.panel({kind: 'book', lang, scopes: [{id: 'all', label: 'all'}, {id: 'far', label: 'far'}], scope: () => 'all',
-      chunks: scope => [{at: {s: scope === 'far' ? 7 : 0, j: 0}, voc: 'سلام hello · کتاب book · آب water', text: 'سلام کتاب آب', tr: ''}],
+      chunks: scope => [{at: {s: scope === 'far' ? 7 : 0, j: 0}, voc: '\\dw{سلام}{} hello; \\dw{کتاب}{} book; \\dw{آب}{} water', text: 'سلام کتاب آب', tr: ''}],
       goTo: at => { __t.went.push(at.s); }, sounds: () => __t.sounds.p,
       choose: at => { const h = held(); __t.asked.push(h); __t.at.push(at.s); return h.p; }});
     __t.panel.open();
   }, LANGS.fa);
   await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
+  eq(await page.evaluate(() => __t.panel.words().map(w => w.rom || '')), ['', '', ''], 'three words whose line gives no sound, so their sounds are asked');
   const row = n => page.evaluate(n => { const li = document.querySelectorAll('.vocab-wrap .vr')[n], b = li.querySelector('.vr-pch');
     return {button: b ? (b.disabled ? 'asked' : 'ready') : 'none', said: [...li.querySelectorAll('.vr-pchnone, .vr-pchoice')].map(e => e.textContent)}; }, n);
   const press = n => page.locator('.vocab-wrap .vr').nth(n).locator('.vr-pch').click();

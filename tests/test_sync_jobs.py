@@ -363,20 +363,28 @@ class CancelledStaysCancelled(Jobs):
             self.assertFalse(self.w.call(self.A.id, "jobs.offer", late[0])[0]["taken"], "a cancelled job was taken")
         self.ends_cancelled(jid)
 
-    def test_while_it_runs_and_as_it_ends(self):
-        for ends in (False, True):
-            jid = self.ask_build()
-            self.step(self.B)
-            self.assertEqual(self.state(self.B, jid)["state"], "taken")
-            if ends:
-                self.release.set()
-                for t in threading.enumerate():
-                    if t.name == "job-" + jid:
-                        t.join(10)
-            once = self.while_answering("jobs.state", jid)
-            self.step(self.B)
-            self.assertTrue(once)
-            self.ends_cancelled(jid)
+    def test_while_it_runs(self):
+        jid = self.ask_build()
+        self.step(self.B)
+        self.assertEqual(self.state(self.B, jid)["state"], "taken")
+        once = self.while_answering("jobs.state", jid)
+        self.step(self.B)
+        self.assertTrue(once)
+        self.ends_cancelled(jid)
+
+    def test_as_it_ends(self):
+        jid = self.ask_build()
+        self.step(self.B)
+        with self.on(self.A):               # the runner works in the folders of the install put in place: A's
+            self.release.set()
+            for t in threading.enumerate():
+                if t.name == "job-" + jid:
+                    t.join(10)
+        self.assertTrue(os.path.exists(self.A.p("books/italian/storia/storia.pdf")), "A never built it")
+        once = self.while_answering("jobs.state", jid, lambda a: a.get("state") == "done")
+        self.step(self.B)
+        self.assertTrue(once, "B never heard that it was done")
+        self.ends_cancelled(jid)
 
     def test_silence_after_a_cancel_does_not_put_it_back(self):
         jid = self.ask_build()
