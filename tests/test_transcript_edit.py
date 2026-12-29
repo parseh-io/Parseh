@@ -14,12 +14,12 @@ Standard library only.  Two halves:
 import http.client
 import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import heldport  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 import check_annotations as CA                                # noqa: E402
@@ -287,12 +287,6 @@ runpy.run_path("serve.py", run_name="__main__")
 """
 
 
-def _free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 class Route(unittest.TestCase):
     """POST /youtube/api/transcript, through a running serve.py."""
 
@@ -300,8 +294,9 @@ class Route(unittest.TestCase):
     def setUpClass(cls):
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
         cls.addClassCleanup(os.unlink, cls.log.name)
-        cls.port = _free_port()
-        cls.proc = subprocess.Popen([sys.executable, "-u", "-c", BOOT, str(cls.port)],
+        held = heldport.Held()
+        cls.port = held.port
+        cls.proc = held.popen([sys.executable, "-u", "-c", BOOT, str(cls.port)],
                                     cwd=ROOT, stdout=cls.log, stderr=subprocess.STDOUT)
 
         def stop():

@@ -20,25 +20,22 @@ export function firefoxPaths() {
   return {bin, gd};
 }
 
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function launch({prefs = {}, work} = {}) {
   const {bin, gd} = firefoxPaths();
-  const port = freePort();
   const profRoot = work || await Deno.makeTempDir({prefix: 'parseh-ff-'});
-  const drv = new Deno.Command(gd, {args: ['--port', String(port), '--allow-system-access', '--profile-root', profRoot],
-                                    stdout: 'null', stderr: 'piped'}).spawn();
+  const drv = new Deno.Command(gd, {args: ['--port', '0', '--allow-system-access', '--profile-root', profRoot],
+                                    stdout: 'piped', stderr: 'piped'}).spawn();
+  // it takes a port of the system's choosing and says which: "Listening on 127.0.0.1:34507"
   const log = [];
+  (async () => { for await (const c of drv.stdout.pipeThrough(new TextDecoderStream())) log.push(c); })();
   (async () => { for await (const c of drv.stderr.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  const base = `http://127.0.0.1:${port}`;
+  let base = '';
   for (const t = Date.now();;) {
-    try { const r = await fetch(base + '/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+    const m = base ? null : /Listening on 127\.0\.0\.1:(\d+)/.exec(log.join(''));
+    if (m) base = `http://127.0.0.1:${m[1]}`;
+    if (base) try { const r = await fetch(base + '/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
     if (Date.now() - t > 20000) throw Error('geckodriver did not start: ' + log.join(''));
     await sleep(100);
   }

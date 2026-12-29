@@ -105,6 +105,16 @@ class EachRule(unittest.TestCase):
         self.assertEqual([r for r in rules_of("import { until } from './lib/check.mjs';\nawait until(() => x, 'x');\n")
                           if r[0] == "discarded-until"], [])
 
+    def test_a_port_opened_closed_and_hoped_for(self):
+        self.pair("port-range",
+                  "const l = Deno.listen({hostname: '127.0.0.1', port: 0});\nconst p = l.addr.port;\nl.close();\nserve(p);\n",
+                  "const l = Deno.listen({hostname: '127.0.0.1', port: 0});\nfor await (const c of l) answer(c);\n", 1)
+        # the launchers of tests/lib/ hold their port from the start; none goes back to hoping
+        for p in sorted((HERE / "lib").glob("*.mjs")):
+            found = [str(f) for f in browserlint.lint_text("tests/lib/" + p.name, p.read_text(encoding="utf-8"))
+                     if f.rule == "port-range"]
+            self.assertEqual(found, [])
+
     def test_a_long_sleep_says_why(self):
         self.pair("long-sleep",
                   "await tap(page, '#go');\nawait sleep(1500);\n",

@@ -29,7 +29,6 @@ import io
 import json
 import os
 import re
-import socket
 import struct
 import subprocess
 import sys
@@ -41,6 +40,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 from urllib.parse import urlsplit
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 import project  # noqa: E402
@@ -879,9 +879,7 @@ class OverTheWire(Tree):
         silent = release.fetch(self.url("/hang"), timeout=0.3)
         self.assertEqual((len(silent.hops), silent.hops[0].status), (1, None))
         self.assertIn("no answer", silent.hops[0].error)
-        with socket.socket() as s:          # a port nobody listens on
-            s.bind(("127.0.0.1", 0))
-            dead = "http://127.0.0.1:%d/" % s.getsockname()[1]
+        dead = "http://127.0.0.1:%d/" % heldport.nobody(self)
         refused = release.fetch(dead, timeout=2)
         self.assertEqual(refused.hops[0].status, None)
         self.assertTrue(refused.hops[0].error)

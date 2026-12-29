@@ -46,6 +46,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 import network                                                 # noqa: E402
@@ -1023,11 +1024,13 @@ class Helper(Case):
 
 class StatusServer(Case):
     def test_the_progress_page_while_the_server_is_down(self):
-        s = socket_free()
+        held = heldport.Held()
+        s = held.port
         fake = type("A", (), {"st": {"id": "j", "phase": "replace", "said": "Replacing: 3 of 9",
                                      "done": 3, "total": 9},
                               "job": {"from": "a0.3.2", "to": "a0.3.3"}})()
-        srv = updater._StatusServer(fake, "127.0.0.1", s, "http", None)
+        with held.here():
+            srv = updater._StatusServer(fake, "127.0.0.1", s, "http", None)
         try:
             c = http.client.HTTPConnection("127.0.0.1", s, timeout=10)
             c.request("GET", "/settings/api/update/state")
@@ -1047,15 +1050,6 @@ class StatusServer(Case):
             self.assertEqual(c.getresponse().status, 503)
         finally:
             srv.stop()
-
-
-def socket_free():
-    import socket
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
 
 
 # ---------------------------------------------------------------- GitHub, stood in for

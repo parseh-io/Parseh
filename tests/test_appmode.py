@@ -38,6 +38,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest import mock
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 import appmode                                                 # noqa: E402
@@ -59,14 +60,6 @@ def app_on(**extra):
         patcher.stop()
         appmode.reload()
     return undo
-
-
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
 
 
 def tmp_tree():
@@ -229,7 +222,8 @@ class Booted(object):
 
     def __init__(self, env, network=None, fake_openssl=True, books=(), wait=True, second_python=False):
         self.tmp = tmp_tree()
-        self.port = free_port()
+        held = heldport.Held()
+        self.port = held.port
         (self.tmp / "config").mkdir()
         if network is not None:
             (self.tmp / "config" / "network.json").write_text(
@@ -251,7 +245,7 @@ class Booted(object):
             e["APPTEST_NO_SECOND_PYTHON"] = "1"
         e["PYTHONDONTWRITEBYTECODE"] = "1"
         self.log = open(self.tmp / "server.log", "wb")
-        self.proc = subprocess.Popen([sys.executable, str(ROOT / "tests" / "appmode_harness.py"),
+        self.proc = held.popen([sys.executable, str(ROOT / "tests" / "appmode_harness.py"),
                                       "serve", str(self.tmp), str(self.port)],
                                      cwd=str(ROOT), env=e, stdout=self.log, stderr=subprocess.STDOUT)
         if wait:

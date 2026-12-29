@@ -57,12 +57,6 @@ export const FORMS = {
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
 const sideways = f => FORMS[f].w > FORMS[f].h;
 
-export function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 function randomKey() {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -81,7 +75,11 @@ async function py(args, opts = {}) {
 }
 async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { return false; } }
 
-/* AN INSTALL'S SERVER: a child process, its output kept, waited for. */
+/* AN INSTALL'S SERVER: a child process, its output kept, waited for.
+   ITS PORT is bound by the process itself, first thing, and never let go until Parseh listens on it (tests/lib/
+   bindfree.py, THE PORT HELD); server.port is known from then on ("{port}" in args and in env is that number), and a
+   start again is on the same one.  Until a0.8.7 a port was opened, closed and hoped for: with suites side by side
+   another could take it in between. */
 export class Server {
   constructor(name, args, env, logPath, ready) {
     Object.assign(this, {name, args, env, logPath, ready});
@@ -89,15 +87,19 @@ export class Server {
   async start() {
     this.spawnedAt = Date.now();       // when the process was asked for (tests/app_launch.mjs: a launch's zero)
     this.log = await Deno.open(this.logPath, {write: true, create: true, append: true});
-    this.proc = new Deno.Command(PY, {args: this.args, cwd: ROOT, env: {...this.env, APPDEV_PARENT: String(Deno.pid)}, stdout: 'piped', stderr: 'piped'})
-      .spawn();
+    const portfile = this.logPath + '.port';
+    await Deno.remove(portfile).catch(() => {});
+    const bind = {PARSEH_BIND_HOLD: '1', ...(this.port ? {PARSEH_BIND_PORT: String(this.port)} : {})};
+    this.proc = new Deno.Command(PY, {args: ['tests/lib/bindfree.py', portfile, ...this.args], cwd: ROOT,
+      env: {...this.env, ...bind, APPDEV_PARENT: String(Deno.pid)}, stdout: 'piped', stderr: 'piped'}).spawn();
     for (const s of [this.proc.stdout, this.proc.stderr])
       (async () => { for await (const c of s) { try { await this.log.write(c); } catch (_) {} } })();
     this.exited = false;
     this.proc.status.then(() => { this.exited = true; });
     for (const t = Date.now();;) {
       if (this.exited) throw Error(this.name + ' stopped while starting: see ' + this.logPath);
-      if (await this.ready().catch(() => false)) return this;
+      if (!this.port) this.port = Number(await Deno.readTextFile(portfile).catch(() => '')) || 0;
+      if (this.port && await this.ready().catch(() => false)) return this;
       if (Date.now() - t > 90000) throw Error(this.name + ' did not start in 90 s: see ' + this.logPath);
       await sleep(300);
     }
@@ -178,18 +180,19 @@ export async function startDevice(opts = {}) {
     env.APPDEV_OPENSSL = await which('openssl');
   }
   dev.limits = o.limits;
-  dev.port = freePort();
-  env.PARSEH_APP_PORT = String(dev.port);
-  dev.base = `http://127.0.0.1:${dev.port}`;
+  env.PARSEH_APP_PORT = '{port}';
   const ready = async () => {
+    dev.port = dev.server.port;
+    dev.base = `http://127.0.0.1:${dev.port}`;
     const r = await fetch(dev.base + '/__ready', {headers: {Cookie: 'parseh_app_key=' + dev.key}});
     await r.body?.cancel();
     return r.ok;
   };
-  dev.server = new Server('the device', ['tests/app_device.py', 'serve', tree, String(dev.port)], env,
+  dev.server = new Server('the device', ['tests/app_device.py', 'serve', tree, '{port}'], env,
                           run + '/device.log', ready);
-  say('starting the device on ' + dev.base + (o.limits ? ', under a device\'s limits' : ', limits OFF'));
+  say('starting the device' + (o.limits ? ', under a device\'s limits' : ', limits OFF'));
   await dev.server.start();
+  say('the device is on ' + dev.base);
 
   // A COMPUTER beside the device (tests/app_device.py partner), over TLS, send and accept on, in <run>/<name>/, with
   // the environment of a computer (no app mode, no device limits); `env` adds to it
@@ -199,13 +202,15 @@ export async function startDevice(opts = {}) {
     for (const k of Object.keys(cenv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete cenv[k];
     delete cenv.PARSEH_LAUNCHER;
     Object.assign(cenv, env);
-    const port = freePort(), folder = run + '/' + name;
+    const folder = run + '/' + name;
     const post = async (route, body = {}) =>
-      JSON.parse(await py(['tests/app_device.py', 'post', 'https', String(port), route, JSON.stringify(body)]));
-    const server = new Server(label, ['tests/app_device.py', 'partner', folder, String(port)], cenv, run + '/' + name + '.log',
+      JSON.parse(await py(['tests/app_device.py', 'post', 'https', String(server.port), route, JSON.stringify(body)]));
+    const server = new Server(label, ['tests/app_device.py', 'partner', folder, '{port}'], cenv, run + '/' + name + '.log',
                               async () => (await post('/settings/api/devices/state')).status === 200);
-    say('starting ' + label + ' (a computer) on https://127.0.0.1:' + port);
+    say('starting ' + label + ' (a computer)');
     await server.start();
+    const port = server.port;
+    say(label + ' is on https://127.0.0.1:' + port);
     computers.push(server);
     return {name, port, base: 'https://127.0.0.1:' + port, tree: folder, server, post,
             away: () => server.signal('SIGSTOP'), back: () => server.signal('SIGCONT'), stop: sig => server.stop(sig)};

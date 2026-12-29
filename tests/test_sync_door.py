@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 import unittest
+import heldport  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(os.path.dirname(HERE), "lib")
@@ -39,7 +40,7 @@ import network          # noqa: E402
 import prefs            # noqa: E402
 import synclog          # noqa: E402
 import syncpeer         # noqa: E402
-from test_sync_pairing import Install, free_port   # noqa: E402
+from test_sync_pairing import Install   # noqa: E402
 
 
 def own_address():
@@ -78,10 +79,10 @@ class PairedDoor(unittest.TestCase):
         cls.base = tempfile.mkdtemp(prefix="sync-door-")
         cls.old = (prefs.STORE, network.STORE, synclog.HOME)
         os.makedirs(os.path.join(cls.base, "A", "config"))
-        port = free_port()          # in the file too: a save on Network moves to the file's port
+        held = heldport.Held()      # in the file too: a save on Network moves to the file's port
         with open(os.path.join(cls.base, "A", "config", "network.json"), "w") as fh:
-            json.dump({"vpn": False, "lan": False, "port": port}, fh)
-        cls.A = Install(cls.base, "A", {"SYNC_BIND_FREE": "1"}, port=port)
+            json.dump({"vpn": False, "lan": False, "port": held.port}, fh)
+        cls.A = Install(cls.base, "A", {"SYNC_BIND_FREE": "1"}, port=held)
         cls.B = Install(cls.base, "B")
         try:
             cls.a = cls.A.wait()["this"]

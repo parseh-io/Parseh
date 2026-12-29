@@ -51,6 +51,10 @@ touches a test:
   `tests/lib/browserlint.py` (`silent-skip`) refuses it.
 - **A part that needs a switch no run gives** (a real fetch, WebKit) is declared in `tests/notrun.json`, with the switch and
   why. Only what this computer cannot run, or downloads the real thing, is entered.
+- **A port is bound by the server's own process, or held for it, never opened, closed and hoped for**: another program
+  can take it in between, with suites side by side. In a browser suite `tests/lib/server.mjs` or `applaunch.mjs` does it
+  (the lint's `port-range` refuses the old way, and a port drawn from a range); in Python `tests/heldport.py`:
+  `Held()` for a server, `nobody(test)` for a port that refuses (`tests/test_heldport.py` reads every file of `tests/`).
 - **A check over a list first asserts that the list is not empty.** `rows.every(…)` of no rows is true.
 - **A test says what it needs and gets it**: what the set-up has installed (`tests/installed.py`), what it makes for
   itself, or `tests/noinstalls.py` for the lack of it. Not an environment variable that no run sets.

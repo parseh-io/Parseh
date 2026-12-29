@@ -29,7 +29,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import free_port  # noqa: E402
+import heldport  # noqa: E402
 
 # Chrome's shape: the program, a child, a child's child, and a helper started by one that ended at once
 CHROME = """#!/bin/sh
@@ -118,7 +118,8 @@ class Stopped(unittest.TestCase):
             with open(chrome, "w") as fh:
                 fh.write(CHROME)
             os.chmod(chrome, 0o755)
-        self.port, go = free_port(), os.path.join(self.base, "go")
+        port, go = heldport.Held(), os.path.join(self.base, "go")
+        self.port = port.port
         code = textwrap.dedent(BOOT) % {"here": HERE, "lib": os.path.join(os.path.dirname(HERE), "lib"), "go": go,
                                         "tree": tree, "port": str(self.port)}
         # Chrome puts a socket in its temporary folder and aborts where the socket's path is longer than 107 bytes, as it
@@ -132,7 +133,7 @@ class Stopped(unittest.TestCase):
             import fcntl
             import termios
             fcntl.ioctl(tty, termios.TIOCSCTTY, 0)
-        self.proc = subprocess.Popen(
+        self.proc = port.popen(
             [sys.executable, "-c", code], stdin=tty if tty is not None else subprocess.DEVNULL, stdout=self.log,
             stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=terminal if tty is not None else None,
             env=dict(os.environ, PARSEH_CHROME=chrome, TMPDIR="/proc/%d/fd/%d" % (os.getpid(), held), PARSEH_NO_RECORDER="0"))

@@ -28,12 +28,13 @@ import json
 import os
 import shutil
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+
+import heldport  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -55,6 +56,7 @@ sys.modules["getstt"] = stt_fakes.make(os.path.join(work, "fake"))
 ytpages.VIDEOS = os.path.join(work, "videos")
 # no dictionary: one marks words as suspect, and the second pass would hear those once more
 import lookup
+
 lookup.DICT_DIR = os.path.join(work, "no-dictionary")
 # "Start it empty" asks YouTube for the title and the channel (TO-DO 7.6): never from a test
 ytpages.oembed_why = lambda vid: ({"title": "A video", "channel": "A channel"}, "")
@@ -71,12 +73,6 @@ if os.environ.get("STT_ROUTE_DEVICE") == "lan":
 sys.argv = ["serve.py", "--http", "--local", sys.argv[1]]
 runpy.run_path("serve.py", run_name="__main__")
 """
-
-
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def alive(pid):
@@ -96,13 +92,14 @@ class Server:
         self.fake_root = os.path.join(self.work, "fake")
         self.videos = os.path.join(self.work, "videos")
         os.makedirs(self.videos)
-        self.port = free_port()
+        held = heldport.Held()
+        self.port = held.port
         self.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False,
                                                dir=os.environ.get("TMPDIR"))
         stt_fakes.configure(self.fake_root)
         env = dict(os.environ, PARSEH_TEST_ROOT=ROOT, STT_ROUTE_WORK=self.work,
                    STT_ROUTE_DEVICE=device)
-        self.proc = subprocess.Popen([sys.executable, "-u", "-c", BOOT, str(self.port)],
+        self.proc = held.popen([sys.executable, "-u", "-c", BOOT, str(self.port)],
                                      cwd=ROOT, env=env, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.time() + 90
         while True:
