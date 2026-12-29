@@ -94,6 +94,8 @@ class ACountCancelled(S.Processes, Jobs):
         self.assertEqual((self.on_disk()["state"], len(self.left())), ("running", 2), "its work is still ending")
         t = self.after_a_kill()
         self.assertEqual((t["state"], t.get("dismissed")), ("stopped", True))
+        self.may_end.set()                      # its work ends before tearDown removes the store it writes to
+        self.assertTrue(S.until(lambda: self.on_disk()["state"] == "stopped", S.SOON))
 
 
 if __name__ == "__main__":
