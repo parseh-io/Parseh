@@ -182,6 +182,12 @@ class Runner(unittest.TestCase):
         p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--parts", "dict:xx")
         self.assertEqual(p.returncode, 2, "--parts is no second set-up beside --setup")
 
+    def test_a_laid_copys_installs_are_no_uncommitted_change(self):
+        import run_browser
+        self.assertEqual(run_browser.LAID, FULL_FOLDERS)
+        self.assertEqual(run_browser.uncommitted("?? analysis\n?? corpus/\n?? mt\n M lib/lookup.py\n?? tests/new.mjs\n"),
+                         [" M lib/lookup.py", "?? tests/new.mjs"])
+
     def test_a_declared_setup_is_linked_into_every_copy_and_recorded(self):
         self.lay(*FULL_FOLDERS)
         p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--slots", "1")

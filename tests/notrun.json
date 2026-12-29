@@ -84,6 +84,14 @@
    "switch": "YT_REAL",
    "tier": "timing",
    "why": "plays from YouTube: a test asks nobody outside the computer"
+  },
+  {
+   "side": "browser",
+   "name": "tests/glossmodel_door.mjs",
+   "part": "the light model fetched; a writing model installed, asked its questions (up to an hour), a file of one's own tried",
+   "switch": "LLAMA",
+   "tier": "installed",
+   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
   }
  ]
 }
