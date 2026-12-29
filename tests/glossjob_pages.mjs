@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, skipped, sleep, until } from './lib/check.mjs';
+import { assert, done, helper, skipped, still, until } from './lib/check.mjs';
+import { asked, drawn, frames } from './lib/kitrest.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
@@ -99,6 +100,7 @@ async function newPage(width, dark) {
   const ctx = await browser.newContext({viewport: {width, height: width < 600 ? 820 : 900},
                                         colorScheme: dark ? 'dark' : 'light'});
   const page = await ctx.newPage();
+  asked(page);
   // "you were at 1.2 on another device": a place the tree's earlier runs left, which a person answers first
   await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -125,6 +127,7 @@ async function openOutline(page) {
   }
   throw Error('the outline would not open');
 }
+const jobId = page => page.evaluate(() => RGOWN.job ? RGOWN.job.id : null);
 const jobOf = page => page.evaluate(() => RGOWN.job && {state: RGOWN.job.state, done: RGOWN.job.done, total: RGOWN.job.total,
                                                          offers: RGOWN.job.offers, replace: RGOWN.job.replace});
 // the shared until, its failure saying the page's job
@@ -181,14 +184,17 @@ async function readerPart() {
   await shot(page, 'reader-1280-light-sheet-parseh');
   await page.click('#rgowngo');
   await jobUntil(page, async () => { const j = await jobOf(page); return j && j.done >= 1; }, 'the first sentence glossed');
-  await jobUntil(page, async () => / left$/m.test((await page.textContent('#rgownline')).split('\n')[0]) ||
-              ((await jobOf(page)) || {}).state !== 'running', 'the time left on the line');
-  if (((await jobOf(page)) || {}).state === 'running')
-    assert(/^Glossing on this computer — \d+ of \d+ sentences? · .* left$/.test((await page.textContent('#rgownline')).split('\n')[0]),
-           'the bar says the time left: ' + (await page.textContent('#rgownline')).split('\n')[0]);
-  assert(!(await page.textContent('#rgownest')), 'a job under way: no estimate beside its bar');
-  assert(await page.isVisible('#rgownbar') && await page.isVisible('#rgownstop'), 'the bar, and "stop"');
-  assert(/·\s*\d+\/\d+/.test(await page.textContent('#rgnjob')), 'the header\'s button counts: ' + await page.textContent('#rgnjob'));
+  // the sheet at ONE look, the job running and its time left on the line: read thing by thing, a slow machine's job is
+  // over before the last of them
+  const run = await jobUntil(page, () => page.evaluate(() => {
+    const q = x => document.querySelector(x), line = q('#rgownline').textContent.split('\n')[0];
+    return RGOWN.job && RGOWN.job.state === 'running' && / left$/.test(line) &&
+      {line, est: q('#rgownest').textContent, bar: !!q('#rgownbar').offsetParent, stop: !!q('#rgownstop').offsetParent, count: q('#rgnjob').textContent};
+  }), 'the time left on the line, the job running');
+  assert(/^Glossing on this computer — \d+ of \d+ sentences? · .* left$/.test(run.line), 'the bar says the time left: ' + run.line);
+  assert(!run.est, 'a job under way: no estimate beside its bar');
+  assert(run.bar && run.stop, 'the bar, and "stop"');
+  assert(/·\s*\d+\/\d+/.test(run.count), 'the header\'s button counts: ' + run.count);
   await shot(page, 'reader-1280-light-progress');
   await page.click('#rgownstop');
   await jobUntil(page, async () => { const j = await jobOf(page); return j && j.state === 'stopped'; }, 'stopped');
@@ -305,11 +311,11 @@ async function pickCaption(page, i) {
     return {x, y, ok: !!at && el.contains(at), floor, h: el.offsetHeight, top: r.top,
             at: at ? at.outerHTML.slice(0, 160) : null};
   }, i);
-  let free = await look();
+  const rest = () => still(look, `caption ${i} to stand still`, {quiet: 200});
+  let free = await rest();
   for (let k = 0; k < 3 && !free.ok; k++) {
     await page.evaluate(d => scrollBy(0, d), free.top - (free.floor - Math.min(80, free.h + 16)));
-    await sleep(400);
-    free = await look();
+    free = await rest();
   }
   if (!free.ok) throw Error(`caption ${i} cannot be reached above the panel (at ${free.y}, the panel at ${free.floor}): ${free.at}`);
   await page.mouse.click(free.x, free.y);
@@ -397,6 +403,7 @@ async function playerPart() {
   await page.context().close();
   for (const [w, dark, name] of [[1280, true, 'player-1280-dark'], [390, false, 'player-390-light']]) {
     const p = await playerPage(w, dark);
+    await drawn(p, name);
     const vis = await p.isVisible('#rgn');
     if (vis) {
       await p.click('#rgn');
@@ -602,30 +609,37 @@ async function panelPart() {
   // and of those, one the chooser has something for and one it has nothing for, asked of its door first
   const pick = await p.evaluate(async video => {
     const withVoc = new Set((await ParsehPlayer.vocab.chunks('all')).map(c => c.at.i + ':' + c.at.j));
-    const out = {some: null, none: null};
+    const out = {some: null, none: null, other: null};
     let tried = 0;
     for (const w of document.querySelectorAll('#segs .seg .w[data-j]')) {
       const sg = w.closest('.seg'), at = [+sg.dataset.i, +w.dataset.j];
       if (!w.textContent.trim() || withVoc.has(at[0] + ':' + at[1]) || tried++ > 40) continue;
       const j = await (await fetch('/youtube/api/choose', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({video, text: w.textContent.trim(), sentence: ''})})).json();
-      if (j.choices.length && !out.some) out.some = at;
+      if (j.choices.length && !out.some) out.some = at; else if (!out.other) out.other = at;
       if (!j.choices.length && !out.none) out.none = at;
-      if (out.some && out.none) break;
+      if (out.some && (out.none || out.other)) break;
     }
     return out;
   }, VIDEO);
-  if (pick.none) {
+  // the stand-in chooser has something for every phrase: one is then answered with nothing on its way to the page
+  const empty = r => r.fulfill({json: {ok: true, choices: []}});
+  if (!pick.none) { pick.none = pick.other; await p.route(/\/api\/choose$/, empty); }
+  assert(pick.none, 'a phrase nobody has glossed, for the chooser to have nothing for');
+  {
     const q0 = p.locator(`#segs .seg[data-i="${pick.none[0]}"] .w[data-j="${pick.none[1]}"]`).first();
     await q0.scrollIntoViewIfNeeded();
-    const asked = p.waitForResponse(r => /\/api\/choose$/.test(r.url()), {timeout: 30000}).catch(() => null);
+    const answer = p.waitForResponse(r => /\/api\/choose$/.test(r.url()), {timeout: 30000}).catch(() => null);
     await q0.hover();
-    await p.waitForSelector('#cloud:not([hidden]) .dict .ddict', {timeout: 30000}).catch(() => {});
-    await asked;
-    await sleep(300);
+    await p.waitForSelector('#cloud:not([hidden]) .dict .ddict', {timeout: 30000});
+    const none = await answer;
+    assert(none, `player ${pick.none.join('.')}: the chooser was asked`);
+    await none.finished();
+    await drawn(p, 'the cloud, the chooser\'s answer in');
     assert(!(await p.$('#cloud .pchoice')), `player ${pick.none.join('.')}: the chooser has nothing here, and the cloud is as it was`);
     await shot(p, 'panel-player-1280-light-nothing');
     await p.mouse.move(1, 1);
+    await p.unroute(/\/api\/choose$/, empty);
   }
   const [k, kj] = pick.some || [0, 0];
   const ph = p.locator(`#segs .seg[data-i="${k}"] .w[data-j="${kj}"]`).first();
@@ -719,6 +733,7 @@ async function vocabListCheck(page, open, name) {
     });
   }
   const b = page.locator('.vocab-wrap .vr .vr-pch').first();
+  await b.waitFor({timeout: 30000});
   assert(await b.count() === 1 && /what Parseh chose here/.test(await b.textContent()), `${name}: each word has "what Parseh chose here"`);
   await b.click();
   await page.waitForSelector('.vocab-wrap .vr .vr-pchoice, .vocab-wrap .vr .vr-pchnone', {timeout: 60000});
@@ -751,6 +766,17 @@ async function vocabPart() {
      none known / the one known cannot do it    -> the LLM's way alone, exactly as before: no row, no Parseh part */
 const PARTNERS = {able: [{name: 'Study computer', can: true, levels: ['dictionary']}],
                   unable: [{name: 'Study computer', can: false, levels: []}], none: []};
+// the first chapter changed by `code` (X: lib/texwrite.py), and the reader built again
+const rebuilt = code => helper('the book changed and its reader built again', PY, ['-c', String.raw`
+import os, sys
+sys.path[:0] = ['lib']
+import texwrite as X
+` + code + String.raw`
+sys.path[:0] = ['tests']
+import mobile_harness
+from pathlib import Path
+mobile_harness.built_reader(Path(sys.argv[1]))
+`, BOOK_DIR], {cwd: root});
 async function appPart() {
   if (URL0) { skipped('the app mode', 'driven on the stand-in only, not at GLOSSJOB_URL'); return; }
   let withDict = false;
@@ -771,6 +797,7 @@ async function appPart() {
       return route.abort();
     });
     const page = await ctx.newPage();
+    asked(page);
     page.on('pageerror', e => errors.push('app pageerror: ' + e.message));
     const doors = [];
     page.on('response', r => { if (/__glossjob\/|__choose$|\/api\/glossjob\/|\/api\/choose$/.test(r.url())) doors.push([r.url().split('/').slice(-2).join('/'), r.status()]); });
@@ -781,12 +808,13 @@ async function appPart() {
       job: document.querySelector('#rgnjob') ? document.querySelector('#rgnjob').textContent : ''}));
     for (const which of ['able', 'unable', 'none']) {
       partners(which);
+      const told = page.waitForResponse(r => /__glossjob\/state$/.test(r.url()), {timeout: 20000});
       await page.goto(APP + BOOK + '/reader/');
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-app'), null, {timeout: 20000});
       await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
-      else await sleep(1500);  // nothing may appear: the time the partner's answer takes, after which the row would show
+      else { await told; await drawn(page, 'the page, told what the paired computer can do'); }   // nothing may appear after that
       const w = await readerWay();
       if (which === 'able')
         assert(!w.hidden && w.on && w.sends && /^gloss on /.test(w.go) && w.way === 'own' && w.own,
@@ -796,29 +824,43 @@ async function appPart() {
                `the reader, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses", no job count: ` + JSON.stringify(w));
     }
     if (await page.evaluate(() => typeof DICT === 'object' && DICT.ready && DICT.words)) {
-      await page.evaluate(() => { try { dictSwitch(DICT, dictBtn, 'dict', true); } catch (_e) { /* */ } });
+      await page.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });     // without the first, a tap opens no panel
       const c = await page.evaluate(() => { for (const el of document.querySelectorAll('.p1 [data-c]')) { const s = SRC[+el.dataset.c] || []; if (s[1] && !s[4]) return +el.dataset.c; } return -1; });
       if (c >= 0) {
-        const asked = page.waitForResponse(r => /__choose$/.test(r.url()), {timeout: 20000}).catch(() => null);
+        const before = doors.length;
         await page.locator(`.p1 [data-c="${c}"]`).tap();
-        const got = await asked;
-        await sleep(500);  // nothing may appear: after the door's answer, the time a choice would take to be drawn
+        await page.waitForFunction(() => [...document.querySelectorAll('#cloud .dict > *, .m-dsheet .dict > *')].some(x => x.offsetParent), null, {timeout: 30000});
+        await drawn(page, 'the dictionary panel, every answer in');
+        const got = doors.slice(before).find(d => /__choose$/.test(d[0]));
         assert(!(await page.$('.pchoice')), 'the reader\'s dictionary panel: the bare look-up only' +
-               (got ? ` (the door answered ${got.status()} with nothing)` : ' (the tap asked the chooser nothing)'));
+               (got ? ` (the door answered ${got[1]} with nothing)` : ' (the tap asked the chooser nothing)'));
       }
     }
     await shot(page, 'app-390-reader');
-    await page.evaluate(() => window.ParsehVocabReader && ParsehVocabReader.panel && ParsehVocabReader.panel.open());
-    await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000}).catch(() => {});
+    // the list with a word in it, one chunk's vocabulary written for it: of an empty list "no button" says nothing
+    const ch1 = BOOK_DIR + '/ch1.tex', bare = await Deno.readTextFile(ch1);
+    await rebuilt(String.raw`
+p = os.path.join(sys.argv[1], 'ch1.tex')
+k = next(k for k, r in enumerate(X.read_chunks(p)) if r['macro'] != 'chp' and 'voc' in r['fields'])
+X.edit_chunk(p, k, {'voc': '\\dw{کتاب}{} book'})
+`);
+    await page.goto(APP + BOOK + '/reader/');
+    await page.waitForFunction(() => window.ParsehVocabReader && ParsehVocabReader.panel, null, {timeout: 30000});
+    await page.evaluate(() => ParsehVocabReader.panel.open());
+    await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000});
+    await drawn(page, 'the Vocabulary list, told whether anybody can be asked');
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here", with no computer to ask');
+    await Deno.writeTextFile(ch1, bare);
+    await rebuilt('');
     // the player
     for (const which of ['able', 'unable', 'none']) {
       partners(which);
+      const told = page.waitForResponse(r => /\/api\/glossjob\/state$/.test(r.url()), {timeout: 20000});
       await page.goto(APP + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
-      else await sleep(1500);  // nothing may appear: the time the partner's answer takes, after which the row would show
+      else { await told; await drawn(page, 'the page, told what the paired computer can do'); }   // nothing may appear after that
       const w = await page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
         go: (document.querySelector('#rgowngo') || {}).textContent || '',
         llm: (document.querySelector('#rgwayllm') || {getAttribute: () => ''}).getAttribute('aria-pressed') === 'true',
@@ -831,7 +873,8 @@ async function appPart() {
                `the player, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses": ` + JSON.stringify(w));
     }
     await page.evaluate(() => window.ParsehPlayer && ParsehPlayer.vocab.panel() && ParsehPlayer.vocab.panel().open());
-    await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000}).catch(() => {});
+    await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000});
+    await drawn(page, 'the Vocabulary list, told whether anybody can be asked');
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here", with no computer to ask');
     await shot(page, 'app-390-player');
     const bad = doors.filter(d => d[1] >= 500);
@@ -870,6 +913,7 @@ async function devicePage(width, dark, shut) {
     return route.continue();
   });
   const page = await ctx.newPage();
+  asked(page);
   await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   await page.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (_e) { /* */ } }, dark ? 'dark' : 'light');
@@ -904,13 +948,17 @@ async function deviceBrowserPart() {
       if (await page.isVisible('#rgregloss')) await page.check('#rgregloss');
       await jobUntil(page, async () => !(await page.isDisabled('#rgowngo')), 'a stretch picked');
       await shot(page, tag + '-reader-sheet');
+      const old = await jobId(page);
       await page.tap('#rgowngo');
-      await jobUntil(page, async () => { const j = await jobOf(page); return j && (j.done >= 1 || j.state !== 'running'); },
+      await jobUntil(page, async () => sent.length > 0, 'the press sent to the computer');
+      // the job of THIS press: one of an earlier part, done, may be on the book
+      await jobUntil(page, async () => { const j = await jobOf(page); return j && (await jobId(page)) !== old && (j.done >= 1 || j.state !== 'running'); },
                   'the job on the computer under way');
       assert(sent.some(b => b.layer === 'mobile'), tag + ' reader: the start says it came from the mobile layer');
       await shot(page, tag + '-reader-job');
-      if (await page.isVisible('#rgownconfirm')) await page.tap('#rgownclose').catch(() => {});
-      else if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
+      // the page's next look at the job may take the button away between the two calls: whether it is over is asked below
+      for (const [seen, press] of [['#rgownconfirm', '#rgownclose'], ['#rgownstop', '#rgownstop']])
+        if (await page.isVisible(seen)) { await page.tap(press, {timeout: 3000}).catch(() => {}); break; }
       await jobUntil(page, async () => { const j = await jobOf(page); return !j || j.state !== 'running'; }, 'the job stopped');
       // the page's next look at the job may take the button away between the two calls: a tap then waits 30 s for it
       if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose', {timeout: 3000}).catch(() => {});
@@ -924,9 +972,10 @@ async function deviceBrowserPart() {
       const {page, ctx} = await devicePage(390, dark, true);
       await page.goto(BASE + BOOK + '/reader/');
       await jobUntil(page, () => page.evaluate(() => typeof RGOWN === 'object' && RGOWN.on), 'the state read');
-      await sleep(300);
+      await drawn(page, 'the reader, told the switch is off');
       assert(!(await page.isVisible('#rgn')), tag + ' reader, shut: no "gloss a stretch"');
       await page.evaluate(() => rgOpen(true));
+      await frames(page);
       assert(!(await page.isVisible('#rgbox')), tag + ' reader, shut: the sheet does not show even when opened');
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
@@ -953,17 +1002,19 @@ async function deviceBrowserPart() {
       await jobUntil(page, async () => /Starting|Glossing|Done|Stopped|replace/i.test(await page.textContent('#rgownline')), 'the job under way');
       assert(sent.some(b => b.layer === 'mobile'), tag + ' player: the start says it came from the mobile layer');
       await shot(page, tag + '-player-job');
-      if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
-      await page.waitForFunction(() => { const b = document.querySelector('#rgownstop'); return !b || !b.offsetParent; }, null, {timeout: 5000}).catch(() => {});
+      if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop', {timeout: 3000}).catch(() => {});
+      await jobUntil(page, async () => !(await page.isVisible('#rgownstop')), 'the job over');
       if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose', {timeout: 3000}).catch(() => {});
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
     // the player, shut
     {
       const {page, ctx} = await devicePage(390, dark, true);
+      const told = page.waitForResponse(r => /\/api\/glossjob\/state$/.test(r.url()), {timeout: 20000});
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
-      await sleep(1500);  // nothing may appear: the time the layer takes to draw its header, where #rgn would be
+      await told;
+      await drawn(page, 'the player, told the switch is off');
       assert(!(await page.isVisible('#rgn')), tag + ' player, shut: no "gloss a stretch"');
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
