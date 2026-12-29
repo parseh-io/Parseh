@@ -247,11 +247,15 @@ def serve_it(tmp, port):
             if progress:
                 progress(1, 2)
             time.sleep(1)
-            c = corpus.create(corpus.path_for(code, gloss))
+            # made beside the old one and moved over it, as getcorpus.build does: written in its place it was locked
+            # while the page asked, and an answer waited for it (a0.8.8)
+            path = corpus.path_for(code, gloss)
+            c = corpus.create(path + ".part")
             c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-09')")
             c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
             c.commit()
             c.close()
+            os.replace(path + ".part", path)
     module = serve._reading_module
     serve._reading_module = lambda kind, *a, **k: FakeCorpus if kind == "corpus" else module(kind, *a, **k)
     # THE DAY IN AN EXERCISE'S DRAW, fixed: wordstore.next seeds wordgen.make by the word, the day and the answers

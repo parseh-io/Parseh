@@ -1285,10 +1285,14 @@ else:
   assert(label.includes(await page.locator('.wd-sheet [data-dl]').textContent()), 'the sheet says the same size before anything is fetched');
   assert(/This computer has .* free\./.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room left');
   await shot(page, 'k1-dict-again-sheet');
+  // one of the page's questions how far it is gets no answer (a0.8.8): asked again, never the end of the watch
+  let asks = 0;
+  await page.route('**/lookup/api/dicts', r => ++asks === 2 ? r.abort('connectionreset') : r.continue());
   await page.locator('.wd-sheet [data-wd-dict-go]').click();
   await until(() => page.locator('[data-wd-dict-line]').textContent().then(t => t.trim().length > 0).catch(() => false), 'the job\'s line', {ms: 8000});
   assert(true, 'pressed: the job\'s line is drawn while it runs: ' + await page.locator('[data-wd-dict-line]').textContent().catch(() => ''));
   await page.waitForSelector('[data-wd-dict-get]', {state: 'detached', timeout: 30000});
+  assert(asks > 2, 'with one question how far it is lost on the way: asked again (' + asks + ')');
   const after = await dictHas('it');
   assert(after && after.examples === 1, 'the job ran: the dictionary here now keeps its example (' + JSON.stringify(after) + ')');
   await page.waitForSelector('[data-pack-state="behind"]', {timeout: 10000});

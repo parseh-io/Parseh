@@ -20,6 +20,9 @@ import { startServer } from './lib/server.mjs';
 //  d) WITH "LOWEST SOURCE" AT 4 none is drawn: the words only such sentences teach are not studied at all
 //  e) SENTENCES OF THE OLDER FORMAT still open; their pair's page says so and offers to get them again, the size
 //     said first (and the part of it that is sentences with no translation), and after, the offer is gone
+//  h) AND IT IS GONE WHATEVER HAPPENED TO THE PAGE MEANWHILE (a0.8.8), each forced: one of the page's questions how
+//     far the job is got no answer; the page was drawn again while the sheet was open; the job, asked for from
+//     another page, ended between the state this page was drawn from and its first look at the jobs
 //  g) A PACK THE REAL BUILDER MADE (lib/wordpack.py, not a fixture row): Spanish glossed in English, from a
 //     corpus of format 3 and a dictionary made here, where horno's one translated sentence is too short to use;
 //     the builder reads the sentences nobody translated for it, and horno is studied from them -- a bank cloze
@@ -112,6 +115,22 @@ assert got and all(s == 5 for s, _r in got), got
 print("horno", got)
 `;
 
+// the pair's sentences made one of the older format again, beside the file and moved over it, as a real one comes
+const OLDER = `
+import sys, sqlite3, os, shutil
+from pathlib import Path
+sys.path.insert(0, "tests")
+import words_harness
+words_harness.point(Path(sys.argv[2]))
+import corpus
+path = corpus.path_for("it", "en")
+shutil.copy2(path, path + ".older")
+c = sqlite3.connect(path + ".older")
+c.executescript("DROP TABLE solo; DROP TABLE stok; DROP TABLE coll;")
+c.commit(); c.close()
+os.replace(path + ".older", path)
+`;
+
 const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
@@ -184,6 +203,23 @@ const studied = async page => {
   await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'an exercise or the end', {ms: 10000});
   return await cur(page);
 };
+// Get, in the sheet: pressed, and the server's answer that the job is started (a press that started nothing is said so)
+async function getGo(page) {
+  const said = page.waitForResponse(r => r.url().endsWith('/lookup/api/getcorpus'));
+  await page.locator('.wd-sheet [data-get-go]').click();
+  const j = await (await said).json();
+  assert(j.ok === true, 'Get pressed: the sentences are being got' + (j.ok ? '' : ': ' + JSON.stringify(j)));
+}
+// the offer to get the sentences again, gone; where it stays, what its line says is in the red
+async function offerGone(page, what) {
+  let line = '';
+  try {
+    await until(async () => {
+      line = await page.locator('[data-corpus-old] [data-get-line]').textContent({timeout: 1000}).catch(() => '');
+      return !(await page.locator('[data-corpus-old]').count());
+    }, what, {ms: 20000});
+  } catch (e) { e.message += '; the offer\'s line says: "' + line + '"'; throw e; }
+}
 async function pairPage(ctx) {
   const pair = await open(ctx, '/words/it-en/', 'pair it-en');
   await pair.waitForSelector('.wd-settings');
@@ -327,10 +363,81 @@ console.log('e) sentences of the older format: they open, and the page offers to
   assert(/3\sMB/.test(await sheet.locator('[data-solo-size]').innerText()), 'and the part that is sentences with no translation');
   assert(/again/i.test(await sheet.innerText()), 'the sheet is the getting again');
   await shot(pair, 'e-get-again-sheet');
-  await sheet.locator('[data-get-go]').click();
-  await until(async () => !(await pair.locator('[data-corpus-old]').count()), 'the offer gone once the sentences are new', {ms: 20000});
+  await getGo(pair);
+  await offerGone(pair, 'the offer gone once the sentences are new');
   assert(true, 'got again: the offer is gone');
   await pair.close();
+}
+
+console.log('h) the offer goes, whatever happened to the page while the sentences came');
+{
+  const JOBS = '**/lookup/api/corpora';
+  const older = async () => {
+    // (the pack's own build, which the last get started, over first: it reads the file)
+    await until(async () => !/running|waiting/.test((((await (await fetch(B + '/words/api/build?code=it&gloss=en')).json()).build) || {}).state || ''),
+      'the pack\'s build over', {ms: 60000});
+    const o = await run(PY, ['-c', OLDER, 'x', TMP]);
+    if (o.code) throw Error('the sentences could not be made older:\n' + o.err);
+  };
+  const sheetOpen = async page => {
+    await page.locator('[data-get-again]').click();
+    await page.locator('.wd-sheet [data-get-go]').waitFor();
+  };
+  for (const [nth, how] of [[1, 'the first question'], [2, 'the second question']]) {
+    await older();
+    const page = await open(desk, '/words/it-en/', 'pair it-en, ' + how + ' lost');
+    await page.locator('[data-corpus-old]').waitFor();
+    await sheetOpen(page);
+    let asked = 0;
+    await page.route(JOBS, r => ++asked === nth ? r.abort('connectionreset') : r.continue());
+    await getGo(page);
+    await offerGone(page, how + ' how far the job is got no answer: the offer goes all the same');
+    assert(asked > nth, how + ' how far it is got no answer, and was asked again: the offer is gone');
+    await page.close();
+  }
+  {
+    // (the page is told a build of the pack runs, until the sheet is open; then that it is over: it draws itself again)
+    await older();
+    const page = await desk.newPage();
+    watch(page, 'pair it-en, drawn again under the sheet');
+    let building = true;
+    await page.route('**/words/api/state?*', async r => {
+      const got = await r.fetch(), s = await got.json();
+      if (building) s.build = {id: 'x', state: 'running', line: 'Building', done: 0, total: 0, missing: {}};
+      await r.fulfill({response: got, json: s});
+    });
+    await page.route('**/words/api/build?*', r => building ? r.fulfill({json: {ok: true, build: {id: 'x', state: 'running', line: 'Building'}}}) : r.continue());
+    await page.goto(B + '/words/it-en/');
+    await page.locator('[data-corpus-old]').waitFor();
+    await sheetOpen(page);
+    await page.locator('[data-corpus-old]').evaluate(e => { e.dataset.before = '1'; });
+    building = false;
+    await until(() => page.evaluate(() => { const e = document.querySelector('[data-corpus-old]'); return !!e && !e.dataset.before; }),
+      'the page drawn again under the open sheet', {ms: 15000});
+    await getGo(page);
+    await offerGone(page, 'the page drawn again under the open sheet: the offer goes all the same');
+    assert(true, 'pressed in a sheet opened before the page was drawn again: the offer is gone');
+    await page.close();
+  }
+  {
+    await older();
+    const page = await desk.newPage();
+    watch(page, 'pair it-en, ended before the first look');
+    let let_go, held = new Promise(ok => { let_go = ok; });
+    await page.route(JOBS, async r => { await held; await r.continue(); });
+    await page.goto(B + '/words/it-en/');
+    await page.locator('[data-corpus-old]').waitFor();
+    const post = (path, body) => fetch(B + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
+    const from = Date.now() / 1000;
+    eq((await post('/lookup/api/getcorpus', {code: 'it', gloss: 'en'})).ok, true, 'asked for from another page');
+    await until(async () => { const j = ((await post('/lookup/api/corpora', {})).jobs || {})['it-en']; return j && !j.running && j.started > from; },
+      'the sentences got', {ms: 20000});
+    assert(await page.locator('[data-corpus-old]').isVisible(), 'this page still says what it was drawn from');
+    let_go();
+    await offerGone(page, 'the job ended before the first look: the offer goes all the same');
+    assert(true, 'the job ended between the page\'s state and its first look: the offer is gone');
+    await page.close();
+  }
 }
 
 console.log('g) a pack the real builder made: horno, whose only usable sentences nobody translated');
