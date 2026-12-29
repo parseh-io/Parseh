@@ -243,7 +243,7 @@ class Rebuilt(R.Entry):
         with open(os.path.join(home, "state.json"), encoding="utf-8") as f:
             st = json.load(f)
         for k in ("source", "word"):
-            st.pop(k)
+            st.pop(k, None)
         with open(os.path.join(home, "state.json"), "w", encoding="utf-8") as f:
             json.dump(st, f)
         old = os.path.join(glossreview.STORE, "entry-it-wiktionary-1-abc123")
