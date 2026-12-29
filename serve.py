@@ -132,6 +132,7 @@ for _p in (STUDIO_APP, os.path.join(STUDIO, "exlex")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import lazymod              # noqa: E402  a module loaded the first time it is used (a0.7.5 P2)
+import ownprograms          # noqa: E402  no program of Parseh's outlives it (a0.8.8)
 import background           # noqa: E402  long work gives way to the pages (a0.7.5 P2)
 # the studio's library and the exercise decks, run the first time they are used: the hub counts the documents
 # (store), sync names the decks' folder (decks) -- the same module objects the studio imports when it loads
@@ -11771,6 +11772,22 @@ def texts_tidy_start(store):
     threading.Thread(target=run, name="texts-tidy", daemon=True).start()
 
 
+def _on_console_closed(stop):
+    """Windows ends a program whose window is closed (or whose person logs off) with no signal Python can answer in
+    time: `stop` runs in the console's own call, before it returns and Parseh is ended."""
+    import ctypes
+
+    def closed(event):
+        if event in (2, 5, 6):                  # CTRL_CLOSE, CTRL_LOGOFF, CTRL_SHUTDOWN
+            stop()
+        return False                            # and then whatever would have happened
+    try:
+        _on_console_closed.kept = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(closed)     # held: Windows calls it
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(_on_console_closed.kept, True)
+    except (AttributeError, OSError):
+        pass
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -11790,6 +11807,7 @@ def main():
     ap.add_argument("--cert", action="store_true",
                     help="make a fresh certificate in .tls/ and exit")
     args = ap.parse_args()
+    ownprograms.watch()             # every program started from here on is ended when Parseh stops (a0.8.8)
     # THE APP MODE (a0.7.1, lib/appmode.py): read once, here, from what the app
     # put in the environment; asked for without a launch key, nothing starts
     app = appmode.reload()
@@ -11983,12 +12001,33 @@ def main():
                 studio.openfile.shutdown()
         except Exception:                                     # noqa: BLE001
             pass
+        # a job's programs, each in a group of its own (lib/stopping.py; nothing where it was never loaded, or is not there)
+        try:
+            if running("stopping"):
+                sys.modules["stopping"].end_all()
+        except Exception:                                     # noqa: BLE001
+            pass
+        # AND WHATEVER ELSE PARSEH STARTED (a0.8.8, lib/ownprograms.py): the hidden Chrome that records a video, a
+        # book's build, an alignment, a translator -- the stops above are the gentler ones, this is all the rest
+        try:
+            ownprograms.end_all()
+            if running("jobsrecord"):
+                sys.modules["jobsrecord"].stopped()
+        except Exception as e:                                # noqa: BLE001
+            print("!! a program Parseh started could not be ended: %s" % e)
     import atexit
     atexit.register(_stop_drawings)
-    try:
-        signal.signal(signal.SIGTERM, lambda *a: (_stop_drawings(), sys.exit(0)))
-    except (ValueError, AttributeError, OSError):
-        pass
+    # A SIGNAL, OR THE WINDOW CLOSED: a terminal closed sends SIGHUP (left alone where whoever started Parseh said to
+    # ignore it, as nohup does), Ctrl-Break on Windows SIGBREAK
+    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
+        try:
+            sig = getattr(signal, name)
+            if signal.getsignal(sig) != signal.SIG_IGN:
+                signal.signal(sig, lambda *a: (_stop_drawings(), sys.exit(0)))
+        except (ValueError, AttributeError, OSError):
+            pass
+    if os.name == "nt":
+        _on_console_closed(_stop_drawings)
     # what Android's share sheet left in the app's inbox while the server was not running
     if appmode.inbox():
         threading.Thread(target=later_inbox, name="later-inbox", daemon=True).start()

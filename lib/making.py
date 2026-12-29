@@ -129,6 +129,7 @@ if LIB not in sys.path:
     sys.path.insert(0, LIB)
 import books as booklib                                        # noqa: E402
 import languages                                               # noqa: E402
+import ownprograms                                              # noqa: E402  what is let go of when Parseh stops
 import promptkit                                               # noqa: E402  the meaning rule the gloss prompts carry
 import stopping                                                # noqa: E402  a check ends with Parseh
 import version                                                 # noqa: E402
@@ -1498,8 +1499,9 @@ def open_folder(path):
     if not os.path.isdir(path):
         return "the folder is not there any more"
     try:
-        subprocess.Popen(open_program(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
+        ownprograms.leave(subprocess.Popen(            # the person's window: it stays when Parseh is stopped
+            open_program(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=os.name != "nt"))
     except OSError as e:
         return ("this computer has no file manager Parseh can start (%s): open the folder "
                 "from the path above" % (e.strerror or e))

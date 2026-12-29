@@ -3760,6 +3760,8 @@ answer. They are rules now.
   server's own recorder page `/__jobs/record/<id>?auto=1` (plain http on 127.0.0.1), which starts by itself; the sound
   comes back in 2-second pieces (`/__jobs/recording`), checked by offset; a minute without a piece, the page's own
   end reason, Stop, or no Chrome hands the job to a person. The same page without `?auto` is *Record it now*.
+  Parseh stopped in the middle ends it (a0.8.8): every program the server starts is on one list, `lib/ownprograms.py`,
+  and those still running go with it, by process id, whatever stopped it (`tests/test_own_programs.py`).
 * **The doors.** `lib/jobsdoors.py`, one line in `serve.py` (`/__jobs/…`); their list is in the module's head.
   The book's and the document's PDF and the drawings go through their existing doors (`__build`, the studio's
   build, `drawings/lend`) with `send_to` and `job_meta`.
@@ -4166,7 +4168,9 @@ in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_setting
    flight. The add flow records the selection as an edit when the picker returns. The same timing
    matters for a picked subtitle that is still being read.
 2. A finished job could be acknowledged even when the bridge returned `{shown:false}`. The
-   foreground page shows the result and a link in a dismissible kit notice before acknowledging it.
+   foreground page shows the result and a link in a dismissible kit notice before acknowledging it. The notices never
+   lie over what is open (a0.8.8): while they would cover a dialog, a sheet, a panel or a button that closes one, they
+   wait unseen, unacknowledged, and come when it is closed (`lib/devkit.js` `railCovers`; `tests/app_notices.mjs`).
    Opening that link is the person’s choice. It leaves an active editor and its draft in place.
 3. Review later retains the per-file result of a share for two minutes, including duplicate counts
    and refusals. Whichever page or startup pass consumed the file, the share receiver can still

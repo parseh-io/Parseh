@@ -2,6 +2,8 @@
 .dk-notices[data-dkit] { position: fixed; inset-inline: max(.5rem, env(safe-area-inset-left)) auto;
   bottom: max(.5rem, var(--dk-safe-b), var(--dk-kb-over, 0px)); z-index: 2147483000;
   max-width: min(26rem, calc(100% - 1rem)); max-height: 35dvh; overflow-y: auto; }
+/* waiting for a dialog, a sheet or a panel to be closed (lib/devkit.js, railCovers): in its place, and measured there */
+.dk-notices[data-dkit][data-dk-wait] { visibility: hidden; }
 /* the insert row shown (the keyboard up, or a hardware one): the notices stand on the row, one slim line each, and the
    kit keeps the line being typed above them (keepInView) */
 html.dk-keybar-on .dk-notices[data-dkit] { bottom: calc(var(--dk-kb-over, 0px) + var(--dk-keybar-h, 56px) + .25rem); }

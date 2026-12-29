@@ -529,7 +529,7 @@ guide), `lib/newlang.py` (Settings → Languages: `deno`, `fc-list`), `lib/getst
 `lib/getanalysis.py` (the analyzers' worker and `pip`), `lib/lmlikelihood.py` and `lib/lmlikelihoodconfig.py`
 (the language model's Python), `lib/texpackages.py` (TeX's packages: `tlmgr`, `mpm`, `kpsewhich`),
 `lib/runtime.py` (the reading environment: `conda`, `pip`, a probe of another Python), `lib/jobsrecord.py`
-`headless()` (a Chromium recording a tab), `lib/latexbatch.py`, `lib/extract_pdf.py` (`pdftotext`: a book made
+`headless()` (a Chromium recording a tab), `lib/ownprograms.py` (what ends them all when Parseh stops: `ps`, `taskkill`), `lib/latexbatch.py`, `lib/extract_pdf.py` (`pdftotext`: a book made
 from a PDF), `lib/making.py` `_finish` (a book's Finish), `markdown/exlex/exlex.py` and `markdown/exlex/envsetup.py`
 (`xelatex`, a deck's PDF), `markdown/app/server.py` `main()` (`webbrowser`: the studio started on its own),
 `youtube/lib/import_old_video.py` (a command-line tool), `lib/syncid.py`'s `ioreg` (macOS only).
