@@ -88,9 +88,9 @@ import memfiles  # noqa: E402
 import reach  # noqa: E402
 import testrecord  # noqa: E402
 
-# What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile), measured
-# (docs/releasing.md, step 1): see the "memory" block of the records.
-NEED_EACH = 2 * memfiles.GB
+# What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile).  Measured
+# 2026-12-28 (d1f7a671, the full tier): 1.1 GB at the most at four slots in the full set-up, 1.5 GB at eight in the bare one.
+NEED_EACH = 3 * memfiles.GB // 4
 EXIT = {"green": 0, "red": 1, "skipped": 77}
 TIERS = ("lint", "gate", "full", "timing", "installed")
 

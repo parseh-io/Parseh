@@ -57,8 +57,9 @@ import tiers  # noqa: E402
 
 
 # WHAT A RUN'S FILES NEED IN MEMORY: once a run (the prepared readers, Python's compiled files) and for each module at
-# once.  Measured (docs/releasing.md, step 1): see the "memory" block of the records.
-NEED, NEED_EACH = 1 * memfiles.GB, 1 * memfiles.GB
+# once.  Measured 2026-12-28 (d1f7a671, the full tier): 143 MB at the most at four modules at once, 140 MB at eight; what is
+# asked for leaves room for a module that grows.
+NEED, NEED_EACH = memfiles.GB // 2, memfiles.GB // 8
 
 
 def _modules(tests_dir, names):

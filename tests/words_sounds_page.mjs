@@ -43,6 +43,7 @@ async function tap(page, text, phone) {
   const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: text}).first();
   await (phone ? w.tap() : w.click());
   await until(() => cloud(page).count(), 'the cloud of ' + text, {ms: 5000});
+  await until(async () => !/Looking it up/.test(await cloud(page).textContent()), 'the answer in the cloud of ' + text, {ms: 8000});
   await page.waitForTimeout(250);
 }
 async function inside(page) {
