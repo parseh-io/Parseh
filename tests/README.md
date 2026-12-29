@@ -42,6 +42,10 @@ touches a test:
 
 - **A red is mended when it is found**, in Parseh or in the test, whoever made it. There is no list of known reds.
 - **A suite red once is mended, not run again.** `tests/repeat.py <suite> -n 20` before the mend is committed.
+- **A suite rewritten** (its waits, its server, its toolbox) is a new suite with old checks. It is accepted with: every
+  check of the old form in the new one, by name (a list of what differs; one dropped goes to the owner first); the lint
+  clean; 20 green runs, no red among them, three at least in each set-up and at least eight of them in copies at once; and
+  it can still fail: what it was written to catch is broken in a copy, and it says so.
 - **A part that does not run says so**: `skip(reason)` for a suite, `skipped(what, reason)` for a part of one,
   `skipTest` or `tests/installed.py`'s markers in Python. A printed line is not counted by anybody, and
   `tests/lib/browserlint.py` (`silent-skip`) refuses it.
@@ -77,8 +81,8 @@ A suite that is absent a part it needs (Playwright's WebKit, a built list, a mod
 
 ## Real parts: kept copies, never a download
 
-A release's tests download nothing. The real parts the `installed` tier and the opt-in checks use come from the
-copies kept in `~/.cache/parseh-test-parts`. That covers models, dictionaries, packs, the
+A release's tests download nothing. The `installed` tier runs in a laid full copy, on the parts that copy has
+installed; the opt-in checks, and a run of that tier elsewhere (`PARSEH_TEST_PARTS`), use the copies kept in `~/.cache/parseh-test-parts`. That covers models, dictionaries, packs, the
 `*_REAL` and `SOUND_LIST_DB` files and the like.
 
 - A copy is refreshed only when the part's pinned version changes, and then only that part.
