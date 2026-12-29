@@ -2453,7 +2453,10 @@ PLANS = {}                      # (kind, key) -> (when, plan): what it was said 
 PLAN_FOR = 600                  # seconds a plan is believed before it is asked again
 QUEUE = []                      # the steps "get everything" waits to run: [(kind, key)]
 QUEUES = {}                     # language -> "get everything" as one entry on the list
-QUEUE_LOCK = threading.RLock()   # re-entrant: the queue's task is started and saved under it (a0.7.5)
+QUEUE_LOCK = threading.RLock()   # re-entrant: the queue's task is started under it (a0.7.5)
+# THE ORDER OF THE QUEUE'S LOCKS (a0.8.8), the one order anywhere: QUEUE_RUN, QUEUE_SAVE, QUEUE_LOCK, then the leaves
+# (DECOMPOSITION_LOCK, lib/tasks.py's own); a speech part's start lock (_speech_start_lock) before them all.  A thread that holds one takes only those after it: so _queue_save and
+# _queue_cancel are never called with QUEUE_LOCK held, and lib/tasks.py calls a Cancel's hook holding nothing.
 QUEUE_WORKER = {"running": False}
 
 
@@ -2642,8 +2645,12 @@ def reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
     # start two writers to its resumable staging folder.
     if kind == 'speech' and isinstance(key, str) and key in getstt.PARTS:
         with _speech_start_lock(key):
-            return _reading_start(kind, key, queue, wait, _import_cancel)
-    return _reading_start(kind, key, queue, wait, _import_cancel)
+            out = _reading_start(kind, key, queue, wait, _import_cancel)
+    else:
+        out = _reading_start(kind, key, queue, wait, _import_cancel)
+    if queue is None:
+        _queue_save()           # pressed by itself while it waited in the queue: the queue's record no longer has it
+    return out
 
 
 def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
@@ -2666,6 +2673,8 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
         with QUEUE_LOCK:
             if (kind, key) in QUEUE:
                 QUEUE.remove((kind, key))
+            elif _import_cancel is None and (QUEUE_TASK["now"] or ())[:2] == (kind, key):
+                return {"ok": True, "already": True}, 200       # the queue has just taken it
     if kind == "corpus":
         code = key.split("-", 1)[0]
         if not languages.LANGS[code].spaced and not lookup.available(code):
@@ -2705,7 +2714,8 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
             work()
         else:
             threading.Thread(target=work, daemon=True).start()
-        return {"ok": True}, 200
+            return {"ok": True}, 200
+        return {"ok": True, "job": state}, 200          # (its own end, whatever the table holds by now)
     # A TASK THAT OUTLIVES THE SERVER (a0.7.5 P4.4, lib/tasks.py): the job stays in its table for the pages; the
     # record on disk names it, and a start after a kill goes on from the .part and its sidecar (lib/download.py)
     tid = tasks.start("lookup", reading_named(kind, key), lambda t: _reading_task(t, kind, key, state, cancel),
@@ -2924,7 +2934,15 @@ def reading_stop(kind, key):
         if (kind, key) in QUEUE:
             QUEUE.remove((kind, key))
             _reading_drop(kind, key)
-            return True
+            waited = True
+        else:
+            waited = False
+            now = QUEUE_TASK["now"]
+            if now and now[:2] == (kind, key) and (kind, key) in CANCELS:
+                QUEUE_TASK["now"] = None        # stopped below: a kill before it ends must not bring it back
+    _queue_save()
+    if waited:
+        return True
     job = reading_job(kind, key) or {}
     if job.get("task") and job.get("running"):
         # a task (a0.7.5): its Stop (a0.8.3 item 6: kept, with Start again, not dismissed), which wakes it from a
@@ -3024,15 +3042,18 @@ def queue_start(code, gloss):
         for step in plan["steps"]:
             kind, key = step["kind"], step["key"]
             job = reading_job(kind, key)
-            if (kind, key) in QUEUE or (job and job.get("running")):
+            if (kind, key) in QUEUE or (QUEUE_TASK["now"] or ())[:2] == (kind, key):
                 continue
+            stopping = CANCELS.get((kind, key))
+            if job and job.get("running") and not (job.get("queue") and stopping is not None and stopping.is_set()):
+                continue        # (a queue's step that is being stopped is asked for anew: it waits for that to end)
             QUEUE.append((kind, key))
             _reading_put(kind, key, {"running": False, "waiting": True, "queue": code,
                                      "say": "waiting its turn", "error": "",
                                      "stopped": False})
             added += 1
         q = QUEUES.get(code)
-        if not q or not q.get("running"):
+        if not q or not q.get("running") or q.get("stopped"):
             QUEUES[code] = {"running": True, "started": time.time(), "steps": added,
                             "done": 0, "error": "", "gloss": gloss}
         else:
@@ -3040,12 +3061,14 @@ def queue_start(code, gloss):
         if not QUEUE_WORKER["running"]:
             QUEUE_WORKER["running"] = True
             # THE QUEUE OUTLIVES THE SERVER (a0.7.5, P4.4): one task of lib/tasks.py holds every step still to come
-            # and the one running, so a start after a kill goes on with the whole of it (_queue_resume)
-            tasks.start("lookup", "Getting everything", _queue_task, act=None, unit="bytes",
+            # and the one running, so a start after a kill goes on with the whole of it (_queue_resume).  Started with
+            # QUEUE_LOCK held, which is the order: the tasks' lock comes after it
+            tid = tasks.start("lookup", "Getting everything", _queue_task, act=None, unit="bytes",
                         label="Getting everything for " + ", ".join(
                             languages.LANGS[c].name for c in QUEUES if c in languages.LANGS and QUEUES[c].get("running")),
                         resume={"kind": "reading-queue"}, queue=_queue_saved(None),
                         langs={c: q.get("gloss") or "en" for c, q in QUEUES.items() if q.get("running")})
+            _queue_take(tasks.held(tid))
     _queue_save()
     return {"ok": True, "plan": plan}, 200
 
@@ -3053,21 +3076,34 @@ def queue_start(code, gloss):
 def queue_stop(code):
     """Stop "get everything" for a language: the steps still waiting leave
     the queue, and the one running is stopped."""
-    with QUEUE_LOCK:
-        for kind, key in [s for s in QUEUE if (reading_job(*s) or {}).get("queue") == code]:
-            QUEUE.remove((kind, key))
-            _reading_drop(kind, key)
-    for (kind, key), cancel in list(CANCELS.items()):
-        if (reading_job(kind, key) or {}).get("queue") == code:
-            cancel.set()
-    q = QUEUES.get(code)
-    if q and q.get("running"):
-        q["stopped"] = True
+    with QUEUE_LOCK:            # let go before the save, which takes QUEUE_SAVE first
+        _queue_drop((code,))
+    _queue_save()               # before the answer: what was stopped does not come back after a kill (a0.8.8)
     return True
 
 
-QUEUE_TASK = {"t": None, "now": None}     # the queue's task while its worker runs, and the step it is on
+def _queue_drop(codes):
+    """These languages' steps leave the queue, and the one running is told to stop.  Under QUEUE_LOCK."""
+    for kind, key in [s for s in QUEUE if (reading_job(*s) or {}).get("queue") in codes]:
+        QUEUE.remove((kind, key))
+        _reading_drop(kind, key)
+    for (kind, key), cancel in list(CANCELS.items()):
+        if (reading_job(kind, key) or {}).get("queue") in codes:
+            cancel.set()
+    now = QUEUE_TASK["now"]
+    if now and now[2] in codes:
+        QUEUE_TASK["now"] = None
+    for code in codes:
+        q = QUEUES.get(code)
+        if q and q.get("running"):
+            q["stopped"] = True
+
+
+# THE QUEUE'S TASK HAS THE PLACE from its start to its last step, or to its Cancel; only the one that has it takes steps
+# or saves the queue.  A cancelled one gives it up at once, so what is asked for next is a queue of its own.
+QUEUE_TASK = {"t": None, "now": None}     # the task that has the place, and the step it is on
 QUEUE_SAVE = threading.Lock()             # one save of its record at a time (_queue_save)
+QUEUE_RUN = threading.Lock()              # one worker at a time: a new queue waits for a cancelled one's last step
 
 
 def _queue_saved(now):
@@ -3081,8 +3117,8 @@ def _queue_saved(now):
 
 def _queue_save():
     """The queue's record as the queue is now.  Read and written in one go: two threads save (the request that starts
-    a queue, and the worker), and what was read first must not be written last.  Never called with QUEUE_LOCK held, nor
-    is QUEUE_LOCK held over t.update: a Cancel holds the tasks' lock as it asks for QUEUE_LOCK (queue_stop)."""
+    a queue, and the worker), and what was read first must not be written last.  QUEUE_SAVE, then QUEUE_LOCK, which is
+    let go before t.update: that tells the pages' long poll too (lib/workstate.py), whose lock is none of these."""
     with QUEUE_SAVE:
         with QUEUE_LOCK:
             t, now = QUEUE_TASK["t"], QUEUE_TASK["now"]
@@ -3097,22 +3133,54 @@ def _queue_save():
         t.update(**fields)
 
 
-def _queue_task_end(t):
-    """The queue's task is over -- unless a queue started since has taken its place."""
-    with QUEUE_LOCK:
-        if QUEUE_TASK["t"] is t:
-            QUEUE_TASK.update(t=None, now=None)
+def _queue_mine(t):
+    """Has this task the place?  Under QUEUE_LOCK."""
+    has = QUEUE_TASK["t"]
+    return has is not None and has.id == t.id
+
+
+def _queue_take(t):
+    """This task has the place from here.  Under QUEUE_LOCK."""
+    QUEUE_WORKER["running"] = True
+    QUEUE_TASK.update(t=t, now=None)
+    t.on_cancel(lambda: _queue_cancel(t))
+
+
+def _queue_leave():
+    """Nobody has the place.  Under QUEUE_LOCK."""
+    QUEUE_WORKER["running"] = False
+    QUEUE_TASK.update(t=None, now=None)
+    for q in QUEUES.values():
+        if q.get("running"):
+            q["running"] = False
+            q["finished"] = time.time()
+
+
+def _queue_cancel(t):
+    """The whole queue's Stop or Cancel: nothing of it goes on, and its record keeps what was left (a Stop's Start
+    again goes on with that).  QUEUE_SAVE, then QUEUE_LOCK.  Nothing when it no longer has the place."""
+    with QUEUE_SAVE:
+        with QUEUE_LOCK:
+            if not _queue_mine(t):
+                return
+            left = _queue_saved(QUEUE_TASK["now"])
+            _queue_drop(tuple(QUEUES))
+            _queue_leave()
+        t.update(queue=left)
 
 
 def _queue_task(t):
     """The queue's task: its worker, in the task's thread; its Cancel stops every language's queue."""
     with QUEUE_LOCK:
-        QUEUE_TASK["t"] = t
-    t.record["_on_cancel"] = lambda: [queue_stop(c) for c in list(QUEUES)]
+        pass                    # started under it: from here the task has the place, and its Cancel is heard
+    if t.cancelled():
+        _queue_cancel(t)        # pressed before there was a hook to call
     try:
-        _queue_work()
-    finally:
-        _queue_task_end(t)
+        with QUEUE_RUN:
+            _queue_work(t)
+    except Exception:
+        _queue_cancel(t)
+        raise
     if t.cancelled():
         raise tasks.Cancelled("Cancelled")
     return {"line": "Done"}
@@ -3123,18 +3191,19 @@ def _queue_resume(t):
     then every step that waited -- by the mobile-data rule (lib/metered.py)."""
     import metered
     steps = [s for s in (t.record.get("queue") or []) if isinstance(s, list) and len(s) == 3]
+    if not steps:
+        return {"line": "Done"}         # ended but for its last word: it takes no place from another
     langs = t.record.get("langs") or {}
     now = time.time()
-    if steps:
-        # named before the language's entry is made: /__work never lists the two at once
-        t.update(shown_as="lookup:all:%s@%.3f" % (steps[0][2], now))
+    # named before the language's entry is made: /__work never lists the two at once
+    t.update(shown_as="lookup:all:%s@%.3f" % (steps[0][2], now))
     with QUEUE_LOCK:
-        if QUEUE_WORKER["running"]:
-            raise tasks.Stopped("Another queue is running", dismissed=True)
-        QUEUE_WORKER["running"] = True
-        QUEUE_TASK["t"] = t         # from here, not from the first step: what is added while it waits for Wi-Fi is kept
+        joins = QUEUE_WORKER["running"]     # a queue was started since: these steps go on in it, after its own
+        if not joins:
+            _queue_take(t)
         for kind, key, code in steps:
-            if reading_check(kind, key)[0] or (kind, key) in QUEUE:
+            if reading_check(kind, key)[0] or (kind, key) in QUEUE or (reading_job(kind, key) or {}).get("running") \
+                    or (QUEUE_TASK["now"] or ())[:2] == (kind, key):
                 continue
             QUEUE.append((kind, key))
             _reading_put(kind, key, {"running": False, "waiting": True, "queue": code,
@@ -3145,6 +3214,9 @@ def _queue_resume(t):
                 QUEUES[code] = {"running": True, "started": now, "steps": 0, "done": 0, "error": "",
                                 "gloss": langs.get(code) or "en", "resumed": True}
             QUEUES[code]["steps"] += 1
+    if joins:
+        _queue_save()
+        raise tasks.Stopped("It goes on with the queue that runs", dismissed=True)
     left = 0
     for kind, key, _code in steps:
         try:
@@ -3154,12 +3226,8 @@ def _queue_resume(t):
             pass
     try:
         metered.hold(t, left)
-    except tasks.Cancelled:
-        for code in list(QUEUES):
-            queue_stop(code)
-        with QUEUE_LOCK:
-            QUEUE_WORKER["running"] = False
-            _queue_task_end(t)
+    except Exception:                                   # noqa: BLE001 -- its Cancel among them
+        _queue_cancel(t)
         raise
     return _queue_task(t)
 
@@ -3167,43 +3235,61 @@ def _queue_resume(t):
 tasks.resumer("reading-queue", _queue_resume)
 
 
-def _queue_work():
-    """The queue's one worker: a step at a time, until none is left."""
+def _queue_work(t):
+    """The queue's one worker: a step at a time, until none is left or the task has the place no more."""
     while True:
         with QUEUE_LOCK:
+            if not _queue_mine(t):
+                return
             if not QUEUE:
-                QUEUE_WORKER["running"] = False
-                for q in QUEUES.values():
-                    if q.get("running"):
-                        q["running"] = False
-                        q["finished"] = time.time()
-                QUEUE_TASK["now"] = None
+                _queue_leave()
                 break
             kind, key = QUEUE.pop(0)
-            code = (reading_job(kind, key) or {}).get("queue")
+            job = reading_job(kind, key) or {}
+            code = job.get("queue")
             QUEUE_TASK["now"] = (kind, key, code)       # taken and named in one go: no save finds it in neither place
+            cancel = None
+            if not job.get("running"):                  # (running: pressed by itself; reading_start says "already")
+                cancel = CANCELS[(kind, key)] = threading.Event()   # a Stop is heard before the download has begun
+            q = QUEUES.get(code) or {}
         _queue_save()
-        q = QUEUES.get(code) or {}
         q["now"] = reading_named(kind, key)
-        answer, _ = reading_start(kind, key, queue=code, wait=True)
-        job = reading_job(kind, key) or {}
-        if not answer.get("ok"):
-            # refused before it started (no room, a corpus before its
-            # dictionary): said in the row, and the rest of the queue goes on
-            _reading_put(kind, key, {"running": False, "error": answer.get("error"),
-                                     "queue": code, "started": time.time(),
-                                     "finished": time.time()})
-            q["error"] = answer.get("error") or ""
-        elif job.get("error"):
-            q["error"] = job["error"]
-        q["done"] = q.get("done", 0) + 1
+        if cancel is not None and cancel.is_set():
+            answer = {"ok": True, "job": {"stopped": True}}
+            with QUEUE_LOCK:
+                if (kind, key) not in QUEUE:
+                    _reading_drop(kind, key)            # it never ran, and is no job
+        else:
+            answer, _ = reading_start(kind, key, queue=code, wait=True, _import_cancel=cancel)
+        job = answer.get("job") or reading_job(kind, key) or {}
         with QUEUE_LOCK:
-            if code and not any((reading_job(*s) or {}).get("queue") == code for s in QUEUE):
-                q["running"] = False
-                q["finished"] = time.time()
-        QUEUE_TASK["now"] = None
-        _queue_save()
-    _queue_save()
+            if cancel is not None and CANCELS.get((kind, key)) is cancel:
+                CANCELS.pop((kind, key))
+            mine = _queue_mine(t)
+            if not answer.get("ok"):
+                # refused before it started (no room, a corpus before its
+                # dictionary): said in the row, and the rest of the queue goes on
+                if mine and (kind, key) not in QUEUE:
+                    _reading_put(kind, key, {"running": False, "error": answer.get("error"),
+                                             "queue": code, "started": time.time(),
+                                             "finished": time.time()})
+                q["error"] = answer.get("error") or ""
+            elif job.get("error"):
+                q["error"] = job["error"]
+            q["done"] = q.get("done", 0) + 1
+            if mine:
+                if code and not any((reading_job(*s) or {}).get("queue") == code for s in QUEUE):
+                    q["running"] = False
+                    q["finished"] = time.time()
+                QUEUE_TASK["now"] = None
+        if mine:
+            _queue_save()
+        elif answer.get("ok") and not job.get("stopped") and not job.get("error"):
+            # cancelled, but this step was through before it heard: Start again need not fetch it
+            with QUEUE_SAVE:
+                t.update(queue=[s for s in t.record.get("queue") or [] if s[:2] != [kind, key]])
+    with QUEUE_SAVE:
+        t.update(queue=[], langs={})
 
 
 # ------------------------------------------------------------------ activity

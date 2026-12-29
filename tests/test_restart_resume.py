@@ -210,6 +210,20 @@ class GetEverything(unittest.TestCase):
         self.assertLessEqual(self.files.sent, 2 * self.SIZE + 2 * SLACK, "nothing fetched twice")
         until(lambda: self.queue_record().get("state") == "done", what="the queue's task over")
 
+    def test_a_waiting_step_stopped_before_a_kill_does_not_come_back(self):
+        code, out = self.app.json("POST", "/lookup/api/getall", {"code": "de", "gloss": "en"})
+        self.assertEqual((code, out.get("ok")), (200, True), out)
+        until(lambda: self.part("de.bin") > 0, what="the first step begun")
+        code, out = self.app.json("POST", "/lookup/api/stop", {"kind": "corpus", "key": "de-en"})
+        self.assertEqual((code, out), (200, {"ok": True, "stopped": True}))
+        self.app.kill()
+        self.assertFalse((self.dir / "de.bin").exists(), "killed while the first step ran")
+        self.app.start()
+        until(lambda: self.queue_record().get("state") == "done", limit=90, what="the queue's task over")
+        self.assertTrue((self.dir / "de.bin").exists())
+        self.assertFalse((self.dir / "de-en.bin").exists() or self.part("de-en.bin"))
+        self.assertEqual({n for n, _s in self.files.asks}, {"de.bin"})
+
 
 def everything_zip(parts=("books", "videos", "studio", "decks")):
     """A backup of everything with these shelves in it (each one a small zip the stand-in restore never opens)."""
