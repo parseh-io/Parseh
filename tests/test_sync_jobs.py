@@ -276,6 +276,132 @@ class Lending(Jobs):
         self.assertEqual(len(st["result"]["pieces"]), 2)
 
 
+class CancelledStaysCancelled(Jobs):
+    """THE PERSON CANCELS WHILE A COMPUTER'S ANSWER IS ON ITS WAY (a0.8.8): the answer, late, was written over the
+    cancel, and the job was done and recorded.  Nothing the loop learns afterwards changes an ended job, and the
+    computer that may have taken it is told, whichever of the offer and the drop it reads first."""
+    def setUp(self):
+        super().setUp()
+        self.switch(self.A, accept=True)
+        self.switch(self.B, send=True)
+        with self.on(self.B):
+            book(self.B)
+            synclog.scan()
+        with self.on(self.A):
+            X.sync_from(self.B.id)
+        self.done = []
+        J.INLINE = False
+
+        def held(rec, say):
+            self.release.wait(30)
+            self.done.append(rec["id"])
+            return fake_build(rec, say)
+        J.RUNNERS["book-build"] = held
+
+    def while_answering(self, op, jid, when=lambda ans: True):
+        """The job cancelled on B between A's answer to `op` and B's reading of it (once)."""
+        real, once = J._call, []
+
+        def call(pid, o, payload, timeout=None, body=None):
+            got = real(pid, o, payload, timeout=timeout, body=body)
+            if o == op and not once and when(got[0]):
+                once.append(1)
+                self.assertEqual(J.cancel(jid), {"ok": True})
+            return got
+        p = mock.patch.object(J, "_call", call)
+        p.start()
+        self.addCleanup(p.stop)
+        return once
+
+    def ends_cancelled(self, jid):
+        for _ in range(3):
+            self.assertEqual(self.state(self.B, jid)["state"], "cancelled")
+            self.step(self.B)
+        self.assertEqual((self.state(self.B, jid)["state"], self.state(self.B, jid)["say"]), ("cancelled", "cancelled"))
+        with self.on(self.A):
+            self.assertEqual(J.jobs(), [], "the computer was not told")
+        self.assertFalse(os.path.exists(self.B.p("books/italian/storia/storia.pdf")), "its result was written here")
+
+    def test_while_the_offer_is_answered(self):
+        jid = self.ask_build()
+        once = self.while_answering("jobs.offer", jid, lambda a: a.get("taken"))
+        self.step(self.B, 2)
+        self.assertTrue(once, "the job was never taken: nothing was tested")
+        self.ends_cancelled(jid)
+
+    def test_while_an_unanswered_offer_is_asked_about(self):
+        jid = self.ask_build()
+
+        def lost(caller, target, op, payload):          # taken there, and the answer never came
+            if op == "jobs.offer":
+                self.w.fail = None
+                with self.on(target):
+                    J.op_offer(caller.id, payload, None)
+                raise J._transport_errors()[0]("silent")
+        self.w.fail = lost
+        self.step(self.B)
+        once = self.while_answering("jobs.state", jid)
+        self.step(self.B)
+        self.assertTrue(once, "never asked about")
+        self.ends_cancelled(jid)
+
+    def test_the_drop_is_read_before_the_offer(self):
+        jid, late = self.ask_build(), []
+
+        def silent(caller, target, op, payload):
+            if op == "jobs.offer":
+                late.append(payload)
+                raise J._transport_errors()[0]("silent")
+        self.w.fail = silent
+        self.step(self.B)
+        self.assertTrue(late, "never offered")
+        with self.on(self.B):
+            J.cancel(jid)
+        self.step(self.B)                               # the drop arrives; the offer, held up, after it
+        self.w.fail = None
+        with self.on(self.B):
+            self.assertFalse(self.w.call(self.A.id, "jobs.offer", late[0])[0]["taken"], "a cancelled job was taken")
+        self.ends_cancelled(jid)
+
+    def test_while_it_runs(self):
+        jid = self.ask_build()
+        self.step(self.B)
+        self.assertEqual(self.state(self.B, jid)["state"], "taken")
+        once = self.while_answering("jobs.state", jid)
+        self.step(self.B)
+        self.assertTrue(once)
+        self.ends_cancelled(jid)
+
+    def test_as_it_ends(self):
+        jid = self.ask_build()
+        self.step(self.B)
+        with self.on(self.A):               # the runner works in the folders of the install put in place: A's
+            self.release.set()
+            for t in threading.enumerate():
+                if t.name == "job-" + jid:
+                    t.join(10)
+        self.assertTrue(os.path.exists(self.A.p("books/italian/storia/storia.pdf")), "A never built it")
+        once = self.while_answering("jobs.state", jid, lambda a: a.get("state") == "done")
+        self.step(self.B)
+        self.assertTrue(once, "B never heard that it was done")
+        self.ends_cancelled(jid)
+
+    def test_silence_after_a_cancel_does_not_put_it_back(self):
+        jid = self.ask_build()
+        self.step(self.B)
+        J.DEADLINE = 0
+        real = J._call
+
+        def call(pid, op, payload, timeout=None, body=None):
+            if op == "jobs.state":
+                J.cancel(jid)
+                raise J._transport_errors()[0]("silent")
+            return real(pid, op, payload, timeout=timeout, body=body)
+        with mock.patch.object(J, "_call", call):
+            self.step(self.B)
+        self.ends_cancelled(jid)
+
+
 class SentencesBack(unittest.TestCase):
     def test_an_entrys_glosses_are_pulled_as_its_job_ends(self):
         # driven 2026-12-26: the computer glossed a dictionary entry's sentence, the job said done, and the glosses

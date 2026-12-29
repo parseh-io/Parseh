@@ -236,11 +236,18 @@ class GlossThroughTheStore(unittest.TestCase):
     def test_one_press_at_a_time(self):
         # driven 12-26: a second press while one ran; the door follows the running one instead of starting another
         import tasks
-        live = [{"id": "T9", "state": "running", "resume": {"source": "dictionary:" + self.e["id"]}}]
+        ss = [x for s in dictdoor._sentences(self.e) for x in dictdoor._parts(s["text"])]
+        mine = {"source": "dictionary:" + self.e["id"], "gloss": "en", "sentences": ss[:1]}
+        live = [{"id": "T9", "state": "running", "resume": mine}]
         with mock.patch.object(tasks, "live", lambda: live):
             got, _ = self.press()
         self.assertEqual((got["task"], self.handed), ("T9", []))
-        with mock.patch.object(tasks, "live", lambda: [dict(live[0], resume={"source": "dictionary:another"})]):
+        # not this entry's: another's sentences under the same row number, or the same ones into another language
+        for other in (dict(mine, sentences=["یک جملهٔ دیگر."]), dict(mine, sentences=ss[:1] + ["یک جملهٔ دیگر."]),
+                      dict(mine, gloss="it"), dict(mine, sentences=[])):
+            with mock.patch.object(tasks, "live", lambda: [dict(live[0], resume=other)]):
+                self.assertIsNone(dictdoor._running(self.e, "fa", self.e["id"], "en"), other)
+        with mock.patch.object(tasks, "live", lambda: [dict(live[0], resume=dict(mine, sentences=["یک جملهٔ دیگر."]))]):
             got, _ = self.press()
         self.assertEqual(got["task"], "task-1")
 
@@ -250,9 +257,10 @@ class GlossThroughTheStore(unittest.TestCase):
         src = "dictionary:" + self.e["id"]
         rec = {"id": "T1", "state": "running", "done": 3, "total": 9, "at": 1000.0, "line": "Glossing", "code": "fa",
                "gloss": "en", "resume": {"kind": "textgloss", "source": src, "code": "fa", "gloss": "en",
-                                         "sentences": ["a b", "c d e"]}}
+                                         "sentences": ["یک دو", "سه چهار پنج"]}}
         with mock.patch.object(tasks, "get", lambda tid: dict(rec) if tid == "T1" else None), \
                 mock.patch.object(tasks, "stop", lambda tid: dict(rec, state="stopped")) as _st, \
+                mock.patch.object(dictdoor, "_sentences_of", lambda e, c: {"یک دو", "سه چهار پنج"}), \
                 mock.patch.object(dictdoor.time, "time", lambda: 1030.0):
             g = dictdoor.glossed("fa", self.e["id"], "en", "T1")
             self.assertEqual((g["done"], g["total"], g["left_say"]), (3, 9, "about a minute"))   # 10 s a sentence

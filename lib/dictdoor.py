@@ -998,7 +998,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     out = {"ok": True, "left": 0, "task": None}
-    running = None if on_device() else _running(eid)
+    running = None if on_device() else _running(e, code, eid, to)
     if running:                 # ONE PRESS AT A TIME for an entry: a second press follows the one that runs
         got, tr = store_gloss(code, to, e)
         return dict(out, task=running, gloss=got, translation=_with_mine(code, eid, to, tr))
@@ -1270,22 +1270,51 @@ def glossed(code, eid, to, task=None):
     return out
 
 
-def _running(eid):
-    """The id of a press of Gloss with Parseh of this entry's that runs now, or None."""
+def _entrys(t, e, code, eid):
+    """Whether a task of the sentence store glosses THIS entry.  An entry's id ends in its row of the dictionary's file,
+    and a file built anew numbers its rows anew: a job another install sent names the row it has THERE (a0.8.8: row 1
+    was casa on the device and informatica here, whose press followed casa's task and whose Stop would have stopped
+    it).  So never by the number: the task is of this dictionary and every sentence it glosses is this entry's; and
+    where it names another row, the entry that has that row here does not hold them all too (two entries with the same
+    text: the task is the one's it names)."""
+    a = t.get("resume") or {}
+    named = str(a.get("source") or "")
+    ss = {_flat(x) for x in a.get("sentences") or () if isinstance(x, str)}
+    if not ss or named.rpartition(":")[0] != _source(eid).rpartition(":")[0]:
+        return False
+    if not ss <= _sentences_of(e, code):
+        return False
+    if named == _source(eid):
+        return True
+    other = any_entry(code, named.partition(":")[2])
+    return other is None or not ss <= _sentences_of(other, code)
+
+
+def _flat(x):
+    return re.sub(r"\s+", " ", x).strip()          # as texts.gloss_sentences keeps a sentence
+
+
+def _sentences_of(e, code):
+    return {_flat(x) for s_ in _sentences(e, code) for x in _parts(s_["text"])}
+
+
+def _running(e, code, eid, to):
+    """The id of a press of Gloss with Parseh of this entry's, into this language, that runs now, or None."""
     with contextlib.suppress(Exception):
         import tasks
         for t in tasks.live():
-            if (t.get("resume") or {}).get("source") == _source(eid):
+            if (t.get("resume") or {}).get("gloss") == to and _entrys(t, e, code, eid):
                 return t["id"]
     return None
 
 
 def gloss_stop(code, eid, task):
     """Stop a press of Gloss with Parseh -> its state; the sentences glossed are kept (tasks.stop).  Only a task of
-    this entry's (its source)."""
+    this entry's (_entrys)."""
     import tasks
     t = tasks.get(task) if task else None
-    if not t or (t.get("resume") or {}).get("source") != _source(eid):
+    e = any_entry(base_code(code), eid) if t else None
+    if e is None or not _entrys(t, e, base_code(code), eid):
         raise DoorError("No such gloss of this entry is running.", 404)
     got = tasks.stop(task)
     return {"ok": True, "state": (got or t).get("state") or ""}

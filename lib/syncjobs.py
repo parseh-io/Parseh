@@ -735,7 +735,7 @@ def _with_model(rec):
 
 
 def _stopped(rec):
-    return rec.get("state") != "taken"
+    return rec.get("state", "taken") != "taken"
 
 
 def _record_here(rec, say):
@@ -1212,6 +1212,9 @@ def _run_gloss(rec, say):
     confirmed = False
     t0 = time.time()
     while True:
+        if _stopped(rec):               # its asker cancelled it, or took it back: what is glossed is kept
+            glossjob.act(tid, "stop")
+            raise JobFailed("cancelled")
         st = glossjob.state(surface, where) or {}
         if st.get("id") not in (None, tid):
             st = {}
@@ -1269,6 +1272,9 @@ def _run_gloss_sentences(rec, say):
     if tid is None:
         return {"result": {"glossed": 0, "total": len(sentences), "took": 0.0}}
     while True:
+        if _stopped(rec):
+            tasks.stop(tid)
+            raise JobFailed("cancelled")
         st = tasks.get(tid) or {}
         if st.get("total"):
             say("Glossing — %d of %d sentences" % (st.get("done") or 0, st["total"]))
@@ -1856,6 +1862,8 @@ def op_offer(partner, payload, body):
         return {"ok": True, "taken": False, "why": "not a job"}, None
     with _LOCK:
         d = _doc()
+        if _cancelled_there(partner, jid):
+            return {"ok": True, "taken": False, "why": "the job was cancelled"}, None
         mine = d["doing"].get(jid)
         if mine is not None and mine.get("asked_by") == partner and mine["state"] != "cancelled":
             return {"ok": True, "taken": True, "name": syncid.name()}, None
@@ -1908,6 +1916,8 @@ def op_offer(partner, payload, body):
            "say": "starting…", "reason": "", "at": time.time(), "result": None, "outputs": {},
            "inputs": inputs}
     with _LOCK:
+        if _cancelled_there(partner, jid):            # cancelled while its unit or its files were looked at
+            return {"ok": True, "taken": False, "why": "the job was cancelled"}, None
         _doc()["doing"][jid] = rec
         _save()
     if INLINE:
@@ -2041,6 +2051,8 @@ def _put_inputs(rec, pid, need, work):
         off = max(0, int(n.get("have") or 0))
         with open(f["path"], "rb") as fh:
             while True:
+                if _ended(rec):
+                    return              # cancelled while its files went: no more of them
                 work.update(bytes_done=off, bytes_total=f["size"])
                 if PUT_CUT is not None:
                     PUT_CUT(n["inner"], off)
@@ -2163,9 +2175,23 @@ def op_blob(partner, payload, body):
     return {"ok": True, "size": f["size"], "chunk": hashlib.sha256(data).hexdigest()}, data
 
 
+# JOBS THEIR ASKER CANCELLED (a0.8.8), by (asker, id): a computer that was silent finds the offer and the drop waiting
+# together, and may read the drop first.  Kept in memory: an offer on its way does not outlive this Parseh either.  A
+# job only given back is not here: it may be offered again.
+_CANCELLED = {}
+
+
+def _cancelled_there(partner, jid):
+    return (partner, jid) in _CANCELLED
+
+
 def op_drop(partner, payload, body):
     with _LOCK:
         d = _doc()
+        if payload.get("cancelled") is True and isinstance(payload.get("id"), str):
+            _CANCELLED[(partner, payload["id"][:40])] = True
+            while len(_CANCELLED) > 500:
+                _CANCELLED.pop(next(iter(_CANCELLED)))
         rec = d["doing"].get(payload.get("id"))
         if rec is not None and rec.get("asked_by") == partner:
             if rec["state"] == "taken":
@@ -2298,17 +2324,38 @@ def step(kinds=None):
 
 
 def _set(rec, **kw):
+    """The loop's change to a job asked here -> whether it was made.  NEVER ON A JOB THAT HAS ENDED: the loop asks a
+    computer and waits for its answer, and the person may have cancelled the job meanwhile (a0.8.8: the late "taken"
+    was written over the cancel, and the job was done and recorded)."""
     with _LOCK:
+        if rec["state"] not in OPEN:
+            return False
         rec.update(kw)
         _job_work(rec)
         _save()
+    return True
+
+
+def _ended(rec):
+    with _LOCK:
+        return rec["state"] not in OPEN
+
+
+def _tell_dropped(rec, pid):
+    """A job cancelled while `pid` was answering the offer: it may have taken it, so it is told to drop it."""
+    with _LOCK:
+        if pid not in rec["drops"]:
+            rec["drops"].append(pid)
+        _save()
+    wake()
 
 
 def _drops(rec):
     Unreachable, Refused = _transport_errors()
     for pid in list(rec.get("drops") or []):
         try:
-            _call(pid, "jobs.drop", {"id": rec["id"]})
+            # a cancelled one says so: the offer may still be on its way there, and arrive after this (op_drop)
+            _call(pid, "jobs.drop", {"id": rec["id"], "cancelled": rec["state"] == "cancelled"})
         except Unreachable:
             continue
         except Refused:
@@ -2328,7 +2375,7 @@ def _place(rec):
         try:
             ans, _ = _call(pid, "jobs.state", {"id": rec["id"]})
         except Unreachable:
-            if rec.get("prefer"):
+            if rec.get("prefer") and not _ended(rec):
                 with _LOCK:
                     rec["note"], rec["say"] = SILENT, _waits(rec, SILENT)
             if time.time() - (rec.get("offered_at") or 0) > DEADLINE:
@@ -2340,8 +2387,9 @@ def _place(rec):
             _set(rec, asked_of=None)
             return
         if ans.get("state") in ("running", "done", "failed"):
-            _set(rec, state="taken", taken_by=pid, taken_by_name=names.get(pid, pid), asked_of=None,
-                 heard=time.time(), at=time.time(), say="on %s" % names.get(pid, pid))
+            if not _set(rec, state="taken", taken_by=pid, taken_by_name=names.get(pid, pid), asked_of=None,
+                        heard=time.time(), at=time.time(), say="on %s" % names.get(pid, pid)):
+                return _tell_dropped(rec, pid)
             return _follow(rec)
         _set(rec, asked_of=None)
     partners = _partners()
@@ -2368,7 +2416,8 @@ def _place(rec):
                 rec["note"] = SILENT if not caps.get("known") else \
                     jobplace.why_not(rec["kind"], rec["args"], caps, names.get(pid, pid))
             continue
-        _set(rec, asked_of=pid, offered_at=time.time())
+        if not _set(rec, asked_of=pid, offered_at=time.time()):
+            return                                    # cancelled since this look began: offered to nobody
         if rec.get("unit"):
             # AS IT IS NOW, not as it was when asked (a0.8.8): the partner brings in the newest version, so a unit
             # changed since the ask never matched, and the job waited for good
@@ -2391,12 +2440,14 @@ def _place(rec):
                 with workstate.working("job", pid, phase="sending", partner_name=names.get(pid, pid),
                                        title=rec["title"], kind=rec["kind"]) as work:
                     _put_inputs(rec, pid, ans["need"], work)
+                if _ended(rec):
+                    return _tell_dropped(rec, pid)
                 ans, _ = _call(pid, "jobs.offer", {"job": offer})
         except _LacksInput as e:
             _set(rec, asked_of=None, note=str(e))     # another partner may have it; said in words
             continue
         except Unreachable:
-            if chosen:
+            if chosen and not _ended(rec):
                 with _LOCK:
                     rec["note"], rec["say"] = SILENT, _waits(rec, SILENT)
             return                                    # asked about at the next look
@@ -2405,10 +2456,12 @@ def _place(rec):
             continue
         if ans.get("taken"):
             name = names.get(pid) or ans.get("name") or pid       # as every page calls it (_told_apart)
-            _set(rec, state="taken", taken_by=pid, taken_by_name=name, asked_of=None, heard=time.time(),
-                 at=time.time(), say="on %s" % name, note="")
+            if not _set(rec, state="taken", taken_by=pid, taken_by_name=name, asked_of=None, heard=time.time(),
+                        at=time.time(), say="on %s" % name, note=""):
+                _tell_dropped(rec, pid)
             return
-        _set(rec, asked_of=None, note=ans.get("why") or "", bringing=bool(ans.get("retry")))
+        if not _set(rec, asked_of=None, note=ans.get("why") or "", bringing=bool(ans.get("retry"))):
+            return
         if ans.get("send") and pushed and rec.get("unit"):
             # this device's version of the unit is sent first (it is never pulled from)
             import syncexchange
@@ -2423,6 +2476,8 @@ def _place(rec):
         _set(rec, state="failed", reason=rec["note"], say=rec["note"], at=time.time())
         return
     with _LOCK:
+        if rec["state"] not in OPEN:
+            return
         rec["say"] = _waits(rec, rec.get("note"))
         if rec.get("stage") == "wifi":
             rec["stage"] = None         # no computer takes it now: it waits for one, not for Wi-Fi
@@ -2482,6 +2537,8 @@ def _give_back(rec, why, drop=True):
     once it has); not for one that no longer has it -- it restarted -- which may take it again at once."""
     pid = rec.get("taken_by")
     with _LOCK:
+        if rec["state"] not in OPEN:
+            return                      # cancelled since it was asked about: never back in the queue
         if drop and pid and pid not in rec["drops"]:
             rec["drops"].append(pid)
         # waited for since it was last heard, not since this look gave up on it
@@ -2498,6 +2555,8 @@ def _follow(rec):
     try:
         ans, _ = _call(pid, "jobs.state", {"id": rec["id"]})
     except Unreachable:
+        if _ended(rec):
+            return
         with _LOCK:
             rec["quiet"] = True                       # the job stays that computer's: said, and offered to be taken back
             rec["say"] = "on %s: %s just now" % (name, SILENT)
@@ -2506,6 +2565,8 @@ def _follow(rec):
         return
     except Refused as e:
         return _give_back(rec, "%s refused: %s" % (name, e))
+    if _ended(rec):
+        return                          # cancelled while it answered: cancel() has it told
     with _LOCK:
         rec["heard"] = time.time()
         rec["quiet"] = False
@@ -2560,6 +2621,9 @@ def _collect(rec, pid, ans):
         import syncexchange
         with contextlib.suppress(Exception):
             syncexchange.sync_from(pid, why="an entry's glosses")
+    if _ended(rec):                     # cancelled while its files came: nothing of it is written here
+        shutil.rmtree(folder, ignore_errors=True)
+        return
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))
@@ -2591,8 +2655,9 @@ def _collect(rec, pid, ans):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             os.replace(src, dst)
     shutil.rmtree(folder, ignore_errors=True)
-    _set(rec, state="done", result=ans.get("result"), say="done", at=time.time(), reason="",
-         drops=rec["drops"] + [pid], news=True, stage="back", waits=None, progress=None)
+    if not _set(rec, state="done", result=ans.get("result"), say="done", at=time.time(), reason="",
+                drops=rec["drops"] + [pid], news=True, stage="back", waits=None, progress=None):
+        return
     for cb in list(ON_APPLIED):
         with contextlib.suppress(Exception):
             cb(dict(rec))
@@ -2729,6 +2794,7 @@ def forget():
             work.close()
         _WORK.clear()
         _DOCS.clear()
+        _CANCELLED.clear()
         _CAPS.clear()
         _HERE.clear()
 
