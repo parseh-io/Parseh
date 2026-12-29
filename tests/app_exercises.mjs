@@ -761,7 +761,8 @@ async function broken() {
   const ex = await Deno.readTextFile(new URL('../markdown/app/static/exform.js', import.meta.url));
   const ad = await Deno.readTextFile(new URL('../markdown/app/static/appdeck.js', import.meta.url));
   const B = [
-    ['the draft never saved', 'exform.js', ex, 'o.setSchedule(() => { touched = true; draft.save(); });', 'o.setSchedule(() => { touched = true; });', () => drafts(), 'draftOk'],
+    ['the draft never saved', 'exform.js', ex, 'o.setSchedule(() => { touched = true; draft.save(); });', 'o.setSchedule(() => {});',   // not even `touched`: with it a scroll of the form saves the draft
+      () => drafts(), 'draftOk'],
     ['no range in the select bar', 'appdeck.js', ad, "button: $1('#ad-select'), range: true,", "button: $1('#ad-select'), range: false,", () => rangeOnly(), 'rangeOk'],
   ];
   for (const [name, file, real, from, to, run, key] of B) {
