@@ -12,6 +12,7 @@
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
+- A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
 - Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
