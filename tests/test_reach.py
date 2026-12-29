@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import reach
@@ -298,6 +299,37 @@ class Repo(unittest.TestCase):
         site = str(Path(reach.__file__).parent / "sandboxsite")
         env = reach.env(self.top / "o", self.root, {"PYTHONPATH": os.pathsep.join([site, "/x"])})
         self.assertEqual(env["PYTHONPATH"].split(os.pathsep), [site, str(reach.SITE), "/x"])
+
+    def test_more_than_a_lane_runs_is_said_and_the_gate_named_in_its_place(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, d)
+        kept = d / "browser-bare.json"
+        kept.write_text(json.dumps({"items": [{"name": "tests/a.mjs", "seconds": 1800}, {"name": "tests/b.mjs", "seconds": 1801}]}))
+        self.assertEqual(reach.own_minutes(["tests/a.mjs", "tests/new.mjs"], kept), 30)
+        self.assertIsNone(reach.own_minutes(["tests/a.mjs"], d / "none.json"))
+        said = lambda own, *more: self.said(own, *more)
+        few, many = said(59), said(61)
+        self.assertNotIn("MORE THAN A LANE RUNS", few)
+        self.assertIn("--only lookup_pages", few)
+        self.assertIn("MORE THAN A LANE RUNS", many)
+        self.assertNotIn("--only lookup_pages", many)
+        self.assertIn("run_browser.py --tier gate", many)
+        self.assertIn("--only lookup_pages", said(61, "--all"))
+
+    def said(self, own, *more):
+        """What the command prints for a change one Python module and one browser suite read, which take `own` minutes."""
+        got = {"who": {"tests/test_lookup.py": {"x"}, "tests/lookup_pages.mjs": {"x"}}, "unknown": [], "nobody": {}, "quiet": []}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), unittest.mock.patch.multiple(
+                reach, load=lambda _p: {"names": list(got["who"]), "runs": []}, reach=lambda *a: got, changes=lambda *a: [],
+                own_minutes=lambda _s: own):
+            root = Path(tempfile.mkdtemp())
+            self.addCleanup(__import__("shutil").rmtree, root)
+            (root / "tests").mkdir()
+            for n in got["who"]:
+                (root / n).write_text("")
+            self.assertEqual(reach.main(["base", "--root", str(root), *more]), 0)
+        return out.getvalue()
 
     def test_no_map_is_said_and_exits_2(self):
         said = io.StringIO()

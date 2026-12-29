@@ -28,7 +28,7 @@ tier stays on the disk. A test that needs a real disk finds a folder of one in `
 
 | | |
 |---|---|
-| `tests/reach.py <base>` | the modules and suites that read what changed since `<base>`, and the commands that run exactly them. **Run what it names before every report.** `tests/reach.json.gz` is its map, made by a whole run with `--reach` |
+| `tests/reach.py <base>` | the modules and suites that read what changed since `<base>`, and the commands that run exactly them. **Run what it names before every report**; over an hour of browser suites it says so, and a lane then runs its own and the gate, never a whole-tier list beside another lane's. `tests/reach.json.gz` is its map, made by a whole run with `--reach` |
 | `tests/laysetup.py bare\|full <folder>` | lays a set-up in one command, the files git ignores included; `check` says what a copy lacks |
 | `--against release` | on either runner: which reds are new, which as before (`tests/baseline/`, the last release's records). A red as before is a red |
 | `tests/testrecord.py release <records>` | may this commit be released? It reads the whole check's eight records together and names every reason why not |

@@ -7,7 +7,8 @@
 //      carry `analysis` and the rule, at a computer's width and a phone's; with it off, neither does
 //   d) an answer echoing `analysis`, pasted and filled: nothing of it in the .tex
 //   e) Settings -> Skills for your chatbot: the skill to download has the reference
-// With REAL=<folder holding runtime/ and models/>, the real analyzers; else a stand-in that logs each question.
+// The real analyzers where the set-up has them (the full one) or REAL=<folder holding runtime/ and models/> names them;
+// else a stand-in that logs each question.
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/analysis_drive.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
 import { assert, eq, until, sleep, done, failed } from './lib/check.mjs';
@@ -15,7 +16,10 @@ import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const REAL = Deno.env.get('REAL') || '';
+// the set-up's own analyzers and dictionaries where it has them (the full one), else the stand-in's (the bare one)
+const HAS = p => { try { Deno.statSync(p); return true; } catch (_) { return false; } };
+const REAL = Deno.env.get('REAL') || (HAS(root + '/analysis/runtime') && HAS(root + '/analysis/models') ? root + '/analysis' : '');
+const DICTS = Deno.env.get('DICT') || (REAL && HAS(root + '/dict/it.db') ? root + '/dict' : '');
 const TMP = await Deno.makeTempDir({prefix: 'parseh-analysis-drive-'});
 const td = new TextDecoder();
 async function py(code, ...args) {
@@ -139,7 +143,7 @@ let hub = null, browser = null;
 try {
   const mini = (await py(BUILD, TMP)).trim().split('\n').pop();
   await Deno.writeTextFile(TMP + '/serve_analysis_drive.py', SERVE);
-  hub = await startServer({harness: TMP + '/serve_analysis_drive.py', args: [TMP, '{port}', REAL, Deno.env.get('DICT') || ''],
+  hub = await startServer({harness: TMP + '/serve_analysis_drive.py', args: [TMP, '{port}', REAL, DICTS],
                            ready: '/clips/api/status'});
   const B = hub.base;
   const choose = c => fetch(B + '/settings/api/analysis/use', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: B},

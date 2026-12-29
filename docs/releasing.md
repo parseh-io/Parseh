@@ -187,8 +187,9 @@ is mended before the tag, by whoever finds it. It is never named, given an owner
 
 - *A past tense found by the wrong verb* (پوسیدم) was red in `smoke.py` from a0.5.1, wherever a Persian dictionary
   was: written down as "old" at each release and carried.
-- *A button shorter than a finger* came with a0.8.7, and its check was green: no dictionary was laid where it ran, the
-  suite took "the dictionary has nothing" for a pass, and nothing counted it as not run.
+- *A button shorter than a finger* came with a0.8.7, and its check was red, inside a suite that was red already for
+  something else. That one had been written down as "old, no mend", so nobody read the suite again, and the last round
+  left it out. **A red that is carried hides the next one.**
 - The commit tagged a0.8.7 had a `smoke.py` that stopped with a Python error part of the way through: two fixtures
   had come after its last whole run, and nobody ran it again.
 
@@ -313,7 +314,7 @@ depends on what is being checked: **a merge is not a release**.
 
 | | What is run | About |
 |---|---|---|
-| a lane, before every report | what `tests/reach.py` names for its own commits, files in memory: all green, and what is red is mended before the report | 2 to 25 minutes |
+| a lane, before every report | what `tests/reach.py` names for its own commits, files in memory, or, where that is over an hour of suites, its own suites and the gate: all green, and what is red is mended before the report | up to half an hour at two slots |
 | a merge of lanes | the lint, the runners' own tests, what `tests/reach.py` names for the merge, against the baseline | about 20 minutes |
 | a release | everything below, in both set-ups, once, at the end, on the final commit | about 1 hour 15 minutes, and the installed and timing tiers |
 
@@ -394,9 +395,16 @@ function names who ran it, a changed table who ran a function that uses it, a ch
 server served it; `--why`, put last, says which for each. Run it on committed work: what is not committed is not in the
 answer.
 
-**What it saves is the short list, not always the time.** The long suites open nearly every page, so a change to what
-every page loads names them all. Reckoned from each suite's own time, at eight slots: of the 38 commits of a0.8.8 that
-changed Parseh, seven name under 3 minutes of the browser, nineteen under 10, and the widest 23.
+**When it names too much, a lane does not run it.** A change to what every page loads names nearly every suite. The
+answer ends with the browser suites' own time, added up; the whole tier is 182 minutes. **Over 60 minutes (half an
+hour at two slots) a lane runs the Python modules named, its own new and changed suites, and the gate**, which is nine
+minutes; the whole check on the merged branch runs the rest. `reach.py` says which of the two it is and prints those
+commands. Sixty is where the answers part: of the 40 commits of a0.8.8 that changed Parseh, 17 name less than an hour,
+three between 70 and 88 minutes, and 20 between 117 and 182.
+
+**Lanes never queue whole-tier lists beside each other.** On the morning of 2026-12-29 four lanes did (one list was 221
+of the 240 suites): they held the four slots for over an hour, another lane's one-minute suites gave up waiting after an
+hour, and every list was going to be run again on the merged branch.
 
 - **NOT KNOWN** before a file: nobody was seen reading it, or it is new. The answer then includes the gate of both
   sides, and says so.
