@@ -3534,8 +3534,39 @@ if (window.IntersectionObserver && lazyChapters()) {
    it is the reading place and nothing else, and it moves because somebody
    clicked.  Nothing about selecting a subparagraph asks whether it has a
    time: only playing one does. */
+/* NOTHING MOVES UNDER A PHRASE SOMEBODY IS AT (a0.8.8), as in a video (youtube/lib/player.js tick).  Where the page goes
+   by itself after what is being read out (mayScroll 'follow'), it does not while a chunk's cloud is open (the
+   dictionary's sheet is the cloud's), while a finger is down on a chunk or has its menu up, or for a moment after a
+   mouse moved over one.  Let go of, it catches up, unless the page was moved by hand meanwhile. */
+const POINTED = 2500, GRACE = 350;
+let pointedAt = 0, fingerOn = false, movedByHand = 0, behindT = null;
+const onChunk = e => !!(e.target && e.target.closest && e.target.closest('.p1 .w, .row'));
+const atPhrase = () => !!cloudFor || fingerOn || Date.now() - pointedAt < POINTED || !!document.querySelector('.wt-menu');
+document.addEventListener('mousemove', e => {
+  if (hoverPointer() && document.body.classList.contains('hovermode') && onChunk(e)) pointedAt = Date.now();
+}, {passive: true});
+document.addEventListener('touchstart', e => { fingerOn = onChunk(e); }, {passive: true});
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => { fingerOn = false; }, {passive: true});
+for (const ev of ['wheel', 'touchmove']) window.addEventListener(ev, () => { movedByHand = Date.now(); }, {passive: true});
+function intoView(el) {
+  const r = el.getBoundingClientRect();
+  if (r.bottom < 60 || r.top > innerHeight - 60)
+    el.scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+function catchUp(i) {
+  const since = Date.now();
+  let till = since;
+  behindT = setInterval(() => {
+    if (atPhrase()) { till = Date.now(); return; }
+    if (Date.now() - till < GRACE) return;
+    clearInterval(behindT); behindT = null;
+    const el = document.querySelector('.sub.on-air[data-s="' + i + '"]');
+    if (el && movedByHand <= since) intoView(el);
+  }, 100);
+}
 function clearHL() { $$('.on-air').forEach(e => e.classList.remove('on-air')); }
 function hl(i, mayScroll) {
+  clearInterval(behindT); behindT = null;
   clearHL();
   const el = document.querySelector('.sub[data-s="' + i + '"]');
   if (!el) {
@@ -3551,9 +3582,7 @@ function hl(i, mayScroll) {
   // under a finger that has just pressed a button moves the next button out
   // from under it, which is what made editing unusable.
   if (!mayScroll || !autoscroll) return;
-  const r = el.getBoundingClientRect();
-  if (r.bottom < 60 || r.top > innerHeight - 60)
-    el.scrollIntoView({block: 'center', behavior: 'smooth'});
+  if (mayScroll === 'follow' && atPhrase()) catchUp(i); else intoView(el);
 }
 let autoscroll = true;
 
@@ -3727,7 +3756,7 @@ function followTick() {
   const at = subAtTime(A.currentTime);
   if (at === listenAt) return;
   listenAt = at;
-  if (at >= 0) hl(at, listenScroll); else clearHL();
+  if (at >= 0) hl(at, listenScroll && 'follow'); else clearHL();
 }
 
 A.addEventListener('timeupdate', () => {
@@ -3758,10 +3787,10 @@ A.addEventListener('timeupdate', () => {
     // at, which is why PARAS is baked in beside it for the very same reason.
     if (n >= 0 && stopBound && crossesBound(cur, n)) {
       atBound = n;
-      hl(n, true);            // the new place is shown, so the wait is visible
+      hl(n, 'follow');        // the new place is shown, so the wait is visible
       return;
     }
-    if (n >= 0) waiting = setTimeout(() => { if (!ankiOpen && !chOpen && !fdShown && !rgShown) playSub(n, true); }, 120);
+    if (n >= 0) waiting = setTimeout(() => { if (!ankiOpen && !chOpen && !fdShown && !rgShown) playSub(n, 'follow'); }, 120);
   }
 });
 function fmt(s) { s = Math.max(0, s | 0);
