@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE DOORS OF A DECK that its pages press but do not read (markdown/app/deckroutes.py): the deck's file, with and without
-its scheduling, and the exercises to be crammed.  The pages: page/exercises-*.mjs; the store's own rules: tests/test_decks.py."""
+its scheduling, and the exercises to be crammed.  The pages: page/exercises-*.mjs; the store's own rules: fn/exercises-store.py."""
 import io
 import json
 import zipfile

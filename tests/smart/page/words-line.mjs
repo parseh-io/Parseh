@@ -69,6 +69,8 @@ page('line: a phone 320 px wide', at('production', 'mobile'), async t => {
   t.eq(await t.count(POP), 0, 'a tap elsewhere closes it');
   t.ok((await t.box(SPOKEN)).h >= 44, 'Written | Spoken is as high as a finger', await t.box(SPOKEN));
   t.ok((await t.box(HIDE)).h <= 72, 'Hide transliterations takes two lines at most', await t.box(HIDE));
+  await pick(t, 'احساس');
+  await head(t, 'answered at 320 px: the label is whole, the line\'s controls are one group');
 });
 
 for (const d of ['production', 'comprehension'])
@@ -140,7 +142,7 @@ for (const form of ['phone', 'tablet'])
 
 /* ---------------- a sound that only a list knows */
 const MARK = 'sound from KaamelDict';
-const mark = (t, sel) => t.see(s => { const m = document.querySelector(s), c = m && getComputedStyle(m); return m && {text: m.textContent, italic: c.fontStyle, border: c.borderTopStyle, px: parseFloat(c.fontSize), sound: m.parentElement.textContent.replace(m.textContent, '').trim()}; }, sel);
+const mark = (t, sel) => t.see(s => { const m = document.querySelector(s), c = m && getComputedStyle(m); return m && {text: m.textContent, italic: c.fontStyle, border: c.borderTopStyle, gap: parseFloat(c.marginInlineStart), px: parseFloat(c.fontSize), sound: m.parentElement.textContent.replace(m.textContent, '').trim()}; }, sel);
 const tapped = async t => { await t.see(() => { const w = [...document.querySelectorAll('#study-stage [data-wd-sentence] .wd-w')].find(x => x.textContent.includes('ادوارد')); w.setAttribute('data-here', ''); }); await t.press('[data-here]'); };
 
 for (const form of ['desk', 'mobile'])
@@ -158,7 +160,8 @@ for (const form of ['desk', 'mobile'])
     await pick(t, 'احساس');
     await tapped(t);
     const D = await t.count('[data-wd-dict-listed]') ? '[data-wd-dict-listed]' : L, d = await mark(t, D + ' .p-src');
-    t.eq([(await flat(t, D + ' .wd-cloud-sound')).startsWith('edvārd'), d.text], [true, MARK], form + ': answered, the same word says the same');
+    t.eq([(await flat(t, D + ' .wd-cloud-sound')).startsWith('edvārd'), d.text, d.italic, d.gap >= 4], [true, MARK, 'normal', true], form + ': answered, the same word says the same, the mark upright and apart from the sound');
+    if (await t.count('[data-wd-dict-listed]')) t.has(await flat(t, '[data-wd-dict-src]'), /^Sounds from KaamelDict/, form + ': and the block credits the list, not a dictionary');
     t.has(await flat(t, '[data-wd-cloud]'), 'no meaning', form + ': answered, still with no meaning');
   });
 
@@ -167,7 +170,7 @@ page('line: a sound from a list, in the Words list and the word\'s page', at('a 
   const m = await mark(t, '.p-src');
   t.eq([m.sound, m.text, m.italic, m.border], ['mehr', MARK, 'normal', 'solid'], 'in the list مهر is mehr, with the same mark');
   await t.open('/words/fa-en/word/' + encodeURIComponent('مهر'));
-  t.eq(await t.see(() => { const s = document.querySelector('.wd-dent-sound'); return [s.textContent, s.parentElement.querySelector('.p-src').textContent]; }), ['mehr', MARK], 'in its page, "In the dictionary" says the same');
+  t.eq(await t.see(() => { const s = document.querySelector('.wd-dent-sound'); const m = s.parentElement.querySelector('.p-src'); return [s.textContent, m.textContent, getComputedStyle(m).fontStyle]; }), ['mehr', MARK, 'normal'], 'in its page, "In the dictionary" says the same');
 });
 
 /* ---------------- Hindi, Chinese, Japanese: [the line, words of it, the word drawn as a guess, a word with a sheet, what the sheet says] */
@@ -183,6 +186,7 @@ for (const [code, [line, has, guessed, word, says]] of Object.entries(LANGS))
       t.eq(has.filter(w => !all.includes(w)), [], n + 'the line stands word by word: ' + has.join(', '));
       t.eq(await t.texts(line + ' .wd-lw-guessed'), guessed, n + (guessed.length ? 'the word of no dictionary, and it alone, is drawn as a guess' : 'nothing is drawn as a guess'));
       t.eq(await t.count('#study-stage [data-wd-line-note]'), 0, n + 'no note on short vowels: that is Arabic\'s');
+      if (code === 'ja') t.eq(await t.see(s => { const w = [...document.querySelectorAll(s + ' .wd-lw')].find(x => /[ぁ-ヿ]/.test(x.textContent)); w.classList.add('wd-lw-guessed'); const st = getComputedStyle(w).fontStyle; w.classList.remove('wd-lw-guessed'); return st; }, line), 'italic', n + 'a guess in kana would be told apart, in italics');
       if (code === 'ja') t.eq(await t.count('#study-stage .ex-head .wd-line-ctl .wd-sound-switch'), 1, n + 'Written | Spoken is in the card\'s head');
       for (const w of widths) {
         if (w !== t.size.w) await t.resize(w, 700);
@@ -194,7 +198,7 @@ for (const [code, [line, has, guessed, word, says]] of Object.entries(LANGS))
       await t.see(([s, w]) => [...document.querySelectorAll(s + ' .wd-lw-more')].find(x => x.textContent.includes(w)).setAttribute('data-here', ''), [line, word]);
       await t.press('[data-here]');
       t.has(await flat(t, POP), says, n + `the sheet of ${word} says ${code === 'hi' ? 'that it is a guess' : 'its other readings'}`);
-      t.eq(await t.see(() => String(getSelection())), '', n + 'the tap selects no text');
+      t.eq(await t.see(() => [String(getSelection()), getComputedStyle(document.querySelector('[data-here]')).webkitTapHighlightColor]), ['', 'rgba(0, 0, 0, 0)'], n + 'the tap selects no text, and paints nothing on the word');
       if (!scene.startsWith('app/')) return;
       await t.back();
       t.eq([await t.count(POP), await t.see(() => location.pathname)], [0, `/words/${code}-en/study`], n + 'Android\'s back closes it, and the exercise stays');
@@ -206,6 +210,7 @@ for (const form of ['desk', 'mobile'])
     t.eq(await flat(t, '#study-stage [data-wd-pos]'), 'noun', form + ': the card says which of the two it asks');
     const p = await t.box('#study-stage [data-wd-pos]'), c = await t.box('#study-stage .exercise');
     t.ok(p.w > 0 && p.left >= c.left - .5 && p.right <= c.right + .5, form + ': inside the card', [p, c]);
+    for (const w of form === 'mobile' ? [320, 390] : [700, 1280]) for (const th of ['light', 'dark']) { await t.resize(w, 700); await theme(t, th); t.eq(await t.sideways(), 0, `${w} px, ${th}: nothing is wider than the screen`); await head(t, `${w} px, ${th}: with it, the head is whole`); }
     t.eq(await t.see(s => { const g = document.querySelector(s); return [g.textContent, g.parentElement.textContent]; }, LINE + ' .wd-lw-guessed'), ['-e', 'kār-e'], form + ': of kār-e only the ezafe is a guess');
     await t.fill('#study-stage .ex-typed-input', 'احساس');
     await t.press('#btn-check');
@@ -230,12 +235,14 @@ for (const form of ['desk', 'mobile'])
   });
 
 page('line: the pair\'s page says how many sentences are read by the letters', at('unread', 'desk'), async t => {
-  const U = '[data-pack-unread]', SAYS = /^1 of the pack’s 1 sentence has a word no source reads: the transliteration line reads it by its letters and marks it as a guess/;
+  const U = '[data-pack-unread]', SAYS = /^1 of the pack’s 1 sentence has a word no source reads: the transliteration line reads it by its letters and marks it as a guess, and shows “…” only where the letters cannot be read at all\./;
   await t.open('/words/fa-en/');
   t.has(await flat(t, U), SAYS, 'Persian: how many');
+  t.lacks(await flat(t, U), /analy/i, 'Persian: and nothing of an analyzer');
   t.eq(await t.count(U + ' a'), 0, 'Persian: with no word of an analyzer, which would not help');
   await t.open('/words/ar-en/');
   t.has(await flat(t, U), SAYS, 'Arabic: how many');
+  t.has(await flat(t, U), 'Installing the analyzer (Settings → Linguistic analysis) and building the pack again reads more of them.', 'Arabic: and what would read more');
   await t.press(U + ' a');
   t.eq(await t.see(() => location.pathname), '/settings/analysis/', 'Arabic: and the link to the analyzer, which would');
 });

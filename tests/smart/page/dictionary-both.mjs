@@ -4,7 +4,7 @@
    book's panel, the app's edit sheet, a book whose reader is older than all this.  What each lookup answers:
    fn/dictionary-both.py.  The dictionaries, small and made: scenes/dictionary-both.py. */
 import { page } from '../stage.mjs';
-import { READER, choose, contrast, point, theme } from './dictionary-kit.mjs';
+import { READER, choose, contrast, point, theme, PLAYER, film, pointFilm } from './dictionary-kit.mjs';
 
 const DIFFER = 'نِمی سوزانَند.', AGREE = 'هَنوز چِشمَم';
 const THEMES = [['light', {}], ['dark', {dark: true, storage: {parseh_theme: 'dark'}}]];
@@ -142,19 +142,20 @@ for (const [form, app, opts] of PLACES)
     t.ok(await t.count('#dd-root .dd-head') && !await t.count('.lkb'), `${form}: English, with one lookup only, offers no other`);
   });
 
-/* a book's panel: the phrase pointed at with the mouse, or tapped */
+/* a book's panel and a player's: the phrase pointed at with the mouse, or tapped */
 const PANEL = ':is(#cloud:not([hidden]), .m-dsheet) .ddict';
-const show = t => which => point(t, which === 'differ' ? DIFFER : AGREE, PANEL);
-for (const [form, app, opts] of PLACES) for (const [name, more] of THEMES)
-  page(`dictionary: the other lookup in a book, ${form}, ${name}`, {scene: `dictionary-both/book${app}`, ...READER, ...opts, ...more}, async t => {
-    const is = `book, ${form}, ${name}: `;
+const show = (t, kind) => which => (kind === 'player' ? pointFilm : point)(t, which === 'differ' ? DIFFER : AGREE, PANEL);
+for (const [kind, WITH] of [['book', READER], ['player', PLAYER]]) for (const [form, app, opts] of PLACES) for (const [name, more] of THEMES)
+  page(`dictionary: the other lookup in a ${kind}, ${form}, ${name}`, {scene: `dictionary-both/${kind}${app}`, ...WITH, ...opts, ...more, storage: {...WITH.storage, ...more.storage}}, async t => {
+    const is = `${kind}, ${form}, ${name}: `;
+    if (kind === 'player') await film(t);
     await theme(t, name);
-    t.has(await under(t, is, PANEL, 'established', show(t)), 'written together', `${is}what it finds is drawn: the two words are one`);
+    t.has(await under(t, is, PANEL, 'established', show(t, kind)), 'written together', `${is}what it finds is drawn: the two words are one`);
     if (name === 'dark') return;
     await choose(t, 'fa', 'new');
-    t.has(await under(t, `${is}the new one chosen: `, PANEL, 'new', show(t)), /damp(?!.*together).*burning/s, `${is}the new one chosen: what it finds is drawn: a word each`);
+    t.has(await under(t, `${is}the new one chosen: `, PANEL, 'new', show(t, kind)), /damp(?!.*together).*burning/s, `${is}the new one chosen: what it finds is drawn: a word each`);
     await choose(t, 'fa', 'both');
-    await beside(t, is, PANEL, 'established', show(t));
+    await beside(t, is, PANEL, 'established', show(t, kind));
   });
 
 /* the app's edit sheet: a phrase's sheet, More…, Look it up… */

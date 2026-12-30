@@ -163,7 +163,24 @@ def getting(s, W):
         os.environ.pop("PARSEH_FIXEDLINE_ABSENT", None)
     soundlist.build = sounds
     translators.get("mozilla").build = model             # the one that is offered
-    serve.reading_plan = (lambda real: lambda kind, key, fresh=False: {"download": 10 ** 6, "kept": 10 ** 6, "disk_peak": 10 ** 6} if kind in ("sounds", "model") else real(kind, key, fresh))(serve.reading_plan)
+    import getdict
+    import getfreq
+    import wordspage
+    olden = [True]                                          # the dictionary here keeps no examples, till it is got again
+    wordspage._has_examples = lambda path: not olden
+
+    def dictionary(code, say=print, progress=None, cancel=None, **_k):
+        say("Getting the dictionary")
+        time.sleep(5)
+        olden.clear()
+
+    def frequency(code, say=print, progress=None, cancel=None, **_k):
+        say("Getting the frequency list")
+        time.sleep(5)
+        with open(getfreq.path_for(code), "w", encoding="utf-8") as fh:
+            fh.write("cane 900\ngatto 800\n")
+    getdict.build, getfreq.build = dictionary, frequency
+    serve.reading_plan = (lambda real: lambda kind, key, fresh=False: {"download": 10 ** 6, "kept": 10 ** 6, "disk_peak": 10 ** 6} if kind in ("sounds", "model", "dict", "freq") else real(kind, key, fresh))(serve.reading_plan)
 
 
 at("a translator to get", "/words/it-en/", getting)
@@ -171,3 +188,5 @@ at("sounds to get", "/words/fa-en/", getting)
 at("a translator here", "/words/it-en/", lambda s, W: translator(s))
 at("app/no readings", "/words/it-en/", device(False), True)
 at("app/readings", "/words/it-en/", device(True), True)
+at("a frequency list to get", "/words/it-en/", getting)
+at("a dictionary to get again", "/words/it-en/", getting)

@@ -34,8 +34,9 @@ for (const [scene, form] of [['pair', 'desk'], ['pair', 'mobile'], ['app/pair', 
     if (app) {
       const b = await t.box('.wd-sheet');
       t.near(b.bottom, b.H, 1, n + 'it is a sheet from the foot');
+      await t.see(() => { window.__same = 1; });
       await t.back();
-      t.eq([await t.count(WHAT), await t.see(() => location.pathname)], [0, '/words/es-en/'], n + 'Android\'s back closes it, and the page stays');
+      t.eq([await t.count(WHAT), await t.see(() => [location.pathname, window.__same])], [0, ['/words/es-en/', 1]], n + 'Android\'s back closes it, and the page stays, not loaded again');
       await t.press('[data-wd-choice-line] [data-wd-choose]');
     }
 
@@ -99,6 +100,7 @@ for (const form of ['desk', 'mobile'])
     const changed = [];
     for (const r of rows) if (JSON.stringify(await learnt(t, 'es-en', r.key) || '') !== before[r.key]) changed.push(r.key);
     t.eq(changed, [rows[card].key], n + 'only the word that was due is counted as answered');
+    t.eq((await learnt(t, 'es-en', rows[card].key)).history.at(-1).form, 10, n + 'and as answered in a match');
   });
 for (const form of ['desk', 'mobile'])
   page('choose: a match with another row wrong, ' + form, at('a match', form), async t => {
@@ -136,6 +138,7 @@ for (const form of ['desk', 'mobile']) {
   page('choose: the meaning of a compound, ' + form, at('a compound\'s meaning', form), async t => {
     const M = '#study-stage [data-wd-sentence] .seg-colour';
     t.eq(await t.see(s => [...document.querySelectorAll(s)].map(x => [x.textContent, x.hasAttribute('data-wd-asked')]), M), [['دوستت', true], ['دارم', true]], n + 'both words of دوستت دارم are in colour: the word asked');
+    t.eq((await t.texts('#study-stage [data-wd-sentence] .wd-w')).filter(x => /^(دوستت|دارم|دوست)$/.test(x)), [], n + 'neither is a word of its own to open');
     await t.press(await nth(t, M, 1));
     t.eq(await t.shown('[data-wd-cloud-closed]'), true, n + 'before the answer it says that it opens after it');
     await t.key('Escape');
@@ -154,6 +157,9 @@ for (const form of ['desk', 'mobile']) {
     const I = '#study-stage .ex-typed-input', line = await flat(t, '#study-stage [data-wd-sentence]');
     t.eq(await t.count(I), 2, n + 'rufe … an: a gap for each part');
     t.lacks(line, /\brufe\b|\ban\b/, n + 'and no part of the verb in view');
+    await t.see(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: x => { window.__copied.push(x); return Promise.resolve(); }}}); });
+    await t.press('#study-stage [data-wd-copy]');
+    t.eq(await t.see(() => window.__copied), ['Ich ___ dich morgen früh wieder ___.'], n + 'Copy the sentence leaves a hole for each part');
     await t.fill(await nth(t, I, 0), 'rufe');
     await t.fill(await nth(t, I, 1), 'an');
     await t.press('#btn-check');

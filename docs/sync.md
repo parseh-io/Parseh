@@ -1589,8 +1589,8 @@ always and the RECORDING TRAVELS:
 
 Tests: `tests/test_sync_jobs_stt.py` (two installs through `tests/syncfake.py`,
 the real pipeline on the partner with the faster-whisper stand-in),
-`tests/test_sync_jobs_stt_end_to_end.py` (two real installs over TLS;
-`SYNC_JOBS_FAKE` `"stt"` gives each `tests/addstt_fakes.py`'s speech to text),
+`tests/smart/fn/speech-lent.py` (two computers, each its own process and its own
+speech to text over the faster-whisper stand-in),
 `tests/sync_jobs_stt_page.mjs` (the add page in Chromium, the tab capture
 stood in for).
 

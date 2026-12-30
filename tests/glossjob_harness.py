@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One whole Parseh over a temporary tree, for the glossing option and the vocabulary tools (a0.8.7, workstream I):
-tests/test_glossjob_routes.py, tests/glossjob_pages.mjs, and the drives with real data.
+tests/smart/fn/glosses-job-routes.py, tests/glossjob_pages.mjs, and the drives with real data.
 
     python3 tests/glossjob_harness.py build <tmp> [--book <a book's folder>] [--video <a video's folder>]
     python3 tests/glossjob_harness.py serve <tmp> <port> [--fake[=<seconds a sentence>]] [--data <dir>] [--dict-only]

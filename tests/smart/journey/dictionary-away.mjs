@@ -121,8 +121,12 @@ journey('dictionary: a translation made on the paired computer is still here whe
   await p.goto(t.base + '/dictionary/it/?q=casa');
   await p.locator('.dd-hits a.dd-head').first().click();
   await p.locator('[data-dd-translate]').click();
-  await p.locator('[data-dd-send] [data-pc]').first().click();
+  const send = p.locator('[data-dd-send] [data-pc]').first();
+  t.eq(await send.innerText(), 'Send to ' + (await dev.partnerPost('/settings/api/devices/state')).body.this.name, 'no translator on the device: the page offers to send it to the computer, by its name');
+  await send.click();
   await p.waitForSelector('[data-dd-mt] >> nth=1');
+  t.eq((await p.locator('[data-dd-mt]').allInnerTexts()).map(x => [x.includes(LINE), x.includes('machine translation')]), [[true, true], [true, true]], 'the computer\'s lines come back, each said to be a machine translation');
+  t.eq([...Deno.readDirSync(dev.tree + '/root/dictionary/it')].length, 1, 'and are kept in the device\'s own folder');
   dev.partnerAway();
   try {
     await p.reload();

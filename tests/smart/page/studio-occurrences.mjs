@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* AN EDIT LANDS ON THE COPY OF THE WORD IT WAS OPENED ON: the cloud over a word (static/app.js) and the ✎ of a block (editor.js) name
-   what they change by its place among its equals.  Which place is which in the source: tests/test_run_occurrences.py; the words
+   what they change by its place among its equals.  Which place is which in the source: fn/studio-runs.py; the words
    coloured: fn/studio-occurrences.py.  Scenes: scenes/studio-occurrences.py. */
 import { page } from '../stage.mjs';
 

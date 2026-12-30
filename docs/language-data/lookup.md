@@ -220,7 +220,7 @@ You need the language's dictionary installed (Settings → Reading help) and som
 4. Check that the file is valid: `python3 -m json.tool lib/lang/<code>.lookup.json`.
 5. Restart, open the Dictionary, choose the language and type ten of your words. The note must say what was taken off.
    Then type ten words that only *look* as if they carried an ending: they must stay whole.
-6. Run `python3 -m unittest tests.test_resolve tests.test_lookup_whole tests.test_dictdoor tests.test_languages_easier`, and
+6. Run `python3 -m unittest tests.test_resolve tests.test_lookup_whole tests.test_languages_easier`, and
    `python3 tests/smart/run.py core-whole`. Add your words to `tests/test_resolve.py`.
 7. Leave the new lookup off in [the language's row](registry.md) until it has been measured
    ([how](../lookup-by-language.md)).

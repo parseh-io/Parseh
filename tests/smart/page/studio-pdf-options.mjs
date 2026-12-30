@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* HOW A DOCUMENT IS PRINTED: “PDF options ▾” in the bar of its page, what is built with them, and what the page says of the PDF
    there is (static/app.js).  XeLaTeX is stood in for (scenes/studio-pdf-options.py); the PDFs a real one makes of the same options:
-   tests/test_studio_pdf_print.py; what the zip of the LaTeX holds: tests/test_studio_files.py. */
+   print/sizes.py; what the zip of the LaTeX holds: fn/studio-files.py. */
 import { page } from '../stage.mjs';
 
 const at = (scene, more) => ({scene: 'studio/pdf options: ' + scene, open: true, ...more});

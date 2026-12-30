@@ -34,7 +34,7 @@ for (const [pair, f, form] of [['it-en', 5, 'desk'], ['it-en', 5, 'mobile'], ['i
     else t.eq(await cue(t), [tr.lang, tr.dir, tr.text, false], n + 'the translation is what is asked from, by itself, in its language and direction');
     await wrong(t, f);
     if (f === 5) {
-      t.eq(await block(t, '[data-wd-translation]'), [tr.lang, tr.dir, tr.text], n + 'after the answer the translation is shown, whole');
+      t.eq([...await block(t, '[data-wd-translation]'), await t.shown(S + '[data-wd-translation]')], [tr.lang, tr.dir, tr.text, true], n + 'after the answer the translation is shown, whole');
       t.eq(await t.see(() => document.querySelector('#study-stage [data-wd-translation]').matches('.ex-explanation')), true, n + 'where a deck puts its explanation');
     } else t.eq([await t.count(S + '[data-wd-translation]'), (await cue(t))[2]], [0, tr.text], n + 'after the answer it stays where it was, and is not shown twice');
     if (!open) t.eq([await block(t, '[data-wd-sentence]'), await t.texts(SENT + ' .wd-asked')], [[...look, r.sentence_view.text], r.sentence_view.marks.map(m => r.sentence_view.text.slice(m[0], m[0] + m[1]))], n + 'and the sentence is shown, the word asked marked');
@@ -68,6 +68,7 @@ page('after: a word of a Persian sentence', at('fa-en 5', 'mobile'), async t => 
   await t.press(S + '.ex-option[data-correct="1"]');
   await t.press(CHECK);
   t.has(await said(t), /^Right\. /, 'the taps do not count as a hint');
+  t.eq([await t.shown(S + '[data-wd-translation]'), await t.text(S + '[data-wd-translation]')], [true, r.translation.text], 'answered right, the translation is in view too');
   await t.press(ASKED);
   t.eq(await entry(t), ['سگ', 'dog'], 'after the answer the word asked opens');
   await t.key('Escape');
@@ -114,10 +115,12 @@ page('after: a word inside a Japanese sentence', at('ja-en 5', 'mobile'), async 
   t.eq((await entry(t))[1], 'topic marker', 'は is a word by itself, and opens');
 });
 
+const ASKS = a => /\/words\/api\/(dict|live-)|\/mt\/api\/translate/.test(a.path);
 /* ---------------- the help after the answer: the readers' dictionary, a sentence read by a machine */
 for (const [f, form, scene] of [[5, 'desk', 'it-en 5'], [1, 'mobile', 'it-en 1'], [2, 'desk', 'it-en 2'], [5, 'phone', 'app/it-en 5']])
   page(`after: helped as in a reader, type ${f}, ${form}`, at(scene, form), async t => {
     const n = `type ${f}, ${form}: `, h = t.holdAnswer(/\/words\/api\/(dict|live-)|\/mt\/api\/translate/), place = form === 'phone' ? 'device' : 'computer';
+    t.eq(t.asked.filter(ASKS).map(a => a.path), [], n + 'opened: neither the dictionary\'s door, nor a translator, nor a job is asked');
     await word(t, 'dorme');
     t.eq([await t.count('[data-wd-live]'), await t.count(CLOUD + ' [data-wd-entry]') > 0, await t.count(CLOUD + ' [data-wd-dict], ' + CLOUD + ' [data-wd-pairs]'), h.seen], [0, true, 0, 0], n + 'before the answer a word has its short entry only, and neither the dictionary\'s door nor a translator is asked');
     await t.key('Escape');
@@ -141,6 +144,11 @@ for (const [f, form, scene] of [[5, 'desk', 'it-en 5'], [1, 'mobile', 'it-en 1']
     const sent = JSON.stringify(t.asked.filter(a => a.path.includes('/words/api/block')));
     t.eq([sent.includes('dorme'), sent.includes('FIXED LINE')], [true, false], 'a sentence called bad is kept without the machine\'s line');
   });
+page('after: answered right, it can be translated too', at('it-en 5'), async t => {
+  await t.press(S + '.ex-option[data-correct="1"]');
+  await t.press(CHECK);
+  t.eq([/^Right/.test(await said(t)), await t.texts('[data-wd-live-go]')], [true, ['Translate it on this computer']], 'the same button as after a wrong one');
+});
 page('after: no translator here', at('no translator'), async t => {
   const NONE = '[data-wd-live-none]';
   await wrong(t, 5);
@@ -151,6 +159,7 @@ page('after: no translator here', at('no translator'), async t => {
 });
 const PC = '[data-wd-live-go="pc"]', STATUS = '[data-wd-live-status]';
 page('after: a linked computer reads it', at('app/a computer reads', 'phone'), async t => {
+  t.eq([t.asked.filter(ASKS).map(a => a.path), await t.count('[data-wd-live]')], [[], 0], 'before the answer nothing is asked, and nothing offered');
   await wrong(t, 5);
   t.eq(await t.texts('[data-wd-live-go]'), ['Translate it on this device', 'Translate it on study-pc'], 'both places are offered, each by its name');
   t.ok((await t.box(PC)).h >= 48, 'each as high as a finger', await t.box(PC));
@@ -158,7 +167,7 @@ page('after: a linked computer reads it', at('app/a computer reads', 'phone'), a
   await t.move(1000);
   t.eq(await t.count(LIVE), 0, 'a second later the computer is still at it');
   await t.move(3000);
-  t.eq([await t.text(LIVE + ' bdi'), await t.text(LIVE + ' [data-wd-live-by]'), await t.text(LIVE + ' [data-wd-live-warn]')], ['THE LINE OF STUDY-PC', 'Made by The computer\'s translator on study-pc, when you asked.', 'ITS OWN CAUTION.'], 'its line says who made it, and on which computer');
+  t.eq([await t.text(LIVE + ' bdi'), await t.text(LIVE + ' [data-wd-live-by]'), await t.text(LIVE + ' [data-wd-live-warn]'), await t.text(LIVE + ' .wd-machine-tag')], ['THE LINE OF STUDY-PC', 'Made by The computer\'s translator on study-pc, when you asked.', 'ITS OWN CAUTION.', 'A machine’s reading'], 'its line says that a machine made it, who made it, and on which computer');
   t.eq((await t.later('the jobs')).map(j => [j.kind, j.to, j.args]), [['translate', 'pc', {from: 'it', to: 'en'}]], 'one job, to that computer, and once read it keeps no sentence');
   await t.press('[data-wd-live-go="here"]');
   t.eq([await t.text(LIVE + ' bdi'), await t.text(LIVE + ' [data-wd-live-by]')], ['THE PAGE LINE OF THE MADE-UP TRANSLATOR', 'Made by The made-up translator that runs in the page on this device, when you asked.'], 'the device\'s own takes its place when it is asked');
@@ -191,7 +200,7 @@ for (const form of ['desk', 'mobile'])
     t.eq(await t.count('.wd-settings [data-setting="build_sentence"], .wd-settings [data-setting="full_sentence"]'), 0, form + ': a type is chosen here only');
     for (const id of FIVE) await t.press(T(id));
     const w = await t.post('/words/api/types-check', {code: 'it', gloss: 'en', off: ['build', ...FIVE]});
-    t.eq([w.left_out > 0, (await flat(t, '[data-wd-types-says]')).startsWith(`This leaves out ${w.left_out} word`), (await state(t)).types_off], [true, true, []], form + ': it says how many words the choice leaves out before it is kept');
+    t.eq([w.left_out > 0, (await flat(t, '[data-wd-types-says]')).startsWith(`This leaves out ${w.left_out} word`), (await flat(t, '[data-wd-types-says]')).includes(` of ${w.of}`), (await state(t)).types_off], [true, true, true, []], form + ': it says how many words the choice leaves out before it is kept');
     await t.press('[data-wd-types-save]');
     t.eq([(await state(t)).types_off, (await state(t, 'fa-en')).types_off], [FIVE, []], form + ': Keep this choice keeps it, for this pair');
     for (const id of ['meaning', 'bank', 'whole', 'match', 'match_pictures']) if (await t.see(s => document.querySelector(s).checked, T(id))) await t.press(T(id));
@@ -237,8 +246,11 @@ page('after: the study page of a device', at('app/it-en 1', 'phone'), async t =>
   t.ok(await t.see(async () => { ParsehPage.setInsets({top: 0, right: 0, bottom: 30, left: 0}); return innerHeight - document.querySelector('#btn-check').getBoundingClientRect().bottom; }) >= 30, 'the answer bar stands above the device\'s own bar');
   await word(t, 'sul');
   t.eq([await entry(t), await t.text(CLOUD + ' .wd-cloud-from')], [['su', 'on'], 'From the dictionary on this device.'], 'a word opens from what the device has');
+  await t.see(() => { window.__same = 1; });
   await t.back();
-  t.eq([await t.count(CLOUD), await t.see(() => location.pathname)], [0, '/words/it-en/study'], 'Android\'s back closes it, and the exercise stays');
+  t.eq([await t.count(CLOUD), await t.see(() => [location.pathname, window.__same])], [0, ['/words/it-en/study', 1]], 'Android\'s back closes it, and the exercise stays, not loaded again');
+  await copies(t);
+  await copied(t, '[data-wd-copy]', 'Il ___ dorme sul divano rosso.', 'Copy the sentence works there too, with its hole');
   await t.turn('tablet-sideways');
   await t.settle();
   t.eq(await t.see(() => { const b = [...document.querySelectorAll('.dk-answerbar .btn')].filter(b => b.getClientRects().length); return [b.length > 0, b.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())]; }), [true, []], 'held sideways, every button of the bar holds its words');

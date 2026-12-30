@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* DOCUMENTS LINK TO ONE ANOTHER BY NAME, SO NO TWO HAVE THE SAME (static/app.js, the names dialog, "Linked from"; editor.js):
    what is asked when a name is taken, wherever a document is saved or brought in; the links that follow a new name; and who
-   links to a document.  The rules of names: tests/test_doclinks.py.  Scenes: scenes/studio-names.py. */
+   links to a document.  The rules of names: fn/studio-links.py.  Scenes: scenes/studio-names.py. */
 import { Buffer } from 'node:buffer';
 import { page } from '../stage.mjs';
 

@@ -6,6 +6,7 @@
 - Dictionary: Translate and Gloss with Parseh act only on what is written in the word's language, not on English definitions of it
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 ### Fixed
+- Reader, estimate times: where real times are already there, the page says so in plain words, with a box to lay the guess over them
 - Words, Persian: a sentence is no longer filed under a word it does not hold, from a guess at its spoken form (Rebuild)
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
 - Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
@@ -18,6 +19,7 @@
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
 - Adding a book: the small notes beside each choice are dark enough to read
+- Adding two books at the same moment: a good book is no longer refused with no reason
 - On a phone: a tap on a phrase nobody has glossed always opens its cloud
 - On a phone: a finger held on a word never opens the word's cloud under its menu
 - A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
@@ -25,6 +27,7 @@
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
 - Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens

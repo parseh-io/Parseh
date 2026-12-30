@@ -130,7 +130,7 @@ try {
   await until(() => page.evaluate(() => !window.__beforeTake && !!document.querySelector('[data-ah-item="book:persian/fa-01"]') &&
       !document.querySelector('.app-else[data-owner="book:persian/fa-01"]')),
     'the shelf reloaded with the taken book as an ordinary card', {ms: 30000});
-  // a reader is a build, never a unit's file: lane G lends the computer's; here it is copied in as in tests/app_holds.mjs
+  // a reader is a build, never a unit's file: lane G lends the computer's; here it is copied in as in tests/smart/scenes/sync-holds.py
   sh(`cp -r ${D}/root/books/english/mini-en/reader ${D}/root/books/persian/fa-01/`);
   dev.partnerAway();
   try {

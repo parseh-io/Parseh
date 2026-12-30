@@ -159,7 +159,7 @@ on the page, and the other analyzers do not need it.
 
 ## Tests
 
-- `tests/test_analyzer.py`: the contract, the adapters on saved output and fakes, each consumer,
+- `tests/smart/fn/dictionary-analyzer.py`: the contract, the adapters on saved output and fakes, each consumer,
   the real appliers on fixture copies. Stdlib, no network.
-- `tests/analysis_door.mjs`: the Settings page. `REAL=<folder>` drives the real download.
+- `tests/smart/page/dictionary-analysis.mjs`: the Settings page, and what each use changes in a book.
 - `tests/analyzer_real.py <folder>`: the real analyzers on small sentences, for a person to read.

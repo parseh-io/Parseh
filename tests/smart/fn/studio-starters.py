@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE PICTURES AND THE RECORDING THE STARTERS SHOW (markdown/exlex/starters/assets): what is shipped, which a document gets a copy
 of and when, and where the preview shows each from (store.adopt_starter_media, server.api_preview, htmlgen's asset base).
-In the editor: page/studio-starters.mjs.  Drawn by TeX, and measured by ffprobe: tests/test_starter_media.py."""
+In the editor: page/studio-starters.mjs.  Drawn by TeX, and measured by ffprobe: print/starters.py."""
 import io
 import json
 import os
