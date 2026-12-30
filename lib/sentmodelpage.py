@@ -553,17 +553,20 @@ SCRIPT = r"""
          'the translation give; else the gloss made word by word stays. What it did not earn when it was tried, it is not asked.</p></details>';
     return h + '</section>';
   }
-  function draw() {
+  var draw = Parseh.unpressed(box, function () {
     var m = st.model, job = m.job || {}, busy = job.state === 'running';
     var lb = ((st.light || {}).job || {}).state === 'running', wb = ((st.writing || {}).job || {}).state === 'running';
     var kept = document.getElementById('wm-path'), typed = kept ? kept.value : '';
     var open = Array.prototype.map.call(box.querySelectorAll('details[id][open]'), function (d) { return d.id; });
+    var at = box.contains(document.activeElement) && document.activeElement, caret = at && at.selectionStart;
     box.innerHTML = lightBox() + writingBox() + body(m, job, busy) + details(m);
     if (typed && document.getElementById('wm-path')) document.getElementById('wm-path').value = typed;
+    var back = at && at.id && document.getElementById(at.id);       // the keyboard stays on its button, or in its box
+    if (back) { back.focus({preventScroll: true}); if (caret != null) back.setSelectionRange(caret, at.selectionEnd); }
     open.forEach(function (id) { var d = document.getElementById(id); if (d) d.open = true; });
     clearTimeout(timer);
     if (busy || lb || wb) timer = setTimeout(refresh, 1000);
-  }
+  });
   // the log opens at its end: what stopped the install is there
   box.addEventListener('toggle', function (e) {
     var log = e.target.id === 'wm-log' && e.target.open && e.target.querySelector('pre');

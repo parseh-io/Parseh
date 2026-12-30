@@ -7678,7 +7678,7 @@
     }
     ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
       .then(function (j) {
-        if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }
+        if (!j.ok) { ownDraw(); $('#rgownline').textContent = j.error || 'Parseh would not start'; return; }
         ownTake(j.job);
         ownEstimate();
       });
