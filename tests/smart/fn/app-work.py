@@ -2,8 +2,11 @@
 """WHAT PARSEH IS DOING, SAID (lib/workstate.py, lib/activity.py, serve.work_here: /__work, which the app's shell waits on), and
 HOW A DEVICE RUNS PARSEH'S TOOLS (lib/inproc.py: the shell's :build process, or this one)."""
 import contextlib
+import io
 import json
+import os
 import sys
+import time
 import types
 from unittest import mock
 
@@ -156,16 +159,17 @@ def _(t):
     import serve
     import synclog
     for slow, want in ((30, ["1 of 3: the films and sounds sent and never adopted", "2 of 3: ", "3 of 3: the counts kept for readers that are gone"]), (0, [None, None, None])):
-        seen = []
+        seen, kept = [], []
 
         def step(*_a, **_k):
             t.clock.move(slow)
             seen.append(next((e["stage"] for e in activity.snapshot()["running"] if e["kind"] == "tidy"), None))
-        with mock.patch.object(synclog, "wait_for_page", lambda: None), mock.patch.object(serve.prefs, "all_of", lambda **_k: {}), mock.patch.object(serve.filmdoor, "sweep", step), \
+        with mock.patch.object(synclog, "wait_for_page", lambda: None), mock.patch.object(serve.prefs, "all_of", lambda **k: kept.append(k) or {}), mock.patch.object(serve.filmdoor, "sweep", step), \
                 mock.patch.object(serve, "_repair_latex_cache", step), mock.patch.object(serve.make_index, "prune_reader_meta", step):
             serve.shelf_housekeeping(True)
         t.clock.move(0)                                 # (the timer it called off is told so, and ends)
         t.eq([s and s[:len(w or s)] for s, w in zip(seen, want)], want, "%d s a step" % slow)
+        t.eq(kept, [{"seed_app_theme": True}], "the first colours are kept before it, for a page with no script")
         t.eq([e for e in activity.snapshot()["running"] if e["kind"] == "tidy"], [], "and it ends")
 
 
@@ -219,7 +223,6 @@ class Build:
 @test("a tool runs in the shell's build process, or here")
 def _(t):
     A.door(t, app=True)
-    import os
     import appmode
     import inproc
     tool = t.tmp / "tool.py"
@@ -245,7 +248,40 @@ def _(t):
         with mock.patch.object(sys, "getandroidapilevel", lambda: 35, create=True):
             t.eq(inproc.way(), "here", "an old shell on Android: here, never a second Python")
         with mock.patch.dict(inproc._NO_SPAWN, {"refused": True}):
-            t.eq(inproc.way(), "here", "and here for good once the system refused one")
+            t.eq(inproc.way(), "here", "and here for good once the system refused one (journey/app-start.mjs: the refusal)")
+
+
+@test("a book built through the shell's build process")
+def _(t):
+    import shutil
+    import inproc
+    import fn
+    book = t.tmp / "root" / "books" / "english" / "mini-en"
+    shutil.copytree(fn.ROOT / "tests/fixtures/books/english/mini-en", book, ignore=shutil.ignore_patterns("reader", ".*"))
+    d, ran = A.door(t, app=True), []
+    was = inproc.run_python
+    try:
+        A.here(t.tmp)
+        tools = inproc.run_python                       # (the tools as they are, on this test's own shelf)
+    finally:
+        inproc.run_python = was
+
+    class Shell:
+        @staticmethod
+        def run(script, argv, cwd, _ms):
+            r = tools(script, json.loads(argv), cwd)
+            ran.append([os.path.basename(script), r.returncode])
+            return json.dumps({"returncode": r.returncode, "stdout": r.stdout, "stderr": r.stderr})
+    with mock.patch.dict(inproc._JAVA, {"cls": Shell}):
+        t.eq(d.post("/books/english/mini-en/__build", {"what": "html"}).status, 200, "it is taken")
+        for _k in range(400):
+            st = d.get("/books/english/mini-en/__build/status").json
+            if st.get("state") in ("done", "failed"):
+                break
+            time.sleep(1)
+    t.eq([st.get("state"), ran], ["done", [["tex2html.py", 0], ["make_index.py", 0]]], "its tools are run by the shell, and it ends")
+    t.has((book / "reader" / "index.html").read_text(encoding="utf-8"), "The Clock and the Wind", "the reader is there")
+    t.has((t.tmp / "root" / "books" / "index.html").read_text(encoding="utf-8"), "mini-en", "and the shelf's page names it")
 
 
 @test("a module that waits for its first use is loaded once")
@@ -263,3 +299,31 @@ def _(t):
     t.eq(lazymod.pending(later), True, "and so a thing made late")
     later.b = 2
     t.eq([calls, thing.b, later.a], [[1], 2, 1], "made once, and it is that thing")
+
+
+@test("a file copied in from the device is told while it arrives")
+def _(t):
+    import door
+    import workstate
+    d, seen = A.door(t, app=True), []
+    body = b"\0" * (4 << 20)
+
+    class Wire(door._Wire):
+        def makefile(self, *_a, **_k):
+            class Slow(io.BytesIO):                     # looked at each time more of it is asked for
+                def read(self, *a):
+                    seen.append(workstate.snapshot())
+                    return super().read(*a)
+            return Slow(self.said)
+    head = ("POST /__add/file?name=big-book.zip HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\nCookie: parseh_app_key=%s\r\nContent-Type: application/zip\r\nContent-Length: %d\r\n\r\n"
+            % (door.PORT, door.KEY, len(body))).encode()
+    with doing(d.serve.work_here):
+        d.through(Wire(head + body), "a file copied in")
+        up = [w for s in seen for w in here(s) if w["kind"] == "upload"]
+        t.ok(up and "big-book.zip" in up[0]["title"], "by its name", [w["title"] for w in up[:1]])
+        t.eq(sorted({(w["what"], w["partner_name"], w["bytes_total"]) for w in up}), [("job", "this device", 4 << 20)], "as work of this device, and how big it is")
+        done = [w["bytes_done"] for w in up]
+        t.ok(len(set(done)) > 2 and done == sorted(done), "what has come grows", sorted(set(done)))
+        marks = [s["cursor"] for s in seen if s["busy"]]
+        t.eq(len(set(marks)) >= len(set(done)), True, "each time with a new mark, which the shell waits for")
+        t.eq(workstate.snapshot()["busy"], False, "and it ends")

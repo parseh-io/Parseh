@@ -256,7 +256,7 @@ try {
   const zip = dev.run + '/everything.zip';
   // the tests' modules need tests/paths.py's path (tests-py bb0284a0); a backup that could not be made is said, not tapped on
   const made = await new Deno.Command(PY, {args: ['-c', 'import sys; sys.path.insert(0, "tests"); import paths; paths.put(); ' +
-    'from test_restart_resume import everything_zip; open(sys.argv[1], "wb").write(everything_zip())', zip], cwd: ROOT,
+    'from restart_harness import everything_zip; open(sys.argv[1], "wb").write(everything_zip())', zip], cwd: ROOT,
     stdout: 'piped', stderr: 'piped'}).output();
   if (!made.success) throw Error('the backup file could not be made: ' + new TextDecoder().decode(made.stderr).trim().split('\n').pop());
   async function startLoad() {

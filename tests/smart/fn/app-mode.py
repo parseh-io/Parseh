@@ -146,6 +146,14 @@ def _(t):
     t.lacks(json.dumps(d.get("/__prefs").json), '"dark"', "and the write refused wrote nothing")
 
 
+@test("what the app's pages are made of")
+def _(t):
+    d = A.door(t, app=True)
+    t.has(d.get("/m/__kit/").text, "/lib/devkit.js", "the page of samples is there, with the kit")
+    for path in ("/lib/devkit.js", "/lib/devkit.css", "/lib/appbar.js", "/lib/appbar.css", "/lib/appsettings.js", "/lib/appsettings.css", "/lib/appshelf.js", "/lib/appshelf.css"):
+        t.eq(d.get(path).status, 200, "the app is given " + path)
+
+
 @test("with the key every answer says it is the app's")
 def _(t):
     d = A.door(t, app=True)
