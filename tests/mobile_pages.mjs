@@ -1993,7 +1993,7 @@ async function partExport() {
     // worker's deadline (lib/sw.js, DEADLINE) -- OPENS: at the deadline the
     // worker asks the page whether the computer answers, it does, and the
     // worker goes on waiting for the ask it made (the owner's decision of
-    // 2026-09-28; tests/reach.mjs, partNav, drives every other end of it).
+    // 2026-09-28; tests/smart/journey/offline-asked.mjs and tests/smart/fn/offline-worker.mjs drive every other end of it).
     // It used to end on the offline page.  The offline page, and the way back
     // from it, is reached here by a computer that answers nothing at all
     // (suspended: a device away from it meets silence, not refusal) -- which is what still

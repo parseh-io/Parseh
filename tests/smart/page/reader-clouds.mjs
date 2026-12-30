@@ -217,6 +217,31 @@ clouds('nothing written, with a mouse', 'book-sparse-fa', MOUSE, async t => {
   await hovers(t); await looks(t); await t.over(w(2)); t.eq([await t.count('#cloud:not([hidden]) .dict .dw') > 0, await t.count('.m-dback')], [true, 0], 'at rest on it, the cloud with the entry in it: no sheet springs up');
 });
 
+/* The reader's own script and those beside it (lib/mobilereader.js, lib/wordtouch.js) each hear a click, and any may be read first: here the document's listeners of a click are kept, and let in
+   with the one whose words are `mine` first or last. */
+const ordered = async (t, capture, mine, first) => {
+  await t.page.addInitScript(([capture, mine, first]) => {
+    const real = document.addEventListener, held = [];
+    document.addEventListener = function (type, fn, o) { if (type === 'click' && !!o === capture) held.push(fn); else real.call(document, type, fn, o); };
+    window.__letIn = () => { const layer = f => String(f).includes(mine); held.sort((a, b) => (layer(b) - layer(a)) * (first ? 1 : -1)); held.forEach(f => real.call(document, 'click', f, capture)); return held.length; };
+  }, [capture, mine, first]);
+  await t.open('/books/persian/sparse-fa/reader/'); t.ok(await t.see(() => __letIn()) > 3, '(the page\'s listeners, in that order)');
+};
+for (const first of [true, false]) {
+  const how = ', the script read ' + (first ? 'first' : 'last');
+  clouds('nothing written, the dictionary off' + how, 'book-sparse-fa', {open: false}, async t => {
+    await ordered(t, false, 'hasGloss', first);
+    await t.press(row(2)); t.has(await cloud(t), 'nothing glossed here yet', 'a tap opens its cloud, which says so');
+    await t.press(row(2)); t.eq(await open(t), CLOSED, 'a second closes it');
+    await t.press(row(2)); await dictionary(t); t.eq((await sheet(t)).cloud, false, 'its dictionary button opens the sheet'); await back(t);
+    await t.press(row(0)); t.eq(await cloud(t), '', 'a chunk with its lines under it opens none');
+  });
+  clouds('a finger held on a word, and the click of its lifting' + how, 'book-sparse-fa', {open: false}, async t => {
+    await ordered(t, true, 'swallow', first); await hovers(t);
+    await t.press(w(0)); t.ok(await cloud(t) !== '', 'a tap opens its cloud'); await t.press(w(0)); t.eq(await cloud(t), '', 'and shuts it');
+    await t.hold(w(0)); t.eq([await t.count('.wt-menu'), await cloud(t)], [1, ''], 'held, its menu is up, and nothing opens under it as the finger lifts');
+  });
+}
 /* ---- few glosses: the mark */
 const marked = (t, ...sels) => t.see(sels => { const ink = v => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }, names = {[ink('var(--faint)')]: 'faint', [ink('var(--dim)')]: 'dim', [ink('var(--accent)')]: 'accent'};
   return sels.map(s => { const c = getComputedStyle(document.querySelector(s)); return c.textDecorationLine === 'none' ? 'none' : [c.textDecorationLine, c.textDecorationStyle, c.textDecorationThickness].join(' ').replace('underline dotted 1px', '') + (names[c.textDecorationColor] || c.textDecorationColor); }); }, sels);

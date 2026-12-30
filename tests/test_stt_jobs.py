@@ -811,7 +811,7 @@ class Films(Base):
         self.assertEqual(self.tmp(), [])
         self.assertEqual(sttjobs.status(got["job"])["state"], "done")
         self.assertIn("text", sttjobs.result(got["job"]), "and the answer can be read again")
-        # (that it is the SAME text, read again, is tests/test_stt_route.py's: it holds the first
+        # (that it is the SAME text, read again, is tests/smart/fn/speech-job.py's: it holds the first
         # answer, a known Persian string, beside the second)
 
     def test_a_finished_pending_review_can_be_restored_after_memory_retention(self):
@@ -1350,7 +1350,7 @@ class Hooks(Base):
         self.assertTrue(sttjobs.busy())
 
     def test_the_child_is_started_so_that_a_killed_server_takes_it_along(self):
-        # what tests/test_stt_route.py drives for real (SIGTERM, and SIGKILL); here,
+        # what tests/smart/journey/speech-stopped.mjs drives for real (SIGTERM, and SIGKILL); here,
         # what it rests on: a group of its own, the kernel's word (Linux), and the
         # worker's look for its parent (every platform)
         import inspect

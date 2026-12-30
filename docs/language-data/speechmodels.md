@@ -113,7 +113,7 @@ why the page repeats the limits and promises nothing.
 5. Leave `fully_compatible` false.
 6. Raise the number of models, and add the source, in `tests/test_speech_models.py`.
 
-Run `python3 -m unittest tests.test_speech_models tests.test_getstt tests.test_speech_packages tests.test_speech_preferences tests.test_stt_jobs`.
+Run `python3 tests/smart/run.py speech-program` and `python3 -m unittest tests.test_speech_models tests.test_speech_packages tests.test_speech_preferences tests.test_stt_jobs`.
 Start Parseh, open Settings → Speech to text and choose the language: the model is there with its size and limits. Get it, and
 transcribe two minutes of a video you can follow. Look at the text and at the lines' times.
 

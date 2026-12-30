@@ -123,7 +123,7 @@ Always pin a commit and a hash that you computed on the file, never a branch or 
 | after | run | and open |
 |---|---|---|
 | an analyzer | `python3 -m unittest tests.test_analyzer`, and `tests/analyzer_real.py` with the model installed | Settings → Linguistic analysis: get it and use *Try it* on a sentence |
-| an aligner | `python3 -m unittest tests.test_getstt tests.test_ctcalign` | Settings → Speech to text; then transcribe a video and look at the words' times |
+| an aligner | `python3 -m unittest tests.test_ctcalign`, and `python3 tests/smart/run.py speech-program` | Settings → Speech to text; then transcribe a video and look at the words' times |
 | a translator | `python3 -m unittest tests.test_translators tests.test_ct2translators tests.test_opusmt` | Settings → Reading help: the pair lists it |
 | the sentence model | `python3 -m unittest tests.test_sentmodel` | Settings → Sentence model |
 
