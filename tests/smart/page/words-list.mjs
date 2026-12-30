@@ -217,8 +217,9 @@ for (const w of [1001, 1280, 1440, 1920])
         for (const td of trs.flatMap(r => [...r.cells])) { const b = td.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(td);
           if ([...r.getClientRects()].some(q => q.width >= .5 && q.height >= .5 && Math.max(b.left - q.left, q.right - b.right, b.top - q.top, q.bottom - b.bottom) > .5)) out.push(td.textContent.slice(0, 60)); }
         const x = trs.map(r => r.textContent).join('\n');
-        return [x.split('\n').some(l => /last asked: a card: the word or its meaning · sets: /.test(l) && l.includes('Things to say at the market on a Saturday') && l.includes('Words from the first chapter of the book')), out.slice(0, 4), !!document.querySelector('th.wl-c-sound')]; });
-      t.eq(m, [true, [], p === 'fa'], `${p}, ${w} px: the longest texts are there, and each is inside its own cell${p === 'fa' ? ', the Sound column too' : ''}`);
+        return [x.split('\n').some(l => /last asked: a card: the word or its meaning · sets: /.test(l) && l.includes('Things to say at the market on a Saturday') && l.includes('Words from the first chapter of the book')), out.slice(0, 4), !!document.querySelector('th.wl-c-sound'), [/today \(overdue\)/, /next session/, /not yet/].map(r => r.test(x))]; });
+      t.eq(m.slice(0, 3), [true, [], p === 'fa'], `${p}, ${w} px: the longest texts are there, and each is inside its own cell${p === 'fa' ? ', the Sound column too' : ''}`);
+      if (p === 'it') t.eq(m[3], [true, true, true], `${w} px: and so are the longest of the short columns, "today (overdue)", "next session" and "not yet"`);
     }
   });
 
