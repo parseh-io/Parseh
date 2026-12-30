@@ -62,15 +62,30 @@ page('shelves: the box says where a book is', {scene: 'shelves/two computers', f
   t.eq([await notice(t), await held()], [null, [true, true, false, true]], 'Escape: the other computer keeps it');
 });
 
-/* (the documents' list does not draw itself again when its tab is shown again: docs/sync.md names the books', the videos' and the decks') */
 for (const kind of ['videos', 'docs', 'decks']) page(`shelves: ${kind} deleted on the other computer`, {scene: 'shelves/two computers', form: 'desk', refusals: [/api\/docs\//]}, async t => {
-  const id = t.notes.on[kind][0], card = CARD[kind](id), b = kind === 'docs' ? null : await t.second(AT[kind]);
+  const id = t.notes.on[kind][0], card = CARD[kind](id), b = await t.second(AT[kind]);
   await t.open(AT[kind]);
   await t.move(1500);
-  t.eq([await t.count(card), b ? await b.count(card) : 1], [1, 1], 'it is on the shelf, in every tab');
+  t.eq([await t.count(card), await b.count(card)], [1, 1], 'it is on the shelf, in every tab');
   t.eq(await t.later(`deleted there: ${kind} 0`), [200, false], 'it is deleted on the other computer, and with a sync here');
-  if (b) { await again(b); t.eq(await b.count(card), 0, 'the tab shown again has not its card'); }
+  await again(b);
+  t.eq(await b.count(card), 0, 'the tab shown again has not its card');
   await gone(t, kind, id, card);
+});
+
+for (const [scene, form] of [['shelves/two computers', 'desk'], ['shelves/a device and its computer', 'phone']]) page(`shelves: the documents’ list left open, ${form}`, {scene, form}, async t => {
+  const card = CARD.docs, id = t.notes.on.docs[0];
+  await t.open(AT.docs);
+  await t.move(1500);
+  const before = await t.count('a.card[data-id]');
+  const made = await t.later('a document made there');
+  t.eq(await t.count(card(made)), 0, 'a sync brings a document: the list that is open has not its card yet');
+  await again(t);
+  t.eq([await t.count(card(made)), await t.count('a.card[data-id]')], [1, before + 1], 'shown again, it has, and the others are there');
+  t.eq(await t.later('deleted there: docs 0'), [200, false], 'another is deleted on the other computer, and with a sync here');
+  t.eq(await t.count(card(id)), 1, 'the open list still has its card');
+  await again(t);
+  t.eq([await t.count(card(id)), await t.count(card(made))], [0, 1], 'shown again, it has not; the new one is there');
 });
 
 page('shelves: a set of words', {scene: 'shelves/two computers', form: 'desk', open: true}, async t => {

@@ -3666,10 +3666,13 @@ def books_page_write(why=""):
 
 def shelf_stamp_of(kind):
     """The stamp of one shelf as this install has it now (/api/shelf-stamp): the books' from make_index.shelf_stamp,
-    the videos' and the decks' from make_index.dir_stamp over sync's own shelves (the folders the pages draw)."""
+    the videos', the decks' and the studio documents' from make_index.dir_stamp over sync's own shelves (the folders
+    the pages draw)."""
     import syncunits
     if kind == "books":
         return make_index.shelf_stamp(booklib.BOOKS_DIR)
+    if kind == "docs":
+        return make_index.dir_stamp(str(syncunits.SHELVES["library"]), "meta.json")
     root = syncunits.SHELVES.get("videos" if kind == "videos" else "exercises")
     if not root:
         root = ytpages.VIDEOS if kind == "videos" else str(sys.modules["decks"].DIR) if "decks" in sys.modules else ""
@@ -5301,15 +5304,15 @@ class Handler(SimpleHTTPRequestHandler):
         # here and puts the counts on its cards.  Two numbers a book, from the reader's head (make_index.stats)
         # A SHELF'S STAMP (a0.8.5): an open page of the videos or the decks -- the mobile shelves and the computer's
         # pages alike -- asks it when it is shown again and draws itself again when it moved (sync took a thing away
-        # or brought one while the tab was hidden).  ?kind=books | videos | decks; the books' is the Books page's.
+        # or brought one while the tab was hidden).  ?kind=books | videos | decks | docs; the books' is the Books page's.
         if path == "/api/shelf-stamp":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
             kind = (self.query.get("kind") or [""])[0]
             return self.send_json({"ok": True, "kind": kind, "stamp": shelf_stamp_of(kind)}
-                                  if kind in ("books", "videos", "decks")
-                                  else {"ok": False, "error": "kind is books, videos or decks"},
-                                  200 if kind in ("books", "videos", "decks") else 400)
+                                  if kind in ("books", "videos", "decks", "docs")
+                                  else {"ok": False, "error": "kind is books, videos, decks or docs"},
+                                  200 if kind in ("books", "videos", "decks", "docs") else 400)
         if path == "/books/__glossing":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()

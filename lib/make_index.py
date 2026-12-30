@@ -834,7 +834,7 @@ def shelf_stamp(root=None):
 
 
 def dir_stamp(root, marker):
-    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json) or the decks' (deck.json), two folders
+    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json), the decks' (deck.json) or the documents' (meta.json), two folders
     deep as theirs are -> a short hash of each <language>/<thing> holding the marker, with its time and size.  An
     open page of that shelf asks it (serve.py /__shelf-stamp) when shown again, and draws itself again when it
     moved.  Folders whose name starts with a dot (.trash) are not things."""

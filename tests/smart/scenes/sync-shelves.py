@@ -12,9 +12,11 @@ def on(s):
     return {**LOADED["hub-synced"].on(s), "docs": sorted(d["id"] for d in s.doors.get("/studio/api/docs").json["docs"])}
 
 
-@scene("shelves/two computers", shelf="device")
-def two(s):
-    s.door()
+def paired(s, app=False):
+    if app:
+        LOADED["app"].phone(s)
+    else:
+        s.door()
     LOADED["reader-shelf"].built_here()                 # (there as here: the Books page is written in this program)
     s.desk = s.partner("Desk")
     s.desk.do(lambda _s: LOADED["reader-shelf"].built_here())
@@ -22,11 +24,31 @@ def two(s):
     here = on(s)
     s.note("same", s.desk.do(on) == here)
     s.note("on", here)
-    s.opens("/books/")
+    s.opens("/studio/" if app else "/books/")
+
+
+@scene("shelves/two computers", shelf="device")
+def two(s):
+    paired(s)
+
+
+@scene("shelves/a device and its computer", shelf="device")
+def device(s):
+    paired(s, app=True)
+
+
+@two.later("a document made there")
+@device.later("a document made there")
+def made(s):
+    """-> its number, once a sync has brought it"""
+    r = s.desk.post("/studio/api/docs", {"markdown": "---\ntitle: Written over there\nlang: en\n---\n\nHello.\n"}).json
+    s.sync()
+    return r["meta"]["id"]
 
 
 def one(kind, k):
     @two.later("deleted there: %s %d" % (kind, k))
+    @device.later("deleted there: %s %d" % (kind, k))
     def gone(s):
         what = s.notes["on"][kind][k]
         r = {"books": lambda: s.desk.post("/books/%s/__delete" % what), "videos": lambda: s.desk.post("/youtube/api/delete", {"video": what.split("/")[1]}),
