@@ -3,16 +3,10 @@
    decks, its preview.  Here nothing really plays: `quiet` keeps what was asked to play, from where, and where it was stopped, and the
    time goes on when the test says.  That it is heard, and a clip the browser records itself: journey/cardkit.mjs.  Scenes: scenes/cardkit.py. */
 import { page } from '../stage.mjs';
+import { quiet } from '../scenes/cardkit-hands.mjs';
 
 const PLAY = '.pc-root .pc-play', r2 = x => x.toFixed(2), about = (a, b, by) => Math.abs(a - b) <= by;
-/* Playing as a fact and not as a passing of time: __plays = [who, from where]; `goes(t, at)`: it has come as far as `at` */
-const quiet = t => t.see(() => {
-  const P = HTMLMediaElement.prototype, on = new WeakSet();
-  window.__plays = [];
-  Object.defineProperty(P, 'paused', {configurable: true, get() { return !on.has(this); }});
-  P.play = function () { __plays.push([this.id || this.className, +this.currentTime.toFixed(3)]); if (!on.has(this)) { on.add(this); this.dispatchEvent(new Event('play')); } return Promise.resolve(); };
-  P.pause = function () { if (on.delete(this)) this.dispatchEvent(new Event('pause')); };
-});
+/* it has come as far as `at` */
 const goes = async (t, at) => { await t.see(([s, at]) => { document.querySelector(s).currentTime = at; }, [PLAY, at]); await t.settle(); };
 const state = t => t.see(s => { const a = document.querySelector(s), b = document.querySelector('.pc-cut [data-e="p"]'); return {on: !a.paused, at: +a.currentTime.toFixed(2), says: b.textContent, title: b.title, named: b.getAttribute('aria-label')}; }, PLAY);
 /* the last thing asked to play, which is then forgotten */
@@ -314,15 +308,14 @@ page('a card shown before it is kept', at(), async t => {
   t.eq(await card(t, 'one').then(c => [c.turned, c.back]), [true, true], 'pressed, it is turned');
 });
 
-page('a card shown without the studio\'s script', at(), async t => {
+page('a card shown without the studio\'s script', at({refusals: [/static\/gone\.js$/]}), async t => {
   await kit(t);
-  const h = t.holdAnswer(/studio\/static\/app\.js/, {lose: 'before'});
+  await t.see(() => { const P = HTMLIFrameElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'srcdoc'); Object.defineProperty(P, 'srcdoc', {...d, set(v) { d.set.call(this, v.replace('/studio/static/app.js', '/studio/static/gone.js')); }}); });
   await framed(t, 'two', ':::exercise flashcard\ncard-type: jolly\nfront-primary: wound[^1]\nback-primary: a hurt\n:::\n\n[^1]: an injury\n');
   await inFrame(t, 'two', '.fnref');
   t.eq(await card(t, 'two').then(c => [c.studio, c.turned]), ['undefined', false], 'the number of a note pressed: the card is not turned');
   await inFrame(t, 'two', '.ex-card-front', true);
   t.eq(await card(t, 'two').then(c => c.turned), true, 'the card pressed: it is');
-  await h.go();
 });
 
 page('the small ones of the kit', at(), async t => {
