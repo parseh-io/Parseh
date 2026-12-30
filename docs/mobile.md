@@ -1421,34 +1421,20 @@ words** (`keptWay`): the browser's own record of its background downloads
 (CDP's `BackgroundService`) and the notes in `parseh-jobs`, which a
 background keep leaves and clears; a keep that fell back quietly to the other
 way would otherwise pass every assertion. A deck is held to the worker's way
-even where the browser has the other. The part *background* drives what only
-that way has, with the computer stopped by SIGSTOP (a phone meets silence, not
-refusal) and the notification's Cancel made as the notification makes it, by
-the download's own abort; its scenarios are lettered, and
-`MOBILE_BG_ONLY=a,j` runs some of them alone:
+even where the browser has the other.
 
-* (a) the page closed and the worker stopped mid-download, and the book still
-  arrives, each file in the cache it belongs in, written down by the next page
-  opened, its line said once;
-* (b) Cancel before anything had come, and (c) after the text had, the
-  recording then unticked in *Change what is kept*;
-* (d) a recording taken off the computer after the list was made;
-* (e) no room, the site's quota made really short, and (e2) the room warning,
-  with the browser's report made small in that one context — nothing else
-  makes `estimate()` say so;
-* (f) a second book waiting behind the first, and the first waiting for a
-  silent computer; (g) a page reloaded mid-keep taking it up;
-* (h) *coming — N%* and Stop on *Kept on this phone*; (i) Chrome refusing,
-  the permission denied; (i2) a Save refused that way gives nothing back;
-  and in (a), two taps at once start one keep;
-* (j) the phone's own kind of profile — an incognito one never resumes a
-  download — with the computer killed mid-recording and started again ten
-  seconds later: resumed, and whole.
-
-Waits on the caches are polled from outside the page (`until`): Playwright
-1.52's `waitForFunction` takes an async predicate's Promise for a yes and
-"passes" at once, which had made the suite's own *ticking it again fetches it
-again* wait vacuous; it is real now.
+What only that way has is in the smart tests (a0.8.8). `tests/smart/page/offline-kept.mjs`
+has lib/sw.js run in the page and a stand-in for the browser's download, whose
+progress and end the test says: Cancel before and after the text had come, a
+recording gone from the computer, no room and the warning before it, a second
+book waiting behind the first, a silent computer, a page refreshed mid-keep,
+*Kept on this phone* with *Stop*, Chrome refusing (a Save refused gives nothing
+back), two tabs, two taps, and the keep check after an update. The browser's
+own download is `tests/smart/journey/offline-keep.mjs`: the page closed and the
+worker stopped mid-download, one stopped halfway, the site's quota really
+short, the permission really denied; and, in a profile of its own (an incognito
+one never resumes a download), the computer killed mid-recording and started
+again: resumed, and whole.
 
 **What only his phones can show** (TO-DO §19.11): Android's notification
 itself — its words, its Cancel and Pause, the tap that opens the book; a
@@ -1745,7 +1731,8 @@ phone trusts. Here:
   install says nothing. `renew` now writes a fresh copy into **every** cache
   that holds the address (the way in's, the shared one, the app's own two
   pages), where it used to stop at the first, which left the shared copy the
-  old release's for good. Driven in `tests/mobile_pages.mjs` (`update`).
+  old release's for good. Driven in
+  `tests/smart/journey/offline-update.mjs`.
 * **Installing**, `/m/install/` (`mobile.install_page()`), from the mobile hub's
   *As an app* door (not drawn inside the app: `display-mode`). It says, live,
   where this phone stands — in the app already; a browser that installs nothing;
@@ -1789,8 +1776,8 @@ phone trusts. Here:
 every page, the worker's rules, the install page and the certificate — the
 authority and the server's, their constraints and lifetimes, renewal, the
 migration, a hand-placed one left alone, and a real TLS server handing over the
-authority to a client that trusts nothing else. `tests/mobile_pages.mjs` (its
-part *app*) drives it: the app's address, Chromium's own verdict that the pages
+authority to a client that trusts nothing else.
+`tests/smart/journey/offline-install.mjs` drives it: the app's address, Chromium's own verdict that the pages
 are installable (`Page.getInstallabilityErrors`: nothing but the test's
 incognito profile), the worker taking the pages over, **the app getting itself
 ready afterwards** — the page asking for the way in by itself, the hub counting

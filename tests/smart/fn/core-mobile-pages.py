@@ -1760,7 +1760,7 @@ class UpdateTests(unittest.TestCase):
     """The app's half of an update (TO-DO §13.16): every release a new worker,
     which says so in a line; nothing kept swept by it; and a keep check that
     tells a file Parseh changed from a file that is broken.  What a browser
-    does with all of it is driven in tests/mobile_pages.mjs (`update`); what
+    does with all of it is driven in journey/offline-update.mjs; what
     is held here is the shape that makes it possible."""
 
     def setUp(self):
