@@ -4,21 +4,28 @@
    sideways; the device is then turned through its seven forms under it, as a hand turns it.  A check is a rule, over the
    pages of its group and the forms: a red names the page and the form.  The looks: app-looks.mjs. */
 import { page, APP_FORMS } from '../stage.mjs';
-import { faint, look, nameless, insets, notch, letters, kitNames, namespace, controls, OPENED, GROUPS, book, goTo } from './app-looks.mjs';
+import { faint, look, nameless, insets, notch, letters, kitNames, namespace, controls, OPENED, GROUPS, ABSENT, book, goTo } from './app-looks.mjs';
 
 const KIT = kitNames();
 // what is asked for and may not be there: the timings of a book with no sound, the draft of no book yet
-const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/];
+const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/, ABSENT];
 const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian', 'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words', 'the dictionary': 'Dictionary'};
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
-const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences', 'the dictionary', 'the texts'];
+const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences', 'the dictionary', 'the texts', 'Not on this device'];
 /* a pointer over a word of a document opens its cloud, and a finger's tap opens the same one: a + that this walk's pointer finds is held to its
    size below ("the cloud over a word") */
 const REPORTED = [['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
-/* OWED: "Not on this device", the app's answer to an address that is another device's (lib/appframe.py absent_page), is not walked: Parseh gives
-   it only to a browser that says it opens a page (Sec-Fetch-Dest), and these page tests do not say it yet. */
+/* the app's answer to an address that is another device's (lib/appframe.py absent_page): said, and the way home taken; its looks are walked
+   with the rest, below */
+for (const [form, path] of [['phone', t => t.notes.at['Not on this device']], ['tablet', () => '/settings/devices/']]) page('Not on this device: ' + form, {scene: 'app', form, open: true, refusals: [ABSENT, /\/settings\/devices\/$/]}, async t => {
+  const to = path(t);
+  await t.open(to);
+  t.eq([await t.text('h1'), await t.text('main code'), await t.see(() => document.title), await t.see(() => location.pathname)], ['Not on this device', to, 'Not on this device', to], 'it says so, names the address, and stays at it');
+  await t.press('main .m-btn'); await t.settle();
+  t.eq([await t.see(() => location.pathname), await t.count('[data-app-absent]')], ['/', 0], '«To the start» opens the hub');
+});
 
 /* words a page of the app never says: there is no mouse, and the far end has a name.  The Licences page says once, of the
    optional sentence model, that it is fetched on a computer (the owner, 2026-12-24) */

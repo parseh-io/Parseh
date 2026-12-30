@@ -211,6 +211,7 @@ export const OPENED = {
   'the reader, its contents': ['a reader (en)', t => shownIn(t, '#ab-toc')],
   'the player, editing': ['the player', t => shownIn(t, '#am-edit')],
 };
+export const ABSENT = /\/books\/italian\/mini-it\/$/;     // «Not on this device»: the page is a 404, as it should be
 export const GROUPS = {
   'the shelves': ['the hub', 'the books', 'the videos', 'a channel', 'the decks', 'the documents'],
   'the words': ['the words', 'the words, every language', 'a pair of words', 'a word', 'studying words', 'Your words'],
@@ -221,7 +222,7 @@ export const GROUPS = {
   'a deck': ['a deck', 'studying', 'studying Persian', 'cramming', 'the exercise form', 'the deck\'s options'],
   'the adds': ['add a book', 'add a recording', 'add a video', 'add a document', 'add exercises', 'the prompt page'],
   'the looking up': ['the dictionary', 'a language\'s dictionary', 'the texts', 'a text', 'the names of a video', 'the names of a book'],
-  'the rest': ['the player', 'the player, editing', 'Review later', 'the licences'],
+  'the rest': ['the player', 'the player, editing', 'Review later', 'the licences', 'Not on this device'],
 };
 /* the bad things found, by rule, each with where; a look at nothing is a finding too */
 export function book() {
