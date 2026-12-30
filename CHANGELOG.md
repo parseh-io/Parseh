@@ -23,6 +23,7 @@
 - The Dictionary: «Get a dictionary in Italian…» and buttons like it have their words back
 - Licences, Words, the studio and Reading: links are dark enough to read on the sepia page and in the dark
 - App, an editor with the preview above the text: the text stays where it is while the preview arrives
+- App: every button and list of the Texts is large enough for a finger
 - App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
