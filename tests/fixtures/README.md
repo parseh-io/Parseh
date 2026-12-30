@@ -81,7 +81,7 @@ whole worth is that an older Parseh wrote them.
 
 `faster_whisper/` is NOT faster-whisper. It is a few dozen lines written for
 the tests of the transcription job (`tests/test_stt_worker.py`,
-`test_stt_jobs.py`, `test_stt_route.py`), put on the worker's `PYTHONPATH` by
+`test_stt_jobs.py`, `tests/smart/scenes/speech-worker.py`), put on the worker's `PYTHONPATH` by
 `tests/stt_fakes.py` where the real runtime (`stt/runtime/`) would be. It
 records how the worker built and called it and can be told to fail the ways a
 graphics card fails, so that no test needs a model, CUDA or PyAV. Its "film"
