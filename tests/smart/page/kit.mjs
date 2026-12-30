@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE DEVICE KIT, MEASURED (lib/devkit.js, lib/devkit.css; docs/app-ui.md sections 3, 4 and 6), on its page of samples
    (/m/__kit/, tests/devkit_samples.html) in the app's seven forms, by touch.  Its functions: fn/kit.mjs.  What only
-   the real server and the real recorder show: journey/app_kit.mjs.  The faults that prove it: faults/kit.py. */
+   the real server and the real recorder show: journey/kit.mjs.  The faults that prove it: faults/page-kit.mjs.json. */
 import { page, FORMS, APP_FORMS } from '../stage.mjs';
 
 const KIT = {scene: 'kit', open: true};
@@ -552,7 +552,7 @@ page('kit: the recorder refused', {...KIT, form: 'phone'}, async t => {
 
 /* ---------------- the kit loaded where it should be, and nowhere else */
 for (const [scene, there] of [['device/shelf', true], ['device/decks', true], ['device/shelf, no app', false], ['device/decks, no app', false]])
-  page('kit: loaded on ' + scene, {scene, open: true, form: there ? 'tablet' : 'desk'}, async t => {
+  page('kit: loaded on ' + scene, {scene, open: true, form: there ? 'tablet' : 'desk', refusals: there ? [] : [/\/__drafts/]}, async t => {
     const got = await t.see(() => [!!window.Devkit, document.documentElement.getAttribute('data-form'), document.documentElement.getAttribute('data-app')]);
     if (there) t.eq(got, [true, 'medium', 'android'], `${scene}: the kit is loaded in the app mode and the form is set`);
     else t.eq(got.slice(0, 1).concat(got[2]), [false, null], `${scene}: outside the app the page has no kit`);

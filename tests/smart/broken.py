@@ -38,7 +38,19 @@ def put(faults):
         if m is None:
             import importlib
             m = importlib.import_module(Path(file).stem)
+        told = given(m, file)
         exec(compile(text, str(ROOT / file), "exec"), m.__dict__)
+        m.__dict__.update(told)
+
+
+def given(m, file):
+    """What another file has set in the module since it was read (a mount's path, a folder): plain values that are not
+    what the file itself gives them.  Reading the file again must not take them away."""
+    own = {k: v for k, v in m.__dict__.items() if k.startswith("__")}
+    exec(compile((ROOT / file).read_text(encoding="utf-8"), str(ROOT / file), "exec"), own)
+    plain = (str, int, float, bool, bytes, Path, type(None))
+    return {k: v for k, v in m.__dict__.items()
+            if not k.startswith("__") and isinstance(v, plain) and k in own and isinstance(own[k], plain) and own[k] != v}
 
 
 def cover():

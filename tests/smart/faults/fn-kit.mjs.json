@@ -36,6 +36,17 @@
  },
  {
   "in": "fn/kit.mjs",
+  "test": "a job's card names the computer",
+  "file": "lib/devkit.js",
+  "from": "var out = {title: '', line: '', bar: null,",
+  "to": "var out = {title: '', line: '', bar: [0, 1],",
+  "why": "a bar is drawn where nothing is counted",
+  "reddens": [
+   "and none where it does not"
+  ]
+ },
+ {
+  "in": "fn/kit.mjs",
   "test": "a state heard long ago says when",
   "file": "lib/devkit.js",
   "from": "    if (!out.end && j.state === 'taken' && heard != null && heard > 60) out.line += ' (last heard ' + agoWords(heard) + ')';",

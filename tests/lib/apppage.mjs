@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* A PAGE ON THE LAUNCHER'S DEVICE, WAITED FOR (a0.8.8): what tests/app_editor.mjs, app_exercises.mjs and app_kit.mjs
+/* A PAGE ON THE LAUNCHER'S DEVICE, WAITED FOR (a0.8.8): what tests/app_editor.mjs and app_exercises.mjs
    share beside the toolbox (tests/lib/check.mjs) and the launcher (tests/lib/applaunch.mjs).  Not a suite.
 
      await rest(page, what, {quiet})       the page at rest: nothing a gesture moves has moved for `quiet` ms

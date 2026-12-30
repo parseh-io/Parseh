@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The toolbox tests/words_door.mjs drives: the REAL hub (serve.main, through
+"""The Words door's toolbox (tests/smart/scenes/words.py takes its tree, tests/smart/journey/words.mjs its server): the REAL hub (serve.main, through
 tests/cardkit_harness.py's serve_it, which points every store of config/ at the
 tree) over an empty shelf, with what the Words door is driven on:
 
@@ -148,7 +148,7 @@ def no_disk_wait():
     """Parseh asks the disk to have a file (os.fsync) at every write, and a press on a page is answered only then.  The
     tree here is thrown away at the end, so nothing is gained by the wait, and where the tree is on a busy disk (a
     computer without /dev/shm, a TMPDIR too long for a socket's path) it was most of what a suite waited for: 1 to
-    4 s a press, and once more than the 5 s a wait of tests/words_door.mjs has (a0.8.8).  That each
+    4 s a press, and once more than the 5 s a wait of the old browser suite had (a0.8.8).  That each
     file is asked of the disk before it is put in place is asserted by tests/test_wordstore.py (OnTheDisk).  Only this
     process: Parseh itself has no switch for it."""
     os.fsync = lambda fd: None

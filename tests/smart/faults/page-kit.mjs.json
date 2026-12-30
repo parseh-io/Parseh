@@ -62,6 +62,17 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone-sideways: the page, a sheet, a dialog",
+  "file": "lib/devkit.js",
+  "from": "if (h < 500) return 'short';",
+  "to": "if (h < 380) return 'short';",
+  "why": "a phone sideways taken for a tablet",
+  "reddens": [
+   "phone-sideways: data-form is short"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, phone-sideways: the select mode",
   "file": "lib/devkit.css",
   "from": "html[data-form=short] .dk-actionbar{left:auto;top:0;width:150px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;",
@@ -171,6 +182,17 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone: a sheet under a picture, the pick bar",
+  "file": "lib/devkit.js",
+  "from": "api.open = false; bar.remove();",
+  "to": "api.open = false;",
+  "why": "the pick bar closed is still on the page",
+  "reddens": [
+   "phone: back drops the pick bar"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, phone: an IME composing",
   "file": "lib/devkit.css",
   "from": ".dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{",
@@ -202,6 +224,17 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone: an IME composing",
+  "file": "lib/devkit.js",
+  "from": "return composingNow || !!(e && (e.isComposing || e.keyCode === 229));",
+  "to": "return false;",
+  "why": "nobody is told that an IME is composing",
+  "reddens": [
+   "phone: Enter mid-composition does nothing"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, phone: long work, killed and drawn again",
   "file": "lib/drafts.py",
   "from": "        return d.get(\"value\")",
@@ -211,6 +244,19 @@
    "phone: after a kill: the draft and the step reached are back",
    "phone: after a kill: the progress is drawn from the server and goes on",
    "phone: the long task shows progress"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.css",
+  "from": "--dk-target:48px;",
+  "to": "--dk-target:40px;",
+  "why": "the sheet's and the slots' buttons 40 px",
+  "reddens": [
+   "phone: every tap area in the big sheet at least 48 px",
+   "phone: the slots' targets at least 48 px",
+   "phone: the filled slots' targets at least 48 px"
   ]
  },
  {
@@ -243,6 +289,50 @@
   "to": "          var im = el('img', 'dk-slot-thumq'); im.alt = ''; im.src = url || path; row.appendChild(im);",
   "reddens": [
    "phone: a picture chosen fills the slot (thumbnail, path)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.js",
+  "from": "    document.body.appendChild(box);\n    var entry = pushBack(function () { finish('back'); });",
+  "to": "    document.body.appendChild(box);\n    var entry = pushBack(function () { if (!full) finish('back'); });",
+  "why": "back is taken by the full sheet, which stays open",
+  "reddens": [
+   "phone: back closes the big sheet"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.js",
+  "from": "(layout === 'auto' && !!o.stacked && state.form === 'medium')",
+  "to": "(layout === 'auto' && !!o.stacked)",
+  "why": "the preview stands over the fields on a phone too",
+  "reddens": [
+   "phone: one of fields and preview at a time"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.js",
+  "from": "entry = pushBack(function () { entry = null; shown = 'a'; apply(); });",
+  "to": "entry = pushBack(function () { entry = null; apply(); });",
+  "why": "back on the second pane leaves it there",
+  "reddens": [
+   "phone: back from the preview returns to the fields, the sheet still open"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.js",
+  "from": "shown: function () { return shown; },",
+  "to": "shown: function () { return o.show || 'a'; },",
+  "why": "the panes name the one they began with",
+  "reddens": [
+   "phone: Preview in the head swaps the fields for the preview"
   ]
  },
  {
@@ -335,6 +425,29 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone: the editor's pieces",
+  "file": "lib/devkit.js",
+  "from": "layout = /^(auto|one|two|stacked)$/.test(l) ? l : 'auto';",
+  "to": "layout = /^(auto|one)$/.test(l) ? l : 'auto';",
+  "why": "the person's choice of two panes, or stacked, is not kept",
+  "reddens": [
+   "phone: panes layout two on this form",
+   "phone: panes layout stacked on this form"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the editor's pieces",
+  "file": "lib/devkit.js",
+  "from": "var b = picked; clear(); if (b && o.onPick) o.onPick(b);",
+  "to": "clear(); var b = picked; if (b && o.onPick) o.onPick(b);",
+  "why": "the block is forgotten before it is handed over",
+  "reddens": [
+   "phone: the ✎ hands the block over"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, phone: the keyboard and its bar",
   "file": "lib/devkit.css",
   "from": ".dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{",
@@ -362,6 +475,39 @@
   "to": "    if (kb) root.setAttribute('data-keyboarq', 'up'); else root.removeAttribute('data-keyboard');",
   "reddens": [
    "phone: the keyboard up leaves the form narrow"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the keyboard and its bar",
+  "file": "lib/devkit.js",
+  "from": "hide: function () { bar.hidden = true; firstRow();",
+  "to": "hide: function () { bar.style.position = 'absolute'; bar.style.left = '3000px'; bar.style.right = 'auto'; firstRow();",
+  "why": "the bar is put away beside the page, not hidden",
+  "reddens": [
+   "phone: still no sideways scroll at the end"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the keyboard and its bar",
+  "file": "lib/devkit.js",
+  "from": "var r = ranges.get(f) || rangeOf(f);",
+  "to": "var r = [f.value.length, f.value.length];",
+  "why": "the insert goes to the text's end, the selection forgotten",
+  "reddens": [
+   "phone: a tap on the bar wraps exactly the selection and keeps the focus"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the page, a sheet, a dialog",
+  "file": "lib/devkit.css",
+  "from": "--dk-target:48px;",
+  "to": "--dk-target:40px;",
+  "why": "the kit's buttons 40 px, too small for a finger",
+  "reddens": [
+   "phone: every tap area at least 48 px"
   ]
  },
  {
@@ -410,6 +556,28 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone: the page, a sheet, a dialog",
+  "file": "lib/devkit.js",
+  "from": "    document.body.appendChild(box);\n    var entry = pushBack(function () { finish('back'); });",
+  "to": "    document.body.appendChild(box);\n    var entry = pushBack(function () { if (!o.dialog) finish('back'); });",
+  "why": "back is taken by a dialog that stays open",
+  "reddens": [
+   "phone: back cancels the dialog"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the select mode",
+  "file": "lib/devkit.css",
+  "from": "--dk-target:48px;",
+  "to": "--dk-target:40px;",
+  "why": "the select bar's buttons 40 px",
+  "reddens": [
+   "phone: the action bar's targets at least 48 px"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, phone: the select mode",
   "file": "lib/devkit.js",
   "from": "        list.classList.remove('dk-selecting');",
@@ -433,6 +601,17 @@
   "in": "page/kit.mjs",
   "test": "kit, phone: the select mode",
   "file": "lib/devkit.js",
+  "from": "else if (lastTapped && lastTapped !== it && document.contains(lastTapped)) {",
+  "to": "else if (false) {",
+  "why": "a hold on a second row ticks that row only",
+  "reddens": [
+   "phone: a hold on a second row ticks everything between (decision 2)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the select mode",
+  "file": "lib/devkit.js",
   "from": "var n = rangeTo(ch[0], ch[ch.length - 1]);",
   "to": "var n = 0;",
   "why": "no range",
@@ -444,12 +623,44 @@
   "in": "page/kit.mjs",
   "test": "kit, phone: the steps",
   "file": "lib/devkit.css",
-  "from": ".dk-steps-nav [data-dk=next]{margin-left:auto}",
-  "to": ".dk-steps-nav [data-dk=next]{min-width:2000px;margin-left:auto}",
+  "from": ".dk-steps.dk-one .dk-steps-nav{position:sticky;bottom:0;margin-top:auto;z-index:5}",
+  "to": ".dk-steps.dk-one .dk-steps-nav{position:static;margin-top:0;z-index:5}",
+  "why": "Next stays up under the step's words",
   "reddens": [
-   "phone: Next goes to step 2",
-   "phone: Next is low (lower 40 %)",
+   "phone: Next is low (lower 40 %)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the steps",
+  "file": "lib/devkit.css",
+  "from": ".dk-steps.dk-one>[data-step]:not(.dk-current:where([data-dkit])){display:none}",
+  "to": ".dk-steps.dk-one>[data-step]:not(.dk-current:where([data-dkit])){display:block}",
+  "why": "every step is on the screen at once",
+  "reddens": [
    "phone: steps one per screen"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the steps",
+  "file": "lib/devkit.js",
+  "from": "function step(k, dir) { for (k += dir;",
+  "to": "function step(k, dir) { for (k += 2 * dir;",
+  "why": "Next passes over a step",
+  "reddens": [
+   "phone: Next goes to step 2"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the steps",
+  "file": "lib/devkit.js",
+  "from": "var k = step(i, -1); if (k >= 0) i = k;",
+  "to": "var k = step(i, -1); if (k > 0) i = k;",
+  "why": "back never reaches the first step",
+  "reddens": [
+   "phone: back goes back a step"
   ]
  },
  {
@@ -460,6 +671,28 @@
   "to": ".dk-panes:not(.dk-two) .dk-panes-row>[data-panq]:not(.dk-shown){display:none}",
   "reddens": [
    "phone: one pane at a time"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: two panes",
+  "file": "lib/devkit.js",
+  "from": "entry = pushBack(function () { entry = null; shown = 'a'; apply(); });",
+  "to": "entry = pushBack(function () { entry = null; apply(); });",
+  "why": "back on the second pane leaves it there",
+  "reddens": [
+   "phone: back returns to the list"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: two panes",
+  "file": "lib/devkit.js",
+  "from": "shown: function () { return shown; },",
+  "to": "shown: function () { return o.show || 'a'; },",
+  "why": "the panes name the one they began with",
+  "reddens": [
+   "phone: an item opens the second pane"
   ]
  },
  {
@@ -506,12 +739,56 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, phone: what a side sheet says, rows, tiles",
+  "file": "lib/devkit.js",
+  "from": "b.addEventListener('click', function () { if (!it.off) set(it.v, true); });",
+  "to": "b.addEventListener('click', function () { set(it.v, true); });",
+  "why": "a tile that is off is chosen by a tap",
+  "reddens": [
+   "4B phone: a tile that cannot be chosen is not"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: what a side sheet says, rows, tiles",
+  "file": "lib/devkit.js",
+  "from": "var on = btns.filter(function (x) { return !x.it.off; });",
+  "to": "var on = btns.slice();",
+  "why": "the arrows stop on a tile that is off",
+  "reddens": [
+   "4B phone: the arrow keys move the choice, past the one that cannot be chosen"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: what a side sheet says, rows, tiles",
+  "file": "lib/devkit.js",
+  "from": "x.addEventListener('click', function () { if (o.remove) o.remove(i); });",
+  "to": "x.addEventListener('click', function () { if (o.edit) o.edit(i); });",
+  "why": "a row's × opens it instead of removing it",
+  "reddens": [
+   "phone: rows: × and ✎ call the page with the row, ＋ its add (review C2)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, tablet-sideways: a band over the bar, the ✎ in it",
   "file": "lib/devkit.css",
   "from": ".dk-band{position:fixed;left:0;right:0;top:0;z-index:990;box-sizing:border-box;display:flex;align-items:center;",
   "to": ".dk-banq{position:fixed;left:0;right:0;top:0;z-index:990;box-sizing:border-box;display:flex;align-items:center;",
   "reddens": [
    "tablet-sideways: the band ends at the side panel's edge (item 5)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, tablet-sideways: a sheet under a picture, the pick bar",
+  "file": "lib/devkit.js",
+  "from": "var forms = o.belowForms || ['narrow', 'medium'];",
+  "to": "var forms = o.belowForms || ['narrow', 'medium', 'wide'];",
+  "why": "the sheet goes under the picture on a wide screen too",
+  "reddens": [
+   "tablet-sideways: the kit's own side sheet here (item 4)"
   ]
  },
  {
@@ -527,6 +804,17 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit, tablet-sideways: the editor's pieces",
+  "file": "lib/devkit.js",
+  "from": "layout = /^(auto|one|two|stacked)$/.test(l) ? l : 'auto';",
+  "to": "layout = /^(auto|two|stacked)$/.test(l) ? l : 'auto';",
+  "why": "the person's choice of one pane is not kept",
+  "reddens": [
+   "tablet-sideways: panes layout one on this form"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit, tablet-sideways: the keyboard and its bar",
   "file": "lib/devkit.js",
   "from": "set(formOf(w, fh), kb",
@@ -534,6 +822,17 @@
   "why": "the form read from the height the keyboard leaves",
   "reddens": [
    "tablet-sideways: the keyboard up leaves the form wide"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, tablet-sideways: the page, a sheet, a dialog",
+  "file": "lib/devkit.js",
+  "from": "if (w < 960) return 'medium';",
+  "to": "if (w < 1300) return 'medium';",
+  "why": "a tablet sideways taken for one upright",
+  "reddens": [
+   "tablet-sideways: data-form is wide"
   ]
  },
  {
@@ -592,10 +891,21 @@
   "in": "page/kit.mjs",
   "test": "kit, tablet: the page, a sheet, a dialog",
   "file": "lib/devkit.css",
-  "from": ".dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{",
-  "to": ".dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{min-width:2000px;",
+  "from": "html:not([data-form=narrow]) .dk-sheet:where([data-dkit]){top:0;bottom:0;right:0;",
+  "to": "html:not([data-form=narrow]) .dk-sheet:where([data-dkit]){top:0;bottom:0;left:0;",
+  "why": "the side sheet opens at the left",
   "reddens": [
-   "phone-sideways: the sheet is at the right",
+   "tablet: the sheet is at the right"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, tablet: the page, a sheet, a dialog",
+  "file": "lib/devkit.js",
+  "from": "if (w < 960) return 'medium';",
+  "to": "if (w < 640) return 'medium';",
+  "why": "a tablet held upright is given the wide form",
+  "reddens": [
    "tablet: data-form is medium"
   ]
  },
@@ -620,6 +930,51 @@
   "to": ".dk-steps>[data-step]{display:none!important;box-sizing:border-box}",
   "reddens": [
    "tablet: steps on one page"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a draft read answered late",
+  "file": "lib/devkit.js",
+  "from": "if (!d || dirty || edits !== at) return",
+  "to": "if (!d || dirty) return",
+  "why": "a read older than the typing is put on the page",
+  "reddens": [
+   "late read: an answer set out before the typing does not put the older copy back"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a draft read answered late",
+  "file": "lib/devkit.js",
+  "from": "return (inflight || Promise.resolve()).then(function () {",
+  "to": "return Promise.resolve().then(function () {",
+  "why": "a read does not wait for the write under way",
+  "reddens": [
+   "late read: a resume's read waits for the hide's write",
+   "late read: a resume right after a hide keeps what was typed (its read waits for the write)"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a draft read answered late",
+  "file": "lib/devkit.js",
+  "from": "var api = {key: key, ready: load(), save: schedule,",
+  "to": "var api = {key: key, ready: Promise.resolve(null), save: schedule,",
+  "why": "a draft is not read back when the page opens",
+  "reddens": [
+   "late read: the first read of the draft is out"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a draft read answered late",
+  "file": "lib/devkit.js",
+  "from": "var delay = Math.min(o.delay || 600, 1000);",
+  "to": "var delay = Math.max(o.delay || 600, 10000);",
+  "why": "what is typed is written ten seconds later",
+  "reddens": [
+   "late read: the server holds what was typed"
   ]
  },
  {
@@ -662,6 +1017,17 @@
   "in": "page/kit.mjs",
   "test": "kit: a mouse",
   "file": "lib/devkit.css",
+  "from": ".dk-selecting .dk-select-box{display:inline-flex}",
+  "to": ".dk-selecting .dk-select-box,[data-item]:hover .dk-select-box{display:inline-flex}",
+  "why": "a row's tick box comes under the mouse",
+  "reddens": [
+   "mouse: a hover adds no control"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a mouse",
+  "file": "lib/devkit.css",
   "from": "html:not([data-form=narrow]) .dk-sheet:where([data-dkit]){top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;",
   "to": "html:not([data-form=narrow]) .dk-sheeq:where([data-dkit]){top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;",
   "reddens": [
@@ -680,12 +1046,56 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit: a mouse",
+  "file": "lib/devkit.js",
+  "from": "    return 'wide';\n",
+  "to": "    return window.matchMedia('(pointer: coarse)').matches ? 'wide' : 'medium';\n",
+  "why": "the wide form asks for a finger",
+  "reddens": [
+   "mouse: the form is wide whatever the pointer"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a mouse",
+  "file": "lib/devkit.js",
+  "from": "if (e.key === 'Escape' && own.length) {",
+  "to": "if (e.key === 'Esc' && own.length) {",
+  "why": "Escape listened for by its old name",
+  "reddens": [
+   "mouse: Escape is back, and closes the sheet"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: a mouse",
+  "file": "lib/devkit.js",
+  "from": "if (e.target.closest('button') || e.pointerType === 'touch') return;",
+  "to": "if (e.target.closest('button') || e.pointerType !== 'touch') return;",
+  "why": "the divider's drag given to fingers only",
+  "reddens": [
+   "mouse: the divider is dragged"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit: loaded on device/decks",
   "file": "lib/devkit.js",
   "from": "    if (root.getAttribute('data-form') !== form) root.setAttribute('data-form', form);",
   "to": "    if (root.getAttribute('data-form') !== form) root.setAttribute('data-forq', form);",
   "reddens": [
    "device/decks: the kit is loaded in the app mode and the form is set"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: loaded on device/decks, no app",
+  "file": "markdown/app/deckroutes.py",
+  "from": "if(a){document.documentElement.setAttribute('data-app',a[1]);",
+  "to": "if(a)document.documentElement.setAttribute('data-app',a[1]);{",
+  "why": "the kit is loaded outside the app too",
+  "reddens": [
+   "device/decks, no app: outside the app the page has no kit"
   ]
  },
  {
@@ -744,6 +1154,35 @@
  },
  {
   "in": "page/kit.mjs",
+  "test": "kit: one page turned through the forms",
+  "file": "lib/devkit.js",
+  "from": "var d = all[k].getBoundingClientRect().top - top() - kept.off;",
+  "to": "var d = all[k].getBoundingClientRect().top + top() - kept.off;",
+  "why": "the height of the page's bar taken with the wrong sign",
+  "reddens": [
+   "turned to phone-sideways: data-form short, not reloaded, the same words at the top",
+   "turned to tablet: data-form medium, not reloaded, the same words at the top",
+   "turned to tablet-sideways: data-form wide, not reloaded, the same words at the top",
+   "turned to phone: data-form narrow, not reloaded, the same words at the top",
+   "turned to phone-sideways: the same words at the top by the kit alone, the browser's own keeping off",
+   "turned to tablet: the same words at the top by the kit alone, the browser's own keeping off",
+   "turned to tablet-sideways: the same words at the top by the kit alone, the browser's own keeping off",
+   "turned to phone: the same words at the top by the kit alone, the browser's own keeping off"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: the recorder",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn.dk-rec-big{min-width:96px;min-height:96px;",
+  "to": ".dk-btn.dk-rec-big{min-width:96px;min-height:64px;",
+  "why": "Record is as low as an ordinary button",
+  "reddens": [
+   "recorder: a 96 px Record"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
   "test": "kit: the recorder",
   "file": "lib/devkit.js",
   "from": "            made = new File([blob], 'recording-' + stamp + '.' + ext, {type: mt.split(';')[0]});",
@@ -793,6 +1232,17 @@
   "to": "      var time = el('div', 'dk-rec-timq', '0:00');",
   "reddens": [
    "recorder: recording shows the time"
+  ]
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit: the recorder",
+  "file": "lib/devkit.js",
+  "from": "    document.body.appendChild(box);\n    var entry = pushBack(function () { finish('back'); });",
+  "to": "    document.body.appendChild(box);\n    var entry = pushBack(function () { if (!o.onClose) finish('back'); });",
+  "why": "a sheet with something to do at its end ignores back",
+  "reddens": [
+   "recorder: back closes the recorder"
   ]
  },
  {

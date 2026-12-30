@@ -24,11 +24,55 @@
  {
   "in": "page/keys.mjs",
   "test": "real keys: the editor",
+  "file": "lib/devkit.js",
+  "from": "return composingNow || !!(e && (e.isComposing || e.keyCode === 229));",
+  "to": "return false;",
+  "why": "nobody is told that an IME is composing",
+  "reddens": [
+   "real keys: the editor, Ctrl+S mid-composition saves nothing"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: the editor",
   "file": "markdown/app/static/app.js",
   "from": "async function send(path, opts) {\n  const init = Object.assign({}, opts);\n  if (init.json !== undefined) {\n    init.body = JSON.stringify(init.json);",
   "to": "async function send(path, opts) {\n  const init = Object.assign({}, opts);\n  if (init.json !== undefined) {\n    ;",
   "reddens": [
    "real keys: the editor, Ctrl+S saves what is typed"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: the reader",
+  "file": "lib/narrctl.js",
+  "from": "      skipBy((e.key === 'ArrowRight' ? 1 : -1) * secs());\n      return;\n    }\n    if (e.shiftKey",
+  "to": "      skipBy((e.key === 'ArrowRight' ? -1 : 1) * secs());\n      return;\n    }\n    if (e.shiftKey",
+  "why": "the arrows move the recording the wrong way",
+  "reddens": [
+   "real keys: the reader, → moves the recording on"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: the reader",
+  "file": "lib/narrctl.js",
+  "from": "    if ((!audio() && !vid()) || isField(e.target) || sheetOpen()) return;\n    if (e.altKey",
+  "to": "    if ((!audio() && !vid()) || sheetOpen()) return;\n    if (e.altKey",
+  "why": "the arrows move the recording from a field too",
+  "reddens": [
+   "real keys: the reader, → in a field moves the caret, not the recording"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "vertical text, phone",
+  "file": "lib/devkit.css",
+  "from": "\nbody{\n  --dk-bg:",
+  "to": "\nbody{\n  min-width:2000px;--dk-bg:",
+  "why": "a least width kept from a computer's page",
+  "reddens": [
+   "vertical phone: no sideways scroll on the page (the columns scroll inside their own box)"
   ]
  },
  {
@@ -40,6 +84,17 @@
   "reddens": [
    "vertical phone: (the body vertical) the keyboard bar is a row across the foot",
    "vertical phone: the keyboard bar is a row across the foot"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "vertical text, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{\n  writing-mode",
+  "to": "html[data-app] .p4.vert,.dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{\n  writing-mode",
+  "why": "the kit turns the book's own columns across too",
+  "reddens": [
+   "vertical phone: the book has its vertical passage (writing-mode vertical-rl)"
   ]
  },
  {

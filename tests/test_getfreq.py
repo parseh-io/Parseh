@@ -445,7 +445,7 @@ class ThinPair(ThinBase):
         pp = wordspage.state("it", "en")["pack_plan"]
         self.assertEqual((pp["freq"], pp["why"], pp["plan"]["download"]), (True, "thin", len(self.body)))
         self.assertFalse(getfreq.installed("it"), "said before: nothing fetched to say it")
-        # the page draws it from there (driving the drawn line is the Words door's suite's, words_door.mjs)
+        # the page draws it from there (driving the drawn line is tests/smart/page/words.mjs's)
         with open(os.path.join(HERE, "..", "lib", "words.js"), encoding="utf-8") as fh:
             js = fh.read()
         self.assertIn("data-wd-build-freq", js)

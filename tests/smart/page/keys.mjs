@@ -33,7 +33,8 @@ page('real keys: the editor', {...APP, scene: 'device/editor'}, async t => {
 });
 page('real keys: the reader', {...APP, scene: 'device/reader'}, async t => {
   const at = () => t.see(() => document.querySelector('audio').currentTime);
-  await t.see(() => { document.querySelector('audio').currentTime = 1; });
+  // two seconds at a press: ten would be past the end of the recording at once, and a second press could show nothing
+  await t.see(() => { ParsehNarr.setSecs(2); document.querySelector('audio').currentTime = 1; });
   await t.settle();
   await t.blur();
   const t0 = await at();

@@ -180,9 +180,14 @@ def _(t):
     file, was = "lib/wordstore.py", (fn.ROOT / "lib" / "wordstore.py").read_bytes()
     line = next(x for x in was.decode().split("\n") if x.startswith("def ") and was.decode().count(x) == 1)
     name = line[4:line.index("(")]
+    path = next(k for k, v in vars(wordstore).items() if isinstance(v, str) and not k.startswith("__"))
+    old = getattr(wordstore, path)
+    setattr(wordstore, path, "set by another file")
     broken.put([{"file": file, "from": line, "to": "THERE = 7\n" + line}])
     t.eq([wordstore.THERE, callable(getattr(wordstore, name))], [7, True], "it is in the module that is already read")
     t.eq((fn.ROOT / "lib" / "wordstore.py").read_bytes(), was, "and the file is as it was")
+    t.eq(getattr(wordstore, path), "set by another file", "what another file had set there stays: a mount's path, a folder")
+    setattr(wordstore, path, old)
     t.has(raised(ValueError, lambda: broken.put([{"file": file, "from": "no such line", "to": ""}])), "is not once in", "a fault whose text has gone is said")
     here = {"file": "page/x.mjs", "name": "kit: a sheet, phone"}
     said = lambda *c: {"checks": [{"name": n, "ok": ok} for n, ok in c]}
