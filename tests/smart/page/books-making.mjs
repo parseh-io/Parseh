@@ -7,7 +7,7 @@ import { NO_SOUND, say } from '../scenes/reader-hands.mjs';
 
 const PANEL = '#mkbox', WHERE = PANEL + ' .mk-where', BOXES = '#chfa,#chtr,#chvoc,#chen', JSONED = f => JSON.parse(f['making.json']);
 const TEXT = 'The old man wound the clock.\n\nA child came in.\n';
-const books = (name, scene, o, fn) => page(name, {scene: 'making/' + scene, open: true, refusals: NO_SOUND, ...o}, fn);
+const books = (name, scene, o, fn) => page(name + (o && o.form ? ', ' + o.form : ''), {scene: 'making/' + scene, open: true, refusals: NO_SOUND, ...o}, fn);
 const press = (t, words) => say(t, PANEL + ' button', words);
 const button = t => `.mk-btn[data-layout=${t.form === 'mobile' ? 'mobile' : 'browser'}]`;
 const panel = async t => { if (!await t.shown(PANEL)) await t.press(button(t)); };
