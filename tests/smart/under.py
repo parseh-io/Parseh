@@ -68,6 +68,12 @@ def _task(p, t):
         return None
 
 
+def _where(t):
+    """The thread's name and the line it is at."""
+    f = sys._current_frames().get(t.ident)
+    return "%s at %s:%d" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
+
+
 def _look(clock):
     """-> (who works, the first hour one waits for)."""
     busy, hours = [], []
@@ -80,13 +86,25 @@ def _look(clock):
                 if r[0] is not None:
                     hours.append(r[0])
                 continue
-            busy.append(t.name)
+            busy.append(_where(t))
         elif t.native_id is None or _state(t.native_id) in ("R", "D"):
-            busy.append(t.name)
+            busy.append(_where(t))
     return busy, hours
 
 
 def _listen(line, clock):
+    try:
+        _listens(line, clock)
+    except Exception as e:                      # noqa: BLE001 -- the suite must hear of it, not wait
+        import traceback
+        traceback.print_exc()
+        try:
+            line.sendall((json.dumps({"failed": "%s: %s" % (type(e).__name__, e)}) + "\n").encode("utf-8"))
+        except OSError:
+            pass
+
+
+def _listens(line, clock):
     real = clock.REAL["sleep"]
     f = line.makefile("rw", encoding="utf-8")
     f.write(json.dumps({"pid": os.getpid()}) + "\n")
@@ -94,13 +112,11 @@ def _listen(line, clock):
     for said in f:
         end = int(json.loads(said)["now"] * 1000)
         t0 = clock.REAL["perf_counter"]()
-        calm = 0
         while True:
             busy, hours = _look(clock)
             programs = [] if busy else _children()
             if busy or programs:
-                calm = 0
-                if clock.REAL["perf_counter"]() - t0 > 20:          # said, and asked again: the suite counts how long
+                if clock.REAL["perf_counter"]() - t0 > 2:           # said, and asked again: the suite counts how long
                     break
                 real(0.0003 if busy else 0.003)
                 continue
@@ -108,11 +124,8 @@ def _listen(line, clock):
             if clock._now[0] < end:             # each at ITS hour, and what it does done before the next one's
                 clock._now[0] = max(clock._now[0], min(due) if due else end)
                 clock._tell()
-                calm = 0
                 continue
-            calm += 1
-            if calm > 1:
-                break
+            break
         f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None}) + "\n")
         f.flush()
 
