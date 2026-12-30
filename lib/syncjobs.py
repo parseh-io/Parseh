@@ -1079,7 +1079,9 @@ def _translate_dirs():
 
 
 def _translate_args(args):
-    a, b, text = args.get("from"), args.get("to"), args.get("text")
+    # WHERE A PAIR CAN BE TRANSLATED is asked before there is a sentence (lib/jobplace.py; the Dictionary's "Translations
+    # run on"): a text that is not said is none yet, not a wrong one
+    a, b, text = args.get("from"), args.get("to"), args.get("text", "")
     if not (isinstance(a, str) and isinstance(b, str) and isinstance(text, str)) or not a or not b or a == b:
         return None
     return a, b, text
