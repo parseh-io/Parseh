@@ -108,7 +108,9 @@ class StillOpen(BaseException):
 def attend(line, shelves, folder):
     """One page test's server: read what the stage says from `line` (a two-way pipe) and answer, till it hangs up."""
     import clock
+    import io
     f = line.makefile("rwb")
+    sys.stderr = printed = io.StringIO()        # what a thread of the server's own says beside a request
 
     def say(head, body=b""):
         head["n"] = len(body)
@@ -126,6 +128,8 @@ def attend(line, shelves, folder):
         try:
             if m["do"] == "start":
                 import broken
+                if m.get("faults"):
+                    broken.short()
                 broken.put(m.get("faults") or [])
                 if m.get("cover"):
                     broken.cover()
@@ -139,6 +143,11 @@ def attend(line, shelves, folder):
                 sc.fn(s)
                 start = clock.now()
                 say({"notes": s.notes, "app": bool(s.doors and s.doors.app), "open": s.path, "now": start * 1000})
+                continue
+            if m["do"] == "end":
+                clock.rest()
+                at = printed.getvalue().find("Traceback")
+                say({"printed": printed.getvalue()[at:at + 1500] if at >= 0 else ""})
                 continue
             if m["do"] == "covered":
                 import broken
@@ -166,5 +175,4 @@ def attend(line, shelves, folder):
             import traceback
             say({"failed": "".join(traceback.format_exception(e))[-3000:]})
             if m["do"] == "start":
-                sys.stderr.flush()
                 return

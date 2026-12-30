@@ -6,7 +6,8 @@
     python3 tests/smart/run.py words kit             the files whose name has one of these words
     python3 tests/smart/run.py --only "the pair"     the tests whose name has it
     python3 tests/smart/run.py --journeys            the journeys too (kind C: a real server and a real browser)
-    python3 tests/smart/run.py --prove words         each fault of faults/*.py put in: its checks must go red (prove.py)
+    python3 tests/smart/run.py --prove words         each fault of faults/ put in: its checks must go red (prove.py)
+    python3 tests/smart/run.py --prove words --find 8    and a fault looked for, for each check that has none
     -v names every check; --at-once N; --record FILE
 
 WHAT IT DOES.  Parseh's modules are read once, with the clock already standing still; each file of function tests runs
@@ -106,7 +107,7 @@ def fork(jobs, run, many):
             with open(keep + "/=out", "rb") as f:
                 out[k] = pickle.load(f)
         else:
-            why = open(keep + "/=err").read() if os.path.exists(keep + "/=err") else "it died (status %d)" % status
+            why = open(keep + "/=err").read() if os.path.exists(keep + "/=err") else ("it ran for ever" if os.WIFSIGNALED(status) and os.WTERMSIG(status) in (9, 24) else "it died (status %d)" % status)
             out[k] = (Exception(why), 0)
         shutil.rmtree(keep, ignore_errors=True)
     return [out[k] for k in range(len(jobs))]
@@ -120,10 +121,18 @@ def load(path):
     return m
 
 
+def no_more_than(seconds):
+    """This process is ended after so many seconds of the PROCESSOR's: a loop without an end is a red, and a slow computer
+    is not one."""
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 1))
+
+
 def play_file(path, only, out, faults, cover, folder):
     import broken
     import fn
     fn.guard(folder)
+    no_more_than(20 if faults else 120)
     broken.put(faults or [])
     if cover:
         broken.cover()
@@ -146,8 +155,9 @@ def make_shelf(name, out, _folder):
         scene.SHELVES[name](Path(tree))
 
 
-def attended(args, run, folder):
-    """The page tests' process, its browser with it, and a fork of this one behind each page it opens (scene.attend)."""
+def attended(shares, run, folder):
+    """The page tests' processes, one for each share, each with its browser, and a fork of this one behind each page they
+    open (scene.attend)."""
     import select
     import socket
     import scene
@@ -158,7 +168,7 @@ def attended(args, run, folder):
     said = os.path.join(run, "deno.txt")
     end, theirs = os.pipe()                           # read to its end when the last process of theirs has ended
     with open(said, "wb") as out:
-        p = subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs])
+        ps = [subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs]) for args in shares]
     os.close(theirs)
     kids = set()
     while True:
@@ -176,6 +186,7 @@ def attended(args, run, folder):
                     import fn
                     fn.guard(keep)
                     clock.set()
+                    no_more_than(120)
                     scene.attend(line, folder, keep)
                     shutil.rmtree(keep, ignore_errors=True)
                     code = 0
@@ -188,17 +199,20 @@ def attended(args, run, folder):
                 kids.discard(pid)
         if end in ready:
             break
-    p.wait()
+    for p in ps:
+        p.wait()
     for pid in kids:
         os.waitpid(pid, 0)
     os.close(end)
     door.close()
+    os.unlink(path)
     return Path(said).read_text(encoding="utf-8", errors="replace")
 
 
 DENO = ["deno", "run", "--allow-all", "--no-lock", str(HERE / "run.mjs")]
 
 
+BROWSERS = 2
 TESTS = {}                              # what there is to run: file -> [{"file", "name", "kind", "scene"}]
 MADE = set()                            # the shelves this run has
 
@@ -216,8 +230,8 @@ def tests_of(words, only):
             TESTS[f] = [t for t in json.loads(line[0][6:]) if t["file"] == str(f.relative_to(HERE))]
     for f in files:
         if f.suffix == ".py":
-            TESTS[f] = [{"file": str(f.relative_to(HERE)), "name": n, "kind": "A", "python": True}
-                        for n in re.findall(r'(?m)^@test\("((?:[^"\\]|\\.)*)"\)', f.read_text(encoding="utf-8"))]
+            parts = re.split(r'(?m)^@test\("((?:[^"\\]|\\.)*)"\)', f.read_text(encoding="utf-8"))
+            TESTS[f] = [{"file": str(f.relative_to(HERE)), "name": n, "kind": "A", "python": True, "src": src} for n, src in zip(parts[1::2], parts[2::2])]
     return [t for f in files for t in TESTS[f] if not only or any(x in t["name"] for x in only)]
 
 
@@ -259,16 +273,21 @@ def play(jobs, run, many, say=print):
             said[k] = {"file": t["file"], "test": t["name"], "kind": "A", "ms": s * 1000 / len(ks), "checks": x["checks"], "cover": x.get("cover")}
     js = [k for k, j in enumerate(jobs) if not j["test"].get("python")]
     if js:
-        what, out = os.path.join(run, "jobs.json"), os.path.join(run, "said.json")
-        Path(what).write_text(json.dumps({"many": many, "files": sorted({jobs[k]["test"]["file"] for k in js}),
-                                          "jobs": [{"job": k, "file": jobs[k]["test"]["file"], "test": jobs[k]["test"]["name"],
-                                                    "faults": jobs[k].get("faults") or None, "cover": bool(jobs[k].get("cover"))} for k in js]}), encoding="utf-8")
-        text = attended([what, out], run, folder)
-        if not os.path.exists(out):
-            raise SystemExit("the page tests stopped:\n" + text[-3000:])
-        for x in json.loads(Path(out).read_text(encoding="utf-8")):
-            said[x.pop("job")] = x
-        os.unlink(out)
+        # two browsers: what drives a page is one thread, and it is what the pages wait for (they are not waits for a time)
+        n = min(BROWSERS, len(js))
+        shares = [(os.path.join(run, "jobs-%d.json" % i), os.path.join(run, "said-%d.json" % i)) for i in range(n)]
+        for i, (what, _out) in enumerate(shares):
+            mine = js[i::n]
+            Path(what).write_text(json.dumps({"many": max(1, many // n), "files": sorted({jobs[k]["test"]["file"] for k in mine}),
+                                              "jobs": [{"job": k, "file": jobs[k]["test"]["file"], "test": jobs[k]["test"]["name"],
+                                                        "faults": jobs[k].get("faults") or None, "cover": bool(jobs[k].get("cover"))} for k in mine]}), encoding="utf-8")
+        text = attended(shares, run, folder)
+        for _what, out in shares:
+            if not os.path.exists(out):
+                raise SystemExit("the page tests stopped:\n" + text[-3000:])
+            for x in json.loads(Path(out).read_text(encoding="utf-8")):
+                said[x.pop("job")] = x
+            os.unlink(out)
         if text.strip():
             say(text.rstrip())                        # what a test printed, while it is being written
     return said
@@ -313,6 +332,7 @@ def main():
     ap.add_argument("--at-once", type=int, default=max(2, min(8, (os.cpu_count() or 4) // 2)))
     ap.add_argument("--journeys", action="store_true")
     ap.add_argument("--prove", action="store_true")
+    ap.add_argument("--find", type=int, default=0, metavar="ROUNDS")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--record")
     a = ap.parse_args()
@@ -326,19 +346,20 @@ def main():
     warm()
     if a.prove:
         import prove
-        return prove.main(a, REAL)
+        return prove.main(sys.modules[__name__], a.words, a.only, a.at_once, a.find)
     first = REAL() - t0
     rec = everything(a.words, a.only, a.at_once)
     rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
-    if not rec["said"]:
+    if not rec["said"] and not a.journeys:
         print("no test has that name")
         return 1
+    if a.journeys:
+        import journeys
+        c = journeys.everything(a.words, REAL)
+        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
     red = tell(rec, a.v)
     if a.record:
         Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
-    if a.journeys:
-        import journeys
-        red += journeys.main(a.words)
     return 1 if red else 0
 
 

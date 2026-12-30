@@ -123,8 +123,9 @@ def _sleep(seconds):
         _at_rest.pop(me, None)
 
 
-def _until(done, limit):
-    """The main thread waits: `done()` really waits a moment and says whether it is over."""
+def _until(done, limit, held=None):
+    """The main thread waits: `done()` really waits a moment and says whether it is over.  `held`, the Condition whose lock
+    it holds, is let go while the clock moves, as a real wait lets it go: who is to end the wait may need it."""
     end = None if limit is None else _now[0] + int(limit * 1000000)
     while not done():
         rest_of = others()
@@ -136,7 +137,12 @@ def _until(done, limit):
             hours = [h for h in ([_at_rest.get(t, (None,))[0] for t in rest_of] + [end]) if h is not None]
             if not hours:
                 raise RuntimeError("a wait that nobody can end")
-            move(max(0, min(hours) - _now[0]) / 1000000)
+            lock = held._release_save() if held is not None else None
+            try:
+                move(max(0, min(hours) - _now[0]) / 1000000)
+            finally:
+                if held is not None:
+                    held._acquire_restore(lock)
             if end is not None and _now[0] >= end:
                 return done()
         elif end is not None and _now[0] >= end:
@@ -149,7 +155,12 @@ def _wait(self, timeout=None):
     if self is _moved or timeout is not None and timeout <= 0:
         return _WAIT(self, timeout)
     if me is _th.main_thread():
-        return _until(lambda: _WAIT(self, 0.002), timeout)
+        told = [False]
+        self.__dict__.setdefault("_smart", []).append(told)
+        try:
+            return _until(lambda: told[0] or _WAIT(self, 0.002), timeout, self)
+        finally:
+            self._smart[:] = [x for x in self._smart if x is not told]
     # a thread of Parseh's own: it waits for a word or for an hour of THIS clock
     told = [False]
     until = None if timeout is None else _now[0] + int(timeout * 1000000)
@@ -165,13 +176,17 @@ def _wait(self, timeout=None):
         return True
     finally:
         _at_rest.pop(me, None)
-        n.remove(told)
+        n[:] = [x for x in n if x is not told]
 
 
 def _notify(self, n=1):
     for told in [x for x in self.__dict__.get("_smart", []) if not x[0]][:n]:
         told[0] = True                          # it is about to run: nobody takes it for waiting
     return _NOTIFY(self, n)
+
+
+def _notify_all(self):
+    _notify(self, max(1, len(self._waiters), len(self.__dict__.get("_smart", []))))
 
 
 def _join(self, timeout=None):
@@ -242,7 +257,7 @@ def install():
     _t.time = _t.monotonic = _t.perf_counter = now
     _t.time_ns = _t.monotonic_ns = _t.perf_counter_ns = lambda: int(now() * 1000000) * 1000
     _t.sleep = _sleep
-    _th.Condition.wait, _th.Condition.notify, _th.Thread.join = _wait, _notify, _join
+    _th.Condition.wait, _th.Condition.notify, _th.Condition.notify_all, _th.Thread.join = _wait, _notify, _notify_all, _join
     _t.localtime = lambda s=None: REAL["localtime"](now() if s is None else s)
     _t.gmtime = lambda s=None: REAL["gmtime"](now() if s is None else s)
     _t.strftime = lambda f, t=None: REAL["strftime"](f, _t.localtime() if t is None else t)

@@ -20,6 +20,12 @@ def module_of(file):
     return None
 
 
+def short():
+    """A fault can make a loop without an end: 20 seconds of the processor, and the process is ended."""
+    import resource
+    resource.setrlimit(resource.RLIMIT_CPU, (20, 21))
+
+
 def put(faults):
     for file in dict.fromkeys(f["file"] for f in faults):
         text = (ROOT / file).read_text(encoding="utf-8")

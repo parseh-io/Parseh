@@ -1,0 +1,96 @@
+[
+ {
+  "in": "fn/words.py",
+  "test": "a bad sentence is never drawn again",
+  "file": "lib/wordstore.py",
+  "from": "        _write_json(os.path.join(d, \"blocked.json\"), {\"refs\": refs})",
+  "to": "        _write_json(os.path.join(d, \"blockeq.json\"), {\"refs\": refs})",
+  "reddens": [
+   "it is drawn no more, twelve draws of its word",
+   "it is on the blocked list"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a dictionary fetched again",
+  "file": "lib/wordjobs.py",
+  "from": "            return \"the dictionary was fetched again after the pack was built\"",
+  "to": "            return \"the dictionarq was fetched again after the pack was built\"",
+  "reddens": [
+   "and says why"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a dictionary fetched again",
+  "file": "lib/wordjobs.py",
+  "from": "            return \"the dictionary was fetched again after the pack was built\"",
+  "to": "            return None",
+  "reddens": [
+   "the pack is behind the new dictionary"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a level holds for the reviews and the counts",
+  "file": "lib/wordspage.py",
+  "from": "        f[\"level\"] = int(lv)",
+  "to": "        f[\"leveq\"] = int(lv)",
+  "reddens": [
+   "level 2: a review due at level 1 is not studied",
+   "level 2: nor counted"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a level holds for the reviews and the counts",
+  "file": "lib/wordstore.py",
+  "from": "                kind = \"review\" if scheds[pick][\"state\"].get(\"state\") == \"review\" else \"learning\"",
+  "to": "                kind = \"review\" if scheds[pick][\"state\"].get(\"state\") == \"revieq\" else \"learning\"",
+  "reddens": [
+   "the whole pair: it comes, and is counted"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a word chosen, never typed, before it was ever studied",
+  "file": "lib/wordstore.py",
+  "from": "                     \"added\": dict({\"at\": _stamp(now), \"meaning\": meaning, \"sentence\": (sentence or \"\").strip()},",
+  "to": "                     \"addeq\": dict({\"at\": _stamp(now), \"meaning\": meaning, \"sentence\": (sentence or \"\").strip()},",
+  "reddens": [
+   "it is an added word, and still kept on the bank"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the first answer keeps the pair from the word to the meaning",
+  "file": "lib/wordstore.py",
+  "from": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehension\")",
+  "to": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehensioq\")",
+  "reddens": [
+   "comprehension first lasts after the first answer"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the sentences fetched again build the pack again",
+  "file": "lib/wordspage.py",
+  "from": "    if not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss):",
+  "to": "    if not (not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss)):",
+  "reddens": [
+   "the pack current",
+   "the pack is another"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "what an answer is worth",
+  "file": "lib/wordstore.py",
+  "from": "        result = \"hint\" if outcome.get(\"hinted\") else \"right\"",
+  "to": "        pass",
+  "reddens": [
+   "wrong, \"I was right\" is good",
+   "wrong, \"I was right\", after a hint is hard"
+  ]
+ }
+]

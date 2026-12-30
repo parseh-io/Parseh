@@ -2,8 +2,9 @@
 """THE NETWORK A SMART TEST GIVES PARSEH (a0.8.8).  Internal: under tests/, which no release carries.
 
     web.answers((r"^https://kaikki\\.org/.*Catalan", b"{...}", 1),      this address answers these bytes, after a second
-                (r"^https://kaikki\\.org/.*Turkish", web.SILENT),       this one takes the question and never answers
+                (r"^https://kaikki\\.org/.*Turkish", web.SILENT),       this one takes the question and never answers: Parseh's own limit ends it
                 (r"^https://example\\.org/", web.REFUSED),             this one is not there
+                (r"^https://example\\.net/", web.LOST),                this one hangs up without a word
                 (r"^https://.*api", lambda url, data: b"..."))         and this one answers what it is asked
 
 What Parseh asks through urllib.request.urlopen is answered here, HEAD and Range too; an address with no answer is a red
@@ -16,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 
-SILENT, REFUSED = "silent", "refused"
+SILENT, LOST, REFUSED = "silent", "lost", "refused"
 SITES, ASKED = [], []
 
 
@@ -53,6 +54,11 @@ def urlopen(req, data=None, timeout=None, **_k):
         if body == REFUSED:
             raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
         if body == SILENT:
+            if not timeout:
+                raise AssertionError("asked with no limit, and nobody answers: Parseh would wait for ever for %s" % url)
+            time.sleep(timeout)
+            raise urllib.error.URLError(TimeoutError("timed out"))
+        if body == LOST:
             raise urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))
         if callable(body):
             body = body(url, req.data)

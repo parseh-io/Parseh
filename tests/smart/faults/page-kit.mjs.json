@@ -1,0 +1,92 @@
+[
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, tablet-sideways: the keyboard and its bar",
+  "file": "lib/devkit.js",
+  "from": "set(formOf(w, fh), kb",
+  "to": "set(formOf(w, h), kb",
+  "why": "the form read from the height the keyboard leaves",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the page, a sheet, a dialog",
+  "file": "lib/devkit.js",
+  "from": "      return fn();\n",
+  "to": "      return void fn;\n",
+  "why": "back forgets to close what is open",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.css",
+  "from": "bottom:var(--dk-kb-over,0px);width:auto",
+  "to": "bottom:var(--dk-kb);width:auto",
+  "why": "the keyboard counted twice",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the big sheet and the slots",
+  "file": "lib/devkit.js",
+  "from": "var sc = scrollerOf(f);",
+  "to": "var sc = null;",
+  "why": "the field kept in view by the window only",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: the select mode",
+  "file": "lib/devkit.js",
+  "from": "var n = rangeTo(ch[0], ch[ch.length - 1]);",
+  "to": "var n = 0;",
+  "why": "no range",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: a band over the bar, the ✎ in it",
+  "file": "lib/devkit.js",
+  "from": "var head = el('div', 'dk-sheet-head');",
+  "to": "var head = el('header', 'dk-sheet-head');",
+  "why": "the sheet's head a <header> again, under a page's own rules",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: a band over the bar, the ✎ in it",
+  "file": "lib/devkit.js",
+  "from": "if (o.exclusive) {",
+  "to": "if (false) {",
+  "why": "the page's own taps on a block run too",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: a band over the bar, the ✎ in it",
+  "file": "lib/devkit.js",
+  "from": "pen.addEventListener('pointerup', function () { setTimeout(function () { if (!pen.hidden && picked) act(); }, 80); });",
+  "to": "",
+  "why": "the ✎ waits for a click that a phone does not send",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, phone: a band over the bar, the ✎ in it",
+  "file": "lib/devkit.js",
+  "from": "    bar.appendChild(done);\n    document.body.appendChild(bar);",
+  "to": "    bar.insertBefore(done, bar.firstChild);\n    document.body.appendChild(bar);",
+  "why": "Done at the band's start",
+  "reddens": []
+ },
+ {
+  "in": "page/kit.mjs",
+  "test": "kit, tablet-sideways: what a side sheet says, rows, tiles",
+  "file": "lib/devkit.js",
+  "from": "if (w) { root.setAttribute('data-dk-side', '');",
+  "to": "if (false) {",
+  "why": "nobody is told that a side sheet is open",
+  "reddens": []
+ }
+]

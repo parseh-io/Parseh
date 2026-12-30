@@ -130,7 +130,7 @@ def stand(s, app=False, turkish=None):
     serve._reading_module = lambda kind, *a, **k: FakeCorpus if kind == "corpus" else module(kind, *a, **k)
     s.web((r"kaikki\.org/.*Catalan", extract("gos", "ca", "dog", "El gos dorm.", "The dog sleeps."), 1),
           (r"kaikki\.org/.*Italian", extract("cane", "it", "dog", "Il cane dorme.", "The dog sleeps."), 1),
-          (r"kaikki\.org/.*Turkish", web.SILENT if turkish is None else turkish),
+          (r"kaikki\.org/.*Turkish", web.LOST if turkish is None else turkish),
           ("^" + getfreq.BASE.replace(".", r"\."), web.REFUSED))
     return s
 

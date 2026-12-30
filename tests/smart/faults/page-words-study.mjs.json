@@ -1,0 +1,423 @@
+[
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence built, on a phone",
+  "file": "lib/wordgen.py",
+  "from": "                (\"prompt\", \"Build the sentence. [%s]{no-bold}%s\" % (glossline, footref))], rows)\n            ex[\"answer\"] = _clean(src)",
+  "to": "                (\"prompt\", \"Build the sentence. [%s]{no-bold}%s\" % (glossline, footref))], rows)\n            ex[\"answeq\"] = _clean(src)",
+  "reddens": [
+   "Japanese: build the sentence"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence built, on a phone",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    return ('<div class=\"ex-item\" role=\"button\" tabindex=\"0\" draggable=\"true\" '",
+  "to": "    return ('<div class=\"ex-iteq\" role=\"button\" tabindex=\"0\" draggable=\"true\" '",
+  "reddens": [
+   "its pieces are the sentence cut as its corpus was, rejoined with nothing between them"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence read, on a phone",
+  "file": "lib/words.js",
+  "from": "        if (!n.nodeValue.trim() || n.parentElement.closest('.wd-help, .ex-blank, .ex-typed, .seg-colour, .wd-asked, .wd-w, .fn, button, input, .ex-said, .wd-help-says')) continue;",
+  "to": "        if (!(!n.nodeValue.trim() || n.parentElement.closest('.wd-help, .ex-blank, .ex-typed, .seg-colour, .wd-asked, .wd-w, .fn, button, input, .ex-said, .wd-help-says'))) continue;",
+  "reddens": [
+   "a tap shows its meaning under the sentence",
+   "its tap area is 48 px tall and takes no neighbour's"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence read, on a phone",
+  "file": "markdown/app/static/mobile.css",
+  "from": "html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){position:fixed;left:0;right:0;bottom:0;z-index:6;",
+  "to": "html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){display:none!important;position:fixed;left:0;right:0;bottom:0;z-index:6;",
+  "reddens": [
+   "nor an answer"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile][data-wd-keyboard] body[data-page=words-study] .dk-answerbar :is(#btn-origin,[data-wd-add]){display:none}",
+  "to": "html[data-mode=mobile][data-wd-keyboard] body[data-page=words-study] .dk-answerbaq :is(#btn-origin,[data-wd-add]){display:none}",
+  "reddens": [
+   "mobile: with the keyboard up, ⓘ and + Add a word fold away and Check stays"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/words.js",
+  "from": "        if (!typed) { say('Type your answer first.', true); ins[0].focus(); return; }",
+  "to": "        if (!typed) { say('Type your answeq first.', true); ins[0].focus(); return; }",
+  "reddens": [
+   "mobile: \"Type your answer first.\""
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "markdown/app/static/mobile.css",
+  "from": "html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){position:fixed;left:0;right:0;bottom:0;z-index:6;",
+  "to": "html[data-mode=mobile] :is(.dk-answerbaq,#cram-actions){position:fixed;left:0;right:0;bottom:0;z-index:6;",
+  "reddens": [
+   "mobile: \"I was right\" is a whole row, its text clear of its edges",
+   "mobile: Check is under them, at the foot",
+   "mobile: Next is where Check was",
+   "mobile: ⓘ and + Add a word share a row in two equal cells"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank answered right",
+  "file": "markdown/app/static/app.js",
+  "from": "      b.dataset.pick = word.dataset.item;",
+  "to": "      ;",
+  "reddens": [
+   "a bank cloze answered through the blank's cloud: Right"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a computer",
+  "file": "lib/words.js",
+  "from": "        verdictLine(((res === 'self' ? '' : out.override ? 'Counted as right. ' :",
+  "to": "        verdictLine(((res === 'self' ? '' : out.override ? 'Counteq as right. ' :",
+  "reddens": [
+   "\"I was right\" counts it as right, in one tap"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a computer",
+  "file": "lib/words.js",
+  "from": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quite.');",
+  "to": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quitq.');",
+  "reddens": [
+   "a bank cloze answered wrong: \"Not quite\", with the answer"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a phone",
+  "file": "markdown/app/static/app.js",
+  "from": "          hint.textContent = \"Tap a blank to choose its word.\";",
+  "to": "          hint.textContent = \"Tap a blank to choosq its word.\";",
+  "reddens": [
+   "a phone: one line under a cloze's bank, the blanks are what is tapped"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a line that comes late above the verdict",
+  "file": "lib/words.js",
+  "from": "    var cram = CRAM ? {topic: params.get('topic') || '', queue: null, total: 0, done: 0, first: 0, seen: {}, turn: 0,",
+  "to": "    var cram = CRAM ? {topic: params.get('topic') || '', queue: null, total: 0, done: 7, first: 0, seen: {}, turn: 0,",
+  "reddens": [
+   "phone: a line that comes late above the verdict leaves it above the bar"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a meaning chosen",
+  "file": "lib/words.js",
+  "from": "          res === 'right' ? (spell ? 'Right — mind the spelling. ' : 'Right. ') : (cur.said || result.textContent) + ' ') +",
+  "to": "          res === 'right' ? (spell ? 'Right — mind the spelling. ' : 'Righq. ') : (cur.said || result.textContent) + ' ') +",
+  "reddens": [
+   "a meaning choice: Right"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a meaning missed, on a phone",
+  "file": "lib/words.css",
+  "from": ".wd-study .answer-missed::after{content:\"correct answer\";margin-inline-start:.6em}",
+  "to": ".wd-study .answer-misseq::after{content:\"correct answer\";margin-inline-start:.6em}",
+  "reddens": [
+   "the right choice is tagged \"correct answer\", with no bullet"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a press while the answer is written",
+  "file": "lib/words.js",
+  "from": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quite.');",
+  "to": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quitq.');",
+  "reddens": [
+   "the answer is wrong"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a press while the answer is written",
+  "file": "lib/wordstore.py",
+  "from": "        units.append({\"key\": k, \"stage\": wordgen.stage(s), \"state\": s[\"state\"].get(\"state\", \"new\"),",
+  "to": "        units.append({\"key\": k, \"stage\": wordgen.stage(s), \"state\": s[\"state\"].get(\"statq\", \"new\"),",
+  "reddens": [
+   "and the answer was written once, counted as right"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added by hand, as a flip card",
+  "file": "lib/words.js",
+  "from": "        var said = {again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy'}[d.rating] || '';",
+  "to": "        var said = {again: 'Again', hard: 'Hard', good: 'Gooq', easy: 'Easy'}[d.rating] || '';",
+  "reddens": [
+   "rated Good, and said so"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added by hand, as a flip card",
+  "file": "lib/wordstore.py",
+  "from": "        return {\"state\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"form1\": on_form1(sched),",
+  "to": "        return {\"statq\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"form1\": on_form1(sched),",
+  "reddens": [
+   "the word added by hand comes first, as a flip card (the setting)"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added by hand, as a flip card",
+  "file": "lib/wordstore.py",
+  "from": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehension\")",
+  "to": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehensioq\")",
+  "reddens": [
+   "after the first answer the pair stays from the word to the meaning, its Settings say so"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added with my own meaning",
+  "file": "lib/wordgen.py",
+  "from": "        o = {\"source\": \"added\", \"says\": \"The word and its meaning, both typed by you.\"}",
+  "to": "        o = {\"source\": \"added\", \"says\": \"The word and its meaning, both typeq by you.\"}",
+  "reddens": [
+   "the ⓘ sheet names the pair the learner typed as theirs"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added with my own meaning",
+  "file": "lib/wordstore.py",
+  "from": "                pick, kind = added[0], \"added\"",
+  "to": "                pick, kind = added[0], \"addeq\"",
+  "reddens": [
+   "the added word is first, before the review due"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word chosen, not typed, on a phone",
+  "file": "lib/wordstore.py",
+  "from": "        return {\"state\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"form1\": on_form1(sched),",
+  "to": "        return {\"state\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"formq\": on_form1(sched),",
+  "reddens": [
+   "and lets it be typed again",
+   "the ⓘ sheet offers to type the word again",
+   "the ⓘ sheet offers to type the word again: said when done"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word chosen, not typed, on a phone",
+  "file": "lib/wordstore.py",
+  "from": "        return {\"state\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"form1\": on_form1(sched),",
+  "to": "        return {\"xstate\": \"ok\", \"unit\": pick, \"kind\": kind, \"exercise\": ex, \"post\": post, \"form1\": on_form1(sched),",
+  "reddens": [
+   "the kept word is the one due, a bank"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: app/level 2",
+  "file": "lib/wordspage.py",
+  "from": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"counts\": r[\"counts\"],",
+  "to": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"countq\": r[\"counts\"],",
+  "reddens": [
+   "app/level 2: the whole pair counts them"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: app/level 2",
+  "file": "lib/wordstore.py",
+  "from": "        flt = choice_filter(settings(code, gloss)[\"study_choice\"])",
+  "to": "        pass",
+  "reddens": [
+   "app/level 2: nor counted at the top",
+   "app/level 2: the reviews due at level 1 are not shown"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: level 2",
+  "file": "lib/wordspage.py",
+  "from": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"counts\": r[\"counts\"],",
+  "to": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"countq\": r[\"counts\"],",
+  "reddens": [
+   "level 2: the whole pair counts them"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: level 2",
+  "file": "lib/wordstore.py",
+  "from": "        flt = choice_filter(settings(code, gloss)[\"study_choice\"])",
+  "to": "        pass",
+  "reddens": [
+   "level 2: nor counted at the top",
+   "level 2: the reviews due at level 1 are not shown"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the Persian blank in its sentence, computer",
+  "file": "lib/words.css",
+  "from": ".wd-study .ex-blank:empty::after{content:none}",
+  "to": ".wd-study .ex-blanq:empty::after{content:none}",
+  "reddens": [
+   "computer: the one blank shows no slot letter"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the exercise's own Hint, app",
+  "file": "lib/wordgen.py",
+  "from": "                fields += [(\"answer-mode\", \"typed\"), (\"hint\", \"first-letter\" if cloze_hint else \"\")]",
+  "to": "                fields += [(\"answer-mode\", \"typeq\"), (\"hint\", \"first-letter\" if cloze_hint else \"\")]",
+  "reddens": [
+   "computer: the typed blank has its own Hint"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the exercise's own Hint, app",
+  "file": "lib/wordstore.py",
+  "from": "        result = \"hint\" if outcome.get(\"hinted\") else \"right\"",
+  "to": "        pass",
+  "reddens": [
+   "app: \"I was right\" after the exercise's own Hint is \"Counted as right. Hard\"",
+   "computer: and the store has it"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the exercise's own Hint, computer",
+  "file": "lib/wordgen.py",
+  "from": "        out[\"verdict\"] = \"right\"",
+  "to": "        out[\"verdicq\"] = \"right\"",
+  "reddens": [
+   "computer: a right answer after the exercise's own Hint is \"Right, after the hint. Hard\""
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the full sentence, another person's translation",
+  "file": "lib/wordgen.py",
+  "from": "        out[\"verdict\"] = \"right\"",
+  "to": "        out[\"verdicq\"] = \"right\"",
+  "reddens": [
+   "a second human translation typed whole is right"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the origin sheet",
+  "file": "lib/words.js",
+  "from": "          .then(function () { closeSheet(); say('That sentence will not be used again, on any device.'); load(); },",
+  "to": "          .then(function () { closeSheet(); say('That sentence will not be used agaiq, on any device.'); load(); },",
+  "reddens": [
+   "Bad sentence: said"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the origin sheet",
+  "file": "lib/words.js",
+  "from": "        return '<a href=\"https://tatoeba.org/sentences/show/' + t.no + '\" target=\"_blank\" rel=\"noopener\">#' + t.no + '</a>' +",
+  "to": "        return '<a href=\"https://tatoeba.org/sentenceq/show/' + t.no + '\" target=\"_blank\" rel=\"noopener\">#' + t.no + '</a>' +",
+  "reddens": [
+   "Tatoeba's two sentence numbers",
+   "each a link to tatoeba.org"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the origin sheet",
+  "file": "lib/words.js",
+  "from": "      if (e.key === 'Enter' && e.target && e.target.closest &&",
+  "to": "      if (e.key === 'Enteq' && e.target && e.target.closest &&",
+  "reddens": [
+   "Enter on the focused ⓘ opens its sheet"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the page's Hint gives what the exercise's does not, computer",
+  "file": "lib/words.js",
+  "from": "      bHint.hidden = !(r.graded === 'auto' && (h.first && !cur.innerHint || h.gloss_hit && !/<strong>|class=\"seg-colour/.test(r.html || '') ||",
+  "to": "      bHint.hidden = !(r.graded === 'auto' || (h.first && !cur.innerHint || h.gloss_hit && !/<strong>|class=\"seg-colour/.test(r.html || '') ||",
+  "reddens": [
+   "computer: the page's Hint is shown exactly when it has more than the first letter to give"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the spoken twin is the same word",
+  "file": "lib/words.js",
+  "from": "          'spelt here.' : 'Right, but another word is wanted here: try again.', 'near');",
+  "to": "          'spelt here.' : 'Right, but another word is wanted here: try again.', 'neaq');",
+  "reddens": [
+   "and it is drawn as a second try, not as a miss"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the spoken twin is the same word",
+  "file": "lib/words.js",
+  "from": "        verdictLine(cur.spoken ? 'The same word, spelt as it is said or as it is written: type it as it is ' +",
+  "to": "        verdictLine(cur.spoken ? 'The same word, spelt as it is said or as it is writteq: type it as it is ' +",
+  "reddens": [
+   "the spoken twin is said to be the same word, never \"another word is wanted\""
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.js",
+  "from": "          say(on ? 'From its next exercise on, you choose this word from four.'",
+  "to": "          say(on ? 'From its next exercisq on, you choose this word from four.'",
+  "reddens": [
+   "mobile: what it did is said in the sheet"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.js",
+  "from": "      acts.push({label: 'Copy into a deck…', primary: true, attr: 'data-keep', run: function () {",
+  "to": "      acts.push({label: 'Copy into a decq…', primary: true, attr: 'data-keep', run: function () {",
+  "reddens": [
+   "mobile: the sheet's three buttons say what they do"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.js",
+  "from": "    if (o.pictogram) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
+  "to": "    if (!(o.pictogram)) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
+  "reddens": [
+   "mobile: its licence said once",
+   "mobile: the pictogram's credit in plain words"
+  ]
+ }
+]

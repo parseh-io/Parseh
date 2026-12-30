@@ -152,7 +152,13 @@ const hang = (p, what, ms) => { let t; return Promise.race([p, new Promise((_, n
 
 /* ---------------- one test */
 /* `faults` and `cover`: prove.py's.  cover -> out.cover = {file: [[from, to], ...]}, what of each script and style was used */
-export async function play(test, where, faults = [], cover = false) {
+export async function play(test, ...more) {
+  const out = await played(test, ...more);
+  // the stage's own tests (page/tools.mjs): the checks that must be red there
+  for (const name of test.opts.reddens || []) { const c = out.find(c => c.name === name); if (c) Object.assign(c, {ok: !c.ok, seen: c.ok ? 'it was green' : null}); else out.push({name, ok: false, seen: 'said nothing'}); }
+  return out;
+}
+async function played(test, where, faults = [], cover = false) {
   const out = [], HANG = faults.length ? 6000 : STOP, o = test.opts, f = FORMS[o.form || 'desk'];
   if (!f) throw Error(`no such form: ${o.form}`);
   const line = await Line.open(where), sc = await line.say({do: 'start', scene: o.scene, faults: faults.filter(f => f.file.endsWith('.py')), cover});
@@ -226,8 +232,10 @@ export async function play(test, where, faults = [], cover = false) {
     const look = () => hang(p.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
                             () => 'the page drew what it was told', HANG);
     async function quietNet() { const t0 = performance.now(); for (;;) { const l = await look(); if (!l.busy || holding.some(h => h.open && h.seen)) return l; if (performance.now() - t0 > HANG) throw Error('never: every request of the page answered, its fonts and pictures in'); } }
-    const tick = async ms => { passed += ms; await p.clock.runFor(ms); };
-    t.move = async ms => { while (ms > 0) { const step = Math.min(ms, 1000); await tick(step); ms -= step; await again(); await quietNet(); } };
+    // (what a timer of the page's throws comes back here, once the others have run: it is the page's error, not the test's)
+    const tick = async ms => { passed += ms; await p.clock.runFor(ms).catch(e => { if (!/_callFirstTimer/.test(e.stack || '')) throw e; errors.push('threw: ' + e.message.replace('clock.runFor: ', '').split('\n')[0]); }); };
+    // (first what is under way arrives: an answer comes at the hour it was asked at, before any later one, on any computer)
+    t.move = async ms => { await quietNet(); while (ms > 0) { const step = Math.min(ms, 1000); await tick(step); ms -= step; await again(); await quietNet(); } };
     t.settle = async (quiet = 300) => {
       let was = (await quietNet()).shape;
       for (let k = 0; ; k++) {
@@ -328,6 +336,8 @@ export async function play(test, where, faults = [], cover = false) {
   }
   const c = checker(out);
   c.eq(away, [], 'the page asked no other computer');
+  const end = await line.say({do: 'end'}).catch(e => ({printed: String(e)}));
+  c.eq(end.printed || end.failed || '', '', 'the server printed no traceback');
   c.eq(errors.filter(e => !(o.expect || []).some(x => x.test(e))), [], 'the page threw and logged no error');
   over = true;
   await ctx.close().catch(() => {});

@@ -15,7 +15,7 @@ async function read(files) {
 }
 if (verb === 'list') {
   await read(rest);
-  const tests = [...fns.FNS.map(t => ({file: t.file, name: t.name, kind: 'A'})), ...stage.TESTS.map(t => ({file: t.file, name: t.name, kind: 'B', scene: t.opts.scene}))];
+  const tests = [...fns.FNS.map(t => ({file: t.file, name: t.name, kind: 'A', src: String(t.fn)})), ...stage.TESTS.map(t => ({file: t.file, name: t.name, kind: 'B', scene: t.opts.scene, src: String(t.fn)}))];
   console.log('TESTS ' + JSON.stringify(tests));
 } else {
   const [line, what, out] = rest, {many, files, jobs} = JSON.parse(await Deno.readTextFile(what)), said = [];

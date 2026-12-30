@@ -3,7 +3,7 @@
 
     python3 tests/smart/lint.py
 
-Read from the text of every test of kinds A and B, before anything runs.  No rule can be switched off for a line: a test
+Read from the text of every test of kinds A and B but the tools' own (fn/tools.py, page/tools.mjs), before anything runs.  No rule can be switched off for a line: a test
 that needs one of these is of another kind.  What a text cannot show (a server started by a function a test calls) the
 guard refuses while it runs (fn.py), and stage.mjs has no way to wait.
   server      a server started: startServer, startDevice, serve.main, a harness's serve
@@ -58,7 +58,9 @@ def everything():
     out = []
     for f in sorted([*HERE.glob("fn/*"), *HERE.glob("page/*"), *HERE.glob("scenes/*")]):
         if f.suffix in (".py", ".mjs"):
-            out += lint("tests/smart/%s/%s" % (f.parent.name, f.name), f.read_text(encoding="utf-8"))
+            found = lint("tests/smart/%s/%s" % (f.parent.name, f.name), f.read_text(encoding="utf-8"))
+            # the tools' own tests show that what is asked for here is refused, or stands still, while it runs
+            out += [] if f.stem == "tools" else found
     return out
 
 
