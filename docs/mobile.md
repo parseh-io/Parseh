@@ -1412,7 +1412,7 @@ each one lives:
 **Both ways are driven on every run** of `tests/mobile_pages.mjs`. As
 launched, its Chromium has the background download, so a book is kept that
 way through every keep assertion the suite had; at its end the suite runs its
-parts *offline* and *checkout* again, by itself and only after the first run
+part *offline* again, by itself and only after the first run
 has closed (never at once), with `MOBILE_KEEP_WAY=worker` — the same Chromium
 launched with `--disable-blink-features=BackgroundFetch`, the API gone from
 the page and the worker alike, as on the iPad — through the very same

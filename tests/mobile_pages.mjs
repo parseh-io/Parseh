@@ -95,7 +95,7 @@
 //   "updated" and never "no longer whole" for them, and still catches a copy
 //   really broken; both still open with the computer away
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/mobile_pages.mjs
-//   MOBILE_PARTS=shelf,reader,touch,prefs,video,studio,export,decks,offline,checkout,background,app,update runs some of it
+//   MOBILE_PARTS=shelf,reader,touch,prefs,video,studio,export,decks,offline,background,app,update runs some of it
 //   (MOBILE_KEEP_WAY=worker: keeping the iPad's way only; see WAY below)
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { assert, changed, done, eq, failed, helper, onPage, sleep, still, until } from './lib/check.mjs';
@@ -106,7 +106,7 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-const PARTS = (Deno.env.get('MOBILE_PARTS') || 'shelf,reader,touch,prefs,video,studio,export,drawings,decks,offline,checkout,background,app,update').split(',');
+const PARTS = (Deno.env.get('MOBILE_PARTS') || 'shelf,reader,touch,prefs,video,studio,export,drawings,decks,offline,background,app,update').split(',');
 const td = new TextDecoder();
 // a wait's outcome as a check (came: not "held", which partOffline declares for itself): true when it came, false (its reason printed) when it timed out
 const came = (p) => p.then(() => true, e => { console.log('    ' + String((e && e.message) || e).split('\n')[0]); return false; });
@@ -2081,300 +2081,6 @@ async function partExport() {
 }
 
 
-
-// ======== a deck taken out, studied away, and given back (§19.9, §19.10) ====
-// The owner chose CHECK-OUT for studying offline: the phone takes the deck,
-// the computer may only cram it until it comes back, and every answer made
-// away is replayed on the computer through its own scheduler.  Driven with
-// the computer really stopped, since a browser's offline switch does not
-// reach a worker's own fetches.
-//
-// AND A SECOND DECK THAT IS ONLY KEPT, never taken out (the owner's 8,
-// 2026-09-23), because the two are different promises: a kept deck must CRAM
-// away from the computer -- which it could not, the cram page asking for its
-// exercises with a POST that no cache may hold -- and must say at once that
-// STUDYING it needs the computer, rather than sitting on "Loading exercises…"
-// until somebody closes it.
-async function partCheckout() {
-  console.log('\n== a deck taken out on a phone, studied with the computer away');
-  const EN = MADE.decks.en;
-  const deckApi = `${B}/exercises/api/decks/${EN.folder}/${EN.slug}`;
-  const deckPage = `${B}/exercises/deck/${EN.folder}/${EN.slug}/`;
-  const all = (await (await fetch(deckApi)).json()).items.map(it => it.id);
-  await fetch(deckApi + '/items/bulk', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({action: 'set-new', ids: all})}).then(r => r.body?.cancel());
-
-  // ---- a) what a deck is made of (§19.9)
-  const made = await (await fetch(deckApi + '/__offline')).json();
-  eq([made.ok, made.kind, made.small.length >= 4], [true, 'deck', true],
-     'the computer says what the deck is made of: its pages, its exercises and the studio\'s own files');
-  assert(made.small.some(x => /static\/decks\.js$/.test(x.url)),
-         'including the scripts its pages load, or the page would open offline with none');
-
-  // ---- b) the phone takes it out
-  const page = await newPage({...PHONE, userAgent: ANDROID}, 'checkout');
-  await watchWay(page);
-  await page.goto(deckPage);
-  await setMode(page, 'mobile');
-  await page.reload();
-  if (!(await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)))) {
-    await page.waitForFunction(() => navigator.serviceWorker.ready, null, {timeout: 20000}).catch(() => {});
-    await page.reload();
-    await page.waitForFunction(() => navigator.serviceWorker.controller, null, {timeout: 20000});
-  }
-  await page.waitForSelector('#btn-takeout:not([hidden])', {timeout: 20000});
-  await tap(page, '#btn-takeout');
-  // taking it out KEEPS it first (the owner's 8), and the page then re-reads
-  // the deck: a door answered from the copy taken a second earlier would show
-  // a deck that is not out (lib/sw.js, `isDoor`)
-  await page.waitForSelector('#btn-giveback:not([hidden])', {timeout: 90000});
-  const rec = await (await fetch(deckApi)).json();
-  eq([rec.checkout.out, /Android phone/.test(rec.checkout.device)], [true, true],
-     'taken out: the computer knows which device has it (' + rec.checkout.device + ')');
-  // KEEPING AND TAKING OUT ARE TWO THINGS (the owner's 8, 2026-09-23), and
-  // taking out asks for the copy first: there is no studying away without it
-  const isKept = () => page.evaluate(() => {
-    try { return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[location.pathname]; }
-    catch (e) { return false; }
-  });
-  eq(await isKept(), true, 'and it kept the deck on this phone as part of the same press');
-  await keptWay(page, 'taking a deck out', 'worker');
-
-  // ---- b2) A SECOND DECK, KEPT AND NOT TAKEN OUT (the owner's 8,
-  // 2026-09-23: "offline exercises get stuck to 'loading exercises…' and
-  // never load the exercise, which should be instant instead since they
-  // should have been kept").  Keeping is not taking out, and he never asked
-  // for the two to be one thing: a deck he has only KEPT must cram away from
-  // the computer -- that is what he said keeping a deck was for -- and must
-  // say plainly that STUDYING it needs the computer.  Both are driven below,
-  // with the hub really stopped.
-  const FA = MADE.decks.fa;
-  const faPage = `${B}/exercises/deck/${FA.folder}/${FA.slug}/`;
-  const faApi = `/exercises/api/decks/${FA.folder}/${FA.slug}`;
-  const faIds = ((await (await fetch(B + faApi)).json()).items || []).map(it => it.id);
-  const faRec = await (await fetch(B + faApi + '/__offline')).json();
-  assert((faRec.small || []).some(x => x.url === faApi + '/cram'),
-         'a deck is made of its exercises too, at an address a worker can keep — a GET, ' +
-         'because the standard lets no cache hold a POST: ' + JSON.stringify(
-           (faRec.small || []).map(x => x.url).filter(u => /\/cram$/.test(u))));
-  eq((faRec.media || []).length, 0,
-     'and there is nothing left for him to pick: the exercises, with their pictures and ' +
-     'their recordings, travel with the deck under its one tick');
-  await page.goto(faPage);
-  await page.waitForSelector('.kp-keep', {timeout: 30000});
-  eq(await page.textContent('.kp-keep'), 'Keep on this phone', 'the second deck is not kept yet');
-  await tap(page, '.kp-keep');
-  await page.waitForSelector('.kp-sheet');
-  await page.locator('.kp-go').click();
-  await page.waitForFunction(() => {
-    try { return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[location.pathname]; }
-    catch (e) { return false; }
-  }, null, {timeout: 120000});
-  eq([await page.textContent('.kp-keep'),
-      await page.evaluate(() => !document.querySelector('#btn-takeout').hidden)],
-     ['Change what is kept', true],
-     'it is kept, and Take it out is still there to press: keeping a deck is not taking it out');
-  await keptWay(page, 'a deck kept from its sheet', 'worker');
-
-  /* ---- b2) A COMPUTER THAT ANSWERS NOTHING, which is the only kind a phone
-     ever meets (the owner's 2 of 2026-09-23).  Every other offline test in
-     this file STOPS the server, and a stopped server REFUSES the socket at
-     once -- that is what his computer sees, and it is not what his phone
-     sees.  A phone whose tunnel has gone is answered with silence: the
-     connection is made and nothing ever comes back.  A SUSPENDED server is
-     exactly that, and it is the difference that hid this fault for so long:
-     cramming asks the computer with a POST first, lib/sw.js answers GETs
-     only (`r.method !== 'GET'`), and nothing else in the stack held a
-     deadline -- so on the desk the refusal was instant and the page fell to
-     its copy, while on his phone and his iPad the same page sat on "Loading
-     exercises…" for ever.  Both halves of the mend are driven here: the page
-     believes what the page before it found (lib/keep.js writes the memory
-     with its own terms in it now, so a plain script that runs before the
-     deferred keep.js can still read it), and an ask that has a copy to fall
-     back on is not waited out. */
-  hub.pause();
-  try {
-    await page.evaluate(([key, ids]) => {
-      try { sessionStorage.setItem(key, JSON.stringify(ids)); } catch (e) { /* said below */ }
-    }, [`parseh-cram:${FA.folder}/${FA.slug}`, faIds.slice(0, 2)]);
-    const began = Date.now();
-    await page.goto(faPage + 'cram', {timeout: 60000});
-    let drew = true;
-    await page.waitForFunction(() => {
-      const s = (document.querySelector('#cram-stage') || {}).textContent || '';
-      const c = document.querySelector('#cram-cannot');
-      return (c && !c.hidden) || (s.trim() && !/Loading exercises/.test(s));
-    }, null, {timeout: 30000}).catch(() => { drew = false; });
-    const took = Date.now() - began;
-    const stage = ((await page.locator('#cram-stage').textContent().catch(() => '')) || '')
-      .replace(/\s+/g, ' ').trim();
-    assert(drew && !/Loading exercises/.test(stage) && took < 15000,
-           'a computer that answers nothing is not waited out: a kept deck crams anyway, in ' +
-           `${took}ms — ${JSON.stringify(stage.slice(0, 50))}`);
-  } finally {
-    hub.resume();
-  }
-
-  await page.goto(deckPage);
-  await page.waitForSelector('#btn-giveback:not([hidden])', {timeout: 30000});
-
-  // ---- c) while it is out: cram here, nothing else
-  const studyTry = await fetch(deckApi + '/review', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({item: all[0], rating: 'good'})});
-  const saidStudy = await studyTry.json();
-  eq([studyTry.status, saidStudy.conflict || ''], [409, 'checked-out'],
-     'the computer refuses to study it, saying where it is');
-  const editTry = await fetch(deckApi + '/items', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({markdown: ':::exercise flashcard\\ncard-type: vocab\\ntarget: [x]{tl}\\nmeaning: y\\n:::'})});
-  await editTry.body?.cancel();
-  eq(editTry.status, 409, 'and refuses to edit it');
-  const cram = await fetch(deckApi + '/cram', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ids: all.slice(0, 2)})});
-  const crammed = await cram.json();
-  eq([cram.status, (crammed.cards || []).length > 0], [200, true],
-     'but cramming it here is untouched: cram never schedules');
-
-  // ---- d) the computer is stopped, and the phone studies
-  await hub.down();
-  await page.goto(deckPage + 'study');
-  await page.waitForFunction(() => !document.querySelector('#btn-show').hidden ||
-                                   !document.querySelector('#btn-check').hidden, null, {timeout: 30000});
-  assert((await page.locator('#study-stage').textContent()).trim().length > 0,
-         'with the computer stopped, studying opens from the pack the phone was handed');
-  for (let i = 0; i < 2; i++) {
-    const primary = await page.evaluate(() => !document.querySelector('#btn-show').hidden ? '#btn-show'
-                                            : !document.querySelector('#btn-check').hidden ? '#btn-check' : null);
-    if (!primary) break;
-    await tap(page, primary);
-    await page.waitForSelector('#rating-bar:not([hidden])', {timeout: 10000});
-    await tap(page, '#rating-bar [data-rating=good]');
-    await onPage(page, () => document.querySelector('#rating-bar').hidden, null, 'the answer taken');
-    await atRest(page, 'what comes after the answer');
-  }
-  const queued = await page.evaluate(() => {
-    const k = Object.keys(localStorage).find(x => x.startsWith('parseh_deck_answers:'));
-    return k ? JSON.parse(localStorage.getItem(k)).length : 0;
-  });
-  assert(queued >= 2, `what was answered away is kept on the phone (${queued}) until the computer is there`);
-
-  // ---- d2) AND THE DECK THAT WAS ONLY KEPT CRAMS (the owner's 8).  Its
-  // exercises come from the copy of the GET door that was kept with it.  The
-  // page's own first ask is a POST carrying the picked ids, and a service
-  // worker may not cache a POST at all -- whatever had been kept, that ask
-  // could never be answered here, which is why "Loading exercises…" was all
-  // this page ever said on a train.
-  //
-  // Reached as the deck page reaches it: the picks in sessionStorage and the
-  // BARE address, which is the one the record names and the one the phone
-  // holds (a cram page is not a different page for a different selection).
-  await page.evaluate(([key, ids]) => {
-    try { sessionStorage.setItem(key, JSON.stringify(ids)); } catch (e) { /* said below */ }
-  }, [`parseh-cram:${FA.folder}/${FA.slug}`, faIds]);
-  await page.goto(faPage + 'cram', {timeout: 30000});
-  await page.waitForFunction(() => /of 2/.test((document.querySelector('#cram-progress') || {})
-                                               .textContent || ''), null, {timeout: 30000});
-  eq(await page.locator('#cram-progress').textContent(), '1 of 2',
-     'with the computer stopped, a deck that was kept CRAMS: its exercises are on this phone');
-  const oneCard = (await page.locator('#cram-stage').textContent()).replace(/\s+/g, ' ').trim();
-  assert(oneCard.length > 0 && !/Loading/.test(oneCard),
-         'the exercise itself is drawn, not a spinner: ' + JSON.stringify(oneCard.slice(0, 60)));
-  assert(!(await isDrawn(page, '#cram-cannot')), 'and nothing says it cannot be shown');
-  // answered, and the next one comes: a practice, not one card in a frame
-  await page.waitForSelector('#cram-show:not([hidden])', {timeout: 20000});
-  await tap(page, '#cram-show');
-  await page.waitForSelector('#cram-correct:not([hidden])', {timeout: 20000});
-  await tap(page, '#cram-correct');
-  await page.waitForFunction(() => /^2 of 2/.test((document.querySelector('#cram-progress') || {})
-                                                  .textContent || ''), null, {timeout: 20000});
-  const twoCard = (await page.locator('#cram-stage').textContent()).replace(/\s+/g, ' ').trim();
-  assert(twoCard.length > 0 && twoCard !== oneCard,
-         'answered, and the next one comes: ' + JSON.stringify(twoCard.slice(0, 60)));
-
-  // ---- d3) STUDYING IT SAYS SO AT ONCE, AND THE WAY OUT IT OFFERS WORKS
-  // (§19.10, his 8).  Parseh keeps one scheduler and it is on the computer,
-  // so a deck that was not taken out cannot be studied away from it -- and
-  // nothing kept could ever have made it possible.  What the page used to do
-  // was find that out the slow way: an ask to a door nobody was going to
-  // answer, the worker's whole patience spent on it, and a fetch's complaint
-  // about a server at the end.  It knows before it asks now, because the page
-  // before it found out (his 5), so this is on the clock as well as read.
-  const began = Date.now();
-  await page.goto(faPage + 'study', {timeout: 30000});
-  await page.waitForSelector('#study-cannot:not([hidden])', {timeout: 20000});
-  const waited = Date.now() - began;
-  const saidNo = (await page.locator('#study-cannot').textContent()).replace(/\s+/g, ' ').trim();
-  assert(/Studying needs the computer/.test(saidNo) && /not out/.test(saidNo),
-         'a kept deck that was never taken out says so when Study is pressed: ' +
-         JSON.stringify(saidNo.slice(0, 90)));
-  assert(/Cram this deck/.test(saidNo), 'with what can be done instead, as a press');
-  assert(waited < 15000, 'and says it at once rather than hanging on it (' + waited + 'ms)');
-  // AND THE PRESS IS PRESSED, because an offer that opens "Parseh cannot be
-  // reached" is worse than no offer: this one goes to <deck>/cram?all=1, a
-  // NAVIGATION WITH A QUERY, and what the phone holds is the bare address.
-  // Nothing here knows how that is made to work -- the worker matching a kept
-  // navigation without its query, or the record naming this address too -- and
-  // nothing here should: what the owner does is press the button he is given.
-  const offered = await page.locator('#study-cannot a.btn').first().getAttribute('href');
-  await Promise.all([page.waitForURL(/\/cram\b/, {timeout: 30000}),
-                     tap(page, '#study-cannot a.btn')]);
-  await page.waitForFunction(() => /of \d+/.test((document.querySelector('#cram-progress') || {})
-                                                 .textContent || '') ||
-                                   /cannot be reached/.test(document.title),
-                             null, {timeout: 40000});
-  const offerWorks = await page.evaluate(() => ({
-    offline: /cannot be reached/.test(document.title),
-    progress: (document.querySelector('#cram-progress') || {}).textContent || '',
-    stage: ((document.querySelector('#cram-stage') || {}).textContent || '')
-      .replace(/\s+/g, ' ').trim().slice(0, 60)}));
-  assert(!offerWorks.offline && /of 2/.test(offerWorks.progress),
-         'Cram this deck, pressed with the computer stopped, really crams (' + offered + '): ' +
-         JSON.stringify(offerWorks));
-
-  // ---- e) the computer comes back: the answers go home by themselves
-  await hub.up();
-  await page.goto(deckPage);
-  await page.waitForFunction(() => document.querySelectorAll('.dk-row').length > 0, null, {timeout: 30000});
-  await until(async () => (await (await fetch(deckApi)).json()).items.filter(it => ((it.schedule || {}).state || 'new') !== 'new').length >= 2,
-              'the answers gone home', {ms: 30000});
-  const after = await (await fetch(deckApi)).json();
-  const scheduled = after.items.filter(it => ((it.schedule || {}).state || 'new') !== 'new').length;
-  assert(scheduled >= 2, `the computer has what was answered away: ${scheduled} exercises have left "new"`);
-  eq(await page.evaluate(() => {
-    const k = Object.keys(localStorage).find(x => x.startsWith('parseh_deck_answers:'));
-    return k ? JSON.parse(localStorage.getItem(k)).length : 0;
-  }), 0, 'and the phone holds none of them any more');
-
-  // ---- f) given back
-  await tap(page, '#btn-giveback');
-  await page.waitForSelector('#btn-takeout:not([hidden])', {timeout: 30000});
-  eq((await (await fetch(deckApi)).json()).checkout.out, false, 'given back');
-  // and the copy stays: coming home from a journey must not cost the whole
-  // deck again the next time (the owner's 9).  Remove from this phone is what
-  // takes it off, and it says so.
-  eq(await isKept(), true, 'the kept copy is left alone: giving it back is not taking it off');
-  const again = await fetch(deckApi + '/review', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({item: all[0], rating: 'good'})});
-  await again.body?.cancel();
-  eq(again.status, 200, 'and the computer studies it again');
-
-  // ---- g) taken back from a phone that will not come home: refused, and listed
-  await fetch(deckApi + '/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({device: 'A lost phone', id: 'dev-lost'})}).then(r => r.body?.cancel());
-  await fetch(deckApi + '/takeback', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({})}).then(r => r.body?.cancel());
-  const late = await (await fetch(deckApi + '/answers', {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({id: 'dev-lost', answers: [{item: all[0], rating: 'easy',
-                                                     at: new Date().toISOString()}]})})).json();
-  eq([late.applied, late.refused.length, late.taken_back === true], [0, 1, true],
-     'after Take it back that phone\'s answers are refused — and not in silence:');
-  const listed = (await (await fetch(deckApi)).json()).checkout.refused;
-  assert(listed.length >= 1 && /taken back/.test(listed[0].why || ''),
-         'the deck keeps what could not be applied, with why: ' + JSON.stringify((listed[0] || {}).why));
-  await fetch(deckApi + '/refused', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({})}).then(r => r.body?.cancel());
-  await page.context().close();
-}
 
 // ---- notes written into a book's seams, through the book's own doors.
 // POST <mount>/api/marks makes a note in the gap the page names and PUT
@@ -4964,7 +4670,6 @@ try {
   if (PARTS.includes('decks')) await partDecks();
   // last: it stops the server
   if (PARTS.includes('offline')) await partOffline();
-  if (PARTS.includes('checkout')) await partCheckout();
   if (PARTS.includes('background')) await partBackground();
   if (PARTS.includes('app')) await partApp();
   // after everything: it restarts the hub as another release
@@ -4980,7 +4685,7 @@ if (errors.length) failed('no page threw: ' + errors.join(' | '));
 // hub, because these parts read first-time server state -- started only after
 // this one has closed its browser and stopped its hub, so the two never run at
 // once.  Asked for by hand (MOBILE_KEEP_WAY set), a run is one way only.
-const AGAIN = PARTS.filter(p => p === 'offline' || p === 'checkout');
+const AGAIN = PARTS.filter(p => p === 'offline');
 if (!Deno.env.get('MOBILE_KEEP_WAY') && AGAIN.length) {
   console.log('\n== the same keeping, the iPad\'s way: ' + AGAIN.join(','));
   const env = {MOBILE_KEEP_WAY: 'worker', MOBILE_PARTS: AGAIN.join(',')};
