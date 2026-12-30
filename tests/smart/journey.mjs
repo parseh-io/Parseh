@@ -64,7 +64,7 @@ async function play({opts, fn}) {
   const note = x => seen.push(((performance.now() - t0) / 1000).toFixed(2) + ' s  ' + x);
   try {
     if (opts.install === 'app') {
-      const dev = t.dev = await startDevice({form: opts.form || 'phone', tree: 'seeded', headless: true, limits: false});
+      const dev = t.dev = await startDevice({form: opts.form || 'phone', tree: 'seeded', headless: true, limits: false, ...(opts.device ? await opts.device() : {})});
       ends.push(() => dev.close());
       t.base = dev.base; t.page = dev.page;
     } else {
