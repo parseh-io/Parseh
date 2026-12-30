@@ -85,6 +85,15 @@ that names nothing ends the run red before it starts. `--modules`, `--old` and `
 The plain modules, `tests/test_*.py`, are run as they are by their own runner (`tests/run.py`), and its record is read
 (`modules.py`): those of its tiers gate, full and installed at once, those that ask for a time after them, one at a time.
 
+Each part says what was red in it, and its line, as it ends; a part that breaks is a red, and the others go on. With `--record FILE`,
+`FILE.lines` has what each test said as soon as it said it, so a run that dies has still told what it had asked.
+
+**What is installed.** `PARSEH_TEST_STORE=FOLDER` names the kept installs, laid out as a Parseh tree (`dict/`, `analysis/`, `mt/`, …;
+`tests/laysetup.py`): they are only read, through links. The plain modules that could not ask all for want of a part are then played once
+more in a copy that has them (all but a pack of words made with somebody's own books), and the journeys and old suites that want a real dictionary or translator find it there. Without it each says
+what it wanted, as NOT RUN HERE. A file of them written meanwhile is a red. The functions and
+the pages play in a process of their own: the clock of the tests is never in the one that waits for the rest.
+
 A run takes half the processors that are free when it starts (2 to 8 tests at once; `--at-once N` says otherwise). Ended in
 any way, also by `kill -9`, it takes all it started with it.
 
@@ -96,6 +105,7 @@ Not a line of the suite changes. Its own `Date` and `setTimeout`, its pages and 
 goes on only when all of them wait (`under.mjs` says how, `under.py` is the half in the server). So a limit in it is of this
 clock, and a slow computer runs none down. Servers, ports and folders are the real ones. `PARSEH_UNDER_TELL=1` says what the
 clock cost. Not on this clock: a program that Parseh starts and that sleeps by itself, a service worker's own timers.
+A finger that drags comes to a stand before it is lifted (`stillFor` in `stage.mjs`): no swipe rolls on by itself here.
 One that stands still for a minute (no step, nobody at work) says who is waited for, and is red.
 
 **`carries.txt`** is the list of those that belong to the check, a line for each: the suite's name; `real` where it must run in real

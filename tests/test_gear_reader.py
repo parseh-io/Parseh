@@ -110,7 +110,7 @@ class TheTwin(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             script = os.path.join(td, "harness.mjs")
             Path(script).write_text(HARNESS, encoding="utf-8")
-            r = subprocess.run([DENO, "run", "--quiet", "--allow-read", script, str(JS), json.dumps(cases)],
+            r = subprocess.run([DENO, "run", "--quiet", "-A", script, str(JS), json.dumps(cases)],      # (-A: below /dev, where a checkout in memory is, deno asks for it)
                                capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)

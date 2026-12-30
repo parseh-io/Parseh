@@ -135,7 +135,8 @@ def computer(s, sh=True, tex=True, device=False):
             for line in (r.stdout + r.stderr).splitlines():
                 say(line)
             return r.returncode
-        d = next(s.tree / "root/books" / a for a in map(str, cmd[1:]) if (s.tree / "root/books" / a / "book.json").is_file())
+        # (the book is named by its way from this checkout's books/, `../` and all: bookbuild.book_arg)
+        d = next(d for d in ((ROOT / "books" / a).resolve() for a in map(str, cmd[1:])) if (d / "book.json").is_file())
         if "--draft" in cmd:
             (d / "frankdraft.pdf").write_bytes(b"%PDF-1.4 " + " ".join(cmd[cmd.index("--draft") + 1:]).encode())
             return 0

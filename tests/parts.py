@@ -56,6 +56,22 @@ def _analysis_model(code):
     return pin["file"]
 
 
+def of_a_shelf(path):
+    """Whether this pack of words was built with, or beside, somebody's own books or videos, as its own record says: any of its
+    entries shelf, shelf_off, shelf_read, shelf_kept HOLDS something (the builder always writes them, {} where there is no
+    book), or it has no record that can be read.  Such a pack is in no set-up of any test, by no road: parts.py copies none,
+    laysetup.py links none, setups.py refuses a copy that has one (the owner, 2026-12-30: nothing of his books, ever)."""
+    if not str(path).endswith(".words.db"):
+        return False
+    import sqlite3
+    from contextlib import closing
+    try:
+        with closing(sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.realpath(path), uri=True)) as c:
+            return any(json.loads(v or "{}") for k, v in c.execute("SELECT key, value FROM meta") if k.startswith("shelf"))
+    except (sqlite3.Error, ValueError):
+        return True
+
+
 def files_of(part, tree):
     """The units (files, or a folder kept whole) of `part` in `tree`, relative and sorted; [] when it has none."""
     kind, what = parse(part)
@@ -67,7 +83,7 @@ def files_of(part, tree):
     d = tree / kind
     if not d.is_dir():
         return []
-    return sorted("%s/%s" % (kind, e) for e in os.listdir(d) if e == what or e.startswith(what + "."))
+    return sorted("%s/%s" % (kind, e) for e in os.listdir(d) if (e == what or e.startswith(what + ".")) and not of_a_shelf(d / e))
 
 
 def _stamp(path):

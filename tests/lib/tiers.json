@@ -7,10 +7,9 @@
     "app_reading_pairs",
     "later_exchange"
   ],
-  "timing": ["app_latency", "youtube_capture",
-             "player_note"],
+  "timing": ["app_latency", "player_note"],
   "installed": [],
-  "slow": {"mobile_pages": 3, "youtube_capture": 2, "smart_tests": 2,
-           "app_add": 2, "app_media_edit": 2},
+  "slow": {"mobile_pages": 3, "smart_tests": 2,
+           "app_add": 2},
   "tools": {"guide_shots": "the guide's pictures retaken from the real pages (html-guide/markdown/writing-this-guide/pictures.md): a person runs it to take pictures, its pauses are their framing; never run or counted as a check"}
 }

@@ -16,7 +16,7 @@
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
-import { inPage, stands } from './stage.mjs';
+import { inPage, stands, stillFor } from './stage.mjs';
 import { playing } from './playing.mjs';
 
 const TELL = Deno.env.get('PARSEH_UNDER_TELL');
@@ -288,6 +288,8 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   const type = object._type;
   if (own.getStore() || type === 'LocalUtils' || method === 'waitForEventInfo') return send.call(this, object, method, params, ...more);
   if (/^setDefault(Navigation)?TimeoutNoReply$/.test(method)) { if (params.timeout !== undefined) limit = params.timeout; return send.call(this, object, method, params, ...more); }
+  const ms0 = type === 'CDPSession' && method === 'send' ? stillFor(object, params) : 0;          // (the clock stands meanwhile)
+  if (ms0) return alone(() => pause(ms0)).then(() => this.sendMessageToServer(object, method, params, ...more));
   if (type === 'Route') { routes.delete(object._guid); version++; }
   if (type === 'Dialog') { dialogs.clear(); version++; }
   if (method === 'waitForTimeout') return new Promise(done => timer(() => done({}), params.timeout, [], false));

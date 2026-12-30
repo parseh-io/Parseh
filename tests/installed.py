@@ -75,6 +75,15 @@ def needs_lexicon(test, *pairs):
             ", ".join(os.path.relpath(glosslexicon.path_for(*p), ROOT) for p in missing)))
 
 
+def needs_pack(test, code, gloss):
+    """The installed pack of words of a pair (corpus/<code>-<gloss>.words.db), whose sentences weigh a word's meanings."""
+    import sandbox
+    rel = "corpus/%s-%s.words.db" % (code, gloss)
+    if not os.path.exists(str(sandbox.place(rel))):
+        test.skipTest("needs the installed pack of words %s-%s (%s)%s" % (code, gloss, rel, ": the only pack here was built from "
+                      "the owner's books, and no test may have it" if (code, gloss) == ("fa", "en") else ""))
+
+
 def needs_git(test):
     """A git checkout (a test that lists the sources by git ls-files)."""
     try:

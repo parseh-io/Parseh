@@ -41,6 +41,7 @@ RUN = [None]
 REAL, REAL_SLEEP = clock.REAL["perf_counter"], clock.REAL["sleep"]
 
 
+LINES = "PARSEH_SMART_LINES"             # (its name in the environment: run.mjs writes there too)
 KEEPER = [None]                         # the end of a pipe: while it is held this run is alive (keeper)
 
 
@@ -130,11 +131,15 @@ def idle():
         return None
 
 
+def free(before):
+    """How many processors had nothing to do since `before`."""
+    cpus, now = os.cpu_count() or 4, idle()
+    return cpus if not (before and now) or now[1] == before[1] else cpus * (now[0] - before[0]) / (now[1] - before[1])
+
+
 def share(before):
     """How many tests at once: half the processors that had nothing to do since `before`, and at least 2, at most 8."""
-    cpus, now = os.cpu_count() or 4, idle()
-    free = cpus if not (before and now) or now[1] == before[1] else cpus * (now[0] - before[0]) / (now[1] - before[1])
-    return max(2, min(8, round(free / 2)))
+    return max(2, min(8, round(free(before) / 2)))
 
 
 def memory():
@@ -283,7 +288,7 @@ def attended(shares, run, folder, many=0):
     said = os.path.join(run, "deno.txt")
     outs = [str(a[-1]) for a in shares]
     for o in outs:                                    # (what an earlier round of this run said is not this one's)
-        for old in (o, o + ".n"):
+        for old in (o, o + ".n", o + ".l"):
             if os.path.exists(old):
                 os.unlink(old)
     end, theirs = os.pipe()                           # read to its end when the last process of theirs has ended
@@ -491,7 +496,10 @@ def play(jobs, run, many, say=print):
             t = jobs[k]["test"]
             x = r[i] if not isinstance(r, Exception) and i < len(r) else {"checks": [{"name": "the test ran to its end", "ok": False, "seen": str(r)[-2500:]}]}
             said[k] = {"file": t["file"], "test": t["name"], "kind": "A", "ms": s * 1000 / len(ks), "checks": x["checks"], "cover": x.get("cover")}
+            wrote(said[k])
     js = [k for k, j in enumerate(jobs) if not j["test"].get("python")]
+    if len(js) > 100 and py:                          # (a long run: what is known by now is said now)
+        tell({"said": [x for x in said if x], "seconds": {}}, say=say, part="the Python functions")
     if js:
         # two browsers: what drives a page is one thread, and it is what the pages wait for (they are not waits for a time)
         n = min(BROWSERS, len(js), max(1, many // 2))
@@ -503,11 +511,16 @@ def play(jobs, run, many, say=print):
                                                         "faults": jobs[k].get("faults") or None, "cover": bool(jobs[k].get("cover"))} for k in mine]}), encoding="utf-8")
         text = attended(shares, run, folder, len(js))
         for _what, out in shares:
-            if not os.path.exists(out):
-                raise SystemExit("the page tests stopped:\n" + text[-3000:])
-            for x in json.loads(Path(out).read_text(encoding="utf-8")):
+            if os.path.exists(out):
+                got = json.loads(Path(out).read_text(encoding="utf-8"))
+                os.unlink(out)
+            else:                                     # it stopped: what was played by then is there, a line for each
+                got = [json.loads(x) for x in Path(out + ".l").read_text(encoding="utf-8").splitlines()] if os.path.exists(out + ".l") else []
+                left = [k for k in (j["job"] for j in json.loads(Path(_what).read_text(encoding="utf-8"))["jobs"]) if k not in {x["job"] for x in got}]
+                got.append({"job": left[0] if left else js[-1], "file": "run.mjs", "test": "the pages", "kind": "B", "ms": 0, "cover": None, "checks": [
+                    {"name": "the page tests went to their end (%d were not played)" % len(left), "ok": False, "seen": text[-3000:].strip() or "their process ended and said nothing: something from outside ended it"}]})
+            for x in got:
                 said[x.pop("job")] = x
-            os.unlink(out)
         if text.strip():
             say(text.rstrip())                        # what a test printed, while it is being written
     return said
@@ -532,11 +545,66 @@ def everything(words=(), only=(), many=8, run=None):
     """-> the record: {"said": [...], "seconds": {...}}"""
     t0 = REAL()
     with contextlib.nullcontext(run) if run else folder() as run:
-        said = play([{"test": t} for t in tests_of(words, only)], run, many) + unread(words)
-        return {"said": said, "seconds": {"all": round(REAL() - t0, 2)}}
+        said = [x for x in play([{"test": t} for t in tests_of(words, only)], run, many) if x] + unread(words)
+        return {"said": said, "seconds": {"functions and pages": round(REAL() - t0, 2)}}
 
 
-def tell(rec, verbose=False, say=print):
+def apart(words, only, many, before):
+    """The functions and the pages, in a process of their own -> the record, as everything()'s.  Parseh is read there, and the
+    clock of the tests put in the place of the computer's: whoever starts the other parts, and waits for them, has neither."""
+    with folder() as run:
+        out = os.path.join(run, "=record")
+        sys.stdout.flush()
+        pid = os.fork()
+        if pid == 0:
+            code = 1
+            try:
+                os.setpgid(0, 0)
+                for s in (signal.SIGTERM, signal.SIGINT):
+                    signal.signal(s, signal.SIG_DFL)
+                if PRCTL:
+                    PRCTL(1, signal.SIGKILL, 0, 0, 0)     # (it ends with the run; and keeps the keeper's pipe, to tell it what it starts)
+                t0 = REAL()
+                first_start()
+                warm()
+                first = REAL() - t0
+                rec = everything(words, only, many or share(before), run)
+                with open(out + "-", "wb") as f:
+                    pickle.dump({**rec, "seconds": {"Parseh read": round(first, 2), **rec["seconds"]}}, f)
+                os.rename(out + "-", out)
+                code = 0
+            except SystemExit as e:
+                print(e, file=sys.stderr)
+            except BaseException:                         # noqa: BLE001 -- said, and the others go on (part)
+                import traceback
+                traceback.print_exc()
+            finally:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(code)
+        done = [None]
+        try:
+            done[0] = os.waitpid(pid, 0)[1]
+        finally:
+            if done[0] is None:
+                end(pid)
+                os.waitpid(pid, 0)
+        if not os.path.exists(out):
+            raise RuntimeError("they ended with no record (status %s); what they said is above" % done[0])
+        with open(out, "rb") as f:
+            return pickle.load(f)
+
+
+def wrote(*said):
+    """With --record FILE, FILE.lines has what each test said as soon as it has said it, a line each: of a run that is ended
+    from outside, or dies, that is what was asked."""
+    if os.environ.get(LINES):
+        with open(os.environ[LINES], "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps({k: v for k, v in x.items() if k != "cover"}, ensure_ascii=False) + "\n" for x in said))
+
+
+def tell(rec, verbose=False, say=print, part=""):
+    """What was red, what could not be asked here, and one line: of the whole run, or of a `part` of it, as that ends."""
     red = 0
     for x in sorted(rec["said"], key=lambda x: (x["file"], x["test"])):
         bad = [c for c in x["checks"] if not c["ok"]]
@@ -551,6 +619,9 @@ def tell(rec, verbose=False, say=print):
     for x in rec["said"]:
         for why in x.get("notRun") or []:
             say("NOT RUN HERE: %s · %s: %s" % (x["file"], x["test"], why))
+    if part:
+        say("%s: %s, %d checks, %d red%s" % ("RED" if red else "green", part, sum(len(x["checks"]) for x in rec["said"]), red, "".join("; %s %.1f s" % kv for kv in rec["seconds"].items())))
+        return red
     n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "ABCDE"}
     of = [(n[k], what) for k, what in zip("ABCDE", ("functions", "pages", "journeys", "old suites", "plain modules")) if k in "AB" or any(x["kind"] == k for x in rec["said"])]
     say("%s: %d checks (%s), %d red; %s" % ("RED" if red else "green", sum(n.values()), ", ".join("%d of %s" % x for x in of), red,
@@ -593,36 +664,89 @@ def main():
     if a.old:
         import riding
         riding.listed()                               # a line that names no suite is said now, not after all the rest
-    t0 = REAL()
-    first_start()
-    warm()
-    a.at_once = a.at_once or share(before)
     if a.prove:
+        first_start()
+        warm()
         import prove
-        return prove.main(sys.modules[__name__], a.words, a.only, a.at_once, a.find)
-    first = REAL() - t0
-    rec = everything(a.words, a.only, a.at_once)
-    rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
-    if a.modules:
+        return prove.main(sys.modules[__name__], a.words, a.only, a.at_once or share(before), a.find)
+    t0 = REAL()
+    store = os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep)[0]
+    for name, rel in (("PARSEH_TEST_DICT", "dict"), ("PARSEH_TEST_MT", "mt"), ("PARSEH_MT_FROM", "mt"), ("SOUND_LIST_DB", "dict/fa.sounds.kaamel.db")) if store else ():
+        if os.path.exists(os.path.join(store, rel)):      # (the one name says it to all: README.md)
+            os.environ.setdefault(name, os.path.join(os.path.abspath(store), rel))
+    if store:
+        import modules
+        kept = modules.as_they_were([store])
+    os.environ.pop(LINES, None)
+    if a.record:
+        os.environ[LINES] = os.path.abspath(a.record) + ".lines"
+        open(os.environ[LINES], "w").close()
+
+    def many():
+        was = idle()
+        REAL_SLEEP(2)
+        return a.at_once or share(was)
+
+    def plain():
         import modules
         with folder() as run:
-            c = modules.everything(a.words, run, a.at_once, REAL, started)
-        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
-    if a.old:                                         # (first those on the clock and the real ones; the journeys want the computer to themselves)
+            return modules.everything(a.words, run, many(), REAL, started, wrote)
+
+    def room(running):
+        """Whether one more old suite may begin: asked before each, since what else the computer does changes in ten minutes.
+        (They wait more than they work: three are always let be; more of them while a quarter of the processors has nothing to do.)"""
+        if a.at_once:
+            return running < max(1, a.at_once // 2)
+        if running < 3:
+            return True
+        was = idle()
+        REAL_SLEEP(2)
+        return running < 8 and free(was) >= (os.cpu_count() or 4) / 4
+
+    def old():                                        # (those on the clock first, then the real ones; the journeys want the computer to themselves)
+        import riding
         with folder() as run:
-            c = riding.everything(a.words, run, a.at_once // 2, REAL, started)
-        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
-    if a.journeys:
+            return riding.everything(a.words, run, room, REAL, started, wrote=wrote)
+
+    def journeys():
         import journeys
         with folder():
-            c = journeys.everything(a.words, REAL, started)
+            return journeys.everything(a.words, REAL, started, wrote)
+    parts = [("functions and pages", lambda: apart(a.words, a.only, a.at_once, before))]
+    parts += [(n, f) for n, f, asked in (("plain modules", plain, a.modules), ("old suites", old, a.old), ("journeys", journeys, a.journeys)) if asked]
+    rec = {"said": [], "seconds": {}}
+    for name, play_it in parts:
+        t1 = REAL()
+        try:
+            c = play_it()
+            if clock._on[0]:                          # (2026-12-30: it was, and a wait of the run's own was judged by it, 41 minutes later)
+                raise RuntimeError("the tests' clock is in the run's own process")
+        except Exception:                             # noqa: BLE001 -- a part that breaks is a red, and the others are asked all the same
+            import traceback
+            c = {"said": [{"file": "run.py", "test": name, "kind": "D" if name == "old suites" else "E" if name == "plain modules" else "C" if name == "journeys" else "A",
+                           "ms": 0, "checks": [{"name": "this part of the run went to its end", "ok": False, "seen": traceback.format_exc()[-3000:]}]}],
+                 "seconds": {name: round(REAL() - t1, 2)}}
+            wrote(*c["said"])
         rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
+        if a.record:
+            Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+        if len(parts) > 1 and c["said"]:
+            tell(c, part=name)
+            sys.stdout.flush()
+    if store:                                         # (they are read through links: whoever writes there writes into what is kept)
+        now = modules.as_they_were([store])
+        odd = sorted(p for p in kept.keys() | now.keys() if kept.get(p) != now.get(p))
+        rec["said"].append({"file": "run.py", "test": "the kept installs", "kind": "E", "ms": 0, "checks": [
+            {"name": "the kept installs are as they were (%d files)" % len(kept), "ok": not odd, "seen": "\n".join(odd)[:2000] or None}]})
+        wrote(rec["said"][-1])
+        if a.record:
+            Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+    if len(parts) > 1:
+        print("\nTHE WHOLE RUN")
     if not rec["said"]:
         print("no test has that name")
         return 1
     red = tell(rec, a.v)
-    if a.record:
-        Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if red else 0
 
 

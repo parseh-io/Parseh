@@ -3,6 +3,7 @@
 #   name real NAME=value          in real time and alone, with what it finds in its environment
 #   name never why it is so      the run does not start it, and says so
 # app_jobs' part B (a real recorder) is not asked on this clock: journey/sync-recorded.mjs has it.
+app_add
 app_android_findings
 app_back_home
 app_changed_notice
@@ -41,6 +42,10 @@ gear_studio
 guide_links
 ipad_narration real
 later_exchange
+mobile_pages MOBILE_PARTS=offline
+mobile_pages MOBILE_PARTS=prefs,studio,decks
+mobile_pages MOBILE_PARTS=shelf,reader
+mobile_pages MOBILE_PARTS=touch,video
 nastaliq_words
 no_terminal
 outline
@@ -49,6 +54,7 @@ page_zoom
 parseh_link never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 player_lines
+player_note
 player_words
 reading_help_steady
 sections
@@ -61,9 +67,9 @@ video_language
 vocline_video
 where_pages
 words_ipad real
-words_list_columns real
+words_list_columns
 words_pair_topics
-words_ui_review real
+words_ui_review
 your_prompts
 youtube_subtitles
 youtube_tab_door

@@ -32,6 +32,7 @@ import random
 import shutil
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 SCENES = {}                             # name -> Scene
@@ -186,7 +187,9 @@ def attend(line, shelves, folder):
                     raise KeyError("the scene %s has no later %r" % (sc.name, m["label"]))
                 say({"said": sc.steps[m["label"]](s)})
             elif m["do"] == "ask":
-                clock.nobody[0] = StillOpen if m["method"] == "GET" else None
+                # (a question that waits for news is a GET, or says after what it wants them: {"after": ...} of the Devices page)
+                clock.asked[0] = frozenset(threading.enumerate())
+                clock.nobody[0] = StillOpen if m["method"] == "GET" or b'"after"' in (body or b"") else None
                 try:
                     r = s.doors.raw(m["method"], m["path"], body, m["headers"])
                 except StillOpen:

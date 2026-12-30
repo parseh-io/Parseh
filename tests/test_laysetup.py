@@ -3,6 +3,7 @@
 the stores never written, and only its own copies removed.  On a scratch repository and made-up stores."""
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import laysetup
+import parts
 import setups
 
 GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
@@ -57,10 +59,33 @@ class Laying(unittest.TestCase):
     def test_the_full_copy_is_full_every_install_a_link_and_the_ignored_files_made(self):
         at = self.lay("full")
         self.assertEqual(laysetup.check(at, "full"), [])
-        for rel in ["dict/fa.db", "llm-scoring/runtime"] + list(setups.FULL_FOLDERS):
+        for rel in ["dict/fa.db", "llm-scoring/runtime", "corpus/model"] + [d for d in setups.FULL_FOLDERS if d != "corpus"]:
             self.assertTrue((at / rel).is_symlink(), rel)
         self.assertEqual((at / "lib" / "langs.css").read_text(), "/* css */")
         self.assertTrue(laysetup.check(at, "bare"))
+
+    def pack(self, name, **record):
+        c = sqlite3.connect(self.store / "corpus" / name)
+        c.execute("CREATE TABLE meta(key TEXT, value TEXT)")
+        c.executemany("INSERT INTO meta VALUES(?, ?)", record.items())
+        c.commit()
+        c.close()
+
+    def test_a_pack_made_with_somebodys_own_books_is_in_no_set_up(self):
+        self.pack("en-it.words.db", shelf="{}", shelf_off="{}", shelf_read="{}", shelf_kept="{}")      # as the builder writes it with no book
+        self.pack("xx-en.words.db", built="2026-01-01")
+        self.pack("fa-en.words.db", shelf='{"book:a": "A"}', shelf_kept='{"book:a": 3}')
+        for k, holds in (("shelf", '{"book:a": "A"}'), ("shelf_off", '{"video:a": "A"}'), ("shelf_read", '{"book:a": [1, "x"]}'), ("shelf_kept", '{"video:a": 3}'), ("shelf", "not a record")):
+            self.pack("%s%d-en.words.db" % (k.replace("_", ""), len(holds)), **{**dict.fromkeys(("shelf", "shelf_off", "shelf_read", "shelf_kept"), "{}"), k: holds})
+        (self.store / "corpus" / "no-rec.words.db").write_text("no record")
+        at = self.lay("full")
+        self.assertEqual(sorted(p.name for p in (at / "corpus").iterdir()), ["en-it.words.db", "model", "xx-en.words.db"])
+        self.assertEqual(laysetup.check(at, "full"), [])
+        self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])
+        self.assertEqual(parts.files_of("corpus:en-it", self.store), ["corpus/en-it.words.db"])
+        (at / "corpus" / "fa-en.words.db").symlink_to(self.store / "corpus" / "fa-en.words.db")       # (laid by hand)
+        self.assertEqual([x.split(" and ")[0] for x in laysetup.check(at, "full")],
+                         ["NOT FULL: corpus/fa-en.words.db was built with somebody's own books,"])
 
     def test_the_bare_copy_has_the_twenty_dictionaries_and_nothing_else(self):
         at = self.lay("bare")

@@ -379,3 +379,50 @@ page('a frame that lets nobody write innerHTML (YouTube\'s) has the clock too', 
   await t.move(1000);
   t.eq(await t.see(() => window.ticked), 1, 'and comes with the page\'s');
 });
+page('a page opened as a page is judged as one by the app, and one in a frame is not', at(), async t => {
+  await t.open('/youtube/');
+  t.eq(await t.see(() => location.pathname), '/m/videos/', 'opened in the app, the page of a browser is the app\'s own');
+  t.eq(await t.see(() => new Promise(done => { const f = document.createElement('iframe'); f.src = '/youtube/'; f.onload = () => done(f.contentWindow.location.pathname); document.body.appendChild(f); })),
+    '/youtube/', 'in a frame it is the page\'s own business');
+});
+page('a question that waits for news is kept open, asked as a POST too: the Devices page', at({scene: 'tools/paired', form: 'desk'}), async t => {
+  const news = () => t.asked.filter(a => a.path === '/settings/api/devices/state' && a.body && a.body.progress).map(a => !!a.body.after);
+  t.eq(news(), [false, true], 'asked what is so, and then what changes');
+  await t.move(5000);
+  t.eq(news(), [false, true], 'and while nothing does, not again');
+});
+
+page('a tap after a finger dragged something is a click', at({form: 'phone-sideways'}), async t => {
+  await t.page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div id="grip" style="position:fixed;z-index:99;left:0;top:0;width:100%;height:100%;touch-action:none"></div><button id="after" style="position:fixed;z-index:100;right:4px;top:4px;width:60px;height:60px">after</button>'); window.clicks = 0; after.onclick = () => window.clicks++; });
+  const say = (type, x) => t.cdp.send('Input.dispatchTouchEvent', {type, touchPoints: x === undefined ? [] : [{x, y: 100}]});
+  await say('touchStart', 20); for (let x = 60; x <= 340; x += 40) await say('touchMove', x); await say('touchEnd');
+  await t.move(300);
+  await t.press('#after', {scroll: false});
+  t.eq(await t.page.evaluate(() => window.clicks), 1, 'the button heard it: no fling was left to take it');
+});
+
+page('a step not waited for ends before the page is closed', at(), async t => {
+  const hold = t.holdAnswer(/GET .*never-asked/);
+  hold.go(); t.move(2000);
+  t.ok(true, 'the test says no more, and its steps are still going');
+});
+
+page('a step not waited for that fails is a red of its own test', {...at(), reddens: ['every step of the test came to its end']}, async t => {
+  t.press('#there-is-no-such-thing');
+  t.ok(true, 'the test says no more');
+});
+
+page('a question that asks another computer is answered, also when that one says nothing', at({scene: 'tools/app/paired'}), async t => {
+  const ask = async () => { await t.page.evaluate(() => { window.said = null; fetch('/words/api/reach?code=it&gloss=en').then(r => r.json()).then(j => { window.said = j.partners.map(p => p.answers); }); }); await t.settle(); return t.page.evaluate(() => window.said); };
+  t.eq(await ask(), [true], 'it is there');
+  await t.later('gone');
+  t.eq(await ask(), [false], 'it is switched off');
+  await t.later('silent');
+  t.eq(await ask(), [false], 'it says nothing: what waited for it has its hour, and is no question for news');
+  await t.later('back');
+  t.eq(await ask(), [true], 'and there again');
+});
+page('stage: a page still on its way to a file when its test ends is closed all the same', at(), async t => {
+  await t.see(() => { const a = document.body.appendChild(document.createElement('a')); a.href = URL.createObjectURL(new Blob(['<p>a file'.repeat(4e5)], {type: 'text/html'})); setTimeout(() => a.click(), 0); });
+  t.ok(true, 'the test has said all it had to, and the page goes elsewhere');
+});

@@ -86,6 +86,7 @@ _told = [0]                                     # how often one woke another: th
                                                 # at already may be woken by one that waits by the time it is looked at itself
 _at_rest = {}                                   # thread -> (the hour it wakes at or None, what says it still waits)
 nobody = [None]                                 # what to raise for a wait nobody can end (scene.py), or None
+asked = [frozenset()]                           # the threads there were when that question was asked
 mover = _th.main_thread                         # the thread whose waiting moves the clock: the test's own
 
 
@@ -164,7 +165,15 @@ def _sleep(seconds):
         _at_rest.pop(me, None)
 
 
-def _until(done, limit, held=None):
+def _on_its_way(rest_of, one):
+    """Whether what a page's question waits for is work of its own that has its hour: a pool's worker, or the thread `one` it
+    joins, begun since it was asked, which wakes by itself (a paired computer that says nothing is given its seconds so).  That
+    is an answer that takes a while, not a wait for news."""
+    return any(_at_rest.get(t, (None,))[0] is not None for t in rest_of
+               if t not in asked[0] and (t is one or getattr(t, "_target", None) is _pool._worker))
+
+
+def _until(done, limit, held=None, one=None):
     """The main thread waits: `done()` really waits a moment and says whether it is over.  `held`, the Condition whose lock
     it holds, is let go while the clock moves, as a real wait lets it go: who is to end the wait may need it."""
     end = None if limit is None else _now[0] + int(limit * 1000000)
@@ -175,7 +184,7 @@ def _until(done, limit, held=None):
         if all(_waits(t) for t in rest_of) and told == _told[0]:
             if done():
                 return True
-            if nobody[0]:                       # a page's question: its answer is not in this moment (scene.py)
+            if nobody[0] and not _on_its_way(rest_of, one):      # a page's question: its answer is not in this moment (scene.py)
                 raise nobody[0]()
             hours = [h for h in ([_at_rest.get(t, (None,))[0] for t in rest_of] + [end]) if h is not None]
             if not hours:
@@ -255,7 +264,7 @@ def _join(self, timeout=None):
     def done():
         _JOIN(self, 0.002)
         return not self.is_alive()
-    _until(done, timeout)
+    _until(done, timeout, one=self)
 
 
 def now():
