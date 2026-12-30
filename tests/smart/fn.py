@@ -17,6 +17,7 @@ ends is a red.
 """
 import json
 import os
+import random
 import re
 import shutil
 import sys
@@ -26,6 +27,7 @@ import traceback
 from pathlib import Path
 
 TESTS = []
+STOP = 120                              # real seconds after which a test that waits for ever is ended, and is red
 SHELVES = None                          # where run.py made this run's shelves
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,6 +88,24 @@ class Checks:
         scene.copied(name, SHELVES, self.tmp)
         return self.tmp
 
+    def stand(self, fill=None, app=False, shelf=None):
+        """A computer with Parseh on it, as a scene has it (scene.py Stand): for a test of two of them (partner.py)."""
+        import scene
+        tree = self.tmp / "here"
+        tree.mkdir()
+        scene.FOLDER[0] = SHELVES
+        if shelf:
+            scene.copied(shelf, SHELVES, tree)
+        s = scene.Stand(tree)
+        s.door(fill, app=app)
+        return s
+
+    @property
+    def models(self):
+        import models
+        self.__dict__.setdefault("_models", models.Models(self.tmp))
+        return self._models
+
     def door(self, app=False):
         import door
         return door.Door(self.tmp, app=app)
@@ -125,18 +145,33 @@ def guard(folder):
 def play(fns, folder):
     """Every test of the file just read -> [{"test", "checks": [...]}]."""
     import clock
+    import signal
     said = []
+
+    def stop(_s, _f):
+        raise TimeoutError("it waited for ever: %d s went by" % STOP)
+    signal.signal(signal.SIGALRM, stop)
     for name, fn in fns:
         t = Checks()
         t.clock, before = clock, set(threading.enumerate())
         t.tmp = Path(tempfile.mkdtemp(dir=folder))
         clock.set()
+        random.seed(88)
+        signal.alarm(STOP)
         try:
             fn(t)
         except BaseException as e:                    # noqa: BLE001 -- whatever stopped it is the red
             t.out.append({"name": "the test ran to its end", "ok": False,
                           "seen": "".join(traceback.format_exception(e))[-1800:]})
-        left = [x.name for x in threading.enumerate() if x not in before and x.is_alive()]
+        signal.alarm(0)
+        if "models" in sys.modules:
+            sys.modules["models"].end()
+        if "partner" in sys.modules:
+            sys.modules["partner"].end()
+        try:
+            left = [x.name for x in clock.ended(before)]      # (what it set going goes to its end, by the test's clock)
+        except RuntimeError as e:
+            left = str(e)
         if left:
             t.out.append({"name": "nothing of the test outlives it", "ok": False, "seen": "threads: %s" % left})
         if not t.out:

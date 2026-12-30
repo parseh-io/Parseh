@@ -43,11 +43,11 @@ def memory():
 
 def first_start():
     """What Parseh makes at its first start in a new checkout (the studio's faces, the languages' stylesheet: files git
-    ignores), made once, by its own functions (laysetup.py), before anything is forked: tests started together in a new
+    ignores), made once, by its own functions (tests/lib/firststart.py), before anything is forked: tests started together in a new
     checkout would each be making them, and stop on each other's half-made files."""
-    sys.path.insert(0, str(ROOT / "tests"))
-    import laysetup
-    subprocess.run([sys.executable, "-c", laysetup.IGNORED_CODE], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    sys.path.insert(0, str(ROOT / "tests" / "lib"))
+    import firststart
+    subprocess.run([sys.executable, "-c", firststart.IGNORED_CODE], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
 
 def warm():
@@ -62,12 +62,11 @@ def warm():
         compileall.compile_dir(ROOT / d, maxlevels=1, quiet=2)      # what a fork reads later is compiled already
     sys.dont_write_bytecode = True
     import serve                                      # noqa: F401
-    import cardkit_harness                            # noqa: F401
+    import tree                                       # noqa: F401
     import stores
-    import test_harness_stores
     import importlib
-    found = test_harness_stores.stores_of(ROOT / "lib")
-    test_harness_stores.stores_of = lambda _lib=None: found        # read once: 2 s of the run
+    found = stores.stores_of(ROOT / "lib")
+    stores.stores_of = lambda _lib=None: found        # read once: 2 s of the run
     for m, _ in sorted(found):
         try:
             importlib.import_module(m)
@@ -126,6 +125,7 @@ def load(path):
     import importlib.util
     spec = importlib.util.spec_from_file_location("smart_" + path.stem.replace("-", "_") + "_" + path.parent.name, path)
     m = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = m
     spec.loader.exec_module(m)
     return m
 
@@ -141,7 +141,11 @@ def play_file(path, only, out, faults, cover, folder):
     import broken
     import fn
     fn.guard(folder)
-    no_more_than(20 if faults else 120)
+    if faults:
+        broken.short()
+        fn.STOP = 30
+    else:
+        no_more_than(120)
     broken.put(faults or [])
     if cover:
         broken.cover()
@@ -226,6 +230,48 @@ TESTS = {}                              # what there is to run: file -> [{"file"
 MADE = set()                            # the shelves this run has
 
 
+def scenes():
+    import scene
+    for f in sorted(HERE.glob("scenes/*.py")):
+        if f.stem not in scene.LOADED:
+            scene.LOADED[f.stem] = load(f)
+    return scene
+
+
+def told(files):
+    """The tests the Python files say they have, each file loaded in a fork: so a test made in a loop, one for each language, is
+    one like the others."""
+    scenes()                                          # which some of them name
+    r, w = os.pipe()
+    pid = os.fork()
+    if not pid:
+        code = 1
+        try:
+            os.close(r)
+            import fn
+            import inspect
+            out = {}
+            for f in files:
+                fn.TESTS.clear()
+                load(f)
+                out[str(f)] = [{"file": str(f.relative_to(HERE)), "name": n, "kind": "A", "python": True, "src": n + "\n" + inspect.getsource(x)} for n, x in fn.TESTS]
+            with os.fdopen(w, "wb") as pipe:
+                pickle.dump(out, pipe)
+            code = 0
+        except BaseException:                         # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            sys.stderr.flush()
+        finally:
+            os._exit(code)
+    os.close(w)
+    with os.fdopen(r, "rb") as pipe:
+        said = pipe.read()
+    if os.waitpid(pid, 0)[1]:
+        raise SystemExit("the function tests could not be read (above: why)")
+    return pickle.loads(said)
+
+
 def tests_of(words, only):
     """Every test of the files whose name has one of `words`: what each file says it has, asked once a run."""
     files = sorted(f for f in [*HERE.glob("fn/*"), *HERE.glob("page/*.mjs")] if f.suffix in (".py", ".mjs") and (not words or any(w in f.stem for w in words)))
@@ -237,18 +283,20 @@ def tests_of(words, only):
             raise SystemExit("the page tests could not be read:\n" + got.stderr[-3000:])
         for f in js:
             TESTS[f] = [t for t in json.loads(line[0][6:]) if t["file"] == str(f.relative_to(HERE))]
+    py = [f for f in files if f.suffix == ".py" and f not in TESTS]
+    if py:
+        got = told(py)
+        TESTS.update({f: got[str(f)] for f in py})
     for f in files:
-        if f.suffix == ".py":
-            parts = re.split(r'(?m)^@test\("((?:[^"\\]|\\.)*)"\)', f.read_text(encoding="utf-8"))
-            TESTS[f] = [{"file": str(f.relative_to(HERE)), "name": n, "kind": "A", "python": True, "src": src} for n, src in zip(parts[1::2], parts[2::2])]
+        names = [t["name"] for t in TESTS[f]]
+        twice = sorted({n for n in names if names.count(n) > 1})
+        if twice:
+            raise SystemExit("%s: two tests are called %s" % (f.relative_to(HERE), "; ".join(twice)))
     return [t for f in files for t in TESTS[f] if not only or any(x in t["name"] for x in only)]
 
 
 def shelves_for(tests, run, many):
-    import scene
-    for f in sorted(HERE.glob("scenes/*.py")):
-        if f.stem not in scene.LOADED:
-            scene.LOADED[f.stem] = load(f)
+    scene = scenes()
     folder = os.path.join(run, "scenes")
     os.makedirs(folder, exist_ok=True)
     want = {scene.SCENES[t["scene"]].shelf for t in tests if t.get("scene") in scene.SCENES}
