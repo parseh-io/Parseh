@@ -18,6 +18,7 @@
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
 - Adding a book: the small notes beside each choice are dark enough to read
+- A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
 - App: the list of names has buttons and links large enough for a finger
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
