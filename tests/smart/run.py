@@ -666,6 +666,10 @@ def main():
         import prove
         return prove.main(sys.modules[__name__], a.words, a.only, a.at_once or share(before), a.find)
     t0 = REAL()
+    store = os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep)[0]
+    for name, rel in (("PARSEH_TEST_DICT", "dict"), ("PARSEH_TEST_MT", "mt"), ("PARSEH_MT_FROM", "mt"), ("SOUND_LIST_DB", "dict/fa.sounds.kaamel.db")) if store else ():
+        if os.path.exists(os.path.join(store, rel)):      # (the one name says it to all: README.md)
+            os.environ.setdefault(name, os.path.join(os.path.abspath(store), rel))
     os.environ.pop(LINES, None)
     if a.record:
         os.environ[LINES] = os.path.abspath(a.record) + ".lines"

@@ -568,3 +568,37 @@ def _(t):
     t.eq([x["name"] for x in json.loads((at / "baseline" / "b.json").read_text(encoding="utf-8"))["items"]], ["tests/here.mjs"], "the record")
     t.eq(drops.read_text(encoding="utf-8"), "suite\tcheck\twhy\tnow\na\tb\tc\td\nx\ty\tz\tw\n", "the dropped checks")
     t.eq(said[-1], "nothing to take out or put in", "and a second time there is nothing to do")
+
+
+@test("the plain modules: those that wanted an installed part, once more where it is; what is left says why, and a store without them is one red")
+def _(t):
+    import contextlib
+    import io
+    from unittest import mock
+
+    import modules
+    said, asked = [], []
+
+    def one(name, *not_run):
+        return {"file": "tests/%s.py" % name, "test": name, "kind": "E", "ms": 1, "checks": [{"name": "x", "ok": True, "seen": None}], "notRun": list(not_run)}
+
+    def play(cwd, mine, tier, at_once, folder, started, *more):
+        asked.append((str(cwd), list(mine), tier, more))
+        return [] if tier != "full" else [one("test_a", "no dictionary", "no web"), one("test_b")] if not more else [one("test_a", "no web")]
+
+    def poor(_folder, _stores):
+        raise RuntimeError("it has no dict/fa.db")
+
+    def run(store, laid=lambda _folder, _stores: "/there"):
+        said.clear()
+        asked.clear()
+        with mock.patch.dict(os.environ, {"PARSEH_TEST_STORE": store}), mock.patch.object(modules, "play", play), mock.patch.object(modules, "names", lambda: ["test_a", "test_b"]), \
+                mock.patch.object(modules, "laid", laid), contextlib.redirect_stdout(io.StringIO()):
+            return modules.everything([], str(t.tmp), lambda: 3, lambda: 0, None, lambda *x: said.extend(x))["said"]
+    t.eq([(x["test"], x["notRun"]) for x in run("")], [("test_a", ["no dictionary", "no web"]), ("test_b", [])], "without a store: each part it wanted is said")
+    t.eq([(x["test"], x.get("notRun", [])) for x in run("/store")], [("test_a", ["no web"]), ("test_b", []), ("test_a, with the installed parts", [])], "with one: only what cannot be there either")
+    t.eq([a for a in asked if a[3]], [("/there", ["test_a"], "full", ("--setup", "full")), ("/there", ["test_a"], "installed", ("--setup", "full"))], "only those that wanted something, in the copy")
+    t.eq(len(said), 3, "each is written as it ends")
+    got = run("/store", poor)
+    t.eq([(x["test"], [(c["ok"], c["seen"]) for c in x["checks"]]) for x in got if x["test"] == "the modules"], [("the modules", [(False, "it has no dict/fa.db")])], "a store without them")
+    t.eq([x["test"] for x in got][:2], ["test_a", "test_b"], "and what was played before stays")
