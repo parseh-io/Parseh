@@ -143,3 +143,15 @@ def _(t):
          "it is over, and not said to be done")
     a = state(d)["arasaac"]
     t.eq((a["state"], a["job"]["stopped"], a["job"]["error"]), ("partial", True, ""), "part of it is here, stopped and not failed")
+
+
+@test("the credit goes with the pictures")
+def _(t):
+    import getarasaac as ga
+    d, _h, _s = door(t)
+    d.post(API + "get", {"locales": ["en", "fr"], "resolution": 300})
+    t.clock.move(60)
+    t.has((Path(d.tree) / "arasaac" / "LICENSE-ARASAAC.txt").read_text(encoding="utf-8"), ga.CREDIT, "it is in their folder")
+    got = state(d)
+    row = {r["code"]: r for r in got["languages"]}
+    t.eq([sorted(got["arasaac"]["locales"]), [row[c]["here"] for c in ("en", "fr", "es")], row["en"]["kept_bytes"] > 0], [["en", "fr"], [True, True, False], True], "and which languages are here, with what they take")
