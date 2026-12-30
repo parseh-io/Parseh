@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The shelves tests/shelffind.mjs finds things on (a0.7.3, P1): a whole Parseh in a temporary tree.
+"""The shelves tests/smart/page/hub-shelves.mjs finds things on (a0.7.3, P1): a whole Parseh in a temporary tree.
 
     python3 tests/shelffind_harness.py build <tmp>
         makes <tmp> as tests/app_device.py's bare tree, with

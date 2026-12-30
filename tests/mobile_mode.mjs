@@ -295,7 +295,7 @@ const MOBILE_CLICKABLE = async page => page.evaluate(hubs => ['a:/', 'button:bro
   ...hubs.map(h => 'a:' + h), 'a:/guide/', 'a:/m/install/', 'a:/licences/',
   // the foot's three links (lib/author.py), the last line of the hub, the only
   // ones that leave Parseh: Parseh's own repository, Parseh's website and the
-  // author's website; tests/signature.mjs drives what they do
+  // author's website; tests/smart/page/hub-signature.mjs looks at them
   'a:https://github.com/parseh-io/Parseh', 'a:https://parseh.io/', 'a:https://imbrunoursino.net/'], await HUB_HREFS(page));
 
 // the temporary toolbox: the tree hub_inbox.mjs boots, plus a note in every

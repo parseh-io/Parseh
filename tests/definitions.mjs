@@ -10,7 +10,7 @@ import { assert, eq, until, done } from './lib/check.mjs';
 // dictionary's by a stand-in that defines each word the way Wiktionary
 // defines `run`, the translation model's by a stand-in that writes "IT: "
 // before whatever it is given.  A dictionary that translates rather than
-// defines is the one tests/book_words.mjs and tests/player_words.mjs drive,
+// defines is the one tests/smart/page/reader-words.mjs and tests/player_words.mjs drive,
 // and it is asked for once more here: the switches must not appear for it.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
