@@ -612,7 +612,7 @@ main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 @media (max-width: 40rem), (max-height: 30rem) {
   .settings .sdoors { display: none; }
   .settings .sup { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 4px;
-    color: var(--accent); text-decoration: none; }
+    color: var(--link); text-decoration: none; }
 }
 /* the line under a page of Settings: where its things are kept, and the guide */
 .settings .foot { color: var(--dim); font-size: 12.5px; line-height: 1.7; margin-top: 22px; }
