@@ -54,12 +54,9 @@ from stores import OUTSIDE_CONFIG, _constants, stores_of      # noqa: E402,F401 
 # copy's own lib/ is imported, so the copy's own config/ is the one written).
 HARNESSES = {
     "appmode_harness.py": "cardkit_harness.py",
-    "analysis_harness.py": "redirects",
     "arasaac_harness.py": "redirects",
     # a0.8.5: Settings -> Sentence model (tests/sentmodel_door.mjs); its install goes into its own temp folder
     "sentmodel_harness.py": "redirects",
-    # a0.8.7: Settings -> Models (tests/glossmodel_door.mjs); the models go into the <keep> folder it is given, never Parseh's own
-    "glossmodel_harness.py": "redirects",
     # a0.8.7: the glossing option, the vocabulary tools and the count of meanings (tests/glossjob_pages.mjs,
     # tests/glosscount_page.mjs); it serves through cardkit_harness.serve_it, and points the lexicon, the counts and
     # the tasks at its tree
@@ -104,7 +101,6 @@ HARNESSES = {
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",
-    "languages_harness.py": "redirects",
     "no_terminal_harness.py": "redirects",
     "prompts_harness.py": "redirects",
     "studio_harness.py": "redirects",
@@ -315,10 +311,16 @@ class TheHarnesses(unittest.TestCase):
 
 class TheProgramsInTheSuites(unittest.TestCase):
     def test_the_search_finds_the_programs_that_serve(self):
-        # a search that found nothing would pass every suite for good: held to three known to start serve.py
-        where = [w for w, _ in serving_programs()]
-        for known in ("gloss_llm_book.mjs SERVE", "analysis_drive.mjs SERVE", "fa_colloquial_panel.mjs SERVE"):
-            self.assertIn(known, where, "%s starts serve.py and the search did not find it" % known)
+        # a search that found nothing would pass every suite for good: held to a suite planted for it (a0.8.8: the old
+        # suites it was held to are converted, and those left go one by one), in each of the three ways one serves
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "planted.mjs").write_text(
+                "const SERVE = String.raw`\nimport sys\nimport prefs, serve\nserve.main()\n`;\n"
+                "const BOOT = `\nfrom serve import main\nmain()\n`;\n"
+                "const ROOTED = `\nimport cardkit\nserve.ROOT = '${root}'\n`;\n"
+                "const NOT_ONE = `\nimport json\nprint(json.dumps(1))\n`;\n", encoding="utf-8")
+            where = [w for w, _ in serving_programs(d)]
+        self.assertEqual(where, ["planted.mjs SERVE", "planted.mjs BOOT", "planted.mjs ROOTED"])
 
     def test_a_program_in_a_suite_that_serves_points_every_store_at_its_temporary_tree(self):
         stores = stores_of()
