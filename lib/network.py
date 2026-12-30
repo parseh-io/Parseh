@@ -52,7 +52,7 @@ six-character code down.
 WHAT THIS MODULE DOES NOT DO.  It never binds, never answers a request and
 never speaks HTTP: `serve.py` asks it who is knocking (`may_connect`,
 `let_in`) and what to bind (`bind_host`, `port`), and writes the page.  That
-is what makes it testable without a server (tests/test_network.py).
+is what makes it testable without a server (tests/smart/fn/core-network.py).
 """
 import copy
 import errno

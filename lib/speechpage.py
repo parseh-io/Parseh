@@ -517,7 +517,7 @@ SCRIPT = r"""
     found = found || root.querySelector('button');
     try { if (found) found.focus({preventScroll: true}); } catch (e) {}
   }
-  function draw() {
+  var draw = Parseh.unpressed(root, function () {
     ROWS = {};
     var rows = parts();
     var alignRows = alignerParts();
@@ -543,7 +543,7 @@ SCRIPT = r"""
     if (second && slot) { slot.appendChild(second); second.hidden = false; }
     if (kept) { try { kept.focus({preventScroll: true}); } catch (e) {} }
     else if (tok) refocus(tok);
-  }
+  });
   function drawBand() {
     var who = S.where === 'self' ? 'You are on <b>the computer Parseh runs on</b>.' :
       'You are on <b>' + esc(S.device || 'another device') + '</b>, ' + (S.where === 'vpn' ? 'on a VPN' : 'let in over the Wi-Fi') + '.';

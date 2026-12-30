@@ -3760,7 +3760,7 @@ answer. They are rules now.
   comes back in 2-second pieces (`/__jobs/recording`), checked by offset; a minute without a piece, the page's own
   end reason, Stop, or no Chrome hands the job to a person. The same page without `?auto` is *Record it now*.
   Parseh stopped in the middle ends it (a0.8.8): every program the server starts is on one list, `lib/ownprograms.py`,
-  and those still running go with it, by process id, whatever stopped it (`tests/test_own_programs.py`).
+  and those still running go with it, by process id, whatever stopped it (`tests/smart/journey/core-stop.mjs`).
 * **The doors.** `lib/jobsdoors.py`, one line in `serve.py` (`/__jobs/…`); their list is in the module's head.
   The book's and the document's PDF and the drawings go through their existing doors (`__build`, the studio's
   build, `drawings/lend`) with `send_to` and `job_meta`.
@@ -4241,6 +4241,6 @@ list is read from what the page holds, so it opens in a book or a video the devi
 
 **No door on the app's bar, on a tablet either.** The bar is the review's decision 1 (2026-11-27): ← · title · at
 most two page actions · ⚙, and the reader's two are ☰ and ✎. A third would undo that decision, so the door is the
-sheet's row in every form. Held by `tests/app_vocab_door.mjs`: phone, phone sideways, tablet, tablet sideways, split
+sheet's row in every form. Held by `tests/smart/page/reader-vocab.mjs`: phone, phone sideways, tablet, tablet sideways, split
 screen, light and dark, by a finger.
 

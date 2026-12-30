@@ -1,0 +1,20 @@
+[
+ {
+  "in": "fn/core-ready.py",
+  "test": "is it ready",
+  "file": "serve.py",
+  "from": "            return self.send_json({\"ok\": True})\n        if path == \"/\":",
+  "to": "            return self.send_json({\"ok\": False})\n        if path == \"/\":",
+  "why": "the app waits for ever",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-ready.py",
+  "test": "is it ready",
+  "file": "serve.py",
+  "from": "            self._text_line(403, \"Forbidden: this Parseh answers only the app that started it.\")",
+  "to": "            self._text_line(200, \"version\")",
+  "why": "anybody is let in",
+  "reddens": []
+ }
+]

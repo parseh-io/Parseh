@@ -1153,8 +1153,11 @@ def chips_html(counts=None, current=None, cls="parseh-langs", selector="[data-la
     bits = ['<div class="%s" role="group" aria-label="language"%s>'
             % (cls, (' data-lang-filter="%s"' % _h.escape(selector, quote=True))
                if selector else "")]
-    bits.append('<button type="button" class="chip%s" data-pick="all">all'
-                '<span class="n">%d</span></button>' % (" on" if cur == "all" else "", total))
+    # data-known: every language of the registry, with a chip here or not (lib/parseh.js langApply: a choice of one of
+    # them is kept by a page that has nothing in it)
+    bits.append('<button type="button" class="chip%s" data-pick="all" data-known="%s">all'
+                '<span class="n">%d</span></button>'
+                % (" on" if cur == "all" else "", _h.escape(" ".join(LANGS), quote=True), total))
     for L in LANGS.values():
         n = int(counts.get(L.code, 0))
         if n <= 0:

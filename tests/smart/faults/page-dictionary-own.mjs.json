@@ -1,0 +1,302 @@
+[
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "    (L.own || []).forEach(function (x) {\n      var eg",
+  "to": "    (L.own || []).slice(0, 1).forEach(function (x) {\n      var eg",
+  "reddens": [
+   "desk: every one the languages declare has its row"
+  ],
+  "why": "a language's second is left out"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "rows.push({kind: 'own', key: x.key, name: x.what + ' · '",
+  "to": "rows.push({kind: 'own', key: x.key, name: ' · '",
+  "reddens": [
+   "desk: each says what it is"
+  ],
+  "why": "what it is, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "(L.own || []).forEach(function (x) {\n      var eg = x.example &&",
+  "to": "(L.own || []).forEach(function (x) {\n      var eg = 0 &&",
+  "reddens": [
+   "desk: each shows a word of it"
+  ],
+  "why": "no example"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "credit: lic['own:' + x.key],",
+  "to": "credit: lic.dict,",
+  "reddens": [
+   "desk: each says whose it is and by which licence"
+  ],
+  "why": "another's credit"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "' entries · ' + num(x.senses) + ' senses · '",
+  "to": "' entries · '",
+  "reddens": [
+   "desk: each says that it is here and what it holds"
+  ],
+  "why": "its senses, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, desk",
+  "file": "lib/lookuppage.py",
+  "from": "      (facts ? '<div class=\"it-facts\">' + facts + '</div>' : '') + note + credit + '</div>' +",
+  "to": "      (facts ? '<div class=\"it-facts\" style=\"width:3000px\">' + facts + '</div>' : '') + note + credit + '</div>' +",
+  "reddens": [
+   "desk: each is inside the window"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "    (L.own || []).forEach(function (x) {\n      var eg",
+  "to": "    (L.own || []).slice(0, 1).forEach(function (x) {\n      var eg",
+  "reddens": [
+   "mobile: every one the languages declare has its row"
+  ],
+  "why": "a language's second is left out"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "rows.push({kind: 'own', key: x.key, name: x.what + ' · '",
+  "to": "rows.push({kind: 'own', key: x.key, name: ' · '",
+  "reddens": [
+   "mobile: each says what it is"
+  ],
+  "why": "what it is, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "(L.own || []).forEach(function (x) {\n      var eg = x.example &&",
+  "to": "(L.own || []).forEach(function (x) {\n      var eg = 0 &&",
+  "reddens": [
+   "mobile: each shows a word of it"
+  ],
+  "why": "no example"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "credit: lic['own:' + x.key],",
+  "to": "credit: lic.dict,",
+  "reddens": [
+   "mobile: each says whose it is and by which licence"
+  ],
+  "why": "another's credit"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "' entries · ' + num(x.senses) + ' senses · '",
+  "to": "' entries · '",
+  "reddens": [
+   "mobile: each says that it is here and what it holds"
+  ],
+  "why": "its senses, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: each language's own dictionaries, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "      (facts ? '<div class=\"it-facts\">' + facts + '</div>' : '') + note + credit + '</div>' +",
+  "to": "      (facts ? '<div class=\"it-facts\" style=\"width:3000px\">' + facts + '</div>' : '') + note + credit + '</div>' +",
+  "reddens": [
+   "mobile: each is inside the window"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: one of its own taken away",
+  "file": "lib/lookuppage.py",
+  "from": "asking[id] = {kind: 'remove',",
+  "to": "fetch('/lookup/api/' + r.drop, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(r.body)}).then(refresh); asking[id] = {kind: 'remove',",
+  "reddens": [
+   "the first press takes nothing away: it asks",
+   "and its file is still there"
+  ],
+  "why": "taken away at the first press"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: one of its own taken away",
+  "file": "serve.py",
+  "from": "                owndict.remove(key)\n",
+  "to": "                pass\n",
+  "reddens": [
+   "taken away, it is offered again",
+   "and is no longer said to be here",
+   "its file is gone"
+  ],
+  "why": "the page is told it went, and it is still there"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: one of its own taken away",
+  "file": "lib/lookuppage.py",
+  "from": "var dl = '<b>' + MB(p.download) + '</b> to download';",
+  "to": "var dl = 'to download';",
+  "reddens": [
+   "with what its download weighs"
+  ],
+  "why": "its size, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, tr in en, desk",
+  "file": "lib/lookuppage.py",
+  "from": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code + '-' + gl}",
+  "to": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code}",
+  "reddens": [
+   "tr in en, desk: the row is there"
+  ],
+  "why": "another address"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, tr in en, desk",
+  "file": "lib/lookuppage.py",
+  "from": "var r = {kind: 'corpus', key: L.code + '-' + gl,",
+  "to": "var r = {kind: 'corpus', key: L.code + '-xx',",
+  "reddens": [
+   "tr in en, desk: it is that pair's"
+  ],
+  "why": "another pair's row"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, tr in en, desk",
+  "file": "lib/lookuppage.py",
+  "from": "name: 'Sentences people translated' + (",
+  "to": "name: 'Texts' + (",
+  "reddens": [
+   "tr in en, desk: and is about sentences"
+  ],
+  "why": "what they are, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, tr in en, desk",
+  "file": "lib/lookuppage.py",
+  "from": "    if (at) at.scrollIntoView();",
+  "to": "    if (at) setTimeout(function () { scrollTo(0, 0); }, 100);",
+  "reddens": [
+   "tr in en, desk: the page has gone to it"
+  ],
+  "why": "the page goes back to its top"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in it, desk",
+  "file": "lib/lookuppage.py",
+  "from": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code + '-' + gl}",
+  "to": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code}",
+  "reddens": [
+   "fa in it, desk: the row is there"
+  ],
+  "why": "another address"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in it, desk",
+  "file": "lib/lookuppage.py",
+  "from": "var r = {kind: 'corpus', key: L.code + '-' + gl,",
+  "to": "var r = {kind: 'corpus', key: L.code + '-xx',",
+  "reddens": [
+   "fa in it, desk: it is that pair's"
+  ],
+  "why": "another pair's row"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in it, desk",
+  "file": "lib/lookuppage.py",
+  "from": "name: 'Sentences people translated' + (",
+  "to": "name: 'Texts' + (",
+  "reddens": [
+   "fa in it, desk: and is about sentences"
+  ],
+  "why": "what they are, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in it, desk",
+  "file": "lib/lookuppage.py",
+  "from": "    if (at) at.scrollIntoView();",
+  "to": "    if (at) setTimeout(function () { scrollTo(0, 0); }, 100);",
+  "reddens": [
+   "fa in it, desk: the page has gone to it"
+  ],
+  "why": "the page goes back to its top"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in en, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code + '-' + gl}",
+  "to": "gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code}",
+  "reddens": [
+   "fa in en, mobile: the row is there"
+  ],
+  "why": "another address"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in en, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "var r = {kind: 'corpus', key: L.code + '-' + gl,",
+  "to": "var r = {kind: 'corpus', key: L.code + '-xx',",
+  "reddens": [
+   "fa in en, mobile: it is that pair's"
+  ],
+  "why": "another pair's row"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in en, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "name: 'Sentences people translated' + (",
+  "to": "name: 'Texts' + (",
+  "reddens": [
+   "fa in en, mobile: and is about sentences"
+  ],
+  "why": "what they are, not said"
+ },
+ {
+  "in": "page/dictionary-own.mjs",
+  "test": "dictionary: a pair's sentences by their address, fa in en, mobile",
+  "file": "lib/lookuppage.py",
+  "from": "    if (at) at.scrollIntoView();",
+  "to": "    if (at) setTimeout(function () { scrollTo(0, 0); }, 100);",
+  "reddens": [
+   "fa in en, mobile: the page has gone to it"
+  ],
+  "why": "the page goes back to its top"
+ }
+]

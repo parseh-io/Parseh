@@ -1,0 +1,983 @@
+[
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "<h2>Paired devices</h2>",
+  "to": "<h2>Others</h2>",
+  "why": "the list has no heading",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "n.value = me.name || ''",
+  "to": "n.value = ''",
+  "why": "no name",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "&mdash; and sync is not a backup.",
+  "to": ".",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "if (!ok) return ['not synced yet'];",
+  "to": "if (!ok) return [];",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "bits.push('holds little: it leaves things out unless asked')",
+  "to": "0",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "' removed this computer on '",
+  "to": "' '",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "      if (p.removed_you) {\n        a.appendChild",
+  "to": "      if (false) {\n        a.appendChild",
+  "why": "asked to sync all the same",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "      if (dv.calls_only) {\n        // a partner that only calls",
+  "to": "      if (false) {\n        // a partner that only calls",
+  "why": "its silence is called no answer",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "      if (dv.calls_only) {\n        // a0.8.1: \"Also on",
+  "to": "      if (false) {\n        // a0.8.1: \"Also on",
+  "why": "asked to be called, which it cannot",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "<h2>Pair a computer or a device</h2>",
+  "to": "<h2>Pair</h2>",
+  "why": "no heading",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "Object.keys(CAP).filter(function (k) { return cap[k]; })",
+  "to": "[]",
+  "why": "nothing it can run",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "else (ov.languages || []).forEach(",
+  "to": "else (ov.languages || []).slice(1).forEach(",
+  "why": "a language cannot be left out",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "$('[data-ood-section]').hidden = !rows.length",
+  "to": "$('[data-ood-section]').hidden = true",
+  "why": "not listed",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what is paired",
+  "file": "lib/devicespage.py",
+  "from": "Builds whose source changed through sync.",
+  "to": "Builds whose git source changed.",
+  "why": "a word nobody knows",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: both fetch from each other",
+  "file": "lib/syncprogress.js",
+  "from": "w.direction === 'sending' || w.direction === 'receiving' ? w.direction",
+  "to": "false ? ''",
+  "why": "one meter for both ways",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: both fetch from each other",
+  "file": "lib/syncprogress.js",
+  "from": "receiving: 'Receiving', saving",
+  "to": "receiving: 'Taking', saving",
+  "why": "another word",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: both fetch from each other",
+  "file": "lib/syncprogress.js",
+  "from": "if (after !== s.cursor) self.postMessage(s);",
+  "to": "if (!after) self.postMessage(s);",
+  "why": "the page never hears of a change",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "\"%s was changed here and on %s. The change on %s is newer, so it replaced",
+  "to": "\"%s was changed here and on %s. The one on %s is newer, so it replaced",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "small = short(e.at)",
+  "to": "small = when(e.at)",
+  "why": "the long date",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "\"%s came back: it was",
+  "to": "\"%s returned: it was",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "so it won; %s keeps its older version",
+  "to": "so it won; %s has its older version",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "if (kept) a.appendChild(btn('Put this computer’s back'",
+  "to": "if (true) a.appendChild(btn('Put this computer’s back'",
+  "why": "a button that can do nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "The lines a newer version replaced. They",
+  "to": "They",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "        return C.settled_drop(str(body.get(\"id\") or \"\"))",
+  "to": "        return {}",
+  "why": "the line stays",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "        C.delete_diff(did)\n",
+  "to": "",
+  "why": "the file stays",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "no more questions</h1>",
+  "to": "questions</h1>",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "v.href = DIFF + encodeURIComponent(d.id)",
+  "to": "v.href = DIFF + 'x'",
+  "why": "it cannot be read",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "lib/devicespage.py",
+  "from": "$('[data-diffs]'), ov.diffs, 'No diff file.'",
+  "to": "$('[data-diffs]'), [], 'No diff file.'",
+  "why": "none listed",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a code to pair",
+  "file": "lib/devicespage.py",
+  "from": "o.said || o.code",
+  "to": "''",
+  "why": "no code",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a code to pair",
+  "file": "lib/devicespage.py",
+  "from": "if (o.qr_svg) {",
+  "to": "if (false) {",
+  "why": "no picture",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a code to pair",
+  "file": "lib/devicespage.py",
+  "from": "post('pair-stop').then(",
+  "to": "post('state').then(",
+  "why": "the code still counts",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a switch and a job",
+  "file": "lib/devicespage.py",
+  "from": "        D.set_switches(**kw)\n",
+  "to": "",
+  "why": "not kept",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a switch and a job",
+  "file": "lib/devicespage.py",
+  "from": "post('job-cancel', {id: j.id})",
+  "to": "post('job-cancel', {id: 'j2'})",
+  "why": "another job is cancelled",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "(s.replace || 0) + ' replaced, '",
+  "to": "'some replaced, '",
+  "why": "no number",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "lost.appendChild(el('li', '', u.title || u.unit));",
+  "to": "",
+  "why": "not named",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "if ((s.jobs || []).length) ul",
+  "to": "if (false) ul",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "p.name + ' is not changed. ' +",
+  "to": "' ' +",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "'This computer is now identical to '",
+  "to": "'Like '",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: made identical to another",
+  "file": "lib/devicespage.py",
+  "from": "if (r.diff_id) {",
+  "to": "if (false) {",
+  "why": "no file",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "cp.hidden = !me.copied",
+  "to": "cp.hidden = true",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "<div data-new-identity-confirm class=\"dv-sum\" hidden>",
+  "to": "<div data-new-identity-confirm class=\"dv-sum\">",
+  "why": "asked at once",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "The list of partners is emptied:",
+  "to": "The list goes:",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "$('[data-new-identity-cancel]').addEventListener('click', function () { $('[data-new-identity-confirm]').hidden = true; });",
+  "to": "",
+  "why": "Cancel does nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "post('same-computer').then(",
+  "to": "post('state').then(",
+  "why": "asked again",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "' was removed here too.'",
+  "to": "' is gone.'",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "post('remove', {id: p.id}).then(function () { say(p.name + ' was removed here too",
+  "to": "post('state', {id: p.id}).then(function () { say(p.name + ' was removed here too",
+  "why": "it stays on the list",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "' taken off the list: pair them again.'",
+  "to": "' gone.'",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "post('new-identity').then(function (j) {",
+  "to": "post('state').then(function (j) {",
+  "why": "the same identity",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "'Nothing is paired yet: pair",
+  "to": "'Pair",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/devicespage.py",
+  "from": "$('[data-door-shut]').hidden = st.door !== false",
+  "to": "$('[data-door-shut]').hidden = true || st.door !== false",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/devicespage.py",
+  "from": "<b>Sync from your partners is paused.</b>",
+  "to": "",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/settingspage.py",
+  "from": "paired: doorOn('paired'),",
+  "to": "paired: false,",
+  "why": "the door cannot be opened",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/settingspage.py",
+  "from": "\"paired\": _switch(\"paired\", \"Paired computers\",",
+  "to": "\"paired\": _switch(\"paired\", \"Others\",",
+  "why": "no name",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a small screen",
+  "file": "lib/devicespage.py",
+  "from": ".dv-page .dv-list>li .what{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}",
+  "to": ".dv-page .dv-list>li .what{flex:1 1 14rem;min-width:40rem}",
+  "why": "wider than the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a small screen",
+  "file": "lib/devicespage.py",
+  "from": "main.dv-page button[data-new-identity]{white-space:normal;text-align:start;max-width:100%}",
+  "to": "main.dv-page button[data-new-identity-go]{margin-inline-start:-90px}",
+  "why": "off the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "return box([(opts.question || 'Delete ' + title + '?')],\n        [{label: 'Delete on every device'",
+  "to": "return box([(opts.question || 'Delete ' + title + '?')],\n        [{label: 'Delete'",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "value: 'here', off: !here.ok,",
+  "to": "value: 'here', off: false,",
+  "why": "it can be pressed",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": ": 'Not possible here: '",
+  "to": ": ''",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "'It goes to the trash here. On '",
+  "to": "'It is deleted. On '",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "'.pss-choice{display:flex;flex-direction:column;",
+  "to": "'.pss-choice{display:flex;flex-direction:row;",
+  "why": "beside it",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "function end(v) { if (done) return; done = true; back.remove();",
+  "to": "function end(v) { if (done) return; done = true;",
+  "why": "it stays",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "         {label: 'Cancel', value: null, focus: true}], 'data-sync-delete');\n    }, function",
+  "to": "         {label: 'Cancel', value: 'everywhere', focus: true}], 'data-sync-delete');\n    }, function",
+  "why": "Cancel deletes",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "return box([(opts.question || 'Delete ' + title + '?')],\n        [{label: 'Delete on every device'",
+  "to": "return box([(opts.question || 'Delete ' + title + '?')],\n        [{label: 'Delete'",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "value: 'here', off: !here.ok,",
+  "to": "value: 'here', off: false,",
+  "why": "it can be pressed",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": ": 'Not possible here: '",
+  "to": ": ''",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "'It goes to the trash here. On '",
+  "to": "'It is deleted. On '",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "'.pss-choice{display:flex;flex-direction:column;",
+  "to": "'.pss-choice{display:flex;flex-direction:row;",
+  "why": "beside it",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "function end(v) { if (done) return; done = true; back.remove();",
+  "to": "function end(v) { if (done) return; done = true;",
+  "why": "it stays",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "         {label: 'Cancel', value: null, focus: true}], 'data-sync-delete');\n    }, function",
+  "to": "         {label: 'Cancel', value: 'everywhere', focus: true}], 'data-sync-delete');\n    }, function",
+  "why": "Cancel deletes",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "@media (max-width:520px){.pss-choice{align-items:stretch}.pss-choice button{width:100%}}",
+  "to": "",
+  "why": "narrow buttons",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its page",
+  "file": "lib/syncpage.js",
+  "from": "s.textContent = 'Out of date: '",
+  "to": "s.textContent = ''",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its page",
+  "file": "lib/syncpage.js",
+  "from": "b.textContent = own ? 'Build again' : 'Rebuild';",
+  "to": "b.textContent = 'Rebuild';",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "at ? ': changed there ' + at + '.' : '.'",
+  "to": "'.'",
+  "why": "not said when",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "{label: 'Take ' + o.name + '’s version'",
+  "to": "{label: 'Take it'",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "'The version here is replaced; ' + mine + '’s is kept for a day (Settings → ' +",
+  "to": "'The version here is replaced (Settings → ' +",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "else String(t.text || 'Nothing",
+  "to": "else String('Nothing",
+  "why": "nothing to look at",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "if (o.stay) { o.stay(wrap, b); return; }",
+  "to": "if (o.stay) o.stay(wrap, b);",
+  "why": "the question goes when one looks",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "post('lease-open', spec).then(function (j) {\n          if (left)",
+  "to": "post('unit', spec).then(function (j) {\n          if (left)",
+  "why": "nothing holds it",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a document changed on another computer, its editor",
+  "file": "lib/syncpage.js",
+  "from": "window.addEventListener('pagehide', function () { self.release(); });",
+  "to": "",
+  "why": "held after it is left",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a sync writes the document one opens",
+  "file": "lib/syncpage.js",
+  "from": "waiting(true, j.error || 'Sync is writing this just now; it opens in a moment.');",
+  "to": "",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a sync writes the document one opens",
+  "file": "lib/syncpage.js",
+  "from": "if (j.status === 409 && tries < 150) {",
+  "to": "if (false) {",
+  "why": "it can be typed in at once",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a sync writes the document one opens",
+  "file": "lib/syncpage.js",
+  "from": "setTimeout(ask, 2000);",
+  "to": "0;",
+  "why": "it never opens",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: the editor’s question in the dark",
+  "file": "lib/syncpage.js",
+  "from": "if (none(bg)) bg = '#ffffff';",
+  "to": "bg = '#ffffff';",
+  "why": "a white box",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: the editor’s question in the dark",
+  "file": "lib/syncpage.js",
+  "from": "dim: dark ? '#c9bfc3' : '#555555'",
+  "to": "dim: '#555555'",
+  "why": "grey on black",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a deck’s options hold the deck",
+  "file": "markdown/app/static/decks.js",
+  "from": "? await window.ParsehLease.hold({unit: `deck:${deck.path}`}, \"deck options\") : null;",
+  "to": "? null : null;",
+  "why": "nothing holds it",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a deck’s options hold the deck",
+  "file": "lib/syncpage.js",
+  "from": "if (!el.isConnected) { mo.disconnect(); self.release(); }",
+  "to": "",
+  "why": "never let go of",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "rows.slice(0, SETTLED_SHOWN)",
+  "to": "rows",
+  "why": "all at once",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "esc(e.said || e.title || e.unit) + '</p>'",
+  "to": "esc(e.title || e.unit) + '</p>'",
+  "why": "the line says nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "if (e.kept && kept[e.kept]) {",
+  "to": "if (true) {",
+  "why": "a button that can do nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "data-settled-at>' + esc(short(e.at))",
+  "to": "data-settled-at>' + esc(e.at)",
+  "why": "a number",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "drawSettled(sec, body, box, ov, true); }",
+  "to": "drawSettled(sec, body, box, ov, false); }",
+  "why": "the rest is never shown",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "postJ('/settings/api/devices/settled-drop', {id: e.id})",
+  "to": "postJ('/settings/api/devices/state', {})",
+  "why": "the line stays",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/syncpage.js",
+  "from": "@media (max-width:520px){.pss-choice{align-items:stretch}.pss-choice button{width:100%}}",
+  "to": "",
+  "why": "narrow buttons",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/syncpage.js",
+  "from": "(APP ? 'Your computers' : 'Devices') + ' can",
+  "to": "'Devices' + ' can",
+  "why": "a place this device has not",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/settingspage.py",
+  "from": "% (esc(key), \" checked\" if on else \"\",\n               \"\" if may_save",
+  "to": "% (esc(key), \" checked\",\n               \"\" if may_save",
+  "why": "every door looks open",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: a deck’s options hold the deck",
+  "file": "markdown/app/static/decks.js",
+  "from": "    if (lease) lease.release();\n    if (!saved",
+  "to": "    if (!saved",
+  "why": "held after they are closed",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, desk",
+  "file": "lib/syncpage.js",
+  "from": "if (!o.run) { end(o.value || null); return; }",
+  "to": "if (!o.run) { end(o.value || 'everywhere'); return; }",
+  "why": "Cancel deletes",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: before a document is deleted, narrow",
+  "file": "lib/syncpage.js",
+  "from": "if (!o.run) { end(o.value || null); return; }",
+  "to": "if (!o.run) { end(o.value || 'everywhere'); return; }",
+  "why": "Cancel deletes",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: both fetch from each other",
+  "file": "lib/syncprogress.js",
+  "from": "      meter(row, sent, null, 'sending');",
+  "to": "      if (sent) meter(row, sent, null, 'sending');",
+  "why": "its bar stays for good",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: how the other pages name them",
+  "file": "lib/settingspage.py",
+  "from": "Computers and devices paired to share one shelf:",
+  "to": "Questions, partners:",
+  "why": "other words",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: how the other pages name them",
+  "file": "lib/lookuppage.py",
+  "from": "Another device that has been let in may get",
+  "to": "A phone that has been let in may get",
+  "why": "a phone is one case",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a device",
+  "file": "lib/appsettings.js",
+  "from": "'<p class=\"as-settled-line\" dir=\"auto\">'",
+  "to": "'<p class=\"as-settled-line\" style=\"width:900px\" dir=\"auto\">'",
+  "why": "wider than the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: on a small screen",
+  "file": "lib/settingspage.py",
+  "from": ".settings label.door { display: block;",
+  "to": ".settings label.door { display: block; min-width: 600px;",
+  "why": "wider than the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/syncpeer.py",
+  "from": "told, why = False, \"%s only calls: it learns it at its next call\"",
+  "to": "told, why = True, \"%s was told\"",
+  "why": "said to be told",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: this folder was copied from another computer",
+  "file": "lib/devicespage.py",
+  "from": "'This computer’s identity was made on ' + me.copied.made_on",
+  "to": "'This computer’s identity was made on another'",
+  "why": "not said which",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: what sync settled",
+  "file": "serve.py",
+  "from": "        with open(found[0], \"rb\") as fh:\n            data = fh.read()\n        q = urllib.parse.parse_qs",
+  "to": "        data = b\"\"\n        q = urllib.parse.parse_qs",
+  "why": "an empty page",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: Network’s door for them",
+  "file": "lib/settingspage.py",
+  "from": "if (!got.j.moving) { say('Saved.'); return; }",
+  "to": "if (!got.j.moving) return;",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: both fetch from each other",
+  "file": "lib/syncprogress.js",
+  "from": "if (after !== s.cursor) self.postMessage(s);",
+  "to": "if (after !== s.cursor && s.busy) self.postMessage(s);",
+  "why": "the page never hears that they are done",
+  "reddens": []
+ },
+ {
+  "in": "page/sync-devices.mjs",
+  "test": "devices: how the other pages name them",
+  "file": "lib/settingspage.py",
+  "from": "Several computers and devices, one shelf:",
+  "to": "Several questions, one shelf:",
+  "why": "other words",
+  "reddens": []
+ }
+]

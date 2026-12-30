@@ -8,7 +8,7 @@ import os
 import shutil
 import time
 
-from scene import scene, shelf
+from scene import SCENES, scene, shelf
 
 OLD = "2026-01-10T09:00:00+00:00"
 
@@ -82,6 +82,15 @@ def extract(word_, code, gloss, text, english):
                         "senses": [{"glosses": [gloss], "examples": [{"text": text, "english": english}]}]}) + "\n").encode()
 
 
+def later(label):
+    """A step made while a scene is set, for the test to call by its label: each page test has a process of its own, with one scene in it."""
+    def put(fn):
+        for one in SCENES.values():
+            one.steps[label] = lambda _s: fn()
+        return fn
+    return put
+
+
 def stand(s, app=False, turkish=None):
     import corpus
     import getfreq
@@ -93,6 +102,9 @@ def stand(s, app=False, turkish=None):
     import words_harness
     s.door(app=app)
     words_harness.point(s.tree)
+    later("what was learnt")(lambda: {d.parent.name: {doc["head"] + ("|" + doc["trans"] if doc.get("trans") else ""): doc for doc in
+                                                      (json.loads(f.read_text(encoding="utf-8")) for f in d.glob("*.json"))}
+                                      for d in (s.tree / "words").glob("*/schedule")})
 
     def build_pack(code, gloss, say=print, progress=None, cancel=None, **_k):
         for k in range(4):

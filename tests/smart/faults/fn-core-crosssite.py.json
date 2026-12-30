@@ -1,0 +1,226 @@
+[
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "Parseh is stopped only by its own pages and its own commands",
+  "file": "serve.py",
+  "from": "            crossed = crosssite.refusal(self.headers)\n            if crossed:",
+  "to": "            crossed = None\n            if crossed:",
+  "reddens": [
+   "no other site stops it",
+   "the command and the page's button do"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "a refused body is never read as the next request",
+  "file": "serve.py",
+  "from": "                self.close_connection = True\n                return self.send_json({\"ok\": False, \"error\": crossed}, 403)",
+  "to": "                return self.send_json({\"ok\": False, \"error\": crossed}, 403)",
+  "reddens": [
+   "one answer, the connection closed, and what the body asked for not done"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "a refused write changes nothing, and ours does",
+  "file": "serve.py",
+  "from": "            crossed = crosssite.refusal(self.headers)\n            if crossed:",
+  "to": "            crossed = None\n            if crossed:",
+  "reddens": [
+   "from our own page it is forgotten",
+   "no download was started",
+   "the device is still let in after five refusals",
+   "the theme is as it was after five refusals"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "a refused write changes nothing, and ours does",
+  "file": "serve.py",
+  "from": "            crossed = crosssite.refusal(self.headers)\n            if crossed:",
+  "to": "            crossed = \"no\"\n            if crossed:",
+  "reddens": [
+   "from our own page it is written"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "an update's door says the same, and keeps its own kinds of body",
+  "file": "lib/crosssite.py",
+  "from": "        if site in OWN:",
+  "to": "        if True:",
+  "reddens": [
+   "a zip from another site is refused"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "an update's door says the same, and keeps its own kinds of body",
+  "file": "serve.py",
+  "from": "        want = \"application/zip\" if path == \"/settings/api/update/upload\" else \"application/json\"",
+  "to": "        want = \"application/zip\" if path == \"/settings/api/update/upload\" else \"applicatioq/json\"",
+  "reddens": [
+   "a body of the kind any page may send is refused, and says which is wanted"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "every route that writes",
+  "file": "serve.py",
+  "from": "            crossed = crosssite.refusal(self.headers)\n            if crossed:",
+  "to": "            crossed = \"no\"\n            if crossed:",
+  "reddens": [
+   "goes on to every route: Parseh's own page",
+   "goes on to every route: a program",
+   "goes on to every route: an old browser on our page",
+   "goes on to every route: our page, asking for no referrer",
+   "goes on to every route: the address typed",
+   "refused, in words, on every route: a file from the disk",
+   "refused, in words, on every route: an old browser on another port",
+   "refused, in words, on every route: an old browser on another site",
+   "refused, in words, on every route: another port on this computer",
+   "refused, in words, on every route: another site"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "every route that writes",
+  "file": "serve.py",
+  "from": "            if crossed:\n                self.close_connection = True\n                return self.send_json({\"ok\": False, \"error\": crossed}, 403)",
+  "to": "            if False:\n                pass",
+  "reddens": [
+   "no refused request reached its route"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "every verb that writes, whichever they are",
+  "file": "serve.py",
+  "from": "            crossed = crosssite.refusal(self.headers)\n            if crossed:",
+  "to": "            crossed = None\n            if crossed:",
+  "reddens": [
+   "DELETE is asked where it comes from",
+   "PATCH is asked where it comes from",
+   "POST is asked where it comes from",
+   "PUT is asked where it comes from"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "every verb that writes, whichever they are",
+  "file": "serve.py",
+  "from": "    def do_PATCH(self):\n        self._dispatch(\"PATCH\")",
+  "to": "    def not_PATCH(self):\n        self._dispatch(\"PATCH\")",
+  "reddens": [
+   "the four usual ones are among them"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "neither word is not a browser",
+  "file": "lib/crosssite.py",
+  "from": "    if not origin:\n        return None ",
+  "to": "    if not origin:\n        return \"no\" ",
+  "reddens": [
+   "a program that is no browser is let through"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "neither word is not a browser",
+  "file": "lib/crosssite.py",
+  "from": "SAFE = (\"GET\", \"HEAD\")",
+  "to": "SAFE = (\"GET\", \"HEAD\", \"PUT\")",
+  "reddens": [
+   "only what reads is never asked"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "the studio run alone asks the same",
+  "file": "markdown/app/server.py",
+  "from": "            crossed = crosssite.refusal(self.headers)",
+  "to": "            crossed = \"no\"",
+  "reddens": [
+   "each goes on from our own page, here to a route that is not there",
+   "each is refused to another site, in words"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "the studio run alone asks the same",
+  "file": "markdown/app/server.py",
+  "from": "        if method not in crosssite.SAFE:",
+  "to": "        if True:",
+  "reddens": [
+   "a read is not asked"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "the studio run alone asks the same",
+  "file": "markdown/app/server.py",
+  "from": "    def do_PATCH(self):",
+  "to": "    def not_PATCH(self):",
+  "reddens": [
+   "it answers the four verbs that write"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "what only reads is answered to another site too",
+  "file": "serve.py",
+  "from": "        if method not in crosssite.SAFE:\n            # ONLY",
+  "to": "        if True:\n            # ONLY",
+  "reddens": [
+   "every read is answered"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "what the browser says of the site decides",
+  "file": "lib/crosssite.py",
+  "from": "OWN = (\"same-origin\", \"none\")",
+  "to": "OWN = (\"cross-site\", \"same-site\", \"something-new\")",
+  "reddens": [
+   "Same-Origin is let through",
+   "cross-site is refused, with what the browser said",
+   "none is let through",
+   "same-origin is let through",
+   "same-site is refused, with what the browser said",
+   "something-new is refused, with what the browser said",
+   "the browser's word goes before the origin's"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "with no word of the browser's the origin decides",
+  "file": "lib/crosssite.py",
+  "from": "    if origin.lower() == \"null\":",
+  "to": "    if origin.lower() == \"nul\":",
+  "reddens": [
+   "a file opened from the disk is refused, and told why"
+  ]
+ },
+ {
+  "in": "fn/core-crosssite.py",
+  "test": "with no word of the browser's the origin decides",
+  "file": "lib/crosssite.py",
+  "from": "    if theirs is None or ours is None or theirs != ours:",
+  "to": "    if not (theirs is None or ours is None or theirs != ours):",
+  "reddens": [
+   "let through: a name in capitals",
+   "let through: an address of the newer kind",
+   "let through: its own address",
+   "let through: no port on either side",
+   "let through: the usual port written on one side",
+   "refused by name: another name of this computer",
+   "refused by name: another port",
+   "refused by name: another site",
+   "refused by name: no address at all",
+   "refused by name: no address to be the same as",
+   "refused by name: ours with more after it",
+   "refused by name: the usual port, which is not ours"
+  ]
+ }
+]

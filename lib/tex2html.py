@@ -9525,7 +9525,7 @@ function rgOwnDraw() {
   if (!$('#rgownrow')) return;
   const job = RGOWN.job, live = rgOwnLive(job), offers = (job && job.offers) || [];
   const picked = !!(rgPicker && rgPicker.get());
-  $('#rgowngo').disabled = !picked || !RGOWN.can || live || RGOWN.nothing;
+  $('#rgowngo').disabled = !picked || !RGOWN.can || live || RGOWN.nothing || !!RGOWN.going;
   $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
     : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
     : RGOWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
@@ -9556,7 +9556,7 @@ function rgOwnDraw() {
   const bar = $('#rgownbar');
   bar.hidden = !job || !job.total;
   if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
-  let line = '';
+  let line = RGOWN.going ? 'Waiting for the chapter to load…' : '';
   if (job) {
     const L = job.landed || {};
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
@@ -9619,8 +9619,11 @@ function rgOwnLent(v) {
     }, 2000);
 }
 async function rgOwnGo() {
-  const range = await rgRange();
-  if (!range) return;
+  RGOWN.going = true;                       // the chapter of the stretch may still be loading: said, and one press is enough
+  rgOwnDraw();
+  let range = null;
+  try { range = await rgRange(); } finally { RGOWN.going = false; rgOwnDraw(); }
+  if (!range) { $('#rgownline').textContent = 'The chapter could not be loaded: press again.'; return; }
   $('#rgowngo').disabled = true;
   if (RGOWN.sends) {
     rgOwnLent(null);
@@ -9636,7 +9639,7 @@ async function rgOwnGo() {
     return;
   }
   const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
-  if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }
+  if (!j.ok) { rgOwnDraw(); $('#rgownline').textContent = j.error || 'Parseh would not start'; return; }
   rgOwnTake(j.job);
   rgOwnEstimate();
 }

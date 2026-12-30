@@ -644,16 +644,22 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
   await press(page, '#cloud .mklater');
   await until(async () => (await count(page, EN)) === 3, 'the cloud\'s button, tapped', {ms: 5000});
   await ctx.close();
-  // the first line, at three widths: seven targets at 360 and above, and under 360 the door takes a line below the six
-  for (const [w, line] of [[390, 1], [360, 1], [320, 2]]) {
+  // the first line, at three widths: seven targets at 360 and above, and under 360 the door has the place of Aa, whose
+  // sliders are the gear's Text
+  for (const w of [390, 360, 320]) {
     const c = await ctxOf({viewport: {width: w, height: 800}, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: ANDROID});
     const p = await openReader(c, EN);
     const t = await p.evaluate(() => [...document.querySelectorAll('header a[href], header button')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return {n: e.id || (e.hasAttribute('data-parseh-gear') ? 'gear' : e.classList.contains('later-btn') ? 'later' : e.className.split(' ')[0]), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right)}; }));
     const tops = [...new Set(t.map(x => x.top))];
-    eq([t.map(x => x.n).includes('later'), tops.length, t.every(x => x.w >= 47.5 && x.h >= 47.5), t.every(x => x.right <= w)], [true, line, true, true],
-       `${w}px: «⚑ 3» and the first line's other targets: ${line === 1 ? 'all on one line' : 'six on the line and the door on a line of its own'}, each 48px, on the screen: ${JSON.stringify(t.map(x => x.n + '@' + x.top))}`);
+    eq([t.map(x => x.n).includes('later'), t.map(x => x.n).includes('typo'), tops.length, t.every(x => x.w >= 47.5 && x.h >= 47.5), t.every(x => x.right <= w)], [true, w >= 360, 1, true, true],
+       `${w}px: «⚑ 3» and the first line's other targets${w < 360 ? ', without Aa' : ''}: all on one line, each 48px, on the screen: ${JSON.stringify(t.map(x => x.n + '@' + x.top))}`);
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${w}px: nothing sideways`);
     await shot(p, 'd3-header-' + w);
+    if (w < 360) {
+      await press(p, 'header [data-parseh-gear]');
+      await press(p, '.pg-irow[data-pg-index=text]');
+      assert(await p.waitForFunction(() => { const r = document.querySelector('.pg-panel [data-pg-group=text] input[type=range]'); return !!r && r.getClientRects().length > 0; }, null, {timeout: 5000}).then(() => true, () => false), `${w}px: and Aa's sliders are in the gear, under Text`);
+    }
     await c.close();
   }
 });

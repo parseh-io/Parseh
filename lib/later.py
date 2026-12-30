@@ -34,7 +34,7 @@ NEVER IN A BOOK, NEVER IN A BUNDLE.  The file is this machine's and no book's:
 it is not in lib/bundle.py's allowlist, so a book handed on carries the
 edition and not somebody's flags.
 
-NO FORMAT NUMBER (lib/version.py FORMATS, tests/test_version.py).  `later` is a
+NO FORMAT NUMBER (lib/version.py FORMATS, tests/smart/fn/install-version.py).  `later` is a
 key the older Parseh does not know, and prefs._read keeps every key it does
 not know and prefs._write writes the whole document back: an older Parseh
 reading this file ignores the flags and, writing, keeps them -- "a field
