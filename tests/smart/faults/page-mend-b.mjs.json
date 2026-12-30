@@ -301,5 +301,17 @@
   "reddens": [
    "reading help: the keyboard stays on Stop while the page draws itself again"
   ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a video",
+  "file": "youtube/lib/player.js",
+  "from": "$('#rgowngo').disabled = !picked || !OWN.can || live || !!OWN.nothing;",
+  "to": "$('#rgowngo').disabled = picked;",
+  "why": "a caption picked greys the button",
+  "reddens": [
+   "a video: a caption picked, its glossing can be started",
+   "a video: and still when another tab has begun"
+  ]
  }
 ]

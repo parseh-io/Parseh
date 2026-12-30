@@ -67,7 +67,10 @@ page('gloss a stretch: refused in a video', {scene: 'mend-b/video', open: true, 
   await t.press('#rgn');
   await t.press('#rgwayown');
   await t.press('#segs .seg[data-i="1"]');
+  const go = () => t.see(() => { const b = document.querySelector('#rgowngo'); return b.disabled ? b.title : 'can be pressed'; });
+  t.eq(await go(), 'can be pressed', 'a video: a caption picked, its glossing can be started');
   await t.later('another tab glosses the video');
+  t.eq(await go(), 'can be pressed', 'a video: and still when another tab has begun');
   await t.press('#rgowngo', {settle: false});
   await t.move(5000);
   t.has(await t.text('#rgownline'), 'already glossing this video', 'a video: the page says why its own glossing did not start, and goes on saying it');
