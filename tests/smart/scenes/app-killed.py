@@ -114,7 +114,9 @@ def left(s, kind, record, drafted, told, chosen=True):
     f = s.doors.ask("POST", "/__add/file?name=given.zip", made, headers={"Content-Type": "application/zip"}).json
     tid, token = "00112233445566aa", f["token"]
     t = {"id": tid, "kind": result["kind"], "label": "Adding", "line": "Unpacking", "state": "running", "done": 0, "total": 0, "at": time.time() - 20,
-         "expect": None, "resume": None, "act": "install", "token_sha": appadd._token_sha(token)}
+         "expect": "youtube/videos/english/" + VIDEO if kind == "video" else None, "replaces": kind == "deck", "resume": None, "act": "install", "token_sha": appadd._token_sha(token)}
+    if kind == "video":
+        os.utime(root() / t["expect"], (time.time() - 3600,) * 2)        # (what is here was here before)
     if record == "over":
         t.update(state="done", line="Done", done=1, total=1, ended=time.time() - 5, result=result)
         appadd.drop(token)
@@ -211,3 +213,57 @@ def _(s):
 def _(s):
     import decks
     return len(decks.list_items(*s.deck)["items"] if isinstance(decks.list_items(*s.deck), dict) else decks.list_items(*s.deck))
+
+
+# KEEP BOTH.  The work is really done, and then put back to what a kill leaves: the file still waiting, the record as it stood on the
+# disk while it ran, the copy landed or not
+def copies(kind):
+    if kind == "deck":
+        import decks
+        return sorted(x["name"] for x in decks.list_decks() if x["name"].startswith("Travel words"))
+    return sorted(json.loads(p.read_text(encoding="utf-8"))["title_en"] for p in root().glob("books/german/*/book.json"))
+
+
+def both(s, kind, how, told):
+    from unittest import mock
+    import appadd
+    import bundle
+    import decks
+    import tasks
+    made, _result, steps = laid(s, kind)
+    if kind == "book":
+        made = bundle.pack_book(str(FIX / "books" / "german" / "mini-de"))[0]
+    at, slot, way, first, work = PAGES[kind]
+    shelf = lambda: {Path(decks.deck_dir(x["folder"], x["slug"])) for x in decks.list_decks()} | {p.parent for p in root().glob("books/*/*/book.json")}
+    before = shelf()
+    f = s.doors.ask("POST", "/__add/file?name=given.zip", made, headers={"Content-Type": "application/zip"}).json
+    kept = {}
+
+    def dropped(token):
+        [p] = Path(tasks.where()).glob("*.json")
+        kept[p] = p.read_text(encoding="utf-8")
+    with mock.patch.object(appadd, "drop", dropped), mock.patch.object(appadd, "_mark_title", (lambda *a: None) if how == "landed, not named yet" else appadd._mark_title):
+        tid = appadd.install(f["token"], "both")["task"]
+        tasks._TASKS[tid]["_thread"].join(20)
+    [(p, was)] = kept.items()
+    if how == "an older Parseh's record":
+        was = json.dumps(dict(json.loads(was), expect=None))
+    p.write_text(was, encoding="utf-8")
+    tasks._TASKS.clear()
+    if how == "not landed":
+        for d in shelf() - before:
+            shutil.rmtree(d)
+    s.asks.clear()
+    s.doors.ask("PUT", "/__drafts/add%3A" + kind, {"value": {"state": dict(way, dup="both"), "fields": {}, "data": {slot: {"token": f["token"], "name": f["name"], "bytes": f["bytes"]}},
+                                                            "i": steps.index(work), "title": "What was given", "step": 1, "of": 4, "href": at, "tokens": [f["token"]]}})
+    if told:
+        s.doors.ask("PUT", "/__drafts/addtask%3A" + kind, {"value": {"id": tid}})
+
+
+for kind in ("book", "deck"):
+    for how, told in (("landed", True), ("landed", False), ("landed, not named yet", True), ("not landed", True), ("an older Parseh's record", True)):
+        @scene("app/killed while keeping both: %s, %s%s" % (kind, how, "" if told else ", not told"), shelf="device")
+        def _(s, kind=kind, how=how, told=told):
+            both(s, kind, how, told)
+        later(_)
+        _.later("what is on the shelf")(lambda s, kind=kind: copies(kind))

@@ -727,7 +727,7 @@
         // it was added while no page watched: the add is over, and this page becomes a fresh one (AF.finished)
         if (yes) { F.unwatched = true; F.data.result = {id: F.data.vid, recovered: true}; F.save(); AF.goTo(F, 's-ready'); }
         else back(asks, F.data.vid ? 'It did not finish; nothing was added. Start it again.' :
-                  'It is not known whether it was added: look on your shelf before you start it again.');
+                  AF.UNKNOWN);
       });
       return;
     }
@@ -803,7 +803,7 @@
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = '';
     if (r.skipped) { $('#r-title').textContent = 'Nothing was added'; say.textContent = 'Yours stays as it is.'; AF.finished(F, null); return; }
-    $('#r-title').textContent = (F.name || 'The video') + ' is on your shelf';
+    $('#r-title').textContent = (F.called() || r.title || 'The video') + ' is on your shelf';
     say.textContent = r.captions != null ? (r.glossed != null ? r.glossed + ' captions glossed' : r.captions + ' captions') +
       (r.blank ? ', ' + r.blank + ' chunks left blank to gloss in the player.' : '.') :
       (r.kind === 'zip' ? 'Added from the zip.' : 'Every gloss is blank: fill them in the player.');
@@ -814,9 +814,9 @@
       'computer of yours glosses them.';
     var href = (r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/') + (r.part ? '#parseh-gloss' : '');
     ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
-      '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');
+      '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.called() || r.title || '') + '</span></div></a></li>');
     ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
-    AF.finished(F, {title: F.name || r.title || r.id || 'the video', href: href});
+    AF.finished(F, {title: F.called() || r.title || r.id || 'the video', href: href});
   }
 })();
 </script>

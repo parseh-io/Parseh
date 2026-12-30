@@ -163,10 +163,10 @@
       $('#r-title').textContent = (r.restored || []).length + ' put back';
       say.textContent = (r.kept && r.kept.length ? r.kept.length + ' already here kept as they were. ' : '') +
         'Their readers were made on this device; their PDFs are not made here.';
-      AF.finished(F, {title: F.name || 'a backup of the shelf', href: '/m/books/'});
+      AF.finished(F, {title: F.called() || 'a backup of the shelf', href: '/m/books/'});
       return;
     }
-    $('#r-title').textContent = (r.title || F.name) + ' is on your shelf';
+    $('#r-title').textContent = (r.title || F.called() || 'The book') + ' is on your shelf';
     var reader = r.reader && r.reader.ok;
     var p = K.words.partner;
     say.textContent = (reader ? 'Its reader was made on this device. ' : 'Its reader could not be made here' +
@@ -194,7 +194,7 @@
       a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); });
     });
     if (reader && r.href) glossOffer(r.href);
-    AF.finished(F, {title: r.title || F.name, href: reader && r.href ? r.href : '/m/books/'});
+    AF.finished(F, {title: r.title || F.called() || 'the book', href: reader && r.href ? r.href : '/m/books/'});
   }
   /* A BOOK WITH GLOSSES LEFT BLANK (a0.8.7, the owner 2026-12-26: "only a part"): a paired computer that can gloss the
      pair is offered for all of it, or for a part picked in the reader (gloss a stretch, nothing sent before); with

@@ -516,7 +516,7 @@
     ways.innerHTML = ''; say.hidden = true;
     var over = null;
     if (F.data.made) over = {title: F.data.made.title || 'The document', href: '/studio/doc/' + encodeURIComponent(F.data.made.id)};
-    else if (F.data.restored) over = {title: F.name || 'a library backup', href: '/studio/'};
+    else if (F.data.restored) over = {title: F.called() || 'a library backup', href: '/studio/'};
     else if (F.data.files) {
       var got = F.data.files.filter(function (f) { return f.state === 'added'; });
       var one = [].concat.apply([], F.data.files.map(function (f) { return f.ids || []; }));

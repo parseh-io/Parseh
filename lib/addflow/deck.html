@@ -315,8 +315,8 @@
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = ''; say.hidden = true;
     var deck = r.deck && r.deck.folder ? r.deck.folder + '/' + r.deck.slug : r.deck;
-    var called = r.kind === 'copied' ? r.name : r.kind === 'decks-backup' ? F.name || 'the exercises' : (r.deck && r.deck.name) || F.name;
-    AF.finished(F, {title: called || F.name || 'exercises', href: deck && r.kind !== 'decks-backup' ? '/exercises/deck/' + deck + '/' : '/exercises/'});
+    var called = r.kind === 'copied' ? r.name : r.kind === 'decks-backup' ? F.called() || 'the exercises' : (r.deck && r.deck.name) || F.called();
+    AF.finished(F, {title: called || 'exercises', href: deck && r.kind !== 'decks-backup' ? '/exercises/deck/' + deck + '/' : '/exercises/'});
     if (r.kind === 'copied') {
       $('#r-title').textContent = r.ok + ' exercise' + (r.ok === 1 ? '' : 's') + ' in ' + (r.name || 'the deck');
       if (r.dup || r.bad) { say.hidden = false; say.textContent = (r.dup ? r.dup + ' were in it already and were left out. ' : '') + (r.bad ? r.bad + ' could not be copied: ' + (r.why || '') : ''); }
@@ -324,7 +324,7 @@
       $('#r-title').textContent = (r.restored || []).length + ' decks put back';
       deck = null;
     } else {
-      $('#r-title').textContent = ((r.deck && r.deck.name) || F.name) + ' is with your exercises';
+      $('#r-title').textContent = (called || 'The deck') + ' is with your exercises';
       say.hidden = false; say.textContent = (r.imported != null ? r.imported + ' exercises' : '') + (r.scheduling ? ', with their study history.' : '.');
     }
     if (deck) ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-study" href="/exercises/deck/' + deck +

@@ -410,6 +410,7 @@ def _fit(out, want):
 # The tasks are lib/tasks.py's (a0.7.5, P0): records in config/tasks/, beside the drafts as this folder is.  A
 # record a0.7.4 left in where()/tasks/ is still read (_old), and goes with the sweep.
 STOPPED = "It did not finish; nothing was added."
+UNKNOWN = "It is not known whether it was added: look on your shelf before you start it again."
 
 
 def _old():
@@ -421,11 +422,11 @@ def _token_sha(token):
     return hashlib.sha256(("parseh-add:" + (token or "")).encode()).hexdigest()[:32]
 
 
-def _start(kind, label, work, expect=None, token=None):
+def _start(kind, label, work, expect=None, token=None, **more):
     # the token itself stays in memory (`_token`); its hash is written with the record, so a finished add asked
     # again by its token after a restart is still answered with that work (a0.7.5 P4.7)
     return tasks.start(kind, label, work, expect=expect, label=label, _token=token,
-                       token_sha=_token_sha(token) if token else None)
+                       token_sha=_token_sha(token) if token else None, **more)
 
 
 def task(tid):
@@ -434,9 +435,45 @@ def task(tid):
         return None
     t = tasks.get(tid, root=_root(), also=(_old(),))
     if t and t.get("state") == "stopped":
-        # the server was stopped while it ran, and its thing is not on the shelf: said as the pages know it
-        t.update(state="failed", line=STOPPED, error=STOPPED, stopped=True)
+        # the server was stopped while it ran, and its thing is not on the shelf: said as the pages know it.  A record
+        # that does not name the thing (an older Parseh's) cannot say so; nor can one of a deck to be replaced, where one
+        # is there in either case and doing it again does no harm (a0.8.8)
+        unsure = t.get("kind") in ("book", "deck") and not t.get("expect") and not t.get("replaces")
+        line = UNKNOWN if unsure else "It did not finish." if t.get("replaces") else STOPPED
+        t.update(state="failed", line=line, error=line, stopped=True, unsure=unsure)
+    r = t.get("result") if t else None
+    if isinstance(r, dict) and r.get("recovered") and t.get("kind") in ("book", "video", "deck"):
+        t["result"] = dict(_landed(t["kind"], os.path.join(_root(), t["expect"]), t.get("copy")), recovered=True)
     return t
+
+
+def _landed(kind, full, copy=None):
+    """What a finished add says of the thing it made, read from the shelf: a server stopped after the thing had landed
+    has no answer of the work to give (a0.8.8).  `copy` = [n, slug] of a "Keep both": stopped before the copy was
+    given its name, it is given it here."""
+    name = os.path.basename(full)
+    if kind == "deck":
+        from pathlib import Path
+        decks = HOOKS["studio"].deckroutes.decks
+        meta = decks._read_deck(Path(full))
+        deck = decks._installed_summary(Path(full), meta, 0) if meta else {}
+        return {"kind": kind, "deck": deck, "imported": (deck.get("counts") or {}).get("total")}
+    rel = os.path.relpath(full, _root()).replace(os.sep, "/")
+    if kind == "video":
+        with open(os.path.join(full, "video.json"), encoding="utf-8") as f:
+            return {"kind": kind, "dir": rel, "name": name, "href": "/youtube/v/%s/" % name, "title": json.load(f).get("title") or name}
+    with open(os.path.join(full, "book.json"), encoding="utf-8") as f:
+        meta = json.load(f)
+    if copy and meta.get("slug") != copy[1]:
+        _mark_title(full, *copy)
+        return _landed(kind, full)
+    made = os.path.isfile(os.path.join(full, "reader", "index.html"))
+    audio = meta["audio"] if isinstance(meta.get("audio"), str) else ""
+    here = bool(audio) and os.path.isfile(os.path.join(full, audio))
+    return {"kind": kind, "dir": rel, "name": name, "book": rel.split("/", 1)[1], "href": "/" + rel + "/reader/",
+            "title": meta.get("title_latin") or meta.get("title") or name,
+            "reader": {"ok": True} if made else {"ok": False, "error": "Parseh was closed before it was made"},
+            "audio": "linked" if audio and not here else "", "audio_file": os.path.basename(audio), "audio_here": here}
 
 
 def _free_slug(kind, name):
@@ -446,6 +483,22 @@ def _free_slug(kind, name):
         if not bundle._already(kind, cand, _root()):
             return cand, n
     raise ValueError("no free name for a second copy of %s" % name)
+
+
+def _deck_place(decks, d, mode):
+    """Where decks.import_zip will put a deck that has no place yet; None for one that is replaced, whose folder is there
+    whether the work ended or not."""
+    if mode == "replace":
+        return None
+    import languages
+    try:
+        name = decks._clean_name(d.get("title"))
+        if d.get("at"):
+            name = name[:decks.MAX_NAME - 7] + " (copy)"
+        parent = decks.DIR / languages.LANGS[d["language"]].folder
+        return str(parent / decks._free_slug(parent, decks.slugify(name)))
+    except (KeyError, decks.DeckError):
+        return None                                      # (the import refuses it, in its own words)
 
 
 def _mark_title(book_dir, n, slug):
@@ -495,15 +548,20 @@ def install(token, choice="", scheduling=True):
     import bundle
     if kind in ("book", "video"):
         title = d.get("title") or d["slug"]
+        # the copy's own place is chosen before the work starts, so that its record names it: a server stopped after the
+        # copy had landed finds it there (a0.8.8; until then "nothing was added", and a third copy when asked again)
+        copy = None
+        if d.get("at") and choice == "both" and kind == "book":
+            slug, n = _free_slug(kind, d["slug"])
+            copy = [n, slug]
 
         def work(say):
             say("Unpacking")
             if d.get("at") and choice == "both":
                 if kind != "book":
                     raise ValueError("a video already here is replaced or not added")
-                slug, n = _free_slug(kind, d["slug"])
-                r = bundle.install(path, root=_root(), as_name=slug)
-                _mark_title(os.path.join(_root(), r["dir"]), n, slug)
+                r = bundle.install(path, root=_root(), as_name=copy[1])
+                _mark_title(os.path.join(_root(), r["dir"]), *copy)
             else:
                 r = bundle.install(path, replace=bool(d.get("at")) and choice == "replace", root=_root())
             full = os.path.join(_root(), r["dir"])
@@ -528,8 +586,10 @@ def install(token, choice="", scheduling=True):
                 out["title"] = title
             drop(token)
             return out
-        expect = None if d.get("at") and choice == "both" else d.get("dir")
-        return {"task": _start(kind, "Adding " + title, work, expect=expect, token=token)}
+        expect = d.get("dir")
+        if copy and expect:
+            expect = os.path.join(os.path.dirname(expect), copy[1])
+        return {"task": _start(kind, "Adding " + title, work, expect=expect, token=token, copy=copy)}
     if kind == "shelf":
         import shelf
 
@@ -558,7 +618,8 @@ def install(token, choice="", scheduling=True):
             r = decks.import_zip(path, scheduling=bool(scheduling), mode=mode)
             drop(token)
             return dict(r, kind="deck")
-        return {"task": _start("deck", "Adding the deck " + (d.get("title") or ""), work, token=token)}
+        return {"task": _start("deck", "Adding the deck " + (d.get("title") or ""), work, expect=_deck_place(decks, d, mode), token=token,
+                               replaces=mode == "replace")}
     if kind == "decks-backup":
         decks = st.deckroutes.decks
 

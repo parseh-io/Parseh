@@ -39,6 +39,7 @@
 - App: the list of names has buttons and links large enough for a finger
 - App, adding a file: Parseh killed while it adds says afterwards how the add stands, added or not finished, with a way to start again; the page was sometimes empty
 - App, adding a file: «Replace it» is kept when Parseh is killed while it adds, or asked again; the one already here was sometimes kept without a word
+- App, adding a book or a deck with «Keep both»: Parseh killed after the copy had landed says it was added, by its own name; it said nothing was, and a third copy came of adding it again
 - App, adding a video from its address or a film: one that was added while Parseh was being killed is no longer said not to have finished
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen

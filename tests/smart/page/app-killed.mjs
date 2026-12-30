@@ -18,7 +18,7 @@ for (const [kind, [way, choose, dup, step]] of Object.entries(PAGES)) {
   const at = name => ({...O, scene: `app/killed while adding: ${kind}, ${name}`}), REPLACE = `${dup} .af-way[data-v=replace]`;
   for (const name of ['at the work, told', 'at the work, not told', 'at the file, told', 'nothing drafted, told'])
     page(`killed while adding, over: ${kind}, ${name}`, at('over, ' + name), async t => {
-      t.has(await stands(t), /^Added: .+ — Open$/, 'the page says that it was added, and opens it');
+      t.has(await stands(t), /^Added: (?!Add ).+ — Open$/, 'the page says that it was added, by its own name, and opens it');
       t.eq([await t.later(MINE), await t.shown(choose) || await t.shown(`#flow .af-way[data-v=${way}]`)], [true, true], 'nothing is added a second time, and another can be');
     });
   page(`killed while adding, cut: ${kind}, at the work, told`, at('cut, at the work, told'), async t => {
@@ -74,3 +74,24 @@ page('killed while copying a document\'s exercises', {...O, scene: 'app/killed w
   t.eq(await t.later('how many cards the deck has'), 3, 'the page opened again goes on with the rest, each once');
   t.has(await stands(t), /^Added: .+ — Open$|3 exercises in/, 'and says so');
 });
+
+/* KEEP BOTH (a book, a deck; a document of a backup is the same one by its id, and has no such choice): cut after its copy had
+   landed, a person told "nothing was added" adds a third.  Told what is on the shelf, or that it is not known */
+for (const [kind, two] of [['book', ['MINE', '(2)']], ['deck', ['Travel words', 'Travel words (copy)']]]) {
+  const [, , dup] = PAGES[kind], at = how => ({...O, scene: `app/killed while keeping both: ${kind}, ${how}`});
+  const shelf = async t => (await t.later('what is on the shelf')).map((x, i) => x.includes(two[i]) ? two[i] : x);
+  for (const how of ['landed', 'landed, not told', ...(kind === 'book' ? ['landed, not named yet'] : [])])
+    page(`killed while keeping both: ${kind}, ${how}`, at(how), async t => {
+      t.has(await stands(t), kind === 'book' ? /^Added: .+\(2\) — Open$/ : 'Added: Travel words (copy) — Open', 'the page says that it was added, by the copy\'s own name');
+      t.eq(await shelf(t), two, 'and there are two on the shelf, never a third');
+    });
+  page(`killed while keeping both: ${kind}, not landed`, at('not landed'), async t => {
+    t.eq([await stands(t), (await t.later('what is on the shelf')).length], ['It did not finish; nothing was added. Add it again.', 1], 'nothing was added, and that is what the page says');
+    t.eq([await t.later('what was asked'), await t.attr(`${dup} .af-way[data-v=both]`, 'aria-checked')], [[], 'true'], 'the choice as it was, and nothing started');
+    await t.press(NEXT); await t.later(MINE);
+    t.eq(await shelf(t), two, 'started again, the copy is beside the one that was here');
+  });
+  page(`killed while keeping both: ${kind}, an older Parseh's record`, at('an older Parseh\'s record'), async t => {
+    t.eq([await stands(t), await t.later('what was asked')], ['It is not known whether it was added: look on your shelf before you start it again.', []], 'where it cannot be known, the page says that, and starts nothing');
+  });
+}
