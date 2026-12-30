@@ -2814,7 +2814,7 @@ the same thing.
 
   **Who goes through it** (each held by a test with two translators for one
   direction, one run in the page and one on the server, the line the chosen
-  one's: `tests/mt_choice.mjs`, `tests/app_translators.mjs`,
+  one's: `tests/smart/page/glosses-translators.mjs`,
   `tests/test_translator_callers.py`): the readers' translation of a chunk (`ParsehMT.has`,
   `ParsehMT.translate`: a reader built before the seam keeps working), Settings'
   door (`lib/lookuppage.py`: what there is, the sizes, get, remove, one engine
@@ -2850,7 +2850,7 @@ the same thing.
   names a local folder of `<model>/` folders laid out as the repositories
   are: the files are got from there through the same `lib/download.py`
   path (file:// addresses) and the same hash checks. Tests:
-  `tests/test_opusmt.py`, `tests/app_opusmt.mjs` (`OPUSMT_REAL=<folder>` for
+  `tests/test_opusmt.py`, `tests/smart/page/glosses-opusmt.mjs`, `tests/smart/journey/glosses-real.mjs` (`OPUSMT_REAL=<folder>` for
   one real model, `tests/fixtures/translators/opusmt_tiny.py` for tiny
   stand-ins).
 

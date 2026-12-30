@@ -1190,9 +1190,8 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   `/lib/mt.js`), which every open page hears (a `BroadcastChannel`, `parseh:mt-forget`): a reader drops the lines it
   had and asks again who translates.
 
-The four forms draw the same rows (each row's line wraps; nothing sideways); pictures of a pair with one translator,
-with three and a pair without English are made by `tests/app_translators.mjs` (`SHOTS=<dir>`) and, for the
-computer's page, `tests/mt_choice.mjs` (`MT_SHOTS=<dir>`).
+The four forms draw the same rows (each row's line wraps; nothing sideways): `tests/smart/page/glosses-translators.mjs`, the
+computer's page too.
 
 Chinese's word models are offered when the analyzer's packages are here (`segmenter.installed`), not when it can
 already cut (`segmenter.available`, which in the app mode waits for the word model): asking the latter made the

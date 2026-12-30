@@ -3136,7 +3136,7 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   `tests/test_translators.py` (`Preference`), `tests/smart/page/glosses-machine.mjs` (the
   made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
   direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
-  fetched), `tests/mt_choice.mjs` (two made-up translators for Italian into English, one run in the page and one on
+  fetched), `tests/smart/page/glosses-translators.mjs` (two made-up translators for Italian into English, one run in the page and one on
   the server: the line is the chosen one's, then the other's after the choice changes; the pair's Remove) and
   `tests/test_translator_callers.py`.
 

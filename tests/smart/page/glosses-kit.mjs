@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* What the page tests of the row beside a prompt share (page/glosses-row.mjs, page/glosses-prompts.mjs): the row as it is
    read, what is copied, and each page that has it, opened. */
-import { page } from '../stage.mjs';
+import { page, ROOT } from '../stage.mjs';
 import { film, PLAYER } from './dictionary-kit.mjs';
 /* global rgPick, rgState, openChunk, sideShow */
 
@@ -94,4 +94,14 @@ export async function caption(t, i) {
   if (!at.free) throw Error(`caption ${i} is covered wherever it is brought`);
   if (t.size.mouse) await t.page.mouse.click(at.x, at.y); else await t.page.touchscreen.tap(at.x, at.y);
   await t.settle();
+}
+/* a device's Reading help, a language's card open on a pair, and its translators' rows; and the app's own translator (window.ParsehApp.translator,
+   tests/app_bridge.js: `say` is what it answers) */
+export const withApp = async (t, say) => t.page.addInitScript({content: `window.ParsehApp = undefined; window.__parsehLauncherConfig = {deviceId: 'smart-device', version: 'launcher', headless: true, translator: ${JSON.stringify(say)}};\n` + await Deno.readTextFile(ROOT + '/tests/app_bridge.js')});
+export async function onDevice(t, code, gloss) {
+  await t.open('/m/settings/reading/');
+  await t.see(([c, g]) => { const oth = document.querySelector('[data-other]'); if (oth) oth.open = true; document.querySelector(`[data-lang-card="${c}"]`).open = true; const s = document.querySelector(`[data-lang-card="${c}"] select[data-gloss]`); s.value = g; s.dispatchEvent(new Event('change', {bubbles: true})); }, [code, gloss]);
+  await t.settle(); await t.see(c => { document.querySelector(`[data-lang-card="${c}"]`).open = true; }, code); await t.settle();
+  const got = await t.see(([c, g]) => [...document.querySelectorAll(`[data-lang-card="${c}"] [data-item^="model:${c}-${g}~"]`)].map(li => ({id: li.dataset.item.split('~')[1], text: li.textContent.replace(/\s+/g, ' ').trim(), na: li.hasAttribute('data-na'), used: li.hasAttribute('data-in-use'), use: !!li.querySelector('[data-prefer]'), get: !!li.querySelector('[data-get]'), drop: !!li.querySelector('[data-drop]')})), [code, gloss]);
+  return Object.assign(Object.fromEntries(got.map(r => [r.id, r])), {all: got});
 }
