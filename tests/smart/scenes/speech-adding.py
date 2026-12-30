@@ -16,7 +16,7 @@ def library(tree):
     (tree / "root" / "youtube" / "lib").symlink_to(ROOT / "youtube" / "lib")
 
 
-def adding(name, runtime="ready", models=("turbo", "large"), opens="/youtube/add/?src=film&by=empty", **more):
+def adding(name, runtime="ready", models=("turbo", "large"), opens="/youtube/add/?src=film&by=empty", chosen=None, **more):
     @scene("speech-adding/" + name)
     def _(s):
         s.door(library)
@@ -31,6 +31,9 @@ def adding(name, runtime="ready", models=("turbo", "large"), opens="/youtube/add
         lmlikelihoodconfig.runtime_status = lambda config: {"available": False, "say": "No model runtime in this test."}
         getstt._run_probe = lambda timeout=30: dict(door.CARDS[door.WORLD["card"]])
         door.lay(runtime, **dict.fromkeys(models, "ready"))
+        import speechconfig
+        for code, model in (chosen or {}).items():
+            speechconfig.select(code, model)
         worker.put()
         worker.at_work(**more)
         ytpages.oembed_why = lambda vid: ({"title": "A video", "channel": "A channel"}, "")
@@ -95,3 +98,4 @@ adding("not installed", runtime="absent", models=())
 adding("one doubted word", segments=[[0, 2, " سلام دنیا"], [2.5, 3, " خداحافظ"]], word_evidence={"دنیا": {"score": .2}})
 adding("two doubted words", segments=[[0, 4, " loro anno detto strano"]], word_evidence={"anno": {"score": .2}, "strano": {"score": .2}},
        second_pass=[{"segments": [[0, 4, " loro hanno detto strano"]], "delay": 2}, {"segments": [[0, 4, " loro anno detto strana"]], "delay": 2}])
+adding("models of a language", models=("turbo", "large", "fa_fast", "fa_accuracy", "hi_accuracy", "it_turbo"), chosen={"fa": "fa-fast", "hi": "hi-accuracy"})

@@ -295,6 +295,15 @@ for (const [name, form, why, init] of [['another browser', 'desk', AGENT, () => 
     t.eq(await t.see(() => location.pathname), '/youtube/v/zB1cD2eF3gH/', 'and a pasted transcript makes the video');
   });
 
+adding('the models of each language', 'models of a language', {}, async t => {
+  const offered = async code => { await t.choose('#lang', code); return [(await options(t, '#stt_model')).map(o => o[0]).sort(), await value(t, '#stt_model')]; };
+  t.eq(await offered('fa'), [['fa-accuracy', 'fa-fast', 'large-v3', 'large-v3-turbo'], 'fa-fast'], 'Persian: its own and those of every language, the one chosen in Settings first');
+  await t.choose('#stt_model', 'large-v3');
+  t.eq(await offered('hi'), [['hi-accuracy', 'large-v3', 'large-v3-turbo'], 'hi-accuracy'], 'Hindi: its own, not Persian\'s');
+  t.eq((await offered('it'))[0], ['it-turbo', 'large-v3', 'large-v3-turbo'], 'Italian: its own');
+  t.eq((await offered('fa'))[1], 'large-v3', 'back to Persian, what was chosen here is chosen still');
+});
+
 /* ---------------------------------------------------------------- in every language */
 const past = t => t.see(() => {
   const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, s = document.getElementById('stt'), w = document.getElementById('stt_workspace'), bad = [];
