@@ -23,7 +23,6 @@ def at(name, app):
         s.door(app=app)
         if not app:
             LOADED["app"].bare()
-        LOADED["app"].shelf_is(s.tree)
         import languages
         m = s.made()
         s.note("videos", m["videos"])
