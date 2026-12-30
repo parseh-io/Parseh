@@ -102,11 +102,32 @@ function broken(faults, path, r) {
 }
 
 /* ---------------- before the page's own scripts */
+/* THE PAGE'S CLOCK STAYS PAUSED.  A new page is told by a log what its clock did before it was there, and a script of a
+   test's or a suite's that sets a timer while the log is still being written has it read in two pieces: in the second the
+   library no longer knows that the clock stands, and adds the computer's own time since the last step (seconds, on a busy
+   one).  Added right after the clock is paused. */
+export function stands() {
+  const c = window.__pwClock && window.__pwClock.controller, was = c && c._replayLogOnce;
+  if (!was) return;
+  c._replayLogOnce = function () {
+    const l = this._log;
+    if (!l.length || l.some(e => e.type !== 'runFor')) return was.call(this);
+    for (const e of l.splice(0)) this._advanceNow(this._now.ticks + e.param);
+  };
+}
 export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
   post.port1.onmessage = () => turns.shift()();
   const turn = () => new Promise(go => { turns.push(go); post.port2.postMessage(0); });
   const S = {out: 0, asked: 0, errors: []};
+  // WHAT THE PAGE DID SO FAR, as a word: while it stays the same nothing moved in it, and a frame more would show nothing new
+  let did = 0, moved = 0; const more = () => { did++; };
+  const seen = new MutationObserver(l => { moved += l.length; });
+  seen.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  for (const w of ['scroll', 'input', 'change', 'focusin', 'focusout', 'message', 'resize', 'selectionchange', 'toggle', 'load', 'error', 'pointermove', 'pointerdown', 'pointerup', 'pointerover', 'mousemove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchend'])
+    for (const o of w === 'selectionchange' ? [document] : [window]) o.addEventListener(w, more, {capture: true, passive: true});
+  S.did = () => { moved += seen.takeRecords().length; const c = window.__pwClock && window.__pwClock.controller;
+    return [did, moved, S.asked, S.out, c ? c._uniqueTimerId : 0, location.href].join(); };
   Object.defineProperty(window, '__stage', {value: S});
   const was = window.fetch;
   window.fetch = function () { S.out++; S.asked++; const p = was.apply(this, arguments); const end = () => { S.out--; }; p.then(end, end); return p; };
@@ -116,7 +137,7 @@ export function inPage() {
   for (const [o, names] of [[Element.prototype, ['scrollIntoView', 'scrollTo', 'scrollBy', 'scroll']], [window, ['scrollTo', 'scrollBy', 'scroll']]])
     for (const n of names) { const f = o[n]; o[n] = function (a) { return a && typeof a === 'object' ? f.call(this, Object.assign({}, a, {behavior: 'instant'})) : f.apply(this, arguments); }; }
   // what the browser does on its own and says when it has done: waited for by that word, never by a time
-  const kept = p => { S.out++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
+  const kept = p => { S.out++; did++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
   S.kept = kept;
   const does = (o, ...names) => { if (o) for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function () { return kept(f.apply(this, arguments)); }; } };
   does(navigator.mediaDevices && Object.getPrototypeOf(navigator.mediaDevices), 'getUserMedia');
@@ -136,7 +157,7 @@ export function inPage() {
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
   // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
   //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
-  let dot = null, fade = null;
+  let dot = null, fade = null, blind = false; const after = window.setTimeout.bind(window);
   const frame = () => new Promise(go => {
     if (!dot || !dot.isConnected) {
       dot = fade = null;
@@ -147,16 +168,32 @@ export function inPage() {
       }
     }
     if (fade) fade.play();
-    raf(() => { if (fade) fade.pause(); go(); });
+    // a page that is leaving for another one that has not arrived is given no frame at all: after a second of the computer's
+    // without one it is looked at as it stands, and at once from then on, till a frame comes again
+    let came = false; const on = () => { if (!came) { came = true; if (fade) fade.pause(); go(); } };
+    raf(() => { blind = false; on(); });
+    after(() => { if (!came) { blind = true; on(); } }, blind ? 30 : 1000);
   });
   S.drawn = async () => { await turn(); await frame(); await turn(); };
-  S.look = async () => {
-    const one = await S.once(), out = S.out;
-    if (one.busy) return one;
+  let last = null, long = [-1, 0];
+  // the first hour a timer of the page waits for, in ms from now
+  S.next = () => { const c = window.__pwClock && window.__pwClock.controller, t = c && c._firstTimer(); return t ? Math.max(0, t.callAt - c._now.ticks) : null; };
+  /* `lazy`: nobody did anything to the page from outside since the last look, so where it did nothing itself the last one holds */
+  S.look = async lazy => {
+    if (lazy && last && last.did === S.did()) return {...last, next: S.next()};
+    last = null;
+    const l = await S.whole();
+    l.did = S.did(); l.next = S.next(); if (!l.busy) last = {...l, ended: 0};
+    return l;
+  };
+  S.whole = async () => {
+    const was = S.did(), one = await S.once(), out = S.out;
+    if (one.busy || !one.ended && was === S.did()) return one;
     await S.drawn();                                         // and what that set going, with no time gone by
     const two = await S.once();
     return {...two, busy: two.busy || two.shape !== one.shape || S.out !== out, ended: one.ended + two.ended};
   };
+  const size = b => { S.did(); if (long[0] !== moved) long = [moved, b.innerHTML.length]; return long[1]; };
   S.once = async () => {
     await S.drawn();
     let ended = 0;
@@ -169,7 +206,7 @@ export function inPage() {
     const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length;
     const b = document.body, boxes = b ? [...document.querySelectorAll('[class*=sheet],[class*=bar],[role=dialog],textarea,[data-pane]')].map(e => { const r = e.getBoundingClientRect(); return r.x + r.y * 3 + r.height * 7 + e.scrollTop; }).join() : '';
     return {playing: S.playing.size > 0, due: [S.out, imgs, document.readyState, document.fonts.status].join(), busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
-      shape: [S.asked, location.href, b ? b.innerHTML.length : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, [...document.documentElement.attributes].map(a => a.name + a.value).join().length, boxes].join('|')};
+      shape: [S.asked, location.href, b ? size(b) : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, [...document.documentElement.attributes].map(a => a.name + a.value).join().length, boxes].join('|')};
   };
 }
 
@@ -294,6 +331,7 @@ async function played(life, test, where, faults = [], cover = false) {
     const p = await tab();
     await ctx.clock.install({time: START});
     await ctx.clock.pauseAt(new Date(Date.parse(START) + 1000));
+    await ctx.addInitScript(stands);
     passed = 1000;
     ctx.on('weberror', e => errors.push('threw: ' + e.error().message));
     // (the two left out: a refusal is said by `response` below; a sandboxed frame of a page refuses the stage's own script)

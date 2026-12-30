@@ -50,7 +50,9 @@ def _children(real):
             with open("/proc/%d/stat" % p) as f:
                 name, rest = f.read().split("(", 1)[1].rsplit(")", 1)
             rest = rest.split()
-            if rest[0] in "Z":
+            if rest[0] in "Z":                      # it has ended: work only while the thread that waits for it has not seen it
+                if p in list(_reaped.values()):
+                    out.append("%s (%d), which has just ended" % (name, p))
                 continue
             spent, was = int(rest[11]) + int(rest[12]), _ran.get(p)
             _ran[p] = spent
@@ -73,7 +75,36 @@ def _task(p, t):
 def _where(t):
     """The thread's name and the line it is at."""
     f = sys._current_frames().get(t.ident)
-    return "%s at %s:%d" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
+    return "%s at %s:%s" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
+
+
+def _stand(clock):
+    """Every thread and the lines it is at, for a person who asks why the clock was moved."""
+    frames, out = sys._current_frames(), []
+    for t in threading.enumerate():
+        f, at = frames.get(t.ident), []
+        while f and t is not ME[0]:
+            at.append("%s:%s" % (os.path.basename(f.f_code.co_filename), f.f_lineno))
+            f = f.f_back
+        if at:
+            r = clock._at_rest.get(t)
+            out.append("%s %s [%s] %s" % (t.name, _state(t.native_id), "" if not r else r[0], " < ".join(at[:9])))
+    return out
+
+
+_had = {}                                       # thread -> the processor time it had at the last look
+
+
+def _worked(tid):
+    """Did it have the processor since the last look?  A thread that is ready and waits its turn for Python SLEEPS, by the
+    system's word, as one with nothing to do; but it had its turn while this one napped between two looks."""
+    try:
+        with open("/proc/self/task/%d/schedstat" % tid) as f:
+            now = f.read().split()[0]
+    except OSError:
+        return False                            # it has ended
+    was, _had[tid] = _had.get(tid), now
+    return now != was
 
 
 def _look(clock):
@@ -89,14 +120,50 @@ def _look(clock):
                     hours.append(r[0])
                 continue
             busy.append(_where(t))
-        elif t.native_id is None or _state(t.native_id) in ("R", "D"):
+        elif t.native_id is None or _worked(t.native_id) or _state(t.native_id) in ("R", "D"):
             busy.append(_where(t))
     return busy, hours
 
 
 def _holds(clock):
-    """How many questions of a page are kept open here: their threads wait by the clock."""
-    return sum(1 for t in list(clock._at_rest) if "process_request_thread" in t.name)
+    """How many questions are kept open here, when every thread stands: one waits by the clock, or behind a lock of one that
+    does.  (A thread between two questions of a page is in no do_GET or do_POST.)"""
+    frames, n = sys._current_frames(), 0
+    for t in threading.enumerate():
+        if "process_request_thread" not in t.name:
+            continue
+        if t in clock._at_rest:                 # (also before the question is read: a look at the first byte of a line)
+            n += 1
+            continue
+        f = frames.get(t.ident)
+        while f and not f.f_code.co_name.startswith("do_"):
+            if f.f_code.co_name == "create_connection" or f.f_code.co_filename.endswith("http/client.py"):
+                f = None                        # it asks another server: whoever that is holds it
+                break
+            f = f.f_back
+        n += f is not None
+    return n
+
+
+_reaped = {}                                    # thread -> the program it waits for
+
+
+def _naps(clock):
+    """subprocess waits for a program with a limit by napping between two looks at it.  Those naps are the computer's time,
+    not the test's (the limit itself is the test's): by the test's clock a program that has ended was not seen to have."""
+    import subprocess
+    import time
+    import types
+    real = clock.REAL["sleep"]
+
+    def nap(s):
+        me, who = threading.get_ident(), sys._getframe(1).f_locals.get("self")
+        _reaped[me] = getattr(who, "pid", None)
+        try:
+            real(min(s, .01))
+        finally:
+            _reaped.pop(me, None)
+    subprocess.time = types.SimpleNamespace(**{**vars(time), "sleep": nap})
 
 
 def _listen(line, clock):
@@ -117,20 +184,28 @@ def _listens(line, clock):
     f.write(json.dumps({"pid": os.getpid()}) + "\n")
     f.flush()
     for said in f:
-        end = int(json.loads(said)["now"] * 1000)
+        said = json.loads(said)
+        if said.get("tell"):
+            f.write(json.dumps({"stand": _stand(clock)}) + "\n")
+            f.flush()
+            continue
+        end = int(said["now"] * 1000)
         t0 = clock.REAL["perf_counter"]()
+        _look(clock)
+        real(0.0005)
         while True:
             busy, hours = _look(clock)
             programs = [] if busy else _children(clock.REAL["perf_counter"])
             if busy or programs:
                 if clock.REAL["perf_counter"]() - t0 > 2:           # said, and asked again: the suite counts how long
                     break
-                real(0.0003 if busy else 0.003)
+                real(0.0005 if busy else 0.003)
                 continue
             due = [h for h in hours if h <= end]
             if clock._now[0] < end:             # each at ITS hour, and what it does done before the next one's
                 clock._now[0] = max(clock._now[0], min(due) if due else end)
                 clock._tell()
+                real(0.0005)
                 continue
             break
         f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None, "holds": _holds(clock)}) + "\n")
@@ -149,6 +224,7 @@ def attach(path=None):
     line.connect(path)
     line.set_inheritable(False)
     clock.install()
+    _naps(clock)
     clock._now[0] = int(clock.REAL["time"]() * 1000000)
     clock.mover = lambda: ME[0]                 # no thread of the harness moves the clock by waiting: the suite does
     ME[0] = threading.Thread(target=_listen, args=(line, clock), name="the suite's clock", daemon=True)
