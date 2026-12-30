@@ -43,7 +43,7 @@ count shown press fill lacks notes page form each word words line lines same onl
 
 def tokens(test):
     src = test.get("src") or ""
-    return {w for w in re.findall(r"[^\W\d_][\w-]{3,}", src) if w not in STOP and w.lower() not in STOP}
+    return {w for x in re.findall(r"[^\W\d_][\w-]{3,}", src) for w in [x, *re.split(r"[-_]", x)] if len(w) > 3 if w not in STOP and w.lower() not in STOP}
 
 
 def changes(file, line):
@@ -118,9 +118,13 @@ class Code:
             for x in me.lines:
                 me.starts.append(at)
                 at += len(x) + 1
-            me.spans = {}
+            me.spans, me.once = {}, set()              # once: the lines of values a module of Python sets as it is read
             if file.endswith(".py"):
-                for n in ast.walk(ast.parse(me.text)):
+                tree = ast.parse(me.text)
+                for n in tree.body:
+                    if isinstance(n, (ast.Assign, ast.AnnAssign)):
+                        me.once |= set(range(n.lineno - 1, n.end_lineno))
+                for n in ast.walk(tree):
                     if isinstance(n, ast.stmt) and not hasattr(n, "body"):
                         me.spans[n.lineno] = max(me.spans.get(n.lineno, 0), n.end_lineno)
                 import io
@@ -157,9 +161,17 @@ class Code:
         return None
 
 
+def spelt(test):
+    """The test's text, and beside each line the constants of its file that the line uses, written out."""
+    text = (HERE / test["file"]).read_text(encoding="utf-8")
+    named = {m.group(1): m.group(0) for m in re.finditer(r"(?m)^(?:const |def )?(\w+)\b(?: = |\().*$", text)}
+    more = lambda x: " ".join(named[w] for w in dict.fromkeys(re.findall(r"\b[A-Za-z_]\w*\b", x)) if w in named)
+    return [x + " " + more(x) for x in (test.get("src") or "").split("\n")]
+
+
 def beside(test, names):
     """The words of the test beside the checks still without a fault: their own statements, and the two lines before."""
-    lines, out = (test.get("src") or "").split("\n"), set()
+    lines, out = spelt(test), set()
     for n in names:
         part = max(re.split(r"\d+|: |, ", n), key=len)[-60:]
         for i, x in enumerate(lines):
@@ -175,16 +187,16 @@ def candidates(test, cover, common, names):
     for file, ran in cover.items():
         if file.endswith((".js", ".css", ".py")) and (ROOT / file).is_file():
             c = Code(file)
-            for i in c.ran(ran):
+            for i in c.ran(ran) | c.once:
                 line = c.lines[i]
                 if len(line) > 1500:
                     continue
-                here = set(re.findall(r"[^\W\d_][\w-]{3,}", line))
+                here = {w for x in re.findall(r"[^\W\d_][\w-]{3,}", line) for w in [x, *re.split(r"[-_]", x)] if len(w) > 3}
                 said = len(here & words) + 4 * len(here & near)
-                rare = 1 / common.get((file, i), 1)
+                rare = 1 / common.get((file, i), 50)
                 inside = file.endswith(".py") and i + 1 in c.inside
                 for n, (kind, to) in enumerate(told(line, words, inside or file.endswith('.css')) + ([] if inside else changes(file, line))):
-                    out.append(((said * 0.35 + rare * 2) * (1 if kind == "word" else 0.8) - n * 0.08, file, i, to))
+                    out.append(((said * 0.35 + rare * 0.7) * (1 if kind == "word" else 0.8) - n * 0.08, file, i, to))
     out.sort(key=lambda x: (-x[0], x[1], x[2], x[3]))
     return [(f, i, to) for _, f, i, to in out]
 

@@ -12,11 +12,42 @@
  {
   "in": "page/words-study.mjs",
   "test": "study: a Japanese sentence built, on a phone",
+  "file": "lib/words.css",
+  "from": ".wd-study #study-stage .footnotes ol:has(> li:only-child){list-style:none;padding-inline-start:0}",
+  "to": ".wd-study #study-stage .footnotes ol:has(> li:only-child){min-width:2000px;list-style:none;padding-inline-start:0}",
+  "reddens": [
+   "the sentence to build at 390px: nothing sideways"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence built, on a phone",
   "file": "markdown/app/htmlgen.py",
   "from": "    return ('<div class=\"ex-item\" role=\"button\" tabindex=\"0\" draggable=\"true\" '",
   "to": "    return ('<div class=\"ex-iteq\" role=\"button\" tabindex=\"0\" draggable=\"true\" '",
   "reddens": [
    "its pieces are the sentence cut as its corpus was, rejoined with nothing between them"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence read, on a phone",
+  "file": "lib/wordgen.py",
+  "from": "            said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),",
+  "to": "            said = sentence_reading(code, src, gaps if form not in (1, 2) else None, pack_readings(pack, src),",
+  "reddens": [
+   "the Japanese sentence's kana under it, a gap at the blank",
+   "the kana never say the answer"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence read, on a phone",
+  "file": "lib/words.js",
+  "from": "            var open = b.getAttribute('aria-expanded') !== 'true';",
+  "to": "            var open = b.getAttribute('aria-expandeq') !== 'true';",
+  "reddens": [
+   "a second tap hides it"
   ]
  },
  {
@@ -33,11 +64,103 @@
  {
   "in": "page/words-study.mjs",
   "test": "study: a Japanese sentence read, on a phone",
+  "file": "lib/words.js",
+  "from": "        if (mark.contains(n) || n.parentElement.closest('.wd-help, .seg-colour, .ex-blank, .ex-typed, .wd-asked')) continue;",
+  "to": "        if (!(mark.contains(n) || n.parentElement.closest('.wd-help, .seg-colour, .ex-blank, .ex-typed, .wd-asked'))) continue;",
+  "reddens": [
+   "Japanese: the harder word 庭 is marked in the sentence"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Japanese sentence read, on a phone",
   "file": "markdown/app/static/mobile.css",
   "from": "html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){position:fixed;left:0;right:0;bottom:0;z-index:6;",
   "to": "html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){display:none!important;position:fixed;left:0;right:0;bottom:0;z-index:6;",
   "reddens": [
    "nor an answer"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian sentence read",
+  "file": "lib/words.js",
+  "from": "        if (!n.nodeValue.trim() || n.parentElement.closest('.wd-help, .ex-blank, .ex-typed, .seg-colour, .wd-asked, .wd-w, .fn, button, input, .ex-said, .wd-help-says')) continue;",
+  "to": "        if (!(!n.nodeValue.trim() || n.parentElement.closest('.wd-help, .ex-blank, .ex-typed, .seg-colour, .wd-asked, .wd-w, .fn, button, input, .ex-said, .wd-help-says'))) continue;",
+  "reddens": [
+   "Enter on it hides the meaning again and checks nothing",
+   "a click shows its meaning"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian sentence read",
+  "file": "lib/wordspage.py",
+  "from": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "to": "               \"answer\", \"markdown\", \"footnotes\", \"directioq\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "reddens": [
+   "Persian: a new word is a bank cloze"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian sentence read",
+  "file": "markdown/app/htmlgen.py",
+  "from": "        out += '<p class=\"ex-said ex-card-transliteration\" dir=\"ltr\">%s</p>' % esc(translit)",
+  "to": "        out += '<p class=\"ex-said ex-card-transliteratioq\" dir=\"ltr\">%s</p>' % esc(translit)",
+  "reddens": [
+   "the Persian sentence's transliteration under it, the blank a gap"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian sentence read",
+  "file": "markdown/app/static/app.js",
+  "from": "    const button = e.target.closest(\".ex-translit-switch\");",
+  "to": "    const button = e.target.closest(\".ex-translit-switcq\");",
+  "reddens": [
+   "Hide transliterations hides it"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/wordgen.py",
+  "from": "                (\"prompt\", \"What does %s mean? Type it in %s.%s\" % (_asked(head), G.name, footref)),",
+  "to": "                (\"prompq\", \"What does %s mean? Type it in %s.%s\" % (_asked(head), G.name, footref)),",
+  "reddens": [
+   "computer: the asked word in colour",
+   "computer: the one Note, unnumbered and flush to the start"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/words.css",
+  "from": ".wd-study .ex-typed-input.wd-lone{min-height:48px;min-width:60%}  /* over half the line, whatever the margins */",
+  "to": ".wd-study .ex-typed-inpuq.wd-lone{min-height:48px;min-width:60%}  /* over half the line, whatever the margins */",
+  "reddens": [
+   "mobile: the field is 48 px high and half the line wide"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/words.css",
+  "from": ".wd-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;max-width:90%;",
+  "to": ".wd-toasq{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;max-width:90%;",
+  "reddens": [
+   "mobile: \"Type your answer first.\" covers no button of the bar"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a Persian word's meaning typed, mobile",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1 / 3}",
+  "to": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{display:none!important;grid-row:1;grid-column:1 / 3}",
+  "reddens": [
+   "mobile: the keyboard down, the top row is back"
   ]
  },
  {
@@ -105,6 +228,46 @@
  },
  {
   "in": "page/words-study.mjs",
+  "test": "study: a bank on a computer",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "        answer_mode = (fields.get(\"answer-mode\") or \"bank\").strip().lower()",
+  "to": "        answer_mode = (fields.get(\"answer-mode\") or \"banq\").strip().lower()",
+  "reddens": [
+   "a computer: no line under a cloze's bank (a word is picked, then its blank)"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a phone",
+  "file": "lib/words.css",
+  "from": "body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);",
+  "to": "body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){min-width:2000px;--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);",
+  "reddens": [
+   "the study page at 390px: nothing sideways"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1 / 3}",
+  "to": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{display:none!important;grid-row:1;grid-column:1 / 3}",
+  "reddens": [
+   "the ⓘ is on the answer bar"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a bank on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1 / 3}",
+  "to": "html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{position:fixed;left:-300px;top:900px;grid-row:1;grid-column:1 / 3}",
+  "reddens": [
+   "the study page at 390px: every control 48 px tall"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
   "test": "study: a bank on a phone",
   "file": "markdown/app/static/app.js",
   "from": "          hint.textContent = \"Tap a blank to choose its word.\";",
@@ -116,11 +279,52 @@
  {
   "in": "page/words-study.mjs",
   "test": "study: a line that comes late above the verdict",
-  "file": "lib/words.js",
-  "from": "    var cram = CRAM ? {topic: params.get('topic') || '', queue: null, total: 0, done: 0, first: 0, seen: {}, turn: 0,",
-  "to": "    var cram = CRAM ? {topic: params.get('topic') || '', queue: null, total: 0, done: 7, first: 0, seen: {}, turn: 0,",
+  "file": "lib/wordsafter.js",
+  "from": "      var box = el('<div class=\"wd-live\" data-wd-live><div class=\"wd-live-acts\"></div></div>');",
+  "to": "      var box = el('<div class=\"wd-live\" data-wd-livq><div class=\"wd-live-acts\"></div></div>');",
   "reddens": [
-   "phone: a line that comes late above the verdict leaves it above the bar"
+   "phone: the late line has come"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a line that comes late above the verdict",
+  "file": "markdown/app/static/mobile.css",
+  "from": "html[data-mode=mobile] .dk-answerbar :is(#btn-check,#btn-show,#btn-step,#btn-next){grid-column:2 / -1;min-height:56px}",
+  "to": "html[data-mode=mobile] .dk-answerbar :is(#btn-check,#btn-show,#btn-step,#btn-next){grid-column:2 / -1;min-height:175.0px}",
+  "reddens": [
+   "phone: a line that comes late above the verdict leaves it above the bar",
+   "phone: the verdict is above the bar, and the late line is not there yet"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a line that comes late above the verdict, the page touched",
+  "file": "lib/words.css",
+  "from": "body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-row,.wd-note,.wd-warn){text-align:start;hyphens:manual;-webkit-hyphens:manual}",
+  "to": "body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-row,.wd-note,.wd-warn){min-width:2000px;text-align:start;hyphens:manual;-webkit-hyphens:manual}",
+  "reddens": [
+   "phone: a page the person has touched is not scrolled for a late line"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a line that comes late above the verdict, the page touched",
+  "file": "lib/wordsafter.js",
+  "from": "      var box = el('<div class=\"wd-live\" data-wd-live><div class=\"wd-live-acts\"></div></div>');",
+  "to": "      var box = el('<div class=\"wd-live\" data-wd-livq><div class=\"wd-live-acts\"></div></div>');",
+  "reddens": [
+   "phone: the late line has come"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a line that comes late above the verdict, the page touched",
+  "file": "markdown/app/static/mobile.css",
+  "from": "html[data-mode=mobile] .dk-answerbar :is(#btn-check,#btn-show,#btn-step,#btn-next){grid-column:2 / -1;min-height:56px}",
+  "to": "html[data-mode=mobile] .dk-answerbar :is(#btn-check,#btn-show,#btn-step,#btn-next){grid-column:2 / -1;min-height:175.0px}",
+  "reddens": [
+   "phone: the verdict is above the bar, and the late line is not there yet"
   ]
  },
  {
@@ -145,6 +349,26 @@
  },
  {
   "in": "page/words-study.mjs",
+  "test": "study: a meaning missed, on a phone",
+  "file": "lib/words.js",
+  "from": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quite.');",
+  "to": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quitq.');",
+  "reddens": [
+   "nothing chosen: \"Not quite\""
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a meaning missed, on a phone",
+  "file": "lib/words.js",
+  "from": "    window.ParsehWords.study = {load: load, current: function () { return cur && cur.r; }, seq: function () { return seq; }};",
+  "to": "    window.ParsehWords.study = {load: load, current: function () { return cur || cur.r; }, seq: function () { return seq; }};",
+  "reddens": [
+   "the meaning of cane in its sentence, chosen from four"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
   "test": "study: a press while the answer is written",
   "file": "lib/words.js",
   "from": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quite.');",
@@ -156,11 +380,31 @@
  {
   "in": "page/words-study.mjs",
   "test": "study: a press while the answer is written",
+  "file": "lib/words.js",
+  "from": "      if (out.override) { bOver.disabled = true; bOver.setAttribute('aria-busy', 'true'); }",
+  "to": "      if (!(out.override)) { bOver.disabled = true; bOver.setAttribute('aria-busy', 'true'); }",
+  "reddens": [
+   "\"I was right\" shows at once that it was taken (pressed, not pressed twice)"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a press while the answer is written",
   "file": "lib/wordstore.py",
   "from": "        units.append({\"key\": k, \"stage\": wordgen.stage(s), \"state\": s[\"state\"].get(\"state\", \"new\"),",
   "to": "        units.append({\"key\": k, \"stage\": wordgen.stage(s), \"state\": s[\"state\"].get(\"statq\", \"new\"),",
   "reddens": [
    "and the answer was written once, counted as right"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: a word added by hand, as a flip card",
+  "file": "lib/words.js",
+  "from": "        q('.dk-ivl', b).textContent = pv[k] || '';",
+  "to": "        ;",
+  "reddens": [
+   "Show answer: each rating with its interval"
   ]
  },
  {
@@ -242,6 +486,7 @@
   "from": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"counts\": r[\"counts\"],",
   "to": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"countq\": r[\"counts\"],",
   "reddens": [
+   "app/level 2: nor counted at the top",
    "app/level 2: the whole pair counts them"
   ]
  },
@@ -252,7 +497,6 @@
   "from": "        flt = choice_filter(settings(code, gloss)[\"study_choice\"])",
   "to": "        pass",
   "reddens": [
-   "app/level 2: nor counted at the top",
    "app/level 2: the reviews due at level 1 are not shown"
   ]
  },
@@ -263,6 +507,7 @@
   "from": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"counts\": r[\"counts\"],",
   "to": "    out = {\"ok\": True, \"state\": \"ok\", \"kind\": r[\"kind\"], \"unit\": r[\"unit\"], \"countq\": r[\"counts\"],",
   "reddens": [
+   "level 2: nor counted at the top",
    "level 2: the whole pair counts them"
   ]
  },
@@ -273,8 +518,17 @@
   "from": "        flt = choice_filter(settings(code, gloss)[\"study_choice\"])",
   "to": "        pass",
   "reddens": [
-   "level 2: nor counted at the top",
    "level 2: the reviews due at level 1 are not shown"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the Persian blank in its sentence, computer",
+  "file": "lib/wordgen.py",
+  "from": "LABELS = {1: \"Choose the missing word\", 2: \"Type the missing word\", 3: \"Build the sentence\",",
+  "to": "LABELS = {1: \"Choose the missinq word\", 2: \"Type the missing word\", 3: \"Build the sentence\",",
+  "reddens": [
+   "computer: it says what it asks"
   ]
  },
  {
@@ -289,12 +543,42 @@
  },
  {
   "in": "page/words-study.mjs",
+  "test": "study: the Persian blank in its sentence, computer",
+  "file": "lib/words.js",
+  "from": "    window.ParsehWords.study = {load: load, current: function () { return cur && cur.r; }, seq: function () { return seq; }};",
+  "to": "    window.ParsehWords.study = {load: load, current: function () { return cur || cur.r; }, seq: function () { return seq; }};",
+  "reddens": [
+   "computer: the Persian bank cloze"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the Persian blank in its sentence, computer",
+  "file": "markdown/app/htmlgen.py",
+  "from": "        out += '<p class=\"ex-said ex-card-transliteration\" dir=\"ltr\">%s</p>' % esc(translit)",
+  "to": "        out += '<p class=\"ex-said ex-card-transliteratioq\" dir=\"ltr\">%s</p>' % esc(translit)",
+  "reddens": [
+   "computer: as the transliteration puts the gap first"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
   "test": "study: the exercise's own Hint, app",
   "file": "lib/wordgen.py",
   "from": "                fields += [(\"answer-mode\", \"typed\"), (\"hint\", \"first-letter\" if cloze_hint else \"\")]",
   "to": "                fields += [(\"answer-mode\", \"typeq\"), (\"hint\", \"first-letter\" if cloze_hint else \"\")]",
   "reddens": [
    "computer: the typed blank has its own Hint"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the exercise's own Hint, app",
+  "file": "lib/words.js",
+  "from": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quite.');",
+  "to": "      cur.said = (v === 'typo' ? 'One letter off — counted as wrong.' : 'Not quitq.');",
+  "reddens": [
+   "app: wrong after the hint"
   ]
  },
  {
@@ -330,6 +614,16 @@
  },
  {
   "in": "page/words-study.mjs",
+  "test": "study: the full sentence, another person's translation",
+  "file": "lib/words.js",
+  "from": "    window.ParsehWords.study = {load: load, current: function () { return cur && cur.r; }, seq: function () { return seq; }};",
+  "to": "    window.ParsehWords.study = {load: load, current: function () { return cur || cur.r; }, seq: function () { return seq; }};",
+  "reddens": [
+   "the study page draws the same full sentence"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
   "test": "study: the origin sheet",
   "file": "lib/words.js",
   "from": "          .then(function () { closeSheet(); say('That sentence will not be used again, on any device.'); load(); },",
@@ -342,21 +636,46 @@
   "in": "page/words-study.mjs",
   "test": "study: the origin sheet",
   "file": "lib/words.js",
-  "from": "        return '<a href=\"https://tatoeba.org/sentences/show/' + t.no + '\" target=\"_blank\" rel=\"noopener\">#' + t.no + '</a>' +",
-  "to": "        return '<a href=\"https://tatoeba.org/sentenceq/show/' + t.no + '\" target=\"_blank\" rel=\"noopener\">#' + t.no + '</a>' +",
+  "from": "          say(r.state === 'already' ? 'It is in ' + r.deck.name + ' already.' : 'Copied into ' + r.deck.name + '.');",
+  "to": "          say(r.state === 'already' ? 'It is in ' + r.deck.name + ' already.' : 'Copieq into ' + r.deck.name + '.');",
   "reddens": [
-   "Tatoeba's two sentence numbers",
-   "each a link to tatoeba.org"
+   "Copy into a deck…: said when it is done"
   ]
  },
  {
   "in": "page/words-study.mjs",
   "test": "study: the origin sheet",
   "file": "lib/words.js",
-  "from": "      if (e.key === 'Enter' && e.target && e.target.closest &&",
-  "to": "      if (e.key === 'Enteq' && e.target && e.target.closest &&",
+  "from": "    var back = el('<div class=\"wd-sheet-back\"><div class=\"wd-sheet\" role=\"dialog\" aria-modal=\"true\">' +",
+  "to": "    var back = el('<div class=\"wd-sheet-back\"><div class=\"wd-sheeq\" role=\"dialog\" aria-modal=\"true\">' +",
   "reddens": [
-   "Enter on the focused ⓘ opens its sheet"
+   "Enter on the focused ⓘ opens its sheet",
+   "Tatoeba's two sentence numbers",
+   "and a link to the word's page",
+   "and the licence",
+   "each a link to tatoeba.org",
+   "the focus is in the sheet"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the origin sheet",
+  "file": "lib/wordspage.py",
+  "from": "    return {\"ok\": True, \"default\": default_deck_name(L.code),",
+  "to": "    return {\"ok\": True, \"defaulq\": default_deck_name(L.code),",
+  "reddens": [
+   "Copy into a deck…: a deck named for Words in Italian by default"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the other words' grey",
+  "file": "lib/words.css",
+  "from": "body[data-page=words-study]{--dim:var(--graytx,#6b5f65)}",
+  "to": "body[data-page=words-study]{--dim:var(--graytq,#6b5f65)}",
+  "reddens": [
+   "dark: the other words' line is in the study page's own grey",
+   "light: the other words' line is in the study page's own grey"
   ]
  },
  {
@@ -367,6 +686,16 @@
   "to": "      bHint.hidden = !(r.graded === 'auto' || (h.first && !cur.innerHint || h.gloss_hit && !/<strong>|class=\"seg-colour/.test(r.html || '') ||",
   "reddens": [
    "computer: the page's Hint is shown exactly when it has more than the first letter to give"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the sentence stays in view above the keyboard",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actions){row-gap:0}",
+  "to": "html[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actions){display:none!important;row-gap:0}",
+  "reddens": [
+   "the sentence under the top bar and the field above the answer bar"
   ]
  },
  {
@@ -391,6 +720,56 @@
  },
  {
   "in": "page/words-study.mjs",
+  "test": "study: the verdict in view on a phone",
+  "file": "lib/words.js",
+  "from": "        if (rail && !keep) keep = q('#study-stage .wd-sentence') || q('#study-stage .ex-prompt');",
+  "to": "        if (!(rail && !keep)) keep = q('#study-stage .wd-sentence') || q('#study-stage .ex-prompt');",
+  "reddens": [
+   "phone: the verdict and the line under it end above the answer bar"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.css",
+  "from": ".wd-sheet{background:var(--card,#fff);color:var(--ink,#241e21);border-radius:14px;width:100%;max-width:560px;max-height:88%;",
+  "to": ".wd-sheeq{background:var(--card,#fff);color:var(--ink,#241e21);border-radius:14px;width:100%;max-width:560px;max-height:88%;",
+  "reddens": [
+   "mobile: in the dark theme the sheet and its buttons are dark, their words light"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.css",
+  "from": ".wd-toast.wd-bad{background:var(--danger,#a32a3c);color:var(--danger-fg,#fff)}",
+  "to": ".wd-toasq.wd-bad{background:var(--danger,#a32a3c);color:var(--danger-fg,#fff)}",
+  "reddens": [
+   "mobile: a fault's line in the dark theme is dark on light red"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.css",
+  "from": ".wd-toast.wd-in-sheet{position:static;transform:none;max-width:none;margin:0 16px 4px;bottom:auto;left:auto;",
+  "to": ".wd-toasq.wd-in-sheet{position:static;transform:none;max-width:none;margin:0 16px 4px;bottom:auto;left:auto;",
+  "reddens": [
+   "mobile: over none of its buttons"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-sheet-acts{flex-direction:column;align-items:stretch}",
+  "to": "html[data-mode=mobile] .wd-sheet-actq{flex-direction:column;align-items:stretch}",
+  "reddens": [
+   "mobile: one under the other, the whole width"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
   "test": "study: the ⓘ sheet on a phone, mobile",
   "file": "lib/words.js",
   "from": "          say(on ? 'From its next exercise on, you choose this word from four.'",
@@ -403,9 +782,21 @@
   "in": "page/words-study.mjs",
   "test": "study: the ⓘ sheet on a phone, mobile",
   "file": "lib/words.js",
-  "from": "      acts.push({label: 'Copy into a deck…', primary: true, attr: 'data-keep', run: function () {",
-  "to": "      acts.push({label: 'Copy into a decq…', primary: true, attr: 'data-keep', run: function () {",
+  "from": "    if (o.pictogram) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
+  "to": "    if (!(o.pictogram)) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
   "reddens": [
+   "mobile: its licence said once",
+   "mobile: the pictogram's credit in plain words"
+  ]
+ },
+ {
+  "in": "page/words-study.mjs",
+  "test": "study: the ⓘ sheet on a phone, mobile",
+  "file": "lib/words.js",
+  "from": "  var FORM1_LABEL = ['Let me choose this word, not type it', 'Ask me to type this word again'];",
+  "to": "  var FORM1_LABEL = ['Let me choosq this word, not type it', 'Ask me to type this word again'];",
+  "reddens": [
+   "mobile: and back",
    "mobile: the sheet's three buttons say what they do"
   ]
  },
@@ -413,11 +804,10 @@
   "in": "page/words-study.mjs",
   "test": "study: the ⓘ sheet on a phone, mobile",
   "file": "lib/words.js",
-  "from": "    if (o.pictogram) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
-  "to": "    if (!(o.pictogram)) h += '<p class=\"wd-credit\" data-wd-pict-credit>The pictogram is by Sergio Palao, from ARASAAC ' +",
+  "from": "  var FORM1_LABEL = ['Let me choose this word, not type it', 'Ask me to type this word again'];",
+  "to": "  var FORM1_LABEL = ['Let me choose this word, not type it', 'Ask me to type this word agaiq'];",
   "reddens": [
-   "mobile: its licence said once",
-   "mobile: the pictogram's credit in plain words"
+   "mobile: the toggle turned"
   ]
  }
 ]

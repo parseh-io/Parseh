@@ -2,6 +2,16 @@
  {
   "in": "fn/words.py",
   "test": "a bad sentence is never drawn again",
+  "file": "lib/wordspage.py",
+  "from": "    if wordstore.pair_name(code, gloss) != name:",
+  "to": "    if not (wordstore.pair_name(code, gloss) != name):",
+  "reddens": [
+   "gatto comes with its one sentence"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a bad sentence is never drawn again",
   "file": "lib/wordstore.py",
   "from": "        _write_json(os.path.join(d, \"blocked.json\"), {\"refs\": refs})",
   "to": "        _write_json(os.path.join(d, \"blockeq.json\"), {\"refs\": refs})",
@@ -13,21 +23,23 @@
  {
   "in": "fn/words.py",
   "test": "a dictionary fetched again",
-  "file": "lib/wordjobs.py",
-  "from": "            return \"the dictionary was fetched again after the pack was built\"",
-  "to": "            return \"the dictionarq was fetched again after the pack was built\"",
+  "file": "lib/settingspage.py",
+  "from": "    \"/lookup/api/getdict\": (\"reading.get\",),",
+  "to": "    \"/lookup/api/getdicq\": (\"reading.get\",),",
   "reddens": [
-   "and says why"
+   "and says why",
+   "the job ran: the dictionary here now keeps its example",
+   "the pack is behind the new dictionary"
   ]
  },
  {
   "in": "fn/words.py",
-  "test": "a dictionary fetched again",
-  "file": "lib/wordjobs.py",
-  "from": "            return \"the dictionary was fetched again after the pack was built\"",
-  "to": "            return None",
+  "test": "a harder word is marked exactly where a sentence holds one",
+  "file": "lib/wordspage.py",
+  "from": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "to": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"helq\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
   "reddens": [
-   "the pack is behind the new dictionary"
+   "Persian: a harder word is marked exactly when the sentence holds one"
   ]
  },
  {
@@ -53,6 +65,27 @@
  },
  {
   "in": "fn/words.py",
+  "test": "a thin pair's pack without a network",
+  "file": "lib/getfreq.py",
+  "from": "    pp = pack_plan(code, gloss)",
+  "to": "    pass",
+  "reddens": [
+   "the pack is built without the dictionary"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a thin pair's pack: its dictionary first",
+  "file": "lib/wordspage.py",
+  "from": "    return callable(getattr(wordpack, \"build\", None)) and not device()",
+  "to": "    return callable(getattr(wordpack, \"builq\", None)) and not device()",
+  "reddens": [
+   "and the pack is built",
+   "the dictionary came before the pack"
+  ]
+ },
+ {
+  "in": "fn/words.py",
   "test": "a word chosen, never typed, before it was ever studied",
   "file": "lib/wordstore.py",
   "from": "                     \"added\": dict({\"at\": _stamp(now), \"meaning\": meaning, \"sentence\": (sentence or \"\").strip()},",
@@ -63,12 +96,73 @@
  },
  {
   "in": "fn/words.py",
+  "test": "a word chosen, never typed, is a bank cloze whatever its age",
+  "file": "lib/wordstore.py",
+  "from": "    data = _read_json(os.path.join(pair_dir(code, gloss), \"pair.json\")) or {}",
+  "to": "    data = _read_json(os.path.join(pair_dir(code, gloss), \"pair.jsoq\")) or {}",
+  "reddens": [
+   "cane, the one word due, was drawn each of the 8 times, each time a bank cloze"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "to": "               \"answer\", \"markdown\", \"footnoteq\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "reddens": [
+   "with its origin in its footnotes"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "        found = [d for d in decks.list_decks(lang=L.code) if d[\"name\"] == name]",
+  "to": "        found = [d for d in decks.list_decks(lang=L.code) if d[\"name\"] != name]",
+  "reddens": [
+   "a second one goes into the same deck"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "    if deck[\"lang\"] != L.code:",
+  "to": "    if not (deck[\"lang\"] != L.code):",
+  "reddens": [
+   "it is an exercise of an ordinary Italian deck of the Exercises door",
+   "it is copied"
+  ]
+ },
+ {
+  "in": "fn/words.py",
   "test": "the first answer keeps the pair from the word to the meaning",
   "file": "lib/wordstore.py",
   "from": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehension\")",
   "to": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehensioq\")",
   "reddens": [
    "comprehension first lasts after the first answer"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the first answer keeps the pair from the word to the meaning",
+  "file": "lib/wordstore.py",
+  "from": "_CHOICES = {\"direction\": (\"production\", \"comprehension\"), \"reading\": (\"cards\", \"always\", \"off\"),",
+  "to": "_CHOICES = {\"direction\": (\"productioq\", \"comprehension\"), \"reading\": (\"cards\", \"always\", \"off\"),",
+  "reddens": [
+   "till the learner turns to production"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the sentences fetched again build the pack again",
+  "file": "lib/settingspage.py",
+  "from": "    \"/lookup/api/getcorpus\": (\"reading.get\",),",
+  "to": "    \"/lookup/api/getcorpuq\": (\"reading.get\",),",
+  "reddens": [
+   "the Italian sentences fetched again (the reading help's Rebuild)"
   ]
  },
  {
@@ -86,9 +180,11 @@
   "in": "fn/words.py",
   "test": "what an answer is worth",
   "file": "lib/wordstore.py",
-  "from": "        result = \"hint\" if outcome.get(\"hinted\") else \"right\"",
-  "to": "        pass",
+  "from": "    if outcome.get(\"override\") and result in (\"wrong\", \"typo\", \"near\"):",
+  "to": "    if not (outcome.get(\"override\") and result in (\"wrong\", \"typo\", \"near\")):",
   "reddens": [
+   "hint is hard",
+   "wrong is again",
    "wrong, \"I was right\" is good",
    "wrong, \"I was right\", after a hint is hard"
   ]
