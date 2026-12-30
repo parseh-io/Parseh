@@ -107,8 +107,7 @@ remain intact. Dynamically redrawn video text is handled while the mode is activ
 
 ```sh
 python3 -m unittest discover -s tests -p test_decomposition.py
-python3 tests/smoke.py --only js,books,videos,server
-python3 tests/smart/run.py languages-scripts
+python3 tests/smart/run.py core-whole languages-scripts
 ```
 
 The page checks (`tests/smart/page/languages-scripts.mjs`) cover books and videos, a

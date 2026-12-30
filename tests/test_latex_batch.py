@@ -16,7 +16,7 @@
     and no longer rewritten for each drawing made;
   * THE REAL HELPER, with the TeX this computer has: it works at nice 19 and so does the TeX it starts, it makes the drawings, and it
     ends when the process that started it is killed.
-The page, the bar, and the requests of the rest of the hub while it works: tests/latex_batch.mjs.
+The page, the bar, and the requests of the rest of the hub while it works: tests/smart/page/studio-latex-batch.mjs, page/studio-home.mjs.
 """
 import json
 import os

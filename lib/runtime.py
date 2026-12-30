@@ -20,7 +20,7 @@ environment called ilya-frank.  That list used to be written out four times --
 environment.yml, install.sh, the Windows wizard, lib/segmenter.py -- and the
 copies drifted: the wizard never heard of the word analyzers.  PACKAGES and
 ENV_TOOLS below are what the installers, the wizard and the launchers read,
-and tests/test_runtime.py holds them to environment.yml.  A package added to
+and tests/smart/fn/install-runtime.py holds them to environment.yml.  A package added to
 that file reaches every machine the next time it is installed or started: an
 environment that lacks it gets it (complete_env), whatever made it.
 
@@ -118,7 +118,7 @@ def env_spec(path=ENV_FILE):
     Read by hand, because this runs before any package is installed and a
     YAML reader is one: the file keeps to the shape conda writes -- a list
     under `dependencies:`, and a `pip:` list inside it -- and
-    tests/test_runtime.py holds it to that shape."""
+    tests/smart/fn/install-runtime.py holds it to that shape."""
     out = {"conda": [], "pip": []}
     in_deps, pip_at = False, None
     with open(path, encoding="utf-8") as f:

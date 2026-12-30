@@ -1165,7 +1165,7 @@ function parseClock(v, frac) {
 
 /* ---- recordings on a page -------------------------------------------
    What a file picker offers for a recording: lib/audiofile.py's ACCEPT,
-   written again here (tests/exercises.mjs holds the two together), and
+   written again here (tests/smart/page/studio-audio.mjs holds the two together), and
    the one list of extensions on a page: a recording's file name, and a
    path the dialect takes (audiofile.PATH_RE), are made from it.  The
    editor's own picker has its accept from the server. */

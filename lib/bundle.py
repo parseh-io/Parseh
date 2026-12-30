@@ -264,7 +264,7 @@ MAX_MEDIA = None
 
 # What a recording may be, and the one list here that is a copy of another:
 # serve.py's AUDIO_EXTS, which this module cannot import (the server imports
-# it, not the other way about).  tests/smoke.py reads the two against each
+# it, not the other way about).  tests/smart/fn/core-whole-*.py reads the two against each
 # other so they cannot drift, the way it already does for the four colours.
 # It is an allowlist and has to be: audio/ lands under books/, which is
 # served as static files, so a bundle that could put any extension there

@@ -221,7 +221,7 @@ You need the language's dictionary installed (Settings → Reading help) and som
 5. Restart, open the Dictionary, choose the language and type ten of your words. The note must say what was taken off.
    Then type ten words that only *look* as if they carried an ending: they must stay whole.
 6. Run `python3 -m unittest tests.test_resolve tests.test_lookup_whole tests.test_languages_easier`, and
-   `python3 tests/smoke.py`. Add your words to `tests/test_resolve.py`.
+   `python3 tests/smart/run.py core-whole`. Add your words to `tests/test_resolve.py`.
 7. Leave the new lookup off in [the language's row](registry.md) until it has been measured
    ([how](../lookup-by-language.md)).
 

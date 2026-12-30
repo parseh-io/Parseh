@@ -21,7 +21,7 @@ if (verb === 'list') {
   const [line, what, out] = rest, {many, files, jobs} = JSON.parse(await Deno.readTextFile(what)), said = [];
   await read(files);
   const write = (j, kind, t0, checks) => said.push({job: j.job, file: j.file, test: j.test, kind, checks, cover: checks.cover, ms: performance.now() - t0});
-  const pages = [];
+  const pages = [], told = () => { try { Deno.writeTextFileSync(out + '.n', String(said.length)); } catch (_) { /* the run is over */ } };
   for (const j of jobs) {
     const page = stage.TESTS.find(t => t.file === j.file && t.name === j.test);
     if (page) { pages.push([page, j]); continue; }
@@ -38,7 +38,7 @@ if (verb === 'list') {
   if (pages.length) {
     await stage.openBrowser();
     await Promise.all(Array.from({length: many}, async () => {
-      for (let x; (x = pages.shift());) { const [t, j] = x, t0 = performance.now(); write(j, 'B', t0, await stage.play(t, line, j.faults || [], j.cover)); }
+      for (let x; (x = pages.shift());) { const [t, j] = x, t0 = performance.now(); write(j, 'B', t0, await stage.play(t, line, j.faults || [], j.cover)); told(); }
     }));
     await stage.closeBrowser();
   }

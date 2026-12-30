@@ -2063,8 +2063,7 @@ All eight were put to the owner with the recommendation above; he took every rec
   page is not built yet**, so *Recently deleted decks* with *Put back* is a card in 3A's existing *What this device
   holds* section of Settings (`lib/appsettings.js`, `drawBin`); 4A takes it over.
 * **3B's flow** takes `?way=doc&deck=<folder>/<slug>` (the deck's ⋯ → *Copy exercises from a document…*).
-* **Tests.** `tests/app_exercises.mjs` (by touch in the five forms; `EX_SHOTS=<dir>` photographs the screens with an
-  index; a broken draft and a missing range are caught), `tests/test_decktrash.py`; `tests/smart/page/kit.mjs` gained 3C's
+* **Tests.** `tests/smart/page/exercises-app-deck.mjs` (by touch in the five forms), `tests/test_decktrash.py`; `tests/smart/page/kit.mjs` gained 3C's
   additions (`python3 tests/smart/run.py kit`), with three broken kits caught (the keyboard counted twice, the field kept in view by
   the window only, no range). The built screens: `.claude/a071-build/built-3c/index.html`.
 * **Moved against the design.** The form's fields are the computer form's own, dressed for a finger (a select of up
@@ -2093,7 +2092,7 @@ All eight were put to the owner with the recommendation above; he took every rec
   the chain's draft, without that step's last changes" is closed.)
 * **Photos at full size**, as the design said: nothing on the device or in the deck's door
   (`store.intake_image`) makes a picture smaller; a 4000 × 3000 photo is stored byte for byte (proved by
-  `tests/app_exform_fix.mjs`). The open item's line meant this, not a reduction.
+  `tests/smart/page/exercises-app-deck.mjs`). The open item's line meant this, not a reduction.
 * **The rendered exercise's own buttons are 48 px** in the form's preview, the deck's open exercise and the editor's
   preview (a style `exform.js` adds in the app mode only, `exAppTargets`); studying and cramming keep their own pages.
 * **An exercise's LaTeX field is sent, not only said.** The field's note says what is true: with a computer paired,
@@ -2103,7 +2102,7 @@ All eight were put to the owner with the recommendation above; he took every rec
 * **Every field has a name** the accessibility tree reads, in the form and its overlays (the maths sheet's field had
   none: `exAppLabel`), and **the big sheet keeps clear of a side inset** on a phone sideways (the notch:
   `max(env(safe-area-inset-*), var(--app-inset-*))` added to the sheet's own padding) — both found by lane C's rules.
-* **Tests.** `tests/app_exform_fix.mjs` (step, photo, targets, latex, rules, and a form whose step keeps no draft caught);
+* **Tests.** `tests/smart/page/exercises-app-deck.mjs` (step, photo, targets, latex, rules);
   the drawing sent and back in `tests/app_jobs.mjs` part B.
 
 ---
@@ -2497,10 +2496,9 @@ his own answer. They are rules now.
 * **The draft**: `editor:<the document's address>` holds {text, selection, pane, scroll, llm}; the LLM's answer has
   its own (`llm:…`), and an open LLM sheet comes back after a kill. *Throw away the changes…* in ⋯ drops it and
   reloads the saved text.
-* **Tests.** `tests/app_editor.mjs` (by touch in the five forms, keyboard by a shrunken viewport, limits on; round
-  trips read from the document's file; the draft across a reload, a server restart and the background; back order;
-  a note made from a book's seam and back at the same scroll; three broken versions caught: More not pinned, the
-  caret not kept, the draft not saved). `ED_SHOTS=<dir>` photographs it: `.claude/a071-build/built-3d/index.html`.
+* **Tests.** `tests/smart/page/studio-app-editor.mjs` (by touch in the five forms, keyboard by a shrunken viewport; round
+  trips read from the document kept; the draft across a reload and the background; back order; a note made from a
+  book's seam and back at the same scroll), `tests/smart/journey/studio-drafts.mjs` (the draft when the system ends Parseh).
   `tests/smart/page/kit.mjs` gained the 3D pieces (`python3 tests/smart/run.py kit`) on the samples page's new section; `tests/test_appedit.py`;
   `tests/app_add.mjs` expects the editor after *Write it yourself*; `tests/test_appframe.py` the new addresses.
 * **Moved against the design.**
@@ -2545,10 +2543,8 @@ his own answer. They are rules now.
   whose monospace has them (DejaVu Sans Mono) it changes nothing, so the left-to-right case is not measured.
 * **Spelling**: off for the markup (spellcheck, autocorrect, autocapitalize, autocomplete off); ⋯ → *Spelling
   suggestions: on* turns them on for prose, remembered on the device (`localStorage`).
-* **Tests.** `tests/app_editor.mjs` part `fixb` (no partner, undo across a kill, a 2.7 MB document's draft across a
-  kill and its refusal said, the face measured, spelling); the draft's "kept as typed" read from the server before
-  the page is left (it was read after a reload, whose `pagehide` flush let a broken page pass now and then: 1 red of 5
-  under `tests/repeat.py --stress 2`); the drawing and the PDF from the editor in `tests/app_jobs.mjs` part B.
+* **Tests.** `tests/smart/page/studio-app-editor.mjs` (no partner, undo across a kill, a 2.1 MB document's draft across a
+  kill and its refusal said, the face measured, spelling); the drawing and the PDF from the editor in `tests/app_jobs.mjs` part B.
 
 ## Editing inside a video and a book (3E)
 
@@ -2945,7 +2941,7 @@ answer. They are rules now.
 * **Tests.** `tests/app_media_edit.mjs` (the five forms by touch, limits on; every part listed in its head; 3 broken
   versions caught: the page's tap under the mark, the sheet not under the video, the draft not saved),
   `tests/smart/page/kit.mjs` (`python3 tests/smart/run.py kit`: the seven items in the five forms, three broken kits caught),
-  `tests/test_videotrash.py`; `tests/app_editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
+  `tests/test_videotrash.py`; `tests/smart/page/studio-app-editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
   The built screens: `.claude/a071-build/built-3e/index.html` (`E3_SHOTS=<dir>`). The suite relinks the reader as it is
   served (a context route), since a save rebuilds it in a tree outside the checkout.
 * **Moved against the design.**
@@ -3970,11 +3966,11 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 `Devkit.steps` (`data-choice`, *Step n · title*, `dk-first`); `Devkit.shelfHead({title, add, tools, chips, place})`,
 `Devkit.addDoor(el, {phone, wide, name})`, `Devkit.chips`; the send sheet's `book-build` `what: html` line.
 
-**Tests added.** `tests/lib/kitmark.mjs` (the namespace, used by app_rules and app_exercises); app_rules walks every app
+**Tests added.** `tests/lib/kitmark.mjs` (the namespace, used by app_rules); app_rules walks every app
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
-the contents as a sheet; app_exercises (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
+the contents as a sheet; exercises-app-deck (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
 the ⚙ and chunk sheets at once, computer); `tests/smart/page/kit.mjs` (side sheet, rows, band order); app_add and app_jobs (E1–E3);
-app_editor (F1–F5, part `review`); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
+studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
 `test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
 
 **Found in the integration, mended.** The ⚙ sheet's margin (lane D) and a kit side sheet's padding (lane E) added up
@@ -4050,7 +4046,7 @@ contents, the focus back on ☰, the band's room and the study rail.
 shelf title and chips outweigh the studio's own with `:root:root` and doubled classes rather than removing those
 studio rules in the app mode; a Persian line that ends in English still shows its trailing punctuation by the
 browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
-app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs` (the studio run alone answers 404
+app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs`, today `tests/smart/page/studio-prompt.mjs` (the studio run alone answers 404
 for `/lib/appbridge.js`, which its templates have loaded on every page since 2B).
 
 ## As built (a0.7.2)
@@ -4240,6 +4236,6 @@ list is read from what the page holds, so it opens in a book or a video the devi
 
 **No door on the app's bar, on a tablet either.** The bar is the review's decision 1 (2026-11-27): ← · title · at
 most two page actions · ⚙, and the reader's two are ☰ and ✎. A third would undo that decision, so the door is the
-sheet's row in every form. Held by `tests/app_vocab_door.mjs`: phone, phone sideways, tablet, tablet sideways, split
+sheet's row in every form. Held by `tests/smart/page/reader-vocab.mjs`: phone, phone sideways, tablet, tablet sideways, split
 screen, light and dark, by a finger.
 
