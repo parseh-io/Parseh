@@ -1075,6 +1075,7 @@ SCRIPT = r"""
 
   loadQuotes();
   draw();
+  if (Object.keys((S.packages || {}).jobs || {}).length) pollPackages();   // one under way as the page opens is followed too
   if (q.get('theme')) { var t0 = S.themes.filter(function (x) { return x.name.toLowerCase() === q.get('theme').toLowerCase(); })[0]; if (t0 && may('latex.theme')) { editing = {was: t0.name, theme: JSON.parse(JSON.stringify(t0))}; draw(); revealEditor(); } }
   if (q.get('make') && may('latex.theme')) { root.querySelector('[data-new]').click(); }
   if (q.get('install') && may('latex.packages')) {

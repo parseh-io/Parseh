@@ -739,7 +739,7 @@ ${names.map(n => `<h2>${n}</h2>` + shots.filter(s => s.name === n).map(s =>
 async function lostAnswers() {
   await dev.turn('phone');
   const p = dev.page, errs = p.errors.length;
-  async function one(name, {url, busy, over, open, ended, says}) {
+  async function one(name, {url, busy, over, when, open, ended, says}) {
     for (const how of WAYS) {
       let n = 0;
       const answer = async route => {
@@ -748,7 +748,7 @@ async function lostAnswers() {
         await route.fulfill({response: r, json: j});
       };
       await p.route(url, answer);
-      const l = await lose(p, url, how, {when: () => n >= 1});
+      const l = await lose(p, url, how, {when: when || (() => n >= 1)});
       await open();
       await until(() => l.lost, `${name}: ${named(how)}`);
       const ok = await until(ended, name, {ms: 15000}).then(() => true, () => false);
@@ -782,13 +782,15 @@ async function lostAnswers() {
   const row = '[data-gc="fa-en"]';
   await one('the count of the meanings', {url: '**/lookup/api/countstate', busy: count('running'), over: count(null, {done: {when: 'today'}}),
     open: async () => { await openSection('reading'); }, ended: async () => /counted on today/.test(await text(row)), says: () => text(row)});
-  // sent to a computer from this device: the first look after the press is the one lost
-  const sent = (j, n) => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', device: true, sends: [{id: 'x'}],
-    sent: n === 1 ? null : {state: n === 2 ? 'taken' : 'done', say: 'counting', taken_by_name: 'Desk', result: {words: 12}}}; };
-  const taken = r => r.fulfill({status: 202, contentType: 'application/json', body: '{"ok": true, "lent": true, "job": {"id": "x"}}'});
+  // sent to a computer from this device: the first look after the press is the one lost.  What the computer says goes by
+  // the press, never by how many questions came before it: the page may ask its row twice while it opens
+  let asked = -1;                              // how often it was asked since the press; -1: not pressed yet
+  const sent = j => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', device: true, sends: [{id: 'x'}],
+    sent: asked < 0 ? null : {state: asked++ ? 'done' : 'taken', say: 'counting', taken_by_name: 'Desk', result: {words: 12}}}; };
+  const taken = r => { asked = 0; return r.fulfill({status: 202, contentType: 'application/json', body: '{"ok": true, "lent": true, "job": {"id": "x"}}'}); };
   await p.route('**/lookup/api/count', taken);
-  await one('the count sent to a computer, its first look', {url: '**/lookup/api/countstate', busy: sent, over: sent,
-    open: async () => { await openSection('reading'); await p.locator(row + ' [data-gc-do="send"]').first().evaluate(b => b.click()); },
+  await one('the count sent to a computer, its first look', {url: '**/lookup/api/countstate', busy: sent, over: sent, when: () => asked === 0,
+    open: async () => { asked = -1; await openSection('reading'); await p.locator(row + ' [data-gc-do="send"]').first().evaluate(b => b.click()); },
     ended: async () => /counted on Desk/.test(await text(row)), says: () => text(row)});
   await p.unroute('**/lookup/api/count', taken);
   const job = state => j => { j.jobs = {...j.jobs, dict: state ? {it: {state, running: true, line: 'fetching', done: 3, total: 10}} : {}}; };

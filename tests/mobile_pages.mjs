@@ -4773,6 +4773,12 @@ async function partUpdate() {
              'and its digests for the two changed scripts have moved');
 
       // ---- d) THE APP REACHES THE COMPUTER: a new worker, and one line
+      // (an answer whose headers came and whose end never does holds the old worker, and the new one waits: driven, until
+      // the page is loaded again or Chromium's own five minutes.  So what is still open is kept, to be named; an answer the
+      // page never reads, a book's missing timings.json, is named every time and holds nothing)
+      const unended = new Set();
+      page.on('request', r => unended.add(r));
+      for (const over of ['requestfinished', 'requestfailed']) page.on(over, r => unended.delete(r));
       await page.goto(B + BOOK);
       // WITHIN A MINUTE OR SO: the page asks for the new worker as soon as it
       // finds the computer (lib/keep.js, releaseCheck), and Chromium holds an
@@ -4791,7 +4797,7 @@ async function partUpdate() {
           return {active: url(r && r.active), waiting: url(r && r.waiting), installing: url(r && r.installing),
                   controlled: !!navigator.serviceWorker.controller, seen: localStorage.getItem('parseh_release'),
                   said: window.__said, mode: document.documentElement.dataset.mode};
-        })), JSON.stringify(await inCharge(page)));
+        })), JSON.stringify(await inCharge(page)), '\n  asked for and not ended:', [...unended].map(r => r.url().replace(B, '')).join(' ') || 'nothing');
         throw e;
       });
       eq(told, 'Parseh was updated to ' + NEXT,

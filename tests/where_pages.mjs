@@ -722,6 +722,8 @@ async function lostPart() {
     await seen(async () => { const b = page.locator('[data-dd-gloss-start]'); if (await b.count()) await b.click({timeout: 2000}).catch(() => {}); return l.lost; }, 'the job refused', {every: 40});
     await seen(async () => /no such thing here/.test(await said()) && await page.locator('[data-dd-gloss]').isEnabled(), 'a refusal is said, and Gloss with Parseh can be pressed again');
     await l.off();
+    const at = errors.findIndex(e => /^404 .*\/dictionary\/api\/glossed\?.*&task=/.test(e));       // the refusal is this check's own: that one, and no other
+    if (at >= 0) errors.splice(at, 1);
   }
 
   /* the Texts shelf: a text of its own each time */

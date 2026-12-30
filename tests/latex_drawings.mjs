@@ -521,6 +521,24 @@ prompt: Decide.
         await mhchem.locator('[data-remove-yes]').click();
         await until(async () => /Not installed/.test(await rowText('mhchem')), 'taken out again');
       }
+      // the page opened while a package is being got (a0.8.8): it follows that one too, with no press
+      const here = page.url().split('#')[0];
+      const underWay = async route => {
+        const r = await route.fetch();
+        await route.fulfill({response: r, body: (await r.text()).replace(/(<script id="lx-state"[^>]*>)([\s\S]*?)(<\/script>)/, (all, open, json, end) =>
+          open + JSON.stringify({...JSON.parse(json), packages: pkStatus()}).replace(/</g, '\\u003c') + end)});
+      };
+      await page.route(here, underWay);
+      polls = 0;
+      pk.jobs.mhchem = {name: 'mhchem', state: 'queued', queued: true, running: false, done: 0, total: 0, say: 'waiting'};
+      await page.reload();
+      await page.waitForSelector('.lx [data-package-row="mhchem"]');
+      const followed = await until(gotIt, 'the package got', {ms: 15000}).then(() => true, () => false);
+      assert(followed, 'a page opened while a package is being got follows it to its end' + (followed ? '' : `: after 15 s and ${polls} questions the row says "${await rowText('mhchem')}"`));
+      await page.unroute(here, underWay);
+      await mhchem.locator('[data-remove]').click();
+      await mhchem.locator('[data-remove-yes]').click();
+      await until(async () => /Not installed/.test(await rowText('mhchem')), 'and taken out again');
       for (const name of ['package-get', 'package-status', 'state', 'package-remove']) await page.unroute(`**/settings/api/latex/${name}`);
       await page.locator('.lx [data-edit="default"]').click();
       eq(await page.locator('.lx .grp h4').first().textContent(), 'Base packages',
