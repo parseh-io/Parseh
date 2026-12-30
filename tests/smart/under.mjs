@@ -67,12 +67,16 @@ Deno.Command = class extends Deno.Command {
   }
 };
 const asked = new Set();                                      // what the suite fetched by itself, unanswered
-globalThis.fetch = (...a) => { const r = {url: () => String(a[0] && a[0].url || a[0])}; asked.add(r); questions++; version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; }; p.then(end, end); return p; };
+globalThis.fetch = (...a) => { const r = {url: () => String(a[0] && a[0].url || a[0])}; asked.add(r); questions++; version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; came(); }; p.then(end, end); return p; };
 
 /* ---------------------------------------------------------------- its servers (under.py): each says who works in it, and the first hour one waits for */
 const servers = new Set(), socket = Deno.makeTempDirSync({prefix: 'pu-'}) + '/clock';
 const listener = Deno.listen({transport: 'unix', path: socket});
 Deno.env.set('PARSEH_TEST_CLOCK', socket);
+/* the hour, in a file every server reads (under.py, _Hour): one that has nothing to do is not asked at every step */
+const hour = new Float64Array(1), hourFile = (() => { const f = socket.replace(/clock$/, 'now'); Deno.writeFileSync(f, new Uint8Array(8)); return Deno.openSync(f, {write: true}); })();
+const tells = () => { hour[0] = now(); hourFile.seekSync(0, Deno.SeekMode.Start); hourFile.writeSync(new Uint8Array(hour.buffer)); };
+tells();
 globalThis.addEventListener('unload', () => { try { Deno.removeSync(socket.replace(/\/clock$/, ''), {recursive: true}); } catch (_) { /* gone */ } });
 (async () => { for (;;) { let c; try { c = await listener.accept(); } catch (_) { return; } new Server(c); } })();
 listener.unref();
@@ -89,11 +93,8 @@ class Server {
   }
   stands() { try { return /^\d+ \(.*\) [TtZX]/.test(Deno.readTextFileSync(`/proc/${this.pid}/stat`)); } catch (_) { return true; } }
   /* its clock is brought to ours; -> {busy: [who works], next: ms} once it has said so; a server stopped by a signal says nothing */
-  async at() {
-    const heard = `${gone} ${questions} ${working}`;
-    if (this.stood === heard && !programs.size && ![...flying, ...asked].some(r => !kept.has(r))) return this.last;
-    const r = await this.ask(); this.stood = r.busy.length ? null : heard; return this.last = r;
-  }
+  get idle() { return !this.last?.programs && this.stood === `${questions} ${working}` && (this.last.next === null || this.last.next > now()); }
+  async at() { const heard = `${questions} ${working}`, r = await this.ask(); this.stood = r.busy.length ? null : heard; return this.last = r; }
   async stand() { if (this.waits) return []; await this.conn.write(new TextEncoder().encode('{"tell": 1}\n')); return (await this.line()).stand; }
   async ask() {
     await this.begun;
@@ -117,12 +118,15 @@ async function takeIn(ctx) {                                  // a context the s
   const page = q => { pages.add(q); q.on('close', () => { pages.delete(q); for (const r of flying) if (whose(r) === q) flying.delete(r); });
     q.on('framenavigated', f => { if (f === q.mainFrame()) come = true; if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
   ctx.pages().forEach(page); ctx.on('page', page);
-  const done = r => { flying.delete(r); };
+  const done = r => { if (flying.delete(r)) came(); };
   ctx.on('request', r => { questions++; if (whose(r)) flying.add(r); });
   ctx.on('response', r => { if (/^(fetch|xhr|ping|other|eventsource)$/.test(r.request().resourceType())) done(r.request()); });
   ctx.on('requestfinished', done); ctx.on('requestfailed', done);
   return ctx;
 }
+/* what is on its way is waited for by its word, and looked for again after so many ms when none comes */
+let came = () => {};
+const word1 = ms => new Promise(go => { const t = real.timeout(go, ms); came = () => { real.clear(t); go(); }; });
 const whose = r => { try { return r.frame().page(); } catch (_) { return null; } };
 const lookAt = q => { looking.pages.add(q); return lookOne(q).finally(() => looking.pages.delete(q)); };
 /* the page the suite is at is looked at whole; one it left open behind it says in a word whether anything of it is to come */
@@ -140,13 +144,17 @@ const said = async (q, fn, arg, other) => {
   mute.set(q, p.catch(() => {}).then(() => { mute.delete(q); })); return other;
 };
 const word = q => said(q, () => window.__stage ? [__stage.out, document.readyState].join() : '', null, '');
-const lookWhole = q => said(q, lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, !touched, {busy: false, shape: 'leaving'}).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+const lookWhole = q => { const a = acted, live = acting; return lookNow(q, !live && seenAt.get(q) === a).then(l => { if (l && l.did && !live) seenAt.set(q, a); return l; }); };
+const seenAt = new WeakMap(); let acted = 0, acting = 0;         // what the suite did to its pages, and does
+const lookNow = (q, lazy) => said(q, lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, lazy, {busy: false, shape: 'leaving'}).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
 async function looked() {
   looking = {at: real.now(), servers: true, pages: new Set()};
-  const told = await Promise.all([...servers].map(s => s.at()));
+  // (where one has something to do all are asked: it may have asked another, which no page did)
+  const ask = programs.size || [...flying, ...asked].some(r => !kept.has(r)) || [...servers].some(s => !s.idle);
+  const told = ask ? await Promise.all([...servers].map(s => s.at())) : [...servers].map(s => s.last);
   looking.servers = false;
   let open; const said = new Promise(go => { open = go; dialogTold = () => go(null); });
   if (dialogs.size) open(null);
@@ -165,7 +173,9 @@ async function looked() {
 const tellStand = async () => { for (const s of servers) console.error((await s.stand()).map(x => '    ' + x).join('\n')); };
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
 async function rested(was) {
-  for (let t0 = real.now(), calm = 0, shape = null; ;) {
+  // most answers are there in a few ms: they are waited for before anybody is asked who keeps them
+  for (let k = 0; k < 5 && !working && [...flying, ...asked].some(r => !kept.has(r)); k++) { await word1(8); if (was !== undefined && version !== was) return null; }
+  for (let t0 = real.now(), calm = 0, shape = null, nap = 1; ;) {
     const l = await look();
     if (was !== undefined && version !== was) return null;
     calm = l.hard || l.shape !== shape ? 0 : calm + 1; shape = l.shape;
@@ -178,7 +188,7 @@ async function rested(was) {
       if (!out.length) return l;                             // (a look of a page is two, with a frame between them)
       if (owned || late) { if (TELL && late) { await tellStand(); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
     }
-    if (!pages.size) await pause(1);
+    if (!owned && !late) { await word1(nap); nap = Math.min(16, nap * 2); }
     if (l.at) t0 = real.now();                              // a program of the suite works: long, and not standing
     if (real.now() - t0 > HANG) { if (TELL) await tellStand(); console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
@@ -205,10 +215,17 @@ const version0 = () => [questions, pages.size, [...flying, ...asked].filter(r =>
 /* A page that has just come is STEP old when it is first read: by the computer's time none is there and read within a few
    ms, and what a page still draws by a short timer of its own after its load is there when a suite looks */
 let come = false;
-async function framed() { if (await coming()) await rest(); const ms = come ? STEP : FRAME; come = false; await tick(ms); await rest(); touched = false; passed = 0; restAt = await did(); }
+async function framed() {
+  // (nothing was done to a page since it was last found at rest, and nothing asked: it is at rest)
+  if (restActed !== acted || restHeard !== version0() || working) if (await coming()) await rest();
+  const ms = come ? STEP : FRAME; come = false; await tick(ms); await rest();
+  touched = false; passed = 0; restAt = await did(); restActed = acted; restHeard = version0();
+}
+let restActed = -1, restHeard = '';
 const alone = fn => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
 async function ticked(ms) {
-  gone += ms; steps++;
+  ms = Math.ceil(ms);                                         // (a server's hour may be a part of a ms: Date.now() is whole)
+  gone += ms; steps++; tells();
   if (!dialogs.size) await Promise.all([...contexts].map(c => {
     const p = mine(() => c.clock.runFor(ms)).catch(() => { /* closed, or a page's timer threw: the page says so itself */ });
     return c.pages().some(leaving) ? null : p;                // (one that is leaving takes its steps when it has arrived, or stays)
@@ -275,12 +292,12 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
     return Promise.race([p, late]).finally(() => timers.delete(id));
   };
   const reads = READS.test(method);
-  if (!reads) touched = true;
-  if (!pageKind || waits) return ask();
+  if (!reads) { touched = true; acted++; acting++; }
+  if (!pageKind || waits) return reads ? ask() : ask().finally(() => { acted++; acting--; });
   // what only reads a page where nothing has moved since it was last at rest gets its answer; the eighth in a row takes a frame
   // with it, or a suite that reads till something comes would wait for ever
   if (reads) return alone(async () => { if (dialogs.size) return; if (!touched && restAt && passed < 8 && await did() === restAt) { passed++; return; } await framed(); }).then(ask);
-  return alone(async () => { if (!dialogs.size) await framed(); }).then(ask).finally(() => { touched = true; });
+  return alone(async () => { if (!dialogs.size) await framed(); }).then(ask).finally(() => { touched = true; acted++; acting--; });
 };
 proto.dispatch = function (m) {
   if (m.method === '__create__' && m.params.type === 'Dialog') { dialogs.add(m.params.guid); version++; dialogTold(); }

@@ -105,15 +105,31 @@ function broken(faults, path, r) {
 /* THE PAGE'S CLOCK STAYS PAUSED.  A new page is told by a log what its clock did before it was there, and a script of a
    test's or a suite's that sets a timer while the log is still being written has it read in two pieces: in the second the
    library no longer knows that the clock stands, and adds the computer's own time since the last step (seconds, on a busy
-   one).  Added right after the clock is paused. */
+   one).  Added right after the clock is paused.
+   IN A FRAME THAT MAY RUN NO SCRIPT (sandboxed: a card's preview) nothing of the page's runs, but what a suite puts before
+   every page's scripts does, and its timer would be called and the turn after it never come: a step of the clock stood
+   there for half a minute.  No timer is called in one. */
 export function stands() {
   const c = window.__pwClock && window.__pwClock.controller, was = c && c._replayLogOnce;
   if (!was) return;
   c._replayLogOnce = function () {
     const l = this._log;
-    if (!l.length || l.some(e => e.type !== 'runFor')) return was.call(this);
-    for (const e of l.splice(0)) this._advanceNow(this._now.ticks + e.param);
+    if (!l.length || l.some(e => !/^(install|pauseAt|runFor)$/.test(e.type))) return was.call(this);
+    for (const e of l.splice(0)) {
+      if (e.type === 'runFor') this._advanceNow(this._now.ticks + e.param);
+      else { if (e.type === 'pauseAt') this._innerPause(); this._innerSetTime(e.param); }
+    }
   };
+  // (what <noscript> holds is read as elements where no script runs)
+  const own = document.createElement('div'), take = c._takeFirstTimer;
+  own.innerHTML = '<noscript><i></i></noscript>';
+  c.fired = 0;                                               // how many timers have run (inPage: S.did)
+  if (own.querySelector('i')) { c._takeFirstTimer = () => null; return; }
+  c._takeFirstTimer = function () { const t = take.apply(this, arguments); if (t) this.fired++; return t; };
+  // between two timers the page has a turn of its own: a word to itself, where a timeout of 0 would be made 4 ms by the browser
+  const post = new MessageChannel(), turns = [], timeout = c._embedder.setTimeout;
+  post.port1.onmessage = () => turns.shift()();
+  c._embedder.setTimeout = (fn, ms) => ms === undefined ? (turns.push(fn), post.port2.postMessage(0)) : timeout(fn, ms);
 }
 export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
@@ -127,7 +143,7 @@ export function inPage() {
   for (const w of ['scroll', 'input', 'change', 'focusin', 'focusout', 'message', 'resize', 'selectionchange', 'toggle', 'load', 'error', 'pointermove', 'pointerdown', 'pointerup', 'pointerover', 'mousemove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchend'])
     for (const o of w === 'selectionchange' ? [document] : [window]) o.addEventListener(w, more, {capture: true, passive: true});
   S.did = () => { moved += seen.takeRecords().length; const c = window.__pwClock && window.__pwClock.controller;
-    return [did, moved, S.asked, S.out, c ? c._uniqueTimerId : 0, location.href].join(); };
+    return [did, moved, S.asked, S.out, c ? c._uniqueTimerId + '.' + c.fired : 0, location.href].join(); };
   Object.defineProperty(window, '__stage', {value: S});
   const was = window.fetch;
   window.fetch = function () { S.out++; S.asked++; const p = was.apply(this, arguments); const end = () => { S.out--; }; p.then(end, end); return p; };

@@ -118,6 +118,7 @@ def rest():
         busy = [t for t in others() if not _waits(t)]
         if not busy:
             return
+        _tell()                                 # (an hour may have come by a reading of the clock, which wakes nobody)
         REAL["sleep"](0.0005)
         if REAL["perf_counter"]() - t0 > STOP:
             raise RuntimeError("never at rest: %s" % [t.name for t in busy])
