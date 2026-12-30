@@ -24,7 +24,6 @@ import shutil
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from datetime import timedelta
@@ -504,11 +503,9 @@ class Stale(unittest.TestCase):
     def test_getarasaac_start_hands_refresh_to_get_pictures(self):
         import getarasaac
         got = {}
-        done = threading.Event()
 
         def fake_get(ids, locales=("en",), resolution=None, *, refresh=False, say=print, progress=None, cancel=None):
             got.update(ids=ids, refresh=refresh)
-            done.set()
             return len(ids)
         import tasks
         from test_getarasaac import REAL_TASKS, settle_tasks
@@ -527,11 +524,11 @@ class Stale(unittest.TestCase):
         self.addCleanup(back)
         answer, status = getarasaac.start(["en"], 300, ids=[2318, 2317], refresh=True)
         self.assertEqual(status, 200, answer)
-        self.assertTrue(done.wait(10))
-        for _ in range(100):
-            if not getarasaac.running():
-                break
-            time.sleep(0.05)
+        with tasks._LOCK:
+            at_work = [t["_thread"] for t in tasks._TASKS.values() if t.get("kind") == "arasaac" and t.get("_thread")]
+        for th in at_work:
+            th.join()                                # to its end, however long that takes this computer
+        self.assertFalse(getarasaac.running())
         self.assertEqual(got, {"ids": [2317, 2318], "refresh": True})
 
 

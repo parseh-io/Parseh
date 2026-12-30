@@ -386,6 +386,7 @@ class FetchedAgain(Case):
         # a0.8.0 lane K: one thread (a browser's kept-alive connection) held the old file open while another saw
         # the new one first and wrote the shared stamp; the first then read the old corpus for ever
         import threading
+        from concurrent.futures import ThreadPoolExecutor
 
         def make(built):
             c = corpus.create(corpus.path_for("it", "en"))
@@ -393,24 +394,15 @@ class FetchedAgain(Case):
             c.commit()
             c.close()
         make("2026-12-01")
-        ask, said = threading.Event(), []
-        first, done = threading.Event(), threading.Event()
 
-        def kept_alive():
-            said.append(corpus.about("it", "en")["built"])
-            first.set()
-            ask.wait(10)
-            said.append(corpus.about("it", "en")["built"])
-            done.set()
-        t = threading.Thread(target=kept_alive, daemon=True)
-        t.start()
-        self.assertTrue(first.wait(10), "the kept-alive thread never read the corpus")   # a state, not a spin
-        make("2026-12-09")
-        self.assertEqual(corpus.about("it", "en")["built"], "2026-12-09")      # another thread sees it first
-        ask.set()
-        self.assertTrue(done.wait(10))
-        t.join(10)
-        self.assertEqual(said, ["2026-12-01", "2026-12-09"])
+        def built():
+            return threading.current_thread(), corpus.about("it", "en")["built"]
+        with ThreadPoolExecutor(1) as kept_alive:                               # one thread, for both of its questions
+            who, said = kept_alive.submit(built).result()
+            self.assertEqual(said, "2026-12-01")
+            make("2026-12-09")
+            self.assertEqual(corpus.about("it", "en")["built"], "2026-12-09")   # another thread sees it first
+            self.assertEqual(kept_alive.submit(built).result(), (who, "2026-12-09"))
 
 
 class Plan(Case):
