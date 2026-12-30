@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* A CHATBOT'S ANSWER HALF PASTED WHEN ANDROID ENDS PARSEH, in a video and in a book.  A page test cannot see it: its server is never
+/* WHAT IS HALF WRITTEN WHEN ANDROID ENDS PARSEH, in a video and in a book: a meaning being typed, a chatbot's answer half pasted.  A page test cannot see it: its server is never
    ended, and the sheet has to come back from what is on the disk of a new one. */
 import { journey } from '../journey.mjs';
 
@@ -28,5 +28,17 @@ journey('videos: the system ends Parseh with an answer half pasted, in a video a
     await t.press(SHEET + ' .dk-x');
     await t.until('thrown away on the server', async () => !await kept(path)).catch(() => {});
     t.eq(await kept(path) || '', '', name + ': closed: the answer is thrown away');
+  }
+});
+journey('videos: the system ends Parseh with a meaning half typed, in a video and in a book', {install: 'app', form: 'phone'}, async t => {
+  const {dev} = t, SHEET = '.am-chunk.dk-in', FIELD = SHEET + ' [data-k=en]';
+  for (const [name, path, unit] of [['a video', '/youtube/v/street-market-a1b2c3/', '#segs .seg[data-i="1"] .w >> nth=0'], ['a book', dev.seeded.readers.en, 'main .sub[data-s="1"] [data-c] >> nth=0']]) {
+    const kept = async () => JSON.stringify(((await t.get('/__drafts/' + encodeURIComponent('chunk:' + path))).draft || {}).value || ''), now = () => dev.page.evaluate(F => ({editing: document.documentElement.classList.contains('am-on'), typed: (document.querySelector(F) || {}).value}), FIELD);
+    await t.open(path); await t.press('#am-edit'); await t.press(unit); await t.press('.dk-pencil'); await dev.page.fill(FIELD, 'HALF A MEANING');
+    await t.until('what was typed is on the server', async () => (await kept()).includes('HALF A MEANING'));
+    await dev.killBySystem();
+    await t.until('the sheet is back', () => dev.page.evaluate(F => !!document.querySelector(F), FIELD)).catch(() => {});
+    t.eq(await now(), {editing: true, typed: 'HALF A MEANING'}, name + ': after a kill: being edited, its sheet open, as it was typed');
+    await t.press(SHEET + ' .dk-x'); await t.until('thrown away on the server', async () => !(await kept()).includes('HALF')).catch(() => {}); t.lacks('kept: ' + await kept(), 'HALF', name + ': closed: it is thrown away');
   }
 });
