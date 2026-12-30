@@ -3,6 +3,7 @@
 #   name real NAME=value          in real time and alone, with what it finds in its environment
 #   name never why it is so      the run does not start it, and says so
 # app_jobs' part B (a real recorder) is not asked on this clock: journey/sync-recorded.mjs has it.
+app_add
 app_android_findings
 app_back_home
 app_changed_notice
