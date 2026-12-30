@@ -872,7 +872,7 @@ def _(t):
         said = making.open_folder(str(t.tmp))
     except AssertionError as e:                                       # the guard, which says what would have been started
         said = str(e)
-    t.has(said, re.compile("started a program.*xdg-open.*" + re.escape(str(t.tmp))), "the system's file manager is asked for it")
+    t.has(said, re.compile("refused a program.*not started.*xdg-open.*" + re.escape(str(t.tmp))), "the system's file manager is asked for it")
     with patch.object(making, "open_program", side_effect=FileNotFoundError(2, "no")):
         t.has(making.open_folder(str(t.tmp)), "open the folder from the path above", "with none, the path is what there is")
     t.eq(making.open_folder(str(t.tmp / "nowhere")), "the folder is not there any more", "a folder that is gone is said")
