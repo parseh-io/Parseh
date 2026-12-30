@@ -133,6 +133,46 @@ async function built(harness) {
 }
 async function stopped(srv) { const r = await srv.stop(); check(r.checkout === 'same', 'stopped, the checkout as it was: ' + (r.said || []).join('; ')); }
 
+/* WHAT THE COMPUTER SAYS OF GLOSSING, ON A PHONE'S PLAYER (12-30: 360 px, 4 px; 320 px with a phrase flagged, 44):
+   «gloss a stretch» joins the header where the computer can gloss the video, and the first frame is drawn before it has
+   said so.  Whatever it says, or says nothing; then with a phrase flagged, whose own button joins the header too. */
+async function asked(srv, made) {
+  const url = `/youtube/v/${made.video}/`, {wait} = await heads(srv.base, url);
+  const says = can => async r => { const a = await r.fetch(), j = await a.json(); j.installed.can = can; j.sends = false; await r.fulfill({json: j}); };
+  const ANSWERS = {'can gloss': says(true), 'cannot gloss': says(false), 'no answer to be had': r => r.abort(), 'nothing yet': () => {}};
+  const phone = async width => {
+    const ctx = await browser.newContext({viewport: {width, height: 860}, isMobile: true, hasTouch: true});
+    await ctx.route(u => u.hostname !== 'localhost' && u.hostname !== '127.0.0.1', r => r.abort());
+    await ctx.addInitScript(() => { localStorage.setItem('parseh_mode', 'mobile'); document.cookie = 'parseh_mode=mobile; Path=/'; });
+    return ctx;
+  };
+  for (const flagged of [false, true]) {
+    if (flagged) {                                    // the computer keeps the flag for every browser after this one
+      const ctx = await phone(390), page = await ctx.newPage();
+      await page.goto(srv.base + url);
+      check(await page.evaluate(async () => { const L = ParsehLater, ref = L.refOf(location.pathname);
+        await L.add(L.record({kind: 'video', ref, lang: 'en', glossLang: 'en', title: 'A video', text: 'a', where: {start: 0, j: 0, text: 'a'}}));
+        await L.sync();
+        return L.count({ref}) === 1; }), 'a phrase of the video is flagged');
+      await ctx.close();
+    }
+    const todo = [320, 330, 341, 345, 360, 374, 390, 480].flatMap(width => Object.keys(ANSWERS).map(what => ({width, what}))), bad = [], cases = todo.length;
+    await Promise.all(Array.from({length: AT_ONCE}, async () => {
+      for (let c; (c = todo.shift());) {
+        const ctx = await phone(c.width);
+        await ctx.addInitScript(watch);
+        const page = await ctx.newPage();
+        if (flagged) { await page.goto(srv.base + url); await page.waitForFunction(() => window.ParsehLater && ParsehLater.count({ref: ParsehLater.refOf(location.pathname)}) === 1); }
+        await page.route(/glossjob\/state/, r => Promise.resolve(ANSWERS[c.what](r)).catch(() => {}));
+        const g = await measured(page, srv.base, url, wait), say = g ? wrong(g) || (g.bar[1] > 62 ? `a second line, ${g.bar[1]}` : '') : 'no bar';
+        if (say) bad.push(`${c.width}, ${c.what}: ${say}`);
+        await ctx.close();
+      }
+    }));
+    check(!bad.length, `the player on a phone${flagged ? ', a phrase flagged' : ''}: whatever the computer says of glossing, the video keeps its place under one line (${cases} openings)`, bad.join(' | '));
+  }
+}
+
 /* A PAGE WITHOUT THE "?" AND THE GUIDE LINK IS A PAGE: their scripts are written into the head, so a copy a device has not
    got, asked of a computer that says nothing, held a kept page blank for half a minute (lib/sw.js EXTRAS). */
 async function without(srv) {
@@ -179,6 +219,7 @@ try {
     check(!unknown.length, 'every page with a bar that Parseh links to is in the list of this suite', unknown.join(' '));
     check(settings.length >= 10, `Settings' own index names its pages: ${settings.join(' ')}`);
     await table(browser, srv.base, [...PAGES, ['Settings', null, () => '/settings/'], ...settings.map(u => ['Settings, ' + u.split('/').slice(2, -1).join(' '), null, () => u])], made);
+    if (ONLY.test('the player')) await asked(srv, made);
     await without(srv);
     await stopped(srv);
   }

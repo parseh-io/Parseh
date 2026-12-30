@@ -524,9 +524,15 @@ html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:4px;paddin
     right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 }
 @media (max-width:374px){
+  /* as tall as without the button: until the computer has said, or where it cannot be asked, nobody knows which (a0.8.8) */
+  html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{padding-block:8px}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header :is(button,select,a.home,.px-ask){min-height:44px;
     min-width:44px}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header :is(button,a.home){padding-inline:8px}
+}
+@media (max-width:344px){      /* the player's seven, a flag's among them: 308px of targets on the one line of 320 */
+  html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:1px;padding-inline:3px}
+  html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) a.home.glyph{padding-inline:4px}
 }
 /* a note in a seam is written on the device in the app mode (a0.7.1 3D, decision 8): its + and the viewer's ✎ stay
    there, and the editor opens as a page of its own (lib/devkit.js, notesAsPages); a phone's browser stays a reader */

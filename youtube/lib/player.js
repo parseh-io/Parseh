@@ -476,9 +476,8 @@
   /* the header wraps on a phone; measure it, and the pinned video, so the
      followed caption can stop short of both (same trick as the reader) */
   function measure() {
-    // until the computer has said whether a phone's header has «gloss a stretch»: as player.html takes it to be
     document.documentElement.style.setProperty('--headh',
-      (window.ytHead ? ytHead() : document.querySelector('header').offsetHeight) + 'px');
+      document.querySelector('header').offsetHeight + 'px');
     document.documentElement.style.setProperty('--vidh',
       (opts.pin && !sideOn() ? $('#playerwrap').offsetHeight : 0) + 'px');
   }
@@ -7516,7 +7515,7 @@
   }
   function ownLoad() {
     return ownAsk('state').then(function (j) {
-      setTimeout(function () { window.ytHead = null; measure(); });      // after the class below
+      setTimeout(measure);      // after the class below
       // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is
       // offered nothing of Parseh's, the LLM's way alone, as before part A
       if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
@@ -7534,7 +7533,6 @@
       // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only
       // where Parseh can gloss the pair, here or by sending it
       document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
-      try { localStorage.setItem('yt_gloss_own', j.mobile_stretch && OWN.can ? '1' : '0'); } catch (e) {}      // player.html, the header's first frame
       // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
       if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
       if (OWN.sends && $('#rgownnote'))
