@@ -4,7 +4,7 @@
    sheet offers and each line says is the pages' tests'. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { journey } from '../journey.mjs';
-import { gearOpen } from '../../lib/gear_driver.mjs';
+import { gearClose, gearOpen } from '../../lib/gear_driver.mjs';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, ''), PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const PHONE = {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, BIG = 'big.wav', BYTES = 200_000_000;
@@ -34,8 +34,8 @@ function device(t, ctx) {
     if (await p.locator('.pf-bar .pf-stay').count()) await p.tap('.pf-bar .pf-stay');
     return p;
   };
-  // exactly these recordings ticked, and the press
-  d.keep = async names => {
+  // exactly these recordings ticked, and the press (`before` it: what happens on the computer meanwhile)
+  d.keep = async (names, before) => {
     const p = t.page;
     await gearOpen(p, 'interface');
     await p.tap('.kp-keep:enabled');
@@ -44,6 +44,7 @@ function device(t, ctx) {
       const v = await box.getAttribute('value');
       if (v && v !== 'on' && /\/audio\//.test(v) && await box.isChecked() !== names.some(n => v.endsWith('/' + n))) await box.tap();
     }
+    if (before) await before();
     await p.tap('.kp-sheet .kp-go');
     await t.until('the press taken', () => p.evaluate(() => !document.querySelector('.kp-sheet') || !!document.querySelector('.kp-room')));
     if (await p.locator('.kp-room').count()) await p.tap('.kp-sheet .kp-go');
@@ -55,12 +56,20 @@ function device(t, ctx) {
     for (const id of await r.backgroundFetch.getIds()) { const g = await r.backgroundFetch.get(id); if (g) out[id.split(':')[2]] = g.downloaded; }
     return out;
   });
-  // the computer let go for moments, until some of the recording has come and not all; left silent
-  d.halfway = async (open, shut) => {
+  // the gear's own list of what is on this device: these two recordings
+  d.listed = async () => {
+    await gearOpen(t.page, 'interface');
+    await t.until('what is on this device drawn', () => t.page.evaluate(() => document.querySelectorAll('.kp-odrec').length > 0));
+    return t.page.evaluate(names => Object.fromEntries([...document.querySelectorAll('.kp-odrec')].map(r => [r.dataset.url.split('/').pop(), r.querySelector('.kp-odsize').textContent.split(' · ').pop()]).filter(([n]) => names.includes(n))), ['part1.mp3', BIG]);
+  };
+  // the computer let go for moments, until some of the recording has come and not all; left silent.  Read only once the browser's count
+  // stands still: on a busy computer it runs behind what has really come
+  d.halfway = async open => {
     for (const end = Date.now() + 90000; Date.now() < end;) {
-      const had = (await d.coming()).rec;
+      t.srv.resume(); await nap(open); t.srv.pause();
+      let had = -1, same = 0;
+      while (same < 4) { const now = (await d.coming()).rec || 0; same = now === had ? same + 1 : 0; had = now; await nap(150); }
       if (had > 0 && had < BYTES) return had;
-      t.srv.resume(); await nap(open); t.srv.pause(); await nap(shut);
     }
     throw Error('the recording was never seen halfway: ' + JSON.stringify(await d.coming()));
   };
@@ -89,7 +98,7 @@ journey('offline: a book kept with its page closed, and one stopped halfway', {i
   await p.close();
   p = await d.book();
   await d.keep(['part1.mp3', BIG]);
-  t.ok(await d.halfway(12, 80) > 0, 'halfway');
+  t.ok(await d.halfway(12) > 0, 'halfway');
   await p.close();
   p = await d.page('/m/kept/');
   await t.until('the list says it is coming', () => p.evaluate(() => /^coming — \d+%$/.test((document.querySelector('.m-coming') || {}).textContent || '')));
@@ -97,6 +106,14 @@ journey('offline: a book kept with its page closed, and one stopped halfway', {i
   srv.resume();
   t.has(await p.locator('.m-keptnews').textContent(), 'stopped on this phone', 'Stop says so');
   t.eq([await d.has(HERE) > 0, await d.has(d.audio('part1.mp3')) > 0, await d.has(d.audio(BIG))], [true, true, -1], 'what was there stays; the recording that had not come is not there');
+  p = await d.page(HERE);
+  t.eq(await d.listed(), {'part1.mp3': 'here', [BIG]: 'on the computer'}, "the gear's list says so");
+  await gearClose(p);
+  const room = await ctx.newCDPSession(p), used = await p.evaluate(async () => (await navigator.storage.estimate()).usage);
+  await room.send('Storage.overrideQuotaForOrigin', {origin: t.base, quotaSize: used + BYTES / 2});
+  await d.keep(['part1.mp3', BIG]);
+  await t.until('no room for it, said', () => p.evaluate(() => /no room on this phone for 1 of its files/.test((document.getElementById('parseh-toast') || {}).textContent || '')));
+  t.eq(await d.listed(), {'part1.mp3': 'here', [BIG]: 'on the computer'}, 'and where there was no room for it');
 });
 
 journey('offline: a book kept where the browser has no download of its own', {install}, async t => {
@@ -107,6 +124,11 @@ journey('offline: a book kept where the browser has no download of its own', {in
     await d.keep(['part1.mp3']);
     await t.until('kept', async () => !!await d.kept());
     t.eq([await d.has(HERE) > 0, await d.has('/lib/parseh.js', 'parseh-shared') > 0], [true, true], 'the worker brought it all');
+    // a recording ticked that the computer no longer has when it is fetched
+    const big = srv.tree + '/root' + d.audio(BIG);
+    await d.keep(['part1.mp3', BIG], () => Deno.rename(big, big + '.away'));
+    await t.until('the press over', () => p.evaluate(() => /could not be fetched/.test((document.getElementById('parseh-toast') || {}).textContent || '')));
+    t.eq(await d.listed(), {'part1.mp3': 'here', [BIG]: 'on the computer'}, 'a recording gone from the computer is not listed as here');
     await srv.down();
     await p.goto(t.base + HERE);
     const range = await p.evaluate(async u => { const r = await fetch(u, {headers: {Range: 'bytes=100-199'}}); return [r.status, (await r.arrayBuffer()).byteLength]; }, d.audio('part1.mp3'));
@@ -123,7 +145,7 @@ journey('offline: the computer killed while a recording comes', {install}, async
     await d.keep([BIG]);
     // (a computer's Chromium holds its first download back until a minute after its start)
     for (const end = Date.now() + 90000; !(await d.kept()) && !(await d.coming()).rec && Date.now() < end;) { srv.resume(); await nap(2); srv.pause(); await nap(300); }
-    const had = await d.halfway(2, 300);
+    const had = await d.halfway(2);
     srv.resume();
     await srv.down({signal: 'SIGKILL'});
     t.eq([had > 0 && had < BYTES, await d.has(d.audio(BIG))], [true, -1], 'killed halfway');
