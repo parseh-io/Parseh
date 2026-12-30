@@ -1,0 +1,404 @@
+[
+ {
+  "in": "fn/videos-captions.py",
+  "test": "which subtitles are offered",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "order(t):\n                code",
+  "to": "order(t):\n                return t[\"id\"]\n                code",
+  "why": "in the order of their names",
+  "reddens": [
+   "the video's language first; what YouTube translated by itself is not offered"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "which subtitles are offered",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "t[\"automatic\"], code != language.lower()",
+  "to": "not t[\"automatic\"], code != language.lower()",
+  "why": "the automatic ones first",
+  "reddens": [
+   "the ones a person made, then the automatic ones"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "which subtitles are offered",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "for k, v in row.items() if k != \"url\"}",
+  "to": "for k, v in row.items()}",
+  "why": "the private address is given",
+  "reddens": [
+   "each with its name, and without YouTube's private address"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "which subtitles are offered",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "    if \"captions\" not in player:\n        return []\n",
+  "to": "    if \"captions\" not in player:\n        return [{\"id\": \"x\", \"lang\": \"en\", \"name\": \"x\", \"automatic\": False, \"url\": \"\"}]\n",
+  "why": "a video without subtitles offers one",
+  "reddens": [
+   "a video without subtitles offers none"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "which subtitles are offered",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "dest.netloc not in (\"www.youtube.com\", \"youtube.com\")",
+  "to": "dest.netloc == \"\"",
+  "why": "any site is read",
+  "reddens": [
+   "an address that is not YouTube's is never opened"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        return [(\"\".join(row.itertext()), None)]",
+  "to": "        return [(\"\".join(x.text or \"\" for x in row.iter()), None)]",
+  "why": "what follows a styled word is lost",
+  "reddens": [
+   "words in colour or italics stay in their line"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "    segs = [(row.text, None)] if (row.text or \"\").strip() else []",
+  "to": "    segs = []",
+  "why": "the text before the first timed word is lost",
+  "reddens": [
+   "a word outside the timed ones is kept too"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "br.tail = \" \" + (br.tail or \"\")",
+  "to": "br.tail = br.tail or \"\"",
+  "why": "a broken line is joined without a space",
+  "reddens": [
+   "a line broken in two is one line, with a space"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "[(html.unescape(\"\".join(row.itertext())), None)]",
+  "to": "[(\"\".join(row.itertext()), None)]",
+  "why": "format 1 is unescaped once",
+  "reddens": [
+   "apostrophes and quotation marks are written as such"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        line = \" \".join(\"\".join(s for s, _ in segments).split())",
+  "to": "        line = \" \".join(\"\".join(s for s, _ in segments).replace(\"ِ\", \"\").replace(\"字幕\", \"\").split())",
+  "why": "some letters are dropped",
+  "reddens": [
+   "in any script, as it is: فارسیِ من",
+   "in any script, as it is: 日本語の字幕"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the text of the subtitles",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        start = ms / 1000\n",
+  "to": "        start = ms // 1000\n",
+  "why": "whole seconds only",
+  "reddens": [
+   "those a person made: the text at its hundredth of a second, and no words' times"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "                position = start + int(offset) / 1000",
+  "to": "                position = start",
+  "why": "every word at its line's start",
+  "reddens": [
+   "the automatic subtitles bring the time of each word",
+   "the text corrected by hand keeps the times of the words that stayed; a word changed has none that was heard",
+   "a subtitle file with the same words takes theirs"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "(automatic and len(segments) == 1 and",
+  "to": "(False and len(segments) == 1 and",
+  "why": "a line of one word has no time",
+  "reddens": [
+   "an automatic line of one word: the line's time is the word's"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/wordtimes.py",
+  "from": "        if not any(heard(atom) for atom in doc[\"atoms\"]):\n            return {\"kept\": False}\n",
+  "to": "",
+  "why": "any text takes the times",
+  "reddens": [
+   "a text with none of its words takes no times"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/wordtimes.py",
+  "from": "    if doc.get(\"video\") and doc[\"video\"] !=",
+  "to": "    if False and doc[\"video\"] !=",
+  "why": "any video takes them",
+  "reddens": [
+   "another video takes none"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/wordtimes.py",
+  "from": "not in HEARD\n",
+  "to": "not in (\"x\",)\n",
+  "why": "a time worked out counts as heard",
+  "reddens": [
+   "and what is worked out inside it is not said to be heard",
+   "the text corrected by hand keeps the times of the words that stayed; a word changed has none that was heard"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the time of each word",
+  "file": "youtube/lib/wordtimes.py",
+  "from": "        and (atom.get(\"time_source\") or \"guess\") not in HEARD",
+  "to": "        and False",
+  "why": "nothing counts as heard",
+  "reddens": [
+   "a stretch of Japanese: its first piece has the time that was heard"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the words that cannot be kept",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "if \"too many words\" in str(e) else CHANGED",
+  "to": "if False else CHANGED",
+  "why": "another reason is given",
+  "reddens": [
+   "too many words: said"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "the words that cannot be kept",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "class LocalFault(Unavailable):\n    status = 500",
+  "to": "class LocalFault(Unavailable):\n    status = 502",
+  "why": "this computer's fault is laid on YouTube",
+  "reddens": [
+   "a full disk is said to be this computer's"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "SOCS = \"SOCS=CAI\"",
+  "to": "SOCS = \"\"",
+  "why": "no cookie",
+  "reddens": [
+   "the list costs two questions, the first saying that only the necessary cookies are taken"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "    _LISTED[slot] = tracks\n",
+  "to": "",
+  "why": "the list is asked for again",
+  "reddens": [
+   "and the choice one more"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        if v:\n            page =",
+  "to": "        if False:\n            page =",
+  "why": "the page about cookies is not answered",
+  "reddens": [
+   "YouTube's page about cookies is answered, and the subtitles are there"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "            raise Unavailable(CONSENT)",
+  "to": "            pass",
+  "why": "the page about cookies is read as the video's",
+  "reddens": [
+   "answered and sent again all the same, it is said to be that page"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "            if web is None or str(e) in",
+  "to": "            if True or str(e) in",
+  "why": "one refusal is the end",
+  "reddens": [
+   "where one of YouTube's players refuses, the other's list is used"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "how YouTube is asked",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        if not raw.strip():\n            raise Unavailable(REFUSED)",
+  "to": "        if not raw.strip():\n            raise Unavailable(CHANGED)",
+  "why": "an empty answer is said to be unreadable",
+  "reddens": [
+   "and an empty answer to it is said to be YouTube's"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "what the page is told",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        return h.send_json({\"ok\": False, \"error\": str(e.args[0])}, e.status)",
+  "to": "        return h.send_json({\"ok\": False, \"error\": str(e.args[0])}, 400 if e.status == 502 else 502)",
+  "why": "whose fault it is is turned round",
+  "reddens": [
+   "told in words, and whose fault it is: a page of YouTube's that has changed",
+   "told in words, and whose fault it is: the page about cookies",
+   "told in words, and whose fault it is: subtitles that are not on the list"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "what the page is told",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            raise ValueError(\"Enter the video's YouTube address first.\")",
+  "to": "            raise ValueError(\"No.\")",
+  "why": "no reason given",
+  "reddens": [
+   "told in words, and whose fault it is: no address"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "what the page is told",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    return h.send_json(dict(answer, ok=True))\n\n\ndef api_transcript",
+  "to": "    return h.send_json(dict(answer, ok=True), 500)\n\n\ndef api_transcript",
+  "why": "a good answer is sent as a bad one",
+  "reddens": [
+   "told in words, and whose fault it is: and all is well"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a YouTube that does not answer",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "BUDGET = 20 ",
+  "to": "BUDGET = 60 ",
+  "why": "a minute instead of twenty seconds",
+  "reddens": [
+   "every question of one press has the same twenty seconds, and then it is said that YouTube did not answer in time"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a YouTube that does not answer",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        if isinstance(e.reason, TimeoutError):\n            raise Unavailable(TIMEOUT) from e\n",
+  "to": "",
+  "why": "a silence is said to be out of reach",
+  "reddens": [
+   "a YouTube that says nothing is given up at the end of the time"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a YouTube that does not answer",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        raise Unavailable(UNREACHABLE) from e\n    except TimeoutError",
+  "to": "        raise Unavailable(TIMEOUT) from e\n    except TimeoutError",
+  "why": "a refusal is said to be a silence",
+  "reddens": [
+   "one that refuses is said to be out of reach, at once"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a YouTube that does not answer",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "    worker.join(max(0.0, deadline - time.monotonic()))",
+  "to": "    worker.join(2)",
+  "why": "the name is waited for past the time",
+  "reddens": [
+   "a name nobody looks up in time is given up too"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a YouTube that does not answer",
+  "file": "youtube/lib/ytcaptions.py",
+  "from": "        raise Unavailable(NO_NAME)\n    return box",
+  "to": "        raise Unavailable(UNREACHABLE)\n    return box",
+  "why": "no words of its own",
+  "reddens": [
+   "and a name that is not found has its own words"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a file changed within one tick of the disk's clock",
+  "file": "youtube/lib/ytpages.py",
+  "from": "return (st.st_size, st.st_mtime_ns, st.st_dev, st.st_ino, st.st_ctime_ns)",
+  "to": "return (st.st_size, st.st_mtime_ns)",
+  "why": "only the size and the hour are looked at",
+  "reddens": [
+   "a video's details of the same length, written in the same tick, are read again"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a file changed within one tick of the disk's clock",
+  "file": "markdown/app/decks.py",
+  "from": "st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns))\n        except FileNotFoundError:",
+  "to": "st.st_size, st.st_mtime_ns))\n        except FileNotFoundError:",
+  "why": "only the size and the hour are looked at",
+  "reddens": [
+   "a deck's card too"
+  ]
+ },
+ {
+  "in": "fn/videos-captions.py",
+  "test": "a file changed within one tick of the disk's clock",
+  "file": "markdown/app/store.py",
+  "from": "_doc_language(d, (st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns))",
+  "to": "_doc_language(d, (st.st_mtime_ns, st.st_size))",
+  "why": "only the size and the hour are looked at",
+  "reddens": [
+   "and a document's language"
+  ]
+ }
+]
