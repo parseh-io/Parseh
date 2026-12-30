@@ -108,11 +108,9 @@ remain intact. Dynamically redrawn video text is handled while the mode is activ
 ```sh
 python3 -m unittest discover -s tests -p test_decomposition.py
 python3 tests/smoke.py --only js,books,videos,server
-CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 \
-  deno run --allow-all tests/decomposition.mjs
+python3 tests/smart/run.py languages-scripts
 ```
 
-Browser checks use Playwright Core through Deno and intercept all requests. They
-cover books and videos, touch input, keyboard navigation, Unicode, unchanged ruby
-text, suppression of normal reader actions, missing data, retries, optional setup,
-and language gating. `PARSEH_TEST_ARTIFACTS` can set the screenshot output folder.
+The page checks (`tests/smart/page/languages-scripts.mjs`) cover books and videos, a
+narrow window, keyboard navigation, Unicode, unchanged ruby text, suppression of
+normal reader actions, missing data, retries, optional setup, and language gating.
