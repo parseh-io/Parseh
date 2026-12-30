@@ -61,7 +61,7 @@ answered there too), and markdown/app/server.py's own Handler._dispatch
 when the studio runs alone.  The helper's stand-in server during an update
 (lib/updater.py _StatusServer) writes nothing and answers every POST 503.
 
-    python3 -m unittest tests/test_cross_site.py
+    python3 tests/smart/run.py core-crosssite
 """
 import urllib.parse
 

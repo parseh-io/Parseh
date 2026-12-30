@@ -1971,7 +1971,7 @@ input sent and resumed, a unit sent first, the result pulled home),
 the device's address in the computer's record is a socket that counts every
 connection, which stays at 0 through a document both ways, the computer's
 "Sync now", a lent book build and its scheduler; "away"; the protocol with
-an a0.7.0 computer, `SYNC_PROTOCOL=1`), `tests/devices_page.mjs` (the row of a
+an a0.7.0 computer, `SYNC_PROTOCOL=1`), `tests/smart/page/sync-devices.mjs` (the row of a
 partner that only calls, away).
 <!-- end a0.7.1, lane 1D -->
 

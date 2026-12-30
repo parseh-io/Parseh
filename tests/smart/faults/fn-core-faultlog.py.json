@@ -1,0 +1,138 @@
+[
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the log of the run before is kept",
+  "file": "lib/faultlog.py",
+  "from": "                os.replace(path, old)\n            else:",
+  "to": "                os.remove(path)\n            else:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the log of the run before is kept",
+  "file": "lib/faultlog.py",
+  "from": "        if size > 0:\n            old = previous(path)",
+  "to": "        if True:\n            open(path, 'ab').close()\n            old = previous(path)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "a long log keeps its end",
+  "file": "lib/faultlog.py",
+  "from": "                    data = data[nl + 1:]",
+  "to": "                    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "a long log keeps its end",
+  "file": "lib/faultlog.py",
+  "from": "                    f.seek(size - keep)",
+  "to": "                    f.seek(0)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the server's output is copied to the window and to the file",
+  "file": "lib/faultlog.py",
+  "from": "                except (OSError, ValueError, TypeError):\n                    pass\n    finally:",
+  "to": "                except (ValueError, TypeError):\n                    pass\n    finally:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the server's output is copied to the window and to the file",
+  "file": "lib/faultlog.py",
+  "from": "        except OSError:\n            f = None\n    try:",
+  "to": "        except ValueError:\n            f = None\n    try:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the last error in a log",
+  "file": "lib/faultlog.py",
+  "from": "    k = len(blocks) - 1\n",
+  "to": "    k = 0\n",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the last error in a log",
+  "file": "lib/faultlog.py",
+  "from": "        if len(between) == 1 and between[0] in _CHAINS:",
+  "to": "        if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "            text = text.replace(s[:8], HIDDEN)",
+  "to": "            pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "    text = _LONG.sub(HIDDEN, text)",
+  "to": "    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "    text = _CODE.sub(lambda m: m.group(1) + HIDDEN, text)",
+  "to": "    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "    text = _NAMED.sub(lambda m: m.group(1) + m.group(2) + HIDDEN, text)",
+  "to": "    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "    text = _TSNET.sub(\"[address]\", text)",
+  "to": "    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "what is nobody else's business is taken out",
+  "file": "lib/faultlog.py",
+  "from": "    if parts[0] == 127 or",
+  "to": "    if",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the report",
+  "file": "lib/faultlog.py",
+  "from": "    for text, said in ((now, \"this run's log\"), (before, \"the previous run's log\")):",
+  "to": "    for text, said in ((before, \"the previous run's log\"), (now, \"this run's log\")):",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the report",
+  "file": "lib/faultlog.py",
+  "from": "    return red(text)",
+  "to": "    return text",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-faultlog.py",
+  "test": "the optional parts are asked one by one",
+  "file": "lib/faultlog.py",
+  "from": "        except Exception as e:           # noqa: BLE001 -- the report says it could not tell\n            out.append((name, \"could not tell (%s)\" % type(e).__name__))",
+  "to": "        except ZeroDivisionError:\n            pass",
+  "reddens": []
+ }
+]

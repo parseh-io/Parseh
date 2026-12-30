@@ -396,6 +396,6 @@ check the `Host` header against DNS rebinding (TO-DO §3.2).
 | the pages: the section, Network, the locked page | `lib/settingspage.py` |
 | the connection door, the request gate, the re-bind | `serve.py` (`Server.verify_request`, `Handler._gate`, `_settings_save`, `_rebind_soon`, `main`) |
 | only Parseh's own pages may write | `lib/crosssite.py`, asked in `serve.py` `Handler._dispatch` and `markdown/app/server.py` `Handler._dispatch` |
-| the door without a server | `tests/test_network.py` |
-| the cross-site check, through the real server | `tests/test_cross_site.py` |
+| the door without a server | `tests/smart/fn/core-network.py` |
+| the cross-site check, through the real server | `tests/smart/fn/core-crosssite.py` |
 | the app mode: the switch, the key, one process | `lib/appmode.py`, `lib/inproc.py`, `serve.py` (`Handler._app_refused`, `main`); `tests/test_appmode.py` |

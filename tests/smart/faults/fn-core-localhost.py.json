@@ -1,0 +1,151 @@
+[
+ {
+  "in": "fn/core-localhost.py",
+  "test": "plain http",
+  "file": "serve.py",
+  "from": "            return self._plain_http(request, head)",
+  "to": "            return None",
+  "reddens": [
+   "it is sent to https, to the same page"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "plain http",
+  "file": "serve.py",
+  "from": "    This computer opens %(name)s at <code>%(home)s</code>, with no warning; another",
+  "to": "    This computer openq %(name)s at <code>%(home)s</code>, with no warning; another",
+  "reddens": [
+   "the first page names this computer's address"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "the addresses that are printed and offered",
+  "file": "lib/localhttp.py",
+  "from": "    return \"http://localhost:%d/\" % int(port)",
+  "to": "    return \"http://localhosq:%d/\" % int(port)",
+  "reddens": [
+   "another device's stays https",
+   "it is printed",
+   "the launcher finds it there",
+   "this computer's, and where a change of the port leads"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "the old address hands over once",
+  "file": "lib/crosssite.py",
+  "from": "    site = (headers.get(\"Sec-Fetch-Site\") or \"\").strip().lower()",
+  "to": "    site = (headers.get(\"Sec-Fetch-Sitq\") or \"\").strip().lower()",
+  "reddens": [
+   "another site cannot hand anything over"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "the old address hands over once",
+  "file": "lib/localhttp.py",
+  "from": "MOVED_COOKIE = \"parseh_moved_%d\"      # per port: a cookie does not know the port",
+  "to": "MOVED_COOKIE = \"parseh_movedq%d\"      # per port: a cookie does not know the port",
+  "reddens": [
+   "from then on the old address goes straight on",
+   "it is marked as moved"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "the old address hands over once",
+  "file": "serve.py",
+  "from": "        if method == \"POST\" and path == localhttp.MOVE:",
+  "to": "        if not (method == \"POST\" and path == localhttp.MOVE):",
+  "reddens": [
+   "a visit to it gets the page that carries over what was kept: \"/books/?x=1\"",
+   "a visit to it gets the page that carries over what was kept: http://localhost:8000",
+   "a visit to it gets the page that carries over what was kept: localStorage",
+   "nor is anything else taken"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "which address is this computer",
+  "file": "lib/localhttp.py",
+  "from": "    if host in (\"localhost\", \"::1\") or str(host).startswith(\"127.\"):",
+  "to": "    if host in (\"localhosq\", \"::1\") or str(host).startswith(\"127.\"):",
+  "reddens": [
+   "what a person types"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "which address is this computer",
+  "file": "lib/localhttp.py",
+  "from": "    if name == \"localhost\":",
+  "to": "    if not (name == \"localhost\"):",
+  "reddens": [
+   "and no other",
+   "the names it is called by"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "which address is this computer",
+  "file": "lib/localhttp.py",
+  "from": "    if target.split(\"?\", 1)[0] in (MOVE, MOVE_TAKE):",
+  "to": "    if not (target.split(\"?\", 1)[0] in (MOVE, MOVE_TAKE)):",
+  "reddens": [
+   "after the move nobody is sent elsewhere"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "which address is this computer",
+  "file": "lib/localhttp.py",
+  "from": "    return a.is_loopback",
+  "to": "    return None",
+  "reddens": [
+   "who asks"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "while Parseh is updated, its port still answers",
+  "file": "lib/updater.py",
+  "from": "                        \"content='width=device-width,initial-scale=1'><meta http-equiv=refresh \"",
+  "to": "                        \"content='width=device-width,initial-scale=1'><meta http-equiq=refresh \"",
+  "reddens": [
+   "any page says so, and comes back by itself"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "while Parseh is updated, its port still answers",
+  "file": "lib/updater.py",
+  "from": "                        {\"ok\": True, \"helper\": True, \"update\": st}, ensure_ascii=False).encode(\"utf-8\"))",
+  "to": "                        {\"ok\": True, \"helper\": True, \"updatq\": st}, ensure_ascii=False).encode(\"utf-8\"))",
+  "reddens": [
+   "the page that asked for it is told how far it is"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "while Parseh is updated, its port still answers",
+  "file": "lib/updater.py",
+  "from": "                if path == \"/settings/api/update/state\" and mine:",
+  "to": "                if path == \"/settings/api/update/state\" or mine:",
+  "reddens": [
+   "another device is not",
+   "asked whether it is there, it says it is being updated"
+  ]
+ },
+ {
+  "in": "fn/core-localhost.py",
+  "test": "while Parseh is updated, its port still answers",
+  "file": "lib/updater.py",
+  "from": "                if self.command != \"HEAD\":",
+  "to": "                if self.command != \"HEAq\":",
+  "reddens": [
+   "and nothing is taken in meanwhile"
+  ]
+ }
+]
