@@ -48,6 +48,8 @@ def _(t):
     for words in ("LaTeX could not run: LuaLaTeX is not on this computer", "no hyphenation patterns for German on this computer", "Parseh cannot install"):
         t.has(said, words, "in plain words: " + words)
     t.has(making.build_words(st["log"]), "the PDF was not made -- LaTeX could not run", "and in one sentence")
+    kept = [l.split('"')[1].replace("$slug", "tale") for l in (Path(bookbuild.ROOT) / "build.sh").read_text(encoding="utf-8").splitlines() if l.strip().startswith('echo "==') and "keeping the PDF" in l]
+    t.eq([len(kept), ran(t, d, kept)["log"]], [1, ["== tale: unchanged, keeping the PDF"]], "a book not changed says that its PDF is kept, and no option of a terminal's")
 
 
 @test("a build: one of a book at a time")
