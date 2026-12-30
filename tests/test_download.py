@@ -696,7 +696,7 @@ class GetcorpusTests(DownloaderCase):
         # are about the bar and Stop; tests/test_corpus_words.py pivots
         self.no_pivot = patch.object(getcorpus, "PIVOT_BELOW", 0)
         self.no_pivot.start()
-        # nor any collection from outside Tatoeba (tests/test_outside.py builds with them)
+        # nor any collection from outside Tatoeba (tests/smart/fn/words-outside.py builds with them)
         self.no_outside = patch.object(getcorpus, "OUTSIDE", False)
         self.no_outside.start()
 

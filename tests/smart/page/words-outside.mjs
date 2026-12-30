@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE COLLECTIONS A PAIR'S SENTENCES COME FROM (lib/words.js on the pair's page, Settings → Reading help): chosen, fetched, credited, left out, new since
-   then, fetched by an older Parseh.  How each is read: tests/test_outside.py. */
+   then, fetched by an older Parseh.  How each is read: tests/smart/fn/words-outside.py. */
 import { page } from '../stage.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words-outside/' + scene, form, open: true});
