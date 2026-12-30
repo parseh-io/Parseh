@@ -250,12 +250,14 @@ html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is(#btn-hint,#
 html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is(#btn-skip,#btn-check,#btn-show,#btn-next){grid-row:3}
 html[data-mode=mobile] body[data-page=words-study] .dk-answerbar:has(> #rating-bar:not([hidden])) .dk-rate{grid-row:3}
 html[data-mode=mobile] body[data-page=words-study] .dk-answerbar:has(> #rating-bar:not([hidden])) :is(#btn-skip,#btn-next){grid-row:4}
+/* (their own box where the letters are large: markdown/app/static/mobile.css) */
+html[data-mode=mobile] body[data-page=words-study] .dk-answerbar > #rating-bar:not([hidden]){grid-row:3}
 html[data-mode=mobile][data-wd-keyboard] body[data-page=words-study] .dk-answerbar :is(#btn-origin,[data-wd-add]){display:none}
 /* an empty row takes no gap: the rows are spaced by the buttons' own margin (mobile.css's rules name the bar in
    an :is() with an id, which weighs as an id: these do the same to outweigh them) */
 html[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actions){row-gap:0}
 html[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actions) .btn{margin-block:4px}
-html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom:260px}
+html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom:max(260px,calc(var(--wd-bar-b,0px) + 16px))}
 /* a phone held sideways: the bar is a column (mobile.css); the Words door's buttons above Skip, in its order */
 @media (orientation:landscape) and (min-width:600px){
   /* the page keeps clear of that column, as a deck's study page does (mobile.css names body[data-page=study] and
@@ -263,7 +265,7 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
      exercise box's right edge -- 54 px of it on an iPad mini held sideways, 180 px on a phone (a0.8.3) */
   html[data-mode=mobile] body[data-page=words-study] .dk-study-page:has(#study-actions:not([hidden])){
     max-width:none;margin:0;padding-inline:16px calc(var(--rail,196px) + 16px)}
-  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;align-content:end}
+  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;grid-auto-rows:max-content;align-content:safe end}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1}
   /* its cell is half a 196 px column: "+ Add" on one line there (a0.8.5, the UI review H4; its name stays "Add a
      word"), where "+ Add a word" broke onto two */

@@ -172,8 +172,8 @@ def build(tmp):
 
 
 def serve_it(tmp, port):
-    # A PARSEH OF ANOTHER VERSION, for the suite's update (tests/mobile_pages.mjs,
-    # partUpdate): PARSEH_TEST_VERSION is the version this hub says it is --
+    # A PARSEH OF ANOTHER VERSION, for an update (tests/smart/journey/
+    # offline-update.mjs): PARSEH_TEST_VERSION is the version this hub says it is --
     # in its Server header and in the worker it serves -- set before serve is
     # imported, since the header is read when the module is.  The checkout's
     # VERSION is never touched.

@@ -550,6 +550,9 @@ def render_template(name, mapping):
         app = deckroutes._app() and current_session() is None
         mapping["APP_EDIT_HEAD"] = (deckroutes.MODE_SCRIPT + '\n<link rel="stylesheet" href="%s/static/appedit.css">'
                                     % BASE) if app else ""
+        # the device's layout from the first paint (a0.8.8): the computer's bar, "Stop server" in it, was there until the scripts came
+        mapping["APP_EDIT_BODY"] = 'class="ae" ' if app else ""
+        mapping["APP_EDIT_DIR"] = _first_direction(mapping) if app else ""
         mapping["APP_EDIT_FOOT"] = ('<script src="%s/static/appedit.js"></script>' % BASE) if app else ""
     if current_session() is not None and name in ("doc.html", "edit.html"):
         tpl = _in_a_file(tpl, name, current_session())
@@ -568,6 +571,21 @@ def _sync_unit(doc_id):
         return htmlgen.esc(devicespage.unit_at(store.doc_dir(doc_id)))
     except Exception:                       # noqa: BLE001 -- a page never fails over sync
         return ""
+
+
+def _first_direction(mapping):
+    """The source's direction and face as static/editor.js applyEditorDir gives them, from the first paint: a Persian text
+    was drawn left to right in the monospace and turned over when the scripts came (a0.8.8, the app only)."""
+    prose, target = json.loads(mapping["PROSE_JSON"]), languages.get(mapping["TARGET"]) if mapping.get("TARGET") else None
+    faces = [c for c, way in ((prose.get("code"), prose.get("dir")), (target and target.code, target and target.dir)) if way == "rtl"]
+    return """<script>(function (way, faces) {
+  var s = document.getElementById('src'), id = document.body.dataset.docId, c = null, st = getComputedStyle(document.documentElement);
+  try { c = id ? localStorage.getItem('parseh_editor_dir:' + id) : (history.state || {}).editorDir; } catch (e) { /* private */ }
+  if (c !== 'rtl' && c !== 'ltr') c = null;
+  s.dir = c || way; s.dataset.lines = c ? 'one' : 'own';
+  var f = s.dir === 'rtl' && faces.filter(function (x) { return st.getPropertyValue('--tl-font-' + x).trim(); })[0];
+  if (f) { s.dataset.face = f; s.style.setProperty('--src-face', 'var(--tl-font-' + f + ')'); }
+})(%s, %s)</script>""" % (json_for_script("rtl" if prose.get("dir") == "rtl" else "ltr"), json_for_script(faces))
 
 
 def _in_a_file(tpl, name, sess):

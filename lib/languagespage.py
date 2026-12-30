@@ -159,7 +159,7 @@ files beside Parseh's own, and an update keeps both. <a href="%(guide)s" data-gu
 STYLE = r"""
 .lg .whomay{display:flex;gap:8px 10px;align-items:baseline;flex-wrap:wrap;margin:.2rem 0 1rem;font-size:13.5px;color:var(--dim)}
 .lg .whomay .gate{flex:none}
-.lg a{color:var(--accent)}
+.lg a{color:var(--link,var(--accent,#be3455))}
 .lg .say{margin:0 0 14px;padding:8px 12px;border-radius:8px;border:1px solid var(--danger);color:var(--danger);font-size:14px}
 .lg .said{margin:0 0 14px;padding:8px 12px;border-radius:8px;border:1px solid var(--ok);font-size:14px}
 .lg details.lang{border:1px solid var(--rule);border-radius:10px;margin:8px 0;background:var(--card)}

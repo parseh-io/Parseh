@@ -114,6 +114,14 @@ journey('offline: a book kept with its page closed, and one stopped halfway', {i
   await d.keep(['part1.mp3', BIG]);
   await t.until('no room for it, said', () => p.evaluate(() => /no room on this phone for 1 of its files/.test((document.getElementById('parseh-toast') || {}).textContent || '')));
   t.eq(await d.listed(), {'part1.mp3': 'here', [BIG]: 'on the computer'}, 'and where there was no room for it');
+
+  // the browser told to let nothing download in the background
+  const who = (await room.send('Target.getTargetInfo')).targetInfo.browserContextId, all = await ctx.browser().newBrowserCDPSession();
+  await all.send('Browser.setPermission', {permission: {name: 'background-fetch'}, setting: 'denied', origin: t.base, browserContextId: who});
+  await gearClose(p);
+  await d.keep(['part1.mp3', BIG]);
+  await t.until('its refusal, said', () => p.evaluate(() => /^Chrome will not download for Parseh in the background/.test((document.getElementById('parseh-toast') || {}).textContent || '')));
+  t.eq([await d.coming(), await d.has(d.audio('part1.mp3')) > 0], [{}, true], 'the browser refusing, nothing is fetched and nothing given back');
 });
 
 journey('offline: a book kept where the browser has no download of its own', {install}, async t => {

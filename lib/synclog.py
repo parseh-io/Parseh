@@ -568,11 +568,12 @@ def changes_since(seq=0, limit=1000):
                  "vv": json.loads(r[6]), "at": r[7]} for r in cur]
 
 
-def came(uid, hsh, install, since):
-    """Has the unit ever had this content here, or taken a version from `install` since then (a0.8.8)?"""
+def came(uid, hsh, install, since, before=()):
+    """Has the unit ever had this content here, or taken since then a version from `install` that is none of `before`, those it had
+    before this one (a0.8.8)?"""
     with _LOCK:
-        return _db().execute("SELECT 1 FROM changes WHERE unit=? AND (hash=? OR (op='adopt' AND install=? AND at>=?)) LIMIT 1",
-                             (uid, hsh, install, since)).fetchone() is not None
+        return any(h == hsh or (op == "adopt" and who == install and at >= since and h not in before) for op, h, who, at in
+                   _db().execute("SELECT op, hash, install, at FROM changes WHERE unit=?", (uid,)))
 
 
 def last_seq():

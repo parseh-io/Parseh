@@ -5,8 +5,8 @@
     python3 -m unittest discover -s tests -p test_tabcapture.py
 
 What the recording DOES -- one share, the waveform's numbers, the sound in
-chunks, the cancel, the words -- is driven in a real Chrome by
-tests/youtube_capture.mjs.  What is checked here is what only the files can
+chunks, the cancel, the words -- is tests/smart/page/videos-tab*.mjs's,
+and a real Chrome's in tests/smart/journey/videos-tab.mjs.  What is checked here is what only the files can
 say, and what no browser test would ever notice missing:
 
 * the player's page links exactly the files a kept video carries offline

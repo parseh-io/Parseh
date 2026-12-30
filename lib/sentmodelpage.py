@@ -261,7 +261,7 @@ STYLE = r"""
 .sm section{padding:12px 16px 14px;margin:0 0 14px}
 .sm h3{font:600 15px/1.3 inherit;margin:.2rem 0 .35rem}
 .sm .lead{font-size:13.5px;color:var(--dim);margin:0 0 .6rem}
-.sm a{color:var(--accent)}
+.sm a{color:var(--link,var(--accent,#be3455))}
 .sm .say{margin:0 0 14px;padding:8px 12px;border-radius:8px;border:1px solid var(--danger);color:var(--danger);font-size:14px}
 .sm .err{color:var(--danger);font-size:13.5px;margin:.4rem 0}
 .sm .credit{margin:.5rem 0 .7rem;padding:8px 12px;border-inline-start:3px solid var(--accent);background:var(--boxbg);

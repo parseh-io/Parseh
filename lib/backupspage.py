@@ -127,7 +127,7 @@ STYLE = r"""
 .bk-page .plan .st,.bk-page .plan th{white-space:nowrap;font-weight:600}
 .bk-page .plan .n{color:var(--dim)}
 .bk-page .doing ul{margin:.3rem 0;padding-inline-start:1.2rem}
-.bk-page .foot a{color:var(--accent,#be3455);text-decoration:underline}
+.bk-page .foot a,.bk-page td a{color:var(--link,var(--accent,#be3455));text-decoration:underline}
 @media (max-width:40rem){.bk-page table.devices td{display:block;border:0;padding:.15rem 0}.bk-page table.devices tr{display:block;padding:.4rem 0;border-bottom:1px solid var(--rule)}}
 """
 
