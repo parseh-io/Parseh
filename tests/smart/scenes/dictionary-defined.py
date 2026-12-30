@@ -2,7 +2,8 @@
 """English explained in English, for a reader of Italian: the English book and video glossed in Italian, the book's first
 phrase ("The old man") glossed by nobody, as the video's "or three for five" is; a dictionary in which `old` and `three` have
 six senses each, with Wiktionary's labels; and a translator on this computer, its program a stand-in ("T:" before what it is
-given).  "translates": the same dictionary, said to be written in German, as one that translates is.  "a compound verb": the
+given).  "translates": the same dictionary, said to be written in German, as one that translates is.  "a long answer": each
+word of the two phrases in six entries more.  "a compound verb": the
 answer about a word has a verb's line made of two words (lib/verbs)."""
 import json
 import shutil
@@ -63,6 +64,21 @@ def translates(s):
     c.close()
 
 
+def long(s):
+    """Every word of the two phrases in six entries, each with its senses."""
+    import lookup
+    translates(s)
+    c = sqlite3.connect(lookup.path_for("en"))
+    n = 100
+    for w in ("the", "old", "man", "or", "three", "for", "five"):
+        for pos in ("verb", "noun", "adj", "adv", "name", "phrase"):
+            n += 1
+            c.execute("INSERT INTO entry (id, headword, ipa, translit, pos, sense, sense_tags) VALUES (?,?,?,?,?,?,?)", (n, w, "", "", pos, "\n".join(SENSES), "\n".join(TAGS)))
+            c.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (w, n))
+    c.commit()
+    c.close()
+
+
 def compound(s):
     import verbs
 
@@ -76,3 +92,4 @@ def compound(s):
 at("defines")
 at("translates", translates)
 at("a compound verb", compound)
+at("a long answer", long)
