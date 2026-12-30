@@ -132,7 +132,7 @@ of the tree's own engine in a Python of its own, as the data formats are.
 THE LIVE CHECK, `links` (docs/releasing.md says when).  It is the one command
 here that asks the internet, and is therefore run BY HAND: never by a
 workflow that gates a release (a site that is down must not stop a release)
-and never by the unit suite (tests/test_release_links.py drives it offline,
+and never by the unit suite (tests/smart/fn/install-links.py drives it offline,
 and over a local socket).  Every address lib/project.py names is asked and
 printed with the chain that answered -- the first hop and where it ends --
 and the command exits non-zero when one of these is wrong: the update feed
@@ -880,7 +880,7 @@ BAR_WITHIN = 8000          # the bar is a link to the site this far into the pag
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # THE PHONE APP'S ICONS and the side of each, which `links` asks for under
 # project.ICONS_URL.  lib/mobile.py names them and lib/icons/ holds them
-# (tests/test_release_links.py holds the three lists to one another).
+# (tests/smart/fn/install-links.py holds the three lists to one another).
 ICON_FILES = {"parseh-192.png": 192, "parseh-512.png": 512,
               "parseh-maskable-512.png": 512, "apple-touch-icon.png": 180}
 DEEP_LINK = "site/reference/whats-new.html"     # a page of the published guide, under project.SITE

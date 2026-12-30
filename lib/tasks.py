@@ -40,7 +40,7 @@ THE API
     A PRESS IS FINAL (a0.8.8), for the kinds that say so (resumer(..., final=True)): it is on the disk before stop() or
     cancel() answers (`asked`, "stop" or "cancel", until the work has ended), so work killed before it noticed is closed
     at the next start as it was asked, never gone on with.  Every other kind goes on: a backup's load, which runs to its
-    end whatever is pressed, must not be left half loaded.  tests/test_tasks.py lists which kind is which.
+    end whatever is pressed, must not be left half loaded.  tests/smart/fn/core-tasks.py lists which kind is which.
     THE LOCK (a0.8.8): _LOCK (_COND's too) is the innermost lock there is.  Nothing is called with it held that could
     take another -- no hook, no listener, no work -- so whoever holds a lock of their own may call this module.
     raise Stopped(line, **fields)   from work: ends the task `stopped` with that sentence (and fields: an offer).
