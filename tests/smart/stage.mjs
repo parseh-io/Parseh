@@ -102,7 +102,7 @@ function broken(faults, path, r) {
 }
 
 /* ---------------- before the page's own scripts */
-function inPage() {
+export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
   post.port1.onmessage = () => turns.shift()();
   const turn = () => new Promise(go => { turns.push(go); post.port2.postMessage(0); });
