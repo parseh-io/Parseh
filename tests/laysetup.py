@@ -12,7 +12,7 @@ once laid without lib/langs.css, and an hour and a half of browser suites was vo
   * the copy: `git worktree add --detach` of the commit;
   * THE INSTALLS, each a LINK to the kept one, never a copy (they are gigabytes): in `bare` the twenty dictionaries of
     setups.BARE_DICTIONARIES; in `full` every dictionary Parseh can install, analysis/, stt/, sentmodel/,
-    glossmodel/, corpus/, mt/ and llm-scoring/runtime;
+    glossmodel/, corpus/ (a folder of links, without a pack made with somebody's own books), mt/ and llm-scoring/runtime;
   * THE FILES GIT IGNORES that tests need (tests/lib/copy-ignored.txt: two folders of fonts and lib/langs.css), made in
     the copy by the copy's own code, as Parseh's first start makes them.
 
@@ -122,6 +122,12 @@ def _put(src, at):
     """`src` shown at `at`: a link to where it really is.  A folder of a laid copy that is not a link itself (one that
     holds its own small files beside links: glossmodel/) is copied, its links kept links, since that copy goes away."""
     at.parent.mkdir(parents=True, exist_ok=True)
+    if at.name == "corpus" and src.is_dir():        # (a folder of links: a pack made with somebody's own books stays out)
+        at.mkdir()
+        for x in sorted(src.iterdir()):
+            if not setups.testparts.of_a_shelf(x):
+                (at / x.name).symlink_to(os.path.realpath(x))
+        return
     real = Path(os.path.realpath(src))
     inside_a_copy = src.is_dir() and any((p / ".git").exists() for p in [real] + list(real.parents))
     if inside_a_copy:
