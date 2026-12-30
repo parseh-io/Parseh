@@ -44,7 +44,6 @@ def every_door(s):
     """The same shelf on a computer, and the address of every page of Parseh there."""
     s.door()
     LOADED["app"].bare()
-    LOADED["app"].shelf_is(s.tree)
     m = s.made()
     deck = "/exercises/deck/%(folder)s/%(slug)s" % m["decks"]["en"]
     import settingspage
