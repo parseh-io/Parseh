@@ -38,8 +38,8 @@ sync_jobs_stt_page
 video_language
 vocline_video
 words_ipad real
-words_ui_review
-words_list_columns
+words_ui_review real
+words_list_columns real
 words_pair_topics
 youtube_subtitles
 youtube_tab_door

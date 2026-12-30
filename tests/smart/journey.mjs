@@ -22,7 +22,7 @@
             await t.off()     the computer is switched off: its port refuses        await t.silent()   it answers nothing
             await t.on()      it is there again, over the same files
             await t.worker()  the page's own service worker is at work, and holds the page
-   engine: 'firefox'  with a scene or a harness: the same journey in Firefox (its own program and geckodriver, headless; firefox.mjs), for
+   engine: 'firefox'  with a scene or a harness: the same journey in Playwright's Firefox (never the computer's own; geckodriver, headless; firefox.mjs), for
             what an engine does its own way.  t.page there has goto, evaluate, click, tap, fill, url
    run: [a program of tests/, its words]     no page at all: t.said is the JSON of its last line, t.printed the others
    In `t`: page (dev.page on the device), base, get(path), post(path, body), until(what, () => is it so), eq, ok, has.  `until` waits for a state of
@@ -40,6 +40,7 @@ import { startDevice, FORMS } from '../lib/applaunch.mjs';
 import { startServer } from '../lib/server.mjs';
 import { until } from '../lib/check.mjs';
 import { firefox } from './firefox.mjs';
+import { noFirefox } from '../lib/firefox_webdriver.mjs';
 import { checker, FORMS as SIZES } from './stage.mjs';
 
 export const JOURNEYS = [];
@@ -80,6 +81,7 @@ async function play({opts, fn}) {
   out.notRun = [];
   t.notRun = why => { out.notRun.push(String(why)); };
   if (opts.without) { t.notRun(opts.without); return out; }
+  if (opts.engine === 'firefox' && noFirefox()) { t.notRun(noFirefox()); return out; }
   const note = x => seen.push(((performance.now() - t0) / 1000).toFixed(2) + ' s  ' + x);
   try {
     if (opts.install === 'app') {

@@ -3,8 +3,9 @@
 // (tests/parseh_link.mjs).  Never the owner's own Firefox profile: a fresh one in a temporary folder, gone
 // at the end.  No sound reaches the speakers (media.cubeb.force_null_context).
 //
-//   FIREFOX_BIN   Firefox's binary.  Default: the snap's own binary run outside the snap (the snap's
-//                 confinement refuses a profile in a hidden folder), else `firefox`.
+// NEVER THE COMPUTER'S OWN FIREFOX (a0.8.8): only one that Playwright keeps, under ~/.cache/ms-playwright.  Where there is none,
+// noFirefox() says so, launch() refuses, and who needs it is a check NOT RUN HERE.
+//   FIREFOX_BIN   which of those, where there are several.  One from anywhere else is refused.
 //   GECKODRIVER   geckodriver.  Default: the one beside that binary, else `geckodriver`.
 //
 // www.youtube.com and parseh.example are answered by this machine (network.dns.localDomains): a suite
@@ -13,18 +14,26 @@
 const exists = p => { try { Deno.statSync(p); return true; } catch (_) { return false; } };
 
 export function firefoxPaths() {
-  const snap = '/snap/firefox/current/usr/lib/firefox';
-  const bin = Deno.env.get('FIREFOX_BIN') || (exists(snap + '/firefox') ? snap + '/firefox' : 'firefox');
+  let bin = '';
+  try {
+    const kept = Deno.realPathSync(Deno.env.get('HOME') + '/.cache/ms-playwright');
+    const named = Deno.env.get('FIREFOX_BIN') || [...Deno.readDirSync(kept)].filter(d => /^firefox-\d+$/.test(d.name)).map(d => `${kept}/${d.name}/firefox/firefox`).filter(exists).sort().pop();
+    if (named && Deno.realPathSync(named).startsWith(kept + '/')) bin = Deno.realPathSync(named);
+  } catch (_) { /* no such folder, or no such file: none */ }
   const gd = Deno.env.get('GECKODRIVER') ||
     (exists(bin.replace(/[^/]*$/, 'geckodriver')) && bin.includes('/') ? bin.replace(/[^/]*$/, 'geckodriver') : 'geckodriver');
   return {bin, gd};
 }
+
+/** Why no Firefox can be started here, or '' where one can. */
+export const noFirefox = () => firefoxPaths().bin ? '' : "no Playwright Firefox under ~/.cache/ms-playwright, and the computer's own is never started";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // bidi: true gives ff.bidi, the address of the session's WebDriver BiDi socket (its events: what the page asks for, its console)
 export async function launch({prefs = {}, work, bidi = false} = {}) {
   const {bin, gd} = firefoxPaths();
+  if (!bin) throw Error(noFirefox());
   const profRoot = work || await Deno.makeTempDir({prefix: 'parseh-ff-'});
   const drv = new Deno.Command(gd, {args: ['--port', '0', '--allow-system-access', '--profile-root', profRoot],
                                     stdout: 'piped', stderr: 'piped'}).spawn();
