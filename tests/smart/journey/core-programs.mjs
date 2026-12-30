@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* PARSEH'S BOOKS AND DOCUMENTS THROUGH THE REAL PROGRAMS: LuaLaTeX, XeLaTeX, texlua, fc-list, a JavaScript engine, build.sh, and a real
+/* PARSEH'S BOOKS AND DOCUMENTS THROUGH THE REAL PROGRAMS: LuaLaTeX, XeLaTeX, texlua, fc-list, openssl, a JavaScript engine, build.sh, and a real
    dictionary where this computer has one.  What a program makes of a file only the program says; the rules are fn/core-whole-….py's
    (tests/smart/whole_programs.py: the parts, each a process).  What is not on this computer is said, never red.  (Parseh is not started.) */
 import { journey } from '../journey.mjs';
@@ -17,7 +17,7 @@ journey('core: the books and the documents through the real programs', {install:
     t.ok(r.code === 0 && got, `the part ran: ${name}`, text(r.stderr).slice(-900));
     return got || {checks: [], skipped: []};
   };
-  const [scripts, ...rest] = await Promise.all(['scripts', 'lua', 'languages', 'books', 'studio', 'build', 'dictionary'].map(part));
+  const [scripts, ...rest] = await Promise.all(['scripts', 'lua', 'languages', 'books', 'studio', 'build', 'dictionary', 'certificates'].map(part));
   for (const [name, src] of Object.entries(scripts)) {
     let said = 'read';
     try { new Function(src); } catch (e) { said = String(e); }

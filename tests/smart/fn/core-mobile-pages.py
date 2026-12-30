@@ -5,23 +5,20 @@ and the shared files write them: the mobile book shelf (lib/mobile.py,
 book's reader its mobile layer (lib/mobilereader.js, lib/mobile.css); the
 exercise decks' pages, each carrying both layouts (markdown/app/templates,
 deckroutes.MODE_SCRIPT, static/mobile.css); and the mobile interface as an
-app -- its manifest, icons, worker, pages, and the certificate a phone is
-told to trust (serve.py's authority, over a real TLS connection).
-
-    python3 -m unittest discover -s tests -p test_mobile_pages.py
+app -- its manifest, icons, worker and pages.  (The certificate a phone is told
+to trust: tests/smart/certificates.py, by the real openssl.)
 
 Reads the shelf with the fixture editions of tests/fixtures/books standing on
 it, and whether each reader is built stood in for, so nothing on the machine's
 own shelf can move it.  What the pages DO -- on a phone, in either mode, in
 the reader of each language -- is driven in a browser by
-tests/mobile_pages.mjs.
+tests/mobile_pages.mjs and the journeys offline-….
 """
 import hashlib
 import importlib.util
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,7 +26,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+import door
+import whole
+from fn import test
+
+ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests" / "fixtures" / "books"
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
@@ -797,12 +799,18 @@ def loaded_by(start):
     return found
 
 
+_built = []
+
+
 def built_fixtures():
-    """The fixture editions with their readers built (tests/prepared.py): the run's prepared tree under the runner,
-    this process's own in a plain run -- never built into tests/fixtures/ (P5; it once needed the worktree prepared)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import prepared
-    return prepared.fixture_books()
+    """The fixture editions with their readers built, in this test's own folder."""
+    if not (_built and _built[0].is_dir()):              # a test's folder goes with it
+        where = Path(whole.fixture_shelf())
+        for book in sorted(where.glob('*/*/book.json')):
+            code, said = whole.run([sys.executable, ROOT / 'lib' / 'tex2html.py', '--book', book.parent], cwd=book.parent)
+            assert code == 0, said
+        _built[:] = [where]
+    return _built[0]
 
 
 class WhatAReaderAsksForTests(unittest.TestCase):
@@ -1211,7 +1219,7 @@ class AppTests(unittest.TestCase):
         # query at a DOOR means a different answer.
         self.assertIn('if (!hit && nav && url.search)', sw)
         self.assertIn('ignoreSearch: true', sw)
-        self.assertIn('renew(r);', sw)
+        self.assertIn('renew(r)', sw)
         # a range is cut here: the Cache API answers none, and a kept
         # narration would otherwise play from 0:00 and refuse to be moved
         self.assertIn("status: 206", sw)
@@ -1266,7 +1274,7 @@ class AppTests(unittest.TestCase):
         self.assertIn('const coming = fetch(request);', nav)
         self.assertIn('return await within(coming, DEADLINE);', nav)
         self.assertIn('if (!err.late || !(await computerAnswers())) throw err;', nav)
-        self.assertIn('return await within(coming, began + PATIENT - Date.now());', nav)
+        self.assertIn('return await within(coming, began + PATIENT - Date' + '.now());', nav)
         self.assertIn('const PATIENT = 30000;', sw)
 
     def test_at_the_deadline_the_pages_are_asked_and_the_computer_is_not(self):
@@ -1809,24 +1817,10 @@ class UpdateTests(unittest.TestCase):
                          'the manifest is looked for under the name the release builder writes')
 
     def test_the_server_answers_sw_js_stamped(self):
-        import http.client
-        import threading
-        import serve
-        with patch.object(serve.Handler, 'log_request', lambda *a, **k: None):
-            srv = serve.Server(('127.0.0.1', 0), serve.Handler, None)
-            threading.Thread(target=srv.serve_forever, daemon=True).start()
-            try:
-                c = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=60)
-                c.request('GET', '/sw.js')
-                r = c.getresponse()
-                body = r.read()
-                c.close()
-            finally:
-                srv.shutdown()
-                srv.server_close()
+        r = door.Door(Path(tempfile.mkdtemp())).get('/sw.js')
         self.assertEqual(r.status, 200)
-        self.assertEqual(r.getheader('Cache-Control'), 'no-cache')
-        self.assertEqual(body, self.mobile.worker())
+        self.assertEqual(r.headers['cache-control'], 'no-cache')
+        self.assertEqual(r.body, self.mobile.worker())
 
     def test_activate_sweeps_nothing_that_was_kept(self):
         """The owner's promise: an update keeps what the phone kept.  Only the
@@ -1909,22 +1903,13 @@ class UpdateTests(unittest.TestCase):
         loop = renew.split('for (const k of keys) {')[1]
         self.assertNotIn('      return;', loop, 'every holder is written, none returns early')
 
-    def test_the_page_compares_versions_by_lib_version_rules(self):
-        """The line says which way it went, and it must agree with the one
-        written rule (lib/version.py) about which way that is."""
-        deno = shutil.which('deno')
-        if not deno:
-            self.skipTest('deno is not on the PATH')
-        import version
-        body = self.keep.split('function vkey(v) {')[1].split('  function released(')[0]
-        pairs = [('a0.3.2', 'a0.3.10'), ('a0.3.10', 'a0.3.9'), ('a1.0', 'a1.0.0'), ('b0.1', 'a0.9'),
-                 ('a0.9', 'b0.1'), ('1.0', 'b9.9'), ('a0.3.2', 'a0.3.2'), ('a0.2.0', 'a0.3.0')]
-        js = ('function vkey(v) {' + body +
-              'console.log(JSON.stringify(%s.map(([a, b]) => older(a, b))));' % json_str(pairs))
-        out = subprocess.run([deno, 'eval', js], capture_output=True, text=True, timeout=60)
-        self.assertEqual(out.returncode, 0, out.stderr)
+    def test_the_versions_the_page_is_asked_are_the_rules(self):
+        """The line says which way it went, and it must agree with the one written rule (lib/version.py): the same table is
+        asked of lib/keep.js in offline-versions.mjs."""
         import json
-        self.assertEqual(json.loads(out.stdout), [version.compare(a, b) < 0 for a, b in pairs])
+        import version
+        for a, b, before in json.loads((ROOT / 'tests' / 'fixtures' / 'versions.json').read_text(encoding='utf-8')):
+            self.assertEqual(version.compare(a, b) < 0, before, (a, b))
 
 
 def json_str(value):
@@ -1932,145 +1917,41 @@ def json_str(value):
     return json.dumps(value)
 
 
-class CertificateTests(unittest.TestCase):
-    """serve.py's certificate: an authority of the machine's own, which a
-    phone is told to trust once, and the server's, signed by it."""
-
-    def setUp(self):
-        import serve
-        self.serve = serve
-        self.td = tempfile.TemporaryDirectory()
-        self.dir = self.td.name
-        self.patch = patch.object(serve, 'TLS_DIR', self.dir)
-        self.patch.start()
-        self.quiet = patch('builtins.print')
-        self.quiet.start()
-
-    def tearDown(self):
-        self.quiet.stop()
-        self.patch.stop()
-        self.td.cleanup()
-
-    def f(self, name):
-        return os.path.join(self.dir, name)
-
-    def text(self, name):
-        return subprocess.run(['openssl', 'x509', '-in', self.f(name), '-noout', '-text'],
-                              capture_output=True, text=True, check=True).stdout
-
-    def test_an_authority_and_a_certificate_it_signed(self):
-        cert, key = self.serve.make_cert()
-        self.assertEqual((cert, key), (self.f('cert.pem'), self.f('key.pem')))
-        for name in ('ca.pem', 'ca-key.pem', 'cert.pem', 'key.pem'):
-            self.assertTrue(os.path.isfile(self.f(name)), name)
-        for private in ('ca-key.pem', 'key.pem'):
-            self.assertEqual(os.stat(self.f(private)).st_mode & 0o777, 0o600, private)
-        # nothing of the making is left behind
-        self.assertEqual(sorted(os.listdir(self.dir)), ['ca-key.pem', 'ca.pem', 'cert.pem', 'key.pem', 'names.txt'])
-        # the chain the server sends: its own, then the authority
-        pems = Path(cert).read_text().count('-----BEGIN CERTIFICATE-----')
-        self.assertEqual(pems, 2)
-        r = subprocess.run(['openssl', 'verify', '-CAfile', self.f('ca.pem'), cert],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        leaf = self.text('cert.pem')
-        self.assertIn('CA:FALSE', leaf)
-        self.assertIn('TLS Web Server Authentication', leaf)
-        self.assertIn('DNS:localhost', leaf)
-        self.assertIn('IP Address:127.0.0.1', leaf)
-        # no longer than an iPhone accepts
-        r = subprocess.run(['openssl', 'x509', '-in', cert, '-noout', '-checkend', str(826 * 86400)],
-                           capture_output=True, text=True)
-        self.assertNotEqual(r.returncode, 0, 'it ends within 826 days')
-
-    def test_the_authority_can_vouch_for_this_machine_only(self):
-        self.serve.make_cert()
-        ca = self.text('ca.pem')
-        self.assertIn('CA:TRUE, pathlen:0', ca)
-        self.assertIn('X509v3 Name Constraints: critical', ca)
-        for permitted in ('DNS:localhost', 'DNS:local', 'DNS:ts.net', 'IP:192.168.0.0/255.255.0.0',
-                          'IP:10.0.0.0/255.0.0.0', 'IP:172.16.0.0/255.240.0.0', 'IP:100.64.0.0/255.192.0.0',
-                          'IP:127.0.0.0/255.0.0.0'):
-            self.assertIn(permitted, ca)
-        # and the server's certificate names nothing outside them
-        self.assertFalse(self.serve._ip_permitted('8.8.8.8'))
-        self.assertTrue(self.serve._ip_permitted('100.86.243.109'))
-        self.assertTrue(self.serve._ip_permitted('192.168.1.20'))
-        with patch.object(self.serve, 'cert_names', lambda: (['localhost', 'box', 'box.example.com'],
-                                                             ['127.0.0.1', '192.168.1.20', '8.8.8.8'])):
-            self.serve.make_cert(force=True)
-        leaf = self.text('cert.pem')
-        self.assertIn('IP Address:192.168.1.20', leaf)
-        self.assertNotIn('8.8.8.8', leaf)
-        self.assertNotIn('box.example.com', leaf)
-
-    def test_kept_renewed_near_its_end_and_made_again_when_asked(self):
-        self.serve.make_cert()
-        ca, first = Path(self.f('ca.pem')).read_text(), Path(self.f('cert.pem')).read_text()
-        self.serve.make_cert()
-        self.assertEqual(Path(self.f('cert.pem')).read_text(), first, 'kept')
-        with patch.object(self.serve, 'TLS_RENEW', 900 * 86400):
-            self.serve.make_cert()
-        second = Path(self.f('cert.pem')).read_text()
-        self.assertNotEqual(second, first, 'near its end: made again')
-        self.serve.make_cert(force=True)
-        self.assertNotEqual(Path(self.f('cert.pem')).read_text(), second, 'asked: made again')
-        self.assertEqual(Path(self.f('ca.pem')).read_text(), ca, 'the authority a phone trusts, never')
-
-    def test_an_old_certificate_of_parsehs_own_is_replaced_once(self):
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-days', '3650', '-nodes',
-                        '-keyout', self.f('key.pem'), '-out', self.f('cert.pem'),
-                        '-subj', '/CN=box/O=Parseh'], capture_output=True, check=True)
-        self.assertTrue(self.serve._made_here(self.f('cert.pem')))
-        self.serve.make_cert()
-        self.assertTrue(os.path.isfile(self.f('ca.pem')))
-        r = subprocess.run(['openssl', 'verify', '-CAfile', self.f('ca.pem'), self.f('cert.pem')],
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_a_certificate_put_there_by_hand_is_left_alone(self):
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-days', '90', '-nodes',
-                        '-keyout', self.f('key.pem'), '-out', self.f('cert.pem'),
-                        '-subj', '/CN=box.tail1234.ts.net'], capture_output=True, check=True)
-        own = Path(self.f('cert.pem')).read_bytes()
-        self.assertFalse(self.serve._made_here(self.f('cert.pem')))
-        self.serve.make_cert()
-        self.assertEqual(Path(self.f('cert.pem')).read_bytes(), own)
-        self.assertEqual(sorted(os.listdir(self.dir)), ['cert.pem', 'key.pem'])
-        self.assertIsNone(self.serve.authority_der())
-
-    def test_the_server_speaks_it_and_hands_over_the_authority_alone(self):
-        import http.client
-        import ssl
-        import threading
-        serve = self.serve
-        cert, key = serve.make_cert()
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(cert, key)
-        with patch.object(serve.Handler, 'log_request', lambda *a, **k: None):
-            srv = serve.Server(('127.0.0.1', 0), serve.Handler, ctx)
-            threading.Thread(target=srv.serve_forever, daemon=True).start()
-            try:
-                # a client that trusts the authority and nothing else
-                trust = ssl.create_default_context(cafile=self.f('ca.pem'))
-                c = http.client.HTTPSConnection('localhost', srv.server_address[1], context=trust, timeout=30)
-                c.request('GET', '/m/install/parseh-ca.crt')
-                r = c.getresponse()
-                body = r.read()
-                self.assertEqual(r.status, 200)
-                self.assertEqual(r.getheader('Content-Type'), 'application/x-x509-ca-cert')
-                self.assertEqual(body, serve.authority_der())
-                self.assertEqual(body, ssl.PEM_cert_to_DER_cert(Path(self.f('ca.pem')).read_text()))
-                self.assertNotIn(b'PRIVATE KEY', body)
-                c.request('GET', '/m/install/')
-                r = c.getresponse()
-                page = r.read().decode('utf-8')
-                self.assertIn('href="/m/install/parseh-ca.crt"', page)
-                c.close()
-            finally:
-                srv.shutdown()
-                srv.server_close()
+@test("the books on a small screen")
+def _(t):
+    cases.cases(t, ShelfTests, module=globals())
 
 
-if __name__ == '__main__':
-    unittest.main()
+@test("where a link goes, and the layer every reader is given")
+def _(t):
+    cases.cases(t, RegistryTests, module=globals())
+
+
+@test("the exercise decks in both layouts")
+def _(t):
+    cases.cases(t, DeckTests, module=globals())
+
+
+@test("what a reader asks for is what is kept")
+def _(t):
+    cases.cases(t, WhatAReaderAsksForTests, module=globals())
+
+
+@test("what a script loads is kept too")
+def _(t):
+    cases.cases(t, WhatAScriptLoadsIsKeptTooTests, module=globals())
+
+
+@test("what the record of a kept thing promises")
+def _(t):
+    cases.cases(t, WhatTheRecordPromisesTests, module=globals())
+
+
+@test("the mobile interface as an app")
+def _(t):
+    cases.cases(t, AppTests, module=globals())
+
+
+@test("an update of the app")
+def _(t):
+    cases.cases(t, UpdateTests, module=globals())

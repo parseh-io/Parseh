@@ -15,10 +15,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-import test_sync_end_to_end  # noqa: E402
-from test_sync_jobs_end_to_end import until, switches  # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two import exchange as test_sync_end_to_end  # noqa: E402
+from two.jobs import until, switches  # noqa: E402
 import test_glossdoubt as D  # noqa: E402
 import test_glossreview_sent as S  # noqa: E402
 import texwrite as X  # noqa: E402
@@ -208,7 +208,3 @@ class ReviewFromADevice(unittest.TestCase):
             with mock.patch.object(texts, "STORE", b):
                 return texts.sentence("it", "en", s)["chunks"][1]["en"] == "sleeps"
         until("the corrected gloss on the device", here, wait=60)
-
-
-if __name__ == "__main__":
-    unittest.main()

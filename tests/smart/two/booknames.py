@@ -22,9 +22,9 @@ import atexit
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install                       # noqa: E402
-from test_sync_end_to_end import ask, until, synced, rules, logged, freeze, thaw   # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install                       # noqa: E402
+from two.exchange import ask, until, synced, rules, logged, freeze, thaw   # noqa: E402
 
 BOOK = os.path.join(HERE, "fixtures", "books", "persian", "names-fa")
 REL = os.path.join("root", "books", "persian", "names-fa")
@@ -137,7 +137,3 @@ class ListBetweenInstalls(unittest.TestCase):
         self.assertTrue(out.get("ok"), out)
         until("the removal back on A", lambda: SARA in (names(self.A).get("not_names") or ()), lambda: names(self.A))
         until("and on B", lambda: SARA in (names(self.B).get("not_names") or ()), lambda: names(self.B))
-
-
-if __name__ == "__main__":
-    unittest.main()

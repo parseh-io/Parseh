@@ -27,9 +27,9 @@ import tempfile
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-from test_sync_end_to_end import ask, until  # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two.exchange import ask, until  # noqa: E402
 
 THREE, FOUR = "english/three", "english/four"
 
@@ -191,7 +191,3 @@ class ShelfAfterSync(unittest.TestCase):
         # a deck nobody ever had is still not found
         st, j = ask(self.B, "DELETE", "/exercises/api/decks/%s/never-was" % path.split("/")[0])
         self.assertEqual(st, 404, j)
-
-
-if __name__ == "__main__":
-    unittest.main()

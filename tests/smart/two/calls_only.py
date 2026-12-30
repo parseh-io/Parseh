@@ -36,9 +36,9 @@ import threading
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-from test_sync_end_to_end import ask   # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two.exchange import ask   # noqa: E402
 
 BOOK = "/books/italian/storia"
 FAKE = {"deadline": 6, "caps_ttl": 1, "timeout": 4, "run_seconds": 1}
@@ -249,7 +249,3 @@ class CallsOnlyEndToEnd(unittest.TestCase):
         self.assertIn("update Parseh on", out["error"])
         self.assertIn("first", out["error"])
         self.assertTrue(self.O.dev("state")[1]["pairing"] > 0, "the code was not spent")
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
