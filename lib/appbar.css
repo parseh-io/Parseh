@@ -85,7 +85,8 @@ html.ab-doc .ex-correct-all{min-height:48px;padding-inline:18px}
 /* ---------------- review mend (T1): studying sideways, the answer rail (markdown/app/static/mobile.css: fixed, top 0)
    starts under the bar, not behind it -- its first button, Skip, was under the bar's title and could not be tapped */
 @media (orientation:landscape) and (min-width:600px){
-  html.ab-study[data-mode=mobile] :is(.dk-answerbar,#cram-actions){top:var(--dk-bar-h,56px)}
+  html.ab-study[data-mode=mobile] :is(.dk-answerbar,#cram-actions),
+  html.ab[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actions){top:var(--dk-bar-h,56px)}
 }
 /* ---------------- review mend (P3, T7, LT6; P12): a card's small head buttons -- Hide transliterations, ⤢ Enlarge,
    ✎ Edit, + to a deck, the drag switch -- and a one-letter choice are a finger's 48 px in the app mode (part one,
