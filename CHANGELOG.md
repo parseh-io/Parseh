@@ -67,6 +67,7 @@
 - On a phone: the bars of a document take one row less of a small screen
 - On a phone: the LaTeX drawings page no longer goes sideways while a theme is edited
 - Books: a build that keeps the PDF no longer names an option of the terminal
+- Adding a YouTube video: the page opened in a second tab no longer stops the recording going on in the first
 
 ## [a0.8.7] - 2026-12-27
 ### Added

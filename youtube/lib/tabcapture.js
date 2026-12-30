@@ -460,7 +460,7 @@
     var pcmSide = null, line = null, ctl = new AbortController();
     var timer = 0, tailTimer = 0, wake = null, over = false, played = false;
     var was = 1, volume = null, muted = false;
-    var stalled = 0, last = -1, reached = 0, ticks = 0, armed = false;
+    var stalled = 0, last = -1, reached = 0, ticks = 0, armed = false, stood = 0, landed = false, waited = 0;
     var mark = null, samples = 0, heard = 0, sendFailure = null, lateCancel = false;
 
     // ---- the ways out of it -------------------------------------------------
@@ -573,6 +573,14 @@
       }
       try { t = player.getCurrentTime(); } catch (e) {}
       if (!isFinite(t)) return;
+      // THE VIDEO MAY HAVE BEEN PLAYED A LITTLE FIRST, and begin() sends it back to 0: a player that has
+      // not done so yet still says where it stood.  Such a reading is not of this recording -- the way back
+      // from it is no ad, and nothing heard belongs there.  (Under half a second there is no telling, and
+      // no harm; a player that never goes back is taken as it is, after ten seconds.)
+      if (!landed) {
+        landed = stood < 0.5 || t < stood - 0.01 || ++waited > STALL_TICKS;
+        if (!landed) return;
+      }
       // 1. the shape: each number is filed under the VIDEO'S clock
       var slot = Math.round(t * WAVE_RATE);
       if (peaks && slot >= 0 && slot < peaks.length && v > peaks[slot]) peaks[slot] = v;
@@ -644,6 +652,7 @@
         } catch (e) {}
       }
       played = true;
+      try { stood = player.getCurrentTime() || 0; } catch (e) {}
       try { player.seekTo(0, true); player.playVideo(); } catch (e) {}
       rec.state = 'listening';
       call(opts.onStart, dur);
