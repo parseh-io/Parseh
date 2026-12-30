@@ -2349,7 +2349,7 @@ skill `parseh-review` in `lib/skills.py`).
   this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
   replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
   draws no *Open the folder*, *Take back* or *Remove*.
-- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
+- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `tests/smart/fn/glosses-reviewed.py` and
   `test_glossreview_e2e.py`): each level's passages are counted on the device, from the records sync brought.
   *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
   accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone
