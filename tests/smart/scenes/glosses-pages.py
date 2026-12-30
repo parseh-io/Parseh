@@ -57,12 +57,18 @@ def rebuild(book, *_a, **_k):
     return {"ok": True, "error": ""}
 
 
+def hub_rebuild():
+    """A reader written again after its chapter changed is written in this process."""
+    import glossjob
+    import serve
+    glossjob.REBUILD = rebuild
+    serve.Handler._rebuild_reader = lambda _self, book, *_a, **_k: rebuild(book)
+
+
 def ready(s, app=False):
     s.door(app=app)
     import getstt
-    import glossjob
     import glossjob_harness
-    import serve
     getstt._run_probe = lambda timeout=30: {"ct2": None, "cublas": {"loads": False}, "smi": None}      # the look at the graphics card
     scenes.LOADED["app"].here(s.tree)                                                                  # the shelf's page is written in this process
     import books
@@ -73,8 +79,7 @@ def ready(s, app=False):
     newbook.ROOT = str(root)
     newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
     glossjob_harness.fake_seam(1)
-    glossjob.REBUILD = rebuild
-    serve.Handler._rebuild_reader = lambda _self, book, *_a, **_k: rebuild(book)
+    hub_rebuild()
     s.note("reader", READER)
     s.note("film", FILM)
 

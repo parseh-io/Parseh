@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* THE GLOSSES OF A STRETCH REVIEWED BY AN AI ASSISTANT (lib/parseh-review.js, lib/glossreview.py): opened from "gloss a
+/* THE GLOSSES OF A STRETCH REVIEWED BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): opened from "gloss a
    stretch", for the stretch picked there or for the whole; the folder it prepares; the dialog as it is drawn; and what a
    device is told.  A review answered and taken in is page/dictionary-door.mjs's. */
 import { page } from '../stage.mjs';
