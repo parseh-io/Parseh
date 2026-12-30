@@ -131,6 +131,13 @@ def built_here():
     scratch.ROOT = scratch.root()
 
 
+def shelf_of(s):
+    """The books the door's pages list are the tree's: lib/books.py names its folder as it is read, before the tree is there."""
+    import books
+    import newbook
+    books.all_books.__defaults__, newbook.ROOT = (str(s.tree / "root/books"), None), str(s.tree / "root")
+
+
 def at_the_hub(out):
     up = os.path.relpath(ROOT, out).replace(os.sep, "/") + "/"
     for p in out.glob("*.html"):
