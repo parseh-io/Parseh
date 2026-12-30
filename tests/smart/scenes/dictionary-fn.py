@@ -59,6 +59,10 @@ class Look:
         self.got.append(got)
         self.want.append(want)
 
+    def ne(self, got, other):
+        if got == other:
+            self.wrong.append('%r, twice' % (got,))
+
     def ok(self, v):
         self.eq(bool(v), True)
 

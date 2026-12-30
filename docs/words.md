@@ -3133,7 +3133,7 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   memory rule, a rebuild, a copy), `tests/test_sync_packs.py` (`test_the_computers_machine_readings_come_with_its_pack`),
   `tests/words_machine_pack.mjs` (a real computer and a real app-mode device with no translator: the card, the memory
   refusal, Stop, a restart, the next sync, the press and the ⓘ sheet there), `tests/test_words_machine.py`,
-  `tests/test_translators.py` (`Preference`), `tests/smart/page/glosses-machine.mjs` (the
+  `tests/smart/fn/glosses-providers.py` (`Preference`), `tests/smart/page/glosses-machine.mjs` (the
   made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
   direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
   fetched), `tests/smart/page/glosses-translators.mjs` (two made-up translators for Italian into English, one run in the page and one on
@@ -4620,7 +4620,7 @@ The owner's answer to all three: "Yes, all fourteen".
   checked it." under the sentence and beside its name on the ⓘ sheet alike; the short "Often wrong: no person checked
   it." is gone (`lib/getmt.py`'s `PROVIDER` has no `reliability_credit`, and `translators.reliability` gives the
   line in its place). The pair card's sentence is unchanged, as are the other translators' lines. Tests:
-  `tests/smart/page/glosses-machine.mjs`, `tests/test_translators.py`, `tests/test_words_machine.py`.
+  `tests/smart/page/glosses-machine.mjs`, `tests/smart/fn/glosses-providers.py`, `tests/test_words_machine.py`.
 
 ### The rules of the build after the Words evaluation (a0.8.3)
 

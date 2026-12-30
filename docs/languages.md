@@ -2857,7 +2857,7 @@ the same thing.
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
   at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
   install that holds models keeps translating without fetching anything again
-  (`tests/test_translators.py` OldInstall, and `tests/smart/journey/glosses-real.mjs` with a real
+  (`tests/smart/fn/glosses-providers.py` OldInstall, and `tests/smart/journey/glosses-real.mjs` with a real
   model). Every other translator keeps its files in `mt/<id>/`. The aligner's
   synonym table (`mt/synonyms.en.json`, below) belongs to no translator.
 
@@ -2879,7 +2879,7 @@ the same thing.
      only."). Its files go in `mt/<id>/`. Its quirks (a service's
      spelling of a language, which directions exist) stay in it, and it
      may name itself there: the rule that no file names a provider's id
-     (`tests/test_translators.py`, *Seam*) passes over the providers' own
+     (`tests/smart/fn/glosses-providers.py`, *Seam*) passes over the providers' own
      modules.
   2. Add its module's name to `translators.ORDER`, where it should be asked.
   3. If it runs in the page, write its adapter: a script that calls

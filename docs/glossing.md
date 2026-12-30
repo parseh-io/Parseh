@@ -701,11 +701,11 @@ to that sense instead. Each meaning is an equivalent of trust 8 with one proof o
 <check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
 parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
 and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
-both lines, byte-equal). `tests/test_written.py`, `tests/test_glosslexicon.py`.
+both lines, byte-equal). `tests/test_written.py`, `tests/smart/fn/glosses-lexicon.py`.
 
 ### C. The compiled lexicon (`core`)
 
-`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
+`lib/glosslexicon.py`, `tests/smart/fn/glosses-lexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 `tests/test_glossing.py` `test_a_learned_word_never_reaches_the_lexicon` fails if one reaches a lexicon row.
 
 Built as the contract's schema says; `origin` has one more value,
