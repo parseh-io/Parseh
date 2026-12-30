@@ -42,6 +42,12 @@ let working = 0;                                              // files it reads,
 const work = (o, names) => { for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function (...a) { const p = f.apply(this, a); if (!p || typeof p.then !== 'function') return p; working++; const end = () => { working--; version++; }; p.then(end, end); return p; }; } };
 work(Deno, ['readTextFile', 'readFile', 'writeTextFile', 'writeFile', 'mkdir', 'remove', 'rename', 'copyFile', 'stat', 'lstat', 'realPath', 'makeTempDir', 'makeTempFile', 'symlink', 'utime', 'chmod']);
 work(Deno.Command.prototype, ['output']);
+const starting = new Set();                                   // servers begun that do not answer to the clock yet: the time stands for them
+const begun = pid => { if (starting.delete(pid)) { working--; version++; } };
+Deno.Command = class extends Deno.Command {
+  constructor(cmd, o) { super(cmd, o); this.serves = (o && o.args || []).some(a => /\/?bindfree\.py$/.test(String(a))); }
+  spawn() { const p = super.spawn(); if (this.serves) { starting.add(p.pid); working++; p.status.then(() => begun(p.pid), () => begun(p.pid)); } return p; }
+};
 const asked = new Set();                                      // what the suite fetched by itself, unanswered
 globalThis.fetch = (...a) => { const r = {url: () => String(a[0] && a[0].url || a[0])}; asked.add(r); questions++; version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; }; p.then(end, end); return p; };
 
@@ -53,7 +59,7 @@ globalThis.addEventListener('unload', () => { try { Deno.removeSync(socket.repla
 (async () => { for (;;) { let c; try { c = await listener.accept(); } catch (_) { return; } new Server(c); } })();
 listener.unref();
 class Server {
-  constructor(conn) { this.conn = conn; this.buf = ''; this.turn = Promise.resolve(); servers.add(this); this.begun = this.line().then(l => { this.pid = l.pid; }).catch(() => servers.delete(this)); }
+  constructor(conn) { this.conn = conn; this.buf = ''; this.turn = Promise.resolve(); servers.add(this); this.begun = this.line().then(l => { this.pid = l.pid; begun(l.pid); }).catch(() => servers.delete(this)); }
   async line() {
     for (;;) {
       const i = this.buf.indexOf('\n');
@@ -121,7 +127,7 @@ async function looked() {
   // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
   all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
   return {held: told.reduce((n, s) => n + (s.holds || 0), 0) + (fetching ? 0 : routes.size), hard: working > 0 || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
-    busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? ['the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
+    busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? [starting.size ? 'a server of the suite, which is starting' : 'the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
     shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing)};
 }
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
@@ -232,7 +238,7 @@ proto.dispatch = function (m) {
   if (m.method === 'route' && m.params.route) routes.add(m.params.route.guid);
   if (!m.id && m.method && !/^__/.test(m.method)) version++;
   // our own script in a frame that may run none: the browser says so, and it is not the page's doing
-  if (m.method === 'console' && m.params && /^Blocked script execution in 'about:blank'/.test(m.params.text || '')) return;
+  if (m.method === 'console' && m.params && /^Blocked script execution in 'about:(blank|srcdoc)'/.test(m.params.text || '')) return;
   return dispatch.call(this, m);
 };
 /* "THE NET IS IDLE": the library waits for half a second of the wall's with nothing asked, which a page with a question kept

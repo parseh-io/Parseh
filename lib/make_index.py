@@ -684,6 +684,7 @@ MAKING_JS = """<script>
   }
   function poll() {
     cards.forEach(function (card) {
+      if (!card.hasAttribute('data-making')) return;          // its making ended while the page was open
       fetch(card.getAttribute('data-making') + '/__making', {cache: 'no-store'})
         .then(function (r) { return r.json(); })
         .then(function (j) {

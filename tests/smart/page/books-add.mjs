@@ -21,12 +21,12 @@ async function book(t, code, title, text, how = 'sentence') {
   await t.fill('#chtext', text);
   await t.choose('#how', how);
 }
-for (const dark of [false, true]) adding('a book, and a part of it for Parseh' + (dark ? ', dark' : ''), 'book', {dark}, async t => {
+for (const theme of ['light', 'dark', 'sepia']) adding('a book, and a part of it for Parseh, ' + theme, 'book', {dark: theme === 'dark', storage: {parseh_theme: theme}}, async t => {
   await book(t, 'fa', 'Ketab-e pare', FA);
   t.has(await said(t, '#mkownsay'), 'Parseh has dictionaries (bilingual).', 'the page says what Parseh has for the two languages');
   t.eq([await said(t, '#mkpart'), await t.see(() => document.getElementById('mkpart').disabled)], ['Make it, and pick a part for Parseh', false], 'a part can be asked for');
   t.has(await said(t, '#mkpartsay'), /a part of it can be glossed by Parseh later: in the reader, gloss a stretch/, 'and the page says it can be later too');
-  t.eq(await faint(t, '#mkpart,#mkown,#mkempty', 4.5), [], 'every way can be read on its ground');      // (the notes beside them, .fieldnote, are 2.9:1: told, a0.8.8)
+  t.eq(await faint(t, '#mkpart,#mkown,#mkempty,.fieldnote,.qlab,.path span,.path em', 4.5), [], 'every word can be read on its ground');
   await t.press('#mkpart');
   await t.move(1000);
   t.eq(await path(t), '/books/persian/ketab-e-pare/reader/', 'the book is made and opens');
@@ -210,7 +210,7 @@ adding('a book with blank glosses, and no computer to gloss it', 'app/book, no c
 });
 
 /* ---------------------------------------------------------------- a card the deck already has */
-for (const form of ['desk', 'mobile']) page('a card made twice from a video, ' + form, {scene: 'names/video', form, cookies: {parseh_mode: 'browser'}, storage: {parseh_mode: 'browser'}, refusals: [...NO_SOUND, NO_WAVE, /anki\/cards$/]}, async t => {      // (the second time the deck answers 409: it has it)
+for (const form of ['desk', 'mobile']) page('a card made twice from a video, ' + form, {scene: 'names/video', form, cookies: {parseh_mode: 'browser'}, storage: {parseh_mode: 'browser'}, refusals: [...NO_SOUND, NO_WAVE, /anki\/cards$/], expect: [/^logged: Blocked script execution in 'about:srcdoc'/]}, async t => {      // (the second time the deck answers 409: it has it)
   await youtube(t);
   await t.open(t.notes.thing);
   const word = '.seg[data-i="1"] .w[data-j="0"]', cards = async () => (await t.later('look at the cards'));

@@ -15,6 +15,9 @@
 - A language that has only words stays chosen on the hub and on every shelf, and has its chip there
 - App, a video's dictionary: nothing moves when the computer's answer lands
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
+- A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
+- A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
+- Adding a book: the small notes beside each choice are dark enough to read
 - App: the list of names has buttons and links large enough for a finger
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes

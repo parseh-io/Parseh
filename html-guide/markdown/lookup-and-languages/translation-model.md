@@ -159,10 +159,10 @@ without changing those pages, and the developer notes say how
 python3 lib/getmt.py                 # which pairs are installed
 python3 lib/getmt.py fa en           # Persian to English, into mt/fa-en/
 python3 lib/getmt.py --engine        # only the engine, without a model
-python3 tests/mtcheck.py             # prove each installed pair runs in a real browser
+PARSEH_TEST_MT=mt python3 tests/smart/run.py --journeys core-translate   # prove each installed pair runs in a real browser
 ```
 
-`tests/mtcheck.py` needs Playwright and a Chromium; it opens the reading-help page,
+`tests/smart/journey/core-translate.mjs` needs Playwright and a Chromium; it opens the reading-help page,
 checks the engine is served as WebAssembly, and translates one sentence per
 installed pair.
 {{< /details >}}
