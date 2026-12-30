@@ -1,0 +1,373 @@
+[
+ {
+  "in": "fn/core-network.py",
+  "test": "a fresh install",
+  "file": "lib/network.py",
+  "from": "    return {\"port\": DEFAULT_PORT, \"vpn\": True, \"lan\": False, \"paired\": False, \"extra\": [],",
+  "to": "    return {\"port\": DEFAULT_PORT, \"vpn\": True, \"lan\": True, \"paired\": False, \"extra\": [],",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a fresh install",
+  "file": "lib/network.py",
+  "from": "def settings():\n    \"\"\"Everything, as the Settings page asks for it.\"\"\"\n",
+  "to": "def settings():\n    \"\"\"Everything, as the Settings page asks for it.\"\"\"\n    _write(_read())\n",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "    if a.version == 6 and a.ipv4_mapped:",
+  "to": "    if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "    return where(ip, doc or _read()) == LAN",
+  "to": "    return where(ip, doc or _read()) != LAN",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "    return where(ip) == SELF",
+  "to": "    return where(ip) != LAN",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "                return VPN\n            continue",
+  "to": "                return LAN\n            continue",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "            return LAN\n    return AWAY",
+  "to": "            return VPN\n    return AWAY",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "where a device knocks from",
+  "file": "lib/network.py",
+  "from": "        if not re.fullmatch(r\"[A-Za-z0-9]([A-Za-z0-9.-]{0,98}[A-Za-z0-9])?\", e):",
+  "to": "        if e.startswith(\"not\"):\n            continue\n        if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "this computer only is a shut door, not a rule",
+  "file": "lib/network.py",
+  "from": "    if doc[\"vpn\"] or doc[\"lan\"]:",
+  "to": "    if doc[\"vpn\"]:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "    given = re.sub(r\"[^A-Za-z0-9]\", \"\", str(given or \"\")).upper()",
+  "to": "    given = str(given or \"\").upper()",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "        _CODE[\"code\"], _CODE[\"made\"], _CODE[\"wrong\"] = \"\", 0.0, 0\n    return remember",
+  "to": "        pass\n    return remember",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "    return remember(name_from_agent(agent), ip), \"\"",
+  "to": "    return remember(\"a phone\", ip), \"\"",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "            _touch(known)\n            return True\n    return False",
+  "to": "            return False\n    return True",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "        if not live:\n            return \"\", (\"that code has run out",
+  "to": "        if not live:\n            return \"\", (\"no",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "    token = secrets.token_urlsafe(32)\n    now = time.time()",
+  "to": "    token = secrets.token_urlsafe(32)\n    now = time.time()\n    _write(dict(doc, devices={}))\n    return token",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a run of wrong guesses throws the code away",
+  "file": "lib/network.py",
+  "from": "            if _CODE[\"wrong\"] >= CODE_TRIES:",
+  "to": "            if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a run of wrong guesses throws the code away",
+  "file": "lib/network.py",
+  "from": "            return \"\", \"that code is wrong (%d tries left)\" % (CODE_TRIES - _CODE[\"wrong\"])",
+  "to": "            return \"\", \"that code is wrong\"",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a code lives fifteen minutes",
+  "file": "lib/network.py",
+  "from": "CODE_LIFE = 15 * 60",
+  "to": "CODE_LIFE = 16 * 60",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a code lives fifteen minutes",
+  "file": "lib/network.py",
+  "from": "        live = _CODE[\"code\"] and now - _CODE[\"made\"] <= CODE_LIFE",
+  "to": "        live = _CODE[\"code\"]",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a code lives fifteen minutes",
+  "file": "lib/network.py",
+  "from": "now - _CODE[\"made\"] > CODE_LIFE:",
+  "to": "False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device is forgotten",
+  "file": "lib/network.py",
+  "from": "        if token == what or token[:8] == what:",
+  "to": "        if token == what:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device is forgotten",
+  "file": "lib/network.py",
+  "from": "            doc[\"devices\"].pop(token)\n            _write(doc)",
+  "to": "            doc[\"devices\"] = {}\n            _write(doc)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device is forgotten",
+  "file": "lib/network.py",
+  "from": "        doc[\"devices\"] = {}\n        _write(doc)\n        return gone",
+  "to": "        return gone",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "what a device is called",
+  "file": "lib/network.py",
+  "from": "    return \"%s · %s\" % (what, who) if who else what",
+  "to": "    return \"%s, %s\" % (what, who)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "ANKICONNECT_PORT = 8765",
+  "to": "ANKICONNECT_PORT = 7654",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "                               \"(below %d needs administrator rights)\"",
+  "to": "                               \"(%d)\"",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "        if p != doc[\"port\"] and check_port:",
+  "to": "        if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "        doc[\"port\"] = p\n",
+  "to": "        pass\n",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "private=True,",
+  "to": "private=False,",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the port",
+  "file": "lib/network.py",
+  "from": "            why = free_port(p, bind_host(",
+  "to": "            why = free_port(p, bind_host() or bind_host(",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a certificate of your own",
+  "file": "lib/network.py",
+  "from": "        if not os.path.isfile(p):\n            raise NetworkError(\"there is no %s at %s\" % (what, p))",
+  "to": "        if not os.path.isfile(p):\n            return {}",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a certificate of your own",
+  "file": "lib/network.py",
+  "from": "    if not c or not k:\n        raise",
+  "to": "    if False:\n        raise",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a certificate of your own",
+  "file": "lib/network.py",
+  "from": "    return {\"cert\": c, \"key\": k}",
+  "to": "    return {}",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a certificate of your own",
+  "file": "lib/network.py",
+  "from": "        doc[\"cert\"] = _check_cert(changes[\"cert\"])",
+  "to": "        doc[\"cert\"] = _check_cert(changes[\"cert\"]) or doc[\"cert\"]",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "a device types the code once",
+  "file": "lib/network.py",
+  "from": "        if hmac.compare_digest(known, token):\n            _touch(known)\n            return True\n    return False",
+  "to": "        if hmac.compare_digest(known, token):\n            _touch(known)\n            return True\n    return True",
+  "why": "anybody is let in",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "<h1>This device has not been let in</h1>\n",
+  "to": "",
+  "why": "a blank page",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "  fetch('/settings/api/pair', {method",
+  "to": "  fetch('/pair', {method",
+  "why": "the code goes nowhere",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "<style>\n  :root { color-scheme: light dark; }\n  body { font: 17px",
+  "to": "<link rel=\"stylesheet\" href=\"/lib/parseh.css\"><style>\n  :root { color-scheme: light dark; }\n  body { font: 17px",
+  "why": "what it is refused is asked for",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "\"lock_port\": lockline(\"network.port\", where),",
+  "to": "\"lock_port\": \"\",",
+  "why": "no lock on the port",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "so all of it is changed on the computer %s runs on.</div>'",
+  "to": "so all of it is changed elsewhere (%s).</div>'",
+  "why": "not said where",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "'settings</button>' if may_all else \"\"),",
+  "to": "'settings</button>'),",
+  "why": "a Save that is refused",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "    if can[\"network.code\"]:\n",
+  "to": "    if True:\n",
+  "why": "another device could pass the code on",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "    can = {k: may(k, where) for k in SETTINGS}",
+  "to": "    can = {k: False for k in SETTINGS}",
+  "why": "the computer itself may change nothing",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "        \"paired\": _switch(\"paired\", \"Paired computers\",\n                          _paired_said(state), doc.get(\"paired\"), can[\"network.doors\"]),",
+  "to": "        \"paired\": _switch(\"paired\", \"Paired computers\",\n                          _paired_said(state), doc.get(\"paired\"), False),",
+  "why": "shut on the computer too",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-network.py",
+  "test": "the pages of the door",
+  "file": "lib/settingspage.py",
+  "from": "    can = {k: may(k, where) for k in SETTINGS}\n    save_keys",
+  "to": "    can = {k: True for k in SETTINGS}\n    save_keys",
+  "why": "open to anybody",
+  "reddens": []
+ }
+]
