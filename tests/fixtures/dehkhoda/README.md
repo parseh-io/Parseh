@@ -1,6 +1,6 @@
 # Stand-in Dehkhoda pages
 
-Pages WRITTEN for the tests of the Parseh link extension's dictionary reading (`tests/parseh_link_sites.mjs`,
+Pages WRITTEN for the tests of the Parseh link extension's dictionary reading (`tests/smart/fn/dictionary-sites.mjs`,
 `tests/parseh_link_dict.mjs`). They copy the STRUCTURE of the dictionary's entry pages as the owner saved four of
 them on 2026-12-25 (the containers and class names: `.words-container .list-view`, `.summary`, `.word-wrapper`
 in an element with its own `data-key`
