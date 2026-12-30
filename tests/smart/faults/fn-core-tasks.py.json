@@ -1,0 +1,407 @@
+[
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "            if total is not None:\n                t[\"total\"] = total\n        # the",
+  "to": "            if total is not None:\n                t[\"total\"] = 9\n        # the",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "    return {k: v for k, v in t.items() if not k.startswith(\"_\")}",
+  "to": "    return dict((k, v) for k, v in t.items() if k not in (\"_act\", \"_thread\"))",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "        return [dict(t) for t in _TASKS.values()]\n\n\ndef find",
+  "to": "        return [_clean(t) for t in _TASKS.values()]\n\n\ndef find",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "            os.replace(tmp, os.path.join(d, t[\"id\"] + \".json\"))",
+  "to": "            import shutil\n            shutil.copy(tmp, os.path.join(d, t[\"id\"] + \".json\"))",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "    if not _valid(tid):\n        return None",
+  "to": "    tid = os.path.basename(tid)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task is written at each change",
+  "file": "lib/tasks.py",
+  "from": "            t.update(state=\"done\", result=res, line=res.get(\"line\") or \"Done\", done",
+  "to": "            t.update(state=\"done\", result={\"dir\": \"\"}, line=res.get(\"line\") or \"Done\", done",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "work that fails says why",
+  "file": "lib/tasks.py",
+  "from": "            t.update(state=\"failed\", error=str(e), line=str(e))",
+  "to": "            t.update(state=\"failed\", error=\"it failed\", line=str(e))",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start goes on with what was left running",
+  "file": "lib/tasks.py",
+  "from": "                    t.update(resumed=True, _pending=True)",
+  "to": "                    t.update(_pending=True)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start goes on with what was left running",
+  "file": "lib/tasks.py",
+  "from": "line=res.get(\"line\") or \"Done\", done=",
+  "to": "line=\"Done\", done=",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start closes what nothing goes on with",
+  "file": "lib/tasks.py",
+  "from": "(t.get(\"done\") or 0) / total)\n                if total",
+  "to": "(t.get(\"total\") or 0) / total)\n                if total",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start closes what nothing goes on with",
+  "file": "lib/tasks.py",
+  "from": "                if total else \"Stopped when Parseh closed\")",
+  "to": "                if total else \"Stopped when Parseh closed — 0 % was done\")",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start closes what nothing goes on with",
+  "file": "lib/tasks.py",
+  "from": "        t.update(state=\"stopped\", line=line, error=line, stopped=True)\n    _write(t)",
+  "to": "        t.update(state=\"stopped\", line=line, error=line, stopped=True)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a start closes what nothing goes on with",
+  "file": "lib/tasks.py",
+  "from": "        mine = [dict(t) for t in _TASKS.values() if t.get(\"state\") in LIVE and _auto(t)]",
+  "to": "        mine = _records()",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "what a task was to make is there",
+  "file": "lib/tasks.py",
+  "from": "    if p and os.path.exists(p) and os.path.getmtime(p) >= (t.get(\"at\") or 0) - 1:",
+  "to": "    if p and os.path.exists(p):",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "what a task was to make is there",
+  "file": "lib/tasks.py",
+  "from": "    if p and os.path.exists(p) and os.path.getmtime(p) >= (t.get(\"at\") or 0) - 1:",
+  "to": "    if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "            t.update(state=\"waiting\", waiting=reason, unmetered=bool(unmetered), _woken=False)",
+  "to": "            t.update(state=\"waiting\", waiting=\"waiting\", unmetered=False, _woken=False)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/workstate.py",
+  "from": "        rec[\"waiting\"] = True\n",
+  "to": "        rec[\"waiting\"] = False\n",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "(t[\"id\"] == tid if tid else t.get(\"waiting\") == reason)",
+  "to": "True",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "            t.pop(\"waiting\", None)\n            t.pop(\"unmetered\", None)\n            t.pop(\"_woken\", None)",
+  "to": "            t.pop(\"_woken\", None)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "            \"needs_unmetered\": bool(mine) and all(t.get(\"state\") == \"waiting\" and t.get(\"unmetered\") for t in mine)}",
+  "to": "            \"needs_unmetered\": bool(mine)}",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "    return {\"pending\": len(mine),",
+  "to": "    return {\"pending\": 1,",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/tasks.py",
+  "from": "        if n:\n            _COND.notify_all()\n    return n",
+  "to": "    return n",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a task waits till it is woken",
+  "file": "lib/workstate.py",
+  "from": "            return dict(busy=bool(items), work",
+  "to": "            return dict(busy=any(not i.get(\"waiting\") for i in items), work",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "one task woken by its name",
+  "file": "lib/tasks.py",
+  "from": "(t[\"id\"] == tid if tid else t.get(\"waiting\") == reason)",
+  "to": "t.get(\"waiting\") == reason",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "what waits is known before the start has gone on with it",
+  "file": "lib/tasks.py",
+  "from": "    if not _STATE[\"loaded\"]:\n        mine +=",
+  "to": "    if _STATE[\"loaded\"]:\n        mine +=",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Stop keeps what arrived, and Start again goes on from it",
+  "file": "lib/tasksay.py",
+  "from": "    if _download(t) and state in tasks.LIVE and not",
+  "to": "    if state is None and not",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Stop keeps what arrived, and Start again goes on from it",
+  "file": "lib/tasks.py",
+  "from": "        if t.get(\"_stop\"):",
+  "to": "        if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Stop keeps what arrived, and Start again goes on from it",
+  "file": "lib/tasksay.py",
+  "from": "offers.append((\"go-on\", LABELS[\"again\"] if _download(t) else LABELS[\"go-on\"]))",
+  "to": "offers.append((\"go-on\", LABELS[\"go-on\"]))",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Stop keeps what arrived, and Start again goes on from it",
+  "file": "lib/tasks.py",
+  "from": "    _thread(t, _resumer_of(t))\n    return _clean(t)",
+  "to": "    return _clean(t)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Cancel throws away what arrived",
+  "file": "lib/tasks.py",
+  "from": "cancelled=True, dismissed=True)\n            _cleanup(t)\n    except Stopped",
+  "to": "cancelled=True, dismissed=True)\n    except Stopped",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a failure offers Start again, and the same work anew takes its place",
+  "file": "lib/tasks.py",
+  "from": "    _replace_ended(_same(dict(fields, resume=resume)))",
+  "to": "    pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a failure offers Start again, and the same work anew takes its place",
+  "file": "lib/tasksay.py",
+  "from": "\"failed\": t.get(\"state\") == \"failed\"",
+  "to": "\"failed\": False",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Parseh killed right after Stop or Cancel",
+  "file": "lib/tasks.py",
+  "from": "    if final:\n        _write(t)",
+  "to": "    if final:\n        pass",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "Parseh killed right after Stop or Cancel",
+  "file": "lib/tasks.py",
+  "from": "        final = isinstance(r, dict) and r.get(\"kind\") in _FINAL",
+  "to": "        final = True",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "records that ended go after a week",
+  "file": "lib/tasks.py",
+  "from": "                        if json.load(f).get(\"state\") not in ENDED:",
+  "to": "                        if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/tasks.py",
+  "from": "                    t.update(resumed=True, _pending=True)",
+  "to": "                    t.update(_pending=True)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/workstate.py",
+  "from": " + [r for r in local if r[\"id\"] not in acts]",
+  "to": " + local",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/workstate.py",
+  "from": "            return dict(busy=bool(items), work",
+  "to": "            return dict(busy=False, work",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/workstate.py",
+  "from": "            return dict(busy=bool(items), work",
+  "to": "            return dict(busy=True, work",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left waiting",
+  "file": "lib/workstate.py",
+  "from": "            return dict(busy=bool(items), work",
+  "to": "            return dict(busy=False, work",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a question kept open hears a task begin",
+  "file": "lib/workstate.py",
+  "from": "            if after == cursor() and left > 0:",
+  "to": "            if False:",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a question kept open hears a task begin",
+  "file": "lib/workstate.py",
+  "from": "tasks.on_change(_poke)",
+  "to": "tasks._LISTENERS.clear()",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a device asks for its work with its key",
+  "file": "serve.py",
+  "from": "        if appmode.on() and self._app_refused(method):\n            return\n        # SYNC",
+  "to": "        # SYNC",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "every kind of work is on one of the two lists",
+  "file": "serve.py",
+  "from": "tasks.resumer(\"reading\", _reading_resume, final=True)",
+  "to": "tasks.resumer(\"reading\", _reading_resume)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "every kind of work is on one of the two lists",
+  "file": "serve.py",
+  "from": "tasks.resumer(\"reading\", _reading_resume, final=True)",
+  "to": "tasks.resumer(\"readinq\", _reading_resume, final=True)",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a record in the folder of an older Parseh",
+  "file": "lib/tasks.py",
+  "from": "    for d in (where(),) + tuple(also):",
+  "to": "    for d in (where(),):",
+  "why": "an older record is not found",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/workstate.py",
+  "from": "    if t.get(\"resumed\"):\n        rec[\"resumed\"] = True\n",
+  "to": "",
+  "why": "not said to be gone on with",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "the work list names what was left open, once",
+  "file": "lib/workstate.py",
+  "from": "    return [task_record(t) for t in mine] + [r for r in local if r[\"id\"] not in acts]",
+  "to": "    return [task_record(t) for t in mine] + local",
+  "why": "listed twice",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a device asks for its work with its key",
+  "file": "lib/appadd.py",
+  "from": "    if t and t.get(\"state\") == \"stopped\":",
+  "to": "    if False:",
+  "why": "a word the add page does not know",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-tasks.py",
+  "test": "a device asks for its work with its key",
+  "file": "serve.py",
+  "from": "        if path == \"/__work/pending\" and appmode.on():",
+  "to": "        if False:",
+  "why": "not there",
+  "reddens": []
+ }
+]

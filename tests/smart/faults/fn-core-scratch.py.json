@@ -1,0 +1,203 @@
+[
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder is nobody's content",
+  "file": "lib/release.py",
+  "from": "\".tmp/\"",
+  "to": "\".tmq/\"",
+  "reddens": [
+   "no release carries it"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder is nobody's content",
+  "file": "lib/updater.py",
+  "from": "    if any(rel.startswith(n) for n in NEVER) or rel in NEVER_FILES:",
+  "to": "    if not (any(rel.startswith(n) for n in NEVER) or rel in NEVER_FILES):",
+  "reddens": [
+   "no update writes into it"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder it is made in",
+  "file": "lib/scratch.py",
+  "from": "    if moved and os.path.realpath(str(moved)) != OWN:\n        return str(moved)",
+  "to": "    if moved and os.path.realpath(str(moved)) == OWN:\n        return str(moved)",
+  "reddens": [
+   "a server on this folder that has not said so: never the program's own folder",
+   "a server whose folder was moved is followed"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder it is made in",
+  "file": "lib/scratch.py",
+  "from": "    if not _private:\n        _private.append(tempfile.mkdtemp(prefix=\"parseh-scratch-\"))\n        atexit.register(shutil.rmtree, _private[0], True)\n    return _private[0]",
+  "to": "    return OWN",
+  "reddens": [
+   "no server: never the program's own folder"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder it is made in",
+  "file": "lib/scratch.py",
+  "from": "    path = os.path.join(str(at) if at else root(), NAME)\n    os.makedirs",
+  "to": "    path = os.path.join(str(at) if at else root(), \"x\")\n    os.makedirs",
+  "reddens": [
+   "a file and a folder are made in .tmp/ of Parseh's own folder",
+   "or in the folder the caller names"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder it is made in",
+  "file": "lib/scratch.py",
+  "from": "    return tempfile.mkstemp(prefix=prefix, suffix=suffix, dir=folder(at))",
+  "to": "    return tempfile.mkstemp(dir=folder(at))",
+  "reddens": [
+   "with the names asked for"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "what a killed Parseh left",
+  "file": "lib/scratch.py",
+  "from": "            if st.st_mtime > limit:",
+  "to": "            if st.st_mtime < limit:",
+  "reddens": [
+   "what is older than a day goes, a folder too",
+   "what is younger stays"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "what a killed Parseh left",
+  "file": "lib/scratch.py",
+  "from": "            st = os.lstat(p)",
+  "to": "            st = os.lstat(p)\n            p = os.path.realpath(p)",
+  "reddens": [
+   "what a link points at, and what lies beside, is not touched"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "what a killed Parseh left",
+  "file": "lib/scratch.py",
+  "from": "    if not os.path.isdir(path) or os.path.islink(path):\n        return []",
+  "to": "    os.makedirs(path, exist_ok=True)",
+  "reddens": [
+   "no .tmp/, nothing to do, and none is made"
+  ]
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "serve.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-bundle-\", suffix=\".zip\")",
+  "to": "tempfile.mkstemp(prefix=\"parseh-bundle-\", suffix=\".zip\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "lib/shelf.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-shelf-\", suffix=\".zip\", at=root)",
+  "to": "tempfile.mkstemp(prefix=\"parseh-shelf-\", suffix=\".zip\", at=root)",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "lib/wholebackup.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-everything-\", suffix=\".zip\")",
+  "to": "tempfile.mkstemp(prefix=\"parseh-everything-\", suffix=\".zip\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "lib/configbackup.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-settings-\", suffix=\".zip\")",
+  "to": "tempfile.mkstemp(prefix=\"parseh-settings-\", suffix=\".zip\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "markdown/app/server.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-studio-\", suffix=\".zip\")",
+  "to": "tempfile.mkstemp(prefix=\"parseh-studio-\", suffix=\".zip\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "markdown/app/deckroutes.py",
+  "from": "scratch.mkstemp(prefix=\"parseh-decks-\", suffix=\".zip\")",
+  "to": "tempfile.mkstemp(prefix=\"parseh-decks-\", suffix=\".zip\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "markdown/app/webexport.py",
+  "from": "scratch.mkdtemp(prefix=\"parseh-export-\")",
+  "to": "tempfile.mkdtemp(prefix=\"parseh-export-\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "youtube/lib/anki_export.py",
+  "from": "scratch.mkdtemp(prefix=\"apkg-\")",
+  "to": "tempfile.mkdtemp(prefix=\"apkg-\")",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "lib/bundle.py",
+  "from": "tempfile.mkdtemp(prefix=STAGE, dir=parent)",
+  "to": "tempfile.mkdtemp(prefix=STAGE)",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "youtube/lib/import_apkg.py",
+  "from": ", dir=scratch.folder()) as tmp",
+  "to": ") as tmp",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "no backup, restore, export or upload is staged elsewhere",
+  "file": "youtube/lib/sync_apkg.py",
+  "from": ", dir=scratch.folder()) as tmp",
+  "to": ") as tmp",
+  "why": "staged in the system's folder",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-scratch.py",
+  "test": "the folder is nobody's content",
+  "file": "lib/updater.py",
+  "from": "\".tmp/\", \".cache/reader-meta/\")",
+  "to": "\".cache/reader-meta/\")",
+  "why": "an update may write there",
+  "reddens": []
+ }
+]
