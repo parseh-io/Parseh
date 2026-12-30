@@ -345,22 +345,20 @@ def build(say=lambda line, done=None, total=None: None, cancel=None, flags=None,
             INSTALL.update(state="installing")
         _let_go()
         _build(say, cancel, flags)
-        with LOCK:
-            INSTALL.clear()
-            INSTALL.update(state="complete", backend=backend)
+        end = {"state": "complete", "backend": backend}
     except BaseException as e:
         import download
-        with LOCK:
-            INSTALL.clear()
-            if isinstance(e, download.Cancelled):
-                INSTALL.update(state="stopped")
-            else:
-                INSTALL.update(state="failed", error=str(e)[:600])
+        end = {"state": "stopped"} if isinstance(e, download.Cancelled) else {"state": "failed", "error": str(e)[:600]}
         raise
     finally:
         _PROBE.clear()
         shutil.rmtree(os.path.join(HOME, "tmp"), ignore_errors=True)
-        _BUSY.release()
+        # said only once the next Install can go on: pressed while the folder was being removed, it was refused, and the
+        # scoring page stayed at "installing" until a restart
+        with LOCK:
+            INSTALL.clear()
+            INSTALL.update(end)
+            _BUSY.release()
 
 
 def _room(passing):
