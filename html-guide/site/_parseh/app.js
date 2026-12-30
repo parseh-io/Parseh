@@ -1165,7 +1165,7 @@ function parseClock(v, frac) {
 
 /* ---- recordings on a page -------------------------------------------
    What a file picker offers for a recording: lib/audiofile.py's ACCEPT,
-   written again here (tests/exercises.mjs holds the two together), and
+   written again here (tests/smart/page/studio-audio.mjs holds the two together), and
    the one list of extensions on a page: a recording's file name, and a
    path the dialect takes (audiofile.PATH_RE), are made from it.  The
    editor's own picker has its accept from the server. */
@@ -4271,12 +4271,12 @@ function initIndex() {
   const chipRow = $(".parseh-langs");
   function applyLangFilter() {
     let pick = sharedLang();
-    // a stored preference no chip offers (including a language with no
-    // remaining documents) would hide every card and mark
-    // no chip: read it as 'all' and put the store right, as parseh.js does
+    // a stored preference no chip offers would hide every card and mark
+    // no chip: the page shows all.  The choice of a language Parseh has is
+    // left alone, only an unknown code is put right, as parseh.js does
     if (pick !== "all" && chipRow && !$(`.chip[data-pick="${pick}"]`, chipRow)) {
+      if (!byCode[pick]) setSharedLang("all");
       pick = "all";
-      setSharedLang("all");
     }
     if (chipRow) $$(".chip", chipRow).forEach(c =>
       c.classList.toggle("on", c.dataset.pick === pick));
@@ -4781,6 +4781,19 @@ function initIndex() {
 
   loadTags();
   loadDocs();
+
+  // a shelf left open, shown again (as decks.js's): a sync that took a document away or brought one moved the
+  // library's stamp (serve.py /api/shelf-stamp), and the list is drawn again; never while cards are being picked
+  let shelfSeen = null;
+  const shelfLook = redraw => fetch("/api/shelf-stamp?kind=docs", {cache: "no-store", credentials: "same-origin"})
+    .then(r => r.json()).then(j => {
+      if (!j || !j.stamp) return;
+      if (shelfSeen === null || !redraw) { shelfSeen = j.stamp; return; }
+      if (j.stamp !== shelfSeen && !document.querySelector(".dk-selecting")) { shelfSeen = j.stamp; loadDocs(); loadTags(); }
+    }).catch(() => {});
+  shelfLook(false);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) shelfLook(true); });
+  addEventListener("pageshow", e => { if (e.persisted) shelfLook(true); });
 }
 
 /* ---------------- doc page ---------------- */
@@ -4880,11 +4893,17 @@ function bindBarHide() {
   follow();
   if (mq.addEventListener) mq.addEventListener("change", follow);
   // Tab moving along the topbar's row, which scrolls sideways on a phone:
-  // the control that takes the focus is brought into the row's view
+  // the control that takes the focus is brought into the row's view -- by the
+  // row alone: the page stays where it is read, with the bars away too (the
+  // focus comes back to the gear when its sheet is shut).  ◐ and ⚙ are always
+  // in view (.bar-tail).
   if (topbar) document.addEventListener("focusin", e => {
-    const row = mq.matches && e.target.closest ? e.target.closest(".topbar-actions") : null;
-    if (row && row.scrollWidth > row.clientWidth)
-      e.target.scrollIntoView({block: "nearest", inline: "nearest"});
+    const row = mq.matches && e.target.closest && !e.target.closest(".bar-tail") ? e.target.closest(".topbar-actions") : null;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const r = e.target.getBoundingClientRect(), b = row.getBoundingClientRect();
+    const end = b.right - (parseFloat(getComputedStyle(row).scrollPaddingInlineEnd) || 0);
+    if (r.left < b.left) row.scrollLeft += r.left - b.left;
+    else if (r.right > end) row.scrollLeft += Math.min(r.right - end, r.left - b.left);
   });
 }
 
