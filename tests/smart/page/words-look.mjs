@@ -2,6 +2,7 @@
 /* HOW THE WORDS PAGES LOOK, in the browser and in the app: nothing wider than the screen, one filled button, sheets of one shape,
    a way back, the words of what a deletion does.  What the buttons do: words.mjs, words-list.mjs, words-study.mjs. */
 import { page } from '../stage.mjs';
+import { theme } from '../../lib/words_read.mjs';
 import { reach } from '../../lib/words_answer.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words-look/' + scene, form, open: true});
@@ -95,6 +96,8 @@ page('look: a set another device has deleted', at('deleted elsewhere'), async t 
   await t.press(S + ' [data-wl-set-more]');
   await t.press('.wd-sheet [data-wl-set-delete]', {settle: false});
   await t.move(800);
+  const again = await t.post('/words/api/set-delete', {code: 'it', gloss: 'en', id: t.notes.gone, where: 'everywhere'});
+  t.eq([again.ok, again.gone, /already deleted/.test(again.said)], [true, true, true], 'the server answers the same to whoever asks again');
   t.eq([(await t.text('.wd-toast')).includes('already deleted'), await t.see(() => document.querySelector('.wd-toast').classList.contains('wd-bad')), await t.count(S)], [true, false, 0], 'deleted here too, the page says that it was already, as no error, and lets it go');
 });
 
@@ -119,6 +122,11 @@ for (const [form, scene] of [['desk', 'list'], ['mobile', 'list'], ['phone', 'ap
     const r = await t.see(() => { const p = document.createElement('span'); p.style.color = 'var(--accent)'; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove();
       return [...document.querySelectorAll('[data-wl-row]')].filter(r => /today|overdue/.test(r.textContent)).slice(0, 5).map(r => [...r.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.trim() && !e.closest('button,.wl-word,.wl-w') && getComputedStyle(e).color === c).map(e => e.classList.contains('wl-due')).join()); });
     t.eq([r.length > 0, [...new Set(r)]], [true, ['true']], form + ': in the row of a word that is due only its time is in colour');
+    if (!scene.startsWith('app/')) return;
+    t.has(await flat(t, '[data-wl-forgotten-line]'), /^1 word forgotten recently · Show it$/, form + ': a line says that a word was forgotten');
+    await t.press('[data-wl-forgotten-line] button');
+    const b = await t.box('[data-wl-forgotten]');
+    t.ok(b.top >= 0 && b.top < b.H - 40, form + ': Show it brings it into view', b);
   });
 
 /* ---------------- the pair's page */
@@ -129,11 +137,11 @@ for (const [form, scene] of [['desk', 'pair'], ['mobile', 'pair'], ...APP.map(f 
       return {order: top('.wd-studycard') < top('[data-wl-mine]') && top('[data-wl-mine]') < top('[data-wd-levels-card]'),
         filled: [...document.querySelectorAll('main a, main button')].filter(e => shown(e) && getComputedStyle(e).backgroundColor === fill).map(e => e.textContent.trim()),
         rows: [...document.querySelectorAll('.wl-setrow')].map(li => { const b = [...li.querySelectorAll('.wd-btn')].filter(shown), r = b.map(e => e.getBoundingClientRect()), one = f => new Set(r.map(x => Math.round(f(x)))).size;
-          return [!!li.querySelector('a.wl-set-name[href*="list?topic="]'), b.map(e => e.textContent.trim()).join('+'), one(x => x.top), one(x => x.height), Math.round(li.getBoundingClientRect().right - r.at(-1).right)].join(); })}; });
+          return [!!li.querySelector('a.wl-set-name[href*="list?topic="]'), b.map(e => e.textContent.trim()).join('+'), one(x => x.top), one(x => x.height), Math.round(r[0].height), Math.round(li.getBoundingClientRect().right - r.at(-1).right)].join(); })}; });
     t.eq([d.order, d.filled], [true, behind && !app ? ['Study', 'Build it again'] : ['Study']], form + ': Study first, then your words and sets, then the levels; one filled button');
     t.eq([d.rows.length, new Set(d.rows).size, /^true,Study\+Cram…\+More…,1,1,/.test(d.rows[0])], [2, 1, true], form + ': both sets have one shape, the long name too: a link, then Study, Cram… and More… in a line');
     t.all(await t.see(() => [...document.querySelectorAll('details.wd-fold')].map(d => { const was = d.open; d.open = true; const s = d.querySelector(':scope > summary'), n = s.nextElementSibling, o = n && n.getClientRects().length ? s.getBoundingClientRect().bottom - n.getBoundingClientRect().top : 0; d.open = was; return o; })), x => x <= .5, form + ': a fold opened covers nothing of its first line');
-    if (app) return;
+    if (app) { await theme(t, 'dark'); t.eq(await t.see(() => { const fill = getComputedStyle(document.querySelector('[data-study]')).backgroundColor; return [...document.querySelectorAll('main a, main button')].filter(e => e.getClientRects().length && getComputedStyle(e).backgroundColor === fill).map(e => e.textContent.trim()); }), ['Study'], form + ': in the dark too, one filled button'); return; }
     t.eq(await t.see(() => ['[data-wd-sources]', '[data-wd-machine-card]'].map(s => document.querySelector(s).open)), [false, false], form + ': the cards that explain are folded');
     t.has(await flat(t, '[data-wd-sources] summary'), ' · Get the frequency list', form + ': and say what they offer');
     t.eq(await t.see(() => { const b = document.querySelector('[data-wd-pack-delete]'), g = [...b.parentElement.children].filter(e => e.getClientRects().length), y = b.getBoundingClientRect().top; return [b.classList.contains('wl-danger'), b.parentElement.lastElementChild === b, g.every(e => Math.abs(e.getBoundingClientRect().top - y) < 3)]; }), [true, true, true], form + ': Delete the practice pack… is the last of its line, in the colour of what deletes');
@@ -173,12 +181,12 @@ for (const form of APP)
     t.eq([b.title, b.back, b.home, b.acts, b.heading], ['Words · Italian', '/words/?all', true, true, 'small'], form + ': the pair\'s page: its name on the bar, ← and ⌂, its heading one small line');
     await reads('#wd-root');
     await t.open(LIST); b = await bar();
-    t.eq([b.title, b.home, b.acts, b.heading, b.line], ['Your words', true, true, 'none', false], form + ': Your words: the page does not say its name again');
+    t.eq([b.title, !!b.back, b.home, b.acts, b.heading, b.line], ['Your words', true, true, true, 'none', false], form + ': Your words: the page does not say its name again');
     await reads('#wl-root');
     await t.open(WORD(t)); b = await bar();
-    t.eq([b.title, b.home, b.acts, b.heading, b.line], [t.notes.word, true, true, 'none', false], form + ': a word\'s page: the word on the bar');
+    t.eq([b.title, !!b.back, b.home, b.acts, b.heading, b.line], [t.notes.word, true, true, true, 'none', false], form + ': a word\'s page: the word on the bar');
     await t.open(PAIR + 'study'); b = await bar();
-    t.eq([b.title, b.home, b.acts], ['Study', true, true], form + ': the study page');
+    t.eq([b.title, !!b.back, b.home, b.acts], ['Study', true, true, true], form + ': the study page');
   });
 
 /* ---------------- the study page after a wrong choice */

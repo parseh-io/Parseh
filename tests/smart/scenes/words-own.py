@@ -23,7 +23,9 @@ def stand(s, app=False, ties=None):
     sc.LOADED["words"].stand(s, app)
     if ties is not None:
         assert hasattr(wordsentences, "align"), "lib/wordsentences.py asks the sentence model by another name"
-        wordsentences.align = lambda *_a, **_k: {"ok": True, "available": True, "links": ties}
+        # (a sentence that begins with Oggi has every word one place further on)
+        wordsentences.align = lambda *a, **k: {"ok": True, "available": True, "links": [
+            [i + any("Oggi" in str(x) for x in [*a, *k.values()]), j] for i, j in ties]}
     d = s.tree / "words" / "it-en" / "schedule"
     sc.LOADED["words"].later("the schedules")(lambda: {f.name: hashlib.sha1(f.read_bytes()).hexdigest() for f in sorted(d.glob("*.json"))})
 

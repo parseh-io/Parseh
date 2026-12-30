@@ -39,7 +39,7 @@ for (const [scene, form, wide, key] of [['a compound', 'desk'], ['a compound', '
       if (phase === 'after') await answer(t);
       for (const [w, alone] of [['تماس', 'تماس'], ['گرفتم', 'گرفتن']]) {
         const c = await tap(t, w, {key}), m = `${n}${phase} the answer, ${w}: `;
-        t.eq([c.first, c.alone], [[CALL], [alone]], m + 'the compound first, then the word alone');
+        t.eq([c.first, c.label[0], c.alone], [[CALL], 'The word alone', [alone]], m + 'the compound first, then "The word alone"');
         t.has(c.means, 'call', m + 'with what the compound means');
         t.eq(c.lit, ['تماس', 'گرفتم'], m + 'both words are lit');
         t.lacks(c.text, 'اندازه', m + 'and no other compound of the verb');

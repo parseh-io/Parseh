@@ -20,6 +20,7 @@ for (const [form, a] of [['desk', ''], ['mobile', ''], ['phone', 'app/']]) {
     }
     const TIE = '[data-status] [data-wd-build-freq], [data-status] [data-wd-build-dict]';
     t.eq([await t.count(TIE), (await t.text('[data-status] [data-wd-build-freq]')).includes('gets the frequency list for Hindi (438 KB)')], [2, true], form + ': building again gets the frequency list, with its size, and the dictionary first');
+    if (await t.count('[data-wd-freq]')) t.eq(await t.attr('[data-wd-freq]', 'data-freq'), 'none', form + ': the frequency list\'s row says that it is not here');
     t.lacks((await t.texts(TIE + ', [data-wd-freq]')).join(' '), /\bfew\b/i, form + ': that line does not say "few" again');
   });
   page('few: Italian, ' + form, at(a + 'it-en', form), async t => {

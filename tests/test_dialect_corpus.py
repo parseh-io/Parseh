@@ -75,7 +75,7 @@ class Case(unittest.TestCase):
         self.dir = os.path.join(self.tmp.name, "corpus")
         self.patch = patch.object(corpus, "CORPUS_DIR", self.dir)
         self.patch.start()
-        # no collection from outside Tatoeba (tests/test_outside.py builds with them)
+        # no collection from outside Tatoeba (tests/smart/fn/words-outside.py builds with them)
         self.no_outside = patch.object(getcorpus, "OUTSIDE", False)
         self.no_outside.start()
 

@@ -11,7 +11,7 @@ export const nth = async (t, sel, i = 0, words = '') => {
 // the buttons and lists under `sel` a finger cannot press in 48 px (a link of the Dictionary's too: its place is wider than its text) -> [what it says, wide, high]
 export const small = (t, sel) => t.see(sel => {
   const out = [];
-  for (const r of document.querySelectorAll(sel)) for (const e of r.querySelectorAll('button, select, summary, input, .pz-dictlink')) {
+  for (const r of document.querySelectorAll(sel)) for (const e of r.querySelectorAll('button, a[href], select, input, textarea, summary, [role=button]')) {
     if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
     const box = /^(checkbox|radio)$/.test(e.type) ? e.closest('label') || e : e;
     box.scrollIntoView({block: 'center'});

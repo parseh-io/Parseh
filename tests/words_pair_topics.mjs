@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { chromium, webkit } from 'npm:playwright-core@1.52.0';
-import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { webkit } from 'npm:playwright-core@1.52.0';
+import { assert, eq, failed, done } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
-// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_pair_topics.mjs
-//      WORDS_SHOTS=<dir> saves the screenshots; WEBKIT=1 also drives the phone's pages in WebKit (Safari's engine,
+// (In Chromium: tests/smart/page/words-pair.mjs.  Here WebKit, with WEBKIT=1; without it only the hub is asked.)
+// Run: PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_pair_topics.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots; WEBKIT=1 drives the phone's and the tablet's pages in WebKit (Safari's engine,
 //      PLAYWRIGHT_BROWSERS_PATH pointing at an installed one)
 //
 // a0.8.1, LANE E: THE WORDS DOOR'S PAIR AND ITS TOPICS, DRIVEN on the REAL hub (tests/words_pair_harness.py: an
 // English book glossed in English, words/en-en/ and words/xx-en/ left on disk, a Spanish-English pack whose largest
-// topic is "Islam"), with a mouse at 1280x800 and a finger at 390x844 (the mobile mode):
+// topic is "Islam"), with a finger at 390x844 and 820x1180 (the mobile mode):
 //
 //  a) NEVER ONE LANGUAGE TWICE (8.2): the door's rows link no pair of one language and none of a language removed;
 //     the English row goes to English-Italian; on the chooser, every language chosen as the one learned leaves the
@@ -61,7 +62,6 @@ async function shot(page, name, full = false) {
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
 }
 const readTree = async rel => { try { return await Deno.readTextFile(`${TMP}/${rel}`); } catch (_) { return null; } };
-const bin = Deno.env.get('CHROME_BIN');
 let browser, failure;
 async function ctxOf(engine, kind, lang, noWorker, dark) {
   // a phone and a tablet are both the mobile mode, a finger on a touch screen
@@ -295,19 +295,13 @@ async function looks(engine, kind, tag) {
 }
 
 try {
-  browser = await chromium.launch({executablePath: bin || undefined});
   // the hub's Words count leaves out the refused folder (en-en holds a word due)
   const ov = await (await fetch(B + '/words/api/overview')).json();
   eq(ov.languages.filter(L => L.glossed === L.code).map(L => L.code), [], 'no language is glossed in itself');
-  for (const [kind, tag] of [['desk', 'computer'], ['phone', 'phone']]) {
-    await pairs(browser, kind, tag);
-    await topics(browser, kind, tag);
-  }
   if (Deno.env.get('WEBKIT')) {
     let wk = null;
     try { wk = await webkit.launch(); } catch (e) { console.log('  WebKit did not launch: ' + String(e.message).split('\n')[0]); }
     if (wk) {
-      const save = browser;
       browser = wk;
       try {
         for (const kind of ['phone', 'tablet']) {
@@ -315,7 +309,7 @@ try {
           await topics(wk, kind, 'webkit-' + kind);
           await looks(wk, kind, 'webkit-' + kind);
         }
-      } finally { browser = save; await wk.close(); }
+      } finally { browser = null; await wk.close(); }
     }
   }
 } catch (e) { failure = e; }
