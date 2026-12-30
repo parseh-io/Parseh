@@ -1,0 +1,1001 @@
+[
+ {
+  "in": "page/words.mjs",
+  "test": "words: + Add a word",
+  "file": "lib/words.js",
+  "from": "        var b = el('<button type=\"button\" class=\"wd-chip\" aria-pressed=\"false\" dir=\"auto\"></button>');",
+  "to": "        var b = el('<button type=\"button\" class=\"wd-chiq\" aria-pressed=\"false\" dir=\"auto\"></button>');",
+  "reddens": [
+   "its translations as chips"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: + Add a word",
+  "file": "lib/words.js",
+  "from": "        var typed = q('[data-own]', c).value.trim(), meaning = typed || chosen;",
+  "to": "        var typed = q('[data-own]', c).value.trim(), meaning = typed && chosen;",
+  "reddens": [
+   "\"Added by me\" is a topic of its own",
+   "a word added and not yet shown: it comes first already, with no review to bring forward",
+   "added, and the field is empty for the next one",
+   "added: \"it comes first in the next session\"",
+   "typed again: \"you added this word already\", first in the next session"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: + Add a word",
+  "file": "lib/words.js",
+  "from": "      if (waiting) return el('<p class=\"wd-note\" data-already>You added this word already: it comes first in the next session.</p>');",
+  "to": "      if (!(waiting)) return el('<p class=\"wd-note\" data-already>You added this word already: it comes first in the next session.</p>');",
+  "reddens": [
+   "not yet shown, it has no review to bring forward"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: + Add a word",
+  "file": "lib/words.js",
+  "from": "    i.setAttribute('spellcheck', 'false');\n",
+  "to": "",
+  "why": "the browser checks the spelling of a word being learned",
+  "reddens": [
+   "the typed field turns autocorrect, capitals, suggestions and spelling off"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind its shelf",
+  "file": "lib/wordjobs.py",
+  "from": "            return \"your books and videos changed after the pack was built (%s)\" % \", \".join(",
+  "to": "            return \"your books and videos changeq after the pack was built (%s)\" % \", \".join(",
+  "reddens": [
+   "a pack whose shelf moved is behind and names the video"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind its shelf",
+  "file": "lib/words.js",
+  "from": "        if (!(againShown && p.state !== 'missing') || otherBehind) h += '<p class=\"wd-row\" data-wd-build-row><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-wd-build>' +",
+  "to": "        if (!(againShown && p.state !== 'missing') || otherBehind) h += '<p class=\"wd-row\" data-wd-build-row><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-wd-builq>' +",
+  "reddens": [
+   "Build it again is offered",
+   "and says so"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "        'which are not on ' + HERE + ': the button below gets them, and the pack is built again from them.' :",
+  "to": "        'which are not on ' + HERE + ': the buttoq below gets them, and the pack is built again from them.' :",
+  "reddens": [
+   "the Persian card says building needs the sentences first"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "      h += '<p class=\"wd-row\"><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-get-corpus' + (ok ? ' data-and-build' : '') + '>' +",
+  "to": "      h += '<p class=\"wd-row\"><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-get-corpuq' + (ok ? ' data-and-build' : '') + '>' +",
+  "reddens": [
+   "and its one button says so, with the size",
+   "the one button"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "      var needs = !DEV && p.action !== 'sync' && p.action !== 'maker' && !s.corpus.installed;",
+  "to": "      var needs = !DEV && p.action !== 'sync' && p.action !== 'maker' && s.corpus.installed;",
+  "why": "the card asks for sentences only where they are here",
+  "reddens": [
+   "and does not say to build what cannot be built"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "    } else if (s.corpus.installed) {\n      if (offerFirst) h += offersHtml;",
+  "to": "    } else if (s.corpus.installed || ok) {\n      if (offerFirst) h += offersHtml;",
+  "why": "a build is offered with no sentences to build from",
+  "reddens": [
+   "no Build button that could not build"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "offers = s.offers || [];",
+  "to": "offers = (s.offers || []).concat([{id: 'x', name: 'Another', size: 1}]);",
+  "why": "a pack is offered from a computer that is not paired",
+  "reddens": [
+   "a pack built here, no partner: nothing to fetch from another computer"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair in the app",
+  "file": "lib/words.css",
+  "from": ".wd-card{background:var(--card,#fff);",
+  "to": ".wd-card{width:120rem;background:var(--card,#fff);",
+  "why": "a card is far wider than the page",
+  "reddens": [
+   "the pair's page in the app: nothing sideways"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair in the app",
+  "file": "lib/words.js",
+  "from": "      h += '<p data-pack-state=\"current\">Ready, ' + (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "to": "      h += '<p data-pack-statq=\"current\">Ready, ' + (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "reddens": [
+   "in the app: the pack's card names where its topics come from"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.css",
+  "from": ".wd-check{justify-content:flex-start;flex-wrap:nowrap;align-items:center;gap:10px;min-height:44px;cursor:pointer}",
+  "to": ".wd-checq{justify-content:flex-start;flex-wrap:nowrap;align-items:center;gap:10px;min-height:44px;cursor:pointer}",
+  "reddens": [
+   "every tick beside its words on one row, the row at least 44 px"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-settings summary{padding:12px 0;min-height:48px;box-sizing:border-box}",
+  "to": "html[data-mode=mobile] .wd-settingq summary{padding:12px 0;min-height:48px;box-sizing:border-box}",
+  "reddens": [
+   "the pair's page at 390px, its folds open: every control 48 px tall",
+   "the pair's page at 390px: every control 48 px tall"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-settings summary{padding:12px 0;min-height:48px;box-sizing:border-box}",
+  "to": "html[data-mode=mobile] .wd-settings summary{min-width:2000px;padding:12px 0;min-height:48px;box-sizing:border-box}",
+  "reddens": [
+   "a tap opens it",
+   "the pair's page at 390px: nothing sideways"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-height:92%;box-sizing:border-box;",
+  "to": "html[data-mode=mobile] .wd-sheet{display:none!important;max-width:none;border-radius:14px 14px 0 0;max-height:92%;box-sizing:border-box;",
+  "reddens": [
+   "the sheet comes up from the foot of the screen"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.js",
+  "from": "    c.open = key in FOLD ? FOLD[key] : !(PHONE || closed);",
+  "to": "    c.open = key in FOLD ? FOLD[key] : true;",
+  "why": "every card comes open on a phone",
+  "reddens": [
+   "a phone: \"Where the levels come from\" folded",
+   "and \"A machine's reading\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair with its pack",
+  "file": "lib/words.js",
+  "from": "      h += '<p data-pack-state=\"current\">Ready, ' + (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "to": "      h += '<p data-pack-state=\"current\">Ready, ' - (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "reddens": [
+   "and says which sources and helps its words have: none it did not use",
+   "and says which sources and helps its words have: the senses",
+   "and says which sources and helps its words have: the third language",
+   "and says which sources and helps its words have: the topics",
+   "and says which sources and helps its words have: your chunks",
+   "the pack is ready"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair with its pack",
+  "file": "lib/words.js",
+  "from": "      q('.wd-rname', li).textContent = levelName(L.level);",
+  "to": "      ;",
+  "reddens": [
+   "one row per band: level 1 and level 2"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair with its pack",
+  "file": "lib/words.js",
+  "from": "      var li = el('<li class=\"wd-r wd-lv\" data-level=\"' + L.level + '\"><span class=\"wd-rname\"></span><span class=\"wd-rcount\"></span></li>');",
+  "to": "      var li = el('<li class=\"wd-r wd-lv\" data-leveq=\"' + L.level + '\"><span class=\"wd-rname\"></span><span class=\"wd-rcount\"></span></li>');",
+  "reddens": [
+   "a band says its words, new, learning and known"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair with its pack",
+  "file": "lib/words.js",
+  "from": "    q('[data-hidden]', c).textContent = s.topics_hidden ? plural(s.topics_hidden, 'smaller topic') + ' not shown: a topic is ' +",
+  "to": "    q('[data-hidden]', c).textContent = s.topics_hidden ? plural(s.topics_hidden, 'smalleq topic') + ' not shown: a topic is ' +",
+  "reddens": [
+   "topics too small to offer are counted, not shown"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a stored 3",
+  "file": "lib/wordstore.py",
+  "from": "        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= SOURCE_SCALE:",
+  "to": "        if not (not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= SOURCE_SCALE):",
+  "reddens": [
+   "a 3 is still kept",
+   "a stored 3 shows as 2"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a thin pair gets its dictionary first",
+  "file": "lib/words.js",
+  "from": "          (p.state === 'missing' ? 'Build the practice pack' : 'Build it again') +",
+  "to": "          (p.state === 'missing' ? 'Build the practicq pack' : 'Build it again') +",
+  "reddens": [
+   "the button carries the size"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a thin pair gets its dictionary first",
+  "file": "lib/words.js",
+  "from": "        h += '<div class=\"wd-progress\" data-wd-build-line><span></span><progress max=\"1\" value=\"0\"></progress>' +",
+  "to": "        h += '<div class=\"wd-progress\" data-wd-build-linq><span></span><progress max=\"1\" value=\"0\"></progress>' +",
+  "reddens": [
+   "and the page says it came with the pack",
+   "pressed: the build's line says it is getting the dictionary first",
+   "the pack is built after it"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a thin pair gets its dictionary first",
+  "file": "lib/words.js",
+  "from": "        if (dp.fetch) h += '<p class=\"wd-dim\" data-wd-build-dict' + (miss.dict ? ' data-wd-missed' : '') + '>' + (miss.dict ?",
+  "to": "        if (!(dp.fetch)) h += '<p class=\"wd-dim\" data-wd-build-dict' + (miss.dict ? ' data-wd-missed' : '') + '>' + (miss.dict ?",
+  "reddens": [
+   "Catalan: the card says the build gets the dictionary first, and its size",
+   "nothing more to get: the offer is gone"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a thin pair without a network",
+  "file": "lib/words.js",
+  "from": "        if (dp.fetch) h += '<p class=\"wd-dim\" data-wd-build-dict' + (miss.dict ? ' data-wd-missed' : '') + '>' + (miss.dict ?",
+  "to": "        if (dp.fetch) h += '<p class=\"wd-dim\" data-wd-build-dicq' + (miss.dict ? ' data-wd-missed' : '') + '>' + (miss.dict ?",
+  "reddens": [
+   "the offer stays for the next build"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a thin pair without a network",
+  "file": "lib/words.js",
+  "from": "    var bb = q('[data-wd-build]', c);",
+  "to": "    var bb = q('[data-wd-builq]', c);",
+  "reddens": [
+   "Turkish without a network: the dictionary's line says why it has none",
+   "Turkish without a network: the pack is built",
+   "and says it once: no second line of the same reason on the card",
+   "the frequency list's reason, once too"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word studied, added again",
+  "file": "lib/words.js",
+  "from": "      q('[data-bring]', p).addEventListener('click', function () {",
+  "to": "      q('[data-bring]', p).addEventListener('xclick', function () {",
+  "reddens": [
+   "\"Bring its next review forward\", offered after a plain Add, brings it forward",
+   "\"Bring its next review forward\", offered after a plain Add: said"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word studied, added again",
+  "file": "lib/words.js",
+  "from": "      var p = el('<p class=\"wd-note\" data-already>You are already studying this word. <button type=\"button\" class=\"wd-btn\" data-bring>Bring its next review forward</button></p>');",
+  "to": "      var p = el('<p class=\"wd-note\" data-alreadq>You are already studying this word. <button type=\"button\" class=\"wd-btn\" data-bring>Bring its next review forward</button></p>');",
+  "reddens": [
+   "studied now: \"already\" again, with its review to bring forward"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word with a chunk of the learner's, desk",
+  "file": "lib/wordgen.py",
+  "from": "            \"chunk\": \"A passage of your own %s, with the meaning you saved.\"",
+  "to": "            \"chunk\": \"A passage of youq own %s, with the meaning you saved.\"",
+  "reddens": [
+   "a chunk of the learner's says it came from a video"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word with a chunk of the learner's, desk",
+  "file": "lib/wordgen.py",
+  "from": "            o[\"place\"] = \"line %d, chunk %d\" % (si + 1, ci + 1)",
+  "to": "            o[\"place\"] = \"line %d, chunq %d\" % (si + 1, ci + 1)",
+  "reddens": [
+   "a chunk of the learner's says which video, and where"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word with a chunk of the learner's, desk",
+  "file": "lib/words.css",
+  "from": ".wd-sent{border-top:",
+  "to": ".wd-sent{width:100vw;border-top:",
+  "why": "a sentence is as wide as the window, inside the margins",
+  "reddens": [
+   "the word's page: nothing sideways"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word with a chunk of the learner's, desk",
+  "file": "lib/wordspage.py",
+  "from": "        parts.append('<div class=\"wd-sent%s\" data-ref=\"%s\"><p %s class=\"wd-src\">%s</p>%s'",
+  "to": "        parts.append('<div class=\"wd-sent%s\" data-req=\"%s\"><p %s class=\"wd-src\">%s</p>%s'",
+  "reddens": [
+   "a word's page lists its sentences in the list's order: the video's chunk first"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordgen.py",
+  "from": "            o[\"tatoeba\"] = [dict(t, name=language_name(t.get(\"lang\"))) if isinstance(t, dict) else t",
+  "to": "            o[\"tatoebq\"] = [dict(t, name=language_name(t.get(\"lang\"))) if isinstance(t, dict) else t",
+  "reddens": [
+   "and the middle sentence's number and author"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/words.js",
+  "from": "          say(r.state === 'already' ? 'It is in ' + r.deck.name + ' already.' : 'Copied into ' + r.deck.name + '.');",
+  "to": "          say(r.state === 'already' ? 'It is in ' + r.deck.name + ' already.' : 'Copieq into ' + r.deck.name + '.');",
+  "reddens": [
+   "Copy into a deck… from the word's page goes into the same deck"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/words.js",
+  "from": "        var on = b.getAttribute('data-wd-form1') === '1';",
+  "to": "        var on = b.getAttribute('data-wd-formq') === '1';",
+  "reddens": [
+   "kept in the word's schedule file",
+   "the button turned",
+   "the line says what is on now"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "            bits.append('Tatoeba <a href=\"https://tatoeba.org/sentences/show/%s\" target=\"_blank\" rel=\"noopener\">#%s</a>'",
+  "to": "            bits.append('Tatoeba <a href=\"https://tatoebq.org/sentences/show/%s\" target=\"_blank\" rel=\"noopener\">#%s</a>'",
+  "reddens": [
+   "Tatoeba's links are the page's accent"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "           if on else \"You type this word once you know it a little.\")",
+  "to": "           if on else \"You type this word once you know it a littlq.\")",
+  "reddens": [
+   "and says what is on now"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "        bits.append(\"through %s%s\" % (esc(o.get(\"via_name\") or o[\"via\"]),",
+  "to": "        bits.append(\"througq %s%s\" % (esc(o.get(\"via_name\") or o[\"via\"]),",
+  "reddens": [
+   "a pivoted one says the language it went through, by name, and the middle sentence"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "        parts.append('<div class=\"wd-sent%s\" data-ref=\"%s\"><p %s class=\"wd-src\">%s</p>%s'",
+  "to": "        parts.append('<div class=\"wd-senq%s\" data-ref=\"%s\"><p %s class=\"wd-src\">%s</p>%s'",
+  "reddens": [
+   "its four sentences"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "        parts.append('<h2 class=\"wd-h2\">Senses</h2><ul class=\"wd-list\">')",
+  "to": "        parts.append('<h2 class=\"wd-h2\">Senses</h2><ul class=\"wd-lisq\">')",
+  "reddens": [
+   "its senses: dog"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word's page",
+  "file": "lib/wordspage.py",
+  "from": "    label = \"Ask me to type this word again\" if on else \"Let me choose this word, not type it\"",
+  "to": "    label = \"Ask me to type this word again\" if on else \"Let me choosq this word, not type it\"",
+  "reddens": [
+   "the word's page offers to choose the word, not type it"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: building a pack",
+  "file": "lib/words.js",
+  "from": "        h += '<div class=\"wd-progress\" data-wd-build-line><span></span><progress max=\"1\" value=\"0\"></progress>' +",
+  "to": "        h += '<div class=\"wd-progress\" data-wd-build-linq><span></span><progress max=\"1\" value=\"0\"></progress>' +",
+  "reddens": [
+   "Build the practice pack: the task's line is drawn (\"Reading the sentences …\")",
+   "and when it is done the pair has its levels"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: building a pack",
+  "file": "lib/wordspage.py",
+  "from": "        label = \"Building the practice pack: %s glossed in %s%s\" % (L.name, G.name, jobplace.here_said())",
+  "to": "        label = \"Building the practicq pack: %s glossed in %s%s\" % (L.name, G.name, jobplace.here_said())",
+  "reddens": [
+   "and it is on the activity list, as every long work is"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language",
+  "file": "lib/words.css",
+  "from": ".wd-lang .wd-name{margin-inline-start:.45em}",
+  "to": ".wd-lang .wd-namq{margin-inline-start:.45em}",
+  "reddens": [
+   "each language's own name and its English one apart, on the computer"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language",
+  "file": "lib/words.js",
+  "from": "          (L.name && L.name !== L.native ? '<span class=\"wd-name\">' + esc(L.name) + '</span>' : '') +",
+  "to": "          (L.name && L.name === L.native ? '<span class=\"wd-name\">' + esc(L.name) + '</span>' : '') +",
+  "reddens": [
+   "no language named twice (\"English English\")"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language",
+  "file": "lib/words.js",
+  "from": "      var h = '<ul class=\"wd-langs\">';",
+  "to": "      var h = '<ul class=\"wd-langq\">';",
+  "reddens": [
+   "the eleven languages are there"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language, on a phone",
+  "file": "lib/words.css",
+  "from": ".wd-lang .wd-name{margin-inline-start:.45em}",
+  "to": ".wd-lanq .wd-name{margin-inline-start:.45em}",
+  "reddens": [
+   "on a phone too, each language's own name and its English one apart (Persian, Japanese, Hindi…)"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language, on a phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-lang{display:inline-flex;align-items:center;min-height:48px}",
+  "to": "html[data-mode=mobile] .wd-lanq{display:inline-flex;align-items:center;min-height:48px}",
+  "reddens": [
+   "the home at 390px: every control 48 px tall"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: every language, on a phone",
+  "file": "lib/words.js",
+  "from": "          h += ' <a class=\"wd-also\" href=\"' + pairHref(p.code, p.gloss) + '\">glossed in ' + esc(p.gloss_name) +",
+  "to": "          h += ' <a class=\"wd-alsq\" href=\"' + pairHref(p.code, p.gloss) + '\">glossed in ' + esc(p.gloss_name) +",
+  "reddens": [
+   "on a phone, each \"glossed in …\" link a finger's height"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
+  "from": "      h += '<p class=\"wd-row\"><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-get-corpus' + (ok ? ' data-and-build' : '') + '>' +",
+  "to": "      h += '<p class=\"wd-row\"><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-get-corpuq' + (ok ? ' data-and-build' : '') + '>' +",
+  "reddens": [
+   "Get the sentences here… is what it offers"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
+  "from": "      h += '<p data-pack-state=\"missing\">The door makes its exercises from sentences people translated (Tatoeba), ' +",
+  "to": "      h += '<p data-pack-statq=\"missing\">The door makes its exercises from sentences people translated (Tatoeba), ' +",
+  "reddens": [
+   "German has no pack"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
+  "from": "      var box = '<p><b>' + esc(label) + '</b>: <b data-dl>' + (dl ? size(dl) : 'its size is not known yet') + '</b> will be downloaded' +",
+  "to": "      var box = '<p><b>' + esc(label) + '</b>: <b data-dq>' + (dl ? size(dl) : 'its size is not known yet') + '</b> will be downloaded' +",
+  "reddens": [
+   "Get them: the size is said before anything starts (12 MiB, said in MB as Settings says it)"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
+  "from": "    postJ('/lookup/api/plan', {kind: 'corpus', key: key}).then(function (p) {",
+  "to": "    postJ('/lookup/api/getcorpus', {code: s.code, gloss: s.gloss});\n    postJ('/lookup/api/plan', {kind: 'corpus', key: key}).then(function (p) {",
+  "why": "the download starts as the sheet opens, before Get",
+  "reddens": [
+   "and nothing has started"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
+  "from": "    return free != null ? '<p class=\"wd-dim\" data-room>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
+  "to": "    return free != null ? '<p class=\"wd-dim\" data-rooq>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
+  "reddens": [
+   "and the room there is"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/wordspage.py",
+  "from": "    return {\"offers\": syncpacks.offers(code, gloss), \"free\": free,",
+  "to": "    return {\"offers\": syncpacks.offers(code, gloss) or [{\"id\": \"\", \"name\": \"a paired computer\", \"size\": 0}], \"free\": free,",
+  "why": "a pack is offered from a computer that is not paired",
+  "reddens": [
+   "no \"Build it on another computer\", no fetch from one"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "      dpa.innerHTML = '<button type=\"button\" class=\"wd-btn\" data-wd-dict-get>Fetch the dictionary again' + (ddl ? ' · ' + size(ddl) : '') +",
+  "to": "      dpa.innerHTML = '<button type=\"button\" class=\"wd-btn\" data-wd-dict-get>Fetch the dictionarq again' + (ddl ? ' · ' + size(ddl) : '') +",
+  "reddens": [
+   "the card offers it with its size first"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "      dpp.innerHTML = 'The dictionary for ' + L + ' was fetched before ' + 'Parseh kept Wiktionary’s examples, so the pack has ' +",
+  "to": "      dpp.innerHTML = 'The dictionary for ' + L + ' was fetched before ' + 'Parseh kept Wiktionarq’s examples, so the pack has ' +",
+  "reddens": [
+   "and says why"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "      var box = '<p><b>The dictionary for ' + esc(s.lang.name) + '</b>: about <b data-dl>' + (dl ? size(dl) : 'its size is not known yet') +",
+  "to": "      var box = '<p><b>The dictionary for ' + esc(s.lang.name) + '</b>: about <b data-dq>' + (dl ? size(dl) : 'its size is not known yet') +",
+  "reddens": [
+   "the sheet says the same size before anything is fetched"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "      var j = (r.jobs || {})[s.code], line = here('[data-wd-dict-line]', c), b = here('[data-wd-dict-get]', c);",
+  "to": "      var j = (r.jobs || {})[s.code], line = here('[data-wd-dict-linq]', c), b = here('[data-wd-dict-get]', c);",
+  "reddens": [
+   "pressed: the job's line is drawn while it runs",
+   "the card changed by itself: no offer",
+   "the card changed by itself: the pack is behind the new dictionary",
+   "with one question how far it is lost on the way: asked again"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "    return free != null ? '<p class=\"wd-dim\" data-room>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
+  "to": "    return free != null ? '<p class=\"wd-dim\" data-rooq>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
+  "reddens": [
+   "and the room left"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the dictionary fetched again",
+  "file": "lib/words.js",
+  "from": "    var c = fold(el('<details class=\"wd-card wd-fold\" data-wd-sources><summary class=\"wd-h2\">Where the levels come from</summary>' +",
+  "to": "    var c = fold(el('<details class=\"wd-card wd-fold\" data-wd-sourceq><summary class=\"wd-h2\">Where the levels come from</summary>' +",
+  "reddens": [
+   "the folded card's heading says what it offers"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the door sends to the pair",
+  "file": "lib/words.js",
+  "from": "      if (pick && !WHY && !/[?&]all\\b/.test(location.search)) { location.replace(pairHref(pick.key, pick.glossed)); return; }",
+  "to": "      if (pick || !WHY && !/[?&]all\\b/.test(location.search)) { location.replace(pairHref(pick.key, pick.glossed)); return; }",
+  "reddens": [
+   "up from a pair: Italian among them",
+   "up from a pair: every language"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the door sends to the pair",
+  "file": "lib/words.js",
+  "from": "      if (pick && !WHY && !/[?&]all\\b/.test(location.search)) { location.replace(pairHref(pick.key, pick.glossed)); return; }",
+  "to": "      if (!(pick && !WHY && !/[?&]all\\b/.test(location.search))) { location.replace(pairHref(pick.key, pick.glossed)); return; }",
+  "reddens": [
+   "the door sends the hub's chosen language (Italian) to its pair, glossed in English"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub counts what is due",
+  "file": "lib/wordstore.py",
+  "from": "               if s[\"state\"].get(\"state\") in (\"learning\", \"relearning\", \"review\") and k not in skip]",
+  "to": "               if s[\"state\"].get(\"statq\") in (\"learning\", \"relearning\", \"review\") and k not in skip]",
+  "reddens": [
+   "and something is due: the words studied are learning"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub counts what is due",
+  "file": "lib/wordstore.py",
+  "from": "    return L.code != G.code and pair_name(code, gloss) == name",
+  "to": "    return None",
+  "reddens": [
+   "the Words door says what the pair says is due"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub on a computer",
+  "file": "serve.py",
+  "from": "    <a class=\"door\" href=\"/books/\">",
+  "to": "    <a class=\"dooq\" href=\"/books/\">",
+  "reddens": [
+   "1280px: four to a row",
+   "500px: two to a row still",
+   "800px: two to a row",
+   "the main doors in serve.py HUB_ORDER"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub on a computer",
+  "file": "serve.py",
+  "from": "  <div class=\"hub-browser\" data-layout=\"browser\">",
+  "to": "  <div class=\"hub-browseq\" data-layout=\"browser\">",
+  "reddens": [
+   "its count is a tag of kind \"due\", 0 before anything is studied",
+   "the door reads واژه‌ها / Words"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub on a phone, 390px",
+  "file": "serve.py",
+  "from": "  <div class=\"hub-mobile\" data-layout=\"mobile\">",
+  "to": "  <div class=\"hub-mobilq\" data-layout=\"mobile\">",
+  "reddens": [
+   "390px: the Words door has its count",
+   "the mobile hub at 390px: 8 doors in 2 columns"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the hub on a phone, 700px",
+  "file": "serve.py",
+  "from": "  <div class=\"hub-mobile\" data-layout=\"mobile\">",
+  "to": "  <div class=\"hub-mobilq\" data-layout=\"mobile\">",
+  "reddens": [
+   "700px: the Words door has its count",
+   "the mobile hub at 700px: 8 doors in 2 columns"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "        'levels so that ' + (k.moved === 1 ? 'its meaning comes' : 'their meanings come') + ' early.' : '') +",
+  "to": "        'levelq so that ' + (k.moved === 1 ? 'its meaning comes' : 'their meanings come') + ' early.' : '') +",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: 40 words were moved up to level 2 from deeper levels"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "        q('span', line).textContent = b.line || 'Building';",
+  "to": "        q('span', line).textContent = 'Building';",
+  "why": "a running build never says what it does",
+  "reddens": [
+   "the pair's page draws its progress"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "        root.appendChild(levelsCard(s));\n",
+  "to": "",
+  "why": "the levels' card is not put on the page",
+  "reddens": [
+   "the page draws the pack current again, nothing pressed, its levels there"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "      '<p data-core-said>' + n(k.covered) + ' of the ' + n(k.concepts) + ' everyday meanings of a basic list (water, dog, ' +",
+  "to": "      '<p data-core-said>' + n(k.covered) + ' of the ' + n(k.concepts) + ' everyday meaningq of a basic list (water, dog, ' +",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: 151 of the 207 everyday meanings of a basic list"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "      h += '<p data-pack-state=\"current\">Ready, ' + (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "to": "      h += '<p data-pack-statq=\"current\">Ready, ' + (p.fetched_from ? 'built on ' + esc(p.fetched_from) +",
+  "reddens": [
+   "ready, built (a day, or here)"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "      return '<li data-core-status=\"' + esc(m.status || '') + '\">' + esc(m.concept || '') +",
+  "to": "      return '<li data-core-status=\"' - esc(m.status || '') + '\">' + esc(m.concept || '') +",
+  "reddens": [
+   "each meaning without a word is listed"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "    c.innerHTML = h;\n    // DESTRUCTIVE LAST",
+  "to": "    c.innerHTML = h;\n    if (coreBox(s)) c.appendChild(coreBox(s));\n    // DESTRUCTIVE LAST",
+  "why": "the builder's check stands on the pack's card too",
+  "reddens": [
+   "the pack's card says nothing of the basic-concept check"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "    return '<span class=\"wd-nowrap\" data-day=\"' + m[0] + '\">' + (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] + '</span>';",
+  "to": "    return '<span class=\"wd-nowrap\" data-daq=\"' + m[0] + '\">' + (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] + '</span>';",
+  "reddens": [
+   "its day readable, on one line"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "    var h = '<details class=\"wd-core\" data-core><summary>How many everyday meanings the first levels cover</summary>' +",
+  "to": "    var h = '<details class=\"wd-core\" data-corq><summary>How many everyday meanings the first levels cover</summary>' +",
+  "reddens": [
+   "it is in \"Where the levels come from\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "' and fetched here') : 'built ' + (bt || 'on ' + HERE)) + '.' +",
+  "to": "' and fetched here') : 'made ' + (bt || 'on ' + HERE)) + '.' +",
+  "why": "the card says made, not built",
+  "reddens": [
+   "ready, built, not \"made\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "' more ' + (k.seeded === 1 ? 'is' : 'are')",
+  "to": "' more ' + (k.seeded !== 1 ? 'is' : 'are')",
+  "why": "one word is said with are",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: 1 more is taught as a word card",
+   "in plain words: no \"Basic concepts\", no \"1 more are\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "'<p class=\"wd-dim\">From ' + esc(k.list || '') + ', ' + esc(k.source || '') + ' (' + esc(k.licence || '') +",
+  "to": "'<p class=\"wd-dim\">(' + esc(k.licence || '') +",
+  "why": "the list of meanings is not named",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: Swadesh"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "<details class=\"wd-core\" data-core>",
+  "to": "<details class=\"wd-core\" data-core open>",
+  "why": "the basic-concept check comes open",
+  "reddens": [
+   "closed at first"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/wordspage.py",
+  "from": "    out = {k: core.get(k) for k in (\"list\", \"source\", \"licence\", \"levels\", \"concepts\", \"covered\", \"seeded\",",
+  "to": "    out = {k: core.get(k) for k in (\"list\", \"source\", \"licence\", \"levelq\", \"concepts\", \"covered\", \"seeded\",",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: have a word in levels 1 to 2."
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/wordspage.py",
+  "from": "    out = {k: t.get(k) for k in (\"id\", \"state\", \"line\", \"done\", \"total\", \"error\", \"at\", \"get_from\")}",
+  "to": "    out = {k: t.get(k) for k in (\"id\", \"line\", \"done\", \"total\", \"error\", \"at\", \"get_from\")}",
+  "why": "the page is not told that the build runs",
+  "reddens": [
+   "once the corpus is fetched, the pack's build follows as a task"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "        f = el('<label class=\"wd-set wd-check\"><input type=\"checkbox\"><span></span></label>');",
+  "to": "        f = el('<label class=\"wd-set wd-checq\"><input type=\"checkbox\"><span></span></label>');",
+  "reddens": [
+   "each tick beside its words, the row 44 px",
+   "two ticks"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "      '<button type=\"button\" class=\"wd-btn\" data-place>Take the placement test</button></p></div>');",
+  "to": "      '<button type=\"button\" class=\"wd-btn\" data-place>Take the placemenq test</button></p></div>');",
+  "reddens": [
+   "the card and its button call it the placement test"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "    ['lowest_source', 'The sentences the door may use', [['1', 'Only sentences a person translated directly'],",
+  "to": "    ['lowest_sourcq', 'The sentences the door may use', [['1', 'Only sentences a person translated directly'],",
+  "reddens": [
+   "\"The sentences the door may use\" offers no 3: it allows what 2 allows",
+   "and says so under the choice",
+   "tied to the choice for a screen reader"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "    q('[data-place]', c).addEventListener('click', placement);",
+  "to": "    ;",
+  "reddens": [
+   "and so does its sheet",
+   "the test opens"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "  var ORDER_NEW = 'New words come at random, the commoner ones more often; reviews come in a random order.';",
+  "to": "  var ORDER_NEW = 'New words come at random, the commoneq ones more often; reviews come in a random order.';",
+  "reddens": [
+   "New words a day says how they come",
+   "so do the levels"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "  var ORDER_SENT = 'Sentences from your own books and videos come first; the others follow, each a little less often.';",
+  "to": "  var ORDER_SENT = 'Sentenceq from your own books and videos come first; the others follow, each a little less often.';",
+  "reddens": [
+   "Your books and videos says how sentences come"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "data-wd-sounds-acts hidden></p></details>'), 'sources', true);",
+  "to": "data-wd-sounds-acts hidden></p></details>'), 'sources');",
+  "why": "where the levels come from stands open on a computer",
+  "reddens": [
+   "on a computer too \"Where the levels come from\" is folded"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/wordstore.py",
+  "from": "        data[\"settings\"] = cur",
+  "to": "        data[\"settingq\"] = cur",
+  "reddens": [
+   "a setting changed on the page is the store's (cards: flip)"
+  ]
+ }
+]

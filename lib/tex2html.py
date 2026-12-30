@@ -9358,7 +9358,7 @@ $('#rgans').addEventListener('input', rgDisarm);
    again finds it.  A chunk the job wrote is painted where it stands as the LLM's fill paints one (chTake,
    repaintChunks).  On a device (the app mode) the server answers that it runs none of it, and the way is not
    offered: the sheet is the LLM's alone, as before. */
-var RGOWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: null, painted: {}, seen: false};
+var RGOWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: null, painted: {}, seen: false, n: 0, got: 0};
 // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
 try { const w = localStorage.getItem('parseh.glossway'); if (w === 'own' || w === 'llm') { RGOWN.way = w; RGOWN.chose = true; } } catch (e) {}
 // a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
@@ -9460,7 +9460,7 @@ async function rgOwnEstimate() {
 }
 async function rgOwnLoad() {
   if (!/^https?:$/.test(location.protocol)) return;
-  const j = await rgOwnPost('state');
+  const n = ++RGOWN.n, j = await rgOwnPost('state');
   // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is offered
   // nothing of Parseh's, the LLM's way alone, as before part A
   if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
@@ -9487,15 +9487,21 @@ async function rgOwnLoad() {
   // the way asked for by the page itself (#parseh-gloss: a book just added with "Parseh itself") stands over the
   // measured default: rgOpen loads the state again, and its answer used to land after rgWay('own') and undo it
   rgWay(RGOWN.chose ? RGOWN.way : (RGOWN.asked || (j.installed && j.installed.way) || 'llm'), true);
-  rgOwnTake(j.job);
+  rgOwnTake(j.job, n);
 }
 async function rgOwnPoll() {
-  const j = await rgOwnPost('state');
-  if (j && j.ok) rgOwnTake(j.job);
+  const n = ++RGOWN.n, j = await rgOwnPost('state');
+  if (j && j.ok) rgOwnTake(j.job, n);
   else RGOWN.timer = setTimeout(rgOwnPoll, 3000);
 }
 function rgOwnLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
-function rgOwnTake(job) {
+// AN OLDER ANSWER NEVER TAKES THE PLACE OF A NEWER ONE (a0.8.8): a look at the job has its number (n) from when it was
+// ASKED, a press (start, stop, go on, close) from when it was ANSWERED, so every look asked before that is older.  The
+// state asked as the sheet opens, answered after the press, took the job just started off the page
+function rgOwnTake(job, n) {
+  n = n || ++RGOWN.n;
+  if (n < RGOWN.got) return;
+  RGOWN.got = n;
   const ended = rgOwnLive(RGOWN.job) && !rgOwnLive(job);
   RGOWN.job = job || null;
   // the chunks written since the page last looked, painted where they stand (none at the first look: the page
@@ -12087,7 +12093,13 @@ def main():
     ap.add_argument("--book", default=None,
                     help="book directory or slug (default: the current one)")
     args = ap.parse_args()
+    began = time.time_ns()              # before anything of the book is read: readerfiles.put
     book = find_book(args.book)
+    try:
+        import syncbuilds
+        source = syncbuilds.source_hash(syncbuilds.unit_of_dir(book.dir))
+    except Exception:                                   # noqa: BLE001 -- never the reader
+        source = None
     OUT = book.reader_dir
     os.makedirs(OUT, exist_ok=True)
     fonts_rel = os.path.relpath(FONTS, OUT)
@@ -12201,8 +12213,11 @@ def main():
     # with yesterday's still lying beside it
     keep = {name for name, _ in chap_files}
     # written aside and moved into place when whole: a build stopped in the middle leaves the old reader (a0.8.7)
-    readerfiles.put(OUT, [("index.html", html_out)] + chap_files,
-                    [old for old in os.listdir(OUT) if CHAP_FILE_RE.fullmatch(old) and old not in keep])
+    stands = readerfiles.put(OUT, [("index.html", html_out)] + chap_files,
+                             [old for old in os.listdir(OUT) if CHAP_FILE_RE.fullmatch(old) and old not in keep], began)
+    if not stands:
+        print("the book was changed meanwhile, and its reader made since: that one stays")
+        return
     size = os.path.getsize(os.path.join(OUT, "index.html"))
     if chap_files:
         print("reader/  %d chapter files, %.1f MB in all"
@@ -12220,8 +12235,7 @@ def main():
     # the reader records the source it was built from, so it may travel to a
     # paired computer that has the same source (lib/syncbuilds.py, a0.7.0)
     try:
-        import syncbuilds
-        syncbuilds.record(book.dir, ["reader"])
+        syncbuilds.record(book.dir, ["reader"], source)
     except Exception:                                   # noqa: BLE001 -- never the reader
         pass
 

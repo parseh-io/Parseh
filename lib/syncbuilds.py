@@ -42,6 +42,7 @@ import time
 LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
+import readerfiles  # noqa: E402
 import syncunits  # noqa: E402
 
 SIDECAR = ".built-from.json"
@@ -371,15 +372,16 @@ def _copy(src, dst):
     os.replace(tmp, dst)
 
 
-def _write_part(u, part, files, staged):
+def _write_part(u, part, files, staged, began=None):
     """The partner's files of one part written here, whole: a reader is put in
-    place in one rename, so a page never reads half of one."""
+    place in one rename, so a page never reads half of one -> False where a
+    build that began after `began` has made the reader here (readerfiles.turn)."""
     w = u.where
     if u.kind == "book" and part == "reader":
         if not files:
             # NOTHING OF THE READER CAME (a device that holds little is offered none of its files, a0.7.1 4B):
             # the reader here stays -- moved aside with nothing to put in its place, it was deleted
-            return
+            return True
         tok = secrets.token_hex(4)
         new, old = os.path.join(w, ".reader-in-" + tok), os.path.join(w, ".reader-old-" + tok)
         try:
@@ -389,16 +391,19 @@ def _write_part(u, part, files, staged):
                 shutil.copyfile(staged[sha], dst)
             cur = os.path.join(w, "reader")
             if not os.path.isdir(new):
-                return
-            if os.path.isdir(cur):
-                os.replace(cur, old)
-            os.replace(new, cur)
+                return True
+            with readerfiles.turn(w, began or time.time_ns()) as mine:
+                if mine:
+                    if os.path.isdir(cur):
+                        os.replace(cur, old)
+                    os.replace(new, cur)
+            return mine
         finally:
             shutil.rmtree(new, ignore_errors=True)
             shutil.rmtree(old, ignore_errors=True)
-        return
     for inner, sha in files.items():
         _copy(staged[sha], os.path.join(w, *inner.split("/")))
+    return True
 
 
 def take(pull, theirs, holds, only=None):
@@ -439,10 +444,12 @@ def take(pull, theirs, holds, only=None):
             except Exception as e:                      # noqa: BLE001 -- next time
                 pull.out.setdefault("failed", {})["%s %s" % (uid, part)] = str(e)
                 continue
+            began = time.time_ns()
             if source_hash(u) != cur:                   # changed meanwhile: next time
                 continue
             with _LOCK:
-                _write_part(u, part, files, staged)
+                if not _write_part(u, part, files, staged, began):
+                    continue
                 rec = read_record(u)
                 rec[part] = {"source": cur, "at": time.time(), "from": pull.partner}
                 _write_record(u, rec)

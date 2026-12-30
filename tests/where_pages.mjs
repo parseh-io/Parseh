@@ -10,15 +10,18 @@
      3. the chosen computer silent (SIGSTOP): said, nothing chosen in its place; a job sent to it waits, says so, and
         is taken back by the person;
      4. "send" off: one line, "Runs on this computer", and one that a paired computer could, with the switch's link;
-     5. the same choice in a book's reader, the Texts shelf and Add a book.
+     5. the same choice in a book's reader, the Texts shelf and Add a book;
+     6. (part `lost`) a gloss, a translation and a count followed to their end though one answer is lost on the way
+        (tests/lib/lostanswer.mjs): the Dictionary, the Texts shelf, Settings -> Reading help.
    SHOTS=<dir>: screenshots, light and dark, a computer's width and a phone's.
 
-   WHERE_PART=dictionary|reader|player|texts|add runs one part (each its own two installs, so they can run at once).
+   WHERE_PART=dictionary|reader|player|texts|add|lost runs one part (each its own two installs, so they can run at once).
 
      CHROME_BIN=... PARSEH_PYTHON=... deno run --allow-all tests/where_pages.mjs */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
 import { check, done, eq, sleep, still, until } from './lib/check.mjs';
+import { lose, named, WAYS } from './lib/lostanswer.mjs';
 
 Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -38,12 +41,12 @@ async function py(...args) {
 }
 // (a sentence takes the stand-in 0.15 s; the two of a dictionary entry 0.6, long enough to be seen under way)
 const PART = Deno.env.get('WHERE_PART') || '';
-async function start(name, fake, shelf) {
+async function start(name, {env, ...fake}, shelf) {
   const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
     build: async tree => { await py('tests/dictdoor_harness.py', 'fixture', tree + '/dict');
       if (shelf) await shelf(tree);
       Deno.mkdirSync(tree + '/root', {recursive: true}); try { Deno.symlinkSync(Deno.cwd() + '/lib', tree + '/root/lib'); } catch (_) { /* there */ } },
-    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid)}});
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid), ...env}});
   const inst = {name, srv, tree: srv.tree, base: `http://localhost:${srv.port}`};
   await seen(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
               name + ' to answer with its key', {ms: 90000, every: 300});
@@ -93,7 +96,7 @@ async function pair(shelf) {
   page.setDefaultTimeout(12000 * SLOW);
   page.on('pageerror', e => errors.push(String(e)));
   page.on('requestfailed', r => { if (!/ERR_ABORTED/.test((r.failure() || {}).errorText || '')) errors.push('failed ' + r.url()); });      // aborted: a view replaced while it came
-  page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform|mt\/synonyms\.en)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
 }
 
 async function dictionaryPart() {
@@ -184,6 +187,103 @@ async function dictionaryPart() {
         (await where.locator('a').getAttribute('href')) === '/settings/devices/#jobs', 'and that the Linux box could, with the switch: ' + off);
   await shoot(page, 'dictionary-off');
   switches(mac, {send: true});
+}
+
+/* "Translations run on" (a0.8.8): the Dictionary's Translate beside a paired computer that has a translator for the pair.
+   The translators are real ones to the server, made up (tests/fixtures/translators): it-en, which no set-up has */
+const TRANSLATORS = Deno.cwd() + '/tests/fixtures/translators/', LINE = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
+const translators = (one, two) => async () => {
+  extra = {fake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + one}}, boxFake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + two}}};
+  await pair();
+  extra = null;
+};
+const option = name => page.locator('[data-dd-where-tr] option', {hasText: name});
+// (an option's own word: Playwright's isDisabled answers for the select round it)
+const shut = o => o.evaluate(x => x.disabled);
+const translated = async () => flat(await page.locator('main').innerText()).split(LINE).length - 1;
+async function translateOpen(q) {
+  await page.goto(`${mac.base}/dictionary/it/e/${encodeURIComponent(await entry('it', q))}`);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');            // the gloss's own choice, which asks the same way
+  await seen(async () => await option('Linux box').count() === 1, 'Translate offers the Linux box: "Translations run on"',
+             {ms: 8000, show: async () => 'the place says "' + flat(await page.locator('[data-dd-where-tr]').innerText()) + '"'});
+  check(/^Translations run on/.test(flat(await page.locator('[data-dd-where-tr]').innerText())) && !await shut(option('Linux box')), 'by name, and it can be chosen');
+}
+async function translateAwayPart() {
+  /* the Linux box has a translator, this computer none */
+  await translateOpen('casa');
+  eq(await page.locator('[data-dd-where-tr] select').inputValue() === await option('Linux box').getAttribute('value'), true, 'none here: it starts on the Linux box');
+  const mine = option('this computer');
+  check(await shut(mine) && /Mac has no translator for Italian into English/.test(await mine.getAttribute('title')), 'this computer cannot, and why: ' + await mine.getAttribute('title'));
+  await shoot(page, 'translate-away');
+  await page.locator('[data-dd-translate]').click();
+  await seen(async () => await translated() >= 2, 'translated on the Linux box, and the lines are here', {ms: 40000});
+  const other = await post(mac, '/__jobs/where', {kind: 'translate', args: {from: 'it', to: 'hi'}});
+  check(other.j.computers.length === 1 && other.j.computers[0].can === false && /Linux box has no translator for Italian into Hindi/.test(other.j.computers[0].why),
+        'a pair it has no translator for: it is not offered, and why: ' + JSON.stringify(other.j.computers));
+}
+async function translateBothPart() {
+  /* both have one: this computer the start, the Linux box to choose */
+  await translateOpen('casa');
+  eq(await page.locator('[data-dd-where-tr] select').inputValue(), 'here', 'a translator here too: it starts on this computer');
+  await page.locator('[data-dd-where-tr] select').selectOption({label: 'Linux box'});
+  await shoot(page, 'translate-both');
+  const sent = page.waitForRequest(r => /\/dictionary\/api\/send$/.test(r.url()));
+  await page.locator('[data-dd-translate]').click();
+  eq(JSON.parse((await sent).postData()).kind, 'translate', 'the Linux box chosen: the passages are sent to it');
+  await seen(async () => await translated() >= 2, 'and the lines are here', {ms: 40000});
+}
+
+/* PRESSED EARLY: Translate pressed before the server has said where it can run waits for that, and never decides by itself */
+async function pressEarly() {
+  let go; const held = new Promise(ok => { go = ok; }), ours = r => /"translate"/.test(r.request().postData() || '');
+  await page.route('**/__jobs/where', async r => { if (ours(r)) await held; await r.continue().catch(() => {}); });
+  await page.reload();
+  await page.locator('[data-dd-translate]').click();
+  await sleep(1000);                                   // the time a page that does not wait needs to go wrong: nothing to see in one that does
+  go();
+  await page.unroute('**/__jobs/where', {behavior: 'wait'}).catch(() => {});
+}
+async function translateEarlyPart() {
+  await translateOpen('casa');
+  const kept = page.waitForRequest(r => /\/__jobs\/where$/.test(r.url()) && /"keep"/.test(r.postData() || '')).then(r => r.response());
+  await page.locator('[data-dd-where-tr] select').selectOption({label: 'Linux box'});
+  await kept;
+  const asked = [];
+  page.on('request', r => { const m = /\/dictionary\/api\/(send|keep)$/.exec(r.url()); if (m) asked.push(m[1]); });
+  await pressEarly();
+  await seen(async () => await translated() >= 2, 'the Linux box remembered, Translate pressed early: the lines are here', {ms: 40000});
+  eq(asked.join(), 'send', 'translated there, not here');
+}
+
+/* ONLY WHAT IS WRITTEN IN THE LANGUAGE LOOKED UP (a bilingual dictionary explains Persian in English): a reader of Italian,
+   and a Linux box that translates only Persian into Italian */
+async function passagesPair() {
+  const only = {PARSEH_TRANSLATORS: TRANSLATORS + 'fixedline.py', PARSEH_FIXEDLINE_PAIRS: 'fa-it'};
+  extra = {fake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + 'pageline.py'}}, boxFake: {env: only}};
+  await pair(tree => py('tests/dictdoor_harness.py', 'fixture', tree + '/dict', '--bilingual'));
+  extra = null;
+}
+async function passagesPart() {
+  await page.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
+  const open = async q => {
+    const r = await (await fetch(`${mac.base}/dictionary/api/search?lang=fa&q=${encodeURIComponent(q)}`)).json();
+    const id = (r.groups || []).flatMap(g => g.entries).map(e => e.id).filter(i => /bilingual/.test(i))[0] || r.entries[0].id;
+    await page.goto(`${mac.base}/dictionary/fa/e/${encodeURIComponent(id)}`);
+    await page.waitForSelector('ol.dd-senses');
+    eq(await page.locator('[data-dd-to]').inputValue(), 'it', q + ' for a reader of Italian');
+  };
+  await open('ساختن');                                     // its one passage is English
+  const said = flat(await page.locator('[data-dd-said]').innerText());
+  check(/^Written in English: Translate and Gloss with Parseh are for what is written in Persian\.$/.test(said) &&
+        await page.locator('[data-dd-translate],[data-dd-gloss],[data-dd-where] input,[data-dd-where-tr] select').count() === 0, 'English alone: the note, and nothing to press or choose: ' + said);
+  await open('شدن');                                       // a Persian example, and two English definitions
+  await seen(async () => await option('Linux box').count() === 1, 'the Persian example can go to the Linux box');
+  const jobs = [];
+  page.on('response', async r => { if (/\/dictionary\/api\/send$/.test(r.url())) jobs.push(...(await r.json()).jobs); });
+  await pressEarly();
+  await seen(async () => await translated() === 1, 'pressed early, it goes there, and its translation is here', {ms: 40000, show: async () => flat(await page.locator('main').innerText())});
+  eq(jobs.length, 1, 'one job: no English was sent');
+  await shoot(page, 'passages');
 }
 
 async function shelfOf(tree) {
@@ -392,7 +492,161 @@ async function compact(host, name) {                    // the one-line choice: 
 const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast,#toast,#editmsg,[role=status]')].map(e => e.textContent).join(' | '));
 
 const tl = async () => flat(await page.locator('.tl-stat').textContent());
+/* THE FIRST TIME A BROWSER OPENS A PAGE WITH THE CHOICE IN ITS BAR (a0.8.8): drawn once the answer came, the choice
+   added a row to the bar and pushed the text 42 px down.  The computers were asked before (lib/jobplace.py warm), and what
+   they said comes with the page.  Every frame is looked at, in a browser that has never been here, FROM THE FIRST ONE WITH
+   THE TEXT IN IT: only the 20 before the answer were, and a slow computer, whose first frame came after it, showed what the
+   others hid -- each control that a script of its own puts in the bar pushed the text down too (lib/parseh.js barRoom).
+   So those scripts are held until the text has been drawn, and the answer until they are in: no delay is guessed. */
+const LATE = /\/lib\/(jobs|pagesettings|gear-reader|later|later-cards|later-reader|vocab|vocab-reader|names-reader|written|mobilereader|narrctl)\.js/;
+const LATE_DOC = /\/(static\/gear|lib\/jobs)\.js/;      // the guide link and the "?" are asked for before the page is drawn (lib/guidelink.js, lib/explain.js)
+async function firstOpening(url, host, bar, text, what, {phone = true, late = LATE, whole = ['.pg-gear', '.later-btn', '.vocab-btn', '.px-guide', '#nmdoor', '#dictmode:not([hidden])'], more = [], least = 6, zoom = 0, only = null} = {}) {
+  for (const t = Date.now(); Date.now() - t < 60000 && !await Deno.stat(mac.tree + '/config/sync/jobs-before.json').catch(() => null); await sleep(200));
+  const forms = [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
+                 ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]];
+  for (const [form, opts] of only || forms.slice(0, phone ? 3 : 2)) for (const theme of only ? ['light'] : ['light', 'dark']) {
+    const ctx = await browser.newContext({...opts, colorScheme: theme}), p = await ctx.newPage(), tag = `${what}, ${form}, ${theme}, a browser's first time`;
+    await p.addInitScript(([host, bar, text, zoom]) => {
+      if (zoom) localStorage.setItem('parseh_zoom', String(zoom));
+      const S = window.__bar = [];
+      (function f() {
+        const h = document.querySelector(bar), t = document.querySelector(text), w = document.querySelector(host);
+        if (h && t && t.getClientRects().length) S.push([Math.round(h.getBoundingClientRect().height), Math.round(t.getBoundingClientRect().top + scrollY), !!(w && w.querySelector('select:not([disabled])'))]);
+        requestAnimationFrame(f);
+      })();
+    }, [host, bar, text, zoom]);
+    let drawn, ready, held = 0;
+    const isDrawn = new Promise(r => { drawn = r; }), isReady = new Promise(r => { ready = r; });
+    await p.route(late, async r => { held++; await isDrawn; await r.continue().catch(() => {}); });
+    await p.route(/__jobs\/where/, async r => { await isReady; await r.continue().catch(() => {}); });
+    await p.goto(mac.base + url, {waitUntil: 'commit'});
+    await seen(() => p.evaluate(() => (window.__bar || []).length > 2), `${tag}: the text is on the screen`, {every: 30});
+    const first = await p.evaluate(() => __bar.at(-1));
+    drawn();
+    await p.waitForLoadState('load');
+    // the choice too, as it was the last time: it is drawn while the answer is still held
+    await seen(() => p.evaluate(([bar, all]) => all.every(x => document.querySelector(bar + ' ' + x)), [bar, [...whole, ...more, host + ' select']]), `${tag}: the bar's own controls are in it`);
+    const early = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(__bar.at(-1))))));
+    ready();
+    await seen(() => p.evaluate(h => [...document.querySelectorAll(h + ' option')].map(o => o.textContent).join().includes('Linux box'), host), `${what}, ${form}: the choice is there`);
+    await seen(() => p.evaluate(() => __bar.some(x => x[2])), `${what}, ${form}: and to be used`);
+    await sleep(300);
+    const got = await p.evaluate(() => { const S = __bar, z = S.at(-1); return {first: S[0], last: z, frames: S.length, text: Math.max(...S.map(x => Math.abs(x[1] - z[1])))}; });
+    check(held >= least && !first[2] && (phone ? first[0] < got.last[0] : first[0] === got.last[0]), `${tag}: the text was drawn before the bar's scripts had come${phone ? '' : ', and the bar as tall as with them'} (${held} scripts held; the bar ${first[0]}px, then ${got.last[0]}px)`);
+    check(!early[2] && Math.abs(early[0] - got.last[0]) <= 1, `${tag}: the bar keeps its height when the answer comes`, JSON.stringify([early, got.last]));
+    check(got.text <= 1, `${tag}: the text keeps its place from the first frame it is in (${got.text}px; ${JSON.stringify(got)})`);
+    if (SHOTS) await p.screenshot({path: `${SHOTS}/first-${phone ? '' : 'doc-'}${form.replace(/ /g, '-')}-${theme}.png`});
+    await ctx.close();
+  }
+}
+
+/* THE PHONE'S SHEET, OR THE GEAR'S, SLOWER THAN THE TEXT (12-29: a slow run, the second opening, 190 px): the bar was measured without it,
+   as the browser's.  The sheet is held until nothing else has come for a while; no worker, which would answer
+   the second time by itself. */
+async function slowSheet(url, opts, sheet) {
+  const ctx = await browser.newContext({...opts, serviceWorkers: 'block'}), p = await ctx.newPage();
+  let held = 0, last = 0;
+  for (const e of ['request', 'requestfinished', 'requestfailed']) p.on(e, () => { last = Date.now(); });
+  await ctx.route('**/' + sheet, async r => { held++; while (Date.now() - last < 1500) await sleep(50); await r.continue().catch(() => {}); });
+  await p.addInitScript(() => {
+    localStorage.setItem('parseh_mode', 'mobile');
+    const S = window.__at = [];
+    (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })();
+  });
+  for (const time of ['first', 'second']) {
+    held = 0;
+    await p.goto(mac.base + url);
+    await seen(() => p.evaluate(() => !!document.querySelector('header .pg-gear') && !!document.querySelector('link[data-pg-style]')?.sheet), 'the bar is whole, and the gear\'s sheet in');
+    await sleep(300);
+    const got = await p.evaluate(() => ({moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), bar: document.querySelector('header').offsetHeight, room: parseFloat(getComputedStyle(document.body).paddingTop)}));
+    check(held === 1 && got.moved <= 1 && got.room === got.bar + 6, `the reader, the mobile pages, ${sheet} slower than the text, the ${time} time: the text keeps its place and no room is left empty`, JSON.stringify([held, got]));
+  }
+  await ctx.close();
+}
+
+/* THE ROOM OF THE BAR AFTER THE FIRST TIME (lib/parseh.js barRoom): the height it had here is the one it opens with, bars
+   put away stay away from the first frame, and the room goes with the bar when a person puts it away or turns the page. */
+async function openingAgain(url) {
+  for (const [form, opts] of [['a computer', {viewport: {width: 1000, height: 860}}],
+                              ['the mobile pages', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]) {
+    const ctx = await browser.newContext(opts), p = await ctx.newPage(), mobile = form === 'the mobile pages';
+    await p.addInitScript(m => {
+      if (m) localStorage.setItem('parseh_mode', 'mobile');
+      const S = window.__at = [];
+      (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })();
+    }, mobile);
+    const open = async () => {
+      await p.goto(mac.base + url);
+      await seen(() => p.evaluate(m => !!document.querySelector('header .pg-gear') && (m || !!document.querySelector('header #dictmode:not([hidden])')), mobile), `${form}: the bar is whole`);
+      await sleep(300);
+      return await p.evaluate(() => { const h = document.querySelector('header').offsetHeight, z = __at.at(-1); return {moved: Math.max(...__at.map(y => Math.abs(y - z))), bar: h, room: parseFloat(getComputedStyle(document.body).paddingTop), at: z}; });
+    };
+    const one = await open(), two = await open(), kept = await p.evaluate(() => localStorage.getItem('bk_barroom'));
+    check(one.moved <= 1 && two.moved <= 1, `the reader, ${form}: the text keeps its place, the first time and the second`, JSON.stringify([one, two]));
+    check(two.room === two.bar + 6 && !Object.keys(JSON.parse(kept || '{}')).length, `the reader, ${form}: the room is the bar's own height, measured right and so with nothing kept`, JSON.stringify([two, kept]));
+    if (mobile) { await ctx.close(); for (const s of ['mobile.css', 'pagesettings.css']) await slowSheet(url, opts, s); continue; }
+    await p.click('#bars');
+    await sleep(200);
+    eq(await p.evaluate(() => getComputedStyle(document.body).paddingTop), '6px', 'the reader: the bars put away, their room goes with them');
+    const away = await open();
+    check(away.moved <= 1 && away.room === 6, 'the reader: put away the last time, they are away from the first frame', JSON.stringify(away));
+    await p.click('#barsback');
+    await sleep(200);
+    const back = await p.evaluate(() => [document.querySelector('header').offsetHeight + 6, parseFloat(getComputedStyle(document.body).paddingTop)]);
+    check(back[0] === back[1] && back[0] > 60, 'the reader: brought back, the text starts below them', JSON.stringify(back));
+    await open();
+    await p.setViewportSize({width: 520, height: 860});
+    await sleep(400);
+    const turned = await p.evaluate(() => [document.querySelector('header').offsetHeight + 6, parseFloat(getComputedStyle(document.body).paddingTop)]);
+    check(turned[0] === turned[1] && turned[0] !== one.room, 'the reader: another width of the window, another room', JSON.stringify(turned));
+    await ctx.close();
+  }
+}
+
+/* OTHER BOOKS, AND A ZOOM.  A Japanese book's bar has a button more, and an English one here has no dictionary, which the
+   server says with the page.  Then the same page told the opposite, as by something no page can know beforehand: the
+   first time there is a row too much, the next there is not, and what was learnt is not worn when the bar is another --
+   here, at another zoom. */
+const OTHERS = String.raw`
+import sys, shutil
+sys.path[:0] = ['lib', 'youtube/lib', 'tests']
+import mobile_harness
+from pathlib import Path
+for f in ('english/mini-en', 'japanese/mini-ja'):
+    d = Path(sys.argv[1]) / 'root/books' / f
+    shutil.copytree('tests/fixtures/books/' + f, d, ignore=shutil.ignore_patterns('reader', '.reader-key', '*.pdf', '*.aux', '*.log'))
+    mobile_harness.built_reader(d)
+`;
+async function otherBooks() {
+  await py('-c', OTHERS, mac.tree);
+  await firstOpening('/books/japanese/mini-ja/reader/', '#buildwhere', 'header', '.para', 'a Japanese book', {more: ['.cd-toggle'],
+    only: [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 360, height: 860}}]]});
+  for (const [zoom, width] of [[70, 1280], [125, 700], [200, 1280], [200, 1000]])
+    await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', `the reader at ${zoom} %`, {zoom, only: [[width + ' px', {viewport: {width, height: 860}}]]});
+  const ctx = await browser.newContext({viewport: {width: 600, height: 860}}), p = await ctx.newPage();
+  await p.addInitScript(() => { const S = window.__at = []; (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
+  const open = async () => {
+    await p.goto(mac.base + '/books/english/mini-en/reader/');
+    await seen(() => p.evaluate(() => !!document.querySelector('header .pg-gear') && !!document.querySelector('header #nmdoor') && !!document.querySelector('#buildwhere select:not([disabled])')), 'the English book: the bar is whole');
+    await sleep(300);
+    return await p.evaluate(() => ({gap: parseFloat(getComputedStyle(document.body).paddingTop) - 6 - document.querySelector('header').offsetHeight, moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), kept: Object.values(JSON.parse(localStorage.getItem('bk_barroom') || '{}'))}));
+  };
+  const said = await open();
+  check(said.moved <= 1 && said.gap === 0 && !said.kept.length, 'a book with no dictionary, the first time: no room is kept for its button', JSON.stringify(said));
+  await p.route('**/mini-en/reader/', async r => { const a = await r.fetch(), h = a.headers(); h['set-cookie'] = 'parseh_help=1/books/english/mini-en/reader/; Path=/'; await r.fulfill({response: a, headers: h}); });
+  const one = await open(), two = await open();
+  check(one.moved <= 1 && one.gap > 0 && one.gap <= 45, 'told it has one, the first time: a row too much under the bar, and the text still', JSON.stringify(one));
+  check(two.moved <= 1 && two.gap === 0 && two.kept.length === 1, 'and the second time none: the height it came to is kept for this book', JSON.stringify(two));
+  await p.evaluate(() => localStorage.setItem('parseh_zoom', '80'));
+  const three = await open();
+  check(three.moved <= 1 && three.gap === 0, 'at another zoom the height kept is not worn', JSON.stringify(three));
+  await ctx.close();
+}
+
 async function buildsPart() {
+  await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', 'the reader');
+  await openingAgain('/books/persian/mini-fa/reader/');
+  await otherBooks();
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await compact('#buildwhere', 'Linux box');
   await shoot(page, 'build-before');
@@ -421,6 +675,10 @@ async function estimatePart() {
 async function studioPart() {
   const made = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page\nlanguage: english\n---\n\n# A page\n\nSome words.\n'});
   const id = made.j.id || (made.j.meta || {}).id;
+  const ex = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page with an exercise\nlanguage: english\n---\n\n# A page\n\n:::exercise single-choice\nprompt: Which one is a shop?\n- [x] a bookshop\n- [ ] a cloud\n:::\n'});
+  // a phone's layout has no such bar
+  for (const [doc, what, more] of [[id, 'a studio document', []], [ex.j.id || (ex.j.meta || {}).id, 'a studio document with an exercise', ['#btn-add-all:not([hidden])']]])
+    await firstOpening(`/studio/doc/${doc}`, '#build-where', 'header.topbar', '.metabar', what, {phone: false, late: LATE_DOC, whole: ['.pg-gear', '.px-guide', ...more], least: 2});
   await page.goto(`${mac.base}/studio/doc/${id}`);
   await compact('#build-where', 'Linux box');
   await shoot(page, 'studio-before');
@@ -459,6 +717,61 @@ async function readingPart() {
   await shoot(page, 'review-after');
 }
 
+/* A LINUX BOX WITH a0.8.7, which prepares what Parseh doubted and no more, and never an entry (docs/sync.md, `review`) */
+async function olderPair() {
+  extra = {box: {reviews: true}};
+  await pair();
+  extra = null;
+}
+async function olderPart() {
+  const box_ = page.locator('.pr-box'), text = async () => flat(await box_.innerText().catch(() => ''));
+  const theirs = box_.locator('.pj-where label', {hasText: 'Linux box'}), prep = box_.locator('button', {hasText: /^Prepare the folder/});
+  const review = async () => {
+    await page.goto(at);
+    const asked = page.waitForResponse(r => /__jobs\/where$/.test(r.url()) && r.request().postDataJSON().kind === 'review');
+    await page.locator('[data-dd-review]').click();
+    const j = await (await asked).json();
+    await prep.waitFor();
+    await sleep(300);
+    return j;
+  };
+  const at = `${mac.base}/dictionary/it/e/${encodeURIComponent(await entry('it', 'casa'))}`;
+  await page.goto(at);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');
+  await page.locator('[data-dd-gloss]').click();
+  await page.locator('[data-dd-gloss-start]').click();
+  await page.locator('[data-dd-review]').waitFor({timeout: 60000});
+  const there = (await review()).computers[0].id;
+  await shoot(page, 'older-entry');
+  eq(await theirs.locator('input:enabled').count(), 0, 'the review of an entry does not offer the Linux box');
+  check(await prep.isEnabled(), 'this computer prepares it');
+  // the last review, of a book, was prepared there: nothing is chosen in its place, and nothing runs until a person chooses
+  await post(mac, '/__jobs/where', {kind: 'review', args: {}, keep: there});
+  await review();
+  await seen(async () => /Choose where it runs/.test(await text()), 'the last place cannot do this one: the choice is asked', {ms: 8000, show: text});
+  await shoot(page, 'older-entry-last');
+  check(!await theirs.locator('input').isEnabled() && /Linux box has an older Parseh, which cannot do this/.test(await theirs.innerText()), 'the Linux box still not offered, and why');
+  check(!await prep.isEnabled(), 'and nothing is prepared before it');
+  await box_.locator('.pj-where label', {hasText: 'This computer'}).click();
+  await seen(() => prep.isEnabled(), 'chosen, it can be');
+}
+/* the same for a book: the box is offered, for the one level it knows */
+async function olderBookPart() {
+  const box_ = page.locator('.pr-box'), text = async () => flat(await box_.innerText().catch(() => ''));
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await page.click('#rgn');
+  await page.locator('button', {hasText: 'Have an AI assistant review'}).first().click();
+  await box_.locator('.pj-where label', {hasText: 'Linux box'}).click();
+  const go = box_.locator('[data-pr-send]');
+  await go.waitFor();
+  await box_.locator('[data-pr-level=all] input').click();
+  await seen(async () => /Linux box is an older version: it can prepare only what Parseh doubted/.test(await text()), 'everything: said to be more than it can', {show: text});
+  check(await go.isDisabled(), 'and it cannot be pressed');
+  await shoot(page, 'older-book');
+  await box_.locator('[data-pr-level=doubted] input').click();
+  await seen(async () => await go.isEnabled(), 'what Parseh doubted: it can', {show: text});
+}
+
 async function narrationPair() {
   extra = {mac: {...CAPS, narration: true}, box: {...CAPS, narration: true}, fake: {}};
   narrated = true;
@@ -466,6 +779,10 @@ async function narrationPair() {
   extra = null; narrated = false;
 }
 async function narrationPart() {
+  // a book with a recording, a browser's first time: its bar has the recording's buttons, and here, with no time yet, the recording too
+  await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', 'a book with a recording', {more: ['.nc-skip', '.nc-chip', '#scrub:not([hidden])'],
+    only: [['a wide window', {viewport: {width: 1920, height: 860}}], ['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
+           ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]});
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await page.click('#narr');
   const row = page.locator('#narrbox .nitem').first();
@@ -549,10 +866,135 @@ async function latePart() {
   await page.unroute(/\/lib\/jobs\.js/);
 }
 
+/* ONE ANSWER LOST ON THE WAY (a0.8.8): the job goes on where it runs, so the page follows it to its end all the same,
+   with no reload.  Real jobs, of this computer and of the Linux box; only the one answer is the test's.  LOST_ONLY=<a
+   part of a case's name> runs those cases; what the page says when it does not come is printed, and after a reload. */
+const WORDS_LOST = ['uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove'];
+async function lostPair() {
+  extra = {fake: {gloss: 0.9}, boxFake: {translate: 1.5, count: 5},
+           mac: {gloss_count: []}, box: {translate: ['it-en'], gloss_count: ['fa-en']}};
+  await pair(async tree => {
+    await py('-c', `
+import sys
+sys.path[:0] = ['lib', 'tests']
+import owndict, dictdoor_harness as H
+from pathlib import Path
+p = Path(sys.argv[1]) / 'dict' / 'it.own.wiktionary.db'
+p.unlink()
+w = owndict.Writer(str(p), 'it')
+for x in sys.argv[2].split(','):
+    w.add({'word': x, 'pos': 'noun', 'page': x, 'senses': [{'gloss': 'Il numero %s.' % x, 'examples': [{'text': 'Ne ho %s.' % x}]}]})
+w.close(H._meta('it.wiktionary', 'Italian Wiktionary'))`, tree, WORDS_LOST.join(','));
+  });
+  extra = null;
+}
+async function lostPart() {
+  const only = Deno.env.get('LOST_ONLY') || '', words = [...WORDS_LOST];
+  const says = s => page.locator(s).first().innerText().then(flat, () => '');
+  const body = () => page.locator('main, #dd, body').first().innerText().then(flat, () => '');
+  // one follower: `open` its page, `press`, the answer `url` lost, and `ended` true with no reload
+  async function one(name, {open, press, url, when, skip, ended, line, ms = 30000}) {
+    if (only && !name.includes(only)) return;
+    for (const how of WAYS) {
+      await open();
+      const l = await lose(page, url, how, {when, skip});
+      await press();
+      const begin = page.locator('[data-dd-gloss-start]');       // a pair never timed asks before it starts
+      await seen(async () => { if (await begin.count()) await begin.click({timeout: 2000}).catch(() => {}); return l.lost; }, `${name}: ${named(how)}`, {ms: 30000, every: 40});
+      const t0 = Date.now();
+      const ok = await until(ended, name, {ms, every: 100}).then(() => true, () => false);
+      check(ok, `${name}: ${named(how)}, and it is followed to its end all the same` + (ok ? '' : ': the page says "' + await line() + '"'));
+      if (!ok) {
+        await page.reload();
+        const mended = await until(ended, name, {ms: 10000}).then(() => true, () => false);
+        console.log(`      ${Math.round((Date.now() - t0) / 1000)} s after; a reload ${mended ? 'mends' : 'does not mend'} it`);
+      }
+      await l.off();
+    }
+  }
+  /* the Dictionary: a word of its own each time, since a gloss is kept */
+  const word = async where => {
+    const id = await entry('it', words.shift());
+    await page.goto(`${mac.base}/dictionary/it/e/${encodeURIComponent(id)}`);
+    await page.waitForSelector('[data-dd-where] input[type=radio]');
+    await page.locator('[data-dd-where] label', {hasText: where}).click();
+  };
+  const glossed = async () => await page.locator('[data-dd-gl]').count() >= 2;
+  const press = () => page.locator('[data-dd-gloss]').click();
+  const said = () => says('[data-dd-said]');
+  await one('the Dictionary glossing here', {open: () => word('This computer'), press, url: '**/dictionary/api/glossed**',
+    when: r => /[?&]task=/.test(r.url()), ended: glossed, line: said});
+  await one('the Dictionary glossing on the Linux box', {open: () => word('Linux box'), press, url: '**/__jobs/state**',
+    skip: 1, ended: glossed, line: said});
+  await one('the Dictionary waiting for what the Linux box glossed', {open: () => word('Linux box'), press, url: '**/dictionary/api/glossed**', ended: glossed, line: said});
+  await one('the Dictionary translating on the Linux box', {
+    open: () => word('This computer'),
+    press: async () => {
+      const b = page.locator('[data-dd-send] button', {hasText: 'Send to Linux box'});
+      await seen(async () => { if (!await b.count()) await page.locator('[data-dd-translate]').click(); return await b.count(); }, 'Translate offers the Linux box', {ms: 25000, every: 1500});
+      await b.click();
+    },
+    url: '**/dictionary/api/follow**', ended: async () => /\(en\) Ne ho/.test(await body()), line: () => says('[data-dd-send]')});
+
+  // an answer that REFUSES is the end, said, and the button is there again
+  if (!only || 'refused'.includes(only)) {
+    await word('This computer');
+    const l = await lose(page, '**/dictionary/api/glossed**', '404', {when: r => /[?&]task=/.test(r.url())});
+    await press();
+    await seen(async () => { const b = page.locator('[data-dd-gloss-start]'); if (await b.count()) await b.click({timeout: 2000}).catch(() => {}); return l.lost; }, 'the job refused', {every: 40});
+    await seen(async () => /no such thing here/.test(await said()) && await page.locator('[data-dd-gloss]').isEnabled(), 'a refusal is said, and Gloss with Parseh can be pressed again');
+    await l.off();
+    const at = errors.findIndex(e => /^404 .*\/dictionary\/api\/glossed\?.*&task=/.test(e));       // the refusal is this check's own: that one, and no other
+    if (at >= 0) errors.splice(at, 1);
+  }
+
+  /* the Texts shelf: a text of its own each time */
+  let n = 0;
+  const text = where => async () => {
+    await page.goto(mac.base + '/texts/');
+    await page.fill('.tx-paste', `سلام دنیا ${++n}. من کتاب را خواندم ${n}. او رفت ${n}.`);
+    await page.locator('.tx-row select').first().selectOption('fa');
+    const w = await choice('.tx-where');
+    await pick(w, where);
+  };
+  const go = () => page.click('.tx-go');
+  const whole = async () => / (\d+) of \1 sentences glossed/.test(await says('.tx-meta'));
+  await one('a text glossed here', {open: text('This computer'), press: go, url: '**/texts/api/task**', ended: whole, line: () => says('.tx-line')});
+  // the first question about the text is the page's own opening; those after the job is done are the wait for the sync
+  let opened = 0;
+  await one('a text waiting for what the Linux box glossed', {open: async () => { opened = 0; await text('Linux box')(); }, press: go, url: '**/texts/api/text?**',
+    when: () => ++opened > 1, ended: whole, line: () => says('.tx-line')});
+
+  /* Settings -> Reading help: how common each meaning is, counted on the Linux box */
+  const row = page.locator('[data-gc="fa-en"]');
+  let pressed = false;
+  const counted = async () => { const t = flat(await row.innerText().catch(() => '')); return pressed && /Counted on Linux box/.test(t) && !/Sent:|server error/.test(t) && await row.locator('[data-gc-do="start"]').isEnabled(); };
+  const atCount = async () => {
+    pressed = false;
+    await page.goto(mac.base + '/settings/reading-help/#lang-fa');
+    await seen(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
+    await row.locator('label', {hasText: 'Linux box'}).click();
+  };
+  await one('the count of the meanings', {
+    open: atCount,
+    press: async () => { await row.locator('[data-gc-do="start"]').click(); await seen(async () => /Sent:/.test(await says('.gc-sent')), 'the count is sent', {every: 40}); pressed = true; },
+    url: '**/lookup/api/countstate', when: r => pressed && /fa/.test(r.postData() || ''),
+    ended: counted, line: () => row.innerText().then(flat, () => '')});
+  await one('the count of the meanings, its first look after the press', {
+    open: atCount,
+    press: () => { pressed = true; return row.locator('[data-gc-do="start"]').click(); },
+    url: '**/lookup/api/countstate', when: r => pressed && /fa/.test(r.postData() || ''), ended: counted, line: () => row.innerText().then(flat, () => '')});
+  errors.splice(0, errors.length, ...errors.filter(e => !/^failed |^500 |unhandled|Failed to fetch/i.test(e)));       // the answers lost are this part's own
+}
+
 const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
+                  translate: [translators('pageline.py', 'fixedline.py'), translateAwayPart], translateboth: [translators('fixedline.py', 'fixedline.py'), translateBothPart],
+                  translateearly: [translators('fixedline.py', 'fixedline.py'), translateEarlyPart],
+                  older: [olderPair, olderPart], olderbook: [othersPair, olderBookPart],
+                  passages: [passagesPair, passagesPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
-                  texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
+                  texts: [shelfPair, textsPart], add: [shelfPair, addPart], lost: [lostPair, lostPart]};
 async function stop() {
   if (browser) await browser.close().catch(() => {});
   for (const i of [mac, box]) if (i) {

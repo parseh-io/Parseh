@@ -67,6 +67,7 @@ ROOT = os.path.dirname(LIB)
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 
+import stopping    # noqa: E402  a cancel stops the work, whatever kind it is (a0.8.8)
 import syncid      # noqa: E402
 import workstate
 import synclog     # noqa: E402
@@ -134,6 +135,7 @@ def _doc():
         # nothing is sent twice (_inputs_needed, _fetch_file)
         for jid in [j for j, r in doc["doing"].items() if r.get("state") == "taken"]:
             doc["doing"].pop(jid)
+            shutil.rmtree(_made(jid), ignore_errors=True)       # stopped as it was made ready to be fetched
         # a transcription asked by the add page of a COMPUTER lived in that page's job
         # (lib/sttjobs.py), in memory, and its recording in a temporary file a restart
         # sweeps: it cannot come back to anything, so it is taken back from whoever has
@@ -417,8 +419,9 @@ def _run_book(rec, say):
     d = syncunits.locate(rec["unit"]).where
     what = _book_args(rec["args"])
     t0 = time.time()
-    bookbuild.start(d, what)
+    bookbuild.start(d, what, stopped=lambda: _stopped(rec))      # one already running here is only followed
     while True:
+        stopping.check()
         st = bookbuild.status(d)
         if st.get("state") != "running":
             break
@@ -485,9 +488,11 @@ def _run_align(rec, say):
         import audiofile
         if not audiofile.have_ffmpeg():
             cmd.append("--no-snap")
-    for what, c in (("aligning", cmd), ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")])):
+    # a cancel ends the alignment; once its times are in the book, the reader that shows them is made all the same
+    for what, c, go in (("aligning", cmd, stopping.run),
+                        ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")], subprocess.run)):
         say(what + "…")
-        r = subprocess.run(c, cwd=d, capture_output=True, text=True, timeout=3600)
+        r = go(c, cwd=d, capture_output=True, text=True, timeout=3600)
         if r.returncode:
             tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
             raise JobFailed("%s failed on %s: %s" % (what, syncid.name(), tail[0]))
@@ -565,8 +570,8 @@ def _run_words(rec, say):
         env.update(getstt.worker_env())
     env.update(PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
     say("making exact word times…")
-    r = subprocess.run([sys.executable, "-B", os.path.join(LIB, "ctcalign.py"), spec], env=env,
-                       capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
+    r = stopping.run([sys.executable, "-B", os.path.join(LIB, "ctcalign.py"), spec], env=env,
+                     capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL)
     if r.returncode or not os.path.isfile(out):
         tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
         raise JobFailed("the aligner failed on %s: %s" % (syncid.name(), tail[0]))
@@ -640,6 +645,7 @@ def _run_draw(rec, say):
         ck = str(b.get("ck") or "")
         if not latexdraw.KEY_RE.match(ck):
             continue
+        stopping.check()
         say("drawing %d of %d…" % (i, len(blocks)), progress=[i - 1, len(blocks)])
         tex, theme, inline = str(b.get("tex") or ""), b.get("theme") or None, bool(b.get("inline"))
         p = latexdraw.plan(tex, theme, inline=inline)
@@ -736,6 +742,59 @@ def _with_model(rec):
 
 def _stopped(rec):
     return rec.get("state", "taken") != "taken"
+
+
+# A LENT JOB WHOSE WORK IS A TASK (a count, a glossing: lib/tasks.py): the task's record names the job (`lent`), on the
+# disk from its start.  The job's thread only follows it, a look a second; the cancel tells the task itself, before it
+# is answered, so a kill in between leaves nothing to go on with -- and so does one that arrives after a restart, which
+# forgot the job (_doc) and went on with its task.
+def _lent(rec):
+    return {"lent": rec["id"]} if rec.get("id") else {}
+
+
+def _end_lent(jid):
+    """The task this job began is told to stop; never one it only joined, or that somebody here asked for since."""
+    if not jid:
+        return
+    import tasks
+    for t in tasks.live():
+        if t.get("lent") != jid:
+            continue
+        if t.get("kind") == "glosscount":
+            import glosscount
+            if not glosscount.wanted(t["id"]):
+                tasks.cancel(t["id"])
+        else:
+            tasks.stop(t["id"])                 # what is glossed is kept
+
+
+def _own_tasks(jid):
+    """The tasks that carry this job's name, running, ended, or on the disk alone."""
+    import tasks
+    return tasks.find(lent=jid) if jid else []
+
+
+def _taken_up(rec):
+    """A JOB OFFERED AGAIN GOES ON WITH ITS OWN TASK: this computer was restarted and went on with it, or was silent
+    and the job was given back.  -> the task's id, running (one told to stop has ended first, and goes on from what it
+    kept) or ended with what it made; None where the job has none, and its runner starts it."""
+    import tasks
+    own = _own_tasks(rec.get("id"))
+    if not own:
+        return None
+    for th in threading.enumerate():            # the thread that followed it before the job was given back stops it
+        while th.name == "job-%s" % rec["id"] and th is not threading.current_thread() and th.is_alive() \
+                and not _stopped(rec):
+            th.join(0.2)
+    tid = max(own, key=lambda t: t.get("at_again") or t.get("at") or 0)["id"]
+    while not _stopped(rec):
+        t = tasks.get(tid) or {}
+        if not t.get("asked"):                  # nobody's stop is still being heard
+            if t.get("state") == "stopped" and t.get("offer") != "confirm":
+                tasks.again(tid)
+            break
+        time.sleep(0.2)
+    return tid
 
 
 def _record_here(rec, say):
@@ -1020,7 +1079,9 @@ def _translate_dirs():
 
 
 def _translate_args(args):
-    a, b, text = args.get("from"), args.get("to"), args.get("text")
+    # WHERE A PAIR CAN BE TRANSLATED is asked before there is a sentence (lib/jobplace.py; the Dictionary's "Translations
+    # run on"): a text that is not said is none yet, not a wrong one
+    a, b, text = args.get("from"), args.get("to"), args.get("text", "")
     if not (isinstance(a, str) and isinstance(b, str) and isinstance(text, str)) or not a or not b or a == b:
         return None
     return a, b, text
@@ -1055,7 +1116,9 @@ def _run_translate(rec, say):
     where it fails, as the page's seam does (lib/mt.js) -> {"text", "by": that translator's credit and its own caution
     sentence}.  Nothing of it is kept here: the record goes when the asker drops it."""
     import translators
-    a, b, text = _translate_args(rec.get("args") or {}) or (None, None, None)
+    a, b, text = _translate_args(rec.get("args") or {}) or (None, None, "")
+    if not text.strip():                       # the question where a pair can be translated has none; a job has
+        raise JobFailed("no sentence to translate was sent")
     ps = _server_translators(a, b) if a else []
     if not ps:
         raise JobFailed("%s has no translator for %s into %s any more" % (syncid.name(), _lang_name(a), _lang_name(b)))
@@ -1197,6 +1260,7 @@ def _run_gloss(rec, say):
     the job waits for is given here.  The glosses go back by ordinary sync (the .tex or the captions, and
     glossing.json); a book's reader, which sync never carries, comes back as the job's files."""
     import glossjob
+    import tasks
     a = rec["args"]
     surface = a.get("surface")
     if surface not in GLOSS_SURFACES:
@@ -1205,7 +1269,8 @@ def _run_gloss(rec, say):
         return _run_gloss_sentences(rec, say)
     where = syncunits.locate(rec["unit"]).where
     try:
-        tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill")
+        tid = _taken_up(rec) or glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill",
+                                               **_lent(rec))
     except Exception as e:                          # noqa: BLE001 -- glossjob.Refused, glossregion's: said
         raise JobFailed(str(e))
     unit = "captions" if surface == "video" else "sentences"
@@ -1213,11 +1278,10 @@ def _run_gloss(rec, say):
     t0 = time.time()
     while True:
         if _stopped(rec):               # its asker cancelled it, or took it back: what is glossed is kept
-            glossjob.act(tid, "stop")
+            _end_lent(rec.get("id"))    # (told already by the cancel, unless the task began after it)
             raise JobFailed("cancelled")
-        st = glossjob.state(surface, where) or {}
-        if st.get("id") not in (None, tid):
-            st = {}
+        t = tasks.get(tid)
+        st = glossjob.view(t) if t else {}
         state = st.get("state")
         if st.get("total"):
             say("Glossing — %d of %d %s" % (st.get("done") or 0, st["total"], unit))
@@ -1266,14 +1330,15 @@ def _run_gloss_sentences(rec, say):
             raise JobFailed("no sentences to gloss")
     t0 = time.time()
     try:
-        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")))
+        tid = _taken_up(rec) or texts.gloss_sentences(code, gloss, sentences, source, variety,
+                                                      again=bool(a.get("again")), **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     if tid is None:
         return {"result": {"glossed": 0, "total": len(sentences), "took": 0.0}}
     while True:
         if _stopped(rec):
-            tasks.stop(tid)
+            _end_lent(rec.get("id"))
             raise JobFailed("cancelled")
         st = tasks.get(tid) or {}
         if st.get("total"):
@@ -1338,11 +1403,14 @@ def _run_count(rec, say):
     a = rec["args"]
     code, gloss = a.get("code") or "", a.get("gloss") or "en"
     try:
-        tid = glosscount.start(code, gloss)
+        tid = _taken_up(rec) or glosscount.start(code, gloss, **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     last = None
     while True:
+        if _stopped(rec):
+            _end_lent(rec.get("id"))
+        stopping.check()
         t = tasks.get(tid) or {}
         st = t.get("state")
         if st in ("done", "failed", "stopped", "paused", "cancelled") or not t:
@@ -1838,8 +1906,10 @@ def cancel(job_id):
         if rec is not None:
             rec.update(state="cancelled", reason="cancelled on %s" % syncid.name(), at=time.time())
             _save()
-            return {"ok": True}
-    return {"ok": False, "error": "no such job"}
+    if rec is None:
+        return {"ok": False, "error": "no such job"}
+    _end_lent(job_id)
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ the partner's side: the ops
@@ -1883,7 +1953,7 @@ def op_offer(partner, payload, body):
         if busy >= MAX_DOING and kind not in QUICK:
             return {"ok": True, "taken": False, "why": "%s is busy with another job" % syncid.name()}, None
     uid = job.get("unit")
-    if uid:
+    if uid and not _own_tasks(jid):     # (its own task began at the asker's version, and has written here since)
         # THE PARTNER HOLDS THE UNIT, AT THE ASKER'S VERSION, before it works on it
         try:
             syncunits.locate(uid)
@@ -2104,11 +2174,14 @@ def _work(jid):
             rec["progress"] = list(progress) if progress else None
 
     try:
-        out = RUNNERS[rec["kind"]](rec, say)
+        with stopping.job(lambda: _stopped(rec)):
+            out = RUNNERS[rec["kind"]](rec, say)
         if not isinstance(out, dict):                 # a runner that answered True, or nothing
             out = {}
-        outputs = {}
-        for inner, path in (out.get("outputs") or {}).items():
+        outputs, files, made = {}, out.get("outputs") or {}, {}
+        if files and rec.get("unit"):
+            files, made = _keep(rec, files)
+        for inner, path in files.items():
             outputs[inner] = {"path": path, "sha": _sha(path), "size": os.path.getsize(path)}
         if rec.get("unit"):
             with contextlib.suppress(Exception):
@@ -2116,7 +2189,11 @@ def _work(jid):
         with _LOCK:
             if rec["state"] == "taken":
                 rec.update(state="done", say="done", result=out.get("result"), outputs=outputs,
-                           at=time.time())
+                           made_from=made, at=time.time())
+    except stopping.Stopped as e:                     # its asker cancelled it; or Parseh itself is stopping
+        with _LOCK:
+            if rec["state"] == "taken":
+                rec.update(state="failed", reason="%s was stopped" % syncid.name(), say=str(e), at=time.time())
     except JobFailed as e:
         with _LOCK:
             rec.update(state="failed", reason=str(e), say=str(e), at=time.time())
@@ -2129,6 +2206,8 @@ def _work(jid):
         gone = jid not in _doc()["doing"]
         if not gone:
             _save()
+    if rec["state"] != "done":
+        shutil.rmtree(_made(jid), ignore_errors=True)
     if gone:                                          # dropped while it ran: its files go too
         shutil.rmtree(_files_dir(jid), ignore_errors=True)
     if rec.get("kind") in QUICK:
@@ -2136,6 +2215,30 @@ def _work(jid):
     with contextlib.suppress(Exception):
         import syncexchange
         syncexchange.request(rec["asked_by"], "a job's result")
+
+
+def _made(jid):
+    return os.path.join(_files_dir(jid), "made")
+
+
+def _keep(rec, files):
+    """The reader and the PDF made in this computer's copy of a book, kept beside the job until it goes (`_made`): an
+    edit of the asker's that sync brings before they are fetched replaces them there, and the asker, told of other
+    files, never had the job over -> ({inner: path}, {part: the text it was made from}).  A reader's file is linked: a
+    new one is moved over it, never written into it.  LaTeX writes into the PDF there is, so that one is copied."""
+    import syncbuilds
+    kept = {}
+    shutil.rmtree(_made(rec["id"]), ignore_errors=True)
+    with syncbuilds._LOCK:              # no partner's build comes in between the files and what is said of them
+        made = {k: v.get("source") for k, v in syncbuilds.read_record(syncunits.locate(rec["unit"])).items()}
+        for inner, path in files.items():
+            kept[inner] = dst = os.path.join(_made(rec["id"]), *inner.split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            try:
+                (os.link if inner.startswith("reader/") else shutil.copyfile)(path, dst)
+            except OSError:             # another disk, or one that has no links (a full one refuses this too)
+                shutil.copyfile(path, dst)
+    return kept, made
 
 
 def _sha(path):
@@ -2158,6 +2261,7 @@ def op_state(partner, payload, body):
             out["result"] = rec.get("result")
             out["outputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
                               for k, v in sorted(rec["outputs"].items())]
+            out["made_from"] = rec.get("made_from") or {}
         return out, None
 
 
@@ -2199,8 +2303,13 @@ def op_drop(partner, payload, body):
                 rec.update(state="cancelled", reason="given back to %s" % rec.get("asked_by_name"))
             d["doing"].pop(rec["id"], None)
             _save()
-    if rec is not None and rec.get("asked_by") == partner and rec["state"] != "cancelled":
-        shutil.rmtree(_files_dir(rec["id"]), ignore_errors=True)
+    # A REAL CANCEL stops the task before it is answered, whether or not the job is still known here.  A DROP AFTER A
+    # FAILURE, or a job given back, says only that the asker no longer follows it: what goes on goes on (_taken_up)
+    if payload.get("cancelled") is True and (rec is None or rec.get("asked_by") == partner):
+        _end_lent(payload.get("id"))
+    if rec is not None and rec.get("asked_by") == partner:
+        # (cancelled: its runner may be reading what it was sent; it takes the rest away itself, _work)
+        shutil.rmtree(_made(rec["id"]) if rec["state"] == "cancelled" else _files_dir(rec["id"]), ignore_errors=True)
     return {"ok": True}, None
 
 
@@ -2636,19 +2745,7 @@ def _collect(rec, pid, ans):
                  news=True, stage=None, waits=None, progress=None)
             return
     elif staged and rec.get("unit"):
-        _write_outputs(rec, staged)
-        if rec["kind"] == "doc-build":
-            # the PDF records the source it was built from: this computer's, now that the
-            # partner's meta.json (which says it was built) came back through the exchange
-            with contextlib.suppress(Exception):
-                import syncbuilds
-                syncbuilds.record(syncunits.locate(rec["unit"]).where, ["pdf"])
-        if rec["kind"] in ("book-build", "narration-align"):
-            with contextlib.suppress(Exception):
-                import syncbuilds
-                syncbuilds.record(syncunits.locate(rec["unit"]).where,
-                                  ["reader", "pdf"] if (rec.get("args") or {}).get("what") != "html"
-                                  and rec["kind"] == "book-build" else ["reader"])
+        _write_outputs(rec, staged, ans.get("made_from") or {})
     elif staged and rec.get("deliver"):
         # a job on no unit (a transcription): its files handed to the code that asked
         for inner, src in staged.items():
@@ -2670,28 +2767,33 @@ def _safe_inner(inner):
         and "\\" not in inner and "\0" not in inner
 
 
-def _write_outputs(rec, staged):
+def _write_outputs(rec, staged, made):
+    """The reader and the PDF a lent job made, put in place here, each recorded with the text it was made from (`made`,
+    as the other computer said).  THE BOOK MAY HAVE BEEN EDITED HERE MEANWHILE (a0.8.8): a reader of another text than
+    the one here now is not taken, and one is made here where there is none of this text; a PDF of another text is
+    taken, and says it is out of date, unless the one here is of this text."""
+    import syncbuilds
     u = syncunits.locate(rec["unit"])
-    hold = contextlib.nullcontext()
-    with contextlib.suppress(Exception):
-        import pathlock
-        hold = pathlock.held(u.where)
-    with hold:
-        if rec["kind"] in ("book-build", "narration-align") and any(i.startswith("reader/") for i in staged):
-            # the reader is replaced whole: a file the new build no longer makes goes
-            old = os.path.join(u.where, "reader")
-            for here, _dirs, files in os.walk(old):
-                for f in files:
-                    inner = os.path.relpath(os.path.join(here, f), u.where).replace(os.sep, "/")
-                    if inner not in staged:
-                        with contextlib.suppress(OSError):
-                            os.remove(os.path.join(here, f))
-        for inner, src in staged.items():
-            dst = os.path.join(u.where, *inner.split("/"))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            tmp = dst + ".tmp"
-            shutil.copyfile(src, tmp)
-            os.replace(tmp, dst)
+    parts = {"reader": {}, "pdf": {}}
+    for inner, src in staged.items():
+        parts["reader" if inner.startswith("reader/") else "pdf"][inner] = src
+    # a computer before a0.8.8 does not say: it built the text it was sent; what it aligned or glossed is not known
+    unsaid = rec.get("unit_hash") if rec["kind"] == "book-build" else ""
+    import pathlock
+    with pathlock.held(u.where):
+        began, now = time.time_ns(), syncbuilds.source_hash(u)
+        for part, files in parts.items():
+            of = made.get(part) or unsaid or ""
+            there = (syncbuilds.read_record(u).get(part) or {}).get("source")
+            if files and (of == now or part == "pdf" and there != now) \
+                    and syncbuilds._write_part(u, part, {i: i for i in files}, files, began):
+                syncbuilds.record(u, [part], of)
+        there = (syncbuilds.read_record(u).get("reader") or {}).get("source")
+    import glossjob
+    if parts["reader"] and there != now and glossjob.REBUILD:
+        got = glossjob.REBUILD(u.where)
+        if got and not got.get("ok"):
+            print("!! jobs: the reader of %s could not be made again: %s" % (rec["unit"], got.get("error")), flush=True)
 
 
 def _prune():
@@ -2750,6 +2852,9 @@ def start(tick=None):
                     step(QUICK)                       # a button's job, looked at often; the others every TICK
             except Exception as e:                    # noqa: BLE001 -- never stops Parseh
                 print("!! jobs: %s" % e, flush=True)
+            with contextlib.suppress(Exception):
+                import jobplace
+                jobplace.warm()                       # what the pages open with, asked before one is opened
             _LOOP["wake"].wait(timeout=min(tick, QUICK_TICK) if _quick_open() else tick)
 
     t = threading.Thread(target=run, name="syncjobs", daemon=True)

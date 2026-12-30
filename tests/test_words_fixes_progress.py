@@ -57,7 +57,7 @@ class Root(unittest.TestCase):
 
 class OldRulesSaySo(Root):
     def test_the_rules_lacked_are_named_one_clause_each(self):
-        self.assertEqual(wordpack.PACK_RULES, 7)
+        self.assertEqual(wordpack.PACK_RULES, 8)
         self.assertEqual(wordpack.rules_lacked({"rules": "7"}), "")
         # a0.8.7 (rules 7, the written entries): said only of a pair with a written file, and these metas name no pair
         self.assertEqual(wordpack.rules_lacked({"rules": "6"}), "")

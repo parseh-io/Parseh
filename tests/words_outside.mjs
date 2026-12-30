@@ -81,7 +81,7 @@ async function ctxOf(phone) {
   await ctx.addCookies([{name: 'parseh_mode', value: mode, url: B}]);
   await ctx.addInitScript(m => { try { localStorage.setItem('parseh_mode', m); } catch (e) {} }, mode);
   if (phone) {
-    // the app mode, as words_door.mjs shows it to the pages: the cookie `parseh_app` its server sets
+    // the app mode, as its server shows it to the pages: the cookie `parseh_app` its server sets
     await ctx.addInitScript(() => {
       const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
       Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },

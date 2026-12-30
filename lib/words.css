@@ -342,7 +342,7 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-noown{border-inline-start:3px solid var(--rulec,#ccc);padding-inline-start:.5em}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
 html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:48px}
-html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
+html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:48px}
 /* the types of exercise (a0.8.1, lane D, workstream 6): a box per type, its name and what it is under it */
 .wd-type span b{font-weight:600}
 .wd-type span small{display:block;font-size:.85em;line-height:1.35}
@@ -489,7 +489,7 @@ body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-r
 @media (max-width:520px){
   /* ◐ is a finger's 48 px here (app.css): the bar's own padding is what is trimmed, to the other pages' height */
   body[data-page=words-study] .topbar{gap:.35rem;padding:.1rem .5rem;flex-wrap:nowrap}
-  body[data-page=words-study] .topbar .hublink{font-size:0;padding:.2rem;gap:0}
+  body[data-page=words-study] .topbar .hublink{width:auto;font-size:0;padding:.2rem;gap:0}
   body[data-page=words-study] .topbar-actions{flex-wrap:nowrap;gap:.25rem;min-width:0}
   body[data-page=words-study] .wd-bar-more{display:none}
   body[data-page=words-study] .topbar .dk-back{min-width:0;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}

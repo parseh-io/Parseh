@@ -52,12 +52,24 @@ class Asking(Trees):
         self.addCleanup(shutil.rmtree, self.folder, True)
 
     def test_with_no_folder_named_the_test_is_skipped_and_says_how(self):
-        with mock.patch.dict(os.environ, {}, clear=False):
+        with mock.patch.dict(os.environ, {"PARSEH_SANDBOX": str(self.folder)}):
             os.environ.pop("PARSEH_TEST_PARTS", None)
             with self.assertRaises(unittest.SkipTest) as cm:
                 parts.need("dict:fa")
         self.assertIn("PARSEH_TEST_PARTS is not set", str(cm.exception))
         self.assertIn("dict:fa", str(cm.exception))
+
+    def test_a_set_up_s_own_installs_are_the_parts_where_no_folder_is_named(self):
+        real = self.folder / "copy"
+        (real / "dict").mkdir(parents=True)
+        (real / "dict" / "fa.db").write_text("x")
+        sb = self.folder / "sandbox"
+        (sb / "dict").mkdir(parents=True)
+        (sb / "dict" / "fa.db").symlink_to(real / "dict" / "fa.db")
+        with mock.patch.dict(os.environ, {"PARSEH_SANDBOX": str(sb)}):
+            os.environ.pop("PARSEH_TEST_PARTS", None)
+            self.assertEqual(parts.need("dict:fa"), {"dict:fa": [str(real / "dict" / "fa.db")]})
+            self.assertRaises(unittest.SkipTest, parts.need, "dict:fa", "analysis:fa")
 
     def test_a_part_not_filled_is_skipped_by_name_with_the_step_that_fills_it(self):
         with mock.patch.dict(os.environ, {"PARSEH_TEST_PARTS": str(self.folder)}):

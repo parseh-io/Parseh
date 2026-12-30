@@ -541,14 +541,16 @@ def _work(items, t=None):
     background.lower_this_thread()              # a fetch and build of the analyzers gives way to the pages
     try:
         build(items, say=lambda s: (_note(now=s), t and t(s, done=len(job().get("done") or []))))
-        _note(state="done", now="")
+        end = {"state": "done"}
     except download.Cancelled:
-        _note(state="stopped", now="")
+        end = {"state": "stopped"}
     except (AnalysisError, OSError, subprocess.SubprocessError, ValueError) as e:
-        _note(state="failed", now="", error=str(e))
+        end = {"state": "failed", "error": str(e)}
     finally:
         shutil.rmtree(tmp_dir(), ignore_errors=True)
         analyzer.clear_cache()
+    # said only now (a0.8.8): once it is, the next install may begin, and the folder put away after it was that one's
+    _note(now="", **end)
 
 
 def build(items, say=print):

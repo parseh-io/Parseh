@@ -35,6 +35,9 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var CFG = window.YTFRANK || {};
+  // the places kept in the header for what this script puts there (player.html); the gear's is taken by the gear itself
+  Array.prototype.forEach.call(document.querySelectorAll('header [data-early]:not(.pg-gear)'), function (e) { e.remove(); });
+  if (!window.ParsehGear) { var held = document.querySelector('.pg-gear[data-early]'); if (held) held.remove(); }
   // The language record.  The server always embeds one; the fallback is
   // only so a page served without it does not throw.  It stands for the
   // toolbox's default language (content from before languages was Persian)
@@ -372,7 +375,7 @@
     // the dictionary alone left a reader with a corpus and no dictionary no
     // way to reach what they had downloaded.
     DICT.asked = true;
-    if (!j || !j.help) { refillCloud(); return; }
+    if (!j || !j.help) { noHelp(); refillCloud(); return; }
     DICT.ready = true; DICT.src = j.source || {};
     DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
     DICT.corpus = j.corpus || {};
@@ -390,10 +393,11 @@
     // A CLOUD OPENED BEFORE THIS ANSWER (a0.8.8), as with the translator's below: it stayed without its dictionary,
     // under "Set any of them up", until it was closed and opened again
     refillCloud();
-  }).catch(function () { if (!DICT.asked) { DICT.asked = true; refillCloud(); } });
+  }).catch(function () { if (!DICT.asked) { DICT.asked = true; noHelp(); refillCloud(); } });
 
   /* The header button, and what it says it is for -- which depends on which
      of the three this reader has actually got. */
+  function noHelp() { if (!MT.ready) $('#dictmode').hidden = true; }      // the page was written when there was some
   function showHelp() {
     if (!(DICT.ready || MT.ready)) return;
     var has = [];
@@ -472,8 +476,9 @@
   /* the header wraps on a phone; measure it, and the pinned video, so the
      followed caption can stop short of both (same trick as the reader) */
   function measure() {
+    // until the computer has said whether a phone's header has «gloss a stretch»: as player.html takes it to be
     document.documentElement.style.setProperty('--headh',
-      document.querySelector('header').offsetHeight + 'px');
+      (window.ytHead ? ytHead() : document.querySelector('header').offsetHeight) + 'px');
     document.documentElement.style.setProperty('--vidh',
       (opts.pin && !sideOn() ? $('#playerwrap').offsetHeight : 0) + 'px');
   }
@@ -7393,7 +7398,7 @@
      the page: the header's button counts, and the page opened again finds it.  The captions the job wrote are
      drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
      it, and the panel is the LLM's alone. */
-  var OWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  var OWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: 0, seen: {}, first: true, n: 0, got: 0};
   // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
   if ($('#rgreview')) $('#rgreview').onclick = function () {
     // ON A PART (the owner, 2026-12-26): the captions picked in this panel, beside the whole video
@@ -7510,7 +7515,9 @@
     }, 700);
   }
   function ownLoad() {
+    var n = ++OWN.n;
     return ownAsk('state').then(function (j) {
+      setTimeout(function () { window.ytHead = null; measure(); });      // after the class below
       // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is
       // offered nothing of Parseh's, the LLM's way alone, as before part A
       if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
@@ -7528,6 +7535,7 @@
       // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only
       // where Parseh can gloss the pair, here or by sending it
       document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
+      try { localStorage.setItem('yt_gloss_own', j.mobile_stretch && OWN.can ? '1' : '0'); } catch (e) {}      // player.html, the header's first frame
       // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
       if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
       if (OWN.sends && $('#rgownnote'))
@@ -7537,17 +7545,23 @@
       ownWhere(j.args);
       if ($('#rgownmade')) $('#rgownmade').textContent = j.made_on ? 'What Parseh glossed in this video was made on ' + j.made_on + '.' : '';
       ownWay(OWN.chose ? OWN.way : ((j.installed && j.installed.way) || 'llm'), true);
-      ownTake(j.job);
+      ownTake(j.job, n);
     });
   }
   function ownPoll() {
+    var n = ++OWN.n;
     ownAsk('state').then(function (j) {
-      if (j && j.ok) ownTake(j.job);
+      if (j && j.ok) ownTake(j.job, n);
       else OWN.timer = setTimeout(ownPoll, 3000);
     });
   }
   function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
-  function ownTake(job) {
+  // an older answer never takes the place of a newer one (a0.8.8): a look at the job has its number from when it was
+  // asked, a press from when it was answered, as in the book reader (lib/tex2html.py, rgOwnTake)
+  function ownTake(job, n) {
+    n = n || ++OWN.n;
+    if (n < OWN.got) return;
+    OWN.got = n;
     var ended = ownLive(OWN.job) && !ownLive(job);
     OWN.job = job || null;
     // the captions written since the page last looked, drawn again in place (none at the first look: the page
@@ -9418,7 +9432,7 @@
      (youtube/lib/style.css), and so is «move text» under 1760px; the title gives way to them.  Where the line still
      cannot hold them -- a zoom of 150 % or 200 % in a narrow window -- the door becomes its glyph alone (its label
      and tooltip say the rest), and then «move text» steps aside, its other doors being the ⚙ row and the M key.
-     Measured, not guessed from the width: the zoom, the title, the offline chip and a ⚑ count all change it. */
+     Measured (lib/vocab.js fit, which the page asks before its first frame too), not guessed from the width: the zoom, the title, the offline chip and a ⚑ count all change it. */
   function vocabFit(hd, door) {
     if (!hd || !door) return;
     var glyph = document.createElement('span');
@@ -9427,30 +9441,7 @@
     glyph.textContent = '\u2263';
     door.insertBefore(glyph, door.firstChild);
     door.setAttribute('aria-label', 'Vocabulary');
-    var busy = false;
-    function shown(e) { return !!e && e.getClientRects().length > 0; }
-    // on the title's line: the two boxes share some of their height
-    function besideTitle(e) {
-      var t = hd.querySelector('.ttl');
-      if (!t || !shown(t) || !shown(e)) return true;
-      var a = t.getBoundingClientRect(), b = e.getBoundingClientRect();
-      return b.top < a.bottom - 2 && b.bottom > a.top + 2;
-    }
-    function fit() {
-      if (busy) return;
-      busy = true;
-      try {
-        hd.classList.remove('vd-short', 'vd-norf');
-        if (mobileNow() || !shown(door)) return;
-        var rf = document.getElementById('reflow');
-        if (besideTitle(door) && (!shown(rf) || besideTitle(rf))) return;
-        hd.classList.add('vd-short');
-        if (besideTitle(door) && (!shown(rf) || besideTitle(rf))) return;
-        hd.classList.add('vd-norf');
-      } finally {
-        busy = false;
-      }
-    }
+    function fit() { ParsehVocab.fit(hd, door, mobileNow()); }
     var later = 0;
     function soon() { clearTimeout(later); later = setTimeout(fit, 30); }
     window.addEventListener('resize', soon);
@@ -9570,4 +9561,5 @@
     unglossSoon: function () { scheduleClose(); }
   };
   watchFilm();
+  measure();                         // every door is in the header now
 })();

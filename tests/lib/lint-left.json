@@ -1,12 +1,3 @@
 {
-  "_what": "The browser suites LEFT on their old parts in a0.8.7 (the tests rework, B5): each does not move onto tests/lib/check.mjs and tests/lib/server.mjs mechanically, and the owner's decision 1 is that the suites are not rebuilt in this release. tests/lib/browserlint.py does not lint them; each line says why. Moving them is a0.8.8's.",
-  "app_changed_notice": "not reached in a0.8.7",
-  "app_editor": "not reached in a0.8.7",
-  "app_exercises": "not reached in a0.8.7",
-  "app_holds": "not reached in a0.8.7",
-  "app_jobs": "not reached in a0.8.7",
-  "app_kit": "not reached in a0.8.7",
-  "app_media_edit": "27 unexplained settle sleeps (90 in all) between gestures, each needing its own thing to wait for: a redesign of its waits",
-  "app_settings": "its own proof runs the checks against broken files and takes their verdicts back (results.splice), which the toolbox's record cannot; and an own until that answers on its timeout",
-  "phone_clouds": "moved in lane tests-browser-2, its three runs not done yet at this tip: here in its old form"
+  "_what": "The browser suites left on their old parts. NONE since a0.8.8: the nine left at a0.8.7 (the tests rework, B5) were moved onto tests/lib/check.mjs and tests/lib/server.mjs in a0.8.8. tests/lib/browserlint.py does not lint a suite named here; a suite is named only with the reason it is not moved, and the release says so."
 }

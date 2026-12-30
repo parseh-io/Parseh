@@ -26,7 +26,7 @@ class Where(unittest.TestCase):
         for what, to in ((mock.patch.object(P, "_path", lambda: os.path.join(self.dir.name, "places.json")), None),
                          (mock.patch.object(J, "switches", lambda: {"send": self.send, "accept": False}), None),
                          (mock.patch.object(J, "can_here", lambda kind, args: self.can_here), None),
-                         (mock.patch.object(J, "_partners", lambda: [{"id": i, "name": p[0]} for i, p in self.partners.items()]), None),
+                         (mock.patch.object(J, "_partners", lambda: [{"id": i, "name": p[0], "reachable": p[2]} for i, p in self.partners.items()]), None),
                          (mock.patch.object(J, "who_can", lambda kind, args: [
                              {"id": i, "name": n, "can": c, "reachable": r} for i, (n, c, r) in self.partners.items()]), None),
                          (mock.patch.object(J, "capabilities", lambda pid=None: {"accepts": True, "reader": True}), None),
@@ -89,6 +89,60 @@ class Where(unittest.TestCase):
         self.assertEqual(got["chosen"], LINUX, "the one that can")
         self.assertEqual(self.press()[0], "ask")
         self.assertEqual(self.press(send_to="here")[0], "ask")
+
+    # -- the choice a page opens with (a0.8.8): a bar that grew a row when the answer came pushed the text down
+    def sent(self, browser, remote=False):
+        return P.cookies(lambda name: browser.get(name, ""), remote)
+
+    def read(self, cookie):
+        import json
+        import urllib.parse
+        return json.loads(urllib.parse.unquote(cookie.split(";")[0].split("=", 1)[1]))
+
+    def test_the_last_answer_goes_with_the_page_and_only_when_it_changed(self):
+        self.assertEqual(self.sent({}), [], "never asked: nothing to say")
+        self.ask()
+        got = self.sent({})
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].startswith("parseh_where_book-build="))
+        said = self.read(got[0])
+        self.assertEqual((said["chosen"], said["here"]["label"], [c["name"] for c in said["computers"]]),
+                         ("here", "this computer", ["Linux box", "Old laptop"]))
+        value = got[0].split(";")[0].split("=", 1)[1]
+        self.assertEqual(self.sent({"parseh_where_book-build": value}), [], "the browser has it")
+        self.assertEqual(self.read(self.sent({}, True)[0])["here"]["label"], "Mac", "another device's browser")
+        self.press(send_to=LINUX)
+        self.assertEqual(self.read(self.sent({})[0])["chosen"], LINUX, "the last place chosen, with no new question")
+
+    def test_what_no_longer_holds_is_taken_from_the_browser(self):
+        for change in (lambda: self.partners.pop(LINUX), lambda: setattr(self, "send", False),
+                       lambda: (self.partners.__setitem__(LINUX, ("Linux box", False, True)), self.ask())):
+            self.partners[LINUX], self.send = ("Linux box", True, True), True
+            self.ask()
+            self.assertEqual(len(self.sent({})), 1)
+            change()
+            self.assertEqual(self.sent({}), [])
+            self.assertIn("Max-Age=0", self.sent({"parseh_where_book-build": "x"})[0])
+
+    def test_the_computers_are_asked_before_a_page_is_opened(self):
+        asked = []
+        real = P.places
+        with mock.patch.dict(P._WARM, {"for": None, "at": 0.0, "again": False}), \
+                mock.patch.object(P, "places", lambda kind, args, remote=False: asked.append(kind) or real(kind, args, remote)):
+            both = list(P.BEFORE)
+            P.warm(100)
+            P.warm(101)
+            self.assertEqual(asked, both, "once, not at every look")
+            self.partners[OLD] = ("Old laptop", None, False)
+            P.warm(102)
+            self.assertEqual(asked, both * 2, "a computer that went or came back")
+            P.warm(110)
+            self.assertEqual(asked, both * 2)
+            P.warm(102 + P.WARM_AGAIN + 1)
+            self.assertEqual(asked, both * 3, "one that did not answer is asked again, no sooner")
+            self.send = False
+            P.warm(300)
+            self.assertEqual(asked, both * 3, "the switch off: nobody is asked")
 
     def test_another_devices_browser_reads_the_name(self):
         self.assertEqual(self.ask()["here"]["label"], "this computer")

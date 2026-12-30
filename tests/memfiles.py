@@ -22,11 +22,18 @@ kept in the record ("memory").
 
 A TMPDIR ALREADY IN MEMORY is kept (a runner started by a test of the other runner is in that test's sandbox).
 
+A SHORT FOLDER, at.short, for what makes a unix socket (Chromium, in each suite's TMPDIR): a socket's path is at most
+107 bytes.  It is the run's own folder; where that one is too long, a second folder of the run's in /dev/shm.  Files in
+memory are in memory all of them: until 2026-12-29 a TMPDIR over 23 letters sent the browser suites' files to
+~/.cache/pb, on the disk, after the runner had said "in memory", and suites were red for the disk's slowness.  Where
+the run is on the disk the short folder is one of the run's in ~/.cache/pb, and the run's first line says so.
+
 WHAT A KILLED RUN LEAVES.  A run ended by Ctrl-C or SIGTERM ends what it started (LIVE) and removes its folder.  One
 ended by SIGKILL cannot: each folder holds a file its run keeps locked, and the next run removes the folders of ours
 whose lock nobody holds.
 
-A TEST THAT NEEDS A REAL DISK finds one in PARSEH_TEST_DISK, a folder of the run's own on the disk (removed too).
+A TEST THAT NEEDS A REAL DISK finds one in PARSEH_TEST_DISK, a folder of the run's own on the disk (removed too): in
+TMPDIR, or where that is in memory in the PARSEH_TEST_DISK this run was given, or in ~/.cache/pb.
 """
 import contextlib
 import os
@@ -47,6 +54,8 @@ PREFIX = "parseh-run-"
 ALIVE = ".alive"
 GB = 1 << 30
 MEMORY_FS = ("tmpfs", "ramfs")
+SOCKET_PATH = 100                                       # of the 107 bytes a unix socket's path may have (103 on macOS)
+SHORT = "r-"                                            # the run's short folder on the disk: eleven letters with its "/"
 LIVE = set()                                            # the process groups running now (the runners add and discard)
 
 
@@ -106,13 +115,13 @@ def size_of(folder):
     return total
 
 
-def sweep(shm=SHM):
-    """The folders of killed runs removed -> their names.  Only ours (PREFIX, a lock file of this user's), and only
+def sweep(shm=SHM, prefix=PREFIX):
+    """The folders of killed runs removed -> their names.  Only ours (the prefix, a lock file of this user's), and only
     those whose lock nobody holds."""
     gone = []
     if fcntl is None:
         return gone
-    for d in sorted(Path(shm).glob(PREFIX + "*")):
+    for d in sorted(Path(shm).glob(prefix + "*")):
         try:
             if d.is_symlink() or d.stat().st_uid != os.getuid():
                 continue
@@ -130,6 +139,52 @@ def asked(files, tier):
     return "disk" if files == "auto" and tier == "timing" else files
 
 
+def unusable(shm, need):
+    """Why this computer's memory folder cannot hold such a run at all, or None."""
+    if not os.path.isdir(shm) or not in_memory(shm) or not os.access(shm, os.W_OK):
+        return "this computer has no memory folder (%s)" % shm
+    st = os.statvfs(shm)
+    if st.f_blocks * st.f_frsize < need:
+        return "%s holds %s in all and the run needs %s" % (shm, gb(st.f_blocks * st.f_frsize), gb(need))
+    return None
+
+
+def room(shm, need):
+    """What the memory folder has free, in bytes; Refused where that, or the computer's memory, is less than the need."""
+    st = os.statvfs(shm)
+    free = st.f_bavail * st.f_frsize
+    for have, what in ((free, "%s has %%s free" % shm), (_available(), "the computer has %s of memory free")):
+        if have is not None and have < need:
+            raise Refused("the run needs %s in memory and %s. Free some, run fewer at once, or put the files on "
+                          "the disk (--files disk, many times slower)" % (gb(need), what % gb(have)))
+    return free
+
+
+def fits(folder, prefix, tail):
+    """Whether a socket's path fits, `tail` bytes after a folder the run makes here."""
+    return len(os.fsencode(str(folder))) + 1 + len(prefix) + 8 + tail <= SOCKET_PATH
+
+
+def short_base(base, memory, tail, need, files="auto", shm=SHM):
+    """Where the run's short folder goes, its prefix, is it in memory, the words that say it; (None, ...) where the
+    run's own folder in `base` is short enough."""
+    if not tail or fits(base, PREFIX, tail):
+        return None, PREFIX, memory, ""
+    long = "%s is too long for a browser's socket" % base
+    why = unusable(shm, need) if memory else ""
+    if memory and not why:
+        room(shm, need)
+        return shm, PREFIX, True, "; the suites' own in memory too, in %s: %s" % (shm, long)
+    if memory and files == "memory":
+        raise Refused("--files memory: %s, and %s. Set a shorter TMPDIR" % (long, why))
+    disk = str(Path.home() / ".cache" / "pb")
+    if not fits(disk, SHORT, tail):
+        raise Refused("%s, and so is %s. Set a shorter TMPDIR" % (long, disk))
+    there = in_memory(disk)
+    return disk, SHORT, there, "; the suites' own %s, in %s: %s%s" % (
+        "in memory" if there else "ON THE DISK", disk, long, why and ", and " + why)
+
+
 def choose(need, files="auto", disk_base=None, shm=SHM):
     """(the folder a run's folder goes in, is it in memory, the line that says why)."""
     disk = str(disk_base or os.environ.get("TMPDIR") or tempfile.gettempdir())
@@ -137,68 +192,93 @@ def choose(need, files="auto", disk_base=None, shm=SHM):
         return disk, in_memory(disk), "files where TMPDIR says, %s (--files disk)" % disk
     if os.environ.get("TMPDIR") and in_memory(disk):
         return disk, True, "files in memory already: TMPDIR is %s" % disk
-    why = None
-    if not os.path.isdir(shm) or not in_memory(shm) or not os.access(shm, os.W_OK):
-        why = "this computer has no memory folder (%s)" % shm
-    else:
-        st = os.statvfs(shm)
-        if st.f_blocks * st.f_frsize < need:
-            why = "%s holds %s in all and the run needs %s" % (shm, gb(st.f_blocks * st.f_frsize), gb(need))
+    why = unusable(shm, need)
     if why:
         if files == "memory":
             raise Refused("--files memory: " + why)
         return disk, False, "files on the disk, in %s: %s" % (disk, why)
-    free = st.f_bavail * st.f_frsize
-    avail = _available()
-    for have, what in ((free, "%s has %%s free" % shm), (avail, "the computer has %s of memory free")):
-        if have is not None and have < need:
-            raise Refused("the run needs %s in memory and %s. Free some, run fewer at once, or put the files on "
-                          "the disk (--files disk, many times slower)" % (gb(need), what % gb(have)))
+    free = room(shm, need)
     return shm, True, "files in memory, in %s (%s free; the run needs up to %s)" % (shm, gb(free), gb(need))
 
 
 class Place:
     def __init__(self, path, memory, said, disk):
         self.path, self.memory, self.said, self.disk = Path(path), memory, said, disk
+        self.short, self.short_memory = self.path, memory
         self.peak = 0
         self.at_end = []                                # what else a run undoes when it is ended (git worktree prune)
         self._stop = threading.Event()
-        self._lock = None
 
     def _watch(self, every):
         while not self._stop.is_set():
-            self.peak = max(self.peak, size_of(self.path))
+            self.peak = max(self.peak, sum(size_of(d) for d in {self.path, self.short}))
             self._stop.wait(every)
 
     def record(self):
-        """The record's "memory" block: where the files were, and the largest the run's folder was."""
-        return {"files": "memory" if self.memory else "disk", "folder": str(self.path.parent), "peak": self.peak}
+        """The record's "memory" block: where the files were ("memory" when all of them were), the short folder's
+        place where it is another, and the largest the run's folders were."""
+        r = {"files": "memory" if self.memory and self.short_memory else "disk", "folder": str(self.path.parent), "peak": self.peak}
+        if self.short != self.path:
+            r["short"] = str(self.short.parent)
+        return r
 
     def peak_line(self):
-        return "the run's files took %s at most (%s)" % (gb(self.peak), "memory" if self.memory else "disk")
+        return "the run's files took %s at most (%s)" % (gb(self.peak), " and ".join(
+            sorted({"memory" if m else "disk" for m in (self.memory, self.short_memory)}, reverse=True)))
+
+
+def _own(folder, prefix):
+    """A folder of the run's own in `folder`, with the file it keeps locked -> (the folder, the open file or None)."""
+    d = Path(tempfile.mkdtemp(prefix=prefix, dir=str(folder)))
+    if fcntl is None:
+        return d, None
+    fh = open(d / ALIVE, "w")
+    fcntl.flock(fh, fcntl.LOCK_EX)
+    return d, fh
+
+
+def _disk_for_tests(disk_root):
+    """A folder on a real disk for PARSEH_TEST_DISK and its lock, or (None, None): TMPDIR may itself be in memory."""
+    for d in (disk_root, os.environ.get("PARSEH_TEST_DISK"), str(Path.home() / ".cache" / "pb")):
+        if d and not in_memory(d):
+            with contextlib.suppress(OSError):
+                Path(d).mkdir(parents=True, exist_ok=True)
+                sweep(d)
+                return _own(d, PREFIX)
+    return None, None
 
 
 @contextlib.contextmanager
-def place(need, files="auto", disk_base=None, every=2.0, shm=SHM):
-    """The run's own folder, for the length of the `with`: made, watched, removed."""
+def place(need, files="auto", disk_base=None, every=2.0, shm=SHM, tail=0):
+    """The run's own folder, for the length of the `with`: made, watched, removed.  `tail`: the bytes a socket's path
+    has after at.short, where something in the run makes one."""
     base, memory, said = choose(need, files, disk_base, shm)
-    swept = sweep(shm) if memory and base == shm else []
+    base2, prefix2, memory2, said2 = short_base(base, memory, tail, need, files, shm)
+    swept = sweep(shm) if memory and shm in (base, base2) else []
+    if base2 and base2 != shm:
+        Path(base2).mkdir(parents=True, exist_ok=True)
+        swept += sweep(base2, prefix2)
+    said += said2
     if swept:
         said += "; removed what a killed run left: " + ", ".join(swept)
-    root = Path(tempfile.mkdtemp(prefix=PREFIX, dir=base))
+    root, lock = _own(base, PREFIX)
     disk_root = str(disk_base or os.environ.get("TMPDIR") or tempfile.gettempdir())
     at = Place(root, memory, said, root)
-    if fcntl is not None:
-        at._lock = open(root / ALIVE, "w")
-        fcntl.flock(at._lock, fcntl.LOCK_EX)
-    if memory and not in_memory(disk_root):
-        at.disk = Path(tempfile.mkdtemp(prefix=PREFIX, dir=disk_root))
+    locks = [lock]
+    if base2:
+        at.short, lock = _own(base2, prefix2)
+        at.short_memory = memory2
+        locks.append(lock)
+    if memory:
+        disk, lock = _disk_for_tests(disk_root)
+        at.disk = disk or root
+        locks.append(lock)
 
     def clean():
         for f in at.at_end:
             with contextlib.suppress(Exception):
                 f()
-        for d in {at.path, Path(at.disk)}:
+        for d in {at.path, at.short, Path(at.disk)}:
             shutil.rmtree(d, True)
 
     def ended(signum, _frame):
@@ -222,7 +302,7 @@ def place(need, files="auto", disk_base=None, every=2.0, shm=SHM):
         at._stop.set()
         watcher.join(10)
         clean()
-        if at._lock is not None:
-            at._lock.close()
+        for fh in filter(None, locks):
+            fh.close()
         for s, h in was.items():
             signal.signal(s, h)

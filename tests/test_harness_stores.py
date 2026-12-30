@@ -65,7 +65,7 @@ HARNESSES = {
     "dictdoor_harness.py": "cardkit_harness.py",
     "backups_harness.py": "redirects",
     "cardkit_harness.py": "redirects",
-    # a0.8.0: the Words door's pages (tests/words_door.mjs); it also points the corpus, words, dict and arasaac stores at its tree
+    # a0.8.0: the Words door's pages (tests/smart/scenes/words.py); it also points the corpus, words, dict and arasaac stores at its tree
     "words_harness.py": "cardkit_harness.py",
     "words_levels_harness.py": "words_harness.py",
     # a0.8.1: the sentence block (lane D), the pair chooser and topics (lane E), levels, a book's sentences and the match (lane F)

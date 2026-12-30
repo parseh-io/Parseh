@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 import unittest
+import heldport  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -40,14 +41,6 @@ import synclog          # noqa: E402
 import syncpeer         # noqa: E402
 
 LIFE_A = 8              # install A's pairing code lives this many seconds (SYNC_CODE_LIFE)
-
-
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
 
 
 def _die_with_parent():
@@ -65,9 +58,10 @@ class Install:
     def __init__(self, base, name, env=None, port=None):
         self.tree = os.path.join(base, name)
         os.makedirs(self.tree, exist_ok=True)       # a test may write its config/ first
-        self.port = port or free_port()
+        held = port if isinstance(port, heldport.Held) else heldport.Held(port or 0)
+        self.port = held.port
         self.log = open(os.path.join(base, name + ".log"), "w")
-        self.proc = subprocess.Popen(
+        self.proc = held.popen(
             [sys.executable, os.path.join(HERE, "sync_harness.py"), "serve", self.tree, str(self.port)],
             stdout=self.log, stderr=subprocess.STDOUT, env=dict(os.environ, **(env or {})),
             preexec_fn=_die_with_parent if sys.platform.startswith("linux") else None)

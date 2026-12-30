@@ -1376,6 +1376,19 @@ form, and never for one the door's own name test takes for a name: the pass was 
 in translated text. A form the dictionary holds (بهت, its own page "consternation") is still the dictionary's and
 its sentences'.
 
+**The reading is a guess, so each sentence has to say it** (a0.8.8, `RULE_SPOKEN_NAMED`, `keep_to_meaning`): a sentence
+whose form only the spoken pass reads as the word is kept for the word where its translation names one of the word's
+meanings, and left out where it names none, as a sentence of a form that is another headword's too already was. In a
+pack whose dictionary lacks تو, «من و تو آمدیم.» ("You and I came") stood under در "in" with no meaning; the fault came
+in with the spoken readings themselves (a0.8.3). A full dictionary has تو, and showed it on names and rarer words
+(بوساک "Boussac" under بساک "anther"). Measured on a Persian-English pack built on 2026-12-29 from the collections alone
+(no book or video): 5,961 translated sentences were reached by a spoken reading and 4,294 of them named no meaning. Of 60
+drawn at random from the 3,964 the rule took out (seed 20261229; a development sample, read by the model that wrote the
+rule), 49 were wrong readings, 9 right ones with a free translation, and 2 could not be told. The word itself in another
+keyboard's letters (تباهي for تباهی) is no guess and is not asked (`spoken_guess`; that build still asked it). The affix rules' readings are not asked this: they are grammar, and in Turkish most of theirs
+with no meaning named are right (a free translation). Packs built before are called behind (`PACK_RULES` 8), only for a language
+with spoken rules: Persian today.
+
 ### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)
 
 The owner's Persian pack taught باشه "OK" on *کرده باشه* ("may have done"), شد "be" on *باز شد* ("it opened"),
@@ -2981,10 +2994,15 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   again…**: the same sheet as getting them, titled so, its size said first and how much of it is sentences
   with no translation (`plan()`'s `solo`), through the reading help's doors. The reading help's own size line
   says it too ("X of it sentences with no translation, for the Words door").
+- **A download is followed to its end** (a0.8.8), the same for the sentences, a dictionary, a frequency list, a
+  list of sounds and a translation model (`watchCorpus` and its sisters): a question that gets no answer is asked
+  again after four seconds; the card's line is looked for in the card that stands now, which another build's end may
+  have drawn again under the open sheet; and a run that ended after the state the page was drawn from (`state`'s
+  `at`, the server's clock) draws the page again as one seen to end does. An error gives the button back.
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
-- Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
+- Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/smart/page/words.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
 ### A pair with few sentences says so (4 December 2026; brief after the second evaluation, workstream 4)
@@ -3767,8 +3785,8 @@ rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstor
   and in the ⓘ sheet, on every exercise type that shows it, on the computer, the phone form and the app.
 - **Copy the sentence** is 48 px tall on a phone and in the app, as every other control there.
 
-Tests: `tests/words_door.mjs` o), `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
-first new word (`words_door.mjs` j), `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
+Tests: `tests/smart/page/words-study.mjs`, `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
+first new word (`tests/smart/scenes/words.py`, `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
 
 ### Which books and videos a pack uses (a0.8.3, item 8)
 
@@ -4660,7 +4678,8 @@ The block list (29) always removes.
   it a form of (Spanish vamos, ir) -- never a name's, an abbreviation's or a symbol's page
   (`interjection_fallback`, `RULE_INTERJECTION_FALLBACK`).
 - **Persian spoken forms** (27): a form the dictionary does not hold is read by the spoken pass before the affix
-  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
+  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below), and keeps the sentences whose translation names the word
+  (`RULE_SPOKEN_NAMED`, a0.8.8).
 - **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
   (`RULE_NO_MEANING_FEW`).
 - **Register** (29): the table `register (key, trans, tags, every, share, own)` carries the dictionary's tags vulgar,

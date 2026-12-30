@@ -104,13 +104,15 @@ release updated to this one (step 5).
   Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
   `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
   Where it cannot be had (Ubuntu 26.04) the two suites skip, and `tests/notrun.json` lists them with the WebKit halves of
-  three others: an iPad's narration and its Words page held sideways are then held by nothing, and the owner is told so.
+  three others: an iPad's narration and its Words page held sideways are then held by nothing, and the record says so.
 - **Free memory, and a temporary folder on the main disk.** Both runners put the tests' files in memory (`/dev/shm`),
   in a folder of the run's own that is removed at its end, and refuse to start (exit 2, the numbers said) when the
   computer has less free than the run needs: about 1.5 GB for Python at eight jobs, 6 GB for the browser at eight
-  slots. On a computer with no `/dev/shm` they use the disk and say so in a line; `--files disk` asks for it. Logs and
-  records stay on the disk. `TMPDIR` is still set, for what is run outside the runners and for the timing tier,
-  whose numbers are a disk's: a folder of the main disk, never `/tmp` where that is a small memory disk.
+  slots. On a computer with no `/dev/shm` they use the disk and say so in a line; `--files disk` asks for it. The
+  browser suites' own files follow the run's, however long `TMPDIR` is: on the disk they are in `~/.cache/pb`, for
+  `TMPDIR` is too long there for a browser's socket, and the first line says so. Logs and records stay on the disk.
+  `TMPDIR` is still set, for what is run outside the runners and for the timing tier, whose numbers are a disk's: a
+  folder of the main disk, never `/tmp` where that is a small memory disk.
 
   ```bash
   mkdir -p ~/.cache/parseh-tests-tmp && export TMPDIR=~/.cache/parseh-tests-tmp
@@ -143,7 +145,7 @@ two since a0.7.5): up to four suites at once, **each in its own worktree**. A wo
 rewrites `books/index.html`.
 
 ```bash
-~/.cache/parseh-tests-tmp/suite-run.sh deno run --allow-all tests/words_door.mjs
+~/.cache/parseh-tests-tmp/suite-run.sh python3 tests/smart/run.py
 ~/.cache/parseh-tests-tmp/suite-run.sh --alone python3 tests/repeat.py app_words_pack -n 10 --stress 2
 ```
 
@@ -187,8 +189,9 @@ is mended before the tag, by whoever finds it. It is never named, given an owner
 
 - *A past tense found by the wrong verb* (پوسیدم) was red in `smoke.py` from a0.5.1, wherever a Persian dictionary
   was: written down as "old" at each release and carried.
-- *A button shorter than a finger* came with a0.8.7, and its check was green: no dictionary was laid where it ran, the
-  suite took "the dictionary has nothing" for a pass, and nothing counted it as not run.
+- *A button shorter than a finger* came with a0.8.7, and its check was red, inside a suite that was red already for
+  something else. That one had been written down as "old, no mend", so nobody read the suite again, and the last round
+  left it out. **A red that is carried hides the next one.**
 - The commit tagged a0.8.7 had a `smoke.py` that stopped with a Python error part of the way through: two fixtures
   had come after its last whole run, and nobody ran it again.
 
@@ -197,8 +200,8 @@ So four things hold, and a machine refuses a release that breaks one (`python3 t
 1. **Nothing red**, in any record of the whole check.
 2. **Nothing silently not run.** A check that did not run says so (`skip`, `skipped`, `skipTest`: never a printed line,
    which `tests/lib/browserlint.py` refuses), and it ran in another record of the same check or it is in
-   `tests/notrun.json`: the short list of what this computer cannot run, with why. The owner is given that list with
-   each release, and nothing joins it without them. **A check over a list, a menu or a page's rows first asserts that
+   `tests/notrun.json`: the short list of what this computer cannot run, with why, which each release's records name
+   as not run (the owner, 2026-12-29: named there, and nothing more asked of them). A check that could be made never joins it. **A check over a list, a menu or a page's rows first asserts that
    there is one**: a check that finds nothing to look at has not passed.
 3. **The commit that was checked is the commit released.** After the whole check only the release's own words, the
    guide, the records and the map may change. Anything else, and the check is made again.
@@ -313,7 +316,7 @@ depends on what is being checked: **a merge is not a release**.
 
 | | What is run | About |
 |---|---|---|
-| a lane, before every report | what `tests/reach.py` names for its own commits, files in memory: all green, and what is red is mended before the report | 2 to 25 minutes |
+| a lane, before every report | what `tests/reach.py` names for its own commits, files in memory, or, where that is over an hour of suites, its own suites and the gate: all green, and what is red is mended before the report | up to half an hour at two slots |
 | a merge of lanes | the lint, the runners' own tests, what `tests/reach.py` names for the merge, against the baseline | about 20 minutes |
 | a release | everything below, in both set-ups, once, at the end, on the final commit | about 1 hour 15 minutes, and the installed and timing tiers |
 
@@ -323,6 +326,10 @@ depends on what is being checked: **a merge is not a release**.
 |---|---|---|
 | Python, eight jobs (398 modules and `smoke.py`) | 6 minutes | 8 minutes |
 | the browser, eight slots (240 and 241 suites) | 27 minutes | 30 minutes |
+| installed: Python (2 modules), then the browser (1 suite) | – | 17 seconds, then 7 |
+| timing: Python (3 modules), then the browser (9 suites) | – | 6 minutes, then 28 |
+
+About 1 hour 45 minutes for the eight, one after the other.
 
 The browser's full set-up was run three times that day: 30 minutes both times at eight slots, 38 at six. Six was no
 steadier: it too had a red of its own. The day before, on the disk and four at once, the same four runs took 36, 86, 46
@@ -345,7 +352,7 @@ you work in, because the runners show the copy's installed folders to every test
 - **bare**, a first install: the 20 dictionaries in `dict/` and nothing optional;
 - **full**, the owner's computer: EVERYTHING Parseh can install. In `dict/`, every language's bilingual dictionary,
   the Arabic varieties', Persian's sound list and every own dictionary; `analysis/`, `stt/`, `sentmodel/`,
-  `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's own words: the writing model's record
+  `glossmodel/`, `corpus/`, `mt/` (Italian into English among them: `mt_seam` reads it); and a writer that may write, in the product's own words: the writing model's record
   earns `write` for some language (`glossmodel.earned_jobs`, with the model file it names) and the llama.cpp runtime is
   there to run it (`llm-scoring/runtime`). The list is the product's own registry's (`tests/setups.py`
   `full_dictionaries()`), so a dictionary added to Parseh joins it.
@@ -394,9 +401,16 @@ function names who ran it, a changed table who ran a function that uses it, a ch
 server served it; `--why`, put last, says which for each. Run it on committed work: what is not committed is not in the
 answer.
 
-**What it saves is the short list, not always the time.** The long suites open nearly every page, so a change to what
-every page loads names them all. Reckoned from each suite's own time, at eight slots: of the 38 commits of a0.8.8 that
-changed Parseh, seven name under 3 minutes of the browser, nineteen under 10, and the widest 23.
+**When it names too much, a lane does not run it.** A change to what every page loads names nearly every suite. The
+answer ends with the browser suites' own time, added up; the whole tier is 182 minutes. **Over 60 minutes (half an
+hour at two slots) a lane runs the Python modules named, its own new and changed suites, and the gate**, which is nine
+minutes; the whole check on the merged branch runs the rest. `reach.py` says which of the two it is and prints those
+commands. Sixty is where the answers part: of the 40 commits of a0.8.8 that changed Parseh, 17 name less than an hour,
+three between 70 and 88 minutes, and 20 between 117 and 182.
+
+**Lanes never queue whole-tier lists beside each other.** On the morning of 2026-12-29 four lanes did (one list was 221
+of the 240 suites): they held the four slots for over an hour, another lane's one-minute suites gave up waiting after an
+hour, and every list was going to be run again on the merged branch.
 
 - **NOT KNOWN** before a file: nobody was seen reading it, or it is new. The answer then includes the gate of both
   sides, and says so.
@@ -458,7 +472,7 @@ and why, red. A red is mended, not reported. A merge adds no whole run.
    It refuses, naming each reason: a red; a record missing, of another commit, or of a commit not wholly committed; a
    suite, module, method or part that ran in none of the eight and is not in `tests/notrun.json`; an entry of that list
    that did run; a file changed since the commit that was checked, other than the release's words, the guide, the
-   records and the map. Otherwise it prints *MAY BE RELEASED* and the list for the owner. **Each reason is mended, and
+   records and the map. Otherwise it prints *MAY BE RELEASED* and what is named as not run. **Each reason is mended, and
    the check begins again at 3.** Ask it once more just before the tag (step 8).
 
 6. **The baseline and the map of the next version**, committed with the release: the four records, slimmed (no log, no
@@ -874,8 +888,8 @@ releases, **Go back to <previous>**).
    release (a test holds it so).
 6. **The baseline.** Keep step 1's records (`../parseh-run/`) with the
    hand-over: the four of the full tier are already in
-   `tests/baseline/`, the next release's baseline. Give the owner the list of
-   what this computer did not run, as `tests/testrecord.py release` printed it.
+   `tests/baseline/`, the next release's baseline, and they name what this
+   computer did not run.
 7. **Open the next version.** Decide its number (the next `a0.x.y`; it can
    be renamed while it is unreleased), then, in one commit:
    - `VERSION` — the next version;

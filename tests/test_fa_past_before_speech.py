@@ -6,12 +6,10 @@ spoken pass took every one-letter ending for a guess and read past it: پوسی�
 پوسیدن, پوسید opened پوست.  tests/smoke.py holds it on the real dictionary; here a small one, so that it always runs.
 """
 import os
-import sys
 import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import lookup  # noqa: E402
 
 PARSEH_TIER = "gate"

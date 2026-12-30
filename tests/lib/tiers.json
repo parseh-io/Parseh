@@ -14,7 +14,7 @@
   "timing": ["app_latency", "startup_bench", "app_sheet_tap", "cardkit", "youtube_capture", "studio_narrow",
              "player_note", "reach", "review_later_core"],
   "installed": ["glossmodel_door"],
-  "slow": {"mobile_pages": 3, "decks": 3, "youtube_capture": 2, "phone_clouds": 2, "words_door": 2,
-           "app_add": 2, "app_kit": 2, "app_media_edit": 2},
+  "slow": {"mobile_pages": 3, "decks": 3, "youtube_capture": 2, "phone_clouds": 2, "smart_tests": 2,
+           "app_add": 2, "app_media_edit": 2},
   "tools": {"guide_shots": "the guide's pictures retaken from the real pages (html-guide/markdown/writing-this-guide/pictures.md): a person runs it to take pictures, its pauses are their framing; never run or counted as a check"}
 }

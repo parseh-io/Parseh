@@ -28,8 +28,13 @@ PROVIDER = {
 ASKED = []                                  # every list of lines it was asked, in this process
 
 
+def _pairs():
+    # its one direction, or those a suite names (tests/where_pages.mjs: "en-it"), "a-b" between commas
+    return [tuple(x.split("-")) for x in (os.environ.get("PARSEH_FIXEDLINE_PAIRS") or "it-en").split(",")]
+
+
 def can(a, b):
-    return (a, b) == ("it", "en")
+    return (a, b) in _pairs()
 
 
 def _here():
@@ -37,7 +42,7 @@ def _here():
 
 
 def installed():
-    return [("it", "en")] if _here() else []
+    return _pairs() if _here() else []
 
 
 def available(a, b):

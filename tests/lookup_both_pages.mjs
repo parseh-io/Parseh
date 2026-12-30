@@ -21,6 +21,7 @@
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { check, done, helper, skip, sleep, still, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
+import { small } from './lib/targets.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -228,6 +229,7 @@ try {
           pref: ((await (await fetch('/__prefs')).json()).settings || {}), root: document.getElementById('dd-root').textContent.slice(0, 200)})))));
         if (!there) { await p.context().close(); continue; }
         await readable(p, '[data-dd-lookups] .lkb-ask', `${name}: the control`);
+        if (app) { const s = await small(p, '[data-dd-lookups]'); ok(!s.length, `${name}: it is 48 px`, s.join(', ')); }
         await ask.click();
         await p.locator('[data-dd-lookups] .lkb-head, [data-dd-lookups] .lkb-same').first().waitFor({timeout: 60000});
         const head = await p.locator('[data-dd-lookups] .lkb-head').innerText().catch(() => '');
@@ -301,6 +303,7 @@ try {
       ok(there, `${kind} ${where} "${state}": "What the other lookup finds" under the answer`);
       if (there) {
         await readable(p, '.ddict .lkb-ask', `${kind} ${where} "${state}": the control`);
+        if (/app/.test(where)) { const s = await small(p, '.ddict'); ok(!s.length, `${kind} ${where} "${state}": every control of the panel is 48 px`, s.join(', ')); }
         await ask.click();
         await p.locator('.ddict .lkb-same, .ddict .lkb-head').first().waitFor({timeout: 60000}).catch(() => {});
         const cap = other === 'new' ? 'The new lookup' : 'The established lookup';

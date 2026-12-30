@@ -1204,6 +1204,8 @@ def launch(root, job):
         p = subprocess.Popen([sys.executable, helper, "run", root], **kw)
     finally:
         log.close()
+    import ownprograms
+    ownprograms.leave(p)                     # the one program meant to outlive the server
     return p.pid
 
 

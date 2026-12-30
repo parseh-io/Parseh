@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 RUNNER = HERE / "run_browser.py"
 SUITE_RUN = HERE / "suite-run.sh"
 # what a full set-up holds, as tests/setups.py (the file --setup loads) says; its older form named three folders
+import memfiles  # noqa: E402  (tests/ is on the path as for every test module: tests/paths.py)
 import setups  # noqa: E402  (tests/ is on the path as for every test module: tests/paths.py)
 FULL_FOLDERS = getattr(setups, "FULL_FOLDERS", ("analysis", "sentmodel", "mt"))
 FULL_DICTIONARIES = setups.full_dictionaries() if hasattr(setups, "full_dictionaries") else []
@@ -127,19 +128,56 @@ class Runner(unittest.TestCase):
         p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
-    def test_a_deep_tmpdir_still_gives_each_suite_a_short_tmpdir(self):
-        # under tests/run.py the runner's own TMPDIR is the module's sandbox, deep by design (tests-py, 12-25):
-        # a TMPDIR too deep for the socket is not trusted, the suite's folder goes under $HOME/.cache/pb
+    def deep(self, *args, where=None):
+        """A suite that says its TMPDIR, run under a TMPDIR too long for the browser's socket -> (the run, the record,
+        the suite's TMPDIR)."""
+        # under tests/run.py the runner's own TMPDIR is the module's sandbox, deep by design (tests-py, 12-25)
         (self.repo / "tests" / "socketpath.mjs").write_text(
-            "const p = Deno.env.get('TMPDIR') + '/org.chromium.Chromium.XXXXXX/SingletonSocket';\n"
-            "if (p.length > 100) throw new Error('FAIL: ' + p.length + ' bytes: ' + p);\nconsole.log('  ok ' + p.length);\n")
+            "const t = Deno.env.get('TMPDIR'), p = t + '/org.chromium.Chromium.XXXXXX/SingletonSocket';\n"
+            "if (p.length > 100) throw new Error('FAIL: ' + p.length + ' bytes: ' + p);\n"
+            "console.log('  ok ' + p.length);\nconsole.log('TMPDIR ' + t);\n")
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
         subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
-        deep = self.tmp / ("a-deep-tmpdir-" * 6)
+        deep = Path(where or self.tmp) / ("a-deep-tmpdir-" * 6)
         deep.mkdir(parents=True)
         with mock.patch.dict(os.environ, TMPDIR=str(deep)):
-            p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
-        self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
+            p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1", *args)
+        log = Path(rec[1]["log"]).read_text()
+        self.assertEqual(rec[1]["status"], "pass", log)
+        return p, rec, next(line[7:] for line in log.splitlines() if line.startswith("TMPDIR "))
+
+    @unittest.skipUnless(os.path.isdir(memfiles.SHM) and memfiles.in_memory(memfiles.SHM), "no memory folder (/dev/shm)")
+    def test_files_in_memory_stay_there_under_a_deep_tmpdir(self):
+        # until 2026-12-29 the runner said "files in memory already" and put each suite's files in ~/.cache/pb, on
+        # the disk: a lane's words_door went past a wait of 5 s for the disk's slowness alone
+        where = tempfile.mkdtemp(prefix="deep-", dir=memfiles.SHM)
+        self.addCleanup(shutil.rmtree, where, True)
+        p, rec, tmp = self.deep(where=where)
+        self.assertTrue(memfiles.in_memory(Path(tmp).parents[1]), tmp)
+        self.assertTrue(tmp.startswith(memfiles.SHM + "/parseh-run-"), tmp)
+        said = next(line for line in p.stdout.splitlines() if "files in memory" in line)
+        self.assertIn("files in memory already", said)
+        self.assertIn("the suites' own in memory too, in /dev/shm", said)
+        self.assertIn("(memory)", p.stdout)
+        self.assertEqual((rec[0]["memory"]["files"], rec[0]["memory"]["short"]), ("memory", memfiles.SHM))
+        self.assertFalse(Path(tmp).parent.exists(), "the short folder is removed at the run's end")
+
+    @unittest.skipUnless(os.path.isdir(memfiles.SHM), "no memory folder (/dev/shm)")
+    def test_files_on_the_disk_are_said_to_be_there_under_a_deep_tmpdir(self):
+        disk = os.environ.get("PARSEH_TEST_DISK") or tempfile.gettempdir()
+        if memfiles.in_memory(disk):
+            self.skipTest("no disk is known here (PARSEH_TEST_DISK)")
+        where = tempfile.mkdtemp(prefix="deep-", dir=disk)
+        self.addCleanup(shutil.rmtree, where, True)
+        home = Path(tempfile.mkdtemp(prefix="h-", dir=memfiles.SHM))      # a home short enough for a socket
+        self.addCleanup(shutil.rmtree, home, True)
+        with mock.patch.dict(os.environ, HOME=str(home)):
+            p, rec, tmp = self.deep("--files", "disk", where=where)
+        short = str(home / ".cache" / "pb")
+        self.assertTrue(tmp.startswith(short + "/"), tmp)
+        self.assertIn("in %s: " % short, next(line for line in p.stdout.splitlines() if "files where TMPDIR says" in line))
+        self.assertEqual(rec[0]["memory"]["short"], short)
+        self.assertEqual(os.listdir(short), [], "the short folder is removed at the run's end")
 
     def lay(self, *folders):
         """The checkout laid as a set-up: dict/xx.db, every dictionary tests/setups.py counts in a full set-up
@@ -181,6 +219,12 @@ class Runner(unittest.TestCase):
         self.assertIn("[full] NOT FULL: the sentence model is not in it", p.stdout)
         p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--parts", "dict:xx")
         self.assertEqual(p.returncode, 2, "--parts is no second set-up beside --setup")
+
+    def test_a_laid_copys_installs_are_no_uncommitted_change(self):
+        import run_browser
+        self.assertEqual(run_browser.LAID, FULL_FOLDERS)
+        self.assertEqual(run_browser.uncommitted("?? analysis\n?? corpus/\n?? mt\n M lib/lookup.py\n?? tests/new.mjs\n"),
+                         [" M lib/lookup.py", "?? tests/new.mjs"])
 
     def test_a_declared_setup_is_linked_into_every_copy_and_recorded(self):
         self.lay(*FULL_FOLDERS)

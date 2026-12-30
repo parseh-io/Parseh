@@ -19,20 +19,26 @@
        the device's log;
      * without the app's translator: OPUS-MT is not listed, the line comes from the next one, no page error;
      * Persian glossed in Italian and Japanese glossed in English: no button, a sentence why.
-   Part B, ONE REAL MODEL (OPUSMT_REAL=<a folder of dist-like model folders>, e.g. ../Parseh-translator-models/dist;
+   Part B, ONE REAL MODEL (from ../Parseh-translator-models/dist where it is, or OPUSMT_REAL=<a folder like it>;
    OPUSMT_REAL_MODEL, default the smallest, opus-mt-deu_eng_fra_por_spa-itc): got by the real pins through the same
    path into the device's temporary tree, its spec read from its real meta.json, then removed.  Nothing is fetched from
    the network -- unless OPUSMT_FROM_HF=1, which gets it from Hugging Face as a person's device does (by hand).
 
-     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_opusmt.mjs     (OPUSMT_REAL=… for part B) */
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_opusmt.mjs */
 import { startDevice, ROOT } from './lib/applaunch.mjs';
-import { check, sleep, done, tap as tapAt } from './lib/check.mjs';
+import { check, sleep, done, skipped, tap as tapAt } from './lib/check.mjs';
 
 const HOME = Deno.env.get('HOME');
 const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/tr-lane4';
 const FIX = ROOT + '/tests/fixtures/translators';
-const REAL = Deno.env.get('OPUSMT_REAL') || '';
+// the converted models' folder lies beside the repository's own checkout: a worktree or a laid copy finds it from there
+const REPO = await (async () => {
+  const o = await new Deno.Command('git', {args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: ROOT, stdout: 'piped', stderr: 'null'}).output();
+  return o.success ? new TextDecoder().decode(o.stdout).trim().replace(/\/[^/]+$/, '') : ROOT;
+})();
+const DIST = (Deno.env.get('OPUSMT_CONVERTED') || REPO + '/../Parseh-translator-models') + '/dist';
 const REAL_MODEL = Deno.env.get('OPUSMT_REAL_MODEL') || 'opus-mt-deu_eng_fra_por_spa-itc';
+const REAL = Deno.env.get('OPUSMT_REAL') || (await exists(DIST + '/' + REAL_MODEL + '/meta.json') ? DIST : '');
 // OPUSMT_FROM_HF=1: part B gets the model from HUGGING FACE (no PARSEH_OPUSMT_FROM), as a person's device does;
 // OPUSMT_REAL still names a folder holding its meta.json, to compare the spec with.  Run by hand: it fetches.
 const FROM_HF = Deno.env.get('OPUSMT_FROM_HF') === '1';
@@ -43,7 +49,6 @@ async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { 
 // the files of a model as the conversion made them: the real meta.json (20 kB), the rest a few bytes each
 const FILES = ['encoder_model.int8.onnx', 'decoder_model_merged.int8.onnx', 'source.spm', 'target.spm', 'vocab.json',
                'meta.json', 'LICENSE', 'NOTICE'];
-const DIST = (Deno.env.get('OPUSMT_CONVERTED') || ROOT + '/../Parseh-translator-models') + '/dist';
 // the facts of the two models this part gets (lib/opusmtpins.py), for a checkout without lane 3's folder beside it
 const MADE_UP = {'opus-mt-roa-en': {'fr-en': null, 'it-en': null, 'ca-en': null},
                  'opus-mt-deu_eng_fra_por_spa-itc': {'en-it': ['>>ita<<', 754], 'en-ca': ['>>cat<<', 725]}};
@@ -305,7 +310,8 @@ try {
 }
 
 /* ================================================================ part B: one real model */
-if (REAL) {
+if (!REAL) skipped('part B, one real model', 'the converted models are not beside this checkout (../Parseh-translator-models/dist) and OPUSMT_REAL is unset');
+else {
   dev = await startDevice({form: 'phone', headless: true, run: RUN + '/app-opusmt-real',
     env: {PARSEH_TRANSLATORS: '', PARSEH_OPUSMT_FROM: FROM_HF ? '' : REAL}});
   try {

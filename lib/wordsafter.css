@@ -10,7 +10,7 @@
 .wd-pair{margin:0 0 6px}
 .wd-cloud .wd-pair p{margin:0}
 .wd-pair-dst{color:var(--graytx,#666)}
-html:is([data-mode=mobile],[data-app]) .wd-cloud [data-wd-pairs-more]{min-height:44px}
+html:is([data-mode=mobile],[data-app]) .wd-cloud [data-wd-pairs-more]{min-height:48px}
 /* the sentence read by a machine now: its buttons, each saying where, and the line it makes */
 .wd-live{margin:10px 0 0}
 .wd-live-acts{display:flex;flex-wrap:wrap;gap:8px}

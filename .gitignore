@@ -92,6 +92,7 @@ books/*/*/frankdraft.*
 books/*/*/reader/
 books/*/*/.build-key
 books/*/*/.reader-key
+books/*/*/.reader-turn
 books/*/main.pdf
 books/*/main.aux
 books/*/main.log
@@ -104,6 +105,7 @@ books/index.html
 lib/langs.css
 books/*/.build-key
 books/*/.reader-key
+books/*/.reader-turn
 # The HTML guide's compiled pages, html-guide/site/, ARE tracked: GitHub
 # Pages publishes the committed pages (html-guide/README.md), so a compile
 # (the installers, ./install.sh --guide, the guide's front page) shows up
@@ -195,6 +197,7 @@ tests/fixtures/books/*/*/frankdraft.*
 tests/fixtures/books/*/*/reader/
 tests/fixtures/books/*/*/.build-key
 tests/fixtures/books/*/*/.reader-key
+tests/fixtures/books/*/*/.reader-turn
 # Reader metadata used by large shelves, always regenerated
 /.cache/reader-meta/
 tests/fixtures/videos/*/*/.trash/

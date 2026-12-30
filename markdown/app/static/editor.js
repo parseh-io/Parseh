@@ -472,7 +472,7 @@ function initEdit() {
      scrolling, which keeps the middle of the two panes lined up in view
      where a single interline cannot. Recomputed on every render. */
   const scroller = $(".preview-scroll");
-  const alignState = {off: null, lh: null, srcYs: [], prevYs: [],
+  const alignState = {off: null, lh: null, srcYs: [], prevYs: [], base: 0,
                       fontPx: parseFloat(getComputedStyle(src).fontSize)};
   let mirror = null;
 
@@ -533,11 +533,17 @@ function initEdit() {
       return;
     }
     const rows = measureRows();
-    // measure the preview at its baseline margin (a previous pass may
-    // have shifted it)
-    sheet.style.marginTop = "";
-    const baseMargin = parseFloat(getComputedStyle(sheet).marginTop) || 0;
-    const scRect = scroller.getBoundingClientRect();
+    // measure the preview at its baseline margin, WITHOUT taking off the shift
+    // a previous pass gave it: with the margin off the preview is shorter, so
+    // the browser lowers the scroll of one near its end, and this runs every
+    // 3 s (paintLive) -- the preview left its end by itself, and on a device
+    // the scroll took a marked block's ✎ away (a0.8.8).  So the blocks are
+    // measured from the sheet's own top, and the baseline is read while there
+    // is no shift (a stylesheet's, the same for as long as the page is open)
+    if (!sheet.style.marginTop)
+      alignState.base = parseFloat(getComputedStyle(sheet).marginTop) || 0;
+    const baseMargin = alignState.base;
+    const sheetTop = sheet.getBoundingClientRect().top;
     const seen = new Set();
     const xs = [], ys = [];
     for (const el of els) {
@@ -545,8 +551,7 @@ function initEdit() {
       if (seen.has(line) || line >= rows.length - 1) continue;
       seen.add(line);
       xs.push(rows[line]);
-      ys.push(el.getBoundingClientRect().top - scRect.top
-              + scroller.scrollTop);
+      ys.push(el.getBoundingClientRect().top - sheetTop + baseMargin);
     }
     if (xs.length < 2) return;
     // least squares y = off + lh * rows
@@ -573,7 +578,7 @@ function initEdit() {
       shift = MINPAD - off;
       off = MINPAD;
     }
-    sheet.style.marginTop = shift ? (baseMargin + shift) + "px" : "";
+    sheet.style.marginTop = shift ? (baseMargin + shift).toFixed(2) + "px" : "";
 
     // keep the source line at the viewport top where it was
     const cs = getComputedStyle(src);

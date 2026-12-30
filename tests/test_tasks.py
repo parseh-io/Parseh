@@ -88,10 +88,16 @@ class Base(unittest.TestCase):
         return TID
 
     def until(self, tid, state, limit=20):
+        """Its record once it is `state`.  An end is in memory a moment before it is on the disk: an ended task is
+        waited for until its thread is over, so that both say it."""
         end = time.time() + limit
         while time.time() < end:
             t = tasks.get(tid)
             if t and t["state"] == state:
+                th = tasks._TASKS.get(tid, {}).get("_thread")
+                if state not in tasks.LIVE and th is not None:
+                    th.join(limit)
+                    self.assertFalse(th.is_alive(), "%s says %s and its thread goes on" % (tid, state))
                 return t
             time.sleep(0.02)
         self.fail("%s never became %s: %s" % (tid, state, tasks.get(tid)))
@@ -327,6 +333,90 @@ class StopAndStartAgain(Base):
         self.until(tid2, "done")
         self.assertTrue(tasks.get(tid)["dismissed"], "the same work started anew: the failed record leaves the page")
         self.assertEqual(tasksay.view(["fetch-file"]), [])
+
+
+# A PRESS IS FINAL on the disk for these kinds (tasks.resumer(..., final=True)) ...
+FINAL = {"reading", "reading-queue", "glosscount", "gloss", "textgloss"}
+# ... and these are left as they were before a0.8.8: pressed, then killed before the work noticed, they go on at the next
+# start.  A NEW KIND GOES IN ONE OF THE TWO, by what a person who pressed Stop or Cancel would find after a kill.
+GOES_ON = {"wordpack", "words-pack-get", "wordmachine", "take-all", "arasaac", "analysis-install",
+           "sentmodel-install", "fetch-queue", "backup-load"}
+# the tasks with no recipe, which nothing goes on with: where each is started
+NO_RECIPE = {"lib/appadd.py", "lib/glossmodelsent.py", "lib/glossmodelwriteget.py"}
+
+
+def kinds_in_the_code():
+    """-> ({kind: said final}, every resumer registered), ({kind of a started recipe}), (files that start one with none)."""
+    import ast
+    registered, started, none = {}, set(), set()
+    files = [ROOT / "serve.py"] + [p for d in ("lib", "markdown", "youtube") for p in sorted((ROOT / d).rglob("*.py"))]
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        if "tasks" not in text or path == ROOT / "lib" / "tasks.py":
+            continue
+        tree, rel = ast.parse(text), path.relative_to(ROOT).as_posix()
+        names, dicts = {}, {}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+                if isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+                    names[n.targets[0].id] = n.value.value
+                elif isinstance(n.value, ast.Dict):
+                    dicts[n.targets[0].id] = n.value
+        # (by any name the module is called: a resumer has a kind and a function, a start with a recipe says `resume`)
+        def word(node):
+            got = node.value if isinstance(node, ast.Constant) else names.get(getattr(node, "id", None))
+            assert isinstance(got, str), "%s:%d: a kind this check cannot read" % (rel, node.lineno)
+            return got
+        for n in ast.walk(tree):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+                continue
+            if n.func.attr == "resumer" and len(n.args) >= 2:
+                registered[word(n.args[0])] = any(k.arg == "final" and k.value.value is True for k in n.keywords)
+            elif n.func.attr == "start" and (getattr(n.func.value, "id", None) == "tasks"
+                                             or any(k.arg == "resume" for k in n.keywords)):
+                recipe = next((k.value for k in n.keywords if k.arg == "resume"), None)
+                recipe = dicts.get(recipe.id) if isinstance(recipe, ast.Name) else recipe
+                if recipe is None:
+                    none.add(rel)
+                else:
+                    started.add(next(word(v) for k, v in zip(recipe.keys, recipe.values)
+                                     if getattr(k, "value", None) == "kind"))
+    return registered, started, none
+
+
+class APressIsFinalOrNot(Base):
+    def test_every_kind_of_task_is_on_one_list(self):
+        registered, started, none = kinds_in_the_code()
+        self.assertEqual(set(registered), FINAL | GOES_ON, "a new kind of task: say in this file which it is")
+        self.assertEqual({k for k, final in registered.items() if final}, FINAL)
+        self.assertFalse(FINAL & GOES_ON)
+        self.assertEqual(started, set(registered), "what is started has a resumer, and the other way round")
+        self.assertEqual(none, NO_RECIPE)
+
+    def test_what_a_kill_after_the_press_leaves(self):
+        """Every kind, Stop and Cancel: the work has not noticed when Parseh is killed."""
+        with mock.patch.object(tasks, "_FINAL", set(FINAL), create=True):
+            for kind in sorted(FINAL | GOES_ON):
+                for ask in (tasks.stop, tasks.cancel):
+                    with self.subTest(kind=kind, ask=ask.__name__):
+                        hold, begun = self.hold(), threading.Event()
+                        tasks._RESUMERS[kind] = lambda t: {}
+
+                        def work(t, hold=hold, begun=begun):
+                            begun.set()                 # its record is written: nothing writes while it is copied
+                            return hold.wait(60) and {}
+                        tid = tasks.start("fetch", "Fetching", work, act=None, resume={"kind": kind})
+                        self.assertTrue(begun.wait(20))
+                        ask(tid)
+                        killed = self.tmp / "killed" / tid
+                        shutil.copytree(self.dir, killed)
+                        with mock.patch.object(tasks, "STORE", str(killed)), mock.patch.object(tasks, "_TASKS", {}), \
+                                mock.patch.object(tasks, "_STATE", {"loaded": False}):
+                            tasks.load()
+                            t = tasks.get(tid)
+                        self.assertEqual(t["state"], "stopped" if kind in FINAL else "running")
+                        hold.set()
+                        tasks._TASKS[tid]["_thread"].join(20)
 
 
 class Sweep(Base):

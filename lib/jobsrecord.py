@@ -43,6 +43,7 @@ START_WAIT = 90.0       # seconds the headless browser has to start playing at a
 FAKE = None             # a test's seam: a path served as the "video" instead of YouTube's embed (tests)
 
 _LOCK = threading.Lock()
+_PROFILES = set()       # the hidden Chrome's throwaway folders, while it runs
 _STATE = {}             # job id -> {"have", "at", "of", "ended", "reason", "touched", "marks"}
 
 
@@ -179,11 +180,14 @@ def headless(jid, url, stopped, chrome=None):
     """Play the recorder page in a hidden, silent Chromium until the take
     ends -> (True, "") with the sound whole, or (False, why) to hand it to a
     person.  `stopped()` -> a reason to stop now ("" to go on)."""
+    import getstt
+    import ownprograms
     chrome = chrome or find_chrome()
     if not chrome:
         return False, "no Chrome found on this computer"
     begin(jid)
     prof = tempfile.mkdtemp(prefix="parseh-rec-")
+    _PROFILES.add(prof)
     # --password-store=basic: the profile is a throwaway, and without it Chrome waits on the desktop's keyring
     # (KDE's wallet, GNOME's keyring: org.freedesktop.secrets) and, that one locked, never loads the page
     args = [chrome, "--headless", "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check",
@@ -192,8 +196,9 @@ def headless(jid, url, stopped, chrome=None):
             "--auto-accept-this-tab-capture", "--ignore-certificate-errors", "--disable-gpu", url]
     proc = None
     try:
+        # a group of its own, and on Linux ended with Parseh even when that is killed outright (getstt.popen_kwargs)
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL)
+                                stderr=subprocess.DEVNULL, **getstt.popen_kwargs())
         while True:
             time.sleep(0.5)
             s = state(jid) or {}
@@ -211,12 +216,16 @@ def headless(jid, url, stopped, chrome=None):
     except OSError as e:
         return False, "Chrome could not be started: %s" % e
     finally:
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        if proc is not None:
+            ownprograms.end([proc], 5)
+        shutil.rmtree(prof, ignore_errors=True)
+        _PROFILES.discard(prof)
+
+
+def stopped():
+    """Parseh is stopping, and the hidden Chrome is ended (lib/ownprograms.py): its folders go too.  The thread that
+    waited for it is not given the time to."""
+    for prof in list(_PROFILES):
         shutil.rmtree(prof, ignore_errors=True)
 
 

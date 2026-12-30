@@ -15,6 +15,7 @@ import ytcaptions as yt
 import ytpages
 import ytcaptions_fixture as fixture
 import wordtimes
+import heldport  # noqa: E402
 
 REAL_READ = yt._read      # the tests below that drive real sockets; the others replay the fixture
 
@@ -191,10 +192,7 @@ class Subtitles(unittest.TestCase):
         self.assertEqual(str(caught.exception), yt.NO_NAME)
 
     def test_a_refused_connection_is_not_called_a_timeout(self):
-        closed = socket.socket()
-        closed.bind(("127.0.0.1", 0))
-        port = closed.getsockname()[1]
-        closed.close()
+        port = heldport.nobody(self)
         found = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
         with patch.object(yt.socket, "getaddrinfo", lambda *a, **k: found):
             with self.assertRaises(yt.Unavailable) as caught:

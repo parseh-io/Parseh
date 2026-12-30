@@ -304,8 +304,9 @@ await page.click('#mkopen');
 for (let i = 0; i < 30 && !(await exists(INSTALL + '/opened.txt')); i++) await sleep(100);
 eq((await Deno.readTextFile(INSTALL + '/opened.txt')).trim(), BOOK, 'open the folder asks the system\'s file manager for it');
 // (the project skill, in .claude/skills/ and .agents/skills/, is written beside them where lane G's builder is: not listed here;
-// .built-from.json is the reader build's source hash, which lets a synced computer tell a build out of date: lib/syncbuilds.py, a0.7.0)
-eq((await tree(BOOK)).filter(n => !/^\.(claude|agents)\//.test(n)), ['.built-from.json', 'AGENTS.md', 'ASKS.md', 'CLAUDE.md', 'NOTES.md', 'annot/', 'book.json', 'main.tex',
+// .built-from.json is the reader build's source hash, which lets a synced computer tell a build out of date: lib/syncbuilds.py, a0.7.0;
+// .reader-turn says when that build began, and is the lock two builds of one reader take turns under: lib/readerfiles.py, a0.8.8)
+eq((await tree(BOOK)).filter(n => !/^\.(claude|agents)\//.test(n)), ['.built-from.json', '.reader-turn', 'AGENTS.md', 'ASKS.md', 'CLAUDE.md', 'NOTES.md', 'annot/', 'book.json', 'main.tex',
                       'making.json', 'original/parts.json', 'original/the-clock.txt', 'reader/index.html', 'source/paras/'].filter(n => !n.endsWith('/')),
    'the folder holds what the brief says, Parseh\'s list of the parts, and the reader');
 eq(await Deno.readTextFile(BOOK + '/original/the-clock.txt'), ORIGINAL_TEXT, 'the original is the uploaded file, byte for byte');

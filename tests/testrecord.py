@@ -27,7 +27,8 @@ Optional, checked when present (the browser runner's, agreed 2026-12-23): top le
 "guard" ("checkoutguard.py" | "git-status"); per item "old_skip" (bool: exit 0 with a SKIP line, counted as skip),
 "tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str); top level "parts"
 ({part: {"from", "at", "sha256"}}: the copies the installed tests ran on); top level "memory" ({"files": "memory" |
-"disk", "folder", "peak"}: where the run's files were and the most they took, in bytes).  A number's bound may be null.
+"disk", "folder", "peak"[, "short"]}: where the run's files were, "memory" when all of them, the most they took, in
+bytes, and where the suites' own were when that is another folder).  A number's bound may be null.
 Top level "against" ({"record", "commit", "new", "before", "mended", "less"}: `--against`, below).
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
 The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when any check was
@@ -42,7 +43,7 @@ THE RELEASE'S VERDICT (a0.8.8; the owner, 2026-12-29: "If this passes, it means 
 record of the whole check together -- both sides in both set-ups of the full tier, and the installed and timing tiers
 of both sides -- and says yes only when all are of one clean commit, nothing is red, and NOTHING WAS LEFT UNRUN
 WITHOUT A WORD: each skipped check ran in another of these records, or is in tests/notrun.json, the short list of what
-this computer cannot run, which the owner is given.  An entry of the list that did run is refused too, so that the
+this computer cannot run, which the records name.  An entry of the list that did run is refused too, so that the
 list does not outlive its reason.  Standard library only.
 """
 import datetime
@@ -153,6 +154,8 @@ def problems(rec):
             _need(said, "memory.", mem, "files", choices=("memory", "disk"))
             _need(said, "memory.", mem, "folder", str)
             _need(said, "memory.", mem, "peak", int)
+            if "short" in mem:      # the suites' own folder, where it is another
+                _need(said, "memory.", mem, "short", str)
     if "against" in rec:        # the run read beside an earlier one's record
         ag = _need(said, "", rec, "against", dict)
         if isinstance(ag, dict):
@@ -370,7 +373,7 @@ def after(files):
 
 
 def not_run_lines(listed=None):
-    """What the owner is given with a release: what this computer did not run, with why."""
+    """What a release names as not run on this computer, with why."""
     listed = listed or not_run()
     return (["not run on this computer (tests/notrun.json):"]
             + ["  %s%s: %s" % (e["name"], " " + e["test"] if e.get("test") else "", e["why"]) for e in listed["skips"]]

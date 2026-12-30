@@ -16,13 +16,13 @@ import http.client
 import json
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from unittest import mock
+import heldport  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -329,12 +329,6 @@ runpy.run_path("serve.py", run_name="__main__")
 """
 
 
-def _free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 class Doors(unittest.TestCase):
     @classmethod
     def _park(cls, src, dst, ignore=None):
@@ -358,8 +352,9 @@ class Doors(unittest.TestCase):
         _dicts(td.name)
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
         cls.addClassCleanup(os.unlink, cls.log.name)
-        cls.port = _free_port()
-        cls.proc = subprocess.Popen([sys.executable, "-u", "-c", BOOT, td.name, str(cls.port)],
+        held = heldport.Held()
+        cls.port = held.port
+        cls.proc = held.popen([sys.executable, "-u", "-c", BOOT, td.name, str(cls.port)],
                                     cwd=ROOT, stdout=cls.log, stderr=subprocess.STDOUT)
 
         def stop():

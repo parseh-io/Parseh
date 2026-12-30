@@ -4661,7 +4661,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             s, meanings = None, (word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning)
     # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
     # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
-    # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
+    # never for a word kept on form 1 (its own choice: always the bank, tests/smart/fn/words.py's "kept on the bank")
     if not recall and not need_sentence and cfg.get("met") is not None and pack is not None and st != "new" \
             and not form1 and not (shelf and shelf.get("only")):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,

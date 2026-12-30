@@ -602,7 +602,7 @@ def bundle_bytes(video_dir):
         return None
 
 
-def player_page(vid):
+def player_page(vid, help_here=True):
     """The player for one video, found across the language folders.
 
     The page is told everything its script needs about the language in
@@ -715,6 +715,19 @@ def player_page(vid):
         chan = ('<a class="chanyt" href="%s" target="_blank" rel="noreferrer" title="%s on YouTube">%s</a>'
                 % (esc(chan_url), chan, chan))
     page = page.replace("__CHANNEL_CREDIT__", chan)
+    # THE HEADER AS IT WILL BE, FROM ITS FIRST FRAME (a0.8.8): the buttons player.js shows for this language, and
+    # «dictionary» where there is anything behind it (`help_here`, which serve.py asks as /api/lookup does)
+    lang = L.as_json()
+    label = ((lang.get("reading_label") if lang.get("reading") else lang.get("translit_label")) or "").lower()
+    noun = {"ja": "Kanji", "zh": "Hanzi"}.get(L.code)
+    secs = _duration_s(meta.get("duration"))
+    for key, val in (("__CLOCK__", "0:00" + (" / %d:%02d" % divmod(secs, 60) if secs else "")),
+                     ("__DICT_HIDDEN__", "" if help_here else "hidden"),
+                     ("__ALOUD_HIDDEN__", "" if lang.get("words") else "hidden"),
+                     (">reading only<", ">%s only<" % (label if label in ("kana", "pinyin") else "reading")),
+                     ("__DECOMPOSE__", '<button type="button" class="cd-toggle" data-early style="visibility:hidden">'
+                                       'Decompose %s</button>' % noun if noun else "")):
+        page = page.replace(key, val)
     return (page.replace("__YTFRANK__", cfg_js)
                 .replace("__BASE__", BASE).replace("__APP__", APP_NAME))
 

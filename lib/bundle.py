@@ -1824,12 +1824,18 @@ def _reattach(dest, old, kept):
 # ../../../lib/parseh.css, which from books/<language>/<slug>/ is one level
 # short, so every stylesheet on the page 404s and the book opens unstyled and
 # dead.  They are thrown away now, and the answer says so.
-DERIVED_NAMES = ("reader", ".reader-key", ".build-key",
+#
+# AND ALL THAT IS WRITTEN BESIDE THE READER ABOUT IT (a0.8.8), every name of
+# which begins with .reader-: when it began, a try that failed, and the folder
+# of a build stopped with its files whole (lib/readerfiles.py), which the next
+# start moved into place -- the reader of the text that had been replaced.
+# .built-from.json (lib/syncbuilds.py) says which source it was built from.
+DERIVED_NAMES = ("reader", ".build-key", ".built-from.json",
                  "main.pdf", "main.aux", "main.log", "main.toc", "main.out")
 
 
 def _is_derived(entry):
-    return entry in DERIVED_NAMES or entry.startswith("frankdraft.")
+    return entry in DERIVED_NAMES or entry.startswith((".reader-", "frankdraft."))
 
 
 def _put(tree, dest, kind, mode):
@@ -1893,7 +1899,8 @@ def _put(tree, dest, kind, mode):
             # made from the text that has just been replaced, so it describes
             # a book that is no longer there.  Left behind in the hold and
             # thrown away with it; the next build makes them again.
-            dropped.append(entry)
+            if not entry.startswith("."):     # a hidden name says nothing to who reads the note
+                dropped.append(entry)
             continue
         # nothing here can already exist at the destination: _entries lets
         # only names this shape owns through, and those are the ones skipped

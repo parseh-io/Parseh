@@ -58,6 +58,7 @@ aligned sentences), `equivalent` (text, count, share of the aligned sentences, n
 `example` (pair references, "p:<pair id>" or "x:<xpair id>").
 """
 import collections
+import contextlib
 import json
 import math
 import multiprocessing
@@ -538,8 +539,13 @@ def _gx(gloss):
     return g
 
 
-def _worker_init(env):
+_ENDING = None                  # in a worker process: set once the count wants no more from it (_working)
+
+
+def _worker_init(env, ending):
     """A worker process sees the dictionaries the caller sees (a test's, an evaluation's)."""
+    global _ENDING
+    _ENDING = ending
     import lookup
     if env.get("DICT_DIR"):
         lookup.DICT_DIR = env["DICT_DIR"]
@@ -550,6 +556,8 @@ def _read_rows(args):
     gx = _gx(gloss)
     out = []
     for ref, src, dst in rows:
+        if _ENDING is not None and _ENDING.value:
+            break
         try:
             f = units_of(code, src)
         except Exception:               # noqa: BLE001  one sentence the reader refuses is left out, not the chunk
@@ -562,13 +570,28 @@ def _read_rows(args):
 
 def _named_rows(args):
     code, gloss, texts = args
-    return [(t, named_of(code, gloss, t)) for t in texts]
+    return [(t, named_of(code, gloss, t)) for t in texts if _ENDING is None or not _ENDING.value]
 
 
-def _pool(workers):
+@contextlib.contextmanager
+def _working(workers):
+    """The worker processes, for as long as they are needed.  They are told to end, and end between two sentences: one
+    ended by terminate() in the middle of writing its result left the pool waiting for the rest for ever (a Stop that
+    never ended, 1 in some hundreds).
+
+    EACH IS A NEW PYTHON (spawn), never a fork of the server: a fork takes with it the locks the server's other threads
+    hold at that moment, and one of them in a dictionary (the page asking its row) left the worker waiting for SQLite's
+    lock for ever, and the count with it (a0.8.8)."""
     import lookup
-    ctx = multiprocessing.get_context("spawn" if os.name == "nt" else "fork")
-    return ctx.Pool(workers, initializer=_worker_init, initargs=({"DICT_DIR": lookup.DICT_DIR},))
+    ctx = multiprocessing.get_context("spawn")
+    ending = ctx.RawValue("b", 0)
+    pool = ctx.Pool(workers, initializer=_worker_init, initargs=({"DICT_DIR": lookup.DICT_DIR}, ending))
+    try:
+        yield pool
+    finally:
+        ending.value = 1
+        pool.close()
+        pool.join()
 
 
 # ------------------------------------------------------------------ the aligner on numpy
@@ -682,6 +705,12 @@ def _links(bf, bb):
 # ------------------------------------------------------------------ compiling one pair
 def _work_dir(code, gloss):
     return path_for(code, gloss) + ".work"
+
+
+def _clear_work(work):
+    """The pair's work folder away, once its count is done.  Only one compile() made: it holds its stamp."""
+    if os.path.isfile(os.path.join(work, "stamp")) and not os.path.islink(work):
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _corpus_stamp(code, gloss):
@@ -914,6 +943,8 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
             m = dict(c.execute("SELECT key, value FROM meta"))
             c.close()
             if m.get("state") == "done" and m.get("stamp") == stamp and os.path.isfile(cp):
+                if not keep:
+                    _clear_work(_work_dir(code, gloss))         # what a count finished on a0.8.7 left (209 MB, fa-en)
                 return {"state": "kept", "pairs": int(m.get("pairs", 0)), "words": int(m.get("words", 0)),
                         "seconds": 0.0, "resumed": 0, "through": m.get("through", "")}
         except sqlite3.Error:
@@ -950,7 +981,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         done = resumed
         say("reading", done, len(chunks))
 
-        def keep(k, got):
+        def put(k, got):
             tmp = files[k] + ".tmp"
             with open(tmp, "wb") as f:
                 pickle.dump(got, f, protocol=4)
@@ -958,20 +989,16 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         if workers <= 1:
             for k in todo:
                 check()
-                keep(k, _read_rows((code, gloss, chunks[k])))
+                put(k, _read_rows((code, gloss, chunks[k])))
                 done += 1
                 say("reading", done, len(chunks))
         else:
-            pool = _pool(workers)
-            try:
+            with _working(workers) as pool:
                 for k, got in zip(todo, pool.imap(_read_rows, [(code, gloss, chunks[k]) for k in todo])):
-                    keep(k, got)
+                    put(k, got)
                     done += 1
                     say("reading", done, len(chunks))
                     check()
-            finally:
-                pool.terminate()
-                pool.join()
         chunks = buf = None
         # 2. IDS, and the gloss language's counts (GlossIndex.share, stop)
         gx = FormGloss(G.code)
@@ -1134,16 +1161,12 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                     named[t] = eqs
                 say("naming", min(len(texts), (bi + 1) * step), len(texts))
         else:
-            pool = _pool(workers)
-            try:
+            with _working(workers) as pool:
                 for bi, res in enumerate(pool.imap(_named_rows, [(code, G.code, b) for b in batches])):
                     for t, eqs in res:
                         named[t] = eqs
                     say("naming", min(len(texts), (bi + 1) * step), len(texts))
                     check()
-            finally:
-                pool.terminate()
-                pool.join()
         common = wordsense.common_keys(gx)
         # 5b. ATTRIBUTION: a sentence's equivalent goes to the first of the form's lemmas the dictionaries name it
         # under, else to its first lemma (زن is woman under زن, not under زدن; کار work under کار, not کشتن)
@@ -1212,7 +1235,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         n_words = _write(out, stamp, rows, {"pairs": n_pairs, "rows": n_rows, "aligner": aligner, "through": "",
                                             "code": L.key, "gloss": G.code}, t0, ph_rows)
         if not keep:
-            shutil.rmtree(work, ignore_errors=True)
+            _clear_work(work)
         close_all()
         return {"state": "done", "pairs": n_pairs, "words": n_words, "seconds": round(time.time() - t0, 1),
                 "resumed": resumed, "through": "", "aligner": aligner}

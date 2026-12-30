@@ -33,7 +33,9 @@ them. They stay exactly as they are:
 
 * the bar that gets out of the way on a scroll under 560px (`bars()` in
   `lib/parseh.js`, `body.barhidden`), and the reader's and the studio's bars
-  put away by hand (`body.chrome-off`) — in the mobile mode the same `bars()`
+  put away by hand (`body.chrome-off`). It goes only once the person has
+  touched the page: a book that goes to a place by itself as it opens keeps
+  its bar (a0.8.8; a studio document opened at a heading puts both bars away). In the mobile mode the same `bars()`
   follows the scroll at every width, and only the mobile pages' own sheets
   answer it there (a phone held sideways is wider than 560px); a browser page
   opened in the mobile mode still hides its bar under 560px only;
@@ -446,7 +448,10 @@ mobile mode:
   aria-label, then its words — so nothing is written twice and a control added
   later is explained the day it is added. Every page of the toolbox gets it
   from parseh.js; the studio's pages carry a tag of their own, having no
-  parseh.js. Where a mouse can hover, nothing is drawn at all. The buttons
+  parseh.js. Its script and the guide link's (`lib/guidelink.js`) are read in
+  the head, so a page waits for them as it does for parseh.js itself, except
+  that a kept page whose device lacks them waits one second at most
+  (`lib/sw.js`, `EXTRAS`). Where a mouse can hover, nothing is drawn at all. The buttons
   that only a hover brought out — a book card's build and delete — are always
   drawn where there is no mouse; in the mobile mode nothing builds or deletes.
 * **Only what reads is there.** The sheet names the controls that stay; every

@@ -1,0 +1,85 @@
+[
+ {
+  "in": "fn/kit.mjs",
+  "test": "a job's card names the computer",
+  "file": "lib/devkit.js",
+  "from": "    if (j.state === 'done') { out.title = 'Made on ' + who; out.line = 'It is here.'; out.end = 'done'; }",
+  "to": "    if (!(j.state === 'done')) { out.title = 'Made on ' + who; out.line = 'It is here.'; out.end = 'done'; }",
+  "reddens": [
+   "a bar where the computer counts",
+   "the card's line: cancelled",
+   "the card's line: done",
+   "the card's line: failed",
+   "the card's line: taken, latex-draw",
+   "the card's line: taken, person",
+   "the card's line: taken, recording",
+   "the card's line: taken, review",
+   "the card's line: taken, transcribing",
+   "the card's line: waiting",
+   "the card's line: waiting, away",
+   "the card's line: waiting, sending",
+   "the card's line: waiting, stuck",
+   "the card's title: cancelled",
+   "the card's title: done",
+   "the card's title: failed",
+   "the card's title: taken, latex-draw",
+   "the card's title: taken, person",
+   "the card's title: taken, recording",
+   "the card's title: taken, review",
+   "the card's title: taken, transcribing",
+   "the card's title: waiting",
+   "the card's title: waiting, away",
+   "the card's title: waiting, sending",
+   "the card's title: waiting, stuck",
+   "what has ended is known as ended"
+  ]
+ },
+ {
+  "in": "fn/kit.mjs",
+  "test": "a job's card names the computer",
+  "file": "lib/devkit.js",
+  "from": "var out = {title: '', line: '', bar: null,",
+  "to": "var out = {title: '', line: '', bar: [0, 1],",
+  "why": "a bar is drawn where nothing is counted",
+  "reddens": [
+   "and none where it does not"
+  ]
+ },
+ {
+  "in": "fn/kit.mjs",
+  "test": "a state heard long ago says when",
+  "file": "lib/devkit.js",
+  "from": "    if (!out.end && j.state === 'taken' && heard != null && heard > 60) out.line += ' (last heard ' + agoWords(heard) + ')';",
+  "to": "    if (!(!out.end && j.state === 'taken' && heard != null && heard > 60)) out.line += ' (last heard ' + agoWords(heard) + ')';",
+  "reddens": [
+   "a state heard long ago says when",
+   "and one heard a minute ago does not",
+   "nor one that has ended"
+  ]
+ },
+ {
+  "in": "fn/kit.mjs",
+  "test": "the steps of a transcript",
+  "file": "lib/devkit.js",
+  "from": "      var order = (a.film_name ? ['Film sent'] : []).concat(['Sent'], a.film_name ? [] : ['Recorded'], ['Transcribed'],",
+  "to": "      var order = (a.film_name ? ['Film sent'] : []).concat(['Sent'], a.film_name ? [] : ['Recorded'], ['Transcribeq'],",
+  "reddens": [
+   "a film of one's own: it is sent first",
+   "done: every step behind",
+   "the steps of a reviewed transcript",
+   "waiting: still at the first",
+   "without a review: no step for it"
+  ]
+ },
+ {
+  "in": "fn/kit.mjs",
+  "test": "the steps of a transcript",
+  "file": "lib/devkit.js",
+  "from": "  var TRANSCRIPT = {'record-transcribe': 1,",
+  "to": "  var TRANSCRIPT = {'latex-draw': 1, 'record-transcribe': 1,",
+  "why": "a drawing has the steps of a transcript",
+  "reddens": [
+   "another kind of job has no steps"
+  ]
+ }
+]

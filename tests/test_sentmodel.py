@@ -22,6 +22,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import download          # noqa: E402
 import getsentmodel      # noqa: E402
+import goonatonce        # noqa: E402
 import languages         # noqa: E402
 import sentmodel         # noqa: E402
 import sentmodelfake     # noqa: E402
@@ -271,6 +272,40 @@ class Install(unittest.TestCase):
         self.assertFalse(os.path.exists(getsentmodel.FOLDER))
         self.assertFalse(getsentmodel.installed())
         self.assertEqual(sentmodel.status(), {"installed": False, "pin": None})
+
+
+class GoOnAtOnce(unittest.TestCase):
+    """Go on pressed the moment the page says "stopped", PyTorch being installed (a0.8.8; tests/goonatonce.py)."""
+
+    def test_the_folder_of_the_stopped_one_is_gone_before_it_says_stopped(self):
+        tmp = tempfile.mkdtemp(prefix="parseh-sentmodel-test-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        server = sentmodelfake.Server({})
+        self.addCleanup(server.close)
+        self.addCleanup(sentmodelfake.use(server, os.path.join(tmp, "sentmodel")))
+        goonatonce.check(self, getsentmodel, "_run", getsentmodel.start, tmp)
+        self.assertTrue(getsentmodel.installed())
+
+
+class Status(unittest.TestCase):
+    def test_an_install_that_ends_while_it_is_asked_is_not_said_to_have_ended_with_nothing_installed(self):
+        """The page asks again only while an install runs.  Told "done" and "not installed" in one answer (the disk looked
+        at before the end, the job after), it stood at "Not installed" until it was loaded again (a0.8.8)."""
+        tmp = tempfile.mkdtemp(prefix="parseh-sentmodel-test-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        here = []
+
+        def ends(_folder):                      # the last file arrives in the middle of the answer
+            here.append(True)
+            getsentmodel._note(state="done")
+            return 0
+        with mock.patch.object(getsentmodel, "FOLDER", tmp), mock.patch.object(getsentmodel, "_tree_size", ends), \
+                mock.patch.object(getsentmodel, "_JOB", {"state": "running"}), \
+                mock.patch.object(getsentmodel, "runtime_here", lambda: True), \
+                mock.patch.object(getsentmodel, "model_here", lambda: bool(here)):
+            first, then = getsentmodel.status(), getsentmodel.status()
+        self.assertEqual((first["installed"], first["job"]["state"]), (False, "running"))
+        self.assertEqual((then["installed"], then["job"]["state"]), (True, "done"))
 
 
 class Refusals(unittest.TestCase):

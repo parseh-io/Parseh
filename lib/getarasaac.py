@@ -900,8 +900,12 @@ def stop():
 
 
 def stop_all(wait=2.0):
-    """For the server's own end: a job must not outlive it."""
-    if stop():
+    """For the server's own end: a job must not outlive it.  Nobody pressed Stop: the task is not told of one, and a job
+    too slow to notice within `wait` goes on at the next start."""
+    with _LOCK:
+        event = _CANCEL.get("event") if JOB.get("running") else None
+    if event is not None:
+        event.set()
         end = time.monotonic() + wait
         while running() and time.monotonic() < end:
             time.sleep(0.05)

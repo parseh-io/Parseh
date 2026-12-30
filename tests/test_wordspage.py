@@ -5,7 +5,7 @@
 
 The routes and what each answers; the gate (a device not let in is refused a write, one let in studies, as on
 the decks); the hub's sixth door and its due count; Keep this one landing in an ordinary deck; the pack's build
-as a task; the app mode's lists.  The browser half is tests/words_door.mjs.  Every store is in a temporary tree:
+as a task; the app mode's lists.  The pages: tests/smart/page/words.mjs and words-study.mjs.  Every store is in a temporary tree:
 the practice packs, words/, the decks, the tasks, prefs, network, offline's memories.
 """
 import http.client

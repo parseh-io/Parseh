@@ -5,6 +5,7 @@ informatica and whose casa is row 2.  While it runs, informatica's page there st
 casa's; casa's page there follows casa's.  The job, the store and the tasks are the real ones, each install with its own
 dictionary; only the glossing engine is held (Held), so that a gloss runs as long as the test needs."""
 import os
+import secrets
 import shutil
 import tempfile
 import threading
@@ -92,7 +93,7 @@ class RowsDiffer(unittest.TestCase):
     def sent(self, **more):
         """The device's job, run by the computer -> (its task here, its thread, what it ended with)."""
         out = []
-        self.rec = {"id": "j1", "state": "taken", "args": dict(self.args, **more)}
+        self.rec = {"id": secrets.token_hex(8), "state": "taken", "args": dict(self.args, **more)}
         before = {t["id"] for t in tasks.live()}
 
         def run():

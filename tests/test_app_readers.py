@@ -172,7 +172,8 @@ class Moved(unittest.TestCase):
             self.F.finish_all([str(self.reader.parent)])
             self.assertEqual({k: v.decode() for k, v in tree(self.reader).items()},
                              {"index.html": "new index", "ch-1.html": "new one", "other.txt": "old other.txt"})
-            self.assertEqual([p.name for p in self.reader.parent.iterdir()], ["reader"])
+            self.assertEqual(sorted(p.name for p in self.reader.parent.iterdir()), [self.F.TURN, "reader"],
+                             "and nothing aside")
 
 
     def test_another_build_of_the_book_finished_the_move(self):

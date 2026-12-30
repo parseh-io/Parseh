@@ -23,22 +23,34 @@
    and last the suite's own proof: the bridge without freeSpace, and the kit's back that does not return to the
    list, each make a check above fail.  SHOTS=<dir> writes every section in the five forms, with an index.html.
 
-     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_settings.mjs */
-import { startDevice, FORMS } from './lib/applaunch.mjs';
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_settings.mjs
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+   ITS WAITS (a0.8.8): no fixed pause.  A page or a section opened is waited for until it is drawn, all it asked
+   answered; a tap waits for the kit to be at rest before it and after it; back, until it has done its step; a sync,
+   until what it brings is there, none under way when a change is made (tests/lib/kitrest.mjs).  What a check reads is waited for first, and a
+   wait that ends without it leaves the check to say so.
+
+   ITS PROOF (brokenRuns): the three expressions it proves -- refusal(), backFrom(), freeLine() -- are functions that
+   answer {ok, seen}: the suite's check and the proof ask the same one, and only the check writes it down.  Only that
+   answer counts as caught: a broken run that stops for another reason stops the suite. */
+import { startDevice, FORMS } from './lib/applaunch.mjs';
+import { check, counts, done, failed, helper, onPage as onPageFor, still, until } from './lib/check.mjs';
+import { lose, named, WAYS } from './lib/lostanswer.mjs';
+import { asked, backStep, drawn, soft, soon, syncOver, tapOn } from './lib/kitrest.mjs';
+
+// this suite's ordinary limit for a wait, 15 s, where a call names no other
+const onPage = (page, pred, arg, what, {ms = 15000} = {}) => onPageFor(page, pred, arg, what, {ms});
+
 const FIVE = ['phone', 'phone-sideways', 'tablet', 'tablet-sideways', 'split'];
 const SECTIONS = ['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'];
 const SHOTS = Deno.env.get('SHOTS') || '';
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
-  return !!ok;
-}
 const HOME = Deno.env.get('HOME');
+const TMP = Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp';
+await Deno.mkdir(TMP, {recursive: true});
+// a folder of this run's own, so that two runs at once are two (the launcher makes it anew, and takes it away)
 const dev = await startDevice({form: 'phone', partner: true, headless: true,
-                               run: (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/a071-3a/settings-run', keep: !!Deno.env.get('KEEP')});
+                               run: await Deno.makeTempDir({dir: TMP, prefix: 'app-settings-'}), keep: !!Deno.env.get('KEEP')});
+asked(dev.page);                                 // what the page asks is followed from its first page on
 const shots = [];
 async function shot(name) {
   if (!SHOTS) return;
@@ -50,32 +62,11 @@ async function shot(name) {
 }
 
 /* ---------------- touch ---------------- */
-async function rect(p, sel) {
-  return await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
-    e.scrollIntoView({block: 'center', inline: 'nearest'});
-    const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }, sel);
-}
-async function tap(p, sel) {
-  const r = await rect(p, sel);
-  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
-  await sleep(80);
-  await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
-  await sleep(200);
-}
-async function tapText(p, scope, text) {
-  await sleep(450);                             // a sheet that has just opened is still sliding in
-  const sel = await p.evaluate(([scope, text]) => {
-    const b = [...document.querySelectorAll(scope + ' button, ' + scope + ' a')].find(e => e.textContent.trim().startsWith(text) && e.getClientRects().length);
-    if (!b) return null;
-    b.setAttribute('data-t-tap', '1');
-    return '[data-t-tap]';
-  }, [scope, text]);
-  if (!sel) throw Error('no button "' + text + '" in ' + scope);
-  await tap(p, sel);
-  await p.evaluate(() => document.querySelectorAll('[data-t-tap]').forEach(e => e.removeAttribute('data-t-tap')));
-}
-async function waitFor(p, fn, arg, ms = 15000) {
-  try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
+// the target brought to the middle first: a bar or the floating "+ Add" never lies over it there
+const tap = (sel, what) => tapOn(dev.page, sel, what, {center: true});
+async function tapText(scope, text) {
+  const starts = new RegExp('^\\s*' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  await tap(dev.page.locator(`${scope} button, ${scope} a`).filter({hasText: starts, visible: true}).first(), `the button "${text}"`);
 }
 const sheetSel = '.dk-sheet.dk-in';
 
@@ -130,17 +121,32 @@ async function aboutVersions() {
       const fact = page.locator('#as-about [data-appver]');
       await fact.waitFor({state: 'visible'});
       const long = await fact.innerText();
-      check('Settings list and About identify ' + (version || 'a browser'), line.endsWith(short) && long === detail,
-            JSON.stringify({line, long}));
+      check(line.endsWith(short) && long === detail, 'Settings list and About identify ' + (version || 'a browser'), {line, long});
     } finally { await ctx.close(); }
   }
 }
+const listReady = () => onPage(dev.page, () => window.__appSettings && window.__appSettings.ready, null, 'the list of Settings ready');
+// a line or a card the last launch knew is drawn at once, faded, until this launch's answer replaces it
+const thisLaunch = (where, what, ms) => onPage(dev.page, sel => !document.querySelector(sel), where + '[data-last-known]', what + ' as this launch says it', {ms});
+async function listDrawn(what) {
+  await listReady();
+  await thisLaunch('.as-row ', what);
+  await drawn(dev.page, what);
+}
+async function sectionIn(id) {
+  await onPage(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body'); return s && s.children.length > 0; },
+    id, 'the section ' + id + ' open, with its content');
+  // "Your computers" is drawn again when its overview comes, which waits for a sync under way
+  if (id === 'devices') await thisLaunch('#as-devices ', 'Your computers', 90000);
+  await drawn(dev.page, 'the section ' + id, {ms: id === 'devices' ? 90000 : 30000});
+}
 async function openSection(id) {
   await dev.open('/m/settings/' + id + '/');
-  await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
-    return s && s.children.length > 0; }, id);
-  await sleep(700);
+  await sectionIn(id);
 }
+const saidIn = (id, re, what, ms) => soon(dev.page, ([id, re]) => new RegExp(re).test(document.querySelector('#as-' + id + ' .as-said').textContent),
+  [id, re.source], what, {ms});
+const sheetIn = (sel, what) => onPage(dev.page, sel => !!document.querySelector('.dk-sheet.dk-in ' + sel), sel, what, {ms: 5000});
 
 /* ================================================================ the hub, the shelves */
 async function hubAndShelves() {
@@ -154,21 +160,18 @@ async function hubAndShelves() {
   await dev.page.route(summary, hold);
   await dev.open('/');
   await dev.page.locator('.hub-mobile [data-count-kind="books"]').waitFor();
-  await dev.page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
+  await onPage(dev.page, () => document.fonts.status === 'loaded', null, 'the hub\'s fonts');
   const boxes = () => dev.page.locator('.hub-mobile .m-door').evaluateAll(nodes => nodes.map(el => {
     const box = el.getBoundingClientRect();
     return [box.x, box.y, box.width, box.height];
   }));
-  const before = await boxes();
+  const before = await still(boxes, 'the hub\'s doors before the reminder', {quiet: 300});
   release();
   await dev.page.unroute(summary, hold);
-  await waitFor(dev.page, () => {
+  await soon(dev.page, () => {
     const badge = document.querySelector('.app-settings-door [data-settings-backup]');
     return badge && badge.textContent === 'No backup yet of what you made here' && !badge.hasAttribute('data-settings-backup-pending');
-  });
+  }, null, 'the backup reminder on the door');
   const hub = await dev.page.evaluate(() => {
     const more = document.querySelector('.hub-mobile .m-more-doors');
     const d = document.querySelector('a.app-settings-door');
@@ -177,24 +180,23 @@ async function hubAndShelves() {
             warn: warning && warning.textContent, border: warning && getComputedStyle(warning).borderTopColor,
             visible: !!(d && d.getClientRects().length)};
   });
-  check('the hub: the Settings door is the first of the lower doors', hub.first && hub.visible && hub.href === '/m/settings/', JSON.stringify(hub));
-  check('the hub: the backup reminder (decision 5) is on the door, in amber',
-        hub.warn === 'No backup yet of what you made here' && hub.border === 'rgb(183, 121, 31)', JSON.stringify(hub));
-  const after = await boxes();
-  check('the hub: every door keeps its place and size when the backup reminder arrives',
-        JSON.stringify(before) === JSON.stringify(after), JSON.stringify({before, after}));
+  check(hub.first && hub.visible && hub.href === '/m/settings/', 'the hub: the Settings door is the first of the lower doors', hub);
+  check(hub.warn === 'No backup yet of what you made here' && hub.border === 'rgb(183, 121, 31)', 'the hub: the backup reminder (decision 5) is on the door, in amber', hub);
+  const after = await still(boxes, 'the hub\'s doors after the reminder', {quiet: 300});
+  check(JSON.stringify(before) === JSON.stringify(after), 'the hub: every door keeps its place and size when the backup reminder arrives', {before, after});
   await shot('hub');
-  await tap(dev.page, 'a.app-settings-door');
-  await waitFor(dev.page, () => location.pathname === '/m/settings/' && document.querySelector('.as-row'));
-  check('the hub: a tap on the door opens Settings', new URL(dev.page.url()).pathname === '/m/settings/', dev.page.url());
+  await tap('a.app-settings-door');
+  await soon(dev.page, () => location.pathname === '/m/settings/' && !!document.querySelector('.as-row'), null, 'Settings opened by the door');
+  check(new URL(dev.page.url()).pathname === '/m/settings/', 'the hub: a tap on the door opens Settings', dev.page.url());
 
   const want = {'/m/books/': '/m/books/add/', '/m/videos/': '/m/videos/add/', '/studio/': '/m/docs/add/', '/exercises/': '/m/decks/add/'};
+  const faceOf = {};
   for (const form of ['phone', 'tablet']) {
     await dev.turn(form);
     for (const [shelf, to] of Object.entries(want)) {
       await dev.open(shelf);
-      await waitFor(dev.page, () => document.querySelector('[data-app-add]'));
-      await sleep(400);
+      await onPage(dev.page, () => !!document.querySelector('[data-app-add]'), null, form + ' ' + shelf + ': its Add');
+      await drawn(dev.page, form + ' ' + shelf);
       const m = await dev.page.evaluate(() => {
         const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
         const fab = document.querySelector('.app-add-fab'), side = document.querySelector('.app-add-side');
@@ -204,10 +206,10 @@ async function hubAndShelves() {
                 w: innerWidth, sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)};
       });
       if (form === 'phone')
-        check(`${form} ${shelf}: "+ Add" floats low at the right, 56 px, to ${to}`, m.fab && !m.side && m.low && m.h >= 55 && m.href === to, JSON.stringify(m));
+        check(m.fab && !m.side && m.low && m.h >= 55 && m.href === to, `${form} ${shelf}: "+ Add" floats low at the right, 56 px, to ${to}`, m);
       else
-        check(`${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m.side && !m.fab && m.href === to, JSON.stringify(m));
-      check(`${form} ${shelf}: no sideways scroll`, m.sideways <= 1, JSON.stringify(m));
+        check(m.side && !m.fab && m.href === to, `${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m);
+      check(m.sideways <= 1, `${form} ${shelf}: no sideways scroll`, m);
       /* review lane F2 (D3): ONE SHELF HEAD from the kit: the title drawn alike on every shelf, Add with the same
          words ("+ Add" floating on a phone, named "Add a book"; "+ Add a book" beside the title on a tablet), the
          chips in one row that scrolls sideways, each 48 px */
@@ -226,29 +228,28 @@ async function hubAndShelves() {
       });
       const what = {'/m/books/': 'a book', '/m/videos/': 'a video', '/studio/': 'a document', '/exercises/': 'a deck'}[shelf];
       const title = {'/m/books/': 'Books', '/m/videos/': 'Videos', '/studio/': 'Documents', '/exercises/': 'Exercises'}[shelf];
-      check(`${form} ${shelf}: the kit's shelf head, its title "${title}" an h1`, hd.head && hd.title === title && hd.tag === 'H1', JSON.stringify(hd));
-      (globalThis.__faces = globalThis.__faces || {})[form + shelf] = hd.face;
-      check(`${form} ${shelf}: the chips in one row that scrolls sideways, each 48 px`,
-            hd.chips >= 2 && hd.oneRow && hd.scrolls === 'auto' && hd.wrap === 'nowrap' && hd.chipMin >= 47.5, JSON.stringify(hd));
+      check(hd.head && hd.title === title && hd.tag === 'H1', `${form} ${shelf}: the kit's shelf head, its title "${title}" an h1`, hd);
+      faceOf[form + shelf] = hd.face;
+      check(hd.chips >= 2 && hd.oneRow && hd.scrolls === 'auto' && hd.wrap === 'nowrap' && hd.chipMin >= 47.5, `${form} ${shelf}: the chips in one row that scrolls sideways, each 48 px`, hd);
       if (form === 'phone')
-        check(`${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, JSON.stringify(hd));
+        check(hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, `${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd);
       else
-        check(`${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, JSON.stringify(hd));
+        check(hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, `${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd);
       // review mend T4: one h1 that says the shelf's title (the library's was drawn twice on a tablet)
       const h1s = await dev.page.evaluate(t => [...document.querySelectorAll('main h1')].filter(h => h.getClientRects().length && h.textContent.trim() === t).length, title);
-      check(`${form} ${shelf}: T4 one h1 "${title}"`, h1s === 1, String(h1s));
+      check(h1s === 1, `${form} ${shelf}: T4 one h1 "${title}"`, h1s);
       if (shelf === '/m/books/') await shot('books');
     }
-    const faces = new Set(Object.entries(globalThis.__faces).filter(([k]) => k.startsWith(form + '/')).map(([, v]) => v));
-    check(`${form}: the four shelves' titles in one face and size`, faces.size === 1, JSON.stringify(globalThis.__faces));
+    const faces = new Set(Object.entries(faceOf).filter(([k]) => k.startsWith(form + '/')).map(([, v]) => v));
+    check(faces.size === 1, `${form}: the four shelves' titles in one face and size`, faceOf);
   }
   /* review lane F2 (D4): the studio's library: its search behind 🔍 (the field, a 48-px switch, the order), and
      each card ONE date, said as words */
   for (const form of ['phone', 'tablet-sideways']) {
     await dev.turn(form);
     await dev.open('/studio/');
-    await waitFor(dev.page, () => document.querySelector('#app-libfind') && document.querySelector('#cards .card'));
-    await sleep(500);
+    await onPage(dev.page, () => !!document.querySelector('#app-libfind') && !!document.querySelector('#cards .card'), null, form + ' /studio/: its cards and its 🔍');
+    await drawn(dev.page, form + ' /studio/');
     const lib = await dev.page.evaluate(() => {
       const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
       const dates = [...document.querySelectorAll('#cards .card .dates')].map(d => d.textContent.trim());
@@ -256,13 +257,12 @@ async function hubAndShelves() {
               sort: vis(document.querySelector('#sort')), first: (document.querySelector('main').innerText || '').split('\n')[0],
               dates, top: Math.round(document.querySelector('#cards').getBoundingClientRect().top)};
     });
-    check(`${form} /studio/: no search rows before the list until 🔍 (field, switch and order hidden)`,
-          !lib.field && !lib.switchOn && !lib.sort, JSON.stringify(lib));
-    check(`${form} /studio/: each card says one date, in words ("changed 3 h ago")`,
-          lib.dates.length > 0 && lib.dates.every(d => /^changed (just now|\d+ min ago|\d+ h ago|yesterday|\d+ days ago|on .+)$/.test(d)),
-          JSON.stringify(lib.dates));
-    await tap(dev.page, '#app-libfind');
-    await sleep(400);
+    check(!lib.field && !lib.switchOn && !lib.sort, `${form} /studio/: no search rows before the list until 🔍 (field, switch and order hidden)`, lib);
+    check(lib.dates.length > 0 && lib.dates.every(d => /^changed (just now|\d+ min ago|\d+ h ago|yesterday|\d+ days ago|on .+)$/.test(d)), `${form} /studio/: each card says one date, in words ("changed 3 h ago")`, lib.dates);
+    await tap('#app-libfind');
+    await soon(dev.page, () => document.querySelector('#app-libfind').getAttribute('aria-expanded') === 'true' && document.activeElement && document.activeElement.id === 'search',
+      null, form + ' /studio/: the search open, its field focused');
+    await drawn(dev.page, form + ' /studio/, its search open');
     const open = await dev.page.evaluate(() => {
       const r = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return {h: Math.round(b.height), top: Math.round(b.top)}; };
       const sw = document.querySelector('#intext');
@@ -270,26 +270,29 @@ async function hubAndShelves() {
               label: r('label.app-libswitch'), sw: r('#intext'), role: sw && sw.getAttribute('role'), sort: r('#sort'),
               focused: document.activeElement && document.activeElement.id, inHead: !!document.querySelector('.dk-shelfhead #search')};
     });
-    check(`${form} /studio/: 🔍 opens the field in the head, "Search in the text too" a 48-px switch, then the order`,
-          open.expanded === 'true' && open.inHead && open.field && open.label && open.label.h >= 47.5 && open.sw && open.sw.h >= 47.5 &&
-          open.role === 'switch' && open.sort && open.sort.h >= 47.5 && open.field.top < open.label.top && open.label.top < open.sort.top,
-          JSON.stringify(open));
-    check(`${form} /studio/: the field takes the focus`, open.focused === 'search', JSON.stringify(open));
+    check(open.expanded === 'true' && open.inHead && open.field && open.label && open.label.h >= 47.5 && open.sw && open.sw.h >= 47.5 &&
+          open.role === 'switch' && open.sort && open.sort.h >= 47.5 && open.field.top < open.label.top && open.label.top < open.sort.top, `${form} /studio/: 🔍 opens the field in the head, "Search in the text too" a 48-px switch, then the order`, open);
+    check(open.focused === 'search', `${form} /studio/: the field takes the focus`, open);
+    const titles = () => dev.page.evaluate(() => [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent.trim()));
+    const all = await titles();
     await dev.page.keyboard.type('phone');
-    await sleep(900);
-    const found = await dev.page.evaluate(() => [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent.trim()));
-    check(`${form} /studio/: the moved field still searches (the page's own handler)`, found.length >= 1 && found.every(t => /phone/i.test(t)), JSON.stringify(found));
+    await soon(dev.page, () => { const t = [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent); return t.length > 0 && t.every(x => /phone/i.test(x)); },
+      null, form + ' /studio/: the cards that say "phone", alone');
+    await drawn(dev.page, form + ' /studio/, searched');
+    const found = await titles();
+    check(found.length >= 1 && found.every(t => /phone/i.test(t)), `${form} /studio/: the moved field still searches (the page's own handler)`, found);
     await dev.page.fill('#search', '');
-    await sleep(600);
+    await onPage(dev.page, n => document.querySelectorAll('#cards .card h3').length === n, all.length, form + ' /studio/: every card back, the search emptied');
   }
   await dev.turn('tablet-sideways');
   await dev.open('/m/books/');
-  await sleep(800);
+  await onPage(dev.page, () => document.querySelectorAll('.app-group').length > 0, null, 'tablet sideways /m/books/: its groups');
+  await drawn(dev.page, 'tablet sideways /m/books/');
   const rows = await dev.page.evaluate(() => {
     const tops = new Set([...document.querySelectorAll('.app-group')].filter(g => !g.hidden).map(g => Math.round(g.getBoundingClientRect().top)));
     return {groups: document.querySelectorAll('.app-group').length, rows: tops.size};
   });
-  check('tablet sideways /m/books/: the language groups sit side by side as blocks', rows.groups > 3 && rows.rows < rows.groups, JSON.stringify(rows));
+  check(rows.groups > 3 && rows.rows < rows.groups, 'tablet sideways /m/books/: the language groups sit side by side as blocks', rows);
   await shot('books');
 }
 
@@ -302,39 +305,32 @@ async function pairing() {
   // what the computer shows names its own addresses; in this test the computer listens on 127.0.0.1 only, so that
   // address goes first, as the person's computer's reachable one would be (the page tries each in turn)
   const payload = offer.body.qr.replace(/&at=/, '&at=127.0.0.1:' + dev.partnerPort + ',');
-  await tap(dev.page, '[data-paste]');
-  await dev.page.waitForSelector(sheetSel + ' input', {timeout: 5000});
+  await tap('[data-paste]');
+  await sheetIn('input', 'the sheet that takes what the computer shows');
   await shot('settings-devices-paste');
   await dev.page.fill(sheetSel + ' input', payload);
-  await tapText(dev.page, sheetSel, 'Next');
-  await waitFor(dev.page, () => /Pair with the Parseh at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''));
+  await tapText(sheetSel, 'Next');
+  await onPage(dev.page, () => /Pair with the Parseh at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''), null, 'the question "Pair with the Parseh at …?"');
   // a0.7.3 P4: the page tells the shell that notifications start to matter, with the sentence that says why
   await dev.page.evaluate(() => { window.__wants = [];
     window.addEventListener('parseh:wants-notifications', e => window.__wants.push(e.detail)); });
-  await tapText(dev.page, sheetSel, 'Pair');
-  const paired = await waitFor(dev.page, () => /Paired with/.test(document.querySelector('#as-devices .as-said').textContent) &&
-                                              document.querySelector('[data-partner]'), null, 40000);
+  await tapText(sheetSel, 'Pair');
+  const paired = await soon(dev.page, () => /Paired with/.test(document.querySelector('#as-devices .as-said').textContent) &&
+                                           !!document.querySelector('[data-partner]'), null, 'the computer paired and drawn', {ms: 40000});
   const after = (await api('/settings/api/devices/state', {})).body.partners;
   const wants = await dev.page.evaluate(() => window.__wants);
-  check('pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)',
-        // the first sync may tell it first (lib/syncprogress.js, reason 'sync'): its record can come before the pairing's
-        // answer does, so the pairing's own word is looked for among them, not at their head
-        (w => w && /notification/.test(w.text) && w.why === w.text)(wants.find(w => w.reason === 'pairing')),
-        JSON.stringify(wants.map(w => w.reason)));
-  check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
-        paired && before === 0 && after.length === 1,
-        JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));
+  // the first sync may tell it first (lib/syncprogress.js, reason 'sync'): its record can come before the pairing's
+  // answer does, so the pairing's own word is looked for among them, not at their head
+  check((w => w && /notification/.test(w.text) && w.why === w.text)(wants.find(w => w.reason === 'pairing')), 'pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)', wants.map(w => w.reason));
+  check(paired && before === 0 && after.length === 1, 'pairing by a pasted payload really pairs: the partner is listed by the server and drawn', {before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)});
   // the device's name comes from the app (PARSEH_APP_NAME, which the launcher gives), never the host's "localhost"
   const me = (await api('/settings/api/devices/state', {})).body;
   const seen = ((await dev.partnerPost('/settings/api/devices/state')).body.partners || []).map(p => p.name);
-  check('the device is named by the app ("Launcher phone"), here and on the computer it paired with',
-        (me.this || {}).name === 'Launcher phone' && seen.includes('Launcher phone'),
-        JSON.stringify({me: (me.this || {}).name, seen}));
+  check((me.this || {}).name === 'Launcher phone' && seen.includes('Launcher phone'), 'the device is named by the app ("Launcher phone"), here and on the computer it paired with', {me: (me.this || {}).name, seen});
   // the section is redrawn as the first sync after pairing goes on (its overview waits for the exchange while the
   // seeded shelf is sent): wait for it rather than catch it half drawn
-  const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 90000);
-  check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg,
-        await dev.page.evaluate(() => (document.querySelector('#as-devices .as-said') || {}).textContent + ' | partners drawn: ' +
+  const bg = await soon(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 'Syncing in the background drawn', {ms: 90000});
+  check(bg, 'Syncing in the background is drawn once a computer is paired (the bridge offers it)', await dev.page.evaluate(() => (document.querySelector('#as-devices .as-said') || {}).textContent + ' | partners drawn: ' +
                                       document.querySelectorAll('[data-partner]').length));
 }
 
@@ -346,34 +342,41 @@ async function questions() {
   const folderOf = tree => { for (const e of Deno.readDirSync(tree + '/library')) if (e.isDirectory && exists(tree + '/library/' + e.name + '/' + doc)) return e.name; return ''; };
   const Dv = dev.run + '/device/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
   const P = dev.run + '/partner/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
-  const until = async (fn, ms) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(700); } };
   await api('/settings/api/devices/sync-now', {});
-  check('the document reached the computer by the first sync', await until(() => exists(P), 60000), P);
+  // 60 s, as it always was: a document later than that is a red to be looked into (late, or a sync that stands still?)
+  // What it was doing then is said with it: the computer's load, the work under way on the device as it answers at
+  // once (/__work), and each side's own account, which may wait for the exchange and is waited for 10 s
+  const doing = async () => {
+    const load = Deno.loadavg().map(x => x.toFixed(1)).join(' '), work = (await api('/__work')).body;
+    const account = ask => Promise.race([ask('/settings/api/devices/overview').then(r => r.body.status, String), new Promise(r => setTimeout(r, 10000, 'no answer in 10 s'))]);
+    const [here, there] = await Promise.all([account(dev.devicePost), account(dev.partnerPost)]);
+    return 'load ' + load + '; under way: ' + JSON.stringify(work) + '; the device: ' + JSON.stringify(here) + '; the computer: ' + JSON.stringify(there);
+  };
+  check(await soft(until(() => exists(P), 'the document on the computer', {ms: 60000, show: doing})), 'the document reached the computer by the first sync', P);
+  await syncOver(dev);                           // and what is changed below is seen by a sync that begins after it
   const text = await Deno.readTextFile(Dv);
   const lines = text.split('\n'), at = lines.findIndex((l, i) => i > 4 && l.trim() && !l.startsWith('#') && !l.startsWith('---'));
   const edit = (t, word) => { const ls = t.split('\n'); ls[at] = ls[at] + ' ' + word; return ls.join('\n'); };
   await Deno.writeTextFile(Dv, edit(text, 'edited on the phone'));
   await Deno.writeTextFile(P, edit(await Deno.readTextFile(P), 'edited on the computer'));
-  await sleep(1200);
   await api('/settings/api/devices/sync-now', {});
-  const ov = await until(async () => { const b = (await api('/settings/api/devices/overview', {})).body;
-                                       return (b.settled || []).length ? b : null; }, 60000);
-  check('nothing is asked: the overview has no questions', ov && !('questions' in ov), JSON.stringify(Object.keys(ov || {})));
-  check('the same line edited on both sides is settled by sync, in one line', ov && ov.settled.length === 1 && ov.settled[0].what === 'newer',
-        JSON.stringify((ov || {}).settled || []).slice(0, 300));
+  const ov = await soft(until(async () => { const b = (await api('/settings/api/devices/overview', {})).body;
+                                            return (b.settled || []).length ? b : null; }, 'the overview to say what the sync settled', {ms: 60000}));
+  check(ov && !('questions' in ov), 'nothing is asked: the overview has no questions', Object.keys(ov || {}));
+  check(ov && ov.settled.length === 1 && ov.settled[0].what === 'newer', 'the same line edited on both sides is settled by sync, in one line', ov && ov.settled);
   await api('/settings/api/devices/sync-now', {});
-  check('and both sides hold the same version', await until(async () => (await Deno.readTextFile(Dv)) === (await Deno.readTextFile(P)), 30000));
+  check(await soft(until(async () => (await Deno.readTextFile(Dv)) === (await Deno.readTextFile(P)), 'both sides the same', {ms: 30000})), 'and both sides hold the same version');
   if (!ov) return;
   for (const form of ['phone', 'tablet']) {
     await dev.turn(form);
     await openSection('devices');
-    const got = await waitFor(dev.page, () => !!document.querySelector('#as-devices [data-settled-card] li[data-settled]'), null, 8000) &&
+    const got = await soon(dev.page, () => !!document.querySelector('#as-devices [data-settled-card] li[data-settled]'), null, form + ': the card Settled by sync', {ms: 8000}) &&
       await dev.page.evaluate(() => ({text: document.querySelector('#as-devices [data-settled-card] li[data-settled]').textContent,
                                       sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)}));
-    check(`${form}: Settled by sync says what happened in one line`, got && /changed here and on .*(newer)/.test(got.text), JSON.stringify(got));
-    check(`${form}: no sideways scroll`, got && got.sideways <= 1, JSON.stringify(got));
+    check(got && /changed here and on .*(newer)/.test(got.text), `${form}: Settled by sync says what happened in one line`, got);
+    check(got && got.sideways <= 1, `${form}: no sideways scroll`, got);
     await shot('settings-devices-settled');
-    await dev.back(); await sleep(400);
+    await backStep(dev, form + ': back from Your computers');
   }
   await dev.turn('phone');
 }
@@ -381,35 +384,17 @@ async function questions() {
 /* ================================================================ the typed code's draft survives a reload and a restart */
 async function pairDraft() {
   await dev.turn('phone');
+  const KEY = '/__drafts/' + encodeURIComponent('settings:pair-typed');
   const open = async () => {
     await openSection('devices');
-    // the section's cards above the pairing card (the computers, Syncing in the background) are drawn when the
-    // overview comes back, which after the server was killed and started again can take longer than openSection's
-    // pause: the tap waits until the button has stopped moving (seen once, a0.7.5 P4: it met the radio that took
-    // its place)
-    const at = () => dev.page.evaluate(() => { const b = document.querySelector('[data-type]').getBoundingClientRect();
-      return {y: Math.round(b.top), h: Math.round(b.height)}; });
-    // paired by now: the overview has come back once "Syncing in the background" is drawn
-    await dev.page.waitForSelector('[data-bg] [data-background]', {timeout: 20000}).catch(() => {});
-    let before = await at();
-    for (let i = 0; i < 40; i++) {
-      await sleep(250);
-      const now = await at();
-      if (now.y === before.y) break;
-      before = now;
-    }
-    await tap(dev.page, '[data-type]');
-    try { await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000}); }
-    catch (e) {
-      // the sheet opens on the click itself: when it is not there, say where the button was and what the tap met
-      console.log('  the pairing sheet did not open:', JSON.stringify({before, page: await dev.page.evaluate(([y, h]) => {
-        const b = document.querySelector('[data-type]'), r = b && b.getBoundingClientRect(), hit = document.elementFromPoint(innerWidth / 2, y + h / 2);
-        return {url: location.href, ready: document.readyState, now: r && Math.round(r.top), sheets: document.querySelectorAll('.dk-sheet').length,
-                scrims: [...document.querySelectorAll('.dk-scrim')].map(n => n.className), hit: hit && (hit.outerHTML || '').slice(0, 160)};
-      }, [before.y, before.h])}));
-      throw e;
-    }
-    await sleep(900);                                   // the draft is asked of the server as the sheet opens
+    // paired by now: "Syncing in the background" is above the pairing card, and is drawn when the overview has come
+    // back, which moves the button: it is there before the tap is made (a0.7.5 P4: the tap met the radio in its place)
+    await onPage(dev.page, () => !!document.querySelector('[data-bg] [data-background]'), null, 'Syncing in the background drawn', {ms: 20000});
+    // the draft is asked of the server as the sheet opens
+    const [, answer] = await Promise.all([tap('[data-type]', '"Type its code"'),
+      dev.page.waitForResponse(r => new URL(r.url()).pathname === KEY && r.request().method() === 'GET')]);
+    await answer.finished();
+    await sheetIn('[data-code]', 'the sheet "Type its code"');
   };
   const read = () => dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
     return {code: s.querySelector('[data-code]').value, address: s.querySelector('[data-address]').value, fp: s.querySelector('[data-fp]').value}; });
@@ -418,59 +403,65 @@ async function pairDraft() {
   await dev.page.fill(sheetSel + ' [data-code]', typed.code);
   await dev.page.fill(sheetSel + ' [data-address]', typed.address);
   await dev.page.fill(sheetSel + ' [data-fp]', typed.fp);
-  await sleep(1500);                                    // the kit sends a draft 600 ms after the last key
+  await until(async () => JSON.stringify(((await api(KEY)).body.draft || {}).value) === JSON.stringify(typed), 'the draft on the server, as typed',
+    {ms: 15000, show: async () => JSON.stringify((await api(KEY)).body)});
   await dev.page.reload();
   await open();
+  const back = what => soon(dev.page, t => { const s = document.querySelector('.dk-sheet.dk-in');
+    return s && s.querySelector('[data-code]').value === t.code && s.querySelector('[data-address]').value === t.address && s.querySelector('[data-fp]').value === t.fp; }, typed, what);
+  await back('what was typed, after a reload');
   const r1 = await read();
-  check('the typed code, address and fingerprint come back after a reload', JSON.stringify(r1) === JSON.stringify(typed), JSON.stringify(r1));
+  check(JSON.stringify(r1) === JSON.stringify(typed), 'the typed code, address and fingerprint come back after a reload', r1);
   await dev.killBySystem();
   await open();
+  await back('what was typed, after the server was started again');
   const r2 = await read();
-  check('and after the server is killed and started again (stopped by the system)', JSON.stringify(r2) === JSON.stringify(typed), JSON.stringify(r2));
-  await tapText(dev.page, sheetSel, 'Cancel');
-  await sleep(300);
+  check(JSON.stringify(r2) === JSON.stringify(typed), 'and after the server is killed and started again (stopped by the system)', r2);
+  await tapText(sheetSel, 'Cancel');
 }
 
 /* ================================================================ every form */
-async function forms(broken = false) {
+/* back from an open section, where the list is not beside it -> {ok, seen} (brokenRuns() asks it too) */
+async function backFrom(form, id) {
+  const back = await soft(backStep(dev, `${form} ${id}: back`));      // false: back changed nothing
+  // the list's address follows its pane by a moment (lib/appsettings.js looks every 200 ms)
+  await soon(dev.page, () => { const pane = n => document.querySelector(`[data-pane=${n}]`);
+    return !!pane('a') && !!pane('a').offsetParent && !pane('b').offsetParent && location.pathname === '/m/settings/'; }, null, `${form} ${id}: the list back`, {ms: 5000});
+  // a back that left Settings altogether finds no panes
+  const st = await dev.page.evaluate(() => { const shown = n => { const p = document.querySelector(`[data-pane=${n}]`); return p ? !!p.offsetParent : null; };
+    return {list: shown('a'), sec: shown('b'), path: location.pathname}; });
+  return {ok: st.list === true && st.sec === false && st.path === '/m/settings/', seen: {...st, back}};
+}
+async function sectionByRow(id) {
+  await dev.open('/m/settings/');
+  await listDrawn('the list of Settings');
+  await tap(`.as-row[data-go="${id}"]`);
+  await sectionIn(id);
+}
+async function forms() {
   for (const form of FIVE) {
     await dev.turn(form);
     await dev.open('/m/settings/');
-    await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
-    await sleep(900);
+    await listDrawn(form + ': the list of Settings');
     const two = await dev.page.evaluate(() => document.querySelector('#as-panes').classList.contains('dk-two'));
     const expectTwo = form === 'tablet' || form === 'tablet-sideways';
-    if (!broken) {
-      check(`${form}: the list beside the section only on a tablet (720 px and more)`, two === expectTwo, String(two));
-      const small = await dev.page.evaluate(SMALL);
-      check(`${form}: every tap area on the list at least 48 px`, small.length === 0, small.join(', '));
-      check(`${form}: no sideways scroll on the list`, (await dev.page.evaluate(SIDEWAYS)) <= 1);
-      await shot('settings');
-    }
-    for (const id of broken ? ['backups'] : SECTIONS) {
+    check(two === expectTwo, `${form}: the list beside the section only on a tablet (720 px and more)`, two);
+    const small = await dev.page.evaluate(SMALL);
+    check(small.length === 0, `${form}: every tap area on the list at least 48 px`, small);
+    const over = await dev.page.evaluate(SIDEWAYS);
+    check(over <= 1, `${form}: no sideways scroll on the list`, over);
+    await shot('settings');
+    for (const id of SECTIONS) {
       if (two) await openSection(id);
-      else {
-        await dev.open('/m/settings/');
-        await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
-        await tap(dev.page, `.as-row[data-go="${id}"]`);
-        await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
-          return s && s.children.length > 0; }, id);
-        await sleep(700);
-      }
-      if (!broken) {
-        const small = await dev.page.evaluate(SMALL);
-        check(`${form} ${id}: every tap area at least 48 px`, small.length === 0, small.join(', '));
-        check(`${form} ${id}: no sideways scroll`, (await dev.page.evaluate(SIDEWAYS)) <= 1, String(await dev.page.evaluate(SIDEWAYS)));
-        await shot('settings-' + id);
-      }
+      else await sectionByRow(id);
+      const small = await dev.page.evaluate(SMALL);
+      check(small.length === 0, `${form} ${id}: every tap area at least 48 px`, small);
+      const over = await dev.page.evaluate(SIDEWAYS);
+      check(over <= 1, `${form} ${id}: no sideways scroll`, over);
+      await shot('settings-' + id);
       if (!two) {
-        const res = await dev.back();
-        await sleep(400);
-        const st = await dev.page.evaluate(() => ({list: !!document.querySelector('[data-pane=a]').offsetParent,
-          sec: !!document.querySelector('[data-pane=b]').offsetParent, path: location.pathname}));
-        const ok = check(`${broken ? 'BROKEN ' : ''}${form} ${id}: back returns from the section to the list`,
-                         st.list && !st.sec && st.path === '/m/settings/', JSON.stringify(st) + ' ' + res);
-        if (broken) return ok;
+        const b = await backFrom(form, id);
+        check(b.ok, `${form} ${id}: back returns from the section to the list`, b.seen);
       }
     }
   }
@@ -481,24 +472,25 @@ async function keyboard() {
   for (const form of ['phone', 'phone-sideways', 'tablet-sideways']) {
     await dev.turn(form);
     await openSection('devices');
-    await tap(dev.page, '[data-type]');
-    await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000});
-    await tap(dev.page, sheetSel + ' [data-code]');
+    await tap('[data-type]');
+    await sheetIn('[data-code]', form + ': the sheet "Type its code"');
+    await tap(sheetSel + ' [data-code]');
     const before = await dev.page.evaluate(() => document.documentElement.getAttribute('data-form'));
     await dev.keyboard(true);
-    await sleep(500);
+    await soon(dev.page, () => document.documentElement.getAttribute('data-keyboard') === 'up', null, form + ': the page knows the keyboard is up');
+    // the kit brings the field into view a moment after it
+    await still(() => dev.page.evaluate(() => { const r = document.querySelector('.dk-sheet.dk-in [data-code]').getBoundingClientRect(), vv = visualViewport;
+      return [r.top, r.bottom, vv.offsetTop + vv.height]; }), form + ': the field over the keyboard', {quiet: 300});
     const m = await dev.page.evaluate(() => {
       const f = document.querySelector('.dk-sheet.dk-in [data-code]'), r = f.getBoundingClientRect(), vv = visualViewport;
       return {form: document.documentElement.getAttribute('data-form'), kb: document.documentElement.getAttribute('data-keyboard'),
               focus: document.activeElement === f, top: r.top, bottom: r.bottom, edge: vv.offsetTop + vv.height};
     });
-    check(`${form}: the keyboard up in "Type its code" leaves the form ${before}, the field in view`,
-          m.form === before && m.kb === 'up' && m.focus && m.top >= -1 && m.bottom <= m.edge + 1, JSON.stringify(m));
+    check(m.form === before && m.kb === 'up' && m.focus && m.top >= -1 && m.bottom <= m.edge + 1, `${form}: the keyboard up in "Type its code" leaves the form ${before}, the field in view`, m);
     if (form === 'phone') await shot('settings-devices-type-keyboard');
     await dev.keyboard(false);
-    await sleep(300);
-    await dev.back();
-    await sleep(300);
+    await onPage(dev.page, () => !document.documentElement.hasAttribute('data-keyboard'), null, form + ': the keyboard gone');
+    await backStep(dev, form + ': the sheet "Type its code" closed by back');
   }
 }
 
@@ -506,128 +498,130 @@ async function keyboard() {
 async function backups() {
   await dev.turn('phone');
   const doc = dev.seeded.docs[1].id;
-  check('the studio document is here before', (await api('/studio/api/docs/' + doc)).status === 200);
+  check((await api('/studio/api/docs/' + doc)).status === 200, 'the studio document is here before');
   await openSection('backups');
   const n0 = dev.calls.length;
-  await tap(dev.page, '[data-save="everything"]');
-  const saved = await waitFor(dev.page, () => /saved/.test(document.querySelector('#as-backups .as-said').textContent), null, 60000);
+  await tap('[data-save="everything"]');
+  const saved = await saidIn('backups', /saved/, 'the backup of everything saved', 60000);
   const calls = dev.calls.slice(n0).map(c => c.method);
   const call = dev.calls.slice(n0).find(c => c.method === 'saveUrl');
   const zipPath = call && JSON.parse(call.answer || '{}').path;
-  check('Save… on Everything goes out through ParsehApp.saveUrl, never save() with the bytes',
-        saved && calls.includes('saveUrl') && !calls.includes('save') && !!zipPath, JSON.stringify({calls, zipPath}));
-  let names = '';
-  try {
-    names = await new Deno.Command('unzip', {args: ['-l', zipPath], stdout: 'piped'}).output().then(o => new TextDecoder().decode(o.stdout));
-  } catch (_) {}
-  check('the file saved is the backup of everything', /parseh-everything\.json/.test(names) && /studio\.zip/.test(names), names.slice(0, 300));
+  check(saved && calls.includes('saveUrl') && !calls.includes('save') && !!zipPath, 'Save… on Everything goes out through ParsehApp.saveUrl, never save() with the bytes', {calls, zipPath});
+  const names = zipPath ? (await helper('the list of what the backup holds', 'unzip', ['-l', zipPath])).out : '';
+  check(/parseh-everything\.json/.test(names) && /studio\.zip/.test(names), 'the file saved is the backup of everything', names);
   const days = (await api('/settings/api/backups/state')).body.days;
-  check('the day of the backup is written down (Settings → Backups says it)', days.everything && days.everything.at, JSON.stringify(days.everything));
+  check(days.everything && days.everything.at, 'the day of the backup is written down (Settings → Backups says it)', days.everything);
 
   const del = await fetch(dev.base + '/studio/api/docs/' + doc, {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
   await del.body?.cancel();
-  check('a document deleted', (await api('/studio/api/docs/' + doc)).status === 404, String(del.status));
+  check((await api('/studio/api/docs/' + doc)).status === 404, 'a document deleted', del.status);
 
   await dev.open('/m/settings/backups/');
-  await waitFor(dev.page, () => document.querySelector('[data-load="everything"]'));
+  await onPage(dev.page, () => !!document.querySelector('[data-load="everything"]'), null, 'Load… on Everything');
+  await sectionIn('backups');
   dev.queueFiles([zipPath]);
-  await tap(dev.page, '[data-load="everything"]');
-  const looked = await waitFor(dev.page, () => /It holds/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''), null, 60000);
+  await tap('[data-load="everything"]');
+  const looked = await soon(dev.page, () => /It holds/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''), null, 'the sheet that says what the backup holds', {ms: 60000});
   const holds = await dev.page.evaluate(() => (document.querySelector('.dk-sheet.dk-in [data-holds]') || {}).textContent || '');
-  check('the load sheet says what the backup holds before anything is loaded', looked && /2 documents/.test(holds) && /book/.test(holds), holds);
+  check(looked && /2 documents/.test(holds) && /book/.test(holds), 'the load sheet says what the backup holds before anything is loaded', holds);
   await shot('settings-backups-load-sheet');
-  await tapText(dev.page, sheetSel, 'Load ·');
-  const done = await waitFor(dev.page, () => /The backup is loaded/.test(document.querySelector('#as-backups .as-said').textContent), null, 120000);
-  check('the load runs as the server\'s task and ends', done, await dev.page.evaluate(() =>
+  await tapText(sheetSel, 'Load ·');
+  const loaded = await saidIn('backups', /The backup is loaded/, 'the backup loaded', 120000);
+  check(loaded, 'the load runs as the server\'s task and ends', await dev.page.evaluate(() =>
     document.querySelector('#as-backups .as-said').textContent + ' | ' + (document.querySelector('[data-load-progress]') || {}).textContent));
-  check('A BACKUP OUT THEN IN ROUND-TRIPS: the deleted document is back', (await api('/studio/api/docs/' + doc)).status === 200);
+  check((await api('/studio/api/docs/' + doc)).status === 200, 'A BACKUP OUT THEN IN ROUND-TRIPS: the deleted document is back');
 }
 
 /* ================================================================ reading help: sizes, the room */
-async function reading(broken = false) {
+const roomSaid = () => onPage(dev.page, () => !!document.querySelector('.dk-sheet.dk-in [data-room]'), null, 'the sheet of the download, with its line about the room', {ms: 5000});
+/* the Persian dictionary asked for with 5 MB free: what its sheet says -> {ok, seen} (brokenRuns() asks it too, with
+   `opened`: a broken bridge opens no sheet at all, and says so in an error of the page) */
+async function refusal(opened = roomSaid) {
+  dev.setFree(5e6);
+  await openSection('reading');
+  // Persian is folded to one row (review lane I, H3): unfolded first, if a redraw has not kept it open
+  if (!(await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"]').open))) {
+    await tap('[data-lang-card="fa"] > summary');
+    await onPage(dev.page, () => document.querySelector('[data-lang-card="fa"]').open, null, 'the row Persian unfolded');
+  }
+  // the wait begins before the tap: the page's errors are counted from here
+  await Promise.all([opened(), tap('[data-item="dict:fa"] [data-get]')]);
+  const m = await dev.page.evaluate(() => {
+    const s = document.querySelector('.dk-sheet.dk-in');
+    return s ? {size: (s.querySelector('[data-dl]') || {}).textContent, refused: !!s.querySelector('[data-refused]'),
+                room: (s.querySelector('[data-room]') || {}).textContent,
+                get: [...s.querySelectorAll('button')].some(b => /^Get/.test(b.textContent))} : null;
+  });
+  return {ok: !!m && m.refused && !m.get && /5 MB free/.test(m.room), seen: m};
+}
+async function reading() {
   await dev.turn('phone');
-  let asked = 0;
-  await dev.page.route('**/lookup/api/getdict', r => { asked++; return r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true}'}); });
+  let gets = 0;
+  await dev.page.route('**/lookup/api/getdict', r => { gets++; return r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true}'}); });
   try {
-    dev.setFree(5e6);
-    await openSection('reading');
-    // Persian is folded to one row (review lane I, H3): unfolded first, if a redraw has not kept it open
-    if (!(await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"]').open)))
-      await tap(dev.page, '[data-lang-card="fa"] > summary');
-    await tap(dev.page, '[data-item="dict:fa"] [data-get]');
-    await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
-    const m = await dev.page.evaluate(() => {
-      const s = document.querySelector('.dk-sheet.dk-in');
-      return s ? {size: (s.querySelector('[data-dl]') || {}).textContent, refused: !!s.querySelector('[data-refused]'),
-                  room: (s.querySelector('[data-room]') || {}).textContent,
-                  get: [...s.querySelectorAll('button')].some(b => /^Get/.test(b.textContent))} : null;
-    });
-    const ok = check(`${broken ? 'BROKEN ' : ''}Reading help refuses a dictionary that will not fit (freeSpace 5 MB): no Get, the room said`,
-                     m && m.refused && !m.get && /5 MB free/.test(m.room), JSON.stringify(m));
-    if (broken) return ok;
-    check('the size is said before (the Persian dictionary, in MB)', m && /MB/.test(m.size), JSON.stringify(m));
+    const {ok, seen: m} = await refusal();
+    check(ok, 'Reading help refuses a dictionary that will not fit (freeSpace 5 MB): no Get, the room said', m);
+    check(m && /MB/.test(m.size), 'the size is said before (the Persian dictionary, in MB)', m);
     await shot('settings-reading-refused');
-    await dev.back();
-    await sleep(300);
+    await backStep(dev, 'the sheet of the refused download closed by back');
     dev.setFree(16e9);
-    await tap(dev.page, '[data-item="dict:fa"] [data-get]');
-    await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
+    await tap('[data-item="dict:fa"] [data-get]');
+    await roomSaid();
     await shot('settings-reading-get-sheet');
-    await tapText(dev.page, sheetSel, 'Get');
-    await sleep(800);
-    check('with room, Get asks the server for it (and nothing was asked while refused)', asked === 1, String(asked));
+    await tapText(sheetSel, 'Get');
+    await soft(until(() => gets > 0, 'the server asked for the dictionary', {ms: 15000}));
+    await drawn(dev.page, 'Reading help, the dictionary asked for');      // a second asking would have been made by now
+    check(gets === 1, 'with room, Get asks the server for it (and nothing was asked while refused)', gets);
   } finally {
     await dev.page.unroute('**/lookup/api/getdict');
   }
 }
 
 /* ================================================================ the review's words (lane I: H1, H2, H3) */
-async function words(broken = '') {
-  await dev.turn('phone');
-  dev.setFree(17.2e9);                            // the bridge's number, unlike the server's disk on purpose
+/* the list's line about this device's room, the bridge's number unlike the server's disk on purpose
+   -> {ok, seen, list} (brokenRuns() asks it too) */
+async function freeLine() {
+  dev.setFree(17.2e9);
   const server = (await api('/m/settings/api/free')).body.free;
   await dev.open('/m/settings/');
-  await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
-  await waitFor(dev.page, () => /free/.test((document.querySelector('[data-said=holds]') || {}).textContent || ''), null, 10000);
+  await listReady();
+  await onPage(dev.page, () => /free/.test((document.querySelector('[data-said=holds]') || {}).textContent || ''), null, 'the line about the room of this device', {ms: 10000});
+  await drawn(dev.page, 'the list of Settings');
   const list = await dev.page.evaluate(() => ({
     names: [...document.querySelectorAll('.as-row .as-rname')].map(e => e.textContent),
     holds: document.querySelector('[data-said=holds]').textContent,
     about: document.querySelector('[data-said=about]').textContent}));
   const serverSaid = server >= 1e9 ? (server / 1e9).toFixed(1) + ' GB' : Math.round(server / 1e6) + ' MB';
+  return {ok: /^\S+ (KB|MB|GB) here · 17\.2 GB free$/.test(list.holds) && (serverSaid === '17.2 GB' || !list.holds.includes(serverSaid)),
+          seen: {holds: list.holds, serverSaid}, list, serverSaid};
+}
+async function words() {
+  await dev.turn('phone');
   // H1: one "free" number, the bridge's, said by the list as what the section holds and what is free
-  const h1 = check(`${broken ? 'BROKEN ' : ''}H1: the list says what this device holds and the bridge's free room ("… here · 17.2 GB free"), never the server's ${serverSaid}`,
-    /^\S+ (KB|MB|GB) here · 17\.2 GB free$/.test(list.holds) && (serverSaid === '17.2 GB' || !list.holds.includes(serverSaid)),
-    JSON.stringify({holds: list.holds, serverSaid}));
-  if (broken === 'h1') return h1;
+  const {ok, seen, list, serverSaid} = await freeLine();
+  check(ok, `H1: the list says what this device holds and the bridge's free room ("… here · 17.2 GB free"), never the server's ${serverSaid}`, seen);
   // H2 (decision 9): the sections' names; the launcher said in words
-  check('H2: the sections are called "Your computers" and "Work sent to a computer"; no "Devices", no "Jobs"',
-    list.names[0] === 'Your computers' && list.names[1] === 'Work sent to a computer' &&
-    !list.names.includes('Devices') && !list.names.includes('Jobs'), JSON.stringify(list.names));
-  check('H2: About\'s line says where Parseh runs, not "the app launcher"',
-    /· in a test window$/.test(list.about) && !/launcher/.test(list.about), list.about);
+  check(list.names[0] === 'Your computers' && list.names[1] === 'Work sent to a computer' &&
+    !list.names.includes('Devices') && !list.names.includes('Jobs'), 'H2: the sections are called "Your computers" and "Work sent to a computer"; no "Devices", no "Jobs"', list.names);
+  check(/· in a test window$/.test(list.about) && !/launcher/.test(list.about), 'H2: About\'s line says where Parseh runs, not "the app launcher"', list.about);
   await shot('settings');
   await openSection('holds');
   const held = await dev.page.evaluate(() => document.querySelector('#as-holds .as-body').textContent);
-  check('H1: What this device holds says the same 17.2 GB free once, the server\'s number nowhere',
-    (held.match(/17\.2 GB free/g) || []).length === 1 && (serverSaid === '17.2 GB' || !held.includes(serverSaid)),
-    held.replace(/\s+/g, ' ').slice(0, 200));
+  check((held.match(/17\.2 GB free/g) || []).length === 1 && (serverSaid === '17.2 GB' || !held.includes(serverSaid)), 'H1: What this device holds says the same 17.2 GB free once, the server\'s number nowhere', held.replace(/\s+/g, ' '));
   await shot('settings-holds');
   await openSection('devices');
   const dv = await dev.page.evaluate(() => ({h: document.querySelector('#as-devices h2').textContent,
     why: (document.querySelector('#as-devices [data-sync-why]') || {}).textContent || '',
     all: document.querySelector('#as-devices').textContent}));
-  check('H2: Your computers says what sync does for the person, and no longer how it calls',
-    dv.h === 'Your computers' && /^Your books, videos, documents and decks stay the same here and on these computers\. Parseh brings them up to date when it opens and when you tap Sync now\.$/.test(dv.why) &&
-    !/never call it/.test(dv.all), JSON.stringify({h: dv.h, why: dv.why}));
+  check(dv.h === 'Your computers' && /^Your books, videos, documents and decks stay the same here and on these computers\. Parseh brings them up to date when it opens and when you tap Sync now\.$/.test(dv.why) &&
+    !/never call it/.test(dv.all), 'H2: Your computers says what sync does for the person, and no longer how it calls', {h: dv.h, why: dv.why});
   await shot('settings-devices');
   await openSection('jobs');
-  check('H2: the jobs section is headed "Work sent to a computer"',
-    await dev.page.evaluate(() => document.querySelector('#as-jobs h2').textContent) === 'Work sent to a computer');
+  check(await dev.page.evaluate(() => document.querySelector('#as-jobs h2').textContent) === 'Work sent to a computer', 'H2: the jobs section is headed "Work sent to a computer"');
   await shot('settings-jobs');
   await openSection('about');
   const ab = await dev.page.evaluate(() => document.querySelector('#as-about .as-body').textContent);
-  check('H2: About says "In a test window that stands in for the Android app (the launcher)", never "the app launcher" bare',
-    /In a test window that stands in for the Android app \(the launcher\)/.test(ab) && !/the app launcher/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 200));
+  check(/In a test window that stands in for the Android app \(the launcher\)/.test(ab) && !/the app launcher/.test(ab), 'H2: About says "In a test window that stands in for the Android app (the launcher)", never "the app launcher" bare', ab.replace(/\s+/g, ' '));
   await shot('settings-about');
   // H3: Reading help, this device's languages first, each folded to one row
   await openSection('reading');
@@ -643,31 +637,28 @@ async function words(broken = '') {
             // a closed <details> keeps its content's boxes (content-visibility): checkVisibility says whether it shows
             hidden: !(document.querySelector('[data-item="dict:fa"] [data-get]') || {checkVisibility: () => false}).checkVisibility()};
   });
-  check('H3: every language is one folded row, the others under "Other languages", closed',
-    rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
+  check(rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, 'H3: every language is one folded row, the others under "Other languages", closed', rd);
   const fa = rd.rows.find(r => /Persian/.test(r)) || '';
   // "n of N": N is the reading helps the server lists for Persian (five in a0.8.5, six with a0.8.7's own dictionary),
   // read from the card's own rows, never pinned
   const of = fa.match(/Persian (\d+) of (\d+) · .*\d+ MB/);
-  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of N · … MB", N its helps (a size where one is known)',
-    rd.mine.includes('fa') && !!of && +of[2] === rd.faItems && +of[1] <= +of[2] && !/unknown/.test(fa),
-    fa + ' | helps listed ' + rd.faItems + ' | mine ' + rd.mine.join(','));
+  check(rd.mine.includes('fa') && !!of && +of[2] === rd.faItems && +of[1] <= +of[2] && !/unknown/.test(fa), 'H3: this device\'s languages first, Persian among them, its row "Persian · n of N · … MB", N its helps (a size where one is known)', fa + ' | helps listed ' + rd.faItems + ' | mine ' + rd.mine.join(','));
   // review mend P11: a language whose own name is its English one is named once ("English", not "English · English")
   const twice = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading .as-langname')].map(n => n.textContent.trim())
     .filter(t => { const [a, b] = t.split(' · '); return b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase(); }));
-  check('P11: no language named twice in a row ("English · English")', twice.length === 0, twice.join(' | '));
+  check(twice.length === 0, 'P11: no language named twice in a row ("English · English")', twice);
   await shot('settings-reading');
-  await tap(dev.page, '[data-lang-card="fa"] > summary');
+  await tap('[data-lang-card="fa"] > summary');
+  await soon(dev.page, () => document.querySelector('[data-lang-card="fa"]').open, null, 'the row Persian unfolded');
   const opened = await dev.page.evaluate(() => {
     const g = document.querySelector('[data-item="dict:fa"] [data-get]');
     return !!g && g.checkVisibility() && document.querySelector('[data-lang-card="fa"]').open;
   });
-  check('H3: a tap on the row unfolds its downloads, each with its Get', opened);
+  check(opened, 'H3: a tap on the row unfolds its downloads, each with its Get');
   const small = await dev.page.evaluate(SMALL);
-  check('H3: every tap area in the unfolded Reading help at least 48 px', small.length === 0, small.join(', '));
+  check(small.length === 0, 'H3: every tap area in the unfolded Reading help at least 48 px', small);
   await shot('settings-reading-open');
   dev.setFree(16e9);
-  return true;
 }
 
 /* ================================================================ your prompts */
@@ -675,61 +666,56 @@ async function prompts() {
   await dev.turn('phone');
   const made = await api('/settings/api/prompts/save', {surface: 'studio-doc', name: 'My lesson prompt', kind: 'added',
                                                          text: 'Write a short lesson with five new words.'});
-  check('a prompt of mine made (the API)', made.status === 200, JSON.stringify(made.body).slice(0, 200));
+  check(made.status === 200, 'a prompt of mine made (the API)', made.body);
   const id = made.body.prompt.id;
   await openSection('prompts');
   const n0 = dev.calls.length;
-  await tap(dev.page, `[data-prompt="${id}"] [data-share]`);
-  await waitFor(dev.page, () => /share sheet/.test(document.querySelector('#as-prompts .as-said').textContent));
+  await tap(`[data-prompt="${id}"] [data-share]`);
+  await saidIn('prompts', /share sheet/, 'the prompt handed to the share sheet');
   const share = dev.calls.slice(n0).find(c => c.method === 'share');
   const file = share && JSON.parse(share.answer || '{}').path;
   let json = null;
   try { json = JSON.parse(await Deno.readTextFile(file)); } catch (_) {}
-  check('Share hands the prompt\'s file to ParsehApp.share', !!json && JSON.stringify(json).includes('five new words'), String(file));
-  await tap(dev.page, `[data-prompt="${id}"] [data-delete]`);
-  await dev.page.waitForSelector(sheetSel, {timeout: 5000});
-  await tapText(dev.page, sheetSel, 'Delete');
-  await waitFor(dev.page, id => !document.querySelector(`[data-prompt="${id}"]`), id);
+  check(!!json && JSON.stringify(json).includes('five new words'), 'Share hands the prompt\'s file to ParsehApp.share', String(file));
+  await tap(`[data-prompt="${id}"] [data-delete]`);
+  await tapText(sheetSel, 'Delete');
+  await soon(dev.page, id => !document.querySelector(`[data-prompt="${id}"]`), id, 'the prompt gone from the list');
   const gone = (await api('/settings/api/prompts/state', {})).body.prompts.every(p => p.name !== 'My lesson prompt');
-  check('Delete asks, then the prompt is gone', gone);
+  check(gone, 'Delete asks, then the prompt is gone');
   dev.queueFiles([file]);
-  await tap(dev.page, '[data-import]');
-  await waitFor(dev.page, () => /is here/.test(document.querySelector('#as-prompts .as-said').textContent));
+  await tap('[data-import]');
+  await saidIn('prompts', /is here/, 'the prompt brought in');
   const back = (await api('/settings/api/prompts/state', {})).body.prompts.some(p => p.name === 'My lesson prompt');
-  check('"Bring one in" through ParsehApp.pickFile brings it back', back);
+  check(back, '"Bring one in" through ParsehApp.pickFile brings it back');
 }
 
 /* ================================================================ the suite's own proof */
 async function brokenRuns() {
+  // a file of the product served broken while `ask` asks the suite's own question of it -> its {ok, seen}
+  const broken = async (name, from, to, ask) => {
+    const good = await Deno.readTextFile(new URL('../lib/' + name, import.meta.url)), bad = good.replace(from, to);
+    if (bad === good) throw Error('the proof changes nothing in lib/' + name + ': ' + from + ' is not in it');
+    await dev.page.route('**/lib/' + name, r => r.fulfill({status: 200, contentType: 'application/javascript', body: bad}));
+    try { return await ask(); } finally { await dev.page.unroute('**/lib/' + name); }
+  };
+  const errs = dev.page.errors.length;
+  await dev.turn('phone');
   // the bridge without freeSpace: the refusal must not happen
-  const bridge = await Deno.readTextFile(new URL('../lib/appbridge.js', import.meta.url));
-  const noFree = bridge.replace('freeSpace: function () {', 'freeSpaceGone: function () {');
-  await dev.page.route('**/lib/appbridge.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: noFree}));
-  const before = results.length, errs = dev.page.errors.length;
-  const caught1 = !(await reading(true));
-  await dev.page.unroute('**/lib/appbridge.js');
+  const why = () => { const from = dev.page.errors.length;
+    return until(async () => dev.page.errors.slice(from).some(e => /freeSpace/.test(e)) || await dev.page.evaluate(() => !!document.querySelector('.dk-sheet.dk-in [data-room]')),
+      'the sheet of the download, or the page\'s error about freeSpace', {show: () => dev.page.errors.slice(from).join(' | ')}); };
+  const free = await broken('appbridge.js', 'freeSpace: function () {', 'freeSpaceGone: function () {', () => refusal(why));
   // the kit's back that does not return from the section to the list
-  const kit = await Deno.readTextFile(new URL('../lib/devkit.js', import.meta.url));
-  const noBack = kit.replace("o.backToA !== false", 'false');
-  await dev.page.route('**/lib/devkit.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: noBack}));
-  let caught2 = false;
-  try {
-    const save = FIVE.slice();
-    FIVE.length = 0; FIVE.push('phone');
-    caught2 = !(await forms(true));
-    FIVE.length = 0; FIVE.push(...save);
-  } finally { await dev.page.unroute('**/lib/devkit.js'); }
+  const back = await broken('devkit.js', 'o.backToA !== false', 'false', async () => { await sectionByRow('backups'); return backFrom('phone', 'backups'); });
   // the list's line from the server's free number, as before review lane I: H1 must fail
-  const js = await Deno.readTextFile(new URL('../lib/appsettings.js', import.meta.url));
-  const oldFree = js.replace("B.freeSpace()]", "getJ('/m/settings/api/free').then(function (j) { return j.free; })]");
-  await dev.page.route('**/lib/appsettings.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: oldFree}));
-  let caught3 = false;
-  try { caught3 = !(await words('h1')); } finally { await dev.page.unroute('**/lib/appsettings.js'); dev.setFree(16e9); }
-  results.splice(before);                       // the broken runs' own lines are not the suite's
-  dev.page.errors.splice(errs);                 // nor the errors the broken files throw
-  check('the suite catches a bridge without freeSpace (the refusal check fails)', noFree !== bridge && caught1);
-  check('the suite catches a kit whose back does not return to the list', noBack !== kit && caught2);
-  check('the suite catches the list\'s free number taken from the server beside the bridge\'s (H1)', oldFree !== js && caught3);
+  const line = await broken('appsettings.js', 'B.freeSpace()]', "getJ('/m/settings/api/free').then(function (j) { return j.free; })]", freeLine);
+  dev.setFree(16e9);
+  await dev.open('/m/settings/');                 // the whole files again, and the broken ones' last page left
+  await listReady();
+  dev.page.errors.splice(errs);                   // the errors the broken files throw are not the suite's
+  check(!free.ok, 'the suite catches a bridge without freeSpace (the refusal check fails)', free.seen);
+  check(!back.ok, 'the suite catches a kit whose back does not return to the list', back.seen);
+  check(!line.ok, 'the suite catches the list\'s free number taken from the server beside the bridge\'s (H1)', line.seen);
 }
 
 async function index() {
@@ -740,38 +726,99 @@ async function index() {
 img{max-width:300px;max-height:640px;border:1px solid #ccc;background:#fff}figcaption{font-size:12px;color:#555}</style>
 <h1>a0.7.1 lane 3A, as built: Settings in the app, the hub's door, Add on the shelves</h1>
 <p>Made by tests/app_settings.mjs (SHOTS=…) through the launcher, the seeded tree, the device's limits on, a computer paired.
-${results.filter(r => r.ok).length} checks passed, ${results.filter(r => !r.ok).length} failed.</p>
+${counts().passed} checks passed, ${counts().failed} failed.</p>
 ${names.map(n => `<h2>${n}</h2>` + shots.filter(s => s.name === n).map(s =>
   `<figure><a href="${s.file}"><img src="${s.file}" loading="lazy"></a><figcaption>${FORMS[s.form].label}</figcaption></figure>`).join('')).join('\n')}`;
   await Deno.writeTextFile(SHOTS + '/index.html', html);
 }
 
-let crashed = null;
-// ONLY=pairing,backups runs just those steps (while working on one); the full suite runs them all
+/* ================================================================ one answer lost on the way (a0.8.8) */
+/* what these pages follow -- the start's walk of the shelves, a count, a download -- goes on, so one answer that does not
+   come is asked for again and the end is said, with no reload.  The server's own answers, made to say "under way" for the
+   first two questions. */
+async function lostAnswers() {
+  await dev.turn('phone');
+  const p = dev.page, errs = p.errors.length;
+  async function one(name, {url, busy, over, when, open, ended, says}) {
+    for (const how of WAYS) {
+      let n = 0;
+      const answer = async route => {
+        const r = await route.fetch(), j = await r.json();
+        (++n <= 2 ? busy : over)(j, n);
+        await route.fulfill({response: r, json: j});
+      };
+      await p.route(url, answer);
+      const l = await lose(p, url, how, {when: when || (() => n >= 1)});
+      await open();
+      await until(() => l.lost, `${name}: ${named(how)}`);
+      const ok = await until(ended, name, {ms: 15000}).then(() => true, () => false);
+      check(ok, `${name}: ${named(how)}, and it is followed to its end all the same`, ok ? undefined : await says());
+      if (!ok) {
+        await p.reload();
+        console.log('      a reload ' + (await until(ended, name, {ms: 10000}).then(() => 'mends', () => 'does not mend') + ' it'));
+      }
+      await l.off();
+      await p.unroute(url, answer);
+    }
+  }
+  const text = sel => p.locator(sel).first().textContent().then(t => t.replace(/\s+/g, ' ').trim(), () => '');
+  const summary = '**/m/settings/api/summary';
+  const walking = j => { j.pending = true; j.backup = {...j.backup, said: 'the walk is not over', warn: false}; };
+  const walked = j => { j.pending = false; j.backup = {...j.backup, said: 'the walk is over', warn: true}; };
+  // the hub's page as the server writes it while that walk goes on (lib/appsettings.py hub_door)
+  const hub = async route => {
+    const r = await route.fetch();
+    await route.fulfill({response: r, body: (await r.text()).replace(/<span class="tag[^>]*data-settings-backup.*?<\/span>/, '').replace(/(app-settings-door[\s\S]*?<div class="m-tags">)/,
+      '$1<span class="tag" data-settings-backup data-settings-backup-pending data-count-placeholder="No backup yet" aria-hidden="true"></span>')});
+  };
+  await p.route(dev.base + '/', hub);
+  await one('the hub\'s backup reminder', {url: summary, busy: walking, over: walked, open: () => dev.open('/'),
+    ended: async () => await text('.app-settings-door [data-settings-backup]') === 'the walk is over', says: () => text('.app-settings-door')});
+  await p.unroute(dev.base + '/', hub);
+  await one('the list of Settings, its line about the backup', {url: summary, busy: walking, over: walked, open: () => dev.open('/m/settings/'),
+    ended: async () => await text('[data-said=backups]') === 'the walk is over', says: () => text('[data-said=backups]')});
+  const count = (state, more) => j => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', about: '', can: true, ...more,
+                                                              task: state && {state, line: 'Counting', done: 3, total: 10}}; };
+  const row = '[data-gc="fa-en"]';
+  await one('the count of the meanings', {url: '**/lookup/api/countstate', busy: count('running'), over: count(null, {done: {when: 'today'}}),
+    open: async () => { await openSection('reading'); }, ended: async () => /counted on today/.test(await text(row)), says: () => text(row)});
+  // sent to a computer from this device: the first look after the press is the one lost.  What the computer says goes by
+  // the press, never by how many questions came before it: the page may ask its row twice while it opens
+  let asked = -1;                              // how often it was asked since the press; -1: not pressed yet
+  const sent = j => { if (j.count) j.count = {code: j.count.code, gloss: j.count.gloss, what: 'What it is.', device: true, sends: [{id: 'x'}],
+    sent: asked < 0 ? null : {state: asked++ ? 'done' : 'taken', say: 'counting', taken_by_name: 'Desk', result: {words: 12}}}; };
+  const taken = r => { asked = 0; return r.fulfill({status: 202, contentType: 'application/json', body: '{"ok": true, "lent": true, "job": {"id": "x"}}'}); };
+  await p.route('**/lookup/api/count', taken);
+  await one('the count sent to a computer, its first look', {url: '**/lookup/api/countstate', busy: sent, over: sent, when: () => asked === 0,
+    open: async () => { asked = -1; await openSection('reading'); await p.locator(row + ' [data-gc-do="send"]').first().evaluate(b => b.click()); },
+    ended: async () => /counted on Desk/.test(await text(row)), says: () => text(row)});
+  await p.unroute('**/lookup/api/count', taken);
+  const job = state => j => { j.jobs = {...j.jobs, dict: state ? {it: {state, running: true, line: 'fetching', done: 3, total: 10}} : {}}; };
+  const dict = '[data-item="dict:it"]';
+  await one('a download of Reading help', {url: '**/lookup/api/status', busy: job('running'), over: job(''),
+    open: () => openSection('reading'), ended: async () => { const t = await text(dict); return t && !/fetching|Stop/.test(t); }, says: () => text(dict)});
+  p.errors.splice(errs);                      // the answers lost are this step's own
+}
+
+// ONLY=pairing,backups runs just those steps (while working on one): the log says that it is not the suite
 const ONLY = (Deno.env.get('ONLY') || '').split(',').filter(Boolean);
-const step = async (name, fn) => { if (!ONLY.length || ONLY.includes(name)) await fn(); };
+const STEPS = [['hub', hubAndShelves], ['pairing', pairing], ['questions', questions], ['draft', pairDraft], ['forms', forms], ['keyboard', keyboard],
+  ['backups', backups], ['words', words], ['versions', aboutVersions], ['reading', reading], ['prompts', prompts], ['lost', lostAnswers], ['broken', brokenRuns]];
 try {
-  await step('hub', hubAndShelves);
-  await step('pairing', pairing);
-  await step('questions', questions);
-  await step('draft', pairDraft);
-  await step('forms', () => forms());
-  await step('keyboard', keyboard);
-  await step('backups', backups);
-  await step('words', () => words());
-  await step('versions', aboutVersions);
-  await step('reading', () => reading());
-  await step('prompts', prompts);
-  await step('broken', brokenRuns);
+  for (const name of ONLY) if (!STEPS.some(s => s[0] === name)) throw Error('ONLY names no step of this suite: ' + name + ' (' + STEPS.map(s => s[0]).join(', ') + ')');
+  if (ONLY.length) console.log('A PART OF THE SUITE, not the suite: ONLY=' + ONLY.join(','));
+  for (const [name, run] of STEPS) {
+    if (ONLY.length && !ONLY.includes(name)) continue;
+    const t0 = Date.now();
+    await run();
+    console.log(`  (${name}: ${Math.round((Date.now() - t0) / 1000)} s)`);
+  }
   await index();
 } catch (e) {
-  crashed = e;
-  console.log('CRASHED', e.stack || e);
+  failed('the suite stopped: ' + (e.stack || e));
 } finally {
-  const errs = dev.page.errors || [];
-  check('no error on any page', errs.length === 0, errs.join(' | '));
+  const errs = dev.page.errors;
+  check(errs.length === 0, 'no error on any page', errs);
   await dev.close();
 }
-const bad = results.filter(r => !r.ok);
-console.log(`\napp_settings: ${results.length - bad.length} passed, ${bad.length} failed${crashed ? ', CRASHED' : ''}`);
-Deno.exit(bad.length || crashed ? 1 : 0);
+done();

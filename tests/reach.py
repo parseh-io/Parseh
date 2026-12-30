@@ -690,6 +690,22 @@ def commands(names, gate):
     return [c.rstrip() for c in out]
 
 
+# minutes of browser suites, added up, that a lane runs of what is named for it.  Of the 40 commits of a0.8.8 that
+# changed Parseh, 17 name less than an hour and 20 name nearly the whole tier (117 to 182 minutes of 182)
+LANE = 60
+
+
+def own_minutes(suites, kept=None):
+    """What these browser suites take one after another, by the last release's record; None where there is none."""
+    import testrecord
+    try:
+        rec = json.loads(Path(kept or testrecord.kept_path("browser", "bare")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    took = {i["name"]: i["seconds"] for i in rec["items"]}
+    return sum(took.get(n, 0) for n in suites) / 60
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("base", nargs="?")
@@ -697,6 +713,7 @@ def main(argv=None):
     ap.add_argument("--keep", nargs="+", metavar="FILE", help="make the map again from a recorded run's lists")
     ap.add_argument("--differ", nargs=2, metavar=("BARE", "FULL"), help="the items that behave differently in two set-ups")
     ap.add_argument("--why", nargs="?", const="", metavar="NAME", help="say what of the change each reads (put last)")
+    ap.add_argument("--all", action="store_true", help="print the browser command too when it is more than a lane runs")
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--root", default=str(ROOT))
     a = ap.parse_args(argv)
@@ -755,8 +772,17 @@ def main(argv=None):
     gate = bool(r["unknown"])
     if gate:
         print("the gate of both sides is part of the answer: what is NOT KNOWN may be read by anything")
-    for c in commands(who, gate):
+    own = own_minutes(mjs)
+    over = own is not None and own > LANE and not a.all
+    if own is not None:
+        print("the browser suites' own time, together: %.0f minutes, about %.0f at two slots" % (own, own / 2))
+    if over:
+        print("MORE THAN A LANE RUNS (%d minutes): run these, and your own new and changed suites; the whole check on the "
+              "merged branch runs the rest (docs/releasing.md, step 1; --all prints them all)" % LANE)
+    for c in commands({n: w for n, w in who.items() if n.endswith(".py")} if over else who, gate):
         print("  " + c)
+    if over and not gate:
+        print("  python3 tests/run_browser.py --tier gate")
     return 0
 
 

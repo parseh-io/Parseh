@@ -244,7 +244,7 @@ try {
       eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: its pieces marked`);
       if (touch) {
         // the tap opens or closes the help's line above the verdict: the verdict and the line under it still end above
-        // the fixed answer bar (tests/words_door.mjs "the verdict in view"; the builder's app picture had the bar
+        // the fixed answer bar (tests/smart/page/words-study.mjs "the verdict in view"; the builder's app picture had the bar
         // cutting "Not quite. The answer:" in half after a help was tapped)
         await sleep(1200);
         const m = await page.evaluate(() => {

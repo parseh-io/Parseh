@@ -1,0 +1,96 @@
+# Smart tests
+
+A check lives at the lowest place that can see its fault.
+
+| kind | where | what it has | what it is for |
+|---|---|---|---|
+| **A, the function** | `fn/*.py`, `fn/*.mjs` | Parseh's own functions, called; a folder in memory; a clock that stands | what a rule says: which word comes next, what an answer is worth, what a job's card says, what a route answers |
+| **B, the page alone** | `page/*.mjs`, on a scene of `scenes/*.py` | a real page in a real browser, answered by the server's real handler with no server; the page's clock and the server's move together, when the test says | what is on the screen, where, how large; what a press, a key, a turn of the device changes |
+| **C, the journey** | `journey/*.mjs` | a real server and a real browser | only what the joining of real parts can show: the server killed, a device that goes silent, a service worker, two computers |
+
+```bash
+python3 tests/smart/run.py
+```
+
+runs every A and B. Words after it name files (`words`, `kit`), `--only "part of a test's name"` one test, `-v` says the
+green checks too, `--journeys` adds the journeys, `--record file.json` keeps what was said and how long it took.
+
+## Why a red means that Parseh is wrong
+
+- **No test of A or B waits.** The clocks stand. `t.move(ms)` moves them, and what falls due in between has run, in its
+  order, when it returns; `t.settle()` moves them until the page stands still. After a press the page is settled already.
+  A computer ten times slower gives the same answers later.
+- **No answer is typed.** What a page is answered comes from `serve.Handler` itself, over a tree of the test's own. A page
+  and a server that no longer agree are red, and nobody keeps a list of answers.
+- **Nothing is shared.** Each test has a context of the browser, a process and a folder of its own. There is no port.
+- **The lint** (`lint.py`, at the start of every run) refuses in A and B: a server, a program, the network, a sleep or a wait
+  in JavaScript, the real clock, an answer written by hand, chance, a check whose list may be empty. No line can switch it
+  off. **The guard** (`fn.py`) refuses the same while the test runs, whoever asks, Parseh's own code included.
+- There is **no second try, no list of known reds and no longer limit**. The one real-time stop (30 s for the browser to do
+  what it was told, 120 s of the processor's time for a process) ends what would never end, and says what was missing.
+
+## Each check can fail
+
+```bash
+python3 tests/smart/run.py --prove words
+```
+
+puts each fault of `faults/*words*.json` into Parseh, one at a time, and the checks it names must go red. The files on the
+disk are not touched. A new check has no fault yet: `--prove words --find 5` looks for one in the lines that run in its
+test, and keeps what it finds; where it finds none, either the check cannot fail and should go, or its fault is
+written by hand, with a `why`. A fault that makes the page or the server fall down is not counted.
+
+Not part of the ordinary run: it is for whoever writes or changes a test.
+
+## Writing one
+
+**A function.** `fn/words.py`, `fn/kit.mjs` are examples. `t.tmp` is a folder, `t.shelf("words")` a copy of a made tree,
+`t.door().get("/words/api/state?...")` a route answered with no server, `t.clock.move(86400)` a day later.
+In JavaScript `script('lib/devkit.js').Devkit` is a page's script read with no page behind it.
+
+**A page.** A scene says how things stand:
+
+```python
+@scene("words/pair", shelf="words")          # scenes/words.py
+def pair(s):
+    s.door()                                  # app=True: the app mode
+    s.opens("/words/it-en/")
+
+@pair.later("the pack is built")              # what the test sets going: await t.later('the pack is built')
+def built(s): ...
+```
+
+and the test what is seen there:
+
+```js
+page('words: a pair', {scene: 'words/pair', form: 'phone', open: true}, async t => {
+  await t.press('[data-wd-add]');                              // a finger, or a mouse on 'desk': refused where a finger would miss
+  t.eq(await t.text('.wd-sheet h2'), 'Add a word', 'the sheet opens');
+});
+```
+
+- Forms: `phone`, `phone-sideways`, `tablet`, `tablet-sideways`, `split`, `tablet-768`, `tablet-1133`, `tablet-mouse`, `mobile`
+  (a phone's browser), `desk`. `dark: true`. A loop over forms names the form in the test and in the check (`phone: …`).
+- Options: `storage`, `cookies`, `allow` (permissions), `refusals` (answers of 400 and over that are meant).
+- Seeing: `text`, `texts`, `count`, `attr`, `shown`, `box`, `sideways`, `small` (under a finger's size), `see(fn)` for the rest.
+- Doing: `press`, `hold`, `type`, `fill`, `key`, `choose`, `drag`, `compose` (an IME), `turn`, `keyboard`, `back`, `reload`.
+- Answers: `t.holdAnswer(/POST .*answer/)` keeps one back until `go()`; `{lose: 'before'}` or `'after'` loses it; `t.wrote(/…/)`
+  is what the page sent. `t.get(path)` asks the server what is kept now.
+- Every page test ends with four checks of its own: no other computer asked, no error thrown or logged, no traceback
+  printed, nothing left running.
+- A check is named once, says what a person would see, and its test is about one thing. **One look at a page is one look**:
+  what can be read together is read together, not opened again.
+- **Every language**: a scene takes the language as a value. A rule is a function's test over the eleven; a page is drawn
+  once for each direction or script that changes the drawing, not eleven times.
+
+**A stand-in** is for what is not Parseh's: `s.web((r"^https://…", b"…", seconds), …)` for the network (`web.py`), a function
+of the test's in place of a model or a long build. Not for a part of Parseh another check does not cover.
+
+**A journey** is written last, when neither of the others can see the fault. It asks little on its way.
+
+## The files
+
+`run.py` starts everything: it reads Parseh once, then each file of A and each page is a fork of it. `run.mjs` is its
+browser side, `stage.mjs` the page (`page`, `t`), `scene.py` and `door.py` what answers it, `fn.py` and `fn.mjs` the functions,
+`clock.py` the time, `web.py` the network, `prove.py` and `broken.py` the faults, `journey.mjs`, `journeys.*` the journeys.
+Their own tests are `fn/tools.py` and `page/tools.mjs`. It needs a system that can fork: Linux or macOS.

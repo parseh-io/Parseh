@@ -1,0 +1,281 @@
+[
+ {
+  "in": "fn/words.py",
+  "test": "a bad sentence is never drawn again",
+  "file": "lib/wordspage.py",
+  "from": "    if wordstore.pair_name(code, gloss) != name:",
+  "to": "    if not (wordstore.pair_name(code, gloss) != name):",
+  "reddens": [
+   "gatto comes with its one sentence"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a bad sentence is never drawn again",
+  "file": "lib/wordstore.py",
+  "from": "        _write_json(os.path.join(d, \"blocked.json\"), {\"refs\": refs})",
+  "to": "        _write_json(os.path.join(d, \"blockeq.json\"), {\"refs\": refs})",
+  "reddens": [
+   "it is drawn no more, twelve draws of its word",
+   "it is on the blocked list"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a dictionary fetched again",
+  "file": "lib/settingspage.py",
+  "from": "    \"/lookup/api/getdict\": (\"reading.get\",),",
+  "to": "    \"/lookup/api/getdicq\": (\"reading.get\",),",
+  "reddens": [
+   "and says why",
+   "the job ran: the dictionary here now keeps its example",
+   "the pack is behind the new dictionary"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a harder word is marked exactly where a sentence holds one",
+  "file": "lib/wordspage.py",
+  "from": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "to": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"helq\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "reddens": [
+   "Persian: a harder word is marked exactly when the sentence holds one"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a level holds for the reviews and the counts",
+  "file": "lib/wordspage.py",
+  "from": "        f[\"level\"] = int(lv)",
+  "to": "        f[\"leveq\"] = int(lv)",
+  "reddens": [
+   "level 2: a review due at level 1 is not studied",
+   "level 2: nor counted"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a level holds for the reviews and the counts",
+  "file": "lib/wordstore.py",
+  "from": "                kind = \"review\" if scheds[pick][\"state\"].get(\"state\") == \"review\" else \"learning\"",
+  "to": "                kind = \"review\" if scheds[pick][\"state\"].get(\"state\") == \"revieq\" else \"learning\"",
+  "reddens": [
+   "the whole pair: it comes, and is counted"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a thin pair's pack without a network",
+  "file": "lib/getdict.py",
+  "from": "        os.makedirs(lookup.DICT_DIR, exist_ok=True)\n        db = lookup.path_for(L.key)\n",
+  "to": "        os.makedirs(lookup.DICT_DIR, exist_ok=True)\n        db = lookup.path_for(L.key)\n        lookup.create(db).close()\n",
+  "why": "the dictionary's file is made in its place before the download",
+  "reddens": [
+   "and nothing half-made is left as a dictionary",
+   "nor as a part of one"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a thin pair's pack without a network",
+  "file": "lib/getfreq.py",
+  "from": "    pp = pack_plan(code, gloss)",
+  "to": "    pass",
+  "reddens": [
+   "the pack is built without the dictionary"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a thin pair's pack: its dictionary first",
+  "file": "lib/wordspage.py",
+  "from": "    return callable(getattr(wordpack, \"build\", None)) and not device()",
+  "to": "    return callable(getattr(wordpack, \"builq\", None)) and not device()",
+  "reddens": [
+   "and the pack is built",
+   "the dictionary came before the pack"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a word chosen, never typed, before it was ever studied",
+  "file": "lib/wordstore.py",
+  "from": "                     \"added\": dict({\"at\": _stamp(now), \"meaning\": meaning, \"sentence\": (sentence or \"\").strip()},",
+  "to": "                     \"addeq\": dict({\"at\": _stamp(now), \"meaning\": meaning, \"sentence\": (sentence or \"\").strip()},",
+  "reddens": [
+   "it is an added word, and still kept on the bank"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a word chosen, never typed, before it was ever studied",
+  "file": "lib/wordstore.py",
+  "from": "    units = [(k, s) for k, s in scheds.items() if _base(k) == word and not _choice_only(s)]",
+  "to": "    units = [(k, s) for k, s in scheds.items() if _base(k) == word]",
+  "why": "a word whose only file is a choice counts as studied",
+  "reddens": [
+   "a word kept on the bank but never studied is added, not \"already\""
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a word chosen, never typed, is a bank cloze whatever its age",
+  "file": "lib/wordgen.py",
+  "from": "    elif st == \"new\" or form1:\n        form = 1",
+  "to": "    elif st != \"learning\" or form1:\n        form = 1",
+  "why": "a word known well is only ever asked from the bank",
+  "reddens": [
+   "typed again, a mature word is asked in other ways too"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "a word chosen, never typed, is a bank cloze whatever its age",
+  "file": "lib/wordstore.py",
+  "from": "    data = _read_json(os.path.join(pair_dir(code, gloss), \"pair.json\")) or {}",
+  "to": "    data = _read_json(os.path.join(pair_dir(code, gloss), \"pair.jsoq\")) or {}",
+  "reddens": [
+   "cane, the one word due, was drawn each of the 8 times, each time a bank cloze"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "               \"answer\", \"markdown\", \"footnotes\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "to": "               \"answer\", \"markdown\", \"footnoteq\", \"direction\", \"help\", \"cue\", \"machine\", \"label\", \"sentence_view\",",
+  "reddens": [
+   "with its origin in its footnotes"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "        found = [d for d in decks.list_decks(lang=L.code) if d[\"name\"] == name]",
+  "to": "        found = [d for d in decks.list_decks(lang=L.code) if d[\"name\"] != name]",
+  "reddens": [
+   "a second one goes into the same deck"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "an exercise copied into a deck",
+  "file": "lib/wordspage.py",
+  "from": "    if deck[\"lang\"] != L.code:",
+  "to": "    if not (deck[\"lang\"] != L.code):",
+  "reddens": [
+   "it is an exercise of an ordinary Italian deck of the Exercises door",
+   "it is copied"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the first answer keeps the pair from the word to the meaning",
+  "file": "lib/wordstore.py",
+  "from": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehension\")",
+  "to": "    data[\"settings\"] = dict(data[\"settings\"], direction=\"comprehensioq\")",
+  "reddens": [
+   "comprehension first lasts after the first answer"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the first answer keeps the pair from the word to the meaning",
+  "file": "lib/wordstore.py",
+  "from": "_CHOICES = {\"direction\": (\"production\", \"comprehension\"), \"reading\": (\"cards\", \"always\", \"off\"),",
+  "to": "_CHOICES = {\"direction\": (\"productioq\", \"comprehension\"), \"reading\": (\"cards\", \"always\", \"off\"),",
+  "reddens": [
+   "till the learner turns to production"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the full sentence lists every person's translation",
+  "file": "lib/wordgen.py",
+  "from": "                [\"- [x] %s\" % _tl(a) for a in alts])",
+  "to": "                [\"- [x] %s\" % _tl(a) for a in alts[1:] or alts])",
+  "why": "the exercise's own sentence is left out of the translations",
+  "reddens": [
+   "the full sentence lists every known human translation: Il cane dorme sul divano rosso."
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the full sentence lists every person's translation",
+  "file": "lib/wordgen.py",
+  "from": "            for a in [src] + same + _alternatives(pack, s[\"dst\"]):",
+  "to": "            for a in [src] + same:",
+  "why": "the corpus's other translations of the sentence are left out",
+  "reddens": [
+   "the full sentence lists every known human translation: Sul divano rosso dorme il cane."
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the sentences fetched again build the pack again",
+  "file": "lib/settingspage.py",
+  "from": "    \"/lookup/api/getcorpus\": (\"reading.get\",),",
+  "to": "    \"/lookup/api/getcorpuq\": (\"reading.get\",),",
+  "reddens": [
+   "the Italian sentences fetched again (the reading help's Rebuild)"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "the sentences fetched again build the pack again",
+  "file": "lib/wordspage.py",
+  "from": "    if not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss):",
+  "to": "    if not (not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss)):",
+  "reddens": [
+   "the pack current",
+   "the pack is another"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "what an answer is worth",
+  "file": "lib/wordstore.py",
+  "from": "            sched = dict(sched, state=new, history=list(sched[\"history\"]) + [row])",
+  "to": "            sched = dict(sched, state=new, history=list(sched[\"history\"]))",
+  "why": "an answer leaves no row",
+  "reddens": [
+   "one answer is one row of the word's history"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "what an answer is worth",
+  "file": "lib/wordstore.py",
+  "from": "        if reps is not None and (not isinstance(reps, int) or isinstance(reps, bool)\n                                 or reps != int(state.get(\"reps\") or 0)):",
+  "to": "        if reps is not None and (not isinstance(reps, int) or isinstance(reps, bool)):",
+  "why": "an answer to a state the word has left is taken",
+  "reddens": [
+   "the same exercise answered a second time is not counted twice"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "what an answer is worth",
+  "file": "lib/wordstore.py",
+  "from": "    if outcome.get(\"override\") and result in (\"wrong\", \"typo\", \"near\"):",
+  "to": "    if not (outcome.get(\"override\") and result in (\"wrong\", \"typo\", \"near\")):",
+  "reddens": [
+   "hint is hard",
+   "wrong is again",
+   "wrong, \"I was right\" is good",
+   "wrong, \"I was right\", after a hint is hard"
+  ]
+ },
+ {
+  "in": "fn/words.py",
+  "test": "what an answer is worth",
+  "file": "lib/wordstore.py",
+  "from": "    return \"easy\" if first else \"good\"",
+  "to": "    return \"good\" if first else \"easy\"",
+  "why": "first sight and later answers are rated the wrong way round",
+  "reddens": [
+   "right is good"
+  ]
+ }
+]

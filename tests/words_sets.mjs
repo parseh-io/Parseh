@@ -82,7 +82,7 @@ const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const seqOf = page => page.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
 // ANY EXERCISE ANSWERED as a person who does not know the word would: "Show answer" where the exercise has it; else a
-// guess typed or the first choice taken, then Check; then Next (the study page's own buttons, as words_door.mjs drives)
+// guess typed or the first choice taken, then Check; then Next (the study page's own buttons, as tests/smart/page/words-study.mjs drives)
 async function answerAny(page, how) {
   const vis = sel => page.locator(sel).first().isVisible().catch(() => false);
   const press = sel => how === 'tap' ? page.locator(sel).first().tap() : page.locator(sel).first().click();

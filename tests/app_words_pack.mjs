@@ -182,8 +182,9 @@ try {
     assert(await page.locator(sel).count() === 1, 'with the pack here, the cards that need it come: ' + sel);
   {
     // the hub says what is here (the UI review's finding 2): the Italian pack
+    // (this launch's answer: what the last launch knew is drawn first, faded, and may be from before the pack came)
     await dev.open('/words/?all');
-    await page.waitForSelector('.wd-langs a.wd-lang');
+    await page.waitForSelector('[data-words-page]:not([data-last-known]) .wd-langs a.wd-lang');
     assert(await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="pack"]').count() === 1,
       'the hub\'s Italian row says its pack is here: ' + await page.locator('a.wd-lang[href="/words/it-en/"]').textContent());
   }

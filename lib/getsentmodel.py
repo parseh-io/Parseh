@@ -253,11 +253,12 @@ def sizes():
 
 def status():
     """Everything the page draws, from files alone.  It loads nothing."""
-    here = os.path.isdir(FOLDER)
+    now = job()             # before the files (a0.8.8): an install that ends meanwhile is still running in this answer, and
+    here = os.path.isdir(FOLDER)                            # the page asks again; "done, not installed" was its last word
     return {"folder": FOLDER, "python": python(), "serving_python": sys.executable, "platform": platform_key(),
             "cannot": cannot_run(), "runtime": runtime_here(), "model": model_here(), "installed": installed(),
             "pin": pin() if installed() else None, "sizes": sizes(), "on_disk": _tree_size(FOLDER) if here else 0,
-            "job": job(), "in_use": in_use(), "worker_running": WORKER_PROGRAM.alive(),
+            "job": now, "in_use": in_use(), "worker_running": WORKER_PROGRAM.alive(),
             "model_id": pins.MODEL_REPO, "revision": pins.MODEL_REVISION, "torch": pins.TORCH_VERSION,
             "transformers": pins.TRANSFORMERS_VERSION}
 
@@ -383,13 +384,15 @@ def _work(told=None):
     try:
         build(say=lambda s, done=None, total=None: (_note(now=s, **({} if done is None else {"done": done, "total": total})),
                                                     told and told(s, done, total)))
-        _note(state="done", now="")
+        end = {"state": "done"}
     except download.Cancelled:
-        _note(state="stopped", now="")
+        end = {"state": "stopped"}
     except (ModelError, OSError, subprocess.SubprocessError, ValueError) as e:
-        _note(state="failed", now="", error=_in_words(e))
+        end = {"state": "failed", "error": _in_words(e)}
     finally:
         shutil.rmtree(tmp_dir(), ignore_errors=True)
+    # said only now (a0.8.8): once it is, Go on may begin, and the folder put away after it was the new install's
+    _note(now="", **end)
 
 
 def _in_words(e):

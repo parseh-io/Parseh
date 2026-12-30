@@ -8,6 +8,7 @@ import unittest
 import urllib.parse
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -1290,6 +1291,12 @@ class BuildOptionRouteTests(unittest.TestCase):
             return {"status": "ok", "size": size, "mono": mono}
         studio_server.build_pdf = fake
         self.addCleanup(setattr, studio_server, "build_pdf", real)
+        # the document's folder, where the build keeps the last whole PDF (server.py _build_whole, a0.8.8)
+        tmp = tempfile.TemporaryDirectory(prefix="parseh-build-options-")
+        self.addCleanup(tmp.cleanup)
+        folder = mock.patch.object(studio_server.store, "doc_dir", lambda doc_id: Path(tmp.name))
+        folder.start()
+        self.addCleanup(folder.stop)
 
     def build(self, body):
         h = self.Fake(body)

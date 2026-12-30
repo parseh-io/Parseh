@@ -213,8 +213,8 @@ def fake_builds(fake):
                 return 0
             return run
 
-        def start(book_dir, what="pdf", runner=None, chapters=()):
-            return real_start(book_dir, what, runner or runner_for(book_dir), chapters)
+        def start(book_dir, what="pdf", runner=None, chapters=(), stopped=None):
+            return real_start(book_dir, what, runner or runner_for(book_dir), chapters, stopped)
         bookbuild.start = start
     if fake.get("no_tex"):
         import latexdraw
@@ -235,7 +235,7 @@ def fake_jobs(serve, fake):
         import glossjob
         import mobile_harness
         from pathlib import Path as _P
-        glossjob_harness.fake_seam(float(fake["gloss"]))
+        glossjob_harness.fake_seam(float(fake["gloss"]), fake.get("hold"))
 
         def rebuild(book):
             try:
@@ -269,7 +269,93 @@ def fake_jobs(serve, fake):
         with open(os.path.join(d, "reader", "index.html"), "w") as fh:
             fh.write("<p>the reader, built by %s</p>" % syncjobs.syncid.install_id())
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
-    syncjobs.RUNNERS["book-build"] = build
+    if fake.get("build_in"):
+        # the page's own Build runs build.sh laid in this tree (tests/test_stopping.py)
+        import bookbuild
+        bookbuild.ROOT = fake["build_in"]
+    elif fake.get("real_build"):
+        # the book's own build (build.sh, laid in the tree), begun as a paired computer's job as this install starts:
+        # what is left of it when Parseh is stopped (tests/test_stopping.py)
+        import threading
+        import bookbuild
+        bookbuild.ROOT = fake["real_build"]["root"]
+
+        def begin():
+            # once this server's own shelves are in place, and its jobs begun: before, the book was looked for in the
+            # checkout's
+            while not (syncjobs._LOOP["thread"] and syncjobs._LOOP["thread"].is_alive()):
+                time.sleep(.05)
+            rec = {"id": "aaaabbbbcccc", "kind": "book-build", "unit": fake["real_build"]["unit"], "args": {"what": "pdf"},
+                   "asked_by": "another", "asked_by_name": "Another", "state": "taken", "at": time.time()}
+            with syncjobs._LOCK:
+                syncjobs._doc()["doing"][rec["id"]] = rec
+            syncjobs._work(rec["id"])
+        threading.Thread(target=begin, daemon=True).start()
+    else:
+        syncjobs.RUNNERS["book-build"] = build
+
+    if fake.get("real_reader"):
+        # the reader made by the real lib/tex2html.py, which says what it was made from; the PDF and the new times stood
+        # in for.  `hold_build`: what is made is held back while that file is there (`hold_build`.held says it is made);
+        # with a file `hold_build`.late, an alignment's times are written after the hold
+        import glossjob
+        import mobile_harness
+        import syncbuilds
+        from pathlib import Path as _Path
+
+        def reader(book):
+            # (that process knows this tree's shelf by no name, so what it was made from is said here)
+            source = syncbuilds.source_hash(syncbuilds.unit_of_dir(book))
+            try:
+                mobile_harness.built_reader(_Path(book))
+            except SystemExit as e:
+                return {"ok": False, "error": str(e)[-400:]}
+            syncbuilds.record(book, ["reader"], source)
+            return {"ok": True, "error": ""}
+        glossjob.REBUILD = reader
+        serve.Handler._rebuild_reader = lambda self, book: reader(book)
+
+        def wait():
+            gate = fake["hold_build"]
+            open(gate + ".held", "w").close()
+            deadline = time.monotonic() + 60
+            while os.path.isfile(gate) and time.monotonic() < deadline:
+                time.sleep(.05)
+
+        def real(rec, say):
+            u = syncunits.locate(rec["unit"])
+            align = rec["kind"] == "narration-align"
+            late = align and os.path.isfile(fake["hold_build"] + ".late")
+            if align:
+                if late:
+                    wait()
+                with open(os.path.join(u.where, "ch1.tex"), "a", encoding="utf-8") as fh:
+                    fh.write("% @par 1.25\n")
+            reader(u.where)
+            if not align:
+                with open(os.path.join(u.where, "main.pdf"), "wb") as fh:
+                    fh.write(b"%PDF-1.5 built by " + syncjobs.syncid.install_id().encode() + b"\n")
+                syncbuilds.record(u, ["pdf"])
+            if not late:
+                wait()
+            return {"result": {}, "outputs": syncjobs._built_files(u.where, "html" if align else "pdf")}
+        syncjobs.RUNNERS.update({"book-build": real, "narration-align": real})
+
+        def before(name, end, after=False):
+            # `name` waits while the file `hold_build`<end> is there; <end>.at says it has got to it
+            its = getattr(syncjobs, name)
+
+            def held(*a, **k):
+                got = its(*a, **k) if after else None
+                gate, limit = fake["hold_build"] + end, time.monotonic() + 60
+                while os.path.isfile(gate) and time.monotonic() < limit:
+                    open(gate + ".at", "w").close()
+                    time.sleep(.05)
+                return got if after else its(*a, **k)
+            setattr(syncjobs, name, held)
+        before("_fetch_file", ".fetch")
+        if hasattr(syncjobs, "_keep"):
+            before("_keep", ".keep", after=True)
 
     if fake.get("remote"):
         # ANOTHER DEVICE LET IN, stood in: a request that carries X-Test-Remote is treated as one from the home network
@@ -278,9 +364,32 @@ def fake_jobs(serve, fake):
         ours = serve.Handler._where
         serve.Handler._where = lambda self: network.LAN if self.headers.get("X-Test-Remote") else ours(self)
     if fake.get("count"):
-        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
+        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over (after 1.5 s, or `count` seconds)
+        count_s = 1.5 if fake["count"] is True else float(fake["count"])
         syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")
-        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(1.5), {"result": {"words": 12}})[2]
+        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(count_s), {"result": {"words": 12}})[2]
+    if fake.get("translate"):
+        # THE PARTNER'S TRANSLATOR, stood in: `translate` seconds a sentence
+        syncjobs.KINDS["translate"]["here"] = lambda args: (True, "")
+        syncjobs.RUNNERS["translate"] = lambda rec, say: (say("translating…"), time.sleep(float(fake["translate"])), {"result": {
+            "text": "(en) " + rec["args"]["text"], "by": {"provider": "stand-in", "name": "a stand-in"}}})[2]
+    if fake.get("count_task"):
+        # the count itself stood in for, its task (lib/glosscount.py) and its runner the real ones
+        import glosscorpus
+        import glosscount
+        import glossjob_harness
+        wait = glossjob_harness.held_at(fake.get("hold"))
+
+        def compile_(code, gloss, say=None, cancel=None, **_kw):
+            for n in range(1, 11):
+                wait(cancel)
+                if cancel():
+                    return {"state": "stopped"}
+                say("reading", n, 10)
+            return {"state": "done", "words": 12, "pairs": 10}
+        glosscorpus.compile = compile_
+        glosscount.possible = lambda code, gloss: (True, "")
+        syncjobs.CAPS_FORCE["*"] = dict(syncjobs.CAPS_FORCE["*"], gloss_count=["fa-en"])
 
     if fake.get("words"):
         # THE PARTNER'S ALIGNER (lane G's "word-align"), stood in: the inputs fetched from the

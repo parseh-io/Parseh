@@ -19,7 +19,7 @@ import {startDevice, FORMS} from './lib/applaunch.mjs';
 import { check, until, still, sleep, done } from './lib/check.mjs';
 
 // the Android lane's emulator for a0.8.4 rc1, a Pixel 7 upright and sideways: added in this process only,
-// so the suites that walk every form in FORMS (app_kit and others) keep the forms they have expectations for
+// so the suites that walk every form in FORMS (tests/smart/page/kit.mjs and others) keep the forms they have expectations for
 FORMS['pixel7'] = {...FORMS.phone, w: 412, h: 915, dsf: 2.625, kb: 0.42, label: 'Pixel 7, upright', extra: true};
 FORMS['pixel7-sideways'] = {...FORMS.phone, w: 915, h: 412, dsf: 2.625, kb: 0.60, label: 'Pixel 7, sideways', extra: true};
 

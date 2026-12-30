@@ -3,11 +3,30 @@
 - Heavy work: choose which paired computer does it before pressing; the page says where it runs and where it was made
 - An AI assistant's review of Parseh's glosses: three levels of how much it reads, and on the Dictionary page too
 ### Changed
+- Dictionary: Translate and Gloss with Parseh act only on what is written in the word's language, not on English definitions of it
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 ### Fixed
+- Words, Persian: a sentence is no longer filed under a word it does not hold, from a guess at its spoken form (Rebuild)
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
+- Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
+- Get everything: Start again after Stop goes on with what was left
+- Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
+- Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
+- App: a job's notice never lies over the Close of what is open
+- App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
+- Parseh stopped while it records a video, builds or aligns leaves no program running behind it
+- A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
+- Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
+- Books: a book brought in over the one here never gets the old text's reader back from a build that was stopped
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
+- Books and videos: a glossing just started stays on the page, though an answer of before the press comes after it
+- How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
+- How common each meaning is: a count never stands still for ever; now and then it did while its page was open
+- How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
+- The sentence model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
+- The sentence model and the word analyzers: an install started again right after Stop goes on; it could fail with "No such file or directory"
 
 ## [a0.8.7] - 2026-12-27
 ### Added

@@ -64,7 +64,7 @@ a path on one disk, so two installs call the same thing by the same name.
 | a note: `markdown/<language>/<id>/` (`source.md`, `meta.json`, `images/`, `audio/`) | the studio store, through `markdown/app/notes.py` | `note:book/<folder>/<slug>/<language>/<id>` | choice |
 | built: `reader/` and the `*.pdf` at the top, with `.built-from.json` (the source each was built from); a note's `build/*.pdf\|.tex\|.html` | tex2html, `lib/bookbuild.py`, a lent build (`lib/syncjobs.py`) | the book's (or the note's) build, beside its source | build |
 | built, not carried: LaTeX's other output files at the top (`.aux`, `.log`, …), `review.json`, `review.html` | `build.sh`, `lib/timestamp.py` | — | never (working files of a build) |
-| hidden: `.reader-key`, `.build-key`, `.claude/`, `.agents/`, the `*.tmp` and `*.part` files | the builds, `lib/making.py` (an agent's skills) | — | never |
+| hidden: `.reader-key`, `.reader-turn`, `.build-key`, `.claude/`, `.agents/`, the `*.tmp` and `*.part` files | the builds, `lib/making.py` (an agent's skills) | — | never |
 | `books/.trash/` | `lib/books.py` `trash` | — | never (a deletion travels as a tombstone) |
 
 ### Videos: `youtube/videos/<language folder>/<id>/`
@@ -1282,6 +1282,15 @@ panel draws as *Do it on this computer* and *Send to <name>*. A press that names
 computer could have done it. So a button with no room for a choice (a card's **build**) asks, and nothing starts before
 the answer. An add page's transcription has two places: `send_to`, and `align_on` for the exact word times alone.
 
+**The choice a page opens with** (a0.8.8). In the bar at the head of a page (a book's PDF, a document's) the choice is
+drawn as the page opens, from the last answer: drawn when the answer came, it added a row and moved the text down. The
+answer is kept in `config/sync/jobs-before.json` (this install's, never synced) and goes with the page in the cookie
+`parseh_where_<kind>`; it cannot be used until the fresh answer is there. `syncjobs`' own thread asks the paired
+computers once after a start, a pairing, a computer that came back and the switch turned on, so a browser's first
+opening has it too. With nobody to send to there is no cookie.
+In a book the room for the whole bar, this choice and every other late button, is kept from the first frame: `lib/parseh.js`
+`barRoom`. A script that adds a control to the reader's bar adds it to `measured()` there.
+
 **The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
 else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts
 or can no longer do it is said (`lost`) and **nothing** is chosen in its place. A choice made on the page behaves the
@@ -1349,7 +1358,7 @@ its transcription moves, and the chosen computer's line says so before the press
 | `word-align` | `lang`, `audio` (the input's name); the recording (`audio.pcm`, or the film) and Whisper's `segments.json` as inputs | `aligners` holds the language | `lib/ctcalign.py` in the speech runtime, as the worker runs it; the aligned segments come back as `segments.json` (lane G) |
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
-| `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
+| `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters; none where it is only asked which computer can: a job without one is refused); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
 | `gloss` | `surface`: book / video, or (a0.8.7, part B) text / sentences: a text's unit `text:<folder>/<id>`, or `sentences` with a `source` (`dictionary:<entry id>`) and no unit, glossed into the computer's sentence store by `texts.gloss_sentences` and back by sync as `textsent` units; `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
 | `review` | `do`: `prepare` / `take`; `surface`: book / video / text (their unit) or entry (`where`, `headword`, `sentences`: the computer reviews the entry the sender showed, told by its headword and sentences, never by its row's number, `glossreview.sent_entry`); a text's and an entry's `prepare` brings its `records`, the glosses (a0.8.8); `share` or `count`, `level` and `older` (a0.8.8), `part`, `replace` | `reviews`: 2 on every install but the app (`true` at a0.8.7, which knows the level `doubted` alone and is sent no other, nor an entry: it would take its own row of that number) | `glossreview.prepare` or `take` on that computer: the result is the folder, the request and the counts, or what was changed; the glosses go back by the exchange, a book's reader as the job's files (`docs/glossing.md`) |
 | `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
@@ -1443,6 +1452,31 @@ ask(kind, args, title, unit=None, prefer=None) -> job;  view(job_id);  latest_fo
 start(), stop(), step(), register()        # serve.py starts the asker's loop after the exchange
 activity_entries(entry, keep, now)         # kind "job" on the activity list
 ```
+
+### A job cancelled while it runs
+
+The computer that has the job stops working on it (a0.8.8, `lib/stopping.py`): within about half a second of the
+asker's `jobs.drop`, by one mechanism for every kind. The job's thread says how it learns of the cancel
+(`stopping.job`); a program is started through `stopping.run` (a process group of its own, all of it ended), and work
+of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound it reads).
+
+- **Only what the job began is ended.** A build or a count already running there, or asked for there since, goes on.
+- **On the disk before it is answered.** A count and a glossing are tasks (`lib/tasks.py`), and the task's record names
+  its job (`lent`): the cancel tells the task itself, so a computer killed right after does not go on with it at its
+  next start, and a cancel that arrives after a restart stops what went on (`_end_lent`). A drop that is no cancel (the job failed,
+  or was given back) stops nothing by itself.
+- **Offered again, it goes on.** A computer that was restarted, or was silent for too long, is offered the same job
+  again: it takes up the task that carries the job's name, running, stopped or done, and starts none beside it
+  (`_taken_up`).
+- **What it writes over is whole after.** A book keeps the last whole PDF, a document its last PDF
+  (`stopping.whole`); a book's reader is never half written, and an edit's made meanwhile stays (`lib/readerfiles.py`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
+- **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
+- **Left to finish, a few seconds each:** one sentence translated, *What Parseh chose*, a review prepared or taken in.
+- **Parseh itself stopped** in the middle (the page's Stop, SIGTERM, Ctrl-C, the terminal's window closed):
+  `stopping.end_all()` ends every such group and puts back what was being written over. A build pressed on this
+  computer's own page, of a book or of a document, goes the same way under `stopping.ours()`: no cancel of a job ends
+  it, Parseh's own end does, and the last whole PDF stays. Every other program of Parseh's is ended by
+  `lib/ownprograms.py`, asked first. With neither `job` nor `ours` round it `stopping.run` is `subprocess.run`.
 
 ### The doors the pages use
 
@@ -1631,7 +1665,36 @@ so the record names the source with its `meta.json` saying it was built), and
 a lent build written here (`lib/syncjobs.py`). The record is
 `<unit folder>/.built-from.json`: `{"parts": {part: {"source": the unit's
 hash (syncunits.snapshot), "at", "from"?}}}` -- a hidden name, so never part of
-the source unit itself.
+the source unit itself. The source is the one the build BEGAN with (a0.8.8): a
+book edited while its PDF was made has a PDF out of date, and says so.
+
+**Of two builds of one reader at once, the one that began last stands**
+(a0.8.8, `lib/readerfiles.py` `turn`), whichever ends last: a build pressed on
+a page never lies over the reader of an edit saved meanwhile, and neither does
+a partner's. `<book>/.reader-turn` holds when the one in place began. It is in
+no download and no backup, and a book brought in over this one throws it away
+with the reader (`lib/bundle.py` `_is_derived`).
+
+**A lent job's reader and PDF, and a book edited meanwhile** (a0.8.8,
+`lib/syncjobs.py` `_write_outputs`). The computer that made them says which text
+each was made from (`jobs.state`'s `made_from`, its own record), and hands over
+the files as it made them, kept beside the job (`_keep`,
+`config/sync/jobs/<id>/made/`: no part of a book, of sync, of a backup or of an
+export) -- the reader's linked, or copied where the disk has no links, the PDF
+copied, since LaTeX writes into the one there is. The edit, brought there by
+sync before they were fetched, replaced the files, and the job never ended.
+They go with the job: fetched, failed, cancelled on either computer, given
+back, or forgotten by a restart; after `KEEP_DONE` if the asker never comes.
+The asker,
+after the sync that brings the job's own changes, compares that text with the
+one it has: the reader is taken when the two are the same, else refused, and
+made here if the one here is not of this text either; the PDF is taken, as one
+out of date if it is of another text, unless the one here is of this text. No
+time of the other computer is compared. A partner before a0.8.8 does not say:
+its build is of the text it was sent, its alignment's or glosses' reader is
+made here. WHICH TEXT stays is the ordinary rule's (the newest change of the
+whole book): new times written there before the edit arrived replace the edit
+if they are the later of the two, or go if they are the earlier.
 
 **Builds are not units of their own.** They are files attached to their
 source's unit, carried beside the change log rather than in it: a build has no

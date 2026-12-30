@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings -> Models (a0.8.7) driven with the REAL models, on Parseh's real handler, page and routes over a temporary
-// tree (tests/glossmodel_harness.py).  The models are fetched into KEEP and kept, so a second run fetches nothing.
+// tree (tests/glossmodel_harness.py).  With no KEEP, in a set-up that has the light model: a, b (installed already), d, e
+// and f on a throwaway copy, nothing fetched.  With KEEP the models are fetched there and kept.
 //   a) the hub's door is "Models"; the page has the three sections, each optional, each saying its size
 //   b) the light sentence model: Install fetches it from Hugging Face, names its layer, and says installed
 //   c) the writing model: a named size is installed and asked its questions; the page says what it earned per
@@ -14,18 +15,24 @@
 //   KEEP=<folder> STT=<stt folder> LLAMA=<python> DATA=<tree> SIZE=small CHROME_BIN=... PARSEH_PYTHON=python3 \
 //     deno run --allow-all tests/glossmodel_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, has, skip, sleep, until } from './lib/check.mjs';
+import { assert, done, eq, has, helper, skip, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const KEEP = Deno.env.get('KEEP'), STT = Deno.env.get('STT') || '', LLAMA = Deno.env.get('LLAMA') || '';
+const HAS = p => { try { Deno.statSync(p); return true; } catch (_) { return false; } };
+let KEEP = Deno.env.get('KEEP'), MINE = '';
+const STT = Deno.env.get('STT') || (KEEP || !HAS(root + '/stt') ? '' : root + '/stt'), LLAMA = Deno.env.get('LLAMA') || '';
 const DATA = Deno.env.get('DATA') || '', SIZE = Deno.env.get('SIZE') || 'small', SHOTS = Deno.env.get('SHOTS') || '';
 // the install asks some 950 questions: about 50 min at a 1-minute load of 10, over an hour at 20 and more
 const EARN_MS = Number(Deno.env.get('EARN_MINUTES') || 180) * 60000;
 const STOPAT = Number(Deno.env.get('STOPAT') || 0) * 1e6, OWN = Deno.env.get('OWN') || '';
-// the real models are fetched into KEEP and kept there: without it there is nowhere of the computer's to keep them
-// (before, the harness was given "undefined" and wrote a folder of that name into the checkout)
-if (!KEEP) skip('KEEP=<folder> is not given: the folder where the real models are fetched and kept (this suite needs them)');
+// Without KEEP: a throwaway copy of the light model the set-up has (nothing is fetched, and Remove is driven on it)
+if (!KEEP) {
+  if (!HAS(root + '/glossmodel/sentence') || !HAS(root + '/stt')) skip('no light model and speech program here (glossmodel/, stt/: the full set-up\'s), and KEEP=<folder> is not given');
+  KEEP = MINE = await Deno.makeTempDir({prefix: 'parseh-glossmodel-keep-'});
+  await helper('a copy of the light model', 'cp', ['-rL', root + '/glossmodel', KEEP + '/glossmodel']);
+  await Deno.remove(KEEP + '/glossmodel/writing.json').catch(() => {});      // the writing model is asked by hand alone
+}
 async function startHarness(args) {
   const srv = await startServer({harness: 'tests/glossmodel_harness.py', args, ready: 'READY'});
   return {info: srv.info, log: srv.log, stop: () => srv.stop()};
@@ -66,6 +73,7 @@ async function computer() {
     assert(!/LM likelihood/i.test(await text(page, '[data-wm]')), 'its box sends nobody to LM likelihood');
     await shot(page, 'a-before-1280-light');
     // b
+    if (MINE) assert(!(await page.$('[data-lm-state="absent"]')), 'the set-up\'s light model is installed (never fetched here: its program is the set-up\'s own)');
     if (await page.$('[data-lm-state="absent"]')) {
       has(await text(page, '#lm-get'), 'MB to fetch', 'Install names its size');
       await page.click('#lm-get');
@@ -220,8 +228,9 @@ async function remove() {
 try {
   await computer();
   await device();
-  if (Deno.env.get('REMOVE')) await remove();
+  if (MINE || Deno.env.get('REMOVE')) await remove();
 } finally {
   await browser.close();
+  if (MINE) await Deno.remove(MINE, {recursive: true}).catch(() => {});
 }
 done();

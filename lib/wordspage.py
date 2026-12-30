@@ -44,6 +44,7 @@ import re
 import sys
 import sqlite3
 import threading
+import time
 import unicodedata
 import urllib.parse
 
@@ -594,9 +595,10 @@ def pictograms_here():
 def state(code, gloss, now=None, where=None):
     """Everything the pair's page draws, in one answer."""
     L, G = languages.get(code), languages.get(gloss)
+    at = time.time()                    # before anything is read: a download that ended after it is news to the page
     cs = corpus_state(code, gloss)
     ps = pack_state(code, gloss)
-    out = {"ok": True, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
+    out = {"ok": True, "at": at, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
            "lang": lang_view(L), "gloss_lang": lang_view(G), "corpus": cs, "pack": ps,
            "can_build": can_build(), "build": build_task(code, gloss), "device": device(),
            "not_english": "" if G.code == "en" else (

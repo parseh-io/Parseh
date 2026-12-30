@@ -210,6 +210,20 @@ class GetEverything(unittest.TestCase):
         self.assertLessEqual(self.files.sent, 2 * self.SIZE + 2 * SLACK, "nothing fetched twice")
         until(lambda: self.queue_record().get("state") == "done", what="the queue's task over")
 
+    def test_a_waiting_step_stopped_before_a_kill_does_not_come_back(self):
+        code, out = self.app.json("POST", "/lookup/api/getall", {"code": "de", "gloss": "en"})
+        self.assertEqual((code, out.get("ok")), (200, True), out)
+        until(lambda: self.part("de.bin") > 0, what="the first step begun")
+        code, out = self.app.json("POST", "/lookup/api/stop", {"kind": "corpus", "key": "de-en"})
+        self.assertEqual((code, out), (200, {"ok": True, "stopped": True}))
+        self.app.kill()
+        self.assertFalse((self.dir / "de.bin").exists(), "killed while the first step ran")
+        self.app.start()
+        until(lambda: self.queue_record().get("state") == "done", limit=90, what="the queue's task over")
+        self.assertTrue((self.dir / "de.bin").exists())
+        self.assertFalse((self.dir / "de-en.bin").exists() or self.part("de-en.bin"))
+        self.assertEqual({n for n, _s in self.files.asks}, {"de.bin"})
+
 
 def everything_zip(parts=("books", "videos", "studio", "decks")):
     """A backup of everything with these shelves in it (each one a small zip the stand-in restore never opens)."""
@@ -283,6 +297,20 @@ class BackupLoad(unittest.TestCase):
         self.assertEqual(sorted(self.restored()), sorted(self.PARTS), "each part put back once, every part")
         self.assertEqual(self.record(tid)["loaded"], self.PARTS)
         self.assertFalse(os.path.exists(kept), "the kept zip goes when the load ends")
+
+    def test_cancelled_and_killed_it_still_loads_every_part(self):
+        """A load does not look at its Cancel, so a kill after the press must not leave it half loaded (a0.8.8)."""
+        tid = self.look_and_load()
+        until(lambda: len(self.record(tid).get("loaded") or []) == 1, what="the first part loaded")
+        self.assertEqual(self.app.json("POST", "/settings/api/tasks/act", {"task": tid, "do": "cancel"}),
+                         (200, {"ok": True}))
+        self.app.kill()
+        self.assertEqual((self.record(tid)["state"], self.record(tid)["loaded"]), ("running", self.PARTS[:1]),
+                         "killed in the second part")
+        self.app.start()
+        until(lambda: self.record(tid).get("state") not in ("running", "waiting"), what="the load over")
+        self.assertEqual((self.record(tid)["state"], self.record(tid)["loaded"]), ("done", self.PARTS))
+        self.assertEqual(sorted(self.restored()), sorted(self.PARTS))
 
     def test_the_file_gone_it_says_which_parts_and_loads_only_the_others(self):
         tid = self.look_and_load()

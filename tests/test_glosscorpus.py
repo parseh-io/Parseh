@@ -7,6 +7,7 @@ unit one key), so the aligner and the earned rule are what is tested: nothing is
 but the stand-in's."""
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -154,6 +155,39 @@ class Counts(Base):
         self.assertGreater(got["resumed"], 0)           # the chunks read before the stop were not read again
         self.assertIn("aligning", said)
         self.assertEqual(glosscorpus.counts("tr", "en", "mox")[0][0], "brain")
+
+    def test_a_finished_count_leaves_no_work_folder(self):
+        """a0.8.7 left it, 209 MB of Persian-English: compile's own `keep` was hidden by a function of that name."""
+        work = glosscorpus._work_dir("tr", "en")
+        asked = iter([False] * 2 + [True] * 99)
+        self.assertEqual(glosscorpus.compile("tr", "en", workers=1, cancel=lambda: next(asked))["state"], "stopped")
+        self.assertEqual(sorted(os.listdir(work)), ["read-00000.pkl", "read-00001.pkl", "stamp"])  # what Go on needs
+        got = glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual((got["state"], got["resumed"]), ("done", 2))
+        self.assertEqual(os.listdir(self.ldir), ["tr-en.corpus.db"])
+        glosscorpus.compile("tr", "en", workers=1, force=True, keep=True)       # asked to keep it, it does
+        self.assertIn("stamp", os.listdir(work))
+
+    def test_what_an_older_count_left_goes_at_the_pair_s_next(self):
+        glosscorpus.compile("tr", "en", workers=1, keep=True)                   # as a0.8.7 left it: beside its counts
+        work = glosscorpus._work_dir("tr", "en")
+        others = [os.path.join(self.ldir, n) for n in ("fa-en.corpus.db.work", "tr-it.corpus.db.work", "tr-en.corpus.db.work2")]
+        for d in others:
+            shutil.copytree(work, d)
+        self.assertEqual(glosscorpus.compile("tr", "en", workers=1)["state"], "kept")       # counted already: at once
+        self.assertFalse(os.path.exists(work))
+        self.assertEqual([os.path.isfile(os.path.join(d, "stamp")) for d in others], [True] * 3)    # no other's
+        self.assertEqual(glosscorpus.counts("tr", "en", "mox")[0][0], "brain")
+        # a folder of that name that no count made, and one elsewhere that the name points at, are left
+        os.mkdir(work)
+        open(os.path.join(work, "mine.txt"), "w").close()
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(os.listdir(work), ["mine.txt"])
+        if os.name != "nt":
+            shutil.rmtree(work)
+            os.symlink(others[0], work)
+            glosscorpus.compile("tr", "en", workers=1)
+            self.assertTrue(os.path.isfile(os.path.join(others[0], "stamp")))
 
     def test_no_collection_none(self):
         got = glosscorpus.compile("ca", "en", workers=1)
