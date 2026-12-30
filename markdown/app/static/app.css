@@ -1236,6 +1236,8 @@ body[data-page="edit"] figure.img:hover img { outline: none; }
 /* review lane F1 (A3): the app mode's counts in words, "5 new · 0 learning · 0 due" (decks.js studyCounts) */
 html[data-app] .dk-worded .dk-w { font-weight: 400; color: var(--chrome-fg); }
 html[data-app] .dk-worded { flex-wrap: wrap; row-gap: 0; }
+/* the cloud a tap on a word opens: its transliteration, its reading, and the + where there is none, a finger's each */
+html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-target, 48px); min-width: var(--dk-target, 48px); box-sizing: border-box; font-size: 1rem; }
 .dk-label { margin-right: .4rem; color: var(--chrome-mut); font-size: .8rem; }
 .dk-next { margin-left: .55rem; color: var(--chrome-mut); font-size: .8rem; }
 

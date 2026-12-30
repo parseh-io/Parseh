@@ -35,6 +35,7 @@
 - On a phone: a finger held on a word never opens the word's cloud under its menu
 - A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
 - App, a pair of words: the link back to Words, and «Go to Italian» where there is no practice pack yet, are large enough for a finger
+- App, the studio: the cloud over a word has a + and fields large enough for a finger
 - App: the list of names has buttons and links large enough for a finger
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
