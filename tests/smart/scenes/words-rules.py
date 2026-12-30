@@ -6,11 +6,25 @@ import json
 import os
 import re
 import sqlite3
+import tempfile
 from datetime import datetime, timedelta, timezone
 
+from unittest.mock import patch
+
+import analyzer
+import books
+import corpus
+import getanalysis
+import getarasaac
+import getsentmodel
+import getsyn
+import lookup
+import test_wordpack as TP
 import wordpack
 import words_fixture
 import wordstore
+import writtensource
+import ytpages
 
 class Look:
     """Several things read of one answer, said as one check: a red shows each that is not as it should be."""
@@ -82,6 +96,11 @@ class Case:
     def after(self, fn, *a, **k):
         self.last.append(lambda: fn(*a, **k))
 
+    def over(self):
+        """What after() was given, the last first."""
+        while self.last:
+            self.last.pop()()
+
     def put(self, *patches):
         """Stand-ins (mock.patch), taken away when the test is over."""
         for p in patches:
@@ -103,8 +122,7 @@ def on(kind):
                 try:
                     me.tearDown()
                 finally:
-                    for f in reversed(me.last):
-                        f()
+                    me.over()
         return run
     return put
 
@@ -169,3 +187,71 @@ class Store(Case):
             out.append((r, a))
             now += timedelta(seconds=5)
         return out
+
+
+class Tree(Case):
+    """A temporary Parseh tree every module is pointed at, with NO ANALYZER AND NO SENTENCE MODEL in it, whatever the
+    computer running the tests has installed: the analyzer's backends are none (analyzer.reset(()), put back after the
+    test), the analyzers' folder (lib/getanalysis.py FOLDER, through which the Arabic vocaliser is reached) and the
+    sentence model's folder (lib/getsentmodel.py FOLDER) are the tree's own, empty.  A test that wants
+    either brings its own stand-in (FakeAnalyzer, wordpack.build's sentence_model).  Without this, on a computer with
+    the analyzer installed every build of this module took the analyzer's path, and with the sentence model installed
+    the second of two builds kept the first's links and scores (NoAnalyzer's meta: "links": 44, "links_kept": 0
+    against "links": 0, "links_kept": 44)."""
+
+    def setUp(self):
+        t = self.tmp = tempfile.mkdtemp(dir=self.t.tmp)           # set up again in a test, it is another tree
+        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos", "words",
+                                                           "written")}
+        for d in self.dirs.values():
+            os.makedirs(d)
+        self.put(patch.object(corpus, "CORPUS_DIR", self.dirs["corpus"]),
+                 patch.object(wordpack, "CORPUS_DIR", self.dirs["corpus"]),
+                 patch.object(lookup, "DICT_DIR", self.dirs["dict"]),
+                 patch.object(getarasaac, "ARASAAC_DIR", self.dirs["arasaac"]),
+                 patch.object(getsyn, "MT_DIR", self.dirs["mt"]),
+                 patch.object(books, "BOOKS_DIR", self.dirs["books"]),
+                 patch.object(ytpages, "VIDEOS", self.dirs["videos"]),
+                 # the build reads the pair's choice of books and videos (a0.8.3): this tree's, never the checkout's
+                 patch.object(wordstore, "WORDS_DIR", self.dirs["words"]),
+                 # no sentence model, whatever is installed beside the checkout: an absent folder
+                 patch.object(getsentmodel, "FOLDER", os.path.join(t, "sentmodel")),
+                 # the analyzers' folder too: the Arabic vocaliser (lib/glosssound.py _vocalise) is reached
+                 # through it, not through analyzer's backends, and where it is installed it read every word
+                 # of test_an_arabic_pack_differs_only_by_the_analyzer_s_readings' "without" build
+                 patch.object(getanalysis, "FOLDER", os.path.join(t, "analysis")),
+                 # the written database (lib/writtensource.py, a0.8.7): the tree's own folder, empty unless a
+                 # test writes a file there; the shipped files would otherwise be read by every Persian build
+                 patch.object(writtensource, "SHIPPED", self.dirs["written"]))
+        self.analyzer_before = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+        self.analyzer_put_back_after()
+        analyzer.reset(())              # no analyzer, whatever is installed beside the checkout
+
+    def analyzer_put_back_after(self):
+        """The analyzer's backends as they are now, put back when the test ends: a later test in this
+        process that expects the default backends finds them (reset() alone would leave none, and the
+        defaults marked as loaded)."""
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.after(put_back)
+
+    def corpus(self, code, gloss, rows, **kw):
+        TP.make_corpus(corpus.path_for(code, gloss), code, rows, **kw)
+
+    def dictionary(self, code, entries, **kw):
+        TP.make_dict(lookup.path_for(code), entries, **kw)
+
+    def build(self, code="it", gloss="en", **kw):
+        wordpack.build(code, gloss, say=lambda *_a: None, **kw)
+        c = wordpack.open(code, gloss)
+        self.after(c.close)
+        return c
+
+    def sents(self, c, key):
+        return [dict(r) for r in c.execute("SELECT * FROM sent WHERE key = ? ORDER BY id", (key,))]
