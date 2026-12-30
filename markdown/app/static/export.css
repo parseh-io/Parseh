@@ -95,7 +95,7 @@
 }
 .xp-foot p { margin: 0; }
 .xp-foot a { color: inherit; text-underline-offset: 2px; }
-.xp-foot a:hover, .xp-foot a:focus-visible { color: var(--accent); }
+.xp-foot a:hover, .xp-foot a:focus-visible { color: var(--link); }
 
 @media print {
   .xp-bar, .xp-panel, .xp-cram .dk-study-actions, .xp-video-note, .xp-unsaved { display: none !important; }

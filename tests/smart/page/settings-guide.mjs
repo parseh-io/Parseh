@@ -32,10 +32,15 @@ page('the colours', {...at, open: SHOW, storage: {parseh_theme: 'light'}}, async
   for (let i = 0; i < 3; i++) { await t.press('[data-parseh-theme]'); seen.push(await look()); } t.eq(seen.map(x => [x[0], x[2], x[3], x[4]]), [['dark', 'rgb(33, 26, 29)', 'dark', 'dark'], ['sepia', 'rgb(248, 242, 226)', 'sepia', 'sepia'], ['light', 'rgb(255, 255, 255)', 'light', 'paper']], '◐ goes through the three, the sheet the studio’s own in each, and the choice is kept'); t.eq(new Set(seen.map(x => x[1])).size, 3, 'each with its ground');
   t.eq(await t.see(() => [document.querySelector('.g-article .sheet > p'), document.querySelector('.g-top')].map(e => /Pagella/.test(getComputedStyle(e).fontFamily))), [true, false], 'the text in the studio’s letters, the bar in the toolbox’s'); await t.press('[data-parseh-theme]'); await t.open('/'); t.eq(await t.attr('html', 'data-theme'), 'dark', 'chosen here, it is the hub’s too');
 });
-page('the guide’s links are dark enough in every theme', {...at, open: true}, async t => {
-  for (const v of ['light', 'dark', 'sepia']) { await theme(t, v); const f = await faint(t, v, '.g-doors b'); t.eq([f.of > 10, f.out], [true, []], `the front page's doors, ${v}`); }
-  await t.open(CODE); await t.type('[data-guide-search]', 'nested fences'); await t.settle();
-  t.eq(await t.see(() => ['.g-pager a', '.g-results a .g-r-t'].map(s => getComputedStyle(document.querySelector(s)).color)), Array(2).fill('rgb(180, 47, 80)'), 'the way on and what a search finds: the same darker colour on sepia');
+/* every word of a page on its ground, in each theme; not a colour that the page's author wrote as a number (its examples
+   show some), nor a sign that has colours of its own (❌) */
+for (const [name, p] of [['the front page', G], ['the showcase, a search open', SHOW], ['colours', COLOURS], ['code', CODE]]) page(`every word is dark enough in every theme: ${name}`, {...at, open: p}, async t => {
+  if (p === SHOW) { await t.type('[data-guide-search]', 'nested fences'); await t.settle(); }
+  const own = await t.see(() => [...document.querySelectorAll('.g-article [style*="color"]')].map(e => e.textContent.trim()).filter(Boolean));
+  for (const v of ['light', 'dark', 'sepia']) {
+    await theme(t, v); const f = await faint(t, v, 'body');
+    t.eq([f.of > 300, f.out.filter(x => !x.includes('"❌"') && !own.some(o => x.includes(`"${o.slice(0, 30)}"`)))], [true, []], `${name}, ${v}`);
+  }
 });
 page('the search', {...at, open: SHOW}, async t => {
   await t.type('[data-guide-search]', 'nested fences'); t.eq((await t.texts('.g-results a .g-r-t'))[0], 'Code blocks', 'the page that says it comes first'); await t.key('Enter'); await t.settle(); t.eq(await t.see(() => location.pathname), CODE, 'Enter opens it');
