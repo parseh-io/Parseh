@@ -416,7 +416,12 @@ def main():
     ap.add_argument("--find", type=int, default=0, metavar="ROUNDS")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--record")
+    ap.add_argument("--rows", action="store_true", help="take the rows of deleted files out of the lists; the words are lanes' drops.tsv")
     a = ap.parse_args()
+    if a.rows:
+        import rows
+        rows.rows(ROOT, a.words)
+        return 0
     import lint
     found = lint.everything()
     for f in found:
