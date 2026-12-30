@@ -5,6 +5,7 @@ Which, and how, is said by carries.txt, a line for each:
 
     app_settings                                     on the test's clock (under.mjs)
     mobile_pages real MOBILE_PARTS=background,app    in real time, alone; and what it finds in its environment
+    parseh_link never it installs ...                never started by the run: it says so, with the reason, at its end
 
 Each has a copy of this checkout, as it stands now, for itself, made anew and thrown away: a suite that builds readers writes
 into its own.  A suite is red as it always was, by its own word (its exit); what it says it could not ask here (SKIP: ...)
@@ -31,11 +32,14 @@ def listed(text=None):
         if not words:
             continue
         name, more = words[0], words[1:]
+        never = " ".join(more[1:]) if more[:1] == ["never"] else None
+        if never is not None:
+            more = [] if never else ["never (with no reason)"]
         env = dict(w.split("=", 1) for w in more if "=" in w)
         odd = [w for w in more if "=" not in w and w != "real"]
         if odd or not (ROOT / "tests" / (name + ".mjs")).is_file():
             raise SystemExit("carries.txt: %s" % ("%s is not a word of its lines" % odd[0] if odd else "there is no tests/%s.mjs" % name))
-        out.append({"suite": name, "real": "real" in more, "env": env})
+        out.append({"suite": name, "real": "real" in more, "env": env, "never": never})
     return out
 
 
@@ -105,8 +109,10 @@ def one(line, model, folder, k, clock, started):
 
 def everything(words, folder, many, clock, started, say=print):
     lines = [x for x in listed() if not words or any(w in x["suite"] for w in words)]
+    apart = [{"file": "tests/%s.mjs" % x["suite"], "test": x["suite"], "kind": "D", "ms": 0, "checks": [], "notRun": [x["never"]]} for x in lines if x["never"]]
+    lines = [x for x in lines if not x["never"]]
     if not lines:
-        return {"said": [], "seconds": {}}
+        return {"said": apart, "seconds": {}}
     t0, model = clock(), first(folder)
 
     def play(k):
@@ -117,4 +123,4 @@ def everything(words, folder, many, clock, started, say=print):
         said = list(pool.map(play, [k for k, x in enumerate(lines) if not x["real"]]))
     said += [play(k) for k, x in enumerate(lines) if x["real"]]
     shutil.rmtree(model, ignore_errors=True)
-    return {"said": said, "seconds": {"old suites": round(clock() - t0, 2)}}
+    return {"said": said + apart, "seconds": {"old suites": round(clock() - t0, 2)}}

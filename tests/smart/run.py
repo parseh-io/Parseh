@@ -7,6 +7,7 @@
     python3 tests/smart/run.py --only "the pair"     the tests whose name has it
     python3 tests/smart/run.py --journeys            the journeys too (kind C: a real server and a real browser)
     python3 tests/smart/run.py --old                 the old suites of carries.txt too (riding.py)
+    python3 tests/smart/run.py --modules             the plain Python modules too, tests/test_*.py (modules.py)
     python3 tests/smart/run.py --all                 THE WHOLE CHECK: all of these, and one summary at its end
     python3 tests/smart/run.py --prove words         each fault of faults/ put in: its checks must go red (prove.py)
     python3 tests/smart/run.py --prove words --find 8    and a fault looked for, for each check that has none
@@ -43,6 +44,24 @@ REAL, REAL_SLEEP = clock.REAL["perf_counter"], clock.REAL["sleep"]
 KEEPER = [None]                         # the end of a pipe: while it is held this run is alive (keeper)
 
 
+def end(pid):
+    """This program of the run's and all it started, also what has a session of its own."""
+    kids, tree = {}, [pid]
+    for p in filter(str.isdigit, os.listdir("/proc") if os.path.isdir("/proc") else ()):
+        try:
+            with open("/proc/%s/stat" % p) as f:
+                kids.setdefault(int(f.read().rsplit(")", 1)[1].split()[1]), []).append(int(p))
+        except (OSError, IndexError, ValueError):
+            pass
+    for p in tree:                                    # (it grows as it is read)
+        tree += kids.get(p, [])
+    for kill, p in ((os.killpg, pid), *((os.kill, p) for p in tree)):
+        try:
+            kill(p, signal.SIGKILL)
+        except OSError:
+            pass
+
+
 def keeper(folder):
     """A process beside the run that waits for its end, also one it does not know of (kill -9): then it ends what the run
     started and has not ended, and takes its folder away."""
@@ -63,10 +82,7 @@ def keeper(folder):
             for line in f:
                 (live.add if line[0] == "+" else live.discard)(int(line[1:]))
         for g in live:
-            try:
-                os.killpg(g, signal.SIGKILL)
-            except OSError:
-                pass
+            end(g)
         REAL_SLEEP(0.2)
         shutil.rmtree(folder, ignore_errors=True)
         code = 0
@@ -76,15 +92,12 @@ def keeper(folder):
 
 @contextlib.contextmanager
 def started(p):
-    """A program of the run's, the first of a group of its own: the whole group ends with this block, and with the run."""
+    """A program of the run's, the first of a group of its own: it and all it started end with this block, and with the run."""
     os.write(KEEPER[0], b"+%d\n" % p.pid) if KEEPER[0] is not None else None
     try:
         yield p
     finally:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
+        end(p.pid)
         p.wait()
         os.write(KEEPER[0], b"-%d\n" % p.pid) if KEEPER[0] is not None else None
 
@@ -409,6 +422,19 @@ def told(files):
     return pickle.loads(said)
 
 
+def named(journeys, old, plain):
+    """The names a word on the command line may be a part of."""
+    yield from (f.stem for d in ("fn", "page", "scenes") for f in HERE.glob(d + "/*"))
+    if journeys:
+        yield from (f.stem for f in HERE.glob("journey/*.mjs"))
+    if old:
+        import riding
+        yield from (x["suite"] for x in riding.listed())
+    if plain:
+        import modules
+        yield from modules.names()
+
+
 def tests_of(words, only):
     """Every test of the files whose name has one of `words`: what each file says it has, asked once a run."""
     files = sorted(f for f in [*HERE.glob("fn/*"), *HERE.glob("page/*.mjs")] if f.suffix in (".py", ".mjs") and (not words or any(w in f.stem for w in words)))
@@ -525,8 +551,8 @@ def tell(rec, verbose=False, say=print):
     for x in rec["said"]:
         for why in x.get("notRun") or []:
             say("NOT RUN HERE: %s · %s: %s" % (x["file"], x["test"], why))
-    n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "ABCD"}
-    of = [(n[k], what) for k, what in zip("ABCD", ("functions", "pages", "journeys", "old suites")) if k in "AB" or any(x["kind"] == k for x in rec["said"])]
+    n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "ABCDE"}
+    of = [(n[k], what) for k, what in zip("ABCDE", ("functions", "pages", "journeys", "old suites", "plain modules")) if k in "AB" or any(x["kind"] == k for x in rec["said"])]
     say("%s: %d checks (%s), %d red; %s" % ("RED" if red else "green", sum(n.values()), ", ".join("%d of %s" % x for x in of), red,
         ", ".join("%s %.1f s" % kv for kv in rec["seconds"].items())))
     return red
@@ -539,6 +565,7 @@ def main():
     ap.add_argument("--at-once", type=int, help="tests at once (by itself: half the processors that are free, 2 to 8)")
     ap.add_argument("--journeys", action="store_true")
     ap.add_argument("--old", action="store_true")
+    ap.add_argument("--modules", action="store_true")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--prove", action="store_true")
     ap.add_argument("--find", type=int, default=0, metavar="ROUNDS")
@@ -546,7 +573,7 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--rows", action="store_true", help="take the rows of deleted files out of the lists; the words are lanes' drops.tsv")
     a = ap.parse_args()
-    a.journeys, a.old = a.journeys or a.all, a.old or a.all
+    a.journeys, a.old, a.modules = a.journeys or a.all, a.old or a.all, a.modules or a.all
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))       # (its end is an end like the others: what it started goes with it)
     before = idle()
     if a.rows:
@@ -558,6 +585,10 @@ def main():
     for f in found:
         print("LINT", f)
     if found:
+        return 1
+    lost = [w for w in a.words if not any(w in x for x in named(a.journeys, a.old, a.modules))]
+    if lost:
+        print("no test has %s in its name: %s%s" % ("this" if len(lost) == 1 else "these", " ".join(lost), "" if a.journeys and a.old and a.modules else " (the journeys are asked with --journeys, the old suites with --old, tests/test_*.py with --modules)"))
         return 1
     if a.old:
         import riding
@@ -572,6 +603,11 @@ def main():
     first = REAL() - t0
     rec = everything(a.words, a.only, a.at_once)
     rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
+    if a.modules:
+        import modules
+        with folder() as run:
+            c = modules.everything(a.words, run, a.at_once, REAL, started)
+        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
     if a.old:                                         # (first those on the clock and the real ones; the journeys want the computer to themselves)
         with folder() as run:
             c = riding.everything(a.words, run, a.at_once // 2, REAL, started)
