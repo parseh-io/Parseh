@@ -849,7 +849,7 @@ STYLE = r"""
 .dv-q .side .go{width:100%;margin:.4rem 0}
 .dv-q .units{margin:.3rem 0 .8rem;padding-inline-start:1.2rem}
 .dv-q .done{border:1px solid var(--accent);border-radius:10px;padding:.8rem .9rem;margin:1rem 0}
-.dv-page .foot a,.dv-page p a,.dv-page .why a{color:var(--accent,#be3455);text-decoration:underline}
+.dv-page .foot a,.dv-page p a,.dv-page .why a{color:var(--link,var(--accent,#be3455));text-decoration:underline}
 /* a long button wraps inside its card at 390 (a0.8.3 phase 2, review-settings 23): stronger than settingspage's
    ".settings :is(button, a).plain {white-space: nowrap}", which this rule lost to */
 main.dv-page button[data-new-identity]{white-space:normal;text-align:start;max-width:100%}

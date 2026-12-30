@@ -92,7 +92,9 @@ def everywhere(s):
     for name, d in zip(("Persian ", ""), m["docs"]):
         at["a %sdocument" % name] = "/studio/doc/" + d["id"]
         at["the %seditor" % name] = "/studio/doc/%s/edit" % d["id"]
-    at.update({"the dictionary": "/dictionary/", "the texts": "/texts/", "the names of a video": "/names/video/%s/" % m["video"]})
+    r = s.doors.post("/texts/api/new", {"text": "Il gatto dorme. Il cane abbaia.", "code": "it", "gloss": "en", "title": "Una passeggiata"})
+    at.update({"the dictionary": "/dictionary/", "a language's dictionary": "/dictionary/fa/", "the texts": "/texts/", "a text": "/texts/%(folder)s/%(id)s/" % r.json["text"],
+               "the names of a video": "/names/video/%s/" % m["video"], "the names of a book": "/names" + m["readers"]["en"].replace("/books/", "/book/").replace("/reader", "")})
     at["a note"] = note(s, m["readers"]["en"])
     at["a note's edit"] = at["a note"] + "/edit"
     [f] = s.tree.glob("root/youtube/videos/*/%s/video.json" % m["video"])

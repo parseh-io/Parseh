@@ -210,7 +210,7 @@ STYLE = r"""
 .an h3{font:600 15px/1.3 inherit;margin:.2rem 0 .35rem}
 .an h4{font:600 13.5px/1.3 inherit;margin:.9rem 0 .25rem}
 .an .lead{font-size:13.5px;color:var(--dim);margin:0 0 .6rem}
-.an a{color:var(--accent)}
+.an a{color:var(--link,var(--accent,#be3455))}
 .an .say{margin:0 0 14px;padding:8px 12px;border-radius:8px;border:1px solid var(--danger);color:var(--danger);font-size:14px}
 .an .err{color:var(--danger);font-size:13.5px;margin:.4rem 0}
 .an .credit{margin:.5rem 0 .7rem;padding:8px 12px;border-inline-start:3px solid var(--accent);background:var(--boxbg);

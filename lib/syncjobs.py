@@ -1356,7 +1356,8 @@ def _run_gloss_sentences(rec, say):
     if st.get("state") != "done":
         raise JobFailed("Parseh could not gloss them on %s: %s" % (syncid.name(), st.get("error") or st.get("line")
                                                                    or st.get("state") or "the job is gone"))
-    return {"result": {"glossed": st.get("total") or 0, "total": len(sentences), "took": round(time.time() - t0, 1)}}
+    return {"result": {"glossed": st.get("total") or 0, "total": len(sentences), "took": round(time.time() - t0, 1)},
+            "sentences": _sentence_units(texts.code_of(code, variety), gloss, sentences)}
 
 
 # HOW COMMON EACH MEANING IS, COUNTED ON A COMPUTER (a0.8.7, part A; lib/glosscount.py): the Reading help's row on a
@@ -1480,6 +1481,9 @@ def _run_review(rec, say):
             out = {"result": {k: got[k] for k in ("changed", "kept", "dropped", "line")}}
             if surface == "book" and got["changed"]:
                 out["outputs"] = _built_files(where, "html")
+            if surface in glossreview.STORED:
+                out["sentences"] = _sentence_units(*glossreview._store_of(surface, where),
+                                                   [u["s"] for u in glossreview.units(surface, where)[0]])
             return out
         say("Preparing the folder…")
         if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"),
@@ -2179,6 +2183,9 @@ def _work(jid):
             rec["progress"] = list(progress) if progress else None
 
     try:
+        if rec["kind"] in WRITES:
+            with contextlib.suppress(Exception):
+                rec.setdefault("from_seq", synclog.last_seq())
         with stopping.job(lambda: _stopped(rec)):
             out = RUNNERS[rec["kind"]](rec, say)
         if not isinstance(out, dict):                 # a runner that answered True, or nothing
@@ -2191,10 +2198,11 @@ def _work(jid):
         if rec.get("unit"):
             with contextlib.suppress(Exception):
                 synclog.refresh(rec["unit"])           # recorded now, not 2 s from now
+        wrote = _wrote(rec, out.get("sentences") or ())
         with _LOCK:
             if rec["state"] == "taken":
                 rec.update(state="done", say="done", result=out.get("result"), outputs=outputs,
-                           made_from=made, at=time.time())
+                           made_from=made, wrote=wrote, at=time.time())
     except stopping.Stopped as e:                     # its asker cancelled it; or Parseh itself is stopping
         with _LOCK:
             if rec["state"] == "taken":
@@ -2267,6 +2275,7 @@ def op_state(partner, payload, body):
             out["outputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
                               for k, v in sorted(rec["outputs"].items())]
             out["made_from"] = rec.get("made_from") or {}
+            out["wrote"] = rec.get("wrote") or {}
         return out, None
 
 
@@ -2731,13 +2740,13 @@ def _collect(rec, pid, ans):
             # a text's glosses are its sentences' own units (textsent, shared by every text that has the sentence,
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
-                syncexchange.sync_from(pid, why="a text's glosses")
+                pulled = syncexchange.sync_from(pid, why="a text's glosses")
     elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry")):
         # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
         # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
         import syncexchange
         with contextlib.suppress(Exception):
-            syncexchange.sync_from(pid, why="an entry's glosses")
+            pulled = syncexchange.sync_from(pid, why="an entry's glosses")
     if _ended(rec):                     # cancelled while its files came: nothing of it is written here
         shutil.rmtree(folder, ignore_errors=True)
         return
@@ -2760,9 +2769,8 @@ def _collect(rec, pid, ans):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             os.replace(src, dst)
     shutil.rmtree(folder, ignore_errors=True)
-    if _edited_over(rec, pid, (ans.get("made_from") or {}).get("reader"), pulled):
-        why = ("the book was changed after %s had aligned it, and the newer version is the one kept: the new times are "
-               "not in it. Align it again" % name)
+    why = _edited_over(rec, pid, ans, pulled, name)
+    if why:
         _set(rec, state="failed", reason=why, say=why, at=time.time(), drops=rec["drops"] + [pid], news=True,
              stage=None, waits=None, progress=None)
         return
@@ -2774,13 +2782,58 @@ def _collect(rec, pid, ans):
             cb(dict(rec))
 
 
-def _edited_over(rec, pid, aligned, pulled):
-    """AN ALIGNMENT THAT WAS NOT KEPT (a0.8.8): an edit made after its times wins over them whole (docs/sync.md "Both"),
-    on whichever of the two computers they met.  Said only when it is known: the sync after the job went through, and
-    neither the text aligned (`aligned`, its hash) nor anything else of that computer's has come here since the asking."""
-    if rec["kind"] != "narration-align" or not aligned or not (pulled or {}).get("complete"):
-        return False
-    return not synclog.came(rec["unit"], aligned, pid, rec.get("asked_at") or 0)
+# THE JOBS THAT WRITE INTO A BOOK, A VIDEO OR A TEXT over there (a0.8.8) -> what they did to it, what of theirs is lost when a
+# newer version is kept, and what to do then.  (A review's answers are read in once: the folder is prepared again.)
+WRITES = {"narration-align": ("aligned it", "the new times", "Align it again"),
+          "gloss": ("glossed it", "the new glosses", "Gloss it again"),
+          "review": ("taken the review's answers in", "the corrected glosses", "Prepare the review again")}
+
+
+def _sentence_units(code, gloss, sentences):
+    import texts
+    return ["textsent:%s-%s/%s" % (code, gloss, texts.sentence_hash(code, gloss, s)) for s in sentences]
+
+
+def _wrote(rec, sentences=()):
+    """What a job of WRITES changed here -> {unit: [the hash of each version of its own, oldest first]}, so that its asker
+    can tell whether the last of them reached it."""
+    out = {}
+    if rec["kind"] in WRITES:
+        with contextlib.suppress(Exception):
+            synclog.flush()
+            mine, units, seq = syncid.install_id(), {rec.get("unit"), *sentences}, rec["from_seq"]
+            while True:
+                rows = synclog.changes_since(seq)
+                if not rows:
+                    break
+                seq = rows[-1]["seq"]
+                for c in rows:
+                    if c["unit"] in units and c["install"] == mine and c["hash"]:
+                        out.setdefault(c["unit"], []).append(c["hash"])
+    return out
+
+
+def _edited_over(rec, pid, ans, pulled, name):
+    """A JOB'S WRITING THAT WAS NOT KEPT (a0.8.8): an edit made after it wins over it whole (docs/sync.md "Both"), on
+    whichever of the two computers they met -> why, in words, or "".  Said only when it is known: the sync after the
+    job went through, and neither the job's last version nor a later one of that computer's has come here."""
+    if rec["kind"] not in WRITES or not (pulled or {}).get("complete"):
+        return ""
+    wrote = ans.get("wrote") or {}
+    aligned = (ans.get("made_from") or {}).get("reader")
+    if not wrote and rec["kind"] == "narration-align" and aligned:           # a computer that does not say it yet
+        wrote = {rec["unit"]: [aligned]}
+    unsettled = {*pulled.get("held", ()), *pulled.get("waiting", ()), *pulled.get("elsewhere", ()), *pulled.get("failed", ())}
+    since = rec.get("asked_at") or 0
+    lost = [u for u, h in wrote.items() if h and u not in unsettled and not synclog.came(u, h[-1], pid, since, h[:-1])]
+    if not lost:
+        return ""
+    # some of it is here: other sentences of the text, or an earlier version, with what was written by then
+    some = len(lost) < len(wrote) or any(synclog.came(u, h, pid, since) for u in lost for h in wrote[u][:-1])
+    what = (rec.get("args") or {}).get("surface") or syncunits.kind_of(rec.get("unit") or "")
+    did, those, again = WRITES[rec["kind"]]
+    return "the %s was changed after %s had %s, and the newer version is the one kept: %s are not %sin it. %s" % (
+        {"entry": "entry", "sentences": "entry"}.get(what, what), name, did, those, "all " if some else "", again)
 
 
 def _safe_inner(inner):

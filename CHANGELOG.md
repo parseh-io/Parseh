@@ -15,6 +15,12 @@
 - Words: a right answer says so at once, not only when a busy disk has it; one that is not saved says that, with Save again
 - A language that has only words stays chosen on the hub and on every shelf, and has its chip there
 - App, a video's dictionary: nothing moves when the computer's answer lands
+- App, studying: with Android's letters at their largest the card, the counts and every button fit the screen, held either way
+- App, Settings: the buttons under the pictograms and under «Choose what this device holds» keep their spacing in every form
+- App, the editor: no computer's toolbar with «Stop server» while it opens, and the text stays in its place, a Persian one written its own way at once
+- App: the Texts, a text and the lists of names have the app's bar, with the way back and ⚙
+- Settings: links are dark enough to read on the sepia page, and «Load from backup» in the dark
+- App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
@@ -29,7 +35,7 @@
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - Two computers: of two edits of the same thing, the one made last stays, also when the other computer hears of the earlier one later
 - Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
-- Two computers: an alignment lost to an edit of the book made meanwhile says so, with Align it again; it said «aligned»
+- Two computers: an alignment, a glossing or a review lost to an edit made meanwhile says so, and what to do again; it said done
 - Two computers: a correction made here while a lent alignment is finishing there is no longer undone
 - Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
@@ -38,6 +44,9 @@
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
 - Videos: the text stays in its place when YouTube cannot play the video, and while Firefox waits for the Parseh link extension
 - Videos on a phone: the bar no longer covers the top of the video while a slow computer is checked for
+- Videos: the page no longer slides to the line being played while a phrase's cloud is open
+- Videos on a phone's whole screen: the line over the film, and its cloud, stay while a phrase of it is open
+- Books: the page no longer goes after the narration while a phrase's cloud is open
 - On a phone: after an update, what is kept there takes the new files on the first visit, on a slow connection too
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
@@ -61,6 +70,7 @@
 - On a phone: the bars of a document take one row less of a small screen
 - On a phone: the LaTeX drawings page no longer goes sideways while a theme is edited
 - Books: a build that keeps the PDF no longer names an option of the terminal
+- Adding a YouTube video: the page opened in a second tab no longer stops the recording going on in the first
 
 ## [a0.8.7] - 2026-12-27
 ### Added

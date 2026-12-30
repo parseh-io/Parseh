@@ -2,6 +2,7 @@
 /* A CARD MADE OF A WORD: the sheet of a book's reader and the sheet of a video's player, which are written twice and do the same
    (lib/tex2html.py, youtube/lib/player.js).  To Anki, to an exercise deck, or as markdown; with a recording cut by ear.  Nothing really
    plays here (scenes/cardkit-hands.mjs); the editor that cuts is page/cardkit.mjs's.  Scenes: scenes/cardkit.py. */
+import { Buffer } from 'node:buffer';
 import { page } from '../stage.mjs';
 import { quiet } from '../scenes/cardkit-hands.mjs';
 
@@ -423,4 +424,13 @@ page('a card with a frame of the video', {scene: 'cards', refusals: NONE, expect
   await save(t);
   const o = (await deckOf(t, 'italian/frames')).items.map(i => i.origin).find(o => o.label === '0:11');
   t.eq(o && [o.time, o.url], [11, '/youtube/v/al-mercato-a1b2c3/#t=11'], 'and its way back too');
+});
+page('an export of Anki given to the page that takes it back', {scene: 'cards', refusals: [/sync\/upload/]}, async t => {
+  const drop = async (name, bytes) => { const asked = []; t.page.once('filechooser', c => asked.push(c)); await t.press('#drop'); await asked[0].setFiles({name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes)}); await t.settle(); return t.see(() => { const i = document.querySelector('#upinfo'); return [i.className, i.textContent]; }); };
+  await t.open('/anki/sync/'); await t.press('[data-done="1"]');
+  const bad = await drop('notes.apkg', 'not a zip'); t.eq([bad[0], /not an \.apkg/.test(bad[1]), await t.later('the inbox')], ['note bad', true, {}], 'a file that is none is refused in words, and not kept');
+  const ZIP = 'PK\x03\x04 the cards \x00\xff', name = '20260115-090001-my deck_.apkg', said = await drop('../my deck!.apkg', Buffer.from(ZIP, 'latin1')), kept = await t.later('the inbox');
+  t.eq([said[0], said[1].replace(/\d{8}-\d{6}/, 'WHEN')], ['note good', `Saved as youtube/anki/inbox/WHEN-my deck_.apkg (${ZIP.length} bytes).`], 'the page says where it is kept');
+  t.eq([Object.keys(kept).map(n => n.replace(/^\d{8}-\d{6}/, name.slice(0, 15))), Object.values(kept)], [[name], [Buffer.from(ZIP, 'latin1').toString('hex')]], 'in Anki\'s inbox, byte for byte, under a name the server gave');
+  await t.reload(); t.eq((await t.texts('.pick')).length, 1, 'and the page opened again offers it');
 });

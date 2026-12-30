@@ -215,7 +215,7 @@ STYLE = r"""
 .ar .whomay .gate{flex:none}
 .ar section.about{padding:14px 16px}
 .ar .about p{margin:.35rem 0;font-size:14px}
-.ar .about a{color:var(--accent)}
+.ar .about a{color:var(--link,var(--accent,#be3455))}
 .ar .about .credit{margin:.5rem 0;padding:8px 12px;border-inline-start:3px solid var(--accent);background:var(--boxbg);
   border-radius:0 8px 8px 0;font-size:13.5px}
 .ar .about .credit q{quotes:none;display:block}
@@ -255,7 +255,7 @@ STYLE = r"""
 .ar .it{padding:12px 16px}
 .ar .it .it-act{justify-content:flex-start}
 .ar a.plain{text-decoration:none}
-.ar .band .who a{color:var(--accent)}
+.ar .band .who a{color:var(--link,var(--accent,#be3455))}
 @media (max-width:620px){
   .ar .go-row button,.ar .go-row a{flex:1 1 auto}
   .ar .pickline,.ar .size label{min-height:44px}

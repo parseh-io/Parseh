@@ -32,7 +32,7 @@
   const q = new URLSearchParams(location.search);
   const click = sel => { const b = $(sel); if (b) b.click(); return !!b; };
   let llmOpen = null;                  // the LLM's sheet while it is open (its part is in the draft)
-  body.classList.add('ae');
+  body.classList.add('ae');          // (the server wrote it already; a page kept from before a0.8.8 has it from here)
   src.setAttribute('autocorrect', 'off');
   src.setAttribute('autocapitalize', 'off');
   src.setAttribute('aria-label', 'The text');

@@ -15,6 +15,7 @@
   --faint:#a2949a;     /* hints, labels, the lines not in play */
   --rule:#e3d9dd;      /* borders */
   --accent:#be3455;    /* Viva Magenta, PANTONE 18-1750 */
+  --link:var(--accent); /* a link in a line of text: the accent, and darker where the paper is (sepia, below) */
   --accentlt:#ce5b78;  /* its lighter partner: hovers, links */
   --accent-fg:#ffffff; /* text on an accent background */
   --hl:#f7dde5;        /* the line being spoken / played */
@@ -57,6 +58,7 @@
   --faint:#9d9078;
   --rule:#d8cfba;
   --hl:#efd6d0;        /* the accent at 15% over the cream, as --hl is over white */
+  --link:#b42f50;      /* 4.8 : 1 on this page, where the accent is 4.39 : 1 (a0.8.8) */
   --boxbg:#efe7d1;
 }
 

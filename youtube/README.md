@@ -332,7 +332,7 @@ panel format (`sttpanel.py`), never adds the video, and makes a prepared
 prompt stale. There is nothing of it in `player.js` or on `/youtube/v/<id>/`, and
 `tests/smart/fn/speech-adds.py` says so. The page itself only says what the video, the
 language and the box are (`ParsehAddStt.mount`); tests: `tests/smart/page/speech-adding.mjs`, `speech-review.mjs`,
-and section n of `tests/youtube_capture.mjs`.
+and `tests/smart/page/speech-tab.mjs`.
 
 **Start it empty.** Below the prompt on the add page is a second lane that
 uses no model at all: the transcript as it stands, every caption cut into
