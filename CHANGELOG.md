@@ -27,9 +27,10 @@
 - How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
 - The sentence models, the word analyzers and the writing model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
 - The sentence model and the word analyzers: an install started again right after Stop goes on; it could fail with "No such file or directory"
-- The sentence model and the word analyzers: Stop is heard however slowly it is pressed, while the page counts on
+- Settings: Stop is heard however slowly it is pressed while something is fetched, and in Reading help the keyboard stays on its button
 - LM likelihood: Install pressed right after one that failed or was stopped goes on; it could stay at "installing" until Parseh was restarted
 - Books and videos: Gloss with Parseh says why it did not start when another tab is glossing there, and waits for a chapter still loading
+- On a slow disk the dictionary and every page's settings no longer wait for a setting to be saved
 - A first start on a slow disk: the list of what Parseh is doing no longer waits for the computer's key to be written
 
 ## [a0.8.7] - 2026-12-27

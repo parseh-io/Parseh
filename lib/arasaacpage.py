@@ -549,7 +549,7 @@ SCRIPT = r"""
     found = found || root.querySelector('.ask [data-cancel]') || root.querySelector('button:not(:disabled)');
     try { if (found) found.focus({preventScroll: true}); } catch (e) {}
   }
-  function draw() {
+  var draw = Parseh.unpressed(root, function () {
     var rows = S.languages.map(langRow).join('');
     var html = about() + rowOfState() + progress() +
       '<h2 class="part">What to fetch</h2><section class="shared pick"><h3>Languages</h3>' +
@@ -564,7 +564,7 @@ SCRIPT = r"""
     held = null;
     root.innerHTML = html;
     if (tok) refocus(tok);
-  }
+  });
   function drawBand() {
     var who = S.where === 'self' ? 'You are on <b>the computer Parseh runs on</b>.' :
       'You are on <b>' + esc(S.device || 'another device') + '</b>, ' + (S.where === 'vpn' ? 'on a VPN' : 'let in over the Wi-Fi') + '.';

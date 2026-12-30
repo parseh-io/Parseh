@@ -166,5 +166,140 @@
   "reddens": [
    "desk: the word analyzers: the install runs, and the page says how far it is"
   ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: the pictograms: Stop pressed while the page was drawing itself again is heard",
+   "desk: the pictograms: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "the pictograms: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms, desk: Stop pressed across a redraw",
+  "file": "lib/arasaacpage.py",
+  "from": "(j.say ? '<div class=\"note\">' + esc(j.say) + '</div>' : '') + '</div><span></span>",
+  "to": "'</div><span></span>",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: the pictograms: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms: a press that comes to nothing, and the keyboard",
+  "file": "lib/arasaacpage.py",
+  "from": "    if (tok) refocus(tok);\n  });",
+  "to": "    if (false) refocus(tok);\n  });",
+  "why": "the keyboard loses its button at each redraw",
+  "reddens": [
+   "the pictograms: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: speech to text: Stop pressed while the page was drawing itself again is heard",
+   "desk: speech to text: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "speech to text: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text, desk: Stop pressed across a redraw",
+  "file": "lib/speechpage.py",
+  "from": "        (j.say ? '<div class=\"note\">' + esc(j.say) + '</div>' : '');\n      act = may('speech.stop')",
+  "to": "        '';\n      act = may('speech.stop')",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: speech to text: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text: a press that comes to nothing, and the keyboard",
+  "file": "lib/speechpage.py",
+  "from": "    else if (tok) refocus(tok);\n",
+  "to": "    else if (false) refocus(tok);\n",
+  "why": "the keyboard loses its button at each redraw",
+  "reddens": [
+   "speech to text: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: reading help: Stop pressed while the page was drawing itself again is heard",
+   "desk: reading help: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "reading help: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help, desk: Stop pressed across a redraw",
+  "file": "lib/lookuppage.py",
+  "from": "        (j.say && (j.phase === 'build' || !j.total) ? '<div class=\"note\">' + esc(j.say) + '</div>' : '');",
+  "to": "        '';",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: reading help: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help: a press that comes to nothing, and the keyboard",
+  "file": "lib/lookuppage.py",
+  "from": "    if (back) back.focus({preventScroll: true});\n",
+  "to": "",
+  "why": "the keyboard loses its button at each redraw, as before a0.8.8",
+  "reddens": [
+   "reading help: the keyboard stays on Stop while the page draws itself again"
+  ]
  }
 ]

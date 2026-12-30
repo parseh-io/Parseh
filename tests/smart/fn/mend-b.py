@@ -10,6 +10,7 @@ import glossmodelwrite
 import glossmodelwriteget
 import llamaruntime
 import lmlikelihoodconfig
+import prefs
 import storeguard
 import syncid
 from fn import test
@@ -102,39 +103,67 @@ def _(t):
          "then failed, stopped or complete, with the folder gone and the next Install free to start")
 
 
+class Lock:
+    """A lock of which another thread that would wait says so instead."""
+    def __init__(self):
+        self.holds = []
+
+    def __enter__(self):
+        if self.holds and self.holds[0] != threading.get_ident():
+            raise TimeoutError("it would wait for the lock")
+        self.holds.append(threading.get_ident())
+
+    def __exit__(self, *_a):
+        self.holds.pop()
+
+
+def at_each_flush(write, ask, there):
+    """-> (what write() gives, what another page's ask() was told at each flush the disk is asked for, once `there` is)"""
+    told, fsync = [], os.fsync
+
+    def page():
+        try:
+            told.append(ask())
+        except TimeoutError as e:
+            told.append(str(e))
+
+    def flush(fd):
+        if os.path.exists(there):
+            x = threading.Thread(target=page)
+            x.start()
+            x.join()
+        return fsync(fd)
+    os.fsync = flush
+    try:
+        return write(), told
+    finally:
+        os.fsync = fsync
+
+
+@test("a settings save: what is asked meanwhile")
+def _(t):
+    prefs.STORE, prefs.LOCK = str(t.tmp / "prefs.json"), Lock()
+    prefs.set_settings({"dict_lookup:fa": {"v": "both", "at": 10}, "parseh_theme": {"v": "dark", "at": 10}})
+
+    def asks():                                         # the dictionary's lookup, and what a page asks for at load
+        kept = prefs.all_of(seed_app_theme=True)
+        return prefs.lookup_choice("fa"), kept["settings"]["parseh_theme"]["v"], sorted(kept["places"])
+    _doc, told = at_each_flush(lambda: prefs.set_place("/books/x/", 4), asks, prefs.STORE)
+    t.eq(told, [("both", "dark", []), ("both", "dark", ["/books/x/"])],
+         "a settings save: at each of its flushes the settings are told at once, before and after whole")
+    os.unlink(prefs.STORE)
+    prefs.all_of(seed_app_theme=True)
+    t.eq(prefs.settings().get("parseh_theme"), {"v": "sepia", "at": 0, "by": "Initial app palette"},
+         "and a first page is given the first palette, which is kept")
+
+
 @test("a first start: the computer's name while its key is still written")
 def _(t):
     syncid.paths = lambda: {k: str(t.tmp / (k + ".json")) for k in ("home", "identity", "key", "cert")}
     syncid._minters = lambda: [lambda key, cert, _cn: [storeguard.write_text(x, "made for the test") for x in (key, cert)]]
     syncid.fingerprint = lambda _cert: "a fingerprint"
     syncid.default_name = lambda: "the kitchen computer"
-    told, fsync, holds = [], os.fsync, []
-
-    class Lock:                                         # syncid's lock, of which another thread that would wait says so
-        def __enter__(self):
-            if holds and holds[0] != threading.get_ident():
-                raise TimeoutError("it would wait for the lock")
-            holds.append(threading.get_ident())
-
-        def __exit__(self, *_a):
-            holds.pop()
-
-    def page():
-        try:
-            told.append(syncid.name())
-        except TimeoutError as e:
-            told.append(str(e))
-
-    def flush(fd):                                      # the disk is asked to flush: a page asks who this is meanwhile
-        if os.path.exists(t.tmp / "identity.json"):
-            x = threading.Thread(target=page)
-            x.start()
-            x.join()
-        return fsync(fd)
-    syncid._LOCK, os.fsync = Lock(), flush
-    try:
-        made = syncid.ensure()
-    finally:
-        os.fsync = fsync
+    syncid._LOCK = Lock()
+    made, told = at_each_flush(syncid.ensure, syncid.name, t.tmp / "identity.json")
     t.eq(told, ["the kitchen computer"] * 7, "a first start: at every flush after the identity is there, its name is told at once")
     t.eq(syncid.identity(), made, "a first start: the identity kept has the key made last")

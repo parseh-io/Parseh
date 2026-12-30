@@ -49,6 +49,49 @@ def analyzers(s):
     s.opens("/settings/analysis/")
 
 
+def fetching(*_a, say=print, cancel=None, **_k):
+    """A download that never comes to its end: a line each second, until it is stopped."""
+    import download
+    n = 0
+    while not cancel.is_set():
+        n += 1
+        say("Fetching, second %d" % n)
+        time.sleep(1)
+    raise download.Cancelled()
+
+
+@scene("mend-b/pictograms")
+def pictograms(s):
+    s.door()
+    import getarasaac
+    getarasaac.build = fetching
+    getarasaac.plan = lambda *_a, **_k: {"ok": True, "download": 1048576, "kept": 1048576, "disk_peak": 0}
+    s.doors.post("/settings/api/arasaac/get", {"locales": ["en"]})
+    s.opens("/settings/arasaac/")
+
+
+@scene("mend-b/speech")
+def speech(s):
+    s.door()
+    import getstt
+    getstt.build = fetching
+    getstt.unavailable_reason = lambda: ""
+    getstt.GPU_PLATFORMS = ()                       # the graphics card is not looked at: a program of its own would do it
+    s.doors.post("/lookup/api/getspeech", {"key": "runtime"})
+    s.opens("/settings/speech/")
+
+
+@scene("mend-b/reading help")
+def reading_help(s):
+    s.door()
+    import getsyn
+    import serve
+    getsyn.get = fetching
+    serve.reading_plan = lambda *_a, **_k: {"download": None, "disk_peak": 0}
+    s.doors.post("/lookup/api/getsyn", {})
+    s.opens("/settings/reading-help/")
+
+
 BOOK = "/books/persian/mini-fa/reader/"
 VIDEO = "fA6bK2mQ8sT"
 

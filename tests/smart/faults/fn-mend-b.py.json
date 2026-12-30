@@ -108,5 +108,27 @@
   "reddens": [
    "a first start: the identity kept has the key made last"
   ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "a settings save: what is asked meanwhile",
+  "file": "lib/prefs.py",
+  "from": "    with contextlib.nullcontext() if os.name == \"posix\" else LOCK:\n        return _read_file(STORE)",
+  "to": "    with LOCK:\n        return _read_file(STORE)",
+  "why": "whoever only reads waits for the save's flushes, as before a0.8.8",
+  "reddens": [
+   "a settings save: at each of its flushes the settings are told at once, before and after whole"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "a settings save: what is asked meanwhile",
+  "file": "lib/prefs.py",
+  "from": "{\"v\": \"sepia\", \"at\": 0}}",
+  "to": "{\"v\": \"light\", \"at\": 0}}",
+  "why": "another first palette",
+  "reddens": [
+   "and a first page is given the first palette, which is kept"
+  ]
  }
 ]
