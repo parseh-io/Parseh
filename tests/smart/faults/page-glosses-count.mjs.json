@@ -1,0 +1,295 @@
+[
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.js",
+  "from": "act = '<button class=\"go\" type=\"button\" data-gc-do=\"start\">Count</button>';",
+  "to": "",
+  "reddens": [
+   "the one button is Count"
+  ],
+  "why": "the button is not drawn"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.js",
+  "from": "if (known) show(el, known); else el.innerHTML = '<p class=\"gc-line\">Reading the count…</p>';\n      ask(code, gloss);",
+  "to": "if (known) show(el, known); else el.innerHTML = '<p class=\"gc-line\">Reading the count…</p>';\n      ask(code, gloss, code === 'tr' ? {'do': 'start'} : null);",
+  "reddens": [
+   "nothing started by itself on a load",
+   "and the page asked for no count"
+  ],
+  "why": "a card drawn starts its count"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.js",
+  "from": "'<p class=\"gc-what\">' + esc(c.what) + '</p>';\n    var act = '', line = '';",
+  "to": "'';\n    var act = '', line = '';",
+  "reddens": [
+   "the row says what it is"
+  ],
+  "why": "what the count is, not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.py",
+  "from": "SECONDS_PER_PAIR / 60.0)))\n        about = \"About %d minute%s on this computer, %s.\" % (minutes, \"\" if minutes == 1 else \"s\", MEMORY)",
+  "to": "SECONDS_PER_PAIR / 60.0)))\n        about = \"\"",
+  "reddens": [
+   "how long and how much memory"
+  ],
+  "why": "what it costs, not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.js",
+  "from": " It runs only when you press Count; until then Parseh glosses ' +",
+  "to": " Until then Parseh glosses ' +",
+  "reddens": [
+   "it says it runs only on a press"
+  ],
+  "why": "the row does not say when it runs"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count before it is made",
+  "file": "lib/glosscount.py",
+  "from": "    if _pairs_of(code, gloss) is not None:\n        return True, \"\"",
+  "to": "    return True, \"\"",
+  "reddens": [
+   "a language with no sentences is refused",
+   "the refusal names the pair and the row that fetches them",
+   "no button where nothing can be counted"
+  ],
+  "why": "a pair with no sentences is offered"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "c.task ? c.task.state : (c.done",
+  "to": "c.task ? 'ready' : (c.done",
+  "reddens": [
+   "Count starts it"
+  ],
+  "why": "the row does not say it is counted"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "polling[key] = setTimeout(function () { polling[key] = 0; ask(c.code, c.gloss); }, 2000);",
+  "to": "polling[key] = 0;",
+  "reddens": [
+   "it goes on by itself while the page is looked at"
+  ],
+  "why": "the row is not asked for again"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "'<i style=\"width:' + pct(t) + '%\"></i>",
+  "to": "'<i style=\"width:' + pct(t) / 2 + '%\"></i>",
+  "reddens": [
+   "the bar is as long as the number says"
+  ],
+  "why": "the bar at half"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "(t.total ? ' · ' + pct(t) + ' %' : '') + '</p>';\n      if",
+  "to": "'</p>';\n      if",
+  "reddens": [
+   "its line says the step and how far it is"
+  ],
+  "why": "no number"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "else if (!c.device) act = '<button class=\"plain\" type=\"button\" data-gc-do=\"stop\">Stop</button>';",
+  "to": "",
+  "reddens": [
+   "while it runs the one button is Stop"
+  ],
+  "why": "no Stop"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.py",
+  "from": "        t = dict(t, stopping=True)",
+  "to": "        pass",
+  "reddens": [
+   "after the press it says it is stopping",
+   "with no second Stop"
+  ],
+  "why": "that it is stopping, not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.py",
+  "from": "say=say, cancel=t.cancelled, force",
+  "to": "say=say, force",
+  "reddens": [
+   "Stop stops it"
+  ],
+  "why": "the count never hears of the Stop"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.py",
+  "from": "raise tasks.Stopped(\"Stopped: what was read is kept, and Go on reads on from there\")",
+  "to": "raise tasks.Stopped(\"Stopped\")",
+  "reddens": [
+   "stopped: what was read is kept"
+  ],
+  "why": "what is kept, not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "if (!c.device && c.can) act = '<button class=\"go\" type=\"button\" data-gc-do=\"go-on\">Go on</button>';",
+  "to": "",
+  "reddens": [
+   "still stopped after a reload, with Go on"
+  ],
+  "why": "no Go on"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscorpus.py",
+  "from": "todo = [k for k in range(len(chunks)) if not os.path.isfile(files[k])]",
+  "to": "todo = list(range(len(chunks)))",
+  "reddens": [
+   "Go on starts from what was read, not from nothing"
+  ],
+  "why": "everything is read again"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.py",
+  "from": "\"words_earned\"",
+  "to": "\"words_earneq\"",
+  "reddens": [
+   "done, with the date and how many words"
+  ],
+  "why": "how many words, lost"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "data-gc-do=\"start\">Count again</button>';\n    } else if (!c.can",
+  "to": "data-gc-do=\"start\">Count</button>';\n    } else if (!c.can",
+  "reddens": [
+   "and it can be counted again"
+  ],
+  "why": "the button says Count"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count made, stopped and gone on with",
+  "file": "lib/glosscount.js",
+  "from": "padding:10px 16px 12px;font-size:13.5px}",
+  "to": "padding:10px 16px 12px;font-size:13.5px;width:1100px}",
+  "reddens": [
+   "the row inside its card on a wide page",
+   "the row inside its card at 390px"
+  ],
+  "why": "a row wider than its card"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count from a device let in",
+  "file": "serve.py",
+  "from": "        got = glosscount.state(code, gloss, device=device)",
+  "to": "        got = glosscount.state(code, gloss)",
+  "reddens": [
+   "it says the count runs on the computer",
+   "no Count again on another device"
+  ],
+  "why": "the row is not told who asks"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count from a device let in",
+  "file": "lib/glosscount.js",
+  "from": "line = '<p class=\"gc-line gc-done\">✓ Counted on ' +",
+  "to": "line = '<p class=\"gc-line gc-done\">✓ Made on ' +",
+  "reddens": [
+   "the device sees the count done"
+  ],
+  "why": "the date's sentence changed"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count from a device let in",
+  "file": "lib/settingspage.py",
+  "from": "    \"/lookup/api/count\": (\"reading.count\",),",
+  "to": "    \"/lookup/api/count\": READ,",
+  "reddens": [
+   "asked all the same, the door refuses it",
+   "and says where it is done"
+  ],
+  "why": "the door is open to every device"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count in the app",
+  "file": "lib/appsettings.js",
+  "from": "said = ' <span class=\"as-dim as-nw\">&middot;&nbsp;not counted here</span>';",
+  "to": "said = '';",
+  "reddens": [
+   "the app’s row says it is not counted here"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count in the app",
+  "file": "lib/syncjobs.py",
+  "from": "\"No computer is paired with this device.\"",
+  "to": "\"No computer can.\"",
+  "reddens": [
+   "and why: no computer is paired"
+  ],
+  "why": "the reason, not said"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count in the app",
+  "file": "lib/appsettings.js",
+  "from": "(nb.why === 'pair' ? ' <a href=\"/m/settings/devices/\">Settings → Devices</a> pairs one.' : '') + '</span>';",
+  "to": "'</span>';",
+  "reddens": [
+   "with the way to pair one"
+  ],
+  "why": "no link"
+ },
+ {
+  "in": "page/glosses-count.mjs",
+  "test": "glosses: the count in the app",
+  "file": "lib/appsettings.js",
+  "from": "if (!jl && (c.sends || []).length) act =",
+  "to": "if (!jl) act =",
+  "reddens": [
+   "no button in the app without a computer"
+  ],
+  "why": "a button nobody can answer"
+ }
+]

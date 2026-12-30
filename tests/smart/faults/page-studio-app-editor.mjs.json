@@ -1,0 +1,1095 @@
+[
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "an exercise at the cursor",
+  "file": "markdown/app/static/app.js",
+  "from": "  {label: \"Choose one answer\", subtype: \"single-choice\", editor: \"choice\",",
+  "to": "  {label: \"Choose one answer\", subtype: \"single-choice\", editor: \"choicq\",",
+  "reddens": [
+   "and the form writes it into the text",
+   "the form is gone after it"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "each form keeps its own layout",
+  "file": "lib/devkit.js",
+  "from": "      mode: function () { return box.getAttribute('data-dk-layout'); },",
+  "to": "      mode: function () { return box.getAttribute('xdata-dk-layout'); },",
+  "reddens": [
+   "the phone upright has the layout chosen for it"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "no computer to draw or to print",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    out = ['<div class=\"latex-fail\" role=\"note\" data-latex-kind=\"%s\"%s>'",
+  "to": "    out = ['<div class=\"latex-faiq\" role=\"note\" data-latex-kind=\"%s\"%s>'",
+  "reddens": [
+   "a drawing not made shows its frame, with no button to send it"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone-sideways",
+  "file": "lib/devkit.css",
+  "from": "html[data-form=short][data-keyboard=up] [data-dk-fold]{display:none!important}",
+  "to": "html[data-form=shorq][data-keyboard=up] [data-dk-fold]{display:none!important}",
+  "reddens": [
+   "phone-sideways: with the keyboard up, only the text and the insert row"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "markdown/app/static/app.css",
+  "from": "  .editor-pane { border-right: 0; border-bottom: 1px solid var(--chrome-line); }",
+  "to": "  .editor-pane {display:none!important; border-right: 0; border-bottom: 1px solid var(--chrome-line); }",
+  "reddens": [
+   "phone: one at a time: the text alone"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.js",
+  "from": "      var ed = button('', 'dk-docedit', 'Edit this document');",
+  "to": "      var ed = button('', 'dk-docediq', 'Edit this document');",
+  "reddens": [
+   "the document's page has ✎ Edit"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the preview at its end, side by side",
+  "file": "markdown/app/static/editor.js",
+  "from": "    \"scroll\", () => syncFrom(\"preview\"), {passive: true});",
+  "to": "    \"scroll\", () => syncFrom(\"previeq\"), {passive: true});",
+  "reddens": [
+   "the preview scrolls to its end"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the shelf with a half-written document",
+  "file": "markdown/app/static/appedit.js",
+  "from": "  const KEY = 'editor:' + location.pathname.replace(/\\/edit$/, '');",
+  "to": "  const KEY = 'editoq:' + location.pathname.replace(/\\/edit$/, '');",
+  "reddens": [
+   "with what was typed"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: a Persian document, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreWord: 'More', moreTitle: 'More inserts',",
+  "to": "  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreWord: 'Morq', moreTitle: 'More inserts',",
+  "reddens": [
+   "a Persian document, phone: the row's words"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: the lesson, phone-sideways",
+  "file": "lib/devkit.js",
+  "from": "    var b = el('button', 'dk-btn' + (cls ? ' ' + cls : ''), label);",
+  "to": "    var b = el('button', 'dk-btq' + (cls ? ' ' + cls : ''), label);",
+  "reddens": [
+   "the lesson, phone-sideways: each word is under its sign, in a finger's button, on the screen",
+   "the lesson, phone-sideways: the row's words"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "undo after Android ended the page",
+  "file": "lib/drafts.py",
+  "from": "        return d.get(\"value\")",
+  "to": "        return d.get(\"valuq\")",
+  "reddens": [
+   "ended with no warning, what was typed is back"
+  ]
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "chosen(K.form()) || 'auto',\n",
+  "to": "chosen(K.form()) || 'stacked',\n",
+  "why": "the layout does not follow the form",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "gear: false, place: {before: split}});",
+  "to": "gear: true, place: {before: split}});",
+  "why": "a gear too many in the bar",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae > .dk-bar{flex:none;position:relative}",
+  "to": "body.ae > .dk-bar{flex:none;position:relative;width:120%}",
+  "why": "the bar wider than the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.css",
+  "from": ".dk-keybar .dk-btn{padding:0 6px;min-width:48px;font-size:15px}",
+  "to": ".dk-keybar .dk-btn{padding:0 6px;min-width:30px!important;width:30px;font-size:15px}",
+  "why": "buttons too small for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "{id: 'colour', label: '●', word: 'Colour'",
+  "to": "{id: 'color', label: '●', word: 'Colour'",
+  "why": "another insert in the row",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "lib/devkit.js",
+  "from": "      caretInView(f, barH);\n",
+  "to": "",
+  "why": "the caret is not brought above the row",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "lib/devkit.js",
+  "from": "keepInView(at, kb ? kb.offsetHeight : 0);\n    }\n    return item;",
+  "to": "}\n    return item;",
+  "why": "the line typed is left under the notice",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "lib/devkit.css",
+  "from": "html.dk-keybar-on .dk-notices[data-dkit] { bottom: calc(var(--dk-kb-over, 0px) + var(--dk-keybar-h, 56px) + .25rem); }",
+  "to": "html.dk-keybar-on .dk-notices[data-dkit] { bottom: 0; }",
+  "why": "the notice over the insert row",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "{id: 'maths', label: '∑ Maths…'",
+  "to": "{id: 'mathz', label: '∑ Maths…'",
+  "why": "an insert gone from the row's ⋯",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone-sideways",
+  "file": "lib/devkit.js",
+  "from": "secondBack = pushBack(function () { secondBack = null; firstRow(); });",
+  "to": "secondBack = null;",
+  "why": "back does not know of the second row",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "if (P.shown() === 'a') L.toText(line); else L.toPreview(line);",
+  "to": "if (P.shown() === 'a') L.toText(line);",
+  "why": "the preview opens at its top",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "sw.textContent = P.shown() === 'b' ? 'Text' : 'Preview';",
+  "to": "sw.textContent = 'Preview';",
+  "why": "the switch does not say the way back",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "lib/devkit.js",
+  "from": "picked = b; b.classList.add('dk-picked');",
+  "to": "picked = b;",
+  "why": "the block is not marked",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-pencil[hidden]{display:none}",
+  "to": ".dk-pencil[hidden]{display:none}\n.dk-pencil{width:30px!important;height:30px!important;min-width:0!important;min-height:0!important}",
+  "why": "a ✎ too small",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": ": 'This paragraph';",
+  "to": ": 'This heading';",
+  "why": "the sheet names another thing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "src.setSelectionRange(at, at);\n",
+  "to": "",
+  "why": "the caret left where it was",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "    if (P.mode() === 'one') P.show('a');\n    const at = lineStart(line);",
+  "to": "    const at = lineStart(line);",
+  "why": "the text not shown",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "remember(form, v); P.layout(v); drawSwitch();",
+  "to": "remember(form, v); P.layout('one'); drawSwitch();",
+  "why": "the layout chosen is not drawn",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "remember(form, v); P.layout(v); drawSwitch();",
+  "to": "P.layout(v); drawSwitch();",
+  "why": "the layout chosen is not kept",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "lib/devkit.css",
+  "from": "order:-1;flex:0 0 auto;max-height:33vh;",
+  "to": "flex:0 0 auto;max-height:33vh;",
+  "why": "the preview under the text",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "markdown/app/static/appedit.css",
+  "from": ".ae-layouts .dk-btn{width:100%;",
+  "to": ".ae-layouts .dk-btn{width:200%;height:30px!important;min-height:0!important;",
+  "why": "the layout sheet too wide, its choices too low",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "each form keeps its own layout",
+  "file": "markdown/app/static/appedit.js",
+  "from": "P.layout(chosen(e.detail.form) || 'auto');",
+  "to": "P.layout('auto');",
+  "why": "turned, the layout chosen is not asked for",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "markdown/app/static/appedit.js",
+  "from": "run: () => click('#ins-tl')",
+  "to": "run: () => click('#ins-la')",
+  "why": "[tl] marks something else",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "markdown/app/static/editor.js",
+  "from": "id, body.trim()), a + ref.length);\n      return id;",
+  "to": "id, ''), a + ref.length);\n      return id;",
+  "why": "the note loses its words",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "markdown/app/static/editor.js",
+  "from": "setSource(placeFootnoteDef(src.value.slice(0, a) + ref + src.value.slice(b), id, body.trim()), a + ref.length);\n      return id;",
+  "to": "setSource(placeFootnoteDef(ref + src.value, id, body.trim()), a + ref.length);\n      return id;",
+  "why": "the mark is not at the cursor",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "markdown/app/static/appedit.js",
+  "from": "'Not saved yet · kept on this device as you type'",
+  "to": "''",
+  "why": "nothing says it is not saved",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "markdown/app/static/appedit.js",
+  "from": "draft.clear(); say('Saved.');",
+  "to": "",
+  "why": "saved, the draft stays and nothing is said",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a picture and a recording at the cursor",
+  "file": "markdown/app/static/appedit.js",
+  "from": "K.pickFile('image/*').then(f => f && E.images([f]))",
+  "to": "K.pickFile('image/*').then(f => null)",
+  "why": "the picture chosen is dropped",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a picture and a recording at the cursor",
+  "file": "markdown/app/static/appedit.js",
+  "from": ".then(f => { if (f) return E.audio([f]); });",
+  "to": ".then(f => {});",
+  "why": "the recording is dropped",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "title and languages",
+  "file": "markdown/app/static/appedit.js",
+  "from": "fill($('#ae-t-target', box), L2.languages, h.target || E.lang().code);",
+  "to": "fill($('#ae-t-target', box), L2.languages, 'it');",
+  "why": "the sheet shows another language",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "title and languages",
+  "file": "markdown/app/static/appedit.js",
+  "from": "if (t && t !== h.title) v.title = t;",
+  "to": "",
+  "why": "the title typed is not written",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "title and languages",
+  "file": "markdown/app/static/appedit.js",
+  "from": "K.dialog({title: 'This name is already in use',",
+  "to": "K.dialog({title: 'Not saved',",
+  "why": "the reason is not said",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "title and languages",
+  "file": "markdown/app/static/appedit.js",
+  "from": "renames.incoming[ref === undefined ? '' : ref] = value;",
+  "to": "renames.existing[ref === undefined ? '' : ref] = value;",
+  "why": "the new name goes to nobody",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "drawings and maths from the row",
+  "file": "markdown/app/static/appedit.js",
+  "from": "run: () => click('#btn-math-editor')",
+  "to": "run: () => click('#btn-math-editorq')",
+  "why": "maths opens nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "drawings and maths from the row",
+  "file": "markdown/app/static/appedit.js",
+  "from": "run: () => click('#btn-latex-editor')",
+  "to": "run: () => click('#btn-latex-editorq')",
+  "why": "the drawing opens nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "exercises a chatbot wrote",
+  "file": "markdown/app/static/appedit.js",
+  "from": "          ok = !!n;",
+  "to": "          ok = true;",
+  "why": "an answer with no exercise is taken",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "exercises a chatbot wrote",
+  "file": "markdown/app/static/appedit.js",
+  "from": "        E.standalone(text);",
+  "to": "",
+  "why": "the exercises are not put in",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a word in the preview",
+  "file": "lib/devkit.js",
+  "from": "      if (b === picked) return;\n      mark(b);",
+  "to": "      if (b === picked) return;",
+  "why": "no mark by tap",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "lib/devkit.js",
+  "from": "timer = setTimeout(send, delay);",
+  "to": "timer = setTimeout(send, delay * 9);",
+  "why": "the draft leaves too late",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "lib/devkit.js",
+  "from": "function onHidden() { if (document.visibilityState === 'hidden' && (dirty || timer)) send(true); }",
+  "to": "function onHidden() {}",
+  "why": "hidden, nothing is sent",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "markdown/app/static/appedit.js",
+  "from": "if (text !== src.value) E.setSource(text,",
+  "to": "if (false) E.setSource(text,",
+  "why": "the draft is not put back",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "markdown/app/static/appedit.js",
+  "from": "say('Your changes not yet saved are back, as you left them.');",
+  "to": "",
+  "why": "nobody says they are back",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "markdown/app/static/appedit.js",
+  "from": ": DOC_URL;\n    if (K.leave)",
+  "to": ": BASE_URL + '/';\n    if (K.leave)",
+  "why": "← goes elsewhere",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "what is typed is kept as it is typed",
+  "file": "lib/devkit.js",
+  "from": "t.textContent = name + 'Changes not saved yet · '",
+  "to": "t.textContent = name + 'Draft · '",
+  "why": "the card says something else",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.js",
+  "from": "body: JSON.stringify({markdown: g.v.text, since: cur.names_mark || ''})",
+  "to": "body: JSON.stringify({markdown: cur.markdown, since: cur.names_mark || ''})",
+  "why": "the draft is not what is saved",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.js",
+  "from": "                  if (paths) location.reload();",
+  "to": "",
+  "why": "the page still shows the old text",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.js",
+  "from": "                return fetch(draftUrl(g.key), {method: 'DELETE', credentials: 'same-origin'}).then(function () {\n                  card.remove();",
+  "to": "                return Promise.resolve().then(function () {\n                  card.remove();",
+  "why": "the draft stays after it is saved",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a half-written document thrown away",
+  "file": "lib/devkit.js",
+  "from": "              if (!yes) return;\n              Promise.all([fetch(draftUrl(g.key), {method: 'DELETE', credentials: 'same-origin'}),",
+  "to": "              if (!yes) return;\n              Promise.all([Promise.resolve(),",
+  "why": "thrown away, the draft is still there",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a half-written document thrown away",
+  "file": "lib/devkit.js",
+  "from": "    docEdit();\n    if (location.pathname",
+  "to": "    docEdit();\n    document.addEventListener('click', function (e) { if (/Throw them/.test(e.target.textContent)) draft.list().then(function (j) { j.drafts.forEach(function (d) { fetch(draftUrl(d.key), {method: 'DELETE'}); }); }); }, true);\n    if (location.pathname",
+  "why": "thrown away with no question",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a half-written document thrown away",
+  "file": "lib/devkit.js",
+  "from": "ok: 'Throw them away', cancel: 'Keep them'}).then(function (yes) {\n              if (!yes) return;",
+  "to": "ok: 'Throw them away', cancel: 'Keep them'}).then(function (yes) {\n              if (yes) { keep.click(); return; }",
+  "why": "thrown away, it is saved",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the shelf with a half-written document",
+  "file": "lib/devkit.js",
+  "from": "|| id) + ': ';",
+  "to": "|| id) + ' ';",
+  "why": "the title is not set apart",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the shelf with a half-written document",
+  "file": "lib/devkit.js",
+  "from": "go.addEventListener('click', function () { location.href = editUrl(path); });",
+  "to": "go.addEventListener('click', function () { location.href = path; });",
+  "why": "Continue opens the page to read",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "undo after Android ended the page",
+  "file": "markdown/app/static/appedit.js",
+  "from": "      unpackUndo(v.undo);\n",
+  "to": "",
+  "why": "the history is lost",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "undo after Android ended the page",
+  "file": "markdown/app/static/editor.js",
+  "from": "if (!force && now - hist.last < 700 && hist.idx > 0) {",
+  "to": "if (!force && hist.idx > 0) {",
+  "why": "everything typed is one step",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "undo after Android ended the page",
+  "file": "markdown/app/static/editor.js",
+  "from": "    if (hist.idx < hist.stack.length - 1) {\n      hist.idx++;",
+  "to": "    if (hist.idx < hist.stack.length - 1) {\n      ",
+  "why": "redo does nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a document longer than a draft holds",
+  "file": "markdown/app/static/appedit.js",
+  "from": "    else if (bytes(text) <= LIMIT) v.text = text;",
+  "to": "    else if (bytes(text) <= LIMIT * 9) v.text = text;",
+  "why": "the whole of a long text is sent",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a document longer than a draft holds",
+  "file": "markdown/app/static/appedit.js",
+  "from": "return savedText.slice(0, t.p) + t.mid + savedText.slice(savedText.length - t.q);",
+  "to": "return savedText;",
+  "why": "the change is not put back",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a document longer than a draft holds",
+  "file": "markdown/app/static/appedit.js",
+  "from": "tooLong ? 'Not saved yet · too long to keep as you type: save to keep it' :",
+  "to": "",
+  "why": "it is not said that it cannot be kept",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "back, in order",
+  "file": "lib/devkit.js",
+  "from": "      entry = pushBack(function () { entry = null; clear(); });",
+  "to": "",
+  "why": "back does not know of the mark",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "back, in order",
+  "file": "lib/devkit.js",
+  "from": "if (wantBack && !entry) entry = pushBack(function () { entry = null; shown = 'a'; apply(); });",
+  "to": "",
+  "why": "back does not know of the preview",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "no computer to draw or to print",
+  "file": "markdown/app/static/appedit.js",
+  "from": ".concat(NOTE || !partner ? [] : [['PDF…'",
+  "to": ".concat(NOTE ? [] : [['PDF…'",
+  "why": "a PDF button that can do nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "no computer to draw or to print",
+  "file": "markdown/app/static/appedit.js",
+  "from": "    if (!NOTE && !partner) {\n      const n =",
+  "to": "    if (false) {\n      const n =",
+  "why": "nothing says why there is no PDF",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a note of a book",
+  "file": "lib/devkit.js",
+  "from": "      location.href = url;\n    }).observe(box,",
+  "to": "    }).observe(box,",
+  "why": "the note does not open as a page",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a note of a book",
+  "file": "markdown/app/static/appedit.js",
+  "from": "BASE_URL.indexOf('/books/') === 0 ? '/reader/' : '/')",
+  "to": "'/')",
+  "why": "← does not go to the reader",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a note of a book",
+  "file": "lib/devkit.js",
+  "from": "    try { session(UP, new URL(href, location.href).pathname); } catch (e) { /* a bad address goes as it is */ }",
+  "to": "",
+  "why": "the book opens at its top",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "each line its own way, phone",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae #src[data-lines=own]{unicode-bidi:plaintext;text-align:start}",
+  "to": "",
+  "why": "every line goes the way of the whole",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "every line one way",
+  "file": "markdown/app/static/editor.js",
+  "from": "if (APP) src.dataset.lines = chosenDir ? \"one\" : \"own\";",
+  "to": "if (APP) src.dataset.lines = \"own\";",
+  "why": "the choice is not drawn",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "every line one way",
+  "file": "markdown/app/static/editor.js",
+  "from": "if (id) localStorage.setItem(DIR_KEY + id, v);",
+  "to": "if (id) ;",
+  "why": "the choice is not kept",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "every line one way",
+  "file": "markdown/app/static/appedit.js",
+  "from": "const now = D.chosen() || 'own';",
+  "to": "const now = D.chosen() || 'rtl';",
+  "why": "another choice is shown as the one in use",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "every line one way",
+  "file": "markdown/app/static/appedit.js",
+  "from": "if (v === 'own') D.own(); else",
+  "to": "",
+  "why": "there is no way back to each its own",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the face of a right-to-left text",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae #src[data-face]{font-family:var(--src-face);font-size:16px}",
+  "to": "",
+  "why": "the monospace in place of the face",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the face of a right-to-left text",
+  "file": "markdown/app/static/editor.js",
+  "from": "src.dir = rtl ? \"rtl\" : \"ltr\";",
+  "to": "src.dir = \"ltr\";",
+  "why": "written left to right",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "spelling",
+  "file": "markdown/app/static/appedit.js",
+  "from": "return localStorage.getItem(SPELL_KEY) === '1';",
+  "to": "return localStorage.getItem(SPELL_KEY) !== '1';",
+  "why": "spelling is on until it is turned on",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: the lesson, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "word: 'Translit', title: 'The language",
+  "to": "word: 'Transliterated words', title: 'The language",
+  "why": "a word wider than its button",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: English about Italian, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "    persian() ? {id: 'zwnj', label: '|', word: 'ZWNJ'",
+  "to": "    true ? {id: 'zwnj', label: '|', word: 'ZWNJ'",
+  "why": "ZWNJ where nobody writes Persian",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: the lesson, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:column;",
+  "to": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:row;",
+  "why": "the word beside the sign",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor in the dark",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae{--dk-bg:var(--card,var(--chrome-panel,#fff));",
+  "to": "body.ae{--dk-bg:#fff;",
+  "why": "the text on white in the dark",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor in the light",
+  "file": "markdown/app/static/appedit.css",
+  "from": "--dk-dim:var(--graytx,var(--chrome-mut,#635358));",
+  "to": "--dk-dim:#aaa;",
+  "why": "the small words too faint",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor in the sepia",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae{--dk-bg:var(--card,var(--chrome-panel,#fff));",
+  "to": "body.ae{--dk-bg:#fff;",
+  "why": "white in the sepia",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a preview behind the text",
+  "file": "markdown/app/static/editor.js",
+  "from": "say = (appDrawn.err ? \"Could not draw it again: \" + appDrawn.err + \" · \" : \"\")\n      + \"shows the text of \" + hhmm(appDrawn.at);",
+  "to": "say = \"\";",
+  "why": "it is not said that the preview is old",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a preview behind the text",
+  "file": "markdown/app/static/editor.js",
+  "from": "appDrawn = {at: new Date(), text: sent, err: \"\"};",
+  "to": "appDrawn = {at: new Date(), text: \"\", err: \"\"};",
+  "why": "the time is always there",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the preview at its end, side by side",
+  "file": "markdown/app/static/editor.js",
+  "from": "    const baseMargin = alignState.base;\n",
+  "to": "    const baseMargin = alignState.base; sheet.style.marginTop = '';\n",
+  "why": "the preview measured with its shift off: it leaves its end (the fault mended in a0.8.8)",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the preview at its end, side by side",
+  "file": "markdown/app/static/editor.js",
+  "from": "const rows = measureRows();\n    // measure",
+  "to": "const rows = measureRows(); scroller.scrollTop -= 1;\n    // measure",
+  "why": "each line-up moves the preview: the mark goes",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "markdown/app/static/editor.js",
+  "from": "src.addEventListener(\"scroll\", () => syncFrom(\"src\"), {passive: true});",
+  "to": "",
+  "why": "the preview does not follow the text",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's layouts, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a picture and a recording at the cursor",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a note of a book",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "every line one way",
+  "file": "lib/devkit.css",
+  "from": ".dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);",
+  "to": ".dk-btn{min-height:20px;max-height:30px;min-width:20px;",
+  "why": "the kit's buttons too low for a finger",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-keybar [data-dk=more]{position:sticky;right:0;margin-left:0}",
+  "to": ".dk-keybar [data-dk=more]{position:relative;left:60px;margin-left:0}",
+  "why": "the row's ⋯ off the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone-sideways",
+  "file": "markdown/app/static/appedit.css",
+  "from": "html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row > .preview-pane,\n",
+  "to": "",
+  "why": "the preview stays while typing sideways",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's keyboard, phone-sideways",
+  "file": "lib/devkit.css",
+  "from": "html[data-form=short][data-keyboard=up] [data-dk-fold]",
+  "to": "html[data-form=none][data-keyboard=up] [data-dk-fold]",
+  "why": "the bar stays while typing sideways",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor's preview, phone",
+  "file": "markdown/app/static/appedit.js",
+  "from": "L.toText(line, 0.33); setTimeout(caretUp, 200);",
+  "to": "setTimeout(() => { src.scrollTop = 0; }, 400);",
+  "why": "the line not brought in sight",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "title and languages",
+  "file": "markdown/app/static/appedit.css",
+  "from": ".ae-field input,.ae-field select,.ae-field textarea{width:100%;box-sizing:border-box;min-height:48px;",
+  "to": ".ae-field input,.ae-field select,.ae-field textarea{width:140%;box-sizing:border-box;height:24px;",
+  "why": "the fields too low, and past the edge",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "written on the device and saved",
+  "file": "lib/devkit.js",
+  "from": "      caretInView(f, barH);\n",
+  "to": "",
+  "why": "the caret is not brought above the row",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a picture and a recording at the cursor",
+  "file": "markdown/app/store.py",
+  "from": "    (d / final).write_bytes(data)\n    if ext == \".pdf\":",
+  "to": "    if ext == \".pdf\":",
+  "why": "the picture is said to be kept and is not",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "an exercise at the cursor",
+  "file": "markdown/app/static/exform.js",
+  "from": "      if (!openExerciseMarkdown(block, Object.assign({}, opts, {mode: \"add\"}))) exAppPaste(opts, area.value);",
+  "to": "      openExerciseMarkdown(block.replace('on the phone', ''), Object.assign({}, opts, {mode: \"add\"}));",
+  "why": "the form loses words of what was pasted",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a word in the preview",
+  "file": "markdown/app/static/app.js",
+  "from": "    if (span !== target) show(span);\n  });\n  container.addEventListener(\"mouseout\"",
+  "to": "  });\n  container.addEventListener(\"mouseout\"",
+  "why": "no cloud over a word",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the page of a half-written document",
+  "file": "lib/devkit.css",
+  "from": ".dk-halfway-row{display:flex;gap:var(--dk-gap);flex-wrap:wrap}",
+  "to": ".dk-halfway-row{display:flex;gap:var(--dk-gap);width:900px}",
+  "why": "the card wider than the screen",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "back, in order",
+  "file": "markdown/app/static/appedit.js",
+  "from": ": DOC_URL;\n    if (K.leave)",
+  "to": ": BASE_URL + '/';\n    if (K.leave)",
+  "why": "leaving goes elsewhere",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "spelling",
+  "file": "markdown/app/static/appedit.js",
+  "from": "const on = spelling();\n",
+  "to": "const on = false;\n",
+  "why": "the switch changes nothing",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: a Persian document, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:column;",
+  "to": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:row;",
+  "why": "the word beside the sign",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the words under the row's signs: English about Italian, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:column;",
+  "to": ".dk-keybar .dk-btn.dk-key-worded{flex-direction:row;",
+  "why": "the word beside the sign",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor in the sepia",
+  "file": "markdown/app/static/appedit.css",
+  "from": "--dk-dim:var(--graytx,var(--chrome-mut,#635358));",
+  "to": "--dk-dim:#aaa;",
+  "why": "the small words too faint",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "the editor in the light",
+  "file": "markdown/app/static/appedit.css",
+  "from": "body.ae{--dk-bg:var(--card,var(--chrome-panel,#fff));",
+  "to": "body.ae{--dk-bg:#222;",
+  "why": "dark in the light",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a preview behind the text",
+  "file": "markdown/app/static/editor.js",
+  "from": "      sheet.innerHTML = data.doc.html;\n      freshMedia(sheet, DOC_ID);\n      // the prose",
+  "to": "      if (!appDrawn.err) sheet.innerHTML = data.doc.html;\n      freshMedia(sheet, DOC_ID);\n      // the prose",
+  "why": "drawn again it still shows the old text",
+  "reddens": []
+ },
+ {
+  "in": "page/studio-app-editor.mjs",
+  "test": "a note of a book",
+  "file": "markdown/app/static/editor.js",
+  "from": "let a = await send(path, {method, json: {markdown: sent, since}});",
+  "to": "let a = await send(path, {method, json: {markdown: sent.replace(/written on/g, 'on'), since}});",
+  "why": "not what was written is saved",
+  "reddens": []
+ }
+]

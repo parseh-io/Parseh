@@ -72,7 +72,7 @@ plain number for every store written without a stamp (a book's book.json and
 its narration's timings.json, a deck's schedule, a video's waveform.json, the
 studio's documents, the Anki decks, the settings in config/, the databases
 the optional tools build in dict/, corpus/ and components/ ...).  Every place
-a person's things are kept has at least one (tests/test_version.py holds
+a person's things are kept has at least one (tests/smart/fn/install-version.py holds
 that against lib/release.py's list of them).  FORMATS below names where each
 one is kept; formats() gathers them into one dict, which the release manifest
 (.parseh-release.json) carries; and the updater will not, unless the person
@@ -200,7 +200,7 @@ RETIRED_LLM_FORMAT = 1
 # holding it; what it is, in the words the updater says it to a person in).
 # A constant is either a stamp the files carry, "<name>/<number>", or a plain
 # number for a store written without one.  EVERY store Parseh writes has a row
-# here, and tests/test_version.py fails when a new one is not -- a stamp
+# here, and tests/smart/fn/install-version.py fails when a new one is not -- a stamp
 # written anywhere, or a file kept in config/.
 FORMATS = {
     "parseh-speech": ("lib/speechconfig.py", "STORE_FORMAT", "speech preferences (config/speech.json)"),

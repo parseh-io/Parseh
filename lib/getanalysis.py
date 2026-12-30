@@ -404,6 +404,7 @@ def backends():
 
 def status():
     """Everything the page draws, from files alone.  It loads nothing."""
+    now = job()                 # before the files: one that ends meanwhile is not said done beside "not here" (getsentmodel)
     models = []
     for code, pin in pins.UDPIPE_MODELS.items():
         models.append({"code": code, "treebank": pin["treebank"], "bytes": pin["bytes"],
@@ -425,7 +426,7 @@ def status():
                          "mb": pins.VOCALISER_MB if vocaliser_program() else pins.PROGRAM_MB["rawi"],
                          "loaded": "ar" in WORKER_PROGRAM.loaded.get("rawi", ()) or
                                    "ar" in VOCALISER_PROGRAM.loaded.get("rawi", ())}},
-            "models": models, "job": job(), "cannot": cannot_run()}
+            "models": models, "job": now, "cannot": cannot_run()}
 
 
 def installed():

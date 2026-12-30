@@ -268,6 +268,18 @@ def serve_it(tmp, port):
         return page_doc(h, *a)
     studio.ROUTES[:] = [(m, p, slow_page if f is page_doc else f) for (m, p, f) in studio.ROUTES]
     studio.PAGES = tuple(slow_page if f is page_doc else f for f in studio.PAGES)
+    # A SHARED SCRIPT SLOW TO COME (partUpdate): the seconds <tmp>/script-delay
+    # holds, slept before lib/parseh.js is sent
+    get = serve.Handler.do_GET
+
+    def slow_script(h):
+        if h.path.split("?")[0] == "/lib/parseh.js":
+            try:
+                time.sleep(float((tmp / "script-delay").read_text()))
+            except (OSError, ValueError):
+                pass
+        return get(h)
+    serve.Handler.do_GET = slow_script
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, False, "tray")
 

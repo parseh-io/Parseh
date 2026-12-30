@@ -240,6 +240,11 @@ def _write(doc):
 def identity(make=True):
     """{"install", "name", "created", "key": {...} | None, "protocol"}; made on
     the first call (with no key: that is ensure()'s)."""
+    # A first start writes four files under _LOCK, each waiting for the disk: once the identity is there, who only
+    # reads it does not wait for the key (the file is replaced whole; where an open one cannot be, the lock as before)
+    doc = _read() if os.name == "posix" else None
+    if doc is not None:
+        return dict(doc, protocol=PROTOCOL)
     with _LOCK:
         doc = _read()
         if doc is None:

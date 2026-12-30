@@ -29,6 +29,24 @@ green checks too, `--journeys` adds the journeys, `--record file.json` keeps wha
 - There is **no second try, no list of known reds and no longer limit**. The one real-time stop (30 s for the browser to do
   what it was told, 120 s of the processor's time for a process) ends what would never end, and says what was missing.
 
+### And a journey's red, on a computer with much to do
+
+A journey runs in real time, so the computer's load reaches it. What keeps its red to Parseh's own faults:
+
+- **It goes only where a person can go**: `t.open`, `t.press`, no state written into the browser's stores by hand. A state
+  no person can bring about is a state Parseh may well be wrong in.
+- **It presses only a page at rest** (`t.press` waits for it): loaded, and everything it asked answered. Pressed earlier,
+  which came first, the press or a late answer, would be the load's to say.
+- **It waits for a state, never for a time**, and between two steps it asks nothing about how long something took.
+- **A red says what was going on**: what the page shows and keeps, its last 60 requests and answers with their seconds, what
+  the server printed. A page that waits for nothing and stands in the wrong place is Parseh's fault; a request that never
+  came back says which.
+
+**The limit, plainly**: each wait ends after 30 seconds of real time. A computer that gives the server or the browser no
+turn for 30 seconds makes a journey red with nothing wrong in Parseh, and nothing here can prevent it: the trace then
+shows requests going out and coming back slowly. A and B have no such limit. So a journey asks little, and whatever A or B can see
+is not asked in one.
+
 ## Each check can fail
 
 ```bash
@@ -71,7 +89,17 @@ page('words: a pair', {scene: 'words/pair', form: 'phone', open: true}, async t 
 
 - Forms: `phone`, `phone-sideways`, `tablet`, `tablet-sideways`, `split`, `tablet-768`, `tablet-1133`, `tablet-mouse`, `mobile`
   (a phone's browser), `desk`. `dark: true`. A loop over forms names the form in the test and in the check (`phone: …`).
+- Chance: `chance: 0.5`, or a list taken in its order, is what `Math.random` gives the page; `await t.chance(0.1)` changes it in the
+  open page. With neither it is one sequence, the same at every run. Python's `random` starts from one seed in each test too.
 - Options: `storage`, `cookies`, `allow` (permissions), `refusals` (answers of 400 and over that are meant).
+- Sound and film play in the page's time (`playing.mjs`): `t.move(3000)` is three seconds of them. `t.heard()` is what was
+  heard, `[[file, from, to], …]`; `t.player('#a')` where it stands. While something plays, `settle` gives the page 300 ms.
+- `youtube: {ID: {length: 45}}` puts one stand-in in the place of YouTube's player (`youtube.mjs`): `t.tube.calls()`, `state()`,
+  `person('pause')`; `{error: 150}` a refusal, `{script: 'away'}` or `'waits'` a YouTube that is not reached, or late.
+- `const b = await t.second('/words/')` is another tab of the same browser, with all that `t` has; `t.opened()` the one a page opened.
+- The clipboard: `t.copied()` is what the page copied, `t.clipboard('words')` what another program left there, `t.paste('words')` or
+  a file. As in Firefox and Safari a page copies only within 5 seconds of a touch; `clipboard: 'refused'`, or `'plain'` (none but
+  the older way, as over http). `t.gave()` is the files handed over, `[{name, type, text, bytes}]`; `share: 'taken'` (`taking.mjs`).
 - Seeing: `text`, `texts`, `count`, `attr`, `shown`, `box`, `sideways`, `small` (under a finger's size), `see(fn)` for the rest.
 - Doing: `press`, `hold`, `type`, `fill`, `key`, `choose`, `drag`, `compose` (an IME), `turn`, `keyboard`, `back`, `reload`.
 - Answers: `t.holdAnswer(/POST .*answer/)` keeps one back until `go()`; `{lose: 'before'}` or `'after'` loses it; `t.wrote(/…/)`
@@ -86,11 +114,23 @@ page('words: a pair', {scene: 'words/pair', form: 'phone', open: true}, async t 
 **A stand-in** is for what is not Parseh's: `s.web((r"^https://…", b"…", seconds), …)` for the network (`web.py`), a function
 of the test's in place of a model or a long build. Not for a part of Parseh another check does not cover.
 
-**A journey** is written last, when neither of the others can see the fault. It asks little on its way.
+- **The models** (`models.py`): `s.models.speech([(0, 2, "uno due")])`, `.analyzer({"gatti": ("gatto", "NOUN")})`,
+  `.translator(fn)`, `.glossing(score=…, write=…)`, `.program("xworker.py", fn)` for any other, `.stops(name)`, `.asked`. They count as
+  installed, and Parseh talks to them as it does to the real ones: only the program at the other end is a function. In a
+  function's test `t.models`. `journey/models.mjs` holds each to the real one, where `PARSEH_KEPT_MODELS` names a folder that has it.
+- **A second computer** (`partner.py`): `p = s.partner("Anna's", fill)`, paired already; `p.post(…)`, `p.sync()`, `p.gone()`, `p.silent()`,
+  `p.back()`, `p.loses(step)`. It is a process of its own with files of its own, and the two sync by Parseh's own code; the wire alone is stood in for.
+
+**A journey** is written last, when neither of the others can see the fault. It asks little on its way. `t.open(path)`,
+`t.press(sel)`, `t.until('what is waited for', () => …)`; `journey/words.mjs` is the shortest example.
+It stands on a scene, as a page test does (`scene: 'words/door'`), with a whole server behind it (`house.py`): `await t.off()`,
+`t.silent()`, `t.on()` for a computer that goes away and comes back, `await t.worker()` where the page's service worker is what is
+tried (`journey/away.mjs`). `engine: 'firefox'` is the same journey in the computer's own Firefox, for what an engine does its own way.
 
 ## The files
 
 `run.py` starts everything: it reads Parseh once, then each file of A and each page is a fork of it. `run.mjs` is its
-browser side, `stage.mjs` the page (`page`, `t`), `scene.py` and `door.py` what answers it, `fn.py` and `fn.mjs` the functions,
-`clock.py` the time, `web.py` the network, `prove.py` and `broken.py` the faults, `journey.mjs`, `journeys.*` the journeys.
+browser side, `stage.mjs` the page (`page`, `t`), `playing.mjs` and `youtube.mjs` what plays in it, `taking.mjs` what it copies and gives to save, `scene.py` and `door.py` what answers it, `fn.py` and `fn.mjs` the functions,
+`tree.py` where Parseh's files are for a test,
+`clock.py` the time, `web.py` the network, `models.py` the models, `partner.py` another computer, `prove.py` and `broken.py` the faults, `journey.mjs`, `journeys.*` the journeys, `house.py` and `firefox.mjs` what they run on.
 Their own tests are `fn/tools.py` and `page/tools.mjs`. It needs a system that can fork: Linux or macOS.

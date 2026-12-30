@@ -1,0 +1,43 @@
+[
+ {
+  "in": "fn/core-edits.py",
+  "test": "a book's chunks, all edited at once",
+  "file": "lib/texwrite.py",
+  "from": "    tmp = pathlock.tmp(path)",
+  "to": "    tmp = pathlock.tmp(path)\n    open(path + \".left.tmp\", \"w\").close()",
+  "reddens": [
+   "nothing half-written is left"
+  ]
+ },
+ {
+  "in": "fn/core-edits.py",
+  "test": "a book's chunks, all edited at once",
+  "file": "serve.py",
+  "from": "            r = texwrite.edit_chunk(here[\"path\"], index - here[\"first\"], fields)",
+  "to": "            pass",
+  "reddens": [
+   "and every one, six or more, is in the chapter",
+   "every edit is answered as made"
+  ]
+ },
+ {
+  "in": "fn/core-edits.py",
+  "test": "a video's notes, all edited at once",
+  "file": "serve.py",
+  "from": "            r = annwrite.edit_chunk(d, seg, chunk, fields)",
+  "to": "            pass",
+  "reddens": [
+   "and every one, six or more, is in the video's file",
+   "every edit is answered as made"
+  ]
+ },
+ {
+  "in": "fn/core-edits.py",
+  "test": "a video's notes, all edited at once",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    tmp = pathlock.tmp(path)        # this write's own name (TO-DO §3.10)",
+  "to": "    tmp = pathlock.tmp(path)\n    open(path + \".left.tmp\", \"w\").close()",
+  "why": "a second half-made file beside the real one",
+  "reddens": []
+ }
+]

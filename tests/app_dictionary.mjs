@@ -11,8 +11,7 @@
      - Translate: no translator on the device, so the page offers "Send to <computer>"; the computer's line comes back
        through the jobs, under its original, said to be a machine's, and is KEPT in the device's tree;
      - Gloss with Parseh on the device offers the gloss job (lib/jobs.js), and says when no paired computer can do it;
-     - the computer stopped (SIGSTOP): the search and the entry still read, from the device's own file, and the kept
-       translation is still drawn;
+     - the computer that goes silent is a journey (tests/smart/journey/dictionary-away.mjs);
      - the computer's own door (no dictionary there) says none is here and offers Reading help.
    Screenshots, light and dark, in every form: SHOTS=<dir>.
 
@@ -167,16 +166,6 @@ try {
                              !document.querySelector('[data-dd-gloss]').disabled, null, {timeout: 15000});
   assert(true, 'closed, the page says why and its button can be pressed again: ' +
         (await page.locator('[data-dd-said]').innerText()));
-
-  dev.partnerAway();
-  await page.reload();
-  await page.waitForSelector('[data-dd-mt]', {timeout: 30000});
-  assert((await page.locator('[data-dd-mt]').count()) === 2, 'with the computer away the entry reads from the device\'s file, its kept translation drawn');
-  await page.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent('کتاب‌ها'), {timeout: 30000});
-  await page.waitForSelector('.dd-hits a.dd-head', {timeout: 30000});
-  const fa = await page.locator('.dd-hits li').first().innerText();
-  assert(/کتاب/.test(fa) && /-hā taken off/.test(fa), 'with the computer away a Persian plural is found by its own endings: ' + fa.replace(/\s+/g, ' '));
-  dev.partnerBack();
 
   // the device's Settings -> Reading help: each language's own dictionaries, with their sizes, Get and Remove
   await page.goto(dev.base + '/m/settings/reading/', {timeout: 60000});

@@ -1,0 +1,194 @@
+[
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "each language's lookup",
+  "file": "lib/resolve.py",
+  "from": "    return default_lookup(base) == \"new\"          # none",
+  "to": "    return default_lookup(base) != \"new\"          # none",
+  "reddens": [
+   "fa: its default answers",
+   "ar: its default answers",
+   "it: its default answers",
+   "ja: its default answers",
+   "fr: its default answers",
+   "de: its default answers",
+   "tr: its default answers",
+   "hi: its default answers",
+   "es: its default answers",
+   "zh: its default answers",
+   "ca: its default answers"
+  ],
+  "why": "the other is taken for the default"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "each language's lookup",
+  "file": "lib/lookupboth.py",
+  "from": "    same = found(theirs) == found(mine)",
+  "to": "    same = found(theirs) is found(mine)",
+  "reddens": [
+   "fa: the other, asked for, agrees on a word written as it is",
+   "ar: the other, asked for, agrees on a word written as it is",
+   "it: the other, asked for, agrees on a word written as it is",
+   "ja: the other, asked for, agrees on a word written as it is",
+   "fr: the other, asked for, agrees on a word written as it is",
+   "de: the other, asked for, agrees on a word written as it is",
+   "tr: the other, asked for, agrees on a word written as it is",
+   "hi: the other, asked for, agrees on a word written as it is",
+   "es: the other, asked for, agrees on a word written as it is",
+   "zh: the other, asked for, agrees on a word written as it is",
+   "ca: the other, asked for, agrees on a word written as it is"
+  ],
+  "why": "two answers that are the same are not seen to be"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "each language's lookup",
+  "file": "lib/resolve.py",
+  "from": "    if chose in (\"new\", \"established\"):\n        return chose == \"new\"\n    return default_lookup",
+  "to": "    if chose in (\"new\", \"established\"):\n        return chose != \"new\"\n    return default_lookup",
+  "reddens": [
+   "fa: established chosen, it answers",
+   "fa: new chosen, it answers",
+   "ar: established chosen, it answers",
+   "ar: new chosen, it answers",
+   "it: established chosen, it answers",
+   "it: new chosen, it answers",
+   "ja: established chosen, it answers",
+   "ja: new chosen, it answers",
+   "fr: established chosen, it answers",
+   "fr: new chosen, it answers",
+   "de: established chosen, it answers",
+   "de: new chosen, it answers",
+   "tr: established chosen, it answers",
+   "tr: new chosen, it answers",
+   "hi: established chosen, it answers",
+   "hi: new chosen, it answers",
+   "es: established chosen, it answers",
+   "es: new chosen, it answers",
+   "zh: established chosen, it answers",
+   "zh: new chosen, it answers",
+   "ca: established chosen, it answers",
+   "ca: new chosen, it answers"
+  ],
+  "why": "the choice is taken the wrong way"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "each language's lookup",
+  "file": "lib/lookupboth.py",
+  "from": "\"used_name\": NAMES[used], \"other\": other,",
+  "to": "\"used_name\": NAMES[used], \"other\": used,",
+  "reddens": [
+   "fa: both chosen, its default answers first and the other is given",
+   "ar: both chosen, its default answers first and the other is given",
+   "it: both chosen, its default answers first and the other is given",
+   "ja: both chosen, its default answers first and the other is given",
+   "fr: both chosen, its default answers first and the other is given",
+   "de: both chosen, its default answers first and the other is given",
+   "tr: both chosen, its default answers first and the other is given",
+   "hi: both chosen, its default answers first and the other is given",
+   "es: both chosen, its default answers first and the other is given",
+   "zh: both chosen, its default answers first and the other is given",
+   "ca: both chosen, its default answers first and the other is given"
+  ],
+  "why": "the same one is asked twice"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "each language's lookup",
+  "file": "lib/lookupboth.py",
+  "from": "os.path.isfile(os.path.join(HERE, \"lang\", \"%s.lookup.json\" % _base(code)))",
+  "to": "bool(code)",
+  "reddens": [
+   "en: one lookup only, and no other is asked"
+  ],
+  "why": "every language is said to have two"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "a language whose default hangs on its analyzer",
+  "file": "lib/resolve.py",
+  "from": "    return default_lookup(base) == \"new\"          # none",
+  "to": "    return default_lookup(base) != \"new\"          # none",
+  "reddens": [
+   "tr: with its analyzer the new lookup is the default"
+  ],
+  "why": "the other is taken for the default"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "a language whose default hangs on its analyzer",
+  "file": "lib/resolve.py",
+  "from": "if L is None or not getattr(L, \"new_lookup\", False):\n        return \"established\"",
+  "to": "if L is None:\n        return \"established\"",
+  "reddens": [
+   "fa: an analyzer changes nothing, its default hangs on none"
+  ],
+  "why": "the row is not read"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "the Dictionary by one lookup and by the other",
+  "file": "lib/resolve.py",
+  "from": "    if chose in (\"new\", \"established\"):\n        return chose == \"new\"\n    return default_lookup",
+  "to": "    if chose in (\"new\", \"established\"):\n        return chose != \"new\"\n    return default_lookup",
+  "reddens": [
+   "fa, established: what it finds",
+   "fa, new: what it finds",
+   "fr, established: what it finds",
+   "fr, new: what it finds"
+  ],
+  "why": "the choice is taken the wrong way"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "the Dictionary by one lookup and by the other",
+  "file": "lib/lookupboth.py",
+  "from": "or not (ask == \"other\" or st[\"choice\"] == \"both\")",
+  "to": "",
+  "reddens": [
+   "fa, established: the other is not asked unless a person asks",
+   "fa, new: the other is not asked unless a person asks",
+   "fr, established: the other is not asked unless a person asks",
+   "fr, new: the other is not asked unless a person asks"
+  ],
+  "why": "asked every time"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "the Dictionary by one lookup and by the other",
+  "file": "lib/lookupboth.py",
+  "from": "with asked(code, st[\"other\"]):",
+  "to": "with asked(code, st[\"used\"]):",
+  "reddens": [
+   "fa, established: asked for, the other's answer beside it",
+   "fa, new: asked for, the other's answer beside it",
+   "fr, established: asked for, the other's answer beside it",
+   "fr, new: asked for, the other's answer beside it"
+  ],
+  "why": "the same one is asked twice"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "a choice changes only its language",
+  "file": "lib/resolve.py",
+  "from": "    return default_lookup(base) == \"new\"          # none",
+  "to": "    return default_lookup(base) != \"new\"          # none",
+  "reddens": [
+   "the others keep their own"
+  ],
+  "why": "the other is taken for the default"
+ },
+ {
+  "in": "fn/dictionary-both.py",
+  "test": "a choice changes only its language",
+  "file": "lib/prefs.py",
+  "from": "    return v if v in LOOKUP_VALUES else \"\"",
+  "to": "    return \"\"",
+  "reddens": [
+   "a value that is none of the three is not taken"
+  ],
+  "why": "the choice is not read"
+ }
+]

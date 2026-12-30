@@ -89,6 +89,7 @@ def _path_of(size):
 
 
 def status():
+    now = job()                 # before the files: one that ends meanwhile is not said done beside "not here" (getsentmodel)
     rec = glossmodel.writing_record() or {}
     have = {k: os.path.isfile(_path_of(k)) and os.path.getsize(_path_of(k)) == v["size"]
             for k, v in glossmodelwrite.SIZES.items()}
@@ -104,7 +105,7 @@ def status():
             "write_from": glossmodel.write_from(rec), "write_from_pin_on": glossmodelwrite.PIN_WRITE_ON,
             "measured": _measured(),
             "part": {k: n for k, n in part.items() if n},
-            "job": job(), "asked_per_page": ASKED_PER_PAGE,
+            "job": now, "asked_per_page": ASKED_PER_PAGE,
             "in_use": glossmodel._W.get("writer") is not None}
 
 
