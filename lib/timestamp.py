@@ -652,6 +652,11 @@ def write_comments(path, chapter, dry=False):
     return sum(len(v) for v in ins.values())
 
 
+# The status --spread ends with when the stretch holds times that are real: the one refusal the server answers with a
+# question of its own (serve.py _narration_spread), told by this number and never by the words, which are the terminal's.
+REAL_TIMES = 3
+
+
 # ------------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser()
@@ -806,10 +811,11 @@ def main():
         if real and not args.force:
             said = real[0].num if len(real) == 1 else "%s to %s" % (real[0].num,
                                                                     real[-1].num)
-            sys.exit("%s covers %d subparagraph%s already timed for real (%s): "
-                     "--force to lay a guess over them"
-                     % (nid or "that recording", len(real),
-                        "" if len(real) == 1 else "s", said))
+            print("%s covers %d subparagraph%s already timed for real (%s): "
+                  "--force to lay a guess over them"
+                  % (nid or "that recording", len(real),
+                     "" if len(real) == 1 else "s", said), file=sys.stderr)
+            sys.exit(REAL_TIMES)
         for x, (t0, t1) in zip(region, spread(region, seconds)):
             x.t0, x.t1, x.conf, x.src, x.nid = t0, t1, 0.3, "spread", nid
         written = 0

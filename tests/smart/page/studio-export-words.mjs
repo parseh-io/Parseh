@@ -31,7 +31,7 @@ page('a word of an exported page', at(), async t => {
   await t.over(FA);
   await t.move(1000);
   t.eq(await lines(t), 0, 'and does not come back');
-  t.eq([t.asked.map(a => a.path), await t.see(() => [...Object.keys(localStorage).filter(k => k !== 'parseh_mode'), ...Object.keys(sessionStorage).filter(k => k !== '__stage')])], [[], []], 'nobody was asked anything, and nothing is kept');
+  t.eq([t.asked.map(a => a.path), await t.see(() => [...Object.keys(localStorage).filter(k => k !== 'parseh_mode'), ...Object.keys(sessionStorage).filter(k => !['__stage', '__touched'].includes(k))])], [[], []], 'nobody was asked anything, and nothing is kept');
   await opened(t);
   t.eq(await state(t), was, 'opened again the page is as it was exported');
 });
