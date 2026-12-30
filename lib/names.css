@@ -34,3 +34,7 @@
 .nm-job{margin-top:.6rem}
 .nm-job-line{margin:0}
 @media (max-width:600px){.nm-main{padding:.6rem .8rem 3rem}.nm-in{max-width:none}}
+/* in the app each is as large as a finger needs, as the kit's (lib/appkit.css); the space for it is the control's own */
+html[data-app] .nm-main button,html[data-app] .nm-in{min-height:48px}
+html[data-app] .nm-main button{min-width:48px}
+html[data-app] :is(.nm-backlink,.nm-at){display:inline-flex;align-items:center;min-height:48px;min-width:48px}

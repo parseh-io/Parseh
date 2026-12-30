@@ -13,7 +13,17 @@
    is a function's.  There are a few dozen of these, not hundreds.
 
    install: 'app'    the launcher's device (tests/lib/applaunch.mjs): t.dev, with dev.killBySystem(), background(), turn()
+            device: async () => ({tree, partner, run, env, partnerEnv})   startDevice's own words, for a tree laid first or a
+            paired computer beside it
             {harness, build, args, ready}   one of tests/ harnesses (tests/lib/server.mjs): t.srv, with srv.restart()
+   scene: 'words/pair'  in place of install: a scene of scenes/*.py behind a real server (house.py), in the browser of `form`
+            ('desk', 'mobile', or one of the app's): t.scene is what the scene noted; open: true opens what it opens.
+            await t.off()     the computer is switched off: its port refuses        await t.silent()   it answers nothing
+            await t.on()      it is there again, over the same files
+            await t.worker()  the page's own service worker is at work, and holds the page
+   engine: 'firefox'  with a scene or a harness: the same journey in Firefox (its own program and geckodriver, headless; firefox.mjs), for
+            what an engine does its own way.  t.page there has goto, evaluate, click, tap, fill, url
+   run: [a program of tests/, its words]     no page at all: t.said is the JSON of its last line, t.printed the others
    In `t`: page (dev.page on the device), base, get(path), post(path, body), until(what, () => is it so), eq, ok, has.  `until` waits for a state of
    the page or of the server; there is no wait for a time.
      open(path)   the page opened            press(sel)   a tap or a click, on a page AT REST: loaded, with every question
@@ -26,7 +36,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 import { startDevice, FORMS } from '../lib/applaunch.mjs';
 import { startServer } from '../lib/server.mjs';
 import { until } from '../lib/check.mjs';
-import { checker } from './stage.mjs';
+import { firefox } from './firefox.mjs';
+import { checker, FORMS as SIZES } from './stage.mjs';
 
 export const JOURNEYS = [];
 const current = {file: ''};
@@ -59,21 +70,55 @@ async function doing(t, seen) {
     '\n   THE SERVER SAID:\n' + ((t.srv && t.srv.log && t.srv.log()) || '(not kept)').slice(-1500);
 }
 
+const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs';          // door.py's
 async function play({opts, fn}) {
+  let quiet = false;
   const out = [], t = checker(out), errors = [], ends = [], t0 = performance.now(), seen = [];
   const note = x => seen.push(((performance.now() - t0) / 1000).toFixed(2) + ' s  ' + x);
   try {
     if (opts.install === 'app') {
-      const dev = t.dev = await startDevice({form: opts.form || 'phone', tree: 'seeded', headless: true, limits: false});
+      const dev = t.dev = await startDevice({form: opts.form || 'phone', tree: 'seeded', headless: true, limits: false, ...(opts.device ? await opts.device() : {})});
       ends.push(() => dev.close());
       t.base = dev.base; t.page = dev.page;
+    } else if (opts.run) {                       // a program and no page: its last line is what it says, as JSON
+      const tree = await Deno.makeTempDir({prefix: 'run-'});
+      ends.push(() => Deno.remove(tree, {recursive: true}));
+      const r = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args: opts.run.map(a => a.replace('{tree}', tree)), cwd: new URL('../..', import.meta.url).pathname}).output();
+      const lines = new TextDecoder().decode(r.stdout).trim().split('\n'), last = lines.pop();
+      try { t.said = JSON.parse(last); } catch (_) { throw Error('the program did not say: ' + [...lines, last].join('\n').slice(-1500) + new TextDecoder().decode(r.stderr).slice(-1500)); }
+      t.printed = lines.join('\n');
+      await fn(t);
+      for (const end of ends) await end();
+      return out;
+    } else if (opts.scene) {
+      const f = SIZES[opts.form || 'desk'], srv = t.srv = await startServer({harness: 'tests/smart/house.py', args: ['{tree}', '{port}', opts.scene], ready: '/__ready', ms: 90000});
+      ends.push(() => srv.stop());
+      t.base = srv.base;
+      const said = t.scene = JSON.parse(await Deno.readTextFile(srv.tree + '/journey.json'));
+      const mobile = said.app || opts.form === 'mobile', cookies = {parseh_mode: mobile ? 'mobile' : 'browser', ...(said.app ? {parseh_app_key: KEY} : {})};
+      t.key = said.app ? {parseh_app_key: KEY} : {};
+      if (opts.engine === 'firefox') { t.page = await firefox({base: t.base, size: f, cookies, ends, open, note}); }
+      else {
+      const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+      ends.push(() => browser.close());
+      const ctx = await browser.newContext({viewport: {width: f.w, height: f.h}, deviceScaleFactor: f.dsf, isMobile: !f.mouse, hasTouch: !f.mouse, ...(f.ua ? {userAgent: f.ua} : {})});
+      await ctx.addCookies(Object.entries(cookies).map(([name, value]) => ({name, value, url: t.base})));
+      t.page = await ctx.newPage();
+      }
+      t.touch = !f.mouse;
+      t.off = () => srv.down();
+      t.silent = () => { quiet = true; return srv.pause(); };
+      t.on = () => { if (!quiet) return srv.up(); quiet = false; return srv.resume(); };
     } else {
       const srv = t.srv = await startServer({ms: 90000, ...opts.install});
       ends.push(() => srv.stop());
       t.base = srv.base;
+      if (opts.engine === 'firefox') t.page = await firefox({base: t.base, size: SIZES[opts.form || 'desk'], cookies: {}, ends, open, note});
+      else {
       const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
       ends.push(() => browser.close());
       t.page = await (await browser.newContext({viewport: {width: 1280, height: 800}})).newPage();
+      }
     }
     t.page.on('pageerror', e => { errors.push(String(e)); note('the page threw: ' + e); });
     const page = () => { const p = t.dev ? t.dev.page : t.page; watch(p, note); return p; };
@@ -87,13 +132,15 @@ async function play({opts, fn}) {
       });
     };
     t.open = async path => { await page().goto(t.base + path); await t.rest(); };
-    t.press = async sel => { await t.rest(); note('PRESSED   ' + sel); await (t.dev ? page().tap(sel) : page().click(sel)); };
+    t.press = async sel => { await t.rest(); note('PRESSED   ' + sel); await (t.dev || t.touch ? page().tap(sel) : page().click(sel)); };
     t.page.setDefaultTimeout(30000);
-    const key = t.dev ? {cookie: 'parseh_app_key=' + t.dev.key} : {};
+    const key = t.dev ? {cookie: 'parseh_app_key=' + t.dev.key} : t.key && t.key.parseh_app_key ? {cookie: 'parseh_app_key=' + KEY} : {};
+    t.worker = () => t.until('the page\'s service worker at work', () => page().evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller)));
     const ask = async (path, more) => { const r = await fetch(t.base + path, {...more, headers: {...key, ...(more && {'Content-Type': 'application/json'})}}); if (!r.ok) throw Error(`${path}: ${r.status}`); return r.json(); };
     t.get = path => ask(path);
     t.post = (path, body) => ask(path, {method: 'POST', body: JSON.stringify(body)});
     t.until = (what, is, arg) => until(typeof is === 'function' && is.length === 0 && !arg ? is : () => t.page.evaluate(is, arg), what, {ms: 30000, every: 50});
+    if (opts.open) await t.open(opts.open === true ? t.scene.open : opts.open);
     await fn(t);
     t.eq(errors, [], 'the page threw no error');
   } catch (e) { out.push({name: 'the journey came to its end', ok: false, seen: String(e.stack || e).slice(0, 1500) + await doing(t, seen)}); }

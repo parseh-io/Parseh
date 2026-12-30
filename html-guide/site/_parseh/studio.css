@@ -987,10 +987,12 @@ html[data-sheet="dark"] :is(.pz,.modal-overlay) figure.latex img,html[data-sheet
 :is(.pz,.modal-overlay) .hublink{display: inline-flex; align-items: center; gap: .4rem; text-decoration: none;
   color: var(--chrome-mut); padding: .28rem .55rem .28rem .3rem;
   font-family: "TeX Gyre Chorus", "Apple Chancery", cursive; font-size: 1.2rem; line-height: 1;
-  border-radius: 6px; border: 1px solid transparent; white-space: nowrap;}
+  border-radius: 6px; border: 1px solid transparent; white-space: nowrap;
+  
+  box-sizing: border-box; width: calc(1.45rem + .4rem + .85rem + 2px + 2.36em);}
 :is(.pz,.modal-overlay) .hublink:hover{color: var(--accent); border-color: var(--chrome-line);}
 :is(.pz,.modal-overlay) .hublink .glyph{font-family: "Parseh Nastaliq Words", var(--fa-font); background: var(--accent); color: var(--accent-fg);
-  width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
+  flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
   display: inline-flex; align-items: center; justify-content: center; padding-bottom: .3rem;}
 :is(.pz,.modal-overlay) .doc-title{font-family: var(--serif); font-weight: 700; font-size: 1.05rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

@@ -9,7 +9,7 @@
 # finds either, and adds to it whatever this file lists and it lacks -- so a
 # package added here reaches every machine the next time it is installed.
 # lib/runtime.py PACKAGES and ENV_TOOLS say what each one is for, and
-# tests/test_runtime.py holds this file and those lists together.  The models
+# tests/smart/fn/install-runtime.py holds this file and those lists together.  The models
 # pkuseg downloads for itself (~/.pkuseg) are fetched by the installers too.
 #
 # Nothing here is needed merely to *serve* a built reader -- that is stdlib

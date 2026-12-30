@@ -50,7 +50,7 @@ html.dk-keybar-on .dk-notice[data-dkit] a span { white-space: nowrap; overflow: 
    hand with one of those names carries the mark too: <div class="dk-row"
    data-dkit>.  tests/kitmark.mjs holds the list: it reads the studio's own
    files for the names, fails a rule here that names one without the mark, and
-   (in tests/app_rules.mjs and tests/app_exercises.mjs) walks the pages for an
+   (in tests/app_rules.mjs) walks the pages for an
    element of the studio's that a kit rule styles. */
 
 :root{

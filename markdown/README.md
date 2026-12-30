@@ -1523,7 +1523,7 @@ and gone until better ones exist. The two fixtures followed the tests
 instead, because a verify count is a property of that exact document and
 cannot be reconstructed from another. Meanwhile every language still
 reaches both renderers through its fixture edition, as a document built
-from its own first chunk: `python3 ../tests/smoke.py`, which also builds
+from its own first chunk: `python3 ../tests/smart/run.py core-whole`, which also builds
 the fixtures to PDF with `--pdf` and holds each to its pinned count.
 
 ## Licences & provenance
