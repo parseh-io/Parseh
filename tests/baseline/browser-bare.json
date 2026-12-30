@@ -736,25 +736,6 @@
    "log": ""
   },
   {
-   "name": "tests/html_guide.mjs",
-   "tier": "full",
-   "parts": [],
-   "status": "pass",
-   "exit": 0,
-   "seconds": 115.9,
-   "copy": 7,
-   "counts": {
-    "run": 349,
-    "failures": 0,
-    "errors": 0,
-    "skipped": 0
-   },
-   "skips": [],
-   "left_out": [],
-   "checkout": [],
-   "log": ""
-  },
-  {
    "name": "tests/no_terminal.mjs",
    "tier": "full",
    "parts": [],
