@@ -141,7 +141,7 @@ release updated to this one (step 5).
 While a version is being built, by the owner or by agents working side by side, suites run through one script on this
 computer, `~/.cache/parseh-tests-tmp/suite-run.sh <command>`. It gives **four parallel slots** (the owner, 2026-12-05;
 two since a0.7.5): up to four suites at once, **each in its own worktree**. A worktree never runs two at once:
-`tests/decks.mjs` checks that the real `exercises/` and `markdown/library/` are untouched, and a unit run beside it
+some checks ask that the checkout is as it was, and a unit run beside it
 rewrites `books/index.html`.
 
 ```bash

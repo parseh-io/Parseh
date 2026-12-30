@@ -454,7 +454,6 @@ class TheHarnessesDoNotTouchTheOwnersPreferences(unittest.TestCase):
         for name in ("studio_harness.py", "decks_harness.py", "cardkit_harness.py"):
             src = text(ROOT / "tests" / name)
             self.assertRegex(src, r"prefs\.STORE\s*=", name)
-        self.assertRegex(text(ROOT / "tests" / "decks.mjs"), r"prefs\.STORE = str\(tmp / \"config\" / \"prefs\.json\"\)")
 
 
 if __name__ == "__main__":

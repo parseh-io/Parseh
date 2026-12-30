@@ -43,6 +43,7 @@ page('a recording put in with Audio', at('an editor, nothing recorded'), async t
     ['audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm', true, true, KINDS], 'Audio offers the recordings the studio takes, and says which');
   const was = await text(t);
   await end(t);
+  t.eq(await t.see(() => AUDIO_ACCEPT), await t.attr('#audio-upload', 'accept'), 'the exercise form takes the same kinds of recording as the editor');
   await t.page.setInputFiles('#audio-upload', file('Tone.wav', wav(4)));
   await t.settle();
   t.eq([(await text(t)).slice(was.length).replace(/^\n+/, ''), /\n\n$/.test((await text(t)).split(LINE('tone.wav'))[0])], [LINE('tone.wav'), true], 'its line goes in at the cursor, on a line of its own');

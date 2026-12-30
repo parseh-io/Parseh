@@ -831,7 +831,7 @@ sheet is the same two-stage one: an index of *Text*, *Exercises*, *Zoom*, *Colou
   mode; an empty match's place says *tap to choose*. (Since a0.3.1 the
   browser layout has the same cloud, beside its dragging and its word picked
   then placed -- a place clicked while a word is picked takes that word and
-  opens no cloud; only this mode has the cloud alone. `tests/blank_cloud.mjs`
+  opens no cloud; only this mode has the cloud alone. `tests/smart/page/exercises-clouds.mjs`
   drives every way in both, on a document, a deck and an exported page.) (An ordering exercise
   has no places: its blocks move by their arrows, in either layout.) No *Edit* (correcting an exercise is the browser
   layout's), no key hints, no stop.
