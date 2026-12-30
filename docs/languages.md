@@ -1435,8 +1435,8 @@ owed to those files wherever they are kept, and it is what a change is still
 to be tried against. Inside the suite the fixture editions and fixture videos
 stand in for them — Persian's video fixture and Arabic's were written when
 the four Persian videos left, so the door those four were covering is covered
-still; `tests/smart/fn/core-whole-*.py` also tries whatever is actually on the shelf, and says
-by name which door an empty one leaves uncovered.
+still; `tests/smart/fn/core-whole-*.py` tries copies of the fixtures only, never what is on
+the shelf.
 
 The editing doors added since (§12) do not touch that. They wait behind a
 pencil — a reader who never presses one never meets any of it — they write

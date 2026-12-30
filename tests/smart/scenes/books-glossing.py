@@ -44,6 +44,8 @@ def computer(s, app=False, partners=None, title="offline", can=None):
     books.all_books.__defaults__ = (str(s.tree / "root/books"), None)      # (the folder was bound before the tree was named)
     import newbook
     newbook.ROOT = str(s.tree / "root")
+    import bundle
+    bundle.install.__defaults__ = (False, str(s.tree / "root"), None)       # (and the folder a file is taken into)
     import getstt
     getstt.STT_DIR, getstt._run_probe = str(s.tree / "stt"), lambda timeout=30: {"error": "no graphics card"}      # nothing of speech to text here
     LOADED["reader-shelf"].built_here()
@@ -99,6 +101,28 @@ def looks(sc):
     @sc.later("look at the book")
     def _(s):
         return (s.tree / "root/books/persian/names-fa/ch1.tex").read_text(encoding="utf-8")
+
+    @sc.later("look at the chapters")
+    def _(s):
+        """The first chapter of each book added: as its file has it, its chunks as Parseh reads them, and the book held to its source."""
+        import texwrite
+        import verify_book
+        out = {}
+        for ch in sorted((s.tree / "root/books").glob("*/*/ch1.tex")):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                rc = verify_book.main(str(ch.parent))
+            out[ch.parent.name] = {"tex": ch.read_text(encoding="utf-8"), "chunks": [[r["fa"], r["en"]] for r in texwrite.read_chunks(str(ch))], "right": [rc, " 0 mismatched" in said.getvalue()]}
+        return out
+
+    @sc.later("a video packed as a file")
+    def _(s):
+        import base64
+        import bundle
+        d = s.tree / "packed/aB3dE5fG7hI"
+        shutil.copytree(s.tree / "root/youtube/videos/persian" / VIDEO, d)
+        v = json.loads((d / "video.json").read_text(encoding="utf-8"))
+        (d / "video.json").write_text(json.dumps(dict(v, id="aB3dE5fG7hI")), encoding="utf-8")
+        return base64.b64encode(bundle.pack_video(str(d))[0]).decode()
 
     @sc.later("the passages that hold the name")
     def _(s):

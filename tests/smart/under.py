@@ -181,8 +181,6 @@ def _listen(line, clock):
 def _listens(line, clock):
     real = clock.REAL["sleep"]
     f = line.makefile("rw", encoding="utf-8")
-    f.write(json.dumps({"pid": os.getpid()}) + "\n")
-    f.flush()
     for said in f:
         said = json.loads(said)
         if said.get("tell"):
@@ -225,7 +223,15 @@ def attach(path=None):
     line.set_inheritable(False)
     clock.install()
     _naps(clock)
-    clock._now[0] = int(clock.REAL["time"]() * 1000000)
+    # the hour it is where it is started: a suite's clock may be far behind the computer's by then, and a server ahead of it stands
+    line.sendall((json.dumps({"pid": os.getpid()}) + "\n").encode("ascii"))
+    said = b""
+    while not said.endswith(b"\n"):
+        got = line.recv(1)
+        if not got:
+            return False
+        said += got
+    clock._now[0] = int(json.loads(said)["start"] * 1000)
     clock.mover = lambda: ME[0]                 # no thread of the harness moves the clock by waiting: the suite does
     ME[0] = threading.Thread(target=_listen, args=(line, clock), name="the suite's clock", daemon=True)
     ME[0].start()

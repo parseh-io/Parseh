@@ -7360,7 +7360,7 @@ function narrRows(j) {
   const ti = j.timings || {subs: 0};
   box.innerHTML = '';
   ns.forEach(n => box.appendChild(narrRow(n, tl)));
-  // [hidden] stays on #nlist: tests/narration.mjs waits on
+  // [hidden] stays on #nlist: tests/smart/page/reader-parts.mjs waits on
   // #nlist:not([hidden]) as its one synchronisation barrier for the panel
   box.hidden = !ns.length;
   $('#nlisthead').hidden = !ns.length;

@@ -272,8 +272,8 @@ logit alignment, a following-context rank reversal, multi-token words, mandatory
 alternatives outside search limits, original winners/ties, deduplication,
 partial coverage, missing first-token scores, read-only discovery (including
 Ollama blobs without suffixes), GGUF validation, lifecycle cancellation/timeouts,
-immutable spans and stale source/model rejection. The browser smoke script is
-`tests/lm_likelihood.mjs` (Node + Playwright core and Chrome).
+immutable spans and stale source/model rejection. The review and its settings page are looked at by
+`python3 tests/smart/run.py speech-likelihood`.
 
 Runtime/scoring integration checks do not establish correction accuracy.
 Accuracy requires labeled real errors **and correctly recognized words** across

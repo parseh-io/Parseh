@@ -26,7 +26,7 @@ foot_links() and foot_row(), the author line by links() and notice() (two
 links: his profile and his site).
 
 NEVER in what a person makes or keeps: a book's reader, a document, a deck, a
-card, a printed page, an exported page.  tests/test_author.py holds that.
+card, a printed page, an exported page.  tests/smart/fn/hub-signature.py holds that.
 
 LINKS ONLY.  Nothing is fetched from either address -- no icon, no picture,
 no font, no script -- so a page that carries them is drawn the same offline.
@@ -50,7 +50,7 @@ NAME = "Bruno Ursino"
 # author line (the Licences page, About, the README), where his name stands beside
 # it.  The project lives in an organisation (lib/project.py, since a0.4.4) and he
 # stays where he is, so this is a person's address and that one an organisation's:
-# tests/test_author.py holds the two apart.  A FOOT does not use this one: it is
+# tests/smart/fn/hub-signature.py holds the two apart.  A FOOT does not use this one: it is
 # handed the project's (foot_links).
 GITHUB_URL = "https://github.com/Addicted2BayesianEpistemology"
 SITE_URL = "https://imbrunoursino.net/"

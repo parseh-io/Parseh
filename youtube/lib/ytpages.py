@@ -2197,7 +2197,7 @@ def api_prepare(h):
     meta = {} if local else oembed(vid)
     # BY THE NAME ALONE, NEVER BY LOOKING INSIDE THE FILE: the page asks for this
     # prompt again and again as the person types, and an ffprobe on every ask made
-    # the answer arrive after the next keystroke (tests/add_stt.mjs caught it).
+    # the answer arrive after the next keystroke (a page test caught it).
     # The kind that counts is decided once, when the file is attached.
     if local and filmkind.kind_of(os.path.splitext(_p)[1].lower()) == "audio":
         meta = {"kind": "audio"}        # the prompt says "a recording", not "a film"

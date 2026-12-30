@@ -730,7 +730,7 @@ def test_lookup():
     # here is the absence -- and above all that no command to copy into a
     # terminal came back in its place, which is no door at all on a machine
     # without one.  The panel's own words, after a real upload, are driven in
-    # tests/doors.mjs; what can be read off the markup is read off it here.
+    # tests/smart/page/books-hand.mjs; what can be read off the markup is read off it here.
     import make_index
     panel = make_index.bundle_panel("book", "/books/__upload")
     check("takecopy" not in panel and "Parseh.copy" not in panel

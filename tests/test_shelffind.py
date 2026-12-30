@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Finding things on a shelf (a0.7.3, P1; lib/shelffind.py, lib/languages.py find_fold, the studio's search): the
 fold a search compares with, the markup every shelf gives lib/shelffind.js, and the studio library's search folded
-the same way.  The pages driven, and the JavaScript fold held to this one: tests/shelffind.mjs.
+the same way.  The pages driven, and the JavaScript fold held to this one: tests/smart/page/hub-shelves.mjs.
 
     python3 -m unittest tests/test_shelffind.py
 """
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 import languages  # noqa: E402
 import shelffind  # noqa: E402
 
-# (what is typed, what it must find) -- and the JavaScript fold must agree on each (tests/shelffind.mjs)
+# (what is typed, what it must find) -- and the JavaScript fold must agree on each (tests/smart/page/hub-shelves.mjs)
 FINDS = [
     ("cafe creme", "Café crème"),
     ("CAFÉ", "café"),

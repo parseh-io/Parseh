@@ -813,7 +813,10 @@ async function broken() {
 
 try {
   if (PART === 'all' || PART === 'A') await partA();
-  if (PART === 'all' || PART === 'B') await partB();
+  // a person's recording is the browser's own MediaRecorder, which hears in the computer's time: on the test's clock
+  // (tests/smart/under.mjs) part B is left to tests/smart/journey/sync-recorded.mjs
+  if (PART === 'all' && Deno.env.get('PARSEH_TEST_CLOCK')) console.log('B: not on the test\'s clock (journey/sync-recorded.mjs has it)');
+  else if (PART === 'all' || PART === 'B') await partB();
   if (PART === 'all' || PART === 'N') await partN();
   if (PART === 'all' || PART === 'C') await broken();
   if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await stopAll('D'); }
