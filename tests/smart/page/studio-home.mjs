@@ -186,6 +186,7 @@ page('what is done with the documents shown', FIVE, async t => {
   t.eq([await shown(t), await row()], [3, says(3)], 'it follows the search');
   await t.press('.parseh-langs .chip[data-pick="ja"]');
   t.eq([await shown(t), await row()], [1, says(1)], 'and the chip of the language');
+  t.has(await t.attr('#btn-make-drawings', 'title'), '1 document shown', 'one is one in the button\'s own words too');
   await t.press('.parseh-langs .chip[data-pick="all"]');
   await t.fill('#search', 'zzzz no such document');
   t.eq([await shown(t), await row()], [0, says(0)], 'with none shown both buttons are off');
