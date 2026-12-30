@@ -1,0 +1,308 @@
+[
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a book's build, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "    bookbuild.start(d, what, stopped=lambda: _stopped(rec))",
+  "to": "    bookbuild.start(d, what)",
+  "why": "the build is not told of the cancel",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a book's build, cancelled",
+  "file": "lib/bookbuild.py",
+  "from": "        with stopping.whole(_written(book_dir, job.get(\"what\"))), \\",
+  "to": "        with stopping.whole([]), \\",
+  "why": "half a PDF is left",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a book's build, cancelled",
+  "file": "lib/bookbuild.py",
+  "from": "        _say(job, \"stopped: the computer that had asked for it cancelled it\")",
+  "to": "        pass",
+  "why": "no word of why",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a build somebody here wants too",
+  "file": "lib/bookbuild.py",
+  "from": "            job[\"stopped\"] = None\n",
+  "to": "            pass\n",
+  "why": "the asker's cancel ends what somebody here waits for",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a build somebody here wants too",
+  "file": "lib/bookbuild.py",
+  "from": "        if job and job[\"state\"] == \"running\":",
+  "to": "        if False:",
+  "why": "a second build beside the first",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a document's PDF, cancelled",
+  "file": "markdown/app/server.py",
+  "from": "                        again=(out / \"images\", out / \"latex\")):         # build_pdf makes both from nothing",
+  "to": "                        again=()):",
+  "why": "the pictures of the last PDF are lost",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a document's PDF, cancelled",
+  "file": "markdown/app/server.py",
+  "from": "        return _build_whole(doc_id, scale, int(size), bool(args.get(\"mono\")))\n    finally:\n        lock.release()",
+  "to": "        return _build_whole(doc_id, scale, int(size), bool(args.get(\"mono\")))\n    finally:\n        pass",
+  "why": "the document stays locked",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a document's PDF, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        with stopping.job(lambda: _stopped(rec)):",
+  "to": "        with stopping.job(lambda: False):",
+  "why": "no job hears its cancel",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a narration's alignment and exact word times, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        with stopping.job(lambda: _stopped(rec)):",
+  "to": "        with stopping.job(lambda: False):",
+  "why": "no job hears its cancel",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a narration's alignment and exact word times, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "    r = stopping.run([sys.executable, \"-B\", os.path.join(LIB, \"ctcalign.py\"), spec], env=env,",
+  "to": "    r = stopping.run([sys.executable, \"-B\", os.path.join(LIB, \"ctcalign.py\") + \"x\", spec], env=env,",
+  "why": "another program",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "an estimate by the sound, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        with stopping.job(lambda: _stopped(rec)):",
+  "to": "        with stopping.job(lambda: False):",
+  "why": "worked out to its end",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        _end_lent(payload.get(\"id\"))",
+  "to": "        pass",
+  "why": "the count goes on",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        if _stopped(rec):\n            _end_lent(rec.get(\"id\"))\n        stopping.check()",
+  "to": "        pass",
+  "why": "the job follows its count for ever",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/glosscount.py",
+  "from": "    if t and t.get(\"state\") in (\"running\", \"waiting\"):\n        _WANTED.add(t[\"id\"])\n        return t[\"id\"]",
+  "to": "    if t and t.get(\"state\") in (\"running\", \"waiting\"):\n        t[\"lent\"] = lent\n        tasks._TASKS[t[\"id\"]][\"lent\"] = lent\n        return t[\"id\"]",
+  "why": "somebody's own count is taken for the job's",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "                _remove(self._beside(p))        # of a Parseh killed outright in the middle",
+  "to": "                pass",
+  "why": "what an earlier one left stands in the way",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "        aside.end(_ENDED or asker()())\n        raise",
+  "to": "        aside.end(True)\n        raise",
+  "why": "a build that failed takes its log away",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "                    os.rename(p, self._beside(p))",
+  "to": "                    pass",
+  "why": "the old folder is in the way",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "                for p in self.again:\n                    _remove(p)\n",
+  "to": "                for p in self.again:\n",
+  "why": "half a folder is kept",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "whose cancel it is",
+  "file": "lib/stopping.py",
+  "from": "    stopped = getattr(_HERE, \"stopped\", None)\n    if stopped is None:\n        return fn",
+  "to": "    return fn",
+  "why": "a helper's thread never hears it",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count cancelled, and Parseh killed before it had ended",
+  "file": "lib/syncjobs.py",
+  "from": "        _end_lent(payload.get(\"id\"))",
+  "to": "        pass",
+  "why": "the cancel reaches the count a second later, and a kill in between loses it",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a book's build, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "                rec.update(state=\"cancelled\", reason=\"given back",
+  "to": "                rec.update(state=\"done\", reason=\"given back",
+  "why": "a job taken back is called done",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a document's PDF, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "                rec.update(state=\"cancelled\", reason=\"given back",
+  "to": "                rec.update(state=\"done\", reason=\"given back",
+  "why": "a job taken back is called done",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "an estimate by the sound, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "                rec.update(state=\"cancelled\", reason=\"given back",
+  "to": "                rec.update(state=\"done\", reason=\"given back",
+  "why": "a job taken back is called done",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "                rec.update(state=\"cancelled\", reason=\"given back",
+  "to": "                rec.update(state=\"done\", reason=\"given back",
+  "why": "a job taken back is called done",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a document's PDF, cancelled",
+  "file": "markdown/app/server.py",
+  "from": "    with stopping.whole([out / n for n in (\"main.pdf\",",
+  "to": "    with stopping.whole([out / n for n in (\"main.x\",",
+  "why": "half a PDF is left",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a narration's alignment and exact word times, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "    cmd = [sys.executable, os.path.join(LIB, \"timestamp.py\")]",
+  "to": "    cmd = [sys.executable, os.path.join(LIB, \"tex2html.py\")]",
+  "why": "the reader is made instead",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "            if not glosscount.wanted(t[\"id\"]):\n                tasks.cancel(t[\"id\"])",
+  "to": "            pass",
+  "why": "the count goes on",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/syncjobs.py",
+  "from": "        if t.get(\"lent\") != jid:\n            continue\n",
+  "to": "",
+  "why": "every count here is ended",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count cancelled, and Parseh killed before it had ended",
+  "file": "lib/syncjobs.py",
+  "from": "            if not glosscount.wanted(t[\"id\"]):\n                tasks.cancel(t[\"id\"])",
+  "to": "            pass",
+  "why": "the count goes on",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count cancelled, and Parseh killed before it had ended",
+  "file": "lib/tasks.py",
+  "from": "and not t.get(\"asked\"):         # (asked: stopped by the person before the kill)",
+  "to": "and True:",
+  "why": "the next start goes on with it",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "            _copy(kept, new)\n",
+  "to": "            pass\n",
+  "why": "nothing is put back",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "what is written over is whole after a stop",
+  "file": "lib/stopping.py",
+  "from": "        aside.end(_ENDED)\n        if aside.put:",
+  "to": "        aside.end(True)\n        if False:",
+  "why": "what was made is thrown away",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count cancelled, and Parseh killed before it had ended",
+  "file": "lib/tasks.py",
+  "from": "    if final:\n        _write(t)",
+  "to": "    if False:\n        _write(t)",
+  "why": "the cancel is in memory alone",
+  "reddens": []
+ },
+ {
+  "in": "fn/core-stopping.py",
+  "test": "a count of the meanings, cancelled",
+  "file": "lib/glosscount.py",
+  "from": "    tid = tasks.start(KIND, \"Starting\", _work,",
+  "to": "    tid = tasks.start(KIND, \"Starting\", lambda *_a, **_k: {},",
+  "why": "nothing is counted",
+  "reddens": []
+ }
+]
