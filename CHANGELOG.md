@@ -41,6 +41,7 @@
 - Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
 - Two computers: an alignment, a glossing or a review lost to an edit made meanwhile says so, and what to do again; it said done
 - Two computers: a correction made here while a lent alignment is finishing there is no longer undone
+- Two computers: a sync no longer stands still while another program writes a lot to the same disk
 - Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
