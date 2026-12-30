@@ -82,8 +82,8 @@ class Table(unittest.TestCase):
             self.assertTrue(name.startswith("test_") and name.endswith(".py"), name)
 
     def test_it_covers_the_modules_of_its_day(self):
-        # the audit's 283 modules of main 61640ed0; a module made since is "full" until it says otherwise
-        self.assertGreaterEqual(len(tiers_table.TABLE), 283)
+        # the audit's modules of main 61640ed0 that are still here (a0.8.8 took the rows of those since converted into
+        # tests/smart/); a module made since is "full" until it says otherwise
         here = {p.name for p in HERE.glob("test_*.py")}
         gone = sorted(set(tiers_table.TABLE) - here)
         self.assertEqual(gone, [], "the table names modules that are no longer here")
@@ -97,7 +97,6 @@ class Table(unittest.TestCase):
                 self.assertNotIn(word, text, "%s is in the gate and has %r" % (name, word))
 
     def test_no_module_is_set_aside_as_a_known_red(self):
-        self.assertEqual(tiers_table.TABLE["test_sync_one_record.py"][0], "full")
         self.assertEqual([n for n, (_, why) in tiers_table.TABLE.items() if "known red" in why], [])
 
 
