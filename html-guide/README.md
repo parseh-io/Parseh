@@ -231,7 +231,7 @@ there was an error. The same sources always give the same bytes.
   them; the cloud is put in a layer of its own inside the `.pz` scope, where
   the studio's rules for it apply.
 - **The palette is lib/parseh.css's**, copied into `assets/guide.css`
-  (`tests/test_html_guide.py` holds them together), and the ◐ button shares
+  (`tests/smart/fn/install-guide-site.py` holds them together), and the ◐ button shares
   the whole toolbox's `parseh_theme` setting.
 
 ## Publishing on GitHub Pages

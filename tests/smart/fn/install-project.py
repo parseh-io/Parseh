@@ -16,9 +16,9 @@ NOT_OURS = {".git", ".claude", "__pycache__", "node_modules", "TODOs", "videos",
 HELD = {"books", "clips", "config", "corpus", "dict", "mt", "stt", "components", "arasaac", "analysis", "sentmodel", "lexicon", "glossmodel", "review", "texts", "words", "texmf", "exercises", "llm-scoring", "dist"}
 OLD = re.compile(r"Addicted2BayesianEpistemology/Parseh|addicted2bayesianepistemology\.github\.io", re.I)
 # the files that describe the old address, or the organisation's own at GitHub, which only sends on to the domain
-DESCRIBE_OLD = {"tests/test_project.py", "tests/smart/fn/install-project.py", "docs/releasing.md"}
-DESCRIBE_IO = DESCRIBE_OLD | {"lib/release.py", "tests/test_release_links.py", "lib/project.py", "html-guide/README.md", "html-guide/markdown/writing-this-guide/compiling.md",
-                              ".github/workflows/guide-pages.yml", "html-guide/engine/bar.py", "tests/test_guide_published.py"}
+DESCRIBE_OLD = {"tests/smart/fn/install-project.py", "docs/releasing.md"}
+DESCRIBE_IO = DESCRIBE_OLD | {"lib/release.py", "lib/project.py", "html-guide/README.md", "html-guide/markdown/writing-this-guide/compiling.md",
+                              ".github/workflows/guide-pages.yml", "html-guide/engine/bar.py"}
 
 
 def texts():
