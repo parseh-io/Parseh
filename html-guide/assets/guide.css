@@ -24,6 +24,7 @@
   --accent:#be3455;
   --accentlt:#ce5b78;
   --accent-fg:#ffffff;
+  --link:var(--accent);
   --hl:#f7dde5;
   --boxbg:#faf4f6;
   --danger:#9b3327; --ok:#2e7d4f; --warn:#a8760a;
@@ -52,6 +53,7 @@
   --dim:#6f6653;
   --faint:#9d9078;
   --rule:#d8cfba;
+  --link:#b42f50;
   --hl:#efd6d0;
   --boxbg:#efe7d1;
 }
@@ -155,7 +157,7 @@ html[data-side=closed] .g-side{display:none}
   max-height:60vh;overflow:auto;padding:4px}
 .g-results a{display:block;padding:7px 9px;border-radius:6px;text-decoration:none;color:var(--ink)!important}
 .g-results a:hover,.g-results a.on{background:var(--hl)}
-.g-results .g-r-t{font-weight:600;color:var(--accent)}
+.g-results .g-r-t{font-weight:600;color:var(--link)}
 .g-results .g-r-s{display:block;color:var(--faint);font-size:12px}
 .g-results .g-r-x{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
 .g-results mark{background:var(--hl);color:inherit;border-radius:2px}
@@ -208,7 +210,7 @@ html[data-side=closed] .g-side{display:none}
 /* the way on */
 .g-pager{max-width:840px;width:100%;margin:0 auto;display:flex;gap:12px}
 .g-pager a{flex:1;display:block;padding:10px 14px;background:var(--card);border:1px solid var(--rule);
-  border-radius:10px;text-decoration:none;color:var(--accent);font-weight:600;min-width:0;
+  border-radius:10px;text-decoration:none;color:var(--link);font-weight:600;min-width:0;
   overflow:hidden;text-overflow:ellipsis}
 .g-pager a:hover{border-color:var(--accentlt)}
 .g-pager a span{display:block;font-size:12px;color:var(--faint);font-weight:400}
@@ -367,7 +369,7 @@ html[data-side=closed] .g-side{display:none}
 .g-hero p{color:var(--dim);margin:0 auto;max-width:34em}
 .g-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:1em 0 0;padding:0;list-style:none}
 .g-doors li{background:var(--boxbg);border:1px solid var(--rule);border-radius:10px;padding:.7em .9em}
-.g-doors b{display:block;color:var(--accent);font-family:"TeX Gyre Heros","Helvetica Neue",Helvetica,Arial,sans-serif}
+.g-doors b{display:block;color:var(--link);font-family:"TeX Gyre Heros","Helvetica Neue",Helvetica,Arial,sans-serif}
 .g-doors span{font-size:.92em;color:var(--dim)}
 .g-contents{margin:.4em 0 0;padding-left:1.2em}
 .g-contents li{margin:.25em 0}

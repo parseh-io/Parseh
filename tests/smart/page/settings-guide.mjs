@@ -3,6 +3,7 @@
    drawings; the button that compiles it; and the same as the website has it, with the website's bar.  Opened from the disk with no
    Parseh at all: journey/settings-guide.mjs.  What its door gives and refuses: fn/settings-guide.py. */
 import { page } from '../stage.mjs';
+import { faint } from './app-looks.mjs';
 
 const G = '/guide/', S = G + 'site/', SHOW = S + 'showcase.html', COLOURS = S + 'dialect/colours-and-pronunciation.html', CODE = S + 'writing-this-guide/code-blocks.html';
 const at = {scene: 'guide/served', form: 'desk'}, clip = {allow: ['clipboard-read', 'clipboard-write']}, copied = t => t.see(() => navigator.clipboard.readText());
@@ -30,6 +31,11 @@ page('the colours', {...at, open: SHOW, storage: {parseh_theme: 'light'}}, async
   const look = () => t.see(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.g-article .sheet')).backgroundColor, localStorage.getItem('parseh_theme'), document.documentElement.dataset.sheet]), seen = [];
   for (let i = 0; i < 3; i++) { await t.press('[data-parseh-theme]'); seen.push(await look()); } t.eq(seen.map(x => [x[0], x[2], x[3], x[4]]), [['dark', 'rgb(33, 26, 29)', 'dark', 'dark'], ['sepia', 'rgb(248, 242, 226)', 'sepia', 'sepia'], ['light', 'rgb(255, 255, 255)', 'light', 'paper']], '◐ goes through the three, the sheet the studio’s own in each, and the choice is kept'); t.eq(new Set(seen.map(x => x[1])).size, 3, 'each with its ground');
   t.eq(await t.see(() => [document.querySelector('.g-article .sheet > p'), document.querySelector('.g-top')].map(e => /Pagella/.test(getComputedStyle(e).fontFamily))), [true, false], 'the text in the studio’s letters, the bar in the toolbox’s'); await t.press('[data-parseh-theme]'); await t.open('/'); t.eq(await t.attr('html', 'data-theme'), 'dark', 'chosen here, it is the hub’s too');
+});
+page('the guide’s links are dark enough in every theme', {...at, open: true}, async t => {
+  for (const v of ['light', 'dark', 'sepia']) { await theme(t, v); const f = await faint(t, v, '.g-doors b'); t.eq([f.of > 10, f.out], [true, []], `the front page's doors, ${v}`); }
+  await t.open(CODE); await t.type('[data-guide-search]', 'nested fences'); await t.settle();
+  t.eq(await t.see(() => ['.g-pager a', '.g-results a .g-r-t'].map(s => getComputedStyle(document.querySelector(s)).color)), Array(2).fill('rgb(180, 47, 80)'), 'the way on and what a search finds: the same darker colour on sepia');
 });
 page('the search', {...at, open: SHOW}, async t => {
   await t.type('[data-guide-search]', 'nested fences'); t.eq((await t.texts('.g-results a .g-r-t'))[0], 'Code blocks', 'the page that says it comes first'); await t.key('Enter'); await t.settle(); t.eq(await t.see(() => location.pathname), CODE, 'Enter opens it');
