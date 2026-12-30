@@ -7,7 +7,7 @@
 
 Each ZIP, stored without compression, holds the skill's folder (its SKILL.md first, then every other file, sorted) and this folder's
 README.txt at the root.  Every entry has the same date and mode, so the bytes depend only on the files:
-run it after editing a SKILL.md or scripts/review.py (tests/test_asr_skill_zips.py fails until then).
+run it after editing a SKILL.md or scripts/review.py (tests/smart/fn/speech-workspace.py is red until then).
 """
 import io
 import sys

@@ -241,7 +241,7 @@ async function brought(t) {
   t.eq([await t.shown('#s-what'), await t.see(() => (document.querySelector('#w-title') || {}).textContent)], [true, 'Sara va baran a book'], 'the .zip is looked at (a wide screen has every step side by side, a narrow one goes on to this)');
   await next(t);
   await t.move(3000);
-  t.eq([await step(t), await said(t, '#s-what .af-bad,#s-what .af-refused')], ['s-ready', await said(t, '#s-what .af-bad,#s-what .af-refused')], 'and added');
+  t.eq([await step(t), await t.see(() => [...document.querySelectorAll('.dk-steps-why:not([hidden]), #flow .af-error:not([hidden])')].filter(e => e.getClientRects().length).map(e => e.textContent))], ['s-ready', []], 'and added, nothing refused');
 }
 for (const [form, dark] of [['phone', false], ['phone', true], ['tablet-sideways', false]]) adding(`a book with blank glosses brought to a device: ${form}${dark ? ', dark' : ''}`, 'app/book', {form, dark, storage: {parseh_theme: dark ? 'dark' : 'light'}}, async t => {
   await drawn(t, dark);
