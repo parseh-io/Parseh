@@ -855,7 +855,7 @@ folded the same way and given the same orders.
   and on a library opened off the disk. A thing's words are written into its card (`data-find`): titles native,
   Latin and English, channel, author, blurb, the language by its English name, its own name and its code. Every word
   typed must be found. Both sides are folded by `find_fold` (`lib/languages.py`, and the same function in the
-  script; `tests/shelffind.mjs` holds the two to each other): case; accents and vowel marks (NFKD, the combining
+  script; `tests/smart/page/hub-shelves.mjs` holds the two to each other): case; accents and vowel marks (NFKD, the combining
   marks, the harakat, the Hebrew points, the nukta; NFC again so the kana keep their voicing); the joins nobody types
   (tatweel, ZWNJ, the direction marks); the Persian and Arabic spellings of one letter (ي ى ئ → ی, ك → ک, ة ۀ ە → ه,
   أ إ آ ٱ → ا, ؤ → و) and the joining forms; the digits of Persian, Arabic and Devanagari. `languages.fold` (tags,

@@ -30,7 +30,6 @@ class Shelf:
         LOADED["reader-shelf"].built_here()                    # what a door runs, it runs in this program, as where there is no second Python
         ytpages.oembed = lambda _vid: {}
         filmkind.probe = lambda _path: {"video": True, "audio": True, "acodec": "", "seconds": 4}
-        (t.tmp / "root" / "youtube" / "lib").symlink_to(ROOT / "youtube" / "lib")
         self.dest = self.videos / "japanese" / JA
 
     def ask(self, path, body):
