@@ -1312,7 +1312,7 @@ and says nothing of the `@font-face`.
 The recipe is the one piece no template can start, because which forms a
 verb gives is the language's grammar. Without one the dictionary's verbs are
 offered in the gloss editor as `\dw`, which is the toolbox as it was before
-any recipe existed and not a fault — `tests/smoke.py` names the language and
+any recipe existed and not a fault — `tests/smart/fn/core-whole-*.py` names the language and
 moves on — and with one they are offered as `\vb` (§12; the recipe, the hand
 table `lib/lang/<code>.verbs.json` beside it, and the eight cases under
 `tests/fixtures/verbs/` that try it without a dictionary). The list used to
@@ -1329,7 +1329,7 @@ order worth making them.
 Then `python3 lib/newlang.py --check` (non-zero when anything is missing; it
 walks every language of both halves, not only the new one, marks the ones
 added on this machine, and reports a row of theirs the registry had to leave
-out) and `python3 tests/smoke.py`.
+out) and `python3 tests/smart/run.py core-whole`.
 
 The process end to end, written for someone who has not read the code, is the
 guide's page **"Adding a language"**
@@ -1435,8 +1435,8 @@ owed to those files wherever they are kept, and it is what a change is still
 to be tried against. Inside the suite the fixture editions and fixture videos
 stand in for them — Persian's video fixture and Arabic's were written when
 the four Persian videos left, so the door those four were covering is covered
-still; `tests/smoke.py` also tries whatever is actually on the shelf, and says
-by name which door an empty one leaves uncovered.
+still; `tests/smart/fn/core-whole-*.py` tries copies of the fixtures only, never what is on
+the shelf.
 
 The editing doors added since (§12) do not touch that. They wait behind a
 pencil — a reader who never presses one never meets any of it — they write
@@ -1662,7 +1662,7 @@ the same thing.
 
   That last part is the point, and it was missing for three commits: the page
   existed and *nothing linked to it*, so the whole feature was reachable only
-  by knowing a command that no document mentioned. `tests/smoke.py` now checks
+  by knowing a command that no document mentioned. `tests/smart/fn/core-whole-*.py` now checks
   the door and both links, because a feature nobody can find is a feature
   nobody has.
 
@@ -1732,7 +1732,7 @@ the same thing.
     verb entries' sake (below), is cut to its first 1 000, and is taken only
     as a string.
   - **The books and the videos only.** Neither the studio nor the card store
-    imports the module, and `tests/smoke.py` checks that they do not.
+    imports the module, and `tests/smart/fn/core-whole-*.py` checks that they do not.
 
   One thing worth recording because it cost time. The **danda** `।` and the
   double danda `॥` are punctuation that lives INSIDE the Devanagari block a
@@ -2651,7 +2651,7 @@ the same thing.
   [--sentence="…"]` prints what each hit would offer, or `no vb`, and says
   when the language has no recipe. `tests/fixtures/verbs/<code>.json` holds
   eight real entries per language, cut to the rows the recipe reads, and
-  `python3 tests/smoke.py --only verbs` builds each into a dictionary of one
+  `python3 tests/smart/run.py core-whole-verbs` builds each into a dictionary of one
   entry, so no dictionary need be installed, and checks that every `\vb`
   it builds is one `texwrite` accepts and reads back the same in `texparse`,
   in the book reader and in the video's line.
@@ -3007,8 +3007,8 @@ the same thing.
   morning" ends the English one; a Persian verb comes last. Measured on the
   393 chunks of the fixtures' Persian, Chinese, Spanish and Italian books and
   videos, against the human gloss of each (twelve of those real cases are
-  frozen in `tests/fixtures/align/cases.json`, which `tests/mtcheck.py
-  --align` runs): Persian
+  frozen in `tests/fixtures/align/cases.json`, which `tests/smart/fn/core-align.mjs`
+  runs): Persian
   marks right went from 76% to 84% and **wrong from 21% to 4%**; Chinese,
   Spanish and Italian wrong from 10%, 4% and 0% to none, with precision up
   8–15 points in each. On the 214 chunks the model garbled past matching,
@@ -3094,8 +3094,8 @@ the same thing.
   what kept `pueblo`'s second, unrelated hit (`poblar`, "to populate") from
   lending `living` to `pueblo`'s real sense ("town, village") in a Tatoeba
   sentence, measured. `stem` is ported by hand into `lib/getsyn.py`
-  (`tests/mtcheck.py --align`'s `synonyms()` checks the two agree on the
-  same word list; `tests/smoke.py`'s `test_getsyn` builds a table from a
+  (`tests/smart/fn/core-whole.mjs` checks the two agree on the
+  same word list; `tests/smart/fn/core-whole-fetched.py` builds a table from a
   synthetic archive and checks the mutual-first-sense rule on its own, and
   runs `lib/mt.js`'s `stem` under deno against `getsyn.stem` on its words).
 
@@ -3186,8 +3186,8 @@ the same thing.
   With the reading simply there that stops being a reason, and it belongs
   beside the words it is a reading of, leaving the corpus — which is
   explicitly *not this sentence* — as the footnote it always was. Both
-  readers draw it in that order and `tests/smoke.py` pins it by position in
-  both, `tests/mtcheck.py --panels` by opening a real book and a real video
+  readers draw it in that order and `tests/smart/fn/core-whole-*.py` pins it by position in
+  both, `tests/smart/page/core-sources.mjs` by opening a real book and a real video
   and reading the panel's children back.
 
   **Where one block ends and the next begins has to be seen**, and for a
@@ -3239,10 +3239,10 @@ the same thing.
   (`mimetypes.add_type("application/wasm", ".wasm")`), because
   `WebAssembly.instantiateStreaming` refuses anything else, and `/mt/` joins
   the static prefixes. And the test is a **separate script**,
-  `tests/mtcheck.py` (Playwright and Chromium), rather than a case in
-  `tests/smoke.py`: the only honest test of WebAssembly needs a browser, and a
+  `tests/smart/journey/core-translate.mjs` (Playwright and Chromium), rather than a case in
+  `tests/smart/fn/core-whole-*.py`: the only honest test of WebAssembly needs a browser, and a
   browser is not something this toolbox otherwise depends on — so it skips
-  cleanly with a message where Playwright or a model is absent, and `smoke.py`
+  cleanly with a message where Playwright or a model is absent, and `core-whole-*.py`
   keeps only what it can check without one (the pin, the shared glue, both
   readers' labels, the panel's order, that neither reader asks for a button,
   the MIME type). `--panels` is the other half, and the one that answers
@@ -3414,10 +3414,10 @@ the same thing.
   subparagraph's in the book and the caption in the player, because the
   German recipe needs the end of the clause (above).
 
-  **Both halves are driven in a browser.** `tests/smoke.py` holds the wiring
+  **Both halves are driven in a browser.** `tests/smart/fn/core-whole-*.py` holds the wiring
   (a door in each editor, a filler behind it, the remembered key, the fields
   it can write into, and that the only route to a file is still the editor's
-  own save), and `tests/mtcheck.py --panels` drives it: it opens the gloss
+  own save), and `tests/smart/page/core-sources.mjs` drives it: it opens the gloss
   editor in a real book and a real video, opens the sidebar, checks the three
   headings and their order, presses `meaning →`, and checks both that the
   sense arrived in the meaning box and that the page asked the server to save
@@ -3898,7 +3898,7 @@ the same thing.
   under XeTeX, sets a lemma heading's transliteration line in `\trfont` —
   DejaVu Serif for a Latin-script target, the body face for the others — so
   the Persian PDF is unchanged. A missing glyph still shows in the `.log` as
-  `Missing character`; `tests/smoke.py --pdf` does not count those, so look
+  `Missing character`; `tests/smart/run.py --journeys core-programs` does not count those, so look
   once when a new scheme adds letters.
 - **Hyphenation patterns are a package of their own.** A language's
   `tex.hyphen` names babel's pattern set — `italian`, `french`, `ngerman`,
@@ -3922,7 +3922,7 @@ the same thing.
   ASCII letters, which none of the four scripts those five are written in
   contains, so no break point is ever found — which is why neither tool warns
   about them.
-- **Tests.** `python3 tests/smoke.py` (add `--pdf` for the LaTeX builds)
+- **Tests.** `python3 tests/smart/run.py core-whole` (and `--journeys core-programs` for the LaTeX builds)
   is the regression run: fixtures under `tests/fixtures/` (an edition, a
   video and an Anki card per language, and eight verb cases per language
   under `tests/fixtures/verbs/`, which `--only verbs` runs with no

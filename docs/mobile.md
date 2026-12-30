@@ -227,7 +227,7 @@ version.
    screen; a new page gets the same: that its
    layout is the one shown, that nothing on it edits, that its links route,
    that the switch back to browser restores the browser page.
-   `tests/test_mobile_mode.py` and `tests/test_mobile_pages.py` read the markup
+   `tests/test_mobile_mode.py` and `tests/smart/fn/core-mobile-pages.py` read the markup
    and the sheets: every rule in `lib/mobile.css` hangs off a mobile class
    (`m-…`, `html.m-reader`) or `[data-layout=…]`, and every rule in the studio's
    `static/mobile.css` off `html[data-mode=mobile]`, so neither can reach a
@@ -831,7 +831,7 @@ sheet is the same two-stage one: an index of *Text*, *Exercises*, *Zoom*, *Colou
   mode; an empty match's place says *tap to choose*. (Since a0.3.1 the
   browser layout has the same cloud, beside its dragging and its word picked
   then placed -- a place clicked while a word is picked takes that word and
-  opens no cloud; only this mode has the cloud alone. `tests/blank_cloud.mjs`
+  opens no cloud; only this mode has the cloud alone. `tests/smart/page/exercises-clouds.mjs`
   drives every way in both, on a document, a deck and an exported page.) (An ordering exercise
   has no places: its blocks move by their arrows, in either layout.) No *Edit* (correcting an exercise is the browser
   layout's), no key hints, no stop.
@@ -1706,7 +1706,7 @@ phone trusts. Here:
   bars' colour for a light and a dark phone, and Apple's names for "an app".
   The hub, the shelf and the install page carry them; the decks' templates do
   too (`{{APP_HEAD}}`, `deckroutes.APP_HEAD`, held equal to `app_head()` by
-  `tests/test_mobile_pages.py`); `lib/parseh.js` adds them to a page that has
+  `tests/smart/fn/core-mobile-pages.py`); `lib/parseh.js` adds them to a page that has
   none — every book's reader, built without them. No favicon: a page keeps its
   own.
 * **The service worker**, `lib/sw.js`, served at `/sw.js` so that its scope is
@@ -1785,7 +1785,7 @@ phone trusts. Here:
   the old `https://localhost` address has to be installed again, and the hand-over
   page says so once.
 
-`tests/test_mobile_pages.py` holds the manifest, the icons' sizes, the tags on
+`tests/smart/fn/core-mobile-pages.py` holds the manifest, the icons' sizes, the tags on
 every page, the worker's rules, the install page and the certificate — the
 authority and the server's, their constraints and lifetimes, renewal, the
 migration, a hand-placed one left alone, and a real TLS server handing over the

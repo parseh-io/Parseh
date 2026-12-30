@@ -114,8 +114,8 @@ def jobs():
 
 # WHAT THE PAGE IS TOLD (TO-DO §5.8).  build.sh is a terminal tool as well,
 # and a few of its lines speak to somebody at a terminal: the closing "Serve
-# everything with: ./serve.sh", a missing log called NO LOG, and a hyphenation
-# warning whose fix is a command.  A build started from a page reaches the
+# everything with: ./serve.sh", a missing log called NO LOG, a hyphenation
+# warning whose fix is a command, and the option that rebuilds what is kept.  A build started from a page reaches the
 # page through this job's log (the card's toast, the reader's PDF line, the
 # making panel's finish step), where nobody has a terminal: so those lines are
 # said here in plain words -- what happened, and what to do from the pages --
@@ -124,6 +124,7 @@ NO_LOG = re.compile(r"^\s*NO LOG at .* lualatex did not run")
 NO_HYPHEN = re.compile(r"^\s*NO HYPHENATION PATTERNS for (\S+)")
 TERMINAL_ONLY = re.compile(r"^\s*(Serve everything with:|points\.\s+The PDF is sound and the line breaks are wrong"
                            r"|\./install\.sh --pdf and rebuild with --force)")
+KEPT = re.compile(r"^== .*: unchanged, keeping the PDF  \(--force to rebuild\)$")
 NO_LATEX_SAID = ("   the PDF was not made -- LaTeX could not run: LuaLaTeX is not on this computer, or it was "
                  "stopped before it began. The reader is built all the same. Parseh cannot install LaTeX from "
                  "its pages yet.")
@@ -149,6 +150,8 @@ def plain(line):
         return None
     if NO_LOG.match(line):
         return NO_LATEX_SAID
+    if KEPT.match(line):
+        return line.split("  (--force")[0]
     m = NO_HYPHEN.match(line)
     if m:
         return HYPHEN_SAID % _language_of_babel(m.group(1))

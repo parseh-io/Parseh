@@ -1211,7 +1211,7 @@ ranges the first is answered; a header that is not a byte range is ignored
 and the whole file sent). A media element asks `bytes=0-` and then
 `bytes=<n>-` for every seek, so without this a recording could not be sought
 in. `byte_range` is written the same in `app/server.py` and `../serve.py`,
-and `tests/test_studio_audio.py` holds the two together. A download
+and `tests/smart/fn/studio-audio.py` holds the two together. A download
 (`/download/<id>/md` and the like) is always sent whole.
 
 The clip tray is the hub's, not the studio's: `../serve.py` answers it under
@@ -1523,7 +1523,7 @@ and gone until better ones exist. The two fixtures followed the tests
 instead, because a verify count is a property of that exact document and
 cannot be reconstructed from another. Meanwhile every language still
 reaches both renderers through its fixture edition, as a document built
-from its own first chunk: `python3 ../tests/smoke.py`, which also builds
+from its own first chunk: `python3 ../tests/smart/run.py core-whole`, which also builds
 the fixtures to PDF with `--pdf` and holds each to its pinned count.
 
 ## Licences & provenance

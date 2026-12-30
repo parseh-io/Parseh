@@ -1166,7 +1166,7 @@ from another source when a partner's version of its source is written here
 partner's recorded build replaces it.
 
 Tests: `tests/test_sync_rules.py` (every rule through `tests/syncfake.py`), and
-`tests/test_sync_end_to_end.py` tests 3–7 (two real installs, kept apart by
+`tests/smart/two/exchange.py` tests 3–7 (two real installs, kept apart by
 freezing one process with SIGSTOP: the newer change, a deletion unasked, a
 deck deleted while studied elsewhere coming back whole, make identical, an
 editor offered the newer version, the delete box).
@@ -1630,14 +1630,14 @@ answers `True` instead of a dict ends its job done.
 Tests of lane J: `tests/test_sync_jobs_latex.py` (two installs through
 `tests/syncfake.py`: the PDF with its record, a failure in words, the drawings
 by the real runner with TeX stood in for, a block whose theme differs, a
-partner without the compiler), `tests/test_sync_jobs_end_to_end.py`
+partner without the compiler), `tests/smart/two/jobs.py`
 `LatexJobsEndToEnd` (two real installs; B without any TeX engine on its PATH,
 A's drawings made by its real TeX and its XeLaTeX for a document a script that
 writes a real PDF), `tests/sync_jobs_latex_page.mjs` (the document page in
 Chromium: the frame's button, Build PDF, both through "Send to <partner>").
 
 The test seams: `CAPS_FORCE`, `RUNNERS`, `INLINE` (tests/test_sync_jobs.py) and
-`SYNC_JOBS_FAKE` in tests/sync_harness.py (tests/test_sync_jobs_end_to_end.py,
+`SYNC_JOBS_FAKE` in tests/sync_harness.py (tests/smart/two/jobs.py,
 tests/sync_jobs_page.mjs, which drives a card's build in Chromium).
 <!-- end lane D -->
 
@@ -1770,7 +1770,7 @@ rules.
 Tests: `tests/test_sync_builds.py` (two installs through `tests/syncfake.py`:
 a book's reader and PDF, out of date and its clearing, holding, a document's
 PDF, a build from before the records, a drawing on a computer without TeX, a
-partner that removed this computer), `tests/test_sync_builds_end_to_end.py`
+partner that removed this computer), `tests/smart/two/builds.py`
 (two real installs over TLS; `SYNC_BUILDS_FAKE` in tests/sync_harness.py fakes
 A's book build through bookbuild's `runner` seam and makes B a computer
 without TeX; A's drawing is compiled by A's real lualatex, A's XeLaTeX is a
@@ -1967,7 +1967,7 @@ Tests: `tests/test_sync_calls_only.py` (in one process, `tests/syncfake.py`,
 whose transport refuses and counts every call to a partner that only calls:
 the flag, both ways under every rule, a send cut and resumed, jobs with their
 input sent and resumed, a unit sent first, the result pulled home),
-`tests/test_sync_calls_only_end_to_end.py` (three real installs over TLS:
+`tests/smart/two/calls_only.py` (three real installs over TLS:
 the device's address in the computer's record is a socket that counts every
 connection, which stays at 0 through a document both ways, the computer's
 "Sync now", a lent book build and its scheduler; "away"; the protocol with

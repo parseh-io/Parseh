@@ -313,15 +313,15 @@ same checkout.
 # the unit tests
 python3 -m unittest discover -s tests -p 'test_*.py'
 # a fixture of every language through every renderer
-python3 tests/smoke.py
+python3 tests/smart/run.py core-whole
 # ... and the LaTeX builds (minutes)
-python3 tests/smoke.py --pdf
+python3 tests/smart/run.py --journeys core-programs
 # only some areas
-python3 tests/smoke.py --only studio,books
+python3 tests/smart/run.py core-whole-studio core-whole-books
 # the translation model, run in a real browser
-python3 tests/mtcheck.py
+PARSEH_TEST_MT=mt python3 tests/smart/run.py --journeys core-translate
 # what a reader's panel draws, in a browser
-python3 tests/mtcheck.py --panels
+python3 tests/smart/run.py core-sources
 ```
 
 The browser tests are `tests/*.mjs`, run with `deno` (which the

@@ -3,7 +3,7 @@
 
     python3 -m unittest tests.test_pages_say
 
-The answers the pages read, asked of the modules behind them; tests/pages_say.mjs drives the pages.
+The answers the pages read, asked of the modules behind them; tests/smart/page/reader-gloss.mjs, reader-names.mjs and books-add.mjs drive the pages.
 """
 import shutil
 import subprocess

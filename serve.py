@@ -3971,7 +3971,13 @@ class Handler(SimpleHTTPRequestHandler):
             path = re.match(r"/books/[^?#]+/reader/", self.path).group(0)
             b = booklib.Book(self._book_dir())
             said = "%d%s" % (bool(self._help_here(b.lang.code, b.gloss_lang.code, b.variety)), path)     # one cookie, of the book opened last
-            return [] if self._cookie("parseh_help") == said else ["parseh_help=%s; Path=/; SameSite=Strict" % said]
+            out = [] if self._cookie("parseh_help") == said else ["parseh_help=%s; Path=/; SameSite=Strict" % said]
+            # and of a book an agent is making, how far it is: the words of the button lib/making.js adds to its bar
+            doc, _bad = making.read(b.dir)
+            now = "" if doc is None or doc.get("state") == "finished" else urllib.parse.quote(making.stage_words(doc), safe="") + path
+            if (self._cookie("parseh_making") or "") != now:
+                out.append("parseh_making=%s; Path=/; SameSite=Strict%s" % (now, "" if now else "; Max-Age=0"))
+            return out
         except Exception:                               # noqa: BLE001 -- not a reader, or served without it
             return []
 
@@ -12090,7 +12096,7 @@ def main():
     def _stop_drawings(*_a):
         # ONLY WHAT WAS EVER LOADED IS STOPPED (a0.7.5 P2): a module still waiting to be loaded (lib/lazymod.py) has
         # started nothing, and loading it here would hold the exit -- half a second of imports, .pyc written into
-        # the install after the server was told to stop (tests/making.mjs saw them land after its kill)
+        # the install after the server was told to stop (they were seen to land after a kill)
         def running(mod):
             if isinstance(mod, str):
                 mod = sys.modules.get(mod)

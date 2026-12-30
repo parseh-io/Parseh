@@ -3,7 +3,7 @@
    Nine names were the two at once (dk-sheet, dk-row, ...), and the kit's .dk-sheet parked the studio's study card
    below the screen.  The kit now marks what it makes (data-dkit, lib/devkit.js) and every rule of lib/devkit.css
    that names one of the studio's classes asks for the mark (.dk-sheet:where([data-dkit])).  This module holds the
-   checks, for tests/app_rules.mjs and tests/app_exercises.mjs:
+   checks, for tests/app_rules.mjs:
 
      studioNames()   the dk- class names the studio's own files use (its templates, its CSS and scripts for the
                      computer: everything in markdown/app/static but the app mode's own appdeck.*, appedit.*, the

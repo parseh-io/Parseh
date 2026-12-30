@@ -2916,7 +2916,7 @@ function exAppMount(o) {
     if (o.draftExtra && o.draftExtra.scroll) setTimeout(() => { a.scrollTop = o.draftExtra.scroll; }, 120);
   }
   sheet.form = {panes, bar, draft, sheet};
-  window.__exaForm = sheet.form;          // what a suite asks of the open form (tests/app_exercises.mjs)
+  window.__exaForm = sheet.form;          // what a suite asks of the open form (tests/smart/page/exercises-app-deck.mjs)
   return sheet;
 }
 

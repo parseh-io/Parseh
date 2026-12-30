@@ -164,6 +164,7 @@ def _(t):
         with mock.patch.object(synclog, "wait_for_page", lambda: None), mock.patch.object(serve.prefs, "all_of", lambda **_k: {}), mock.patch.object(serve.filmdoor, "sweep", step), \
                 mock.patch.object(serve, "_repair_latex_cache", step), mock.patch.object(serve.make_index, "prune_reader_meta", step):
             serve.shelf_housekeeping(True)
+        t.clock.move(0)                                 # (the timer it called off is told so, and ends)
         t.eq([s and s[:len(w or s)] for s, w in zip(seen, want)], want, "%d s a step" % slow)
         t.eq([e for e in activity.snapshot()["running"] if e["kind"] == "tidy"], [], "and it ends")
 

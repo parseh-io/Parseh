@@ -264,7 +264,7 @@ MAX_MEDIA = None
 
 # What a recording may be, and the one list here that is a copy of another:
 # serve.py's AUDIO_EXTS, which this module cannot import (the server imports
-# it, not the other way about).  tests/smoke.py reads the two against each
+# it, not the other way about).  tests/smart/fn/core-whole-*.py reads the two against each
 # other so they cannot drift, the way it already does for the four colours.
 # It is an allowlist and has to be: audio/ lands under books/, which is
 # served as static files, so a bundle that could put any extension there
@@ -378,7 +378,7 @@ NOTES_EXTS = (".md", ".json", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf") 
 # THE TWO DIRECTORIES OF A BOOK MADE BY AN AGENT (lib/making.py): the annotation
 # JSON its chapters were assembled from, and the original it was made from.  The
 # original's kinds are the tools' own -- a PDF with a text layer, an epub, plain
-# text -- and are the list making.ORIGINAL_EXTS keeps (tests/test_making.py reads
+# text -- and are the list making.ORIGINAL_EXTS keeps (tests/smart/fn/books-making.py reads
 # the two against each other).  It is the person's own file on their own machine,
 # so it has no ceiling of its own, as a recording has none (MAX_MEDIA).
 ANNOT_DIR = "annot"

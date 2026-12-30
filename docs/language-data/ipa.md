@@ -93,7 +93,7 @@ Example, `ar.gulf.ipa.json` without its notes: in a Gulf text the standard dicti
 |---|---|---|---|---|
 | `fa.ipa.json` | before the first commit; `roman.refuse` in a0.8.3 (36e275f5, 2026-12-10); a wider `roman.prefer` in a0.8.7 (3997e830, 2026-12-22) | [the Persian conventions](../lang/fa.md), and the signs Wiktionary's Persian pages use | below | no rule recorded |
 | `en.ipa.json` | before the first commit | the tags of Wiktionary's English pages; [the English conventions](../lang/en.md) ask for General American | of 387 common verbs, all forms had a sound for 271 before and for 351 after (the note in `_ipa_tiered`) | no rule recorded |
-| `ar.ipa.json` | before the first commit; `pausal` in a0.6.3 (eb6ba60c, 2026-11-22) | the letters in which Wiktionary and [the Arabic conventions](../lang/ar.md) differ | four asserted cases in `tests/smoke.py` | four letters and one habit: "in all but" these the two agree |
+| `ar.ipa.json` | before the first commit; `pausal` in a0.6.3 (eb6ba60c, 2026-11-22) | the letters in which Wiktionary and [the Arabic conventions](../lang/ar.md) differ | four asserted cases in `tests/smart/fn/core-whole-chunks.py` | four letters and one habit: "in all but" these the two agree |
 | `hi.ipa.json` | before the first commit | the letters in which Wiktionary and [the Hindi conventions](../lang/hi.md) differ | not recorded | the nasal vowels and two letters |
 | `fr.ipa.json` | before the first commit | [the French conventions](../lang/fr.md), as code: `respell_fr` | 26 of the 27 verb sounds a fixture book has by hand came out the same; the other is another pronunciation in Wiktionary | a sound the conventions have no letter for gives no sound at all |
 | `ca.ipa.json` | a0.6.1 (1129e666, 2026-11-03) | [the Catalan conventions](../lang/ca.md) take Central Catalan as reference | before it, 1 of 172 verb entries that stress an *e* or *o* said whether the vowel is open; the figure after it is not recorded | no table on purpose: the conventions write a pronunciation by hand |
@@ -120,15 +120,15 @@ What another type of language needs: a script without vowels (Arabic, Persian) d
 
 Checks:
 
-- Write ten or more pairs of IPA and the wanted result, one for each rule, as `tests/smoke.py` has for Persian, French and Arabic. Try them with `python3 -c "import sys; sys.path.insert(0, 'lib'); import translit; print(translit.from_ipa('fa', '[xɒːn̪.d̪æn]'))"`, which prints `xāndan`.
-- `python3 tests/smoke.py`; `python3 -m unittest tests.test_language_data_docs`; for a dialect of Arabic also `tests.test_arabic_variety_words`.
+- Write ten or more pairs of IPA and the wanted result, one for each rule, as `tests/smart/fn/core-whole-chunks.py` has for Persian, French and Arabic. Try them with `python3 -c "import sys; sys.path.insert(0, 'lib'); import translit; print(translit.from_ipa('fa', '[xɒːn̪.d̪æn]'))"`, which prints `xāndan`.
+- `python3 tests/smart/run.py core-whole`; `python3 -m unittest tests.test_language_data_docs`; for a dialect of Arabic also `tests.test_arabic_variety_words`.
 - Open the Dictionary and type a few words, an inflected form among them: the sound beside the headword is in your letters, with no IPA sign and no stress mark left in it.
 
 ## 5. Enlarging one language's file
 
 **Finding what is missing.** Take a few hundred headwords with IPA from the built dictionary, rewrite them with `from_ipa`, and list every character in the results that your conventions do not have. Each is a sign missing from `map`. For `roman`, do the same with the romanisations. For the register, count how many romanised forms carry a letter the edition does not use.
 
-**Before it ships.** A new sign in `map` where none was needs only a test. A change that makes a word sound *different* is measured: write the sound line of a few hundred sentences before and after, keep the lines that differ, and have a reader who does not know which is which say which is right. The a0.8.7 change was accepted at 65 better, 0 worse. Then run the checks of part 4, `tests.test_words_line_vowels_a087` for Persian, `tests.test_words_line_hi_zh_ja` for Hindi, and the verb tests (`tests/smoke.py`) for a language with a verb recipe.
+**Before it ships.** A new sign in `map` where none was needs only a test. A change that makes a word sound *different* is measured: write the sound line of a few hundred sentences before and after, keep the lines that differ, and have a reader who does not know which is which say which is right. The a0.8.7 change was accepted at 65 better, 0 worse. Then run the checks of part 4, `tests.test_words_line_vowels_a087` for Persian, `tests.test_words_line_hi_zh_ja` for Hindi, and the verb tests (`tests/smart/fn/core-whole-chunks.py`) for a language with a verb recipe.
 
 ### What is left, language by language
 

@@ -784,7 +784,7 @@ class Routes(unittest.TestCase):
 
     def test_the_prompt_is_prepared_without_looking_inside_the_file(self):
         # THE PAGE ASKS FOR A PROMPT AGAIN AND AGAIN as the person types: an ffprobe on every
-        # ask made the answer arrive after the next keystroke (tests/add_stt.mjs went red on it)
+        # ask made the answer arrive after the next keystroke (a page test went red on it)
         with mock.patch.object(filmkind, "probe", side_effect=AssertionError("looked inside the file")), \
              mock.patch.object(filmkind, "ffprobe", side_effect=AssertionError("looked for ffprobe")):
             j = self.json_of("POST", "/youtube/api/prepare",

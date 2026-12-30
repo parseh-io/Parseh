@@ -48,6 +48,8 @@ def _(t):
     for words in ("LaTeX could not run: LuaLaTeX is not on this computer", "no hyphenation patterns for German on this computer", "Parseh cannot install"):
         t.has(said, words, "in plain words: " + words)
     t.has(making.build_words(st["log"]), "the PDF was not made -- LaTeX could not run", "and in one sentence")
+    kept = [l.split('"')[1].replace("$slug", "tale") for l in (Path(bookbuild.ROOT) / "build.sh").read_text(encoding="utf-8").splitlines() if l.strip().startswith('echo "==') and "keeping the PDF" in l]
+    t.eq([len(kept), ran(t, d, kept)["log"]], [1, ["== tale: unchanged, keeping the PDF"]], "a book not changed says that its PDF is kept, and no option of a terminal's")
 
 
 @test("a build: one of a book at a time")
@@ -113,7 +115,7 @@ def _(t):
         t.eq((r.status, r.json["ok"], calls), (200, True, [(os.path.realpath(book), "html")]), "a card starts the one it asks for")
         t.eq(door.post("/books/japanese/tale/reader/__build", {"what": "html"}).status, 409, "a reader asks beside itself, and is told one is running")
     r = door.get("/books/japanese/tale/reader/__build/status")
-    t.eq((r.status, r.json["state"], r.json["on"]), (200, "idle", ""), "how it is going, and that no other computer does it")
+    t.eq((r.status, r.json["ok"], r.json["state"], r.json["what"], r.json["log"], r.json["on"]), (200, True, "idle", None, [], ""), "how it is going, and that no other computer does it")
     for name, method, path, body, want in (("a book there is not", "POST", "/books/japanese/nothing/__build", {}, 404), ("a path outside", "POST", "/books/%2e%2e%2fsomewhere/__build", {}, 404),
                                            ("a build there is not", "POST", "/books/japanese/tale/__build", {"what": "sideways"}, 400), ("a look at the door that builds", "GET", "/books/japanese/tale/__build", None, 405)):
         t.eq(door.ask(method, path, body).status, want, "refused: " + name)
@@ -178,6 +180,12 @@ def _(t):
     t.eq((NEW in b.page(), OLD in b.page()), (True, False), "an edit saved while a build ran is not undone by it")
     t.eq(b.told, [["reader"]], "and only one of the two says it made the reader")
     t.eq([p.name for p in b.d.iterdir() if p.name.startswith(readerfiles.ASIDE)], [], "with nothing left of the other")
+    out, first = str(b.d / "reader"), __import__("time").time_ns()
+    t.clock.move(1)
+    second = __import__("time").time_ns()
+    t.clock.move(1)
+    put = lambda word, began: readerfiles.put(out, [("index.html", word)], began=began)
+    t.eq((put(OLD, first), put(NEW, second), b.page()), (True, True, NEW), "one that began while another ran, and ends last, stands: it is told by when it began, not by when it wrote")
     (b.d / readerfiles.TURN).write_text(str(__import__("time").time_ns() + 3600 * 10 ** 9))
     b.edit(OLD)
     b.build()
