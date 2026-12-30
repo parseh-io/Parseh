@@ -496,6 +496,11 @@ def _run_align(rec, say):
         if r.returncode:
             tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
             raise JobFailed("%s failed on %s: %s" % (what, syncid.name(), tail[0]))
+        if c is cmd:
+            # the times are the book's from now, not from the job's end: a program wrote them, which tells the change log
+            # nothing, and an edit made elsewhere while the reader is made would count as older than they are
+            with contextlib.suppress(Exception):
+                synclog.refresh(rec["unit"])
     return {"result": {}, "outputs": _built_files(d, "html")}
 
 
