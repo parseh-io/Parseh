@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* THE PROGRAMS AROUND PARSEH, RUN: the shell scripts by a shell, the Windows launcher's copy of what a server prints, and the update's helper
-   killed half way.  Only a real program shows what a shell makes of a script, what a pipe makes of a letter, and what is on the disk after a
-   kill.  The rules: fn/install-runtime.py, fn/install-launcher.py, fn/core-faultlog.py, fn/install-update.py.  (Parseh is not started.) */
+/* THE PROGRAMS AROUND PARSEH, RUN: the shell scripts by a shell, the Windows launcher's copy of what a server prints, the update's helper
+   killed half way, and the speech program's pip.  Only a real program shows what a shell makes of a script, what a pipe makes of a letter, and what is on the disk after a
+   kill.  The rules: fn/install-runtime.py, fn/install-launcher.py, fn/core-faultlog.py, fn/install-update.py, fn/install-downloaders.py.  (Parseh is not started.) */
 import { journey } from '../journey.mjs';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, ''), PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -56,6 +56,71 @@ for what in ("carried on", "undone"):
                  "mine": [k for k, x in f["MINE"].items() if p.at(k).read_bytes() != x], "report": [r.get("ok"), bool(r.get("resumed")), bool(r.get("rolled_back"))], "phase": p.u.state(p.root)["phase"]}
 print("\n" + json.dumps(got))`;
 
+// a pip that says what pip says, in its order, and leaves what pip leaves: nothing is downloaded
+const PIP = String.raw`
+import json, os, sys, time
+stage, mode, required, note = sys.argv[1:5]
+open(note, "a").write("%d\n" % os.getpid())
+for n in ("faster-whisper==1.2.1", "ctranslate2==4.8.2"):
+    print("Collecting %s (from -r stt-requirements.txt (line 1))" % n, flush=True)
+    print("  Downloading %s-1-py3-none-any.whl (0.5 kB)" % n.split("==")[0], flush=True)
+    for done in (0, 250, 500):
+        print("Progress %d of 500" % done, flush=True)
+        if mode == "never":
+            time.sleep(300)
+print("Installing collected packages: faster-whisper, ctranslate2", flush=True)
+if mode == "fails":
+    print("ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE. If you have updated", flush=True); sys.exit(1)
+dists = json.loads(required)
+for d, v in dists[:1] if mode == "half" else dists:
+    os.makedirs(os.path.join(stage, "%s-%s.dist-info" % (d, v or "1.0")))
+print("Successfully installed faster-whisper-1.2.1 ctranslate2-4.8.2", flush=True)`;
+const SPEECH = String.raw`
+import json, os, sys, threading
+from pathlib import Path
+sys.path[:0] = [os.path.abspath("lib")]
+import download, getstt as g
+at, pip, note, mode = Path(sys.argv[1]) / "stt", sys.argv[2], Path(sys.argv[1]) / "pips", [""]
+g.STT_DIR, g._runtime_plan, g.unavailable_reason = str(at), lambda: (1000, 3000), lambda: ""
+g._run_probe = lambda timeout=30: {"ct2": "4.8.2", "cuda_devices": 0, "cuda_types": [], "cublas": {"loads": False}, "smi": None}
+g.pip_command = lambda stage, *_a: [sys.executable, "-c", pip, stage, mode[0], json.dumps(list(g.REQUIRED)), str(note)]
+program = lambda n: at / "runtime" / ("%d-%s" % (n, g.PYTAG))
+left = lambda: sorted(p.name for p in at.iterdir() if p.name.startswith("runtime.part")) + sorted(p.name for p in (at / "tmp").iterdir())
+pids = lambda: note.read_text().split() if note.exists() else []
+def ends(how, **kw):
+    mode[0] = how
+    try:
+        g.build("runtime", say=lambda m: None, **kw)
+    except (download.Cancelled, SystemExit) as e:
+        return [type(e).__name__, str(e), program(g.PIN["generation"]).exists(), left(), bool(g.in_use()), len(g._CHILDREN)]
+    return "installed"
+def alive(pid):
+    try:
+        os.kill(int(pid), 0); return True
+    except OSError:
+        return False
+got = {"stopped": ends("never", cancel=lambda: bool(pids()))}
+got["alive"] = [p for p in pids() if alive(p)]
+got["fails"], got["half"] = ends("fails"), ends("half")
+older, calls, n = program(g.PIN["generation"] - 1), [], len(pids())
+for d, v in g.REQUIRED:
+    (older / ("%s-%s.dist-info" % (d, v or "1.0"))).mkdir(parents=True)
+mode[0], errors, was = "works", [], []
+def one(**kw):
+    try:
+        g.build("runtime", say=lambda m: None, **kw)
+    except BaseException as e:
+        errors.append(repr(e))
+def bar(*c):
+    calls.append(c); was.append(older.exists())
+two = [threading.Thread(target=one, kwargs={"progress": bar}), threading.Thread(target=one)]
+for t in two: t.start()
+for t in two: t.join(60)
+got["works"] = {"errors": errors, "pips": len(pids()) - n, "state": g.runtime()["state"], "older": [any(was), older.exists()], "left": left()}
+note.unlink(); older = Path("/nowhere"); import shutil; shutil.rmtree(at / "runtime"); calls.clear(); one(progress=bar)
+got["bar"] = {"phases": [p for i, (_d, _t, p) in enumerate(calls) if not i or calls[i - 1][2] != p], "of": sorted({t for _d, t, _p in calls}), "forward": calls == sorted(calls, key=lambda c: c[0]), "ends": [calls[0][0], calls[-1][0]]}
+print("\n" + json.dumps(got))`;
+
 const program = "import http.server, sys\nhttp.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()";
 journey('install: the programs around Parseh', {install: {args: ['{port}'], ready: '/', program}}, async t => {
   const w = t.srv.tree;
@@ -101,4 +166,14 @@ journey('install: the programs around Parseh', {install: {args: ['{port}'], read
   const g = JSON.parse(u.out.trim().split('\n').at(-1)), end = more => ({half: [true, true, true], asked: true, left: [], running: false, new: more.new, mine: [], report: more.report, phase: more.phase});
   t.eq(g['carried on'], end({new: true, report: [true, true, false], phase: 'done'}), 'at the next start it is carried on to the new version, a person\'s things as they were');
   t.eq(g.undone, end({new: false, report: [false, true, true], phase: 'rolled-back'}), 'with its zip gone it is undone, whole');
+
+  // the speech program, installed by a pip
+  const s = await run([PY, '-c', SPEECH, w, PIP]);
+  t.eq([s.code, s.err], [0, ''], 'the pips run');
+  const h = JSON.parse(s.out.trim().split('\n').at(-1)), nothing = [false, [], false, 0];
+  t.eq([h.stopped[0], h.stopped.slice(2), h.alive], ['Cancelled', nothing, []], 'Stop ends pip itself, at once, and leaves nothing');
+  t.eq([/^getstt: .*not the one Parseh expects/.test(h.fails[1]), h.fails.slice(2)], [true, nothing], 'a pip that fails is said in words, and installs nothing: ' + h.fails[1]);
+  t.eq([/is not there/.test(h.half[1]), h.half.slice(2)], [true, nothing], 'a program that is not whole is not kept: ' + h.half[1]);
+  t.eq(h.works, {errors: [], pips: 1, state: 'ready', older: [true, false], left: []}, 'asked twice at once: one pip; the older program is there until the new one is, and then goes');
+  t.eq(h.bar, {phases: ['download', 'build', 'download'], of: [1000], forward: true, ends: [0, 1000]}, 'one bar for all of it, never back, and it ends full');
 });
