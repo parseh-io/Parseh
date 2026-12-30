@@ -122,7 +122,7 @@
 
   /* a deck's zip: copied in, looked at */
   function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
-  function describe(d) {
+  function describe(d, chosen) {                 // chosen: just now, so the page goes on; never on a page that comes back
     look = d;
     $('#elsewhere').hidden = true;
     if (!d.ok) { AF.refuse($('#s-file'), d.error); F.changed(); return; }
@@ -148,27 +148,28 @@
       $('#exists-what').textContent = d.at ? '“' + d.title_here + '” is already here.' : '';
     }
     F.changed();
-    if (F.st.mode() === 'one') F.st.next();
+    if (chosen && F.st.mode() === 'one') F.st.next();
   }
   $('#choose').addEventListener('click', function () {
     AF.pick('.zip,application/zip', false).then(function (fs) {
       if (!fs.length) return;
       look = null; F.state.dup = '';
       $('#picked').textContent = fs[0].name + ' · ' + AF.size(fs[0].size);
-      AF.send(fs[0], F, 'file', $('#send')).then(function (a) { return AF.look(a.token, 'deck'); }).then(describe,
+      AF.send(fs[0], F, 'file', $('#send')).then(function (a) { return AF.look(a.token, 'deck'); }).then(function (d) { describe(d, true); },
         function (e) { AF.refuse($('#s-file'), e.message); });
     });
   });
   var given = new URLSearchParams(location.search).get('token');
   F.onRestore(function () {
-    AF.resumeSend(F, 'file', $('#send')).then(function (v) { if (v && v.token) { $('#picked').textContent = v.name; AF.json('/__add/look/' + v.token + '?for=deck').then(function (r) { look = r.body; describeQuiet(r.body); }); } });
+    F.looked = AF.resumeSend(F, 'file', $('#send')).then(function (v) {
+      if (v && v.token) { $('#picked').textContent = v.name; return AF.look(v.token, 'deck').then(function (d) { describe(d); }); }
+    }).catch(function () {});
   });
-  function describeQuiet(d) { var m = F.st.mode; describe(d); }
   F.ready.then(function () {
     if (given && !(F.data.file && F.data.file.token === given)) AF.json('/__add/file/' + given).then(function (r) {
       if (r.body.state !== 'in') return;
       F.state.way = 'zip'; F.data.file = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save(); F.st.refresh();
-      AF.look(given, 'deck').then(describe);
+      AF.look(given, 'deck').then(function (d) { describe(d, true); });
     });
     if (from) {
       // "Add all exercises" on a document: the flow opens at its exercises (unless a draft has it further on)
@@ -201,8 +202,8 @@
     });
   }
   function exercises() {
-    if (!F.data.doc) return;
-    AF.json('/__add/exercises?doc=' + encodeURIComponent(F.data.doc)).then(function (r) {
+    if (!F.data.doc) return Promise.resolve();
+    return AF.json('/__add/exercises?doc=' + encodeURIComponent(F.data.doc)).then(function (r) {
       if (r.status !== 200) return AF.refuse($('#s-ex'), r.body.error);
       exs = r.body;
       F.title('the exercises of ' + exs.title);
@@ -251,25 +252,21 @@
   }
 
   /* the work */
+  var mine = {slot: 'file', file: 's-file', what: 's-what', look: function () { return look; },
+              extra: function () { return {scheduling: $('#k-sched').checked}; }};
   var pr = AF.task($('#task'), F, function (t) {
-    if (t.state === 'done') { F.data.result = t.result || {}; F.save(); F.st.next(); }
-    else { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-what'))); AF.refuse($('#s-what'), t.error || t.line); }
+    if (t.state !== 'done') return AF.cut(F, mine, t);
+    F.data.result = t.result || {}; F.save(); AF.goTo(F, 's-ready');
   });
   function start() {
     $('#a-title').textContent = 'Adding ' + (F.name || '');
     if (F.data.result) { F.st.next(); return; }
-    if (F.state.way === 'zip') {
-      pr.ready.then(function () {
-        if (pr.resume()) return;
-        AF.json('/__add/install', {token: F.data.file.token, choice: look && look.at ? F.state.dup : '',
-                                   scheduling: $('#k-sched').checked}).then(function (r) {
-          if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-what'))); return AF.refuse($('#s-what'), r.body.error); }
-          pr.track(r.body.task, false, r.body.finished);
-        });
-      });
-      return;
-    }
-    copyAll();
+    if (F.state.way === 'zip') { AF.install(F, pr, mine); return; }
+    // the step written first; a page that comes back reads the document's exercises again before it goes on with them
+    F.flush().then(function () { return exs || exercises(); }).then(function () {
+      if (exs) copyAll();
+      else { AF.goTo(F, 's-ex'); if (!$('#s-ex .af-error')) AF.refuse($('#s-ex'), 'The document’s exercises could not be read.'); }
+    });
   }
   /* copying a document's exercises, one by one; each is whole or not at all, and the ones done are kept in the
      draft, so a page opened again after a kill goes on with the rest */
@@ -284,7 +281,7 @@
       made = AF.json('/exercises/api/decks', {name: $('#new-deck').value.trim(), lang: exs.target}).then(function (r) {
         if (r.status !== 201) throw new Error(r.body.error || 'The deck could not be made.');
         F.data.deck = r.body.deck.folder + '/' + r.body.deck.slug; F.save();
-        return F.data.deck;
+        return F.flush().then(function () { return F.data.deck; });      // known before anything goes into it: never made twice
       });
     }
     var todo = (F.data.picked || []).slice(), done = F.data.copied = F.data.copied || {ok: [], dup: [], bad: []};

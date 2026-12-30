@@ -609,6 +609,16 @@ def book_facts(book):
             "door": "/books/%s/__narration/audio" % book}
 
 
+def video_here(vid):
+    """/__add/video?video=<id>: whether a video is on the shelf, and since when its files are these (seconds) -- what the
+    add page opened again after a kill asks (a0.8.8): a video there before the add began is not what the add made."""
+    if not re.match(r"^[A-Za-z0-9_-]{1,80}$", vid or ""):
+        raise ValueError("no such video")
+    import bundle
+    d = bundle._already("video", vid, _root())
+    return {"ok": True, "here": bool(d), "at": os.path.getmtime(os.path.join(d, "video.json")) if d else 0}
+
+
 # ------------------------------------------------------------------------------------------------ small facts
 def languages_list():
     """/__add/languages: what a page's language choices are drawn from (the registry, config's additions too)."""

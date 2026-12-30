@@ -37,6 +37,9 @@
 - App, a pair of words: the link back to Words, and «Go to Italian» where there is no practice pack yet, are large enough for a finger
 - App, the studio: the cloud over a word has a + and fields large enough for a finger
 - App: the list of names has buttons and links large enough for a finger
+- App, adding a file: Parseh killed while it adds says afterwards how the add stands, added or not finished, with a way to start again; the page was sometimes empty
+- App, adding a file: «Replace it» is kept when Parseh is killed while it adds, or asked again; the one already here was sometimes kept without a word
+- App, adding a video from its address or a film: one that was added while Parseh was being killed is no longer said not to have finished
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes

@@ -468,7 +468,7 @@
       f.state = 'needs'; f.need = 'again';
     });
     drawFiles();
-    if (F.data.backup) AF.resumeSend(F, 'backup', $('#b-send')).then(function (v) { if (v && v.token) AF.look(v.token, 'doc').then(describeBackup); });
+    if (F.data.backup) F.looked = AF.resumeSend(F, 'backup', $('#b-send')).then(function (v) { if (v && v.token) return AF.look(v.token, 'doc').then(describeBackup); }).catch(function () {});
     $('#d-ans').dispatchEvent(new Event('input'));
   });
 
@@ -502,19 +502,14 @@
     $('#b-dup').hidden = !d.here;
     F.changed();
   }
+  var mine = {slot: 'backup', file: 's-backup', what: 's-backup', look: function () { return backupLook; }};
   var pr = AF.task($('#task'), F, function (t) {
-    if (t.state === 'done') { F.data.restored = t.result || {}; F.save(); F.st.next(); }
-    else { F.data.task = null; F.save(); var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-backup'))); AF.refuse($('#s-backup'), t.error || t.line); }
+    if (t.state !== 'done') return AF.cut(F, mine, t);
+    F.data.restored = t.result || {}; F.save(); AF.goTo(F, 's-ready');
   });
   function restore() {
     if (F.data.restored) { F.st.next(); return; }
-    pr.ready.then(function () {
-      if (pr.resume()) return;
-      AF.json('/__add/install', {token: F.data.backup.token, choice: F.state.dup === 'replace' ? 'replace' : ''}).then(function (r) {
-        if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-backup'))); return AF.refuse($('#s-backup'), r.body.error); }
-        pr.track(r.body.task, false, r.body.finished);
-      });
-    });
+    AF.install(F, pr, mine);
   }
   function ready() {
     var ways = $('#r-ways'), say = $('#r-say');
