@@ -275,7 +275,8 @@ mobile mode:
   (`display: contents`), so each control is an item of the header, placed by
   `order`. The first line is the way out and what a reader reaches for: the
   hub, the shelf, ☰ the contents, Aa the text size, and ⚙ the page's settings — five
-  48px targets (and ⚑ later, beside them, once the book has a flag), which fit a 320px phone, whatever the book and however the phone is
+  48px targets (and ⚑ later, beside them, once the book has a flag; under 360px it has the place of Aa, whose
+  sliders are the gear's Text), which fit a 320px phone, whatever the book and however the phone is
   held. The recording is not moved from the header any more: ▶ leaves it (it
   stays on the page, unshown, as the button the dock presses) and the dock
   below does the moving.

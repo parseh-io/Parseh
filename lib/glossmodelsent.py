@@ -249,10 +249,11 @@ def knows(code):
 
 
 def status():
+    now = job()                 # before the files: one that ends meanwhile is not said done beside "not here" (getsentmodel)
     here = os.path.isdir(model_dir())
     return {"installed": installed(), "pin": pin() if installed() else None, "name": PIN.get("name"),
             "size": PIN.get("made_size"), "download": download_size(), "runtime_ready": runtime_ready(),
-            "runtime_download": runtime_plan(), "job": job(), "in_use": in_use(),
+            "runtime_download": runtime_plan(), "job": now, "in_use": in_use(),
             "on_disk": _tree_size(model_dir()) if here else 0, "licence": PIN.get("licence"),
             "credit": PIN.get("credit"), "measured": PIN.get("measured"),
             "page_here": page_here() if installed() else None}

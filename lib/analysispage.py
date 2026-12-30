@@ -453,7 +453,7 @@ SCRIPT = r"""
     for (var i = 0; i < attrs.length; i++) if (e.getAttribute(attrs[i])) return {sel: '[' + attrs[i] + '="' + e.getAttribute(attrs[i]) + '"]', at: e.selectionStart, end: e.selectionEnd};
     return null;
   }
-  function draw() {
+  var draw = Parseh.unpressed(box, function () {
     var a = st.analysis, job = a.job || {}, busy = job.state === 'running';
     // a job that ended without bringing all it was asked for: its boxes ticked again, once, so Start again is ready
     if ((job.state === 'failed' || job.state === 'stopped') && reticked !== job.started) {
@@ -474,7 +474,7 @@ SCRIPT = r"""
     }
     clearTimeout(timer);
     if (busy) timer = setTimeout(refresh, 1500);
-  }
+  });
   function chunks(list) { return '<div class="chunks" dir="auto">' + list.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>'; }
   var OUTCOME = {unavailable: 'Not ready for this language: ', failed: 'It could not read this: ', unsupported: 'No analyzer covers this language. ', empty: 'There is nothing to read in that.'};
   function tried(r) {

@@ -365,11 +365,11 @@ const note = page => page.evaluate(() => {
   const a = n.querySelector('a.ytn-out'), why = n.querySelector('.ytn-whybtn'), text = document.getElementById('ytnote-why');
   const vr = document.getElementById('vid').getBoundingClientRect(), nr = n.getBoundingClientRect();
   return {lead: n.querySelector('.ytn-lead').textContent, line: n.querySelector('.ytn-line').textContent,
-          href: a.getAttribute('href'), target: a.target, rel: a.rel, linkSeen: !!a.getClientRects().length,
+          href: a.getAttribute('href'), target: a.target, rel: a.rel, linkSeen: !!a.getClientRects().length && getComputedStyle(a).visibility === 'visible',
           expanded: why.getAttribute('aria-expanded'), controls: why.getAttribute('aria-controls'),
           open: !text.hidden && !!text.getClientRects().length, text: text.textContent,
           outsideFrame: !document.getElementById('vid').contains(n) && nr.top >= vr.bottom - 1,
-          seen: !!nr.height && getComputedStyle(n).display !== 'none'};
+          seen: !!nr.height && getComputedStyle(n).visibility === 'visible'};
 });
 async function partO() {
   console.log('o) the notice under the embedded player');
@@ -1706,10 +1706,40 @@ async function partN() {
   await phone.context().close();
 }
 
+// THE TEXT KEEPS ITS PLACE WHEN THE BOX COMES OVER THE PLAYER (a0.8.8): the note under it stepped aside with its room, and
+// the text went up 24px, 43 on a phone -- offline, or a video YouTube will not play here, whenever that was known.  Every
+// frame is looked at, and YouTube fails only once the text has been on the screen
+async function boxMovesNothing() {
+  for (const [form, kind, mode] of [['a computer', DESK, 'browser'], ['a narrow window', {viewport: {width: 700, height: 860}}, 'browser'], ['a phone', PHONE, 'mobile']])
+    for (const why of ['no YouTube', 'refused']) {
+      const p = await pageFor(kind, mode);
+      let fail; const failed = new Promise(r => { fail = r; });
+      if (why === 'refused') await p.addInitScript(() => { window.__ytError = 150; });
+      await p.route('https://www.youtube.com/iframe_api', async r => { await failed; return why === 'refused' ? r.fallback() : r.abort(); });
+      await p.addInitScript(() => { const S = window.__at = [];
+        (function f() { const t = document.querySelector('#segs .seg'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
+      await p.goto(B + `/youtube/v/${EN.id}/`, {waitUntil: 'commit'});      // the page is not loaded while YouTube is waited for
+      await p.waitForFunction(() => window.__at && __at.length > 5 && document.getElementById('ytnote'));
+      const before = await note(p);
+      fail();
+      await p.waitForFunction(() => !document.getElementById('novid').hidden);
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const got = await p.evaluate(() => Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))));
+      eq([before.seen, (await note(p)).seen, got], [true, false, 0], `${form}, ${why}: the box comes, the note steps aside, and the text has not moved`);
+      if (why === 'no YouTube') {
+        await p.click('#novid .novid-again');
+        await p.waitForFunction(() => !document.getElementById('novid').hidden);
+        eq(await p.evaluate(() => Math.max(...__at.map(y => Math.abs(y - __at.at(-1))))), 0, `${form}: nor when it is tried again`);
+      }
+      await p.context().close();
+    }
+}
+
 // p) THE a0.8.3 REVIEW'S SMALL THINGS on the video page: a finger's targets under the player, the time kept apart from a
 //    line read left to right, the channel's field in its own direction, the ⚙'s foot, This video's words, offline
 async function partP() {
   console.log('p) the a0.8.3 review: targets, the time and the line, the channel\'s field, the ⚙, offline');
+  await boxMovesNothing();
   // THE BOX OVER THE PLAYER WHEN IT CANNOT BE HAD (a0.8.3 review)
   const off = await pageFor(DESK);
   await off.route('https://www.youtube.com/iframe_api', r => r.abort());
