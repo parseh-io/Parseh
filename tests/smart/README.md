@@ -90,7 +90,7 @@ Each part says what was red in it, and its line, as it ends; a part that breaks 
 
 **What is installed.** `PARSEH_TEST_STORE=FOLDER` names the kept installs, laid out as a Parseh tree (`dict/`, `analysis/`, `mt/`, …;
 `tests/laysetup.py`): they are only read, through links. The plain modules that could not ask all for want of a part are then played once
-more in a copy that has them (all but a pack of words made with somebody's own books), and the journeys and old suites that want a real dictionary or translator find it there. Without it each says
+more in a copy that has them (of the packs of words, only those `tests/packs.json` names; the others are said by their names and never opened), and the journeys and old suites that want a real dictionary or translator find it there. Without it each says
 what it wanted, as NOT RUN HERE. A file of them written meanwhile is a red. The functions and
 the pages play in a process of their own: the clock of the tests is never in the one that waits for the rest.
 

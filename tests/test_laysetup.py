@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tests/laysetup.py: a set-up laid by one command from kept stores, everything it lacks said before anything is made,
 the stores never written, and only its own copies removed.  On a scratch repository and made-up stores."""
+import json
 import os
 import shutil
 import sqlite3
@@ -71,21 +72,30 @@ class Laying(unittest.TestCase):
         c.commit()
         c.close()
 
-    def test_a_pack_made_with_somebodys_own_books_is_in_no_set_up(self):
-        self.pack("en-it.words.db", shelf="{}", shelf_off="{}", shelf_read="{}", shelf_kept="{}")      # as the builder writes it with no book
-        self.pack("xx-en.words.db", built="2026-01-01")
-        self.pack("fa-en.words.db", shelf='{"book:a": "A"}', shelf_kept='{"book:a": 3}')
-        for k, holds in (("shelf", '{"book:a": "A"}'), ("shelf_off", '{"video:a": "A"}'), ("shelf_read", '{"book:a": [1, "x"]}'), ("shelf_kept", '{"video:a": 3}'), ("shelf", "not a record")):
-            self.pack("%s%d-en.words.db" % (k.replace("_", ""), len(holds)), **{**dict.fromkeys(("shelf", "shelf_off", "shelf_read", "shelf_kept"), "{}"), k: holds})
-        (self.store / "corpus" / "no-rec.words.db").write_text("no record")
-        at = self.lay("full")
-        self.assertEqual(sorted(p.name for p in (at / "corpus").iterdir()), ["en-it.words.db", "model", "xx-en.words.db"])
-        self.assertEqual(laysetup.check(at, "full"), [])
-        self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])
-        self.assertEqual(parts.files_of("corpus:en-it", self.store), ["corpus/en-it.words.db"])
-        (at / "corpus" / "fa-en.words.db").symlink_to(self.store / "corpus" / "fa-en.words.db")       # (laid by hand)
-        self.assertEqual([x.split(" and ")[0] for x in laysetup.check(at, "full")],
-                         ["NOT FULL: corpus/fa-en.words.db was built with somebody's own books,"])
+    def test_a_pack_of_words_is_in_a_set_up_only_by_name_and_sum(self):
+        self.pack("en-it.words.db", built="2026-01-01")
+        self.pack("tr-en.words.db", built="2026-01-01")
+        names = self.store / "packs.json"
+        names.write_text(json.dumps({"packs": {"en-it.words.db": parts._sha_file(self.store / "corpus" / "en-it.words.db"), "tr-en.words.db": "0" * 64}}))
+        secret, opened = self.store / "corpus" / "fa-en.words.db", []                    # (a pipe: whoever opened it would wait for ever)
+        os.mkfifo(secret)
+        real = parts._sha_file
+        with mock.patch.object(parts, "PACKS", names), mock.patch.object(parts, "_sha_file", lambda p: opened.append(os.path.basename(str(p))) or real(p)):
+            said = []
+            at = laysetup.lay("full", self.tmp / "copy", [self.store, self.other], root=self.repo, say=said.append)
+            self.assertEqual(sorted(p.name for p in (at / "corpus").iterdir()), ["en-it.words.db", "model"])
+            self.assertEqual(said[1:], ["left out, not named in tests/packs.json: fa-en.words.db, tr-en.words.db"])
+            self.assertEqual(sorted(set(opened)), ["en-it.words.db", "tr-en.words.db"], "one that is not named is not opened")
+            self.assertEqual(laysetup.check(at, "full"), [])
+            self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])
+            self.assertEqual(parts.files_of("corpus:en-it", self.store), ["corpus/en-it.words.db"])
+            (at / "corpus" / "fa-en.words.db").symlink_to(secret)                         # (laid by hand)
+            self.assertEqual([x.split(", and ")[0] for x in laysetup.check(at, "full")],
+                             ["NOT FULL: corpus/fa-en.words.db is not a pack tests/packs.json names"])
+
+    def test_the_list_of_packs_names_packs_and_sums(self):
+        for name, sha in json.loads(parts.PACKS.read_text(encoding="utf-8"))["packs"].items():
+            self.assertRegex(name + " " + sha, r"^[a-z]{2,3}-[a-z]{2,3}\.words\.db [0-9a-f]{64}$")
 
     def test_the_bare_copy_has_the_twenty_dictionaries_and_nothing_else(self):
         at = self.lay("bare")

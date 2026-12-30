@@ -1,0 +1,4 @@
+{
+ "what": "The packs of words (corpus/<pair>.words.db) a set-up of the tests may have, each with its sha256: built from the public collections alone. A pack that is not here, or is not the very file named here, is never opened, linked or copied by a test's set-up (tests/parts.py may_have; the owner, 2026-12-30: nothing of his books or videos, ever). What a test builds itself needs no line.",
+ "packs": {}
+}

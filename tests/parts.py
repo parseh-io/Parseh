@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCHEMA = "parseh-test-parts/1"
 MANIFEST = "parts.json"
+PACKS = HERE / "packs.json"
 KINDS = ("dict", "analysis", "corpus", "mt", "sentmodel", "stt", "glossmodel", "arasaac", "words")
 _WHAT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
@@ -56,20 +57,16 @@ def _analysis_model(code):
     return pin["file"]
 
 
-def of_a_shelf(path):
-    """Whether this pack of words was built with, or beside, somebody's own books or videos, as its own record says: any of its
-    entries shelf, shelf_off, shelf_read, shelf_kept HOLDS something (the builder always writes them, {} where there is no
-    book), or it has no record that can be read.  Such a pack is in no set-up of any test, by no road: parts.py copies none,
-    laysetup.py links none, setups.py refuses a copy that has one (the owner, 2026-12-30: nothing of his books, ever)."""
-    if not str(path).endswith(".words.db"):
-        return False
-    import sqlite3
-    from contextlib import closing
-    try:
-        with closing(sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.realpath(path), uri=True)) as c:
-            return any(json.loads(v or "{}") for k, v in c.execute("SELECT key, value FROM meta") if k.startswith("shelf"))
-    except (sqlite3.Error, ValueError):
+def may_have(path):
+    """Whether a set-up may have this file of a corpus/ folder.  A pack of words (*.words.db) may hold sentences of
+    somebody's own books, and to look is to read them: so it is asked for BY NAME in tests/packs.json, and only one that
+    is there is opened, to see that it is the very file (its sha256).  parts.py copies no other, laysetup.py links none,
+    setups.py refuses a copy that has one."""
+    name = os.path.basename(str(path))
+    if not name.endswith(".words.db"):
         return True
+    want = json.loads(PACKS.read_text(encoding="utf-8"))["packs"].get(name)
+    return bool(want) and os.path.isfile(path) and _sha_file(path) == want
 
 
 def files_of(part, tree):
@@ -83,7 +80,7 @@ def files_of(part, tree):
     d = tree / kind
     if not d.is_dir():
         return []
-    return sorted("%s/%s" % (kind, e) for e in os.listdir(d) if (e == what or e.startswith(what + ".")) and not of_a_shelf(d / e))
+    return sorted("%s/%s" % (kind, e) for e in os.listdir(d) if (e == what or e.startswith(what + ".")) and may_have(d / e))
 
 
 def _stamp(path):
