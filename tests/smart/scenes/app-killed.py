@@ -253,11 +253,30 @@ def both(s, kind, how, told):
     if how == "not landed":
         for d in shelf() - before:
             shutil.rmtree(d)
+    elif kind == "book":                    # its reader is not made: what the kill leaves with the book says so
+        import readerpass
+        [s.book] = shelf() - before
+        readerpass.owe(str(s.book))
     s.asks.clear()
     s.doors.ask("PUT", "/__drafts/add%3A" + kind, {"value": {"state": dict(way, dup="both"), "fields": {}, "data": {slot: {"token": f["token"], "name": f["name"], "bytes": f["bytes"]}},
                                                             "i": steps.index(work), "title": "What was given", "step": 1, "of": 4, "href": at, "tokens": [f["token"]]}})
     if told:
         s.doors.ask("PUT", "/__drafts/addtask%3A" + kind, {"value": {"id": tid}})
+
+
+def start_makes(s, code):
+    """What the start does for the book: a stand-in builds, or cannot."""
+    from unittest import mock
+    import make_index
+    import serve
+
+    def build(tool, args, **_k):
+        if not code:
+            (Path(args[1]) / "reader").mkdir(exist_ok=True)
+            (Path(args[1]) / "reader" / "index.html").write_text("<head></head>")
+        return __import__("types").SimpleNamespace(returncode=code, stdout="", stderr="ValueError: line 3 is not closed" if code else "")
+    with mock.patch.object(serve.inproc, "run_python", build), mock.patch.object(make_index, "shelf_dir", lambda: str(root() / "books")):
+        serve.readers_owed()
 
 
 for kind in ("book", "deck"):
@@ -267,3 +286,5 @@ for kind in ("book", "deck"):
             both(s, kind, how, told)
         later(_)
         _.later("what is on the shelf")(lambda s, kind=kind: copies(kind))
+        _.later("the start makes the reader")(lambda s: start_makes(s, 0))
+        _.later("the start cannot make the reader")(lambda s: start_makes(s, 1))

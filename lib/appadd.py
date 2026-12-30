@@ -22,7 +22,8 @@ a0.7.0 exactly.  The pages are lib/addflow/<kind>.html on lib/addflow.js and the
   installs into a staging folder and moves into place at its end (lib/bundle.py, lib/shelf.py, the decks and the
   studio already do), so a task the server was stopped in has either put its thing on the shelf or nothing:
   `task()` of a task no thread is running any more says which, by whether what it was to make is there (and newer
-  than the task) -- "It did not finish; nothing was added".
+  than the task) -- "It did not finish; nothing was added".  A book stopped while its reader was made is on the shelf and
+  its reader is made at the next start (lib/readerpass.py, owed): until then its task is still running (a0.8.8).
 
 * KEEP BOTH (the owner's decision 3, 2026-11-25): a book already on the shelf may be added beside it as a book of
   its own -- a new id (<slug>-2, -3 ...), its title marked "(2)" until renamed, its own reading position and its
@@ -45,6 +46,7 @@ import activity
 import appmode
 import background
 import drafts
+import readerpass
 import tasks
 
 KEEP_DAYS = 7
@@ -443,7 +445,11 @@ def task(tid):
         t.update(state="failed", line=line, error=line, stopped=True, unsure=unsure)
     r = t.get("result") if t else None
     if isinstance(r, dict) and r.get("recovered") and t.get("kind") in ("book", "video", "deck"):
-        t["result"] = dict(_landed(t["kind"], os.path.join(_root(), t["expect"]), t.get("copy")), recovered=True)
+        full = os.path.join(_root(), t["expect"])
+        t["result"] = dict(_landed(t["kind"], full, t.get("copy")), recovered=True)
+        if t["kind"] == "book" and readerpass.owed(full):
+            t.update(state="running", line="Making the reader", done=0, total=0)
+            del t["result"]
     return t
 
 
@@ -472,7 +478,7 @@ def _landed(kind, full, copy=None):
     here = bool(audio) and os.path.isfile(os.path.join(full, audio))
     return {"kind": kind, "dir": rel, "name": name, "book": rel.split("/", 1)[1], "href": "/" + rel + "/reader/",
             "title": meta.get("title_latin") or meta.get("title") or name,
-            "reader": {"ok": True} if made else {"ok": False, "error": "Parseh was closed before it was made"},
+            "reader": {"ok": True} if made else {"ok": False, "error": readerpass.why_none(full)},
             "audio": "linked" if audio and not here else "", "audio_file": os.path.basename(audio), "audio_here": here}
 
 
@@ -560,16 +566,17 @@ def install(token, choice="", scheduling=True):
             if d.get("at") and choice == "both":
                 if kind != "book":
                     raise ValueError("a video already here is replaced or not added")
-                r = bundle.install(path, root=_root(), as_name=copy[1])
+                r = bundle.install(path, root=_root(), as_name=copy[1], mark=readerpass.owe)
                 _mark_title(os.path.join(_root(), r["dir"]), *copy)
             else:
-                r = bundle.install(path, replace=bool(d.get("at")) and choice == "replace", root=_root())
+                r = bundle.install(path, replace=bool(d.get("at")) and choice == "replace", root=_root(), mark=readerpass.owe)
             full = os.path.join(_root(), r["dir"])
             _hook("notes", full)
             out = {"kind": kind, "dir": r["dir"], "name": r["name"], "audio": r["audio"], "notes": r["notes"]}
             if kind == "book":
                 say("Making the reader")
                 rd = _hook("reader", full) or {"ok": False, "error": "no reader maker"}
+                readerpass.paid(full, None if rd.get("ok") else rd.get("error") or "it could not be made")
                 out["reader"] = rd
                 out["href"] = "/" + r["dir"].replace(os.sep, "/") + "/reader/"
                 try:
@@ -595,7 +602,7 @@ def install(token, choice="", scheduling=True):
 
         def work(say):
             say("Putting the %ss back" % d["of"])
-            r = shelf.restore(d["of"], path, replace=choice == "replace", root=_root())
+            r = shelf.restore(d["of"], path, replace=choice == "replace", root=_root(), mark=readerpass.owe)
             dirs = r.pop("dirs", [])
             for n, x in enumerate(dirs, 1):
                 background.breathe()
@@ -604,7 +611,8 @@ def install(token, choice="", scheduling=True):
                 if d["of"] == "book":
                     # a backup carries no reader either: each book's is made here, in process (1C)
                     say("Making the readers: %d of %d" % (n, len(dirs)), n, len(dirs))
-                    _hook("reader", full)
+                    rd = _hook("reader", full) or {}
+                    readerpass.paid(full, None if rd.get("ok") else rd.get("error") or "it could not be made")
             drop(token)
             return dict(r, kind="shelf", of=d["of"])
         return {"task": _start("shelf", "Restoring %d %ss" % (d["count"], d["of"]), work, token=token)}

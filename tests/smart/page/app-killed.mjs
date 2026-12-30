@@ -82,9 +82,25 @@ for (const [kind, two] of [['book', ['MINE', '(2)']], ['deck', ['Travel words', 
   const shelf = async t => (await t.later('what is on the shelf')).map((x, i) => x.includes(two[i]) ? two[i] : x);
   for (const how of ['landed', 'landed, not told', ...(kind === 'book' ? ['landed, not named yet'] : [])])
     page(`killed while keeping both: ${kind}, ${how}`, at(how), async t => {
+      if (kind === 'book') {
+        t.has(await t.text('#flow > .dk-current'), 'Making the reader', 'the book is there and its reader is not: the page says that it is being made');
+        t.lacks(await stands(t), 'Added', 'and not that the book is added');
+        await t.later('the start makes the reader'); await t.settle(3000);
+        t.has(await t.text('#s-ready'), /\(2\) is on your shelf[^]+Its reader was made on this device/, 'made, the page says so');
+        t.has(await t.attr('#r-open', 'href'), /^\/books\/german\/.+\/reader\/$/, 'and opens it');
+        await t.open('/m/books/add/');
+      }
       t.has(await stands(t), kind === 'book' ? /^Added: .+\(2\) — Open$/ : 'Added: Travel words (copy) — Open', 'the page says that it was added, by the copy\'s own name');
       t.eq(await shelf(t), two, 'and there are two on the shelf, never a third');
     });
+  if (kind === 'book') page('killed while keeping both: book, landed, and its reader cannot be made', at('landed'), async t => {
+    await t.later('the start cannot make the reader'); await t.settle(3000);
+    t.has(await t.text('#s-ready'), 'Its reader could not be made here (ValueError: line 3 is not closed)', 'the page says that it could not be made, and why');
+    t.eq(await t.shown('#r-open'), false, 'and offers no reader to open');
+    await t.open('/m/books/add/');
+    t.has(await stands(t), /^Added: .+\(2\)\. Its reader could not be made here \(ValueError: line 3 is not closed\)\. The shelf$/, 'opened again, it says what was added, and what is wanting and why');
+    t.eq(await t.attr('.af-added-open', 'href'), '/m/books/', 'and leads to the shelf, not to a reader that is not there');
+  });
   page(`killed while keeping both: ${kind}, not landed`, at('not landed'), async t => {
     t.eq([await stands(t), (await t.later('what is on the shelf')).length], ['It did not finish; nothing was added. Add it again.', 1], 'nothing was added, and that is what the page says');
     t.eq([await t.later('what was asked'), await t.attr(`${dup} .af-way[data-v=both]`, 'aria-checked')], [[], 'true'], 'the choice as it was, and nothing started');

@@ -174,10 +174,10 @@ def held_without(source):
     return h if isinstance(h, dict) else {}
 
 
-def restore(kind, source, replace=False, root=None):
+def restore(kind, source, replace=False, root=None, mark=None):
     """A backup put back -> {"restored", "kept", "warnings", "dirs"}.
 
-    `dirs` says where each one restored now lies, relative to the toolbox as
+    `mark` is bundle.install's.  `dirs` says where each one restored now lies, relative to the toolbox as
     bundle.install says it, for a caller with more to do to what came in
     (serve.py brings the notes that came with each up to names).
 
@@ -242,7 +242,7 @@ def restore(kind, source, replace=False, root=None):
                     warnings.append("%s holds a %s, not a %s"
                                     % (name, what.get("kind") or "something else", kind))
                     continue
-                out = bundle.install(data, replace=replace,
+                out = bundle.install(data, replace=replace, **({"mark": mark} if mark else {}),
                                      **({"root": root} if root else {}))
             except bundle.Exists:
                 # the one refusal that is not a fault: it is here already,

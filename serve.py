@@ -11761,6 +11761,12 @@ def _readers_wait():
     return ""
 
 
+def readers_owed():
+    """The readers of the books added on this device when Parseh ended before it had made them (a0.8.8)."""
+    if appmode.on():
+        readers_up_to_date(owed=True)
+
+
 def _sweep_adds():
     # what an add ended with Parseh had unpacked.  On a device no other program installs: whatever is not this one's own goes
     try:
@@ -11769,16 +11775,16 @@ def _sweep_adds():
         print("!! could not clear what an earlier add left: %s" % e, flush=True)
 
 
-def readers_up_to_date():
+def readers_up_to_date(owed=False):
     """The books whose reader an older Parseh built, built again (a0.8.7, lib/readerpass.py): a device's only."""
     def build(book):
         # half an hour: far beyond the longest book measured (300 chapters, a minute; docs/responsive.md)
         r = inproc.run_python(os.path.join(LIB, "tex2html.py"), ["--book", book], text=True, timeout=1800)
         return r.returncode, r.stderr or r.stdout
     try:
-        n = readerpass.run(make_index.shelf_dir(), build, _readers_wait)
+        n = readerpass.run(make_index.shelf_dir(), build, (lambda: "") if owed else _readers_wait, only_owed=owed)
         if n:
-            print("readers: %d built again by %s %s" % (n, NAME, version.VERSION), flush=True)
+            print("readers: %d built %sby %s %s" % (n, "" if owed else "again ", NAME, version.VERSION), flush=True)
     except Exception as e:                          # noqa: BLE001 -- never stops Parseh
         print("!! the readers' pass: %s" % e, flush=True)
 
@@ -11848,6 +11854,7 @@ START_AFTER_BIND = [
     ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
     ("Clearing files no fetch will go on with", _sweep_heavy_parts, False),
     ("Getting the studio ready", lambda: studio_started(), True),
+    ("Making the readers of books added last", readers_owed, True),       # the last: a long one keeps nothing waiting
 ]
 START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
 FIRST_ANSWER = threading.Event()        # the first request answered since the start (/__ready, as a rule)

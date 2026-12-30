@@ -1985,12 +1985,13 @@ def _unpack(z, files, dirs, tree):
                 out.write(chunk)
 
 
-def install(data, replace=False, root=ROOT, as_name=None):
+def install(data, replace=False, root=ROOT, as_name=None, *, mark=None):
     """Put a bundle into the toolbox, or refuse.
 
     `as_name` (a0.7.1, the app's "Keep both"): install the bundle under that
     name instead of its own -- a book of its own beside the one already here,
-    never a replace; refused when that name is taken too.
+    never a replace; refused when that name is taken too.  `mark` (a0.8.8): called with the folder of a book that has
+    passed its checks, before it is moved into its place (the add on a device, lib/readerpass.py owe).
 
     -> {ok, kind, language, gloss, audio, name, folder, dir, files, bytes,
         dropped, replaced, kept, notes}
@@ -2071,6 +2072,8 @@ def install(data, replace=False, root=ROOT, as_name=None):
         notes = (_check_book(tree, name, what["language"], what["gloss"], mode)
                  if kind == "book"
                  else _check_video(tree, name, what["language"], what["gloss"]))
+        if mark and kind == "book":
+            mark(tree)
         kept, more = _put(tree, dest, kind, mode)
         with _open(data) as z:
             _write_held(dest, _manifest(z)[0])

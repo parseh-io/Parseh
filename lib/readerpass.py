@@ -16,6 +16,12 @@ such reader again: one at a time, the smallest book first, in the build process 
   * ONE SYNC REQUEST, when the pass is over (syncbuilds.quiet).
 
 Nothing waits for it: a book opened before its turn opens with the reader it has.
+
+A READER THAT IS OWED (a0.8.8).  A bundle carries no reader: the device makes it as the last step of an add.  Android
+ending the app in that step left the book on the shelf with none, and nothing made it later: the book could not be
+opened.  So a book lands with NOTE already in it, saying `owed` (owe, written before the move into place: lib/bundle.py
+install's `mark`), and the add takes it away once the reader is there (paid).  A start makes the owed ones first
+(`only_owed`, serve.py readers_owed), with the same limit of STARTS.
 """
 import json
 import os
@@ -69,23 +75,51 @@ def _write_note(book, note):
     os.replace(path + ".tmp", path)
 
 
+def owe(book):
+    """The book just added has no reader yet, and this device is to make it."""
+    _write_note(book, {"by": version.VERSION, "owed": True})
+
+
+def paid(book, error=None):
+    """The add tried to make it: made, or not, and why."""
+    if error is None:
+        try:
+            os.remove(os.path.join(book, NOTE))
+        except FileNotFoundError:
+            pass
+    else:
+        _write_note(book, {"by": version.VERSION, "owed": True, "texts": _texts(book), "why": error})
+
+
+def owed(book):
+    """Is a reader still to be made here for this book, which has none?"""
+    return readerfiles.by(os.path.join(book, "reader", "index.html")) is None and due(book)
+
+
+def why_none(book):
+    """Why an added book has no reader, once this version has given it up."""
+    return _note(book).get("why") or "Parseh was closed before it was made"
+
+
 def due(book):
-    """Is this book's reader an older version's, and not one this version has given up?"""
+    """Is this book's reader an older version's, or owed, and not one this version has given up?"""
     had = readerfiles.by(os.path.join(book, "reader", "index.html"))
-    if had is None or had == version.VERSION:
-        return False
     n = _note(book)
+    if had == version.VERSION or had is None and not n.get("owed"):
+        return False
     if n.get("by") != version.VERSION or n.get("texts") != _texts(book):
         return True
     return not n.get("why") and n.get("starts", 0) < STARTS
 
 
-def run(root, build, busy, tick=2.0, long_after=None):
-    """The pass over the shelf `root`.  build(book) -> (exit code, what it said); busy() -> what to wait for, or ""."""
+def run(root, build, busy, tick=2.0, long_after=None, only_owed=False):
+    """The pass over the shelf `root`.  build(book) -> (exit code, what it said); busy() -> what to wait for, or "".
+    `only_owed`: only the books added here that have no reader yet."""
+    wanted = owed if only_owed else due
     todo = []
     for book in books.book_dirs(root):
         try:
-            if due(book):
+            if wanted(book):
                 todo.append((sum(t[1] for t in _texts(book)), book))
         except OSError:
             pass                                        # gone meanwhile
@@ -100,7 +134,10 @@ def run(root, build, busy, tick=2.0, long_after=None):
             try:
                 if not due(book):
                     continue                            # built by an edit, or gone
-                built += _one(book, build, "%d of %d: %s" % (i, len(todo), _title(book)), long_after)
+                stage = "%d of %d: %s" % (i, len(todo), _title(book))
+                built += _one(book, build, stage, long_after)
+                while only_owed and owed(book):              # the build process was stopped: a page may be waiting for it
+                    built += _one(book, build, stage, long_after)
             except OSError as e:
                 print("!! the reader of %s: %s" % (book, e), flush=True)
         asked["any"] = asked["any"] or built > 0
@@ -117,8 +154,8 @@ def _one(book, build, stage, long_after):
                 said["tok"] = activity.begin(KIND, LABEL + jobplace.here_said(), stage=stage)
     texts, old = _texts(book), _note(book)
     starts = old.get("starts", 0) if old.get("by") == version.VERSION and old.get("texts") == texts else 0
-    # noted before it begins: what ends the app in the middle leaves no other trace
-    _write_note(book, {"by": version.VERSION, "texts": texts, "starts": starts + 1})
+    note = dict({"owed": True} if old.get("owed") else {}, by=version.VERSION, texts=texts, starts=starts + 1)
+    _write_note(book, note)             # before it begins: what ends the app in the middle leaves no other trace
     timer = threading.Timer(LONG if long_after is None else long_after, say)
     timer.daemon = True
     timer.start()
@@ -137,7 +174,8 @@ def _one(book, build, stage, long_after):
     why = ((out or "").strip().splitlines() or ["it ended with %s" % code])[-1][-300:]
     print("!! the reader of %s could not be built by this version: %s" % (book, why), flush=True)
     if code > 0 or starts + 1 >= STARTS:                # below 0 the build process was stopped, not the book at fault
-        _write_note(book, {"by": version.VERSION, "texts": texts, "starts": starts + 1, "why": why})
-    tok = activity.begin(KIND, "\u201c%s\u201d keeps its older reader: this version could not build it" % _title(book), stage=why)
+        _write_note(book, dict(note, why=why))
+    tok = activity.begin(KIND, ("\u201c%s\u201d has no reader: this version could not build it" if note.get("owed") else
+                                "\u201c%s\u201d keeps its older reader: this version could not build it") % _title(book), stage=why)
     activity.end(tok, ok=False)
     return 0

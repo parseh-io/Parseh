@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """AN ADD ENDED WITH PARSEH (Android stops an app whenever it likes): the disk as it was at each moment of
-an add, and what a start then does about what is left: lib/scratch.py sweep_stages."""
+an add, and what a start then does about what is left: lib/scratch.py sweep_stages, lib/readerpass.py
+owed, lib/appadd.py task.  What the pages say of it: page/app-killed.mjs."""
 import io
 import os
 import shutil
@@ -10,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import appadd
+import readerpass
 import scratch
 from fn import ROOT, test
 
@@ -108,7 +110,68 @@ def _(t):
     t.eq((held / "audio.mp3").read_text(), "a recording", "what an old one still holds is never thrown away")
 
 
-@test("a start clears it")
+@test("a book on the shelf, killed while its reader was made")
 def _(t):
     import serve
-    t.has([f for _n, f, _p in serve.START_AFTER_BIND], serve._sweep_adds, "it is one of the start's steps")
+    given, made = book_zip(t), []
+    tree = t.tmp / "tree"
+    book = tree / "books" / "german" / "mini-de"
+    tid = cut(t, tree, given, "making the reader")
+    t.eq([(book / "book.json").is_file(), (book / "reader").exists(), left(tree)], [True, False, []], "(it is on the shelf, and has no reader)")
+
+    def builds(code, said="", makes=True):
+        def run(tool, args, **k):
+            made.append(os.path.basename(args[1]))
+            if makes:
+                os.makedirs(os.path.join(args[1], "reader"), exist_ok=True)
+                Path(args[1], "reader", "index.html").write_text("<head></head>")
+            return types.SimpleNamespace(returncode=code, stdout="", stderr=said)
+        return mock.patch.object(serve.inproc, "run_python", run)
+    import appmode
+    import make_index
+    a, b = as_app(tree)
+    look = lambda: {k: v for k, v in appadd.task(tid).items() if k in ("state", "line", "result")}
+    with a, b, mock.patch.object(make_index, "shelf_dir", lambda: str(tree / "books")), mock.patch.object(appmode, "on", lambda: True):
+        t.eq(look(), {"state": "running", "line": "Making the reader"}, "its task is not over: the reader is still to be made")
+        import books
+        import mobile
+        with mock.patch.object(mobile, "_app", lambda: True):
+            card = mobile.book_card(books.Book(str(book)))
+            t.has(card, "Its reader is being made on this device", "and the shelf says the same")
+            t.lacks(card, "data-unbuilt", "with no offer to have a computer build it")
+        note = (book / readerpass.NOTE).read_text()
+        with builds(1, "ValueError: line 3 is not closed", makes=False):
+            serve.readers_owed()
+        got = look()
+        t.eq([got["state"], got["result"]["reader"], made], ["done", {"ok": False, "error": "ValueError: line 3 is not closed"}, ["mini-de"]], "one that cannot be made is said to be so, with why, and not tried again")
+        serve.readers_owed()
+        t.eq(made, ["mini-de"], "at no later start")
+        with mock.patch.object(mobile, "_app", lambda: True):
+            t.has(mobile.book_card(books.Book(str(book))), "data-unbuilt", "and the shelf offers a computer again")
+        (book / readerpass.NOTE).write_text(note)
+        with builds(-9, makes=False):
+            serve.readers_owed()
+        t.eq([len(made), look()["state"]], [1 + readerpass.STARTS, "done"], "nor is one whose making is stopped each time tried for ever")
+        (book / readerpass.NOTE).write_text(note)
+        with builds(0):
+            serve.readers_owed()
+        got = look()
+        t.eq([got["state"], got["result"]["reader"], got["result"]["href"]], ["done", {"ok": True}, "/books/german/mini-de/reader/"], "the start makes it: the book can be opened")
+        t.eq((book / readerpass.NOTE).exists(), False, "and nothing is owed any more")
+    plain = tree / "books" / "german" / "from-elsewhere"
+    shutil.copytree(book, plain, ignore=shutil.ignore_patterns("reader"))
+    t.eq(readerpass.owed(str(plain)), False, "a book that came with no reader another way is not one of these")
+    steps = [f for _n, f, _p in serve.START_AFTER_BIND]
+    t.eq([serve._sweep_adds in steps, steps[-1] is serve.readers_owed], [True, True], "a start does both, and no other step waits for a long reader")
+
+
+@test("a backup of a shelf, killed at its first reader")
+def _(t):
+    import shelf
+    pack = t.tmp / "packed"
+    for b in ("german/mini-de", "french/mini-fr"):
+        shutil.copytree(FIX / "books" / b, pack / "books" / b, ignore=shutil.ignore_patterns("reader", "main.pdf"))
+    given = shelf.pack("book", root=str(pack))[0]
+    tree = t.tmp / "tree"
+    cut(t, tree, given, "making the reader")
+    t.eq(sorted(p.parent.name for p in tree.glob("books/*/*/book.json") if readerpass.owed(str(p.parent))), ["mini-de", "mini-fr"], "every book put back is owed its reader")

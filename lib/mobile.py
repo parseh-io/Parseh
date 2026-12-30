@@ -981,7 +981,11 @@ def book_card(b, places=None, built=None):
         # nothing to open: a phone does not build a book (docs/mobile.md)
         note = ("Its reader has not been built yet: that is done in the browser interface, "
                 "from the book&rsquo;s card in the library.")
-        if _app():                                      # the far end named (lib/appframe.py)
+        import readerpass
+        making = _app() and readerpass.owed(b.dir)
+        if making:                                      # an add that Parseh's end cut short: made at this start (a0.8.8)
+            note = "Its reader is being made on this device. Open the shelf again in a moment to read it."
+        elif _app():                                    # the far end named (lib/appframe.py)
             import appframe
             p = appframe.partner()
             note = ("Its reader has not been built yet: a book is built on %s." % esc(p) if p else
@@ -990,7 +994,7 @@ def book_card(b, places=None, built=None):
         # (the book-build job) and "Remove from this device" (lib/appshelf.js) -- and says which book it is
         app = (' data-book="%s" data-unbuilt role="button" tabindex="0" aria-haspopup="dialog" aria-label="%s'
                ', its reader not built yet"' % (esc(b.rel_from_books()), esc(b.title_latin or b.title or b.slug))
-               if _app() else "")
+               if _app() and not making else "")
         return ('<div class="m-book m-off" data-lang="%s"%s%s>\n%s\n'
                 '  <div class="m-bnote">%s</div>\n'
                 '</div>' % (esc(L.code), app, find, inner, note))
