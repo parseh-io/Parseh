@@ -118,7 +118,7 @@ STYLE = r"""
 .sp .about p{margin:.35rem 0;font-size:14px}
 .sp .about ul{margin:.4rem 0 .2rem;padding-inline-start:1.25rem;font-size:14px}
 .sp .about li{margin:.15rem 0}
-.sp .tagline{display:inline-block;font-size:12.5px;color:var(--accent);border:1px solid var(--rule);border-radius:20px;
+.sp .tagline{display:inline-block;font-size:12.5px;color:var(--link,var(--accent));border:1px solid var(--rule);border-radius:20px;
   padding:1px 9px;margin-inline-start:8px;white-space:nowrap;vertical-align:middle;background:var(--boxbg)}
 .sp .need{margin:.35rem 0 .1rem;padding-inline-start:1.25rem;font-size:13.5px}
 .sp .need li{margin:.1rem 0}
@@ -137,7 +137,7 @@ STYLE = r"""
 .sp .sp-aligners{border-top:1px solid var(--rule);margin-top:2px}
 .sp .lang-chip{display:inline-flex;align-items:baseline;gap:7px;border:1px solid var(--rule);border-radius:8px;
   padding:3px 10px;font-size:13.5px;background:var(--boxbg)}
-.sp .lang-chip .nat{font-size:16px;color:var(--accent)}
+.sp .lang-chip .nat{font-size:16px;color:var(--link,var(--accent))}
 .sp .lang-chip.no{border-style:dashed;color:var(--dim)}
 .sp .lang-chip.no .nat{color:var(--dim)}
 .sp .lang-chip i{font-style:normal;font-weight:700;font-size:12px;color:var(--ok)}

@@ -27,7 +27,7 @@
   --link:var(--accent);
   --hl:#f7dde5;
   --boxbg:#faf4f6;
-  --danger:#9b3327; --ok:#2e7d4f; --warn:#a8760a;
+  --danger:#9b3327; --ok:#266c45; --warn:#a8760a;
   --danger-fg:#ffffff;
 }
 @media (prefers-color-scheme:dark){
@@ -50,7 +50,7 @@
   --bg:#ece5d4;
   --card:#f8f3e6;
   --ink:#3c3425;
-  --dim:#6f6653;
+  --dim:#655c4a;
   --faint:#9d9078;
   --rule:#d8cfba;
   --link:#b42f50;

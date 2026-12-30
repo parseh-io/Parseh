@@ -35,7 +35,7 @@ html[data-app] .shelf-find:empty{min-height:104px}
 .sf-say:empty{display:none}
 .sf-say.sf-none{color:var(--ink)}
 .sf-typed{font-weight:600}
-.sf-btn{font:inherit;font-size:13.5px;color:var(--accent);background:none;border:1px solid var(--rule);
+.sf-btn{font:inherit;font-size:13.5px;color:var(--link,var(--accent));background:none;border:1px solid var(--rule);
   border-radius:8px;padding:3px 10px;cursor:pointer}
 .sf-btn:hover{border-color:var(--accent)}
 
@@ -43,7 +43,7 @@ html[data-app] .shelf-find:empty{min-height:104px}
 .find-out,.find-folded{display:none!important}
 
 /* a channel's heading folds its group: the button says how many and which way */
-.sf-fold{font:inherit;font-size:12.5px;line-height:1.2;color:var(--accent);background:var(--card);
+.sf-fold{font:inherit;font-size:12.5px;line-height:1.2;color:var(--link,var(--accent));background:var(--card);
   border:1px solid var(--rule);border-radius:20px;padding:3px 11px;cursor:pointer;white-space:nowrap;
   display:inline-flex;align-items:center}
 .sf-fold:hover{border-color:var(--accent)}

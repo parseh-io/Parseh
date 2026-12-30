@@ -19,11 +19,11 @@ header{position:fixed;top:0;left:0;right:0;z-index:50;
   display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px}
 header a.home{color:var(--dim);text-decoration:none;font-size:15px;
   padding:4px 8px;border:1px solid var(--rule);border-radius:6px;line-height:1.3}
-header a.home:hover{color:var(--accent);border-color:var(--accent)}
+header a.home:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* the hub glyph is the toolbox's brand, a Persian letter whatever the page
    speaks: the registry's Persian alternate face, by its token */
 header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;
-  color:var(--accent);padding:2px 9px 6px}
+  color:var(--link,var(--accent));padding:2px 9px 6px}
 /* the title takes the room the buttons leave, from nothing (flex-basis 0) down to a floor of 7em: in a row that
    wraps, an item is placed by its own size before anything shrinks, so a title placed whole sent the gear down a
    line as soon as the row was full to the pixel (a0.6.3: the hub's glyph one pixel wider did it) -- placed from
@@ -52,7 +52,7 @@ header .ttl .fa-ttl{min-width:min(5em,30%);padding-inline:3px}
 /* the channel's name, linked to its page on YouTube where video.json knows it (a0.8.3): in the accent at rest, as
    a link is, so that it is seen to be one without a pointer to rest on it (a touch screen has none); underlined
    on a hover or a focus */
-header .ttl .chan a.chanyt{color:var(--accent);text-decoration:none}
+header .ttl .chan a.chanyt{color:var(--link,var(--accent));text-decoration:none}
 header .ttl .chan a.chanyt:hover,header .ttl .chan a.chanyt:focus-visible{text-decoration:underline}
 /* THE TITLE ON A LINE OF ITS OWN where the bar has no room for it (a0.8.3 review): at 1280px the buttons left it
    some 160px -- two words of a Persian title, and the channel's link off the end; at 1600px, with «move text»,
@@ -185,7 +185,7 @@ html.ytl-tab.ytl-lent #vid{aspect-ratio:16/9;background:#000}
 html.ytl-lent #yt.ytl{visibility:hidden}
 .ytl-job{position:absolute;inset:0}
 /* the notice's install link (player.js ytNoticeLinkEnd): a plain link, in the notice's accent */
-#ytnote .ytn-install{color:var(--accent);font-weight:600}
+#ytnote .ytn-install{color:var(--link,var(--accent));font-weight:600}
 
 /* IN THE ANDROID APP'S OWN PLAYER (a0.8.3, youtube/lib/ytapp.js) the picture is in a WebView underneath this
    page: the box paints nothing and nor does anything behind it, so it shows through.  The page's own colour is
@@ -202,8 +202,8 @@ body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
    never over the picture; "why?" opens its text under the line, and "hide" puts the line away for this video */
 #ytnote{max-width:760px;margin:6px auto 0;color:var(--dim);font-size:12.5px;line-height:1.45;text-align:center}
 #ytnote .ytn-lead{font-weight:600}
-#ytnote .ytn-out{color:var(--accent)}
-#ytnote button{font:inherit;font-size:inherit;background:none;border:0;padding:0 2px;margin:0;color:var(--accent);
+#ytnote .ytn-out{color:var(--link,var(--accent))}
+#ytnote button{font:inherit;font-size:inherit;background:none;border:0;padding:0 2px;margin:0;color:var(--link,var(--accent));
   text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 #ytnote button.ytn-hide{color:var(--dim);margin-left:8px}
 #ytnote .ytn-why{max-width:62ch;margin:4px auto 0;text-align:start;color:var(--ink)}
@@ -251,7 +251,7 @@ main{max-width:var(--yt-width,760px);margin:0 auto;padding:14px 14px 60vh;overfl
 .seg .lab{float:left;direction:ltr;unicode-bidi:isolate;
   font-size:12px;color:var(--faint);background:none;border:none;
   cursor:pointer;padding:6px 4px 2px}
-.seg .lab:hover{color:var(--accent)}
+.seg .lab:hover{color:var(--link,var(--accent))}
 /* THE TIME AND THE LINE KEPT APART (a0.8.3 review): a line read left to right began against the time ("0:00Ciao"),
    and its second line went back under the time's column.  A gap after the time, and the line a box of its own
    beside it, so every line of it starts at one edge (a line read right to left was always apart from it) */
@@ -271,7 +271,7 @@ main{max-width:var(--yt-width,760px);margin:0 auto;padding:14px 14px 60vh;overfl
 body.synced .seg .fa{color:var(--faint)}
 body.synced .seg:hover .fa{color:var(--dim)}
 body.synced .seg.near .fa{color:var(--dim)}
-.seg.on-air{background:var(--hl);box-shadow:0 0 0 4px var(--hl)}
+.seg.on-air{background:var(--hl);--link:var(--on-hl);box-shadow:0 0 0 4px var(--hl)}
 body.synced .seg.on-air .fa,.seg.on-air .fa{color:var(--ink)}
 .seg::after{content:"";display:block;clear:both}
 
@@ -332,7 +332,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    never in the type the glosses are set in.  The same panel, the same rule,
    as the book reader's (lib/tex2html.py). */
 #cloud .dict{margin:6px -12px 0;padding:8px 12px 2px;
-  border-top:1px solid var(--rule);background:var(--hl);
+  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);
   border-inline-start:3px solid var(--faint)}
 /* THREE BLOCKS, RULED APART.  The dictionary (.ddict), the model's reading
    (.dmt) and the sentences somebody translated (.dpairs) are three different
@@ -377,7 +377,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .dict .ddef .dlabel{color:var(--faint);font-style:italic}
 #cloud .dict .ddef .dtr{color:var(--dim);margin-inline-start:10px}
 #cloud .dict .ddef .dtr.dwaiting{color:var(--faint)}
-#cloud .dict .ddefmore{font:inherit;font-size:11.5px;color:var(--accent);background:none;
+#cloud .dict .ddefmore{font:inherit;font-size:11.5px;color:var(--link,var(--accent));background:none;
   border:none;padding:0;margin:1px 0 2px 10px;cursor:pointer}
 #cloud .dict .ddefmore:hover{text-decoration:underline}
 #defmode:disabled,#defmt:disabled{opacity:.5;cursor:default}
@@ -404,7 +404,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    a line each, hung under its label, because the items carry their own ':'
    and ';' ("bw for فکر fekr after it: to think") and only a line parts them */
 #cloud .eside .svb{color:var(--dim);font-size:11.5px}
-#cloud .eside .svbmiss{color:var(--warn);font-style:italic;
+#cloud .eside .svbmiss{color:var(--warn-ink,var(--warn));font-style:italic;
   display:grid;grid-template-columns:auto 1fr;column-gap:.3em}
 /* a hint the recipe could give and not decide -- Arabic's other masdars,
    the right one depending on the sense -- under the forms and a step
@@ -415,13 +415,13 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .eside .srow:first-of-type{border-top:none}
 #cloud .eside .stxt{color:var(--ink)}
 #cloud .eside .ssub{color:var(--dim);font-size:11.5px}
-#cloud .eside .shere{color:var(--accent);font-weight:600}
+#cloud .eside .shere{color:var(--link,var(--accent));font-weight:600}
 #cloud .eside .snone{color:var(--faint);font-style:italic;font-size:11.5px}
 #cloud .eside .sput{margin-top:2px;display:flex;gap:4px;flex-wrap:wrap}
 #cloud .eside .sput button{font:inherit;font-size:10.5px;color:var(--dim);
-  background:var(--hl);border:1px solid var(--rule);border-radius:4px;
+  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:4px;
   padding:1px 6px;cursor:pointer}
-#cloud .eside .sput button:hover{color:var(--accent);border-color:var(--accent)}
+#cloud .eside .sput button:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* a verb the dictionary could not complete puts a line somebody still has to
    finish, and its button is dashed to say so before it is pressed, as the
    book's \vb button is (lib/tex2html.py #chside .sgap).  The real فکر می‌کنم
@@ -440,12 +440,12 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .eside .sllmctl{display:grid;gap:5px}
 #cloud .eside .sllmctl textarea{box-sizing:border-box;width:100%;min-height:60px;
   resize:vertical;font:inherit;font-size:12px;line-height:1.45;color:var(--ink);
-  background:var(--hl);border:1px solid var(--rule);border-radius:5px;padding:5px 7px}
+  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:5px;padding:5px 7px}
 #cloud .eside .sllmactions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 #cloud .eside .sllmactions button{font:inherit;font-size:10.5px;color:var(--dim);
-  background:var(--hl);border:1px solid var(--rule);border-radius:4px;
+  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:4px;
   padding:2px 7px;cursor:pointer}
-#cloud .eside .sllmactions button:first-child{color:var(--accent);border-color:var(--accent)}
+#cloud .eside .sllmactions button:first-child{color:var(--link,var(--accent));border-color:var(--accent)}
 #cloud .eside .sllmactions button:hover{filter:brightness(1.08)}
 #cloud .eside .sllmactions button:disabled{opacity:.55;cursor:wait}
 #cloud .eside .sllmstat{font-size:11px;color:var(--faint)}
@@ -454,17 +454,17 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 /* the row that copies the prompt (lib/llmrow.js): a small button in the accent,
    like the ones it stood among, with its size and its reminder under it */
 #cloud .eside .llmrow{margin:0;font-size:11px}
-#cloud .eside .llmrow-bar button{font:inherit;font-size:10.5px;color:var(--accent);
-  background:var(--hl);border:1px solid var(--accent);border-radius:4px;
+#cloud .eside .llmrow-bar button{font:inherit;font-size:10.5px;color:var(--link,var(--accent));
+  background:var(--hl);--link:var(--on-hl);border:1px solid var(--accent);border-radius:4px;
   padding:2px 7px;cursor:pointer}
 #cloud .eside .llmrow-bar button:hover{filter:brightness(1.08)}
 #cloud .eside .llmrow-bar button:disabled{opacity:.55;cursor:wait}
 #cloud .eside .llmrow-hand textarea{font-size:10.5px}
 #cloud .esrc{font:inherit;font-size:11px;color:var(--dim);background:var(--bg);
   border:1px solid var(--rule);border-radius:5px;padding:1px 7px;cursor:pointer}
-#cloud .esrc.on{color:var(--accent);border-color:var(--accent)}
+#cloud .esrc.on{color:var(--link,var(--accent));border-color:var(--accent)}
 #cloud .dict .mtout{color:var(--ink)}
-#cloud .dict .mtout .mthere{color:var(--accent);font-weight:600}
+#cloud .dict .mtout .mthere{color:var(--link,var(--accent));font-weight:600}
 #cloud .dict .mtout .mthere.mtmaybe{font-weight:400;text-decoration:underline;
   text-decoration-style:dotted;color:var(--ink)}
 #cloud .dict .dpair{margin:0 0 6px}
@@ -484,7 +484,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .dict button{font:inherit;font-size:11.5px;color:var(--dim);
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;
   padding:3px 8px;cursor:pointer;margin-inline-end:6px}
-#cloud .dict button:hover{color:var(--accent);
+#cloud .dict button:hover{color:var(--link,var(--accent));
   border-color:var(--accent)}
 #cloud .dict .dmore{display:block;margin:7px auto 0;padding-inline:10px}
 #cloud .dict .dmore:disabled{cursor:wait;opacity:.65}
@@ -498,7 +498,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 header #lookupset{font:inherit;font-size:12.5px;color:var(--dim);
   text-decoration:none;border:1px dashed var(--rule);border-radius:7px;
   padding:4px 9px;white-space:nowrap}
-header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
+header #lookupset:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* THE PANEL GROWS TO THE WINDOW, THEN SCROLLS (a0.8.7, the browser-tests lane's mt_choice): a fixed 44vh held the panel short of the room it had, so whatever a0.8.7 added above the machine's reading pushed the reading and its credit past the panel's scroll edge at 1280x900.  The placing (placeCloud) cuts the panel to the room on its side; this is only the backstop for a cloud not placed yet. */
 #cloud .dict{max-height:calc(100vh - 32px);overflow-y:auto}
 #cloud .dwait{color:var(--faint);font-style:italic}
@@ -509,7 +509,7 @@ header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
 #cloud .mkrow button{font:inherit;font-size:11.5px;color:var(--dim);
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;
   padding:3px 8px;cursor:pointer}
-#cloud .mkrow button:hover{color:var(--accent);border-color:var(--accent)}
+#cloud .mkrow button:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* REVIEW LATER's button, last in the row (lib/later.css dresses it for the book reader's cloud;
    here the row's own rule dresses it and the row's gap spaces it): once the phrase is flagged it
    says so by its border, a ring and its words -- «✓ marked» -- and keeps its ink */
@@ -534,7 +534,7 @@ header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
   html:not([data-mode=mobile]) header:has(.vocab-btn) .ttl{flex:1 1 50%;min-width:50%}
 }
 /* the door's glyph, ≣ (player.js, vocabFit), is drawn only where the line has no room for the word */
-header .vocab-btn .vb-glyph{display:none;color:var(--accent);font-size:15px;line-height:1}
+header .vocab-btn .vb-glyph{display:none;color:var(--link,var(--accent));font-size:15px;line-height:1}
 header.vd-short .vocab-btn .vb-glyph{display:inline}
 header.vd-short .vocab-btn .vb-word{display:none}
 html:not([data-mode=mobile]) header.vd-norf #reflow{display:none}
@@ -548,7 +548,7 @@ html:not([data-mode=mobile]) header.vd-norf #reflow{display:none}
    parseh.css has no token for them, because they are not chrome but ink,
    and the dark values are lifted a little, the print hexes going muddy on
    a dark ground.  Change one and change it in both files. */
-:root{--hl-red:#8e1b1b;--hl-blue:#1f4e79;--hl-orange:#bf5b04;--hl-green:#22643a}
+:root{--hl-red:#8e1b1b;--hl-blue:#1f4e79;--hl-orange:#9a4903;--hl-green:#22643a}
 @media (prefers-color-scheme:dark){
   html:not([data-theme=light]):not([data-theme=sepia]){
     --hl-red:#e0736b;--hl-blue:#6fa8dc;--hl-orange:#e8974a;--hl-green:#6fbf8b}
@@ -580,7 +580,7 @@ html[data-theme=dark]{
    because the line in play has a tinted ground. */
 .fa .has-note{text-decoration:underline dashed var(--accent) 1.5px;
   text-decoration-skip-ink:none;text-underline-offset:7px}
-.fa .has-note::after{content:"\2731";color:var(--accent);
+.fa .has-note::after{content:"\2731";color:var(--link,var(--accent));
   font:normal 600 .62em/0 -apple-system,'Segoe UI',Roboto,sans-serif;
   vertical-align:.95em;margin-inline-start:.18em;pointer-events:none}
 .fa .has-note.note-here{outline:2px solid var(--accent);outline-offset:3px;
@@ -608,7 +608,7 @@ html[data-theme=dark]{
    several lines long and says which rule stopped the edit -- so it keeps
    its own newlines and scrolls rather than being cut off */
 #cloud .cstat{margin-top:6px;font-size:11.5px;line-height:1.45;
-  color:var(--accent);white-space:pre-wrap;max-height:11em;overflow-y:auto}
+  color:var(--link,var(--accent));white-space:pre-wrap;max-height:11em;overflow-y:auto}
 #cloud .cstat.bad{color:var(--danger)}
 #cloud .cstat:empty{display:none}
 
@@ -671,7 +671,7 @@ html[data-theme=dark]{
 #cloud .ehead .ecancel{font:inherit;font-size:12px;line-height:1;
   color:var(--dim);background:transparent;border:1px solid var(--rule);
   border-radius:5px;padding:2px 6px;cursor:pointer}
-#cloud .ehead .ecancel:hover{color:var(--accent);border-color:var(--accent)}
+#cloud .ehead .ecancel:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 #cloud .erow{display:block;margin:7px 0}
 #cloud .elab{display:block;color:var(--faint);font-size:11px;margin-bottom:2px}
 /* the mark that frees a phrase from the pasted transcript: a box in the flow
@@ -723,7 +723,7 @@ html[data-theme=dark]{
 
 /* while a modifier key is held, the word under the cursor shows it is
    the card-sized unit (alt-click / ctrl-click opens the dashboard) */
-body.altdown .wd:hover{background:var(--hl);border-radius:3px;
+body.altdown .wd:hover{background:var(--hl);color:var(--ink);border-radius:3px;
   box-shadow:0 0 0 2px var(--hl);cursor:copy}
 
 /* ---------------- the anki dashboard ---------------- */
@@ -739,7 +739,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
 .ahead{display:flex;align-items:center;gap:10px;color:var(--dim);
   font-size:12px;letter-spacing:.12em;text-transform:uppercase;
   margin-bottom:12px}
-.ahead #atime{color:var(--accent);
+.ahead #atime{color:var(--link,var(--accent));
   font-family:ui-monospace,Menlo,monospace;font-feature-settings:'locl' 0;
   letter-spacing:0}
 .ahead .sp{flex:1}
@@ -782,7 +782,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
 #anki #asave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #anki #asave:hover{filter:brightness(1.08)}
 #asave .kbd{opacity:.7;font-size:11px}
-#astat{color:var(--accent);font-size:12.5px}
+#astat{color:var(--link,var(--accent));font-size:12.5px}
 #apvframe{width:100%;height:430px;border:1px solid var(--rule);
   border-radius:10px;background:var(--bg)}
 #apvrow[hidden]{display:none}
@@ -812,7 +812,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
 #vmbox button:hover{border-color:var(--accent)}
 #vmbox #vmsave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #vmbox #vmsave:hover{filter:brightness(1.08)}
-#vmstat{font-size:12.5px;color:var(--accent)}
+#vmstat{font-size:12.5px;color:var(--link,var(--accent))}
 #vmstat.bad{color:var(--danger)}
 
 /* ---------------- the index pages ----------------
@@ -831,7 +831,7 @@ body.index{padding-top:0}
 
 /* a YouTube chapter marker, pasted into the transcript above its caption */
 .chap{margin:22px 0 8px;padding:0 8px 5px;border-bottom:1px solid var(--rule);
-  color:var(--accent);font-size:12.5px;letter-spacing:.06em;
+  color:var(--link,var(--accent));font-size:12.5px;letter-spacing:.06em;
   font-family:var(--tl-font,serif),-apple-system,'Segoe UI',Roboto,sans-serif}
 .chap:first-child{margin-top:4px}
 
@@ -906,7 +906,7 @@ ul.tips{margin:0 0 10px;padding-left:18px}
 ul.tips li{font-size:13.5px;line-height:1.75;color:var(--dim)}
 .muted{color:var(--faint);font-size:13px}
 .done-note{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);
-  color:var(--accent);font-size:13.5px}
+  color:var(--link,var(--accent));font-size:13.5px}
 .wbtn{font:inherit;font-size:14px;color:var(--accent-fg);background:var(--accent);
   border:1px solid var(--accent);border-radius:8px;padding:9px 16px;
   cursor:pointer;transition:filter .12s}
@@ -922,7 +922,7 @@ ul.tips li{font-size:13.5px;line-height:1.75;color:var(--dim)}
 #drop{border:1.5px dashed var(--rule);border-radius:12px;padding:30px 18px;
   text-align:center;cursor:pointer;transition:border-color .12s,background .12s}
 #drop:hover,#drop.over,#drop:focus{border-color:var(--accent);
-  background:color-mix(in srgb,var(--accent) 6%,transparent);outline:none}
+  background:color-mix(in srgb,var(--accent) 6%,transparent);--link:var(--on-hl);outline:none}
 .dz-icon{font-size:26px;color:var(--faint);line-height:1}
 .dz-main{font-size:15px;color:var(--ink);margin-top:8px}
 .dz-sub{font-size:13px;color:var(--faint);margin-top:3px}
@@ -964,9 +964,9 @@ ul.tips li{font-size:13.5px;line-height:1.75;color:var(--dim)}
   text-overflow:ellipsis;white-space:nowrap}
 .files .more{font-size:11.5px;color:var(--faint);align-self:center}
 a.dl{display:block;text-decoration:none;border:1px solid var(--accent);
-  border-radius:9px;padding:13px 15px;margin-bottom:9px;color:var(--accent);
+  border-radius:9px;padding:13px 15px;margin-bottom:9px;color:var(--link,var(--accent));
   transition:background .12s}
-a.dl:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+a.dl:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);--link:var(--on-hl)}
 a.dl b{display:block;font-size:14.5px;font-weight:600}
 a.dl span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
 @media(max-width:560px){
@@ -974,11 +974,11 @@ a.dl span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px}
   .step .sbody{padding-left:14px;padding-right:14px}
 }
 #async{font-size:12px;color:var(--dim);text-decoration:none;border-bottom:1px dotted var(--rule);padding-bottom:1px;margin-left:2px}
-#async:hover{color:var(--accent);border-bottom-color:var(--accent)}
+#async:hover{color:var(--link,var(--accent));border-bottom-color:var(--accent)}
 .adir{display:flex;gap:6px;flex-wrap:wrap}
 #anki .dbtn,.dbtn{font:inherit;font-size:12.5px;color:var(--dim);background:transparent;
   border:1px solid var(--rule);border-radius:16px;padding:4px 11px;cursor:pointer}
-#anki .dbtn:hover,.dbtn:hover{border-color:var(--accent);color:var(--accent)}
+#anki .dbtn:hover,.dbtn:hover{border-color:var(--accent);color:var(--link,var(--accent))}
 #anki .dbtn.on,.dbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 
 /* ---------------- side by side: video left, transcript right ----------------
@@ -1104,7 +1104,7 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
 #rgpanel .rgact button[hidden]{display:none}
 #rgpanel .anote,#rgpanel .rgslab,#rgpanel .rglab,#rgpanel .rgval:not(.set){color:var(--dim)}   /* --faint is 2.9:1 */
 #rgpanel #rgownsay{margin:10px 0 0;color:var(--ink)}
-#rgpanel #rgownsay a{color:var(--accent)}
+#rgpanel #rgownsay a{color:var(--link,var(--accent))}
 #rgpanel #rgownbar{display:block;width:100%;height:8px;margin:8px 0 2px;accent-color:var(--accent)}
 #rgpanel #rgownbar[hidden]{display:none}
 #rgpanel #rgownline{white-space:pre-line;font-size:12.5px;color:var(--ink)}
@@ -1191,9 +1191,9 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
    page paints again on the switch; scoped here as well, a class left behind
    by anything draws nothing in the phone's mode. */
 html:not([data-mode=mobile]) .seg.rgpick{
-  background:color-mix(in srgb,var(--accent) 8%,transparent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);--link:var(--on-hl);
   box-shadow:inset 3px 0 0 var(--accent)}
-html:not([data-mode=mobile]) .seg.rgpick.on-air{background:var(--hl);
+html:not([data-mode=mobile]) .seg.rgpick.on-air{background:var(--hl);--link:var(--on-hl);
   box-shadow:0 0 0 4px var(--hl),inset 3px 0 0 var(--accent)}
 /* picking: a caption is something to click, whatever it holds */
 html:not([data-mode=mobile]) body.rgpicking .seg,
@@ -1241,13 +1241,13 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
   padding:1px 7px;border:1px dashed var(--rule);border-radius:10px;
   background:none;color:var(--faint);cursor:pointer}
 .gap:hover .plus,.gap .plus:focus{opacity:1}
-.gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--link,var(--accent))}
 .gap .mark{font-size:11.5px;line-height:1.3;padding:2px 9px;cursor:pointer;
   border:1px solid var(--rule);border-radius:10px;background:var(--card);
   color:var(--dim);max-width:min(52ch,80%);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
-.gap .mark:hover{border-color:var(--accent);color:var(--accent)}
-.gap .mark::before{content:'\270e\00a0';color:var(--accent)}
+.gap .mark:hover{border-color:var(--accent);color:var(--link,var(--accent))}
+.gap .mark::before{content:'\270e\00a0';color:var(--link,var(--accent))}
 .gap .mark.adrift{border-style:dashed}
 #ntback{position:fixed;inset:0;z-index:94;background:rgba(0,0,0,.45)}
 #ntback[hidden]{display:none}
@@ -1258,7 +1258,7 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
 #ntbox .ahead{flex:0 0 auto;padding:10px 14px;border-bottom:1px solid var(--rule);
   display:flex;align-items:center;gap:8px;font-size:12px;color:var(--faint);
   letter-spacing:.06em;text-transform:uppercase}
-#ntbox #nttitle{color:var(--accent);letter-spacing:0;text-transform:none;
+#ntbox #nttitle{color:var(--link,var(--accent));letter-spacing:0;text-transform:none;
   font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ntbox button{font:inherit;font-size:13px;padding:4px 10px;
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
@@ -1279,7 +1279,7 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
   border:1px solid var(--rule);border-radius:10px;
   box-shadow:0 8px 28px rgba(0,0,0,.22);padding:8px 12px 7px;
   direction:ltr;text-align:left;font-size:12.5px;line-height:1.5;color:var(--dim)}
-#ntpeek .pkt{color:var(--accent);font-weight:600;margin-bottom:3px;
+#ntpeek .pkt{color:var(--link,var(--accent));font-weight:600;margin-bottom:3px;
   unicode-bidi:plaintext;text-align:start;overflow-wrap:anywhere}
 #ntpeek .pkx{color:var(--ink);white-space:pre-line;unicode-bidi:plaintext;
   text-align:start;overflow-wrap:anywhere}
@@ -1294,7 +1294,7 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
 .seg .rows{clear:both;margin:4px 0 2px;padding-top:4px;border-top:1px dotted var(--rule)}
 .seg .row{display:flex;gap:18px;align-items:baseline;padding:5px 6px;border-radius:6px}
 html[data-dir="rtl"] .seg .row{flex-direction:row-reverse}
-.seg .row.lit{background:var(--hl)}
+.seg .row.lit{background:var(--hl);--link:var(--on-hl)}
 .seg .row .rfa{flex:0 0 min(36%,16em);font-family:var(--tl-font,serif);
   font-size:calc(var(--yt-fa,20px) * .9);line-height:calc(1.8 * var(--yt-lead,1));
   text-align:start;color:var(--ink);cursor:pointer}
@@ -1379,9 +1379,9 @@ body.reflowing .seg{scroll-margin-bottom:120px}
 body.reflowing .seg .fa .wd,body.reflowing .seg .fa .bare{cursor:pointer;border-radius:3px}
 body.reflowing .seg .fa .wd:hover,body.reflowing .seg .fa .bare:hover{background:var(--hl);
   box-shadow:0 0 0 2px var(--hl)}
-.seg.rf-open .fa::after{content:"\22EF";color:var(--accent);font-weight:700;margin-inline-start:.45em}
+.seg.rf-open .fa::after{content:"\22EF";color:var(--link,var(--accent));font-weight:700;margin-inline-start:.45em}
 /* a pause in the speech after this word, where the transcript has no full stops to go by (word times) */
-body.reflowing .rf-pause::after{content:"\2016";color:var(--accent);opacity:.7;font-size:.8em;
+body.reflowing .rf-pause::after{content:"\2016";color:var(--link,var(--accent));opacity:.7;font-size:.8em;
   margin-inline-start:.12em;pointer-events:none}
 .rf-pick{background:var(--hl);box-shadow:0 0 0 2px var(--accent);border-radius:3px}
 .rf-moving{background:var(--hl);outline:2px dashed var(--accent);outline-offset:1px;border-radius:3px}
@@ -1402,7 +1402,7 @@ body.reflowing .rf-pause::after{content:"\2016";color:var(--accent);opacity:.7;f
 #rfnote{color:var(--dim);font-size:12px;margin:-2px 0 6px;line-height:1.35}
 #rfnote[hidden]{display:none}
 #rfpop .rfgo small{display:block;color:var(--dim);font-size:12px;margin-top:2px;line-height:1.35}
-#rfpop .rfgo:hover:not(:disabled),#rfpop .rfgo:focus-visible{border-color:var(--accent);background:var(--hl)}
+#rfpop .rfgo:hover:not(:disabled),#rfpop .rfgo:focus-visible{border-color:var(--accent);background:var(--hl);--link:var(--on-hl)}
 #rfpop .rfgo:disabled{opacity:.6;cursor:not-allowed}
 #rfdock{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:14px;
   width:min(760px,94vw);background:var(--card);border:1px solid var(--rule);border-radius:12px;
@@ -1415,6 +1415,6 @@ body.reflowing .rf-pause::after{content:"\2016";color:var(--accent);opacity:.7;f
 #rfdock .rfbtns{display:flex;gap:6px;flex-wrap:wrap}
 #rfdock button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--rule);
   background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;white-space:nowrap}
-#rfdock button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+#rfdock button:hover:not(:disabled){border-color:var(--accent);color:var(--link,var(--accent))}
 #rfdock button:disabled{opacity:.5;cursor:default}
 #rfdock #rfdone{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}

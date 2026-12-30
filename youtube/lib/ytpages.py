@@ -3035,8 +3035,8 @@ ADD_PAGE_HEAD = r'''
 .addvid .grid .wide{grid-column:1/-1}
 .addvid .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .addvid .hint{font-size:12.5px;color:var(--faint)}
-.addvid .stat{color:var(--accent);font-size:12.5px}
-.addvid .stat.warn{color:var(--warn)}
+.addvid .stat{color:var(--link,var(--accent));font-size:12.5px}
+.addvid .stat.warn{color:var(--warn-ink,var(--warn))}
 .addvid details{margin-top:10px}
 .addvid summary{cursor:pointer;color:var(--dim);font-size:13.5px}
 .addvid pre{white-space:pre-wrap;font-size:12.5px;line-height:1.5;margin:6px 0 0}
@@ -3070,18 +3070,18 @@ ADD_PAGE_HEAD = r'''
 .addvid .path em{display:block;margin-top:8px;font-style:normal;font-size:11px;
   letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 /* "chosen" wears the chip row's own signature (parseh.css .chip.on) */
-.addvid .path[aria-checked="true"]{border-color:var(--accent);background:var(--hl)}
-.addvid .path[aria-checked="true"] em{color:var(--accent)}
+.addvid .path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl)}
+.addvid .path[aria-checked="true"] em{color:var(--link,var(--accent))}
 .addvid .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}
 .addvid .pathnote b{color:var(--ink)}
-.addvid .pathnote a,.addvid #ownsay a{color:var(--accent)}
+.addvid .pathnote a,.addvid #ownsay a{color:var(--link,var(--accent))}
 .addvid .pathnote .also{display:block;margin-top:10px;color:var(--faint);font-size:12px}
 
 /* ---------------- one sentence under one control ---------------- */
 .addvid .fieldnote{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--faint)}
 .addvid .fieldnote b{color:var(--dim)}
-.addvid .fieldnote.warn{color:var(--warn)}
+.addvid .fieldnote.warn{color:var(--warn-ink,var(--warn))}
 .addvid .whysmall{display:none}
 @media (max-width:620px){.addvid .whysmall{display:block}}
 
@@ -3090,7 +3090,7 @@ ADD_PAGE_HEAD = r'''
    never again must not sit between a person and the buttons. */
 .addvid .hbtn{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--rule);
   background:transparent;color:var(--dim);border-radius:6px;cursor:pointer;margin-top:14px}
-.addvid .hbtn:hover{border-color:var(--accentlt);color:var(--accent)}
+.addvid .hbtn:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .addvid .hbox{background:var(--boxbg);border:1px solid var(--rule);border-radius:10px;
   padding:10px 12px;margin-top:10px}
 .addvid .hbox p{font-size:12.5px;line-height:1.55;color:var(--faint);margin:0 0 8px}

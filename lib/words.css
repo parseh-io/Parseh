@@ -37,7 +37,7 @@
 /* THE PAIR'S CHOOSER (a0.8.1, workstream 8): each side on a row of its own, its words before it; on a phone the words
    above the select, the select a finger's height and the whole width */
 .wd-ch-now{margin:0}
-.wd-ch-change{color:var(--accent,#be3455);margin-left:6px;white-space:nowrap}
+.wd-ch-change{color:var(--link,var(--accent,#be3455));margin-left:6px;white-space:nowrap}
 .wd-ch-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:8px 0}
 .wd-ch-row > span{flex:0 0 17em;color:var(--dim,#6b5f65)}
 .wd-ch-row .wd-in{flex:1 1 14em;min-width:0;min-height:36px}
@@ -152,7 +152,7 @@ body[data-page=words-study] :is(.wd-dicts-after,.wd-cloud){--rule:var(--rulec)}
 /* the study page: the hint, under the exercise */
 /* a harder word of the sentence, tapped for its meaning (words.js markHelp): one word in the sentence's own run */
 .wd-help{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-decoration:underline dotted;text-underline-offset:.25em}
-.wd-help[aria-expanded=true]{text-decoration-style:solid;color:var(--accent,#a0185a)}
+.wd-help[aria-expanded=true]{text-decoration-style:solid;color:var(--link,var(--accent,#a0185a))}
 .wd-help:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 .wd-help-says{margin:6px 0 0;font-size:.95em;opacity:.9}
 /* a machine's reading of a sentence nobody translated (words.js machineDraw): made on a tap, marked as a machine's */
@@ -203,7 +203,7 @@ html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 .wd-coll input{margin-inline-end:6px}
 /* a0.8.5: a reason that carries a file's digest ("its SHA-256 is …") breaks, never widening the page on a phone */
 [data-corpus-collections]{overflow-wrap:anywhere}
-.wd-coll .wd-tag{font-size:12px;color:var(--accent,#be3455)}   /* a0.8.5: a collection new since the sentences, or fetched by an older Parseh */
+.wd-coll .wd-tag{font-size:12px;color:var(--link,var(--accent,#be3455))}   /* a0.8.5: a collection new since the sentences, or fetched by an older Parseh */
 
 /* ---------------------------------------------------------------- the study page (the a0.8.0 review, lane U1) */
 /* NOTHING LIES ON A BUTTON (words.js say, liftAbove): the toast stands above the answer bar, or is the open
@@ -309,9 +309,9 @@ body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight
    word is the control, and only the word tapped is marked */
 body[data-page=words-study] #study-stage .fa:hover{background:none}
 body[data-page=words-study] .wd-w{cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
-body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
+body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent);--link:var(--on-hl)}
 body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true],
-body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
+body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent);--link:var(--on-hl)}
 body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
 /* a picture card's words, once answered (a0.8.4): each opens, with the focus ring of a sentence's word; the options and
@@ -337,7 +337,7 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-here{font-weight:600;list-style:none;margin-inline-start:-1.4em;padding-inline-start:.4em;
   border-inline-start:3px solid var(--accent,#a0185a)}
 .wd-cloud-tag{display:inline-block;font-size:.78em;font-weight:600;padding:0 .4em;border-radius:4px;margin-inline-end:.2em;
-  color:var(--accent,#a0185a);background:color-mix(in srgb,var(--accent,#a0185a) 12%,transparent)}
+  color:var(--link,var(--accent,#a0185a));background:color-mix(in srgb,var(--accent,#a0185a) 12%,transparent);--link:var(--on-hl)}
 .wd-cloud-elsewhere{font-size:.92em}
 .wd-cloud-elsewhere .wd-cloud-means{margin-top:0}
 .wd-cloud-role,.wd-cloud-one{font-size:.88em;margin:0 0 4px}
@@ -349,7 +349,7 @@ html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:48px}
 .wd-type span b{font-weight:600}
 .wd-type span small{display:block;font-size:.85em;line-height:1.35}
 .wd-type input:disabled{opacity:.55;cursor:not-allowed}
-.wd-types-ask{margin:.6em 0 0;padding:.6em .8em;border-inline-start:3px solid var(--accent,#be3455);background:color-mix(in srgb,var(--accent,#be3455) 6%,transparent)}
+.wd-types-ask{margin:.6em 0 0;padding:.6em .8em;border-inline-start:3px solid var(--accent,#be3455);background:color-mix(in srgb,var(--accent,#be3455) 6%,transparent);--link:var(--on-hl)}
 .wd-types-ask p{margin:0 0 .5em}
 .wd-types summary{cursor:pointer}
 html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizing:border-box}
@@ -454,7 +454,7 @@ body[data-page=words-study] .ex-typed[data-wd-pic][aria-expanded=true] input{box
 /* F2: the way back, drawn as the study page's "← Italian" */
 .wd-back-line{margin:0 0 4px}
 .wd-main a.wd-back{display:inline-flex;align-items:center;min-height:36px;color:var(--dim,#6b5f65);text-decoration:none;font-size:14px}
-.wd-main a.wd-back:hover,.wd-main a.wd-back:focus{color:var(--accent,#be3455);text-decoration:underline}
+.wd-main a.wd-back:hover,.wd-main a.wd-back:focus{color:var(--link,var(--accent,#be3455));text-decoration:underline}
 html[data-mode=mobile] .wd-main a.wd-back,html[data-app] .wd-main a.wd-back{min-height:48px}
 /* E1, E2: Forget this word alone at the foot; the typing choice's button on its own line under its sentence */
 .wd-foot-danger{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule,#e3d9dd)}
@@ -538,9 +538,9 @@ html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-trans
 .wd-dl-stale .wd-dl-t{color:var(--dim,#6b5f65)}
 .wd-dl-mark{font-size:12.5px;color:var(--dim,#6b5f65);white-space:nowrap}
 .wd-dl-mark::before{content:"— "}
-.wd-dl-this{border-inline-start-color:var(--accent,#be3455)!important;background:color-mix(in srgb,var(--accent,#be3455) 9%,transparent)}
+.wd-dl-this{border-inline-start-color:var(--accent,#be3455)!important;background:color-mix(in srgb,var(--accent,#be3455) 9%,transparent);--link:var(--on-hl)}
 .wd-dl-this .wd-dl-t{font-weight:600}
-.wd-dl-this .wd-dl-mark{color:var(--accent,#be3455);font-weight:600}
+.wd-dl-this .wd-dl-mark{color:var(--link,var(--accent,#be3455));font-weight:600}
 .wd-dl-also,.wd-dl-taught{border-inline-start-color:color-mix(in srgb,var(--accent,#be3455) 40%,transparent)!important}
 .wd-dicts-notin{margin:0 0 8px;padding:4px 8px;border-inline-start:3px solid var(--rule,#d6c9cf)}
 .wd-dicts-notin.wd-dl-this{border-inline-start-color:var(--accent,#be3455)}
@@ -551,7 +551,7 @@ html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-trans
 .wd-dicts-notin + .wd-dl-pics{margin:-4px 0 10px 11px}
 .wd-dicts-pics-else{margin:6px 0}
 .wd-dent-words{margin:0 0 4px;font-size:.95em}
-.wd-dicts-more > summary{cursor:pointer;color:var(--accent,#be3455);margin:2px 0 8px;min-height:32px;display:flex;align-items:center}
+.wd-dicts-more > summary{cursor:pointer;color:var(--link,var(--accent,#be3455));margin:2px 0 8px;min-height:32px;display:flex;align-items:center}
 html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
 .wd-dicts .wd-dict-src{font-size:12.5px;margin:6px 0 0}
 /* the written entries (a0.8.7): an example's two sentences on a line each, each in its own direction, as the page's
@@ -567,7 +567,7 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts .wd-dict-src a::after{content:"
 .wd-cloud .wd-dicts-head{font-size:12px}
 /* one press away (Add a word's found words, the match's other rows): the block folded behind its own summary */
 .wd-dicts-fold{margin:6px 0;text-align:start}
-.wd-dicts-fold > summary{cursor:pointer;color:var(--accent,#be3455);min-height:32px;display:flex;align-items:center;gap:4px}
+.wd-dicts-fold > summary{cursor:pointer;color:var(--link,var(--accent,#be3455));min-height:32px;display:flex;align-items:center;gap:4px}
 html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-dicts-fold > summary .wd-dim{color:var(--dim,#6b5f65)}
 .wd-dicts-fold .wd-dicts{margin-top:4px}
@@ -608,7 +608,7 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-pos{font-size:12px;line-height:1.4;padding:1px 8px;border:1px solid var(--rule,#e3d9dd);
   border-radius:999px;color:var(--dim,#6f6268);white-space:nowrap;align-self:center}
 .wd-lw-more:focus-visible{outline:2px solid var(--accent,#b5305f);outline-offset:2px}
-.wd-lw-more[aria-expanded=true]{background:color-mix(in srgb,var(--accent,#b5305f) 12%,transparent)}
+.wd-lw-more[aria-expanded=true]{background:color-mix(in srgb,var(--accent,#b5305f) 12%,transparent);--link:var(--on-hl)}
 .wd-line-pop{position:absolute;z-index:60;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 16px));
   padding:10px 12px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);
   color:var(--ink,#241e21);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;
@@ -640,7 +640,7 @@ body.ex-hide-transliteration .wd-line-note{display:none}
   color:var(--graytx,inherit);cursor:pointer}
 .wd-sound-switch button:first-child{border-start-start-radius:6px;border-end-start-radius:6px}
 .wd-sound-switch button:last-child{border-start-end-radius:6px;border-end-end-radius:6px;border-inline-start:0}
-.wd-sound-switch button[aria-pressed=true]{background:var(--accent,#b5305f);border-color:var(--accent,#b5305f);color:#fff}
+.wd-sound-switch button[aria-pressed=true]{background:var(--accent,#b5305f);border-color:var(--accent,#b5305f);color:var(--accent-fg,#fff)}
 html[data-mode=mobile] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:44px;min-width:44px}
 html[data-app] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:48px;min-width:48px;
   margin-block:0;font-size:.8rem}
@@ -664,14 +664,14 @@ body.ex-hide-transliteration .wd-sound-switch{display:none}
   gap:2px 10px;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer;min-width:0}
 .wd-wt-name{font-weight:600;overflow-wrap:anywhere}
 .wd-wt-n{color:var(--dim,#6b5f65);font-size:13px}
-.wd-wt-topic[aria-pressed=true] .wd-wt-name{color:var(--accent,#be3455)}
+.wd-wt-topic[aria-pressed=true] .wd-wt-name{color:var(--link,var(--accent,#be3455))}
 .wd-wt-cells{display:none;flex-wrap:wrap;gap:6px;min-width:0}
 .wd-wt-row.wd-on .wd-wt-cells{display:flex}
 .wd-wt-cell{font:inherit;font-size:14px;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
   min-height:48px;min-width:48px;padding:4px 10px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;
   background:var(--card,#fff);color:inherit;cursor:pointer;box-sizing:border-box;line-height:1.25}
 .wd-wt-cell small{color:var(--dim,#6b5f65);font-size:12px}
-.wd-wt-cell[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:#fff}
+.wd-wt-cell[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:var(--accent-fg,#fff)}
 .wd-wt-cell[aria-pressed=true] small{color:#fff}
 .wd-wt-cell:disabled{opacity:.45;cursor:default}
 .wd-wt-only{display:flex;align-items:center;gap:8px;min-height:44px}
@@ -696,7 +696,7 @@ html[data-mode=mobile] .wd-wt-change,html[data-app] .wd-wt-change{min-height:48p
     align-items:center;text-align:center}
   html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell .wd-wt-lv{display:none}
   html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell small{font-size:13px;color:inherit}
-  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row.wd-on > .wd-wt-topic{background:color-mix(in srgb,var(--accent,#be3455) 10%,transparent)}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row.wd-on > .wd-wt-topic{background:color-mix(in srgb,var(--accent,#be3455) 10%,transparent);--link:var(--on-hl)}
 }
 /* the topic's name at the row's start on every form (the phone's own button rule centres a button's text) */
 .wd-wt .wd-wt-row > .wd-wt-topic{justify-content:space-between;text-align:start;width:100%;box-sizing:border-box}

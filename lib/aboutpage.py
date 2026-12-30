@@ -134,7 +134,7 @@ def page(where):
               '.tools .part{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:30px 0 10px}'
               '.tools .story{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:12px}'
               '.tools .story li{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid var(--rule);border-radius:10px;background:var(--card);min-width:0}'
-              '.tools .story b{font-size:26px;font-weight:600;line-height:1.15;color:var(--accent);overflow-wrap:anywhere}'
+              '.tools .story b{font-size:26px;font-weight:600;line-height:1.15;color:var(--link,var(--accent));overflow-wrap:anywhere}'
               '.tools .story span{font-size:14px}.tools .story small{font-size:12.5px;color:var(--dim);line-height:1.4}'
               '.tools .since{margin:14px 0 0;font-size:14px}'
               '.tools details.log{border:1px solid var(--rule);border-radius:9px;background:var(--card);margin:12px 0}'

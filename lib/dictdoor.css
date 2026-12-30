@@ -41,7 +41,7 @@
 .dd-hits li{border-bottom:1px solid var(--rule,#e3d9dd);padding:8px 2px}
 .dd-hits li:last-child{border-bottom:0}
 .dd-hits a.dd-head{font-size:18px;font-weight:600;color:var(--ink,#241e21);text-decoration:none}
-.dd-hits a.dd-head:hover{color:var(--accent,#be3455)}
+.dd-hits a.dd-head:hover{color:var(--link,var(--accent,#be3455))}
 .dd-hits .dd-first{display:block;color:var(--ink,#241e21);margin-top:2px}
 .dd-meta{color:var(--dim,#6b5f65);font-size:13px;margin-left:6px}
 .dd-via{display:block;color:var(--dim,#6b5f65);font-size:13px}
@@ -66,7 +66,7 @@
 .dd-labels{color:var(--dim,#6b5f65);font-size:13px;font-style:italic;margin-inline-end:6px}
 .dd-def{display:inline}
 .dd-def .dd-w,.dd-ex .dd-w{cursor:pointer;border-radius:3px}
-.dd-def .dd-w:hover,.dd-ex .dd-w:hover{background:var(--boxbg,#f7f1f3);color:var(--accent,#be3455)}
+.dd-def .dd-w:hover,.dd-ex .dd-w:hover{background:var(--boxbg,#f7f1f3);color:var(--link,var(--accent,#be3455))}
 .dd-ex{margin:4px 0 0;padding-inline-start:12px;border-inline-start:2px solid var(--rule,#e3d9dd);color:var(--ink,#241e21)}
 .dd-ex .dd-ref{color:var(--dim,#6b5f65);font-size:12.5px;margin-inline-start:6px}
 .dd-rel{font-size:14px;margin:4px 0 0}
@@ -78,7 +78,7 @@
 .dd-ch{display:inline-flex;flex-direction:column;align-items:center;padding:2px 4px;border-radius:4px}
 .dd-ch .dd-fa{font-size:16px}
 .dd-ch .dd-tr{color:var(--dim,#6b5f65);font-size:12px;direction:ltr}
-.dd-ch .dd-en{color:var(--accent,#be3455);font-size:13px;direction:ltr}
+.dd-ch .dd-en{color:var(--link,var(--accent,#be3455));font-size:13px;direction:ltr}
 /* THE QUIET MARK on a chunk Parseh was not sure of: a dotted underline in the gloss's own colour (lane pages) */
 .dd-ch.dd-doubt{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dd-ch.dd-doubt:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:1px}
@@ -105,9 +105,9 @@
 /* a word with its sentence (docs/dictionary.md "A word with its sentence") */
 .dd-sent{border-left:3px solid var(--accent,#be3455);padding:6px 12px;margin:0 0 12px;background:var(--boxbg,#f7f1f3);border-radius:4px}
 .dd-sent-text{margin:2px 0 6px;font-size:17px;line-height:1.6;overflow-wrap:anywhere}
-.dd-sent-text mark{background:var(--accent,#be3455);color:#fff;border-radius:3px;padding:0 2px}
+.dd-sent-text mark{background:var(--accent,#be3455);color:var(--accent-fg,#fff);border-radius:3px;padding:0 2px}
 .dd-sent-row{margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
-.dd-in-sent{display:inline-block;font-size:12px;color:var(--accent,#be3455);border:1px solid currentColor;border-radius:10px;padding:0 7px;margin:2px 0}
+.dd-in-sent{display:inline-block;font-size:12px;color:var(--link,var(--accent,#be3455));border:1px solid currentColor;border-radius:10px;padding:0 7px;margin:2px 0}
 /* framed by a page of the app (its sheet over a text draws the way back): the app's bar is not drawn twice */
 html[data-dd-framed] .dk-bar{display:none!important}
 /* a result card's Translate and Gloss with Parseh, and what they made, under the entry's first line */

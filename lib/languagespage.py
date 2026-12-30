@@ -169,7 +169,7 @@ STYLE = r"""
 .lg summary .nm{font-weight:600}
 .lg summary .nat{font-family:var(--tl-font, inherit)}
 .lg summary .cnt{color:var(--dim);font-size:13px;margin-inline-start:auto}
-.lg summary .mine{font-size:12px;border:1px solid var(--accent);color:var(--accent);border-radius:99px;padding:0 8px}
+.lg summary .mine{font-size:12px;border:1px solid var(--accent);color:var(--link,var(--accent));border-radius:99px;padding:0 8px}
 .lg summary .miss{font-size:12.5px;color:var(--danger);flex-basis:100%}
 .lg .feats{list-style:none;margin:0;padding:0 14px 10px}
 .lg .feats li{display:grid;grid-template-columns:1.4em minmax(9rem,13rem) minmax(0,1fr);gap:2px 10px;padding:6px 0;

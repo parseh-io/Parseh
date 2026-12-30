@@ -550,7 +550,7 @@ main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .settings :is(button, a).go { background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent);
   font-weight: 600; }
 .settings :is(button, a).plain { background: var(--bg); color: var(--dim); border: 1px solid var(--rule); }
-.settings :is(button, a).plain:hover { color: var(--accent); border-color: var(--accent); }
+.settings :is(button, a).plain:hover { color: var(--link,var(--accent)); border-color: var(--accent); }
 .settings button.danger { font: inherit; font-size: 13.5px; line-height: 1.2; min-height: 36px;
   padding: 7px 15px; border-radius: 7px; cursor: pointer; background: var(--bg); color: var(--danger);
   border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--rule)); font-weight: 600; }
@@ -568,7 +568,7 @@ main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .settings table.devices td, .settings table.devices th { text-align: left;
   padding: .3rem .5rem; border-bottom: 1px solid var(--rule, #8883); font-size: .95rem; }
 .settings .warn { border-left: 3px solid #c90; padding-left: .7rem; margin: .6rem 0; }
-.settings .bad { color: #c33; }
+.settings .bad { color: var(--danger,#c33); }
 .settings .doing { margin: .8rem 0; min-height: 1.4rem; }
 .settings .actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center;
   margin-top: 1rem; }
@@ -1270,7 +1270,7 @@ def locked_page(where_said, why=""):
            border-radius: .4rem; border: 1px solid #8887; background: #8882;
            color: inherit; cursor: pointer; }
   .said { min-height: 1.4rem; margin-top: .8rem; }
-  .bad { color: #c33; }
+  .bad { color: var(--danger,#c33); }
   .small { opacity: .75; font-size: .92rem; }
 </style>
 </head><body>

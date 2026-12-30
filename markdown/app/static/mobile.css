@@ -350,7 +350,7 @@ html[data-mode=mobile] :is(.dk-answerbar,#cram-actions) .btn{white-space:normal}
    buttons, beside Study now and Cram all */
 html[data-mode=mobile] :is(.m-takeout,.m-giveback){min-height:52px;font-size:1rem;
   justify-content:center}
-html[data-mode=mobile] .m-giveback{border-color:var(--accent);color:var(--accent)}
+html[data-mode=mobile] .m-giveback{border-color:var(--accent);color:var(--link,var(--accent))}
 /* the line that says where the deck is: a phone reads it too */
 html[data-mode=mobile] .dk-checkout{font-size:.95rem}
 

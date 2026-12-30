@@ -58,7 +58,7 @@
   white-space:nowrap;font-family:var(--tl-font,inherit)}
 .pc-cut button.pc-x{font:inherit;font-size:14px;line-height:1;padding:5px 8px;border:1px solid transparent;
   border-radius:6px;background:none;color:var(--pc-dim);cursor:pointer}
-.pc-cut button.pc-x:hover{color:var(--pc-accent);border-color:var(--pc-rule)}
+.pc-cut button.pc-x:hover{color:var(--link,var(--pc-accent));border-color:var(--pc-rule)}
 
 /* A TAB'S RECORDING, before there is one: what is about to happen (and what
    Chrome will ask), the button that starts it, how far it has gone */
@@ -113,13 +113,13 @@
 .pc-cut .edit .who,.pc-cut .edit .dur,.pc-cut .edit input{
   font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
   font-feature-settings:'locl' 0;font-variant-numeric:tabular-nums}
-.pc-cut .edit .who{color:var(--pc-accent);font-weight:600}
+.pc-cut .edit .who{color:var(--link,var(--pc-accent));font-weight:600}
 .pc-cut .edit input{width:82px;font-size:12px;padding:3px 5px;text-align:right;
   border:1px solid var(--pc-rule);border-radius:5px;background:var(--pc-bg);color:var(--pc-ink)}
 .pc-cut .edit button{font:inherit;font-size:12px;line-height:1.35;padding:3px 7px;
   border:1px solid var(--pc-rule);background:var(--pc-bg);color:var(--pc-ink);
   border-radius:5px;cursor:pointer}
-.pc-cut .edit button:hover{border-color:var(--pc-accentlt);color:var(--pc-accent)}
+.pc-cut .edit button:hover{border-color:var(--pc-accentlt);color:var(--link,var(--pc-accent))}
 .pc-cut .edit .dur{color:var(--pc-faint)}
 /* the reach row: two small signed boxes, each with a word before it, saying
    how much further "record again" goes than the sentence and its second */
@@ -132,7 +132,7 @@
 .pc-cut button.pc-hear{font:inherit;font-size:13px;line-height:1;width:32px;height:28px;padding:0;
   border:1px solid var(--pc-rule);border-radius:6px;background:var(--pc-bg);color:var(--pc-ink);
   cursor:pointer;flex:none}
-.pc-cut button.pc-hear:hover{border-color:var(--pc-accentlt);color:var(--pc-accent)}
+.pc-cut button.pc-hear:hover{border-color:var(--pc-accentlt);color:var(--link,var(--pc-accent))}
 .pc-saved .pc-bar{flex:1 1 120px;min-width:80px;height:6px;border-radius:3px;overflow:hidden;
   background:var(--pc-rule)}
 .pc-saved .pc-fill{display:block;height:100%;width:0;background:var(--pc-accent)}
@@ -143,7 +143,7 @@
 .pc-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .pc-cut button.pc-btn{font:inherit;font-size:13px;padding:5px 11px;border:1px solid var(--pc-rule);
   background:var(--pc-bg);color:var(--pc-ink);border-radius:6px;cursor:pointer;white-space:nowrap}
-.pc-cut button.pc-btn:hover{border-color:var(--pc-accentlt);color:var(--pc-accent)}
+.pc-cut button.pc-btn:hover{border-color:var(--pc-accentlt);color:var(--link,var(--pc-accent))}
 .pc-cut button.pc-use{background:var(--pc-accent);border-color:var(--pc-accent);color:var(--pc-accent-fg)}
 .pc-cut button.pc-use:hover{color:var(--pc-accent-fg);filter:brightness(1.06)}
 /* a tab's first step has one thing to do */

@@ -724,7 +724,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .lh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 16px 12px;
   border-bottom:1px solid var(--rule)}
 .rh .lname{display:flex;align-items:baseline;gap:10px;min-width:0}
-.rh .lname .native{font-size:24px;line-height:1.3;color:var(--accent)}
+.rh .lname .native{font-size:24px;line-height:1.3;color:var(--link,var(--accent))}
 .rh .lname .en{font-size:17px;font-weight:600}
 .rh .lshelf{color:var(--dim);font-size:13px}
 .rh select{font:inherit;font-size:13px;padding:2px 6px;border-radius:6px;border:1px solid var(--rule);
@@ -747,10 +747,10 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it-lic{font-size:12px;color:var(--dim);margin-top:2px}
 .rh .it-lic a{color:var(--dim);white-space:nowrap}
 .rh .nw{white-space:nowrap}
-.rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl)}
+.rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl)}
 .rh .it-pair .it-name{font-size:14px}
 .rh .it-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.rh .it.busy{background:var(--hl)}
+.rh .it.busy{background:var(--hl);--link:var(--on-hl)}
 .rh .it .note{font-size:12.5px;color:var(--dim);margin-top:4px}
 .rh .it .note.bad{color:var(--danger)}
 .rh .it .ask{margin-top:8px}
@@ -761,18 +761,18 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .rh-colls legend{padding:0;margin-bottom:2px;font-weight:600}
 .rh .rh-coll{display:block;overflow-wrap:anywhere}
 .rh .rh-coll .q{color:var(--dim)}
-.rh .rh-coll .tag{font-size:12px;font-weight:600;color:var(--accent)}
+.rh .rh-coll .tag{font-size:12px;font-weight:600;color:var(--link,var(--accent))}
 .rh .rh-coll .warn{color:var(--dim);font-size:13px}
 .rh .it-lic .cite{font-style:italic}
 .rh button.big{padding:8px 16px;font-weight:600}
 /* status: a glyph and a word, and a colour on top -- never the colour alone */
 .rh .st{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:1.2;
   padding:2px 9px 2px 7px;border-radius:20px;border:1px solid currentColor;white-space:nowrap;
-  background:color-mix(in srgb,currentColor 9%,transparent)}
+  background:color-mix(in srgb,currentColor 6%,transparent)}
 .rh .st i{font-style:normal;font-weight:700}
 .rh .st.ok{color:var(--ok)}
-.rh .st.old{color:var(--warn)}
-.rh .st.run{color:var(--accent)}
+.rh .st.old{color:var(--warn-ink,var(--warn))}
+.rh .st.run{color:var(--link,var(--accent))}
 .rh .st.bad{color:var(--danger)}
 .rh .st.not{color:var(--dim);border-style:dashed;background:none}
 .rh .st.part{color:var(--dim)}
@@ -789,7 +789,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .vig .rd{color:var(--dim);font-size:12px;margin-inline-start:6px}
 .rh .vig ol{margin:2px 0 0;padding-inline-start:1.2em;color:var(--dim)}
 .rh .vig .tr{color:var(--dim)}
-.rh .vig mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px;
+.rh .vig mark{background:var(--hl);color:var(--ink);border-radius:3px;padding:0 2px;
   box-shadow:inset 0 -2px 0 var(--accentlt)}
 .rh .vig .mach{font-style:italic;color:var(--dim);font-size:11px}
 .rh .vig .tree{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:18px}
@@ -1524,7 +1524,7 @@ SCRIPT = r"""
     return '<p class="note" style="margin:4px 0 0" data-lookup-rule="' + L.code + '">By default ' + esc(L.name) + ' uses the new lookup where ' +
       'its word analyzer is installed. ' + (r['default'] === 'new'
         ? 'It is installed on this computer.'
-        : 'It is not installed on this computer: <a style="color:var(--accent)" href="/settings/analysis/">Settings → Linguistic analysis</a> installs it.') +
+        : 'It is not installed on this computer: <a style="color:var(--link,var(--accent))" href="/settings/analysis/">Settings → Linguistic analysis</a> installs it.') +
       ' The choice above, once made, wins either way.</p>';
   }
   function sizeLabel(r) {

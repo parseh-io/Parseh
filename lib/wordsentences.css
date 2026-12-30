@@ -80,7 +80,7 @@ body[data-page=words-sentences] .wd-main{max-width:1120px}
 .ws-other-text{font:inherit;font-size:15px;flex:1 1 10rem;min-width:0;padding:6px 10px;min-height:36px;box-sizing:border-box;
   border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
 .ws-dict{margin:6px 0 8px}
-.ws-dict summary{cursor:pointer;color:var(--accent,#be3455);min-height:32px;display:flex;align-items:center}
+.ws-dict summary{cursor:pointer;color:var(--link,var(--accent,#be3455));min-height:32px;display:flex;align-items:center}
 .ws-dict-box{font-size:14px}
 .ws-ties-head{margin:8px 0 2px;font-size:13.5px;color:var(--dim,#6b5f65)}
 .ws-small{font-size:12.5px;margin:2px 0 8px}

@@ -79,7 +79,7 @@ html[data-mode=mobile] body.barhidden .parseh-bar.m-bar{transform:translateY(-10
    its baseline, so the line is given the room under it rather than above */
 .m-brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:-4px}
 .m-brand .fa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:30px;
-  line-height:1.5;padding-bottom:12px;direction:var(--tl-dir,rtl);color:var(--accent)}
+  line-height:1.5;padding-bottom:12px;direction:var(--tl-dir,rtl);color:var(--link,var(--accent))}
 /* the Latin name in TeX Gyre Chorus, as on the browser hub (lib/parseh.css) */
 .m-brand .lat{font-family:'TeX Gyre Chorus','Apple Chancery',cursive;
   font-size:28px;font-weight:400;line-height:1}
@@ -142,7 +142,7 @@ a.m-door:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the door's name in Persian, the brand's language whatever is being
    learned: its Nastaliq, already shaped (lib/nastaliqwords.py) */
 .m-door .m-dfa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:26px;
-  line-height:1.9;direction:var(--tl-dir,rtl);color:var(--accent)}
+  line-height:1.9;direction:var(--tl-dir,rtl);color:var(--link,var(--accent))}
 a.m-door.m-guide{min-height:72px;margin-top:22px;background:none;border-style:dashed}
 /* the guide, and installing the mobile interface as an app: under the
    doors, side by side from 600px; the app's door not drawn in the app */
@@ -187,7 +187,7 @@ html[data-mode=mobile] main.notices{max-width:var(--m-col);padding:12px 16px 12v
    Switching there goes to that page by itself (parseh.js). */
 .m-elsewhere{font-size:14px;color:var(--dim);background:var(--card);border:1px solid var(--rule);
   border-inline-start:3px solid var(--accent);border-radius:8px;padding:10px 12px;margin:8px 0 14px}
-.m-elsewhere a{color:var(--accent)}
+.m-elsewhere a{color:var(--link,var(--accent))}
 html[data-mode=mobile] .m-elsewhere{display:none}
 /* the heading over one language's books, as the library's but the size a
    phone reads at arm's length; --dim, not --faint, for the same reason the
@@ -202,7 +202,7 @@ html[data-mode=mobile] .m-elsewhere{display:none}
    (/m/videos/<slug>/, TO-DO §4.2), and so a finger's target like any other */
 .m-lhead .m-chan{display:inline-flex;align-items:center;min-height:48px;
   padding-inline-end:4px;color:inherit;text-decoration:none}
-.m-lhead .m-chan:hover .name{color:var(--accent)}
+.m-lhead .m-chan:hover .name{color:var(--link,var(--accent))}
 .m-lhead .m-chan:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 /* A book: the whole card is the link to its reader, and at least 96px high
    -- the same door as the hub's.  Its title in the display face and its
@@ -455,7 +455,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock :is(.nc-skip,.nc-play){m
   border:1px solid var(--rule);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.14);
   -webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;
   justify-content:center}
-html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;color:var(--accent);
+html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;color:var(--link,var(--accent));
   border-color:var(--accentlt)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-chip{min-height:36px;font-size:14px;
   box-shadow:0 2px 10px rgba(0,0,0,.14)}
@@ -562,7 +562,7 @@ html.m-reader[data-mode=mobile] #cloud .mkdict{font:inherit;font-size:11.5px;col
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:3px 8px;
   cursor:pointer;margin-left:4px}
 html:is(.m-reader,.m-player)[data-mode=mobile] #cloud .mkdict:is(:hover,[aria-expanded=true]){
-  color:var(--accent);border-color:var(--accent)}
+  color:var(--link,var(--accent));border-color:var(--accent)}
 /* AND THE CLOUD'S BUTTONS A FINGER'S SIZE, as every target on a phone is
    (docs/mobile.md): drawn for a mouse they were 25px tall, and "dictionary"
    is the one way to the sheet for a chunk that has a gloss */
@@ -627,7 +627,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsx{flex:0 0 auto;min-width:48
   margin:0;padding:0;font:inherit;font-size:19px;line-height:1;border:1px solid transparent;
   border-radius:12px;background:transparent;color:var(--dim);cursor:pointer;
   -webkit-tap-highlight-color:transparent}
-html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsx:hover{color:var(--accent);border-color:var(--rule)}
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsx:hover{color:var(--link,var(--accent));border-color:var(--rule)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsbody{flex:1 1 auto;min-height:0;overflow-y:auto;
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
   padding:10px 18px 20px}
@@ -687,18 +687,18 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dsrc{font-size:12px;co
 /* the translator credited under its machine's reading: readable (>= 4.5:1) */
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dmt .dsrc{color:var(--dim)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout{color:var(--ink)}
-html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout .mthere{color:var(--accent);font-weight:600}
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout .mthere{color:var(--link,var(--accent));font-weight:600}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout .mthere.mtmaybe{font-weight:400;color:var(--ink);
   text-decoration:underline dotted}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dpair{margin:0 0 10px}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .psrc{color:var(--ink);font-size:17px;line-height:1.8}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .pdst{color:var(--dim)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .pwhy{color:var(--faint);font-size:12px;font-style:italic}
-html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict a{color:var(--accent)}
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict a{color:var(--link,var(--accent))}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button{font:inherit;font-size:14px;
   min-height:48px;min-width:48px;margin:6px 0 0;padding:6px 14px;color:var(--dim);background:var(--bg);
   border:1px solid var(--rule);border-radius:9px;cursor:pointer}
-html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button:hover{color:var(--accent);
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button:hover{color:var(--link,var(--accent));
   border-color:var(--accent)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict button[hidden]{display:none}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dmore{display:block;margin:10px auto 0}
@@ -706,7 +706,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dmore{display:block;ma
    page was scrolled to keep it above the sheet where it could be, and the
    eye has to find it -- and where the sheet covers it, the mark is what
    the eye finds when the sheet goes */
-html:is(.m-reader,.m-player)[data-mode=mobile] .m-dword{background:var(--hl);border-radius:4px;
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dword{background:var(--hl);color:var(--ink);border-radius:4px;
   box-shadow:0 0 0 3px var(--hl);outline:2px solid var(--accent);outline-offset:3px}
 html.m-player[data-mode=mobile] .m-subs .m-dword{background:rgba(255,255,255,.16);
   box-shadow:0 0 0 3px rgba(255,255,255,.16);outline-color:#fff}
@@ -821,8 +821,8 @@ html.m-player[data-mode=mobile] header .m-rmore{order:6;margin-inline-start:auto
 html.m-player[data-mode=mobile] header .pg-gear{order:6;margin-inline-start:auto}
 html.m-player.pg-player[data-mode=mobile] header > :is(#follow,#hoverpause,#aloud,#pin,#dictmode,
   #defmode,#defmt,#theme,.parseh-mode,.kp-btn){display:none!important}
-html.m-player[data-mode=mobile] header.m-more .m-rmore{background:var(--hl);
-  border-color:var(--accent);color:var(--accent)}
+html.m-player[data-mode=mobile] header.m-more .m-rmore{background:var(--hl);--link:var(--on-hl);
+  border-color:var(--accent);color:var(--link,var(--accent))}
 /* the rest, under ⋯: a line saying what the group is, then the group */
 html.m-player[data-mode=mobile] header .m-rlab{flex:1 0 100%;margin:8px 0 -2px;
   font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
@@ -1061,6 +1061,8 @@ html.m-player[data-mode=mobile] .m-subs .m-subline .en-line{font-size:calc(var(-
    Here the line is white on black, whatever the theme and however the
    transcript dresses the same element. */
 html.m-player[data-mode=mobile] .m-subs .m-subline :is(.fa,.w,.wd,.bare,.tl,.en-line){color:#fff}
+/* the readings over its words too, as faint as the gear makes them */
+html.m-player[data-mode=mobile] .m-subs .m-subline .fa rt{color:color-mix(in srgb,#fff,transparent max(0%,calc(0% - var(--kana-contrast,0%))))}
 html.m-player[data-mode=mobile] .m-subs .m-subline :is(.fa,.en-line){text-align:center}
 /* THE LINES AROUND THE ONE BEING SAID (the switch beside the way out,
    lib/mobileplayer.js): the three in one cloud, larger for them -- as tall
@@ -1102,8 +1104,8 @@ html.m-player[data-mode=mobile] .m-vfull{font-size:19px;line-height:1}
 /* a0.8.3: a YouTube video playing in a YouTube tab (youtube/lib/ytlink.js) has no picture here to fill the
    screen with, so the whole screen and the words over the picture are not offered */
 html.ytl-tab .m-vfull{display:none!important}
-html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);
-  border-color:var(--accent);color:var(--accent)}
+html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);--link:var(--on-hl);
+  border-color:var(--accent);color:var(--link,var(--accent))}
 
 /* THE APP MODE (a0.7.1, docs/app.md, lib/appbridge.js): the mobile pages only, so no Browser | Mobile switch in
    any bar; the app is installed already, so no install door; and no keep layer (lib/keep.js draws nothing there) */

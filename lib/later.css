@@ -26,7 +26,7 @@
   border-radius:6px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .later-btn:hover{border-color:var(--accent,#be3455)}
 .later-btn[aria-expanded=true]{border-color:var(--accent,#be3455);box-shadow:inset 0 0 0 1px var(--accent,#be3455)}
-.later-btn .lb-glyph{color:var(--accent,#be3455)}
+.later-btn .lb-glyph{color:var(--link,var(--accent,#be3455))}
 .later-btn .lb-n{font-variant-numeric:tabular-nums;font-weight:600}
 .later-btn .lb-n:empty{display:none}
 html[data-mode=mobile] .later-btn{min-height:48px;min-width:48px;justify-content:center}

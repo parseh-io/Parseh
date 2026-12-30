@@ -88,7 +88,7 @@
   border:1px solid var(--se-rule);border-radius:8px;padding:4px;background:var(--se-bg)}
 .se-row{display:flex;gap:6px;align-items:flex-start;padding:3px 4px;border-radius:6px}
 .se-row:hover{background:var(--se-card)}
-.se-row.se-wrong{background:var(--se-hl);outline:1px solid var(--se-danger)}
+.se-row.se-wrong{background:var(--se-hl);--link:var(--on-hl,var(--se-accent));outline:1px solid var(--se-danger)}
 .se-n{flex:none;width:2.2em;text-align:right;color:var(--se-faint);font-size:12px;
   padding-top:6px;font-variant-numeric:tabular-nums}
 /* When a caption starts: the six steps of the book's timing editor around

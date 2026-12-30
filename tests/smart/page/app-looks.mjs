@@ -124,14 +124,16 @@ export const controls = CONTROLS;
 export const faint = (t, theme, sel, least = 4.5) => t.see(([theme, sel, least]) => {
   const el = document.documentElement, was = [el.getAttribute('data-theme'), document.body.getAttribute('data-theme')];
   el.setAttribute('data-theme', theme); if (was[1] !== null || document.body.dataset.page) document.body.setAttribute('data-theme', theme);   // (the studio's pages wear it on <body>, and have none till one is chosen)
-  const rgb = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [...v.slice(0, 3), v.length > 3 ? v[3] : 1]; };
+  // (a color-mix() is told as color(srgb r g b), each of 0 to 1; a tint lies over what is under it)
+  const rgb = s => { const m = /(rgba?|color)\((?:srgb )?([^)]+)\)/.exec(s); if (!m) return null; const v = m[2].split(/[ ,/]+/).filter(Boolean).map(Number); return [...v.slice(0, 3).map(x => m[1] === 'color' ? x * 255 : x), v.length > 3 ? v[3] : 1]; };
   const lum = c => c.slice(0, 3).map(x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
-  const ground = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3] >= .99) return c; } return [255, 255, 255, 1]; };
+  const over = (c, g) => c.slice(0, 3).map((x, i) => x * c[3] + g[i] * (1 - c[3]));
+  const ground = e => { const on = []; for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3]) { on.push(c); if (c[3] >= .99) break; } } return on.reduceRight((g, c) => over(c, g), [255, 255, 255]); };
   const out = []; let of = 0;
   for (const e of document.querySelectorAll(sel)) for (const x of [e, ...e.querySelectorAll('*')]) {
     if (!x.getClientRects().length || x.closest(':disabled,[aria-disabled=true]') || ![...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
     const cs = getComputedStyle(x), f = rgb(cs.color); if (!f || cs.visibility === 'hidden') continue;
-    const a = lum(f), b = lum(ground(x)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), px = parseFloat(cs.fontSize);
+    const g = ground(x), a = lum(over(f, g)), b = lum(g), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), px = parseFloat(cs.fontSize);
     of++;
     if (r < (/^H\d$/.test(e.tagName) || px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : least)) out.push(`${x.tagName.toLowerCase()} "${x.textContent.trim().slice(0, 30)}" ${r.toFixed(2)}`);
   }

@@ -231,12 +231,12 @@ STYLE = r"""
 .lx .tex-status dd{margin:0;min-width:0;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
 .lx .st{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:1.2;
   padding:2px 9px 2px 7px;border-radius:20px;border:1px solid currentColor;white-space:nowrap;
-  background:color-mix(in srgb,currentColor 9%,transparent)}
+  background:color-mix(in srgb,currentColor 6%,transparent)}
 .lx .st i{font-style:normal;font-weight:700}
 .lx .st.ok{color:var(--ok)}
 .lx .st.not,.lx .st.wait{color:var(--dim);border-style:dashed;background:none}
-.lx .st.run{color:var(--accent)}
-.lx .st.need{color:var(--warn)}
+.lx .st.run{color:var(--link,var(--accent))}
+.lx .st.need{color:var(--warn-ink,var(--warn))}
 .lx .st.bad{color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,transparent)}
 .lx .tex-status .compiler-version{min-width:0;color:var(--dim);font:12px ui-monospace,monospace;overflow-wrap:anywhere}
 @media (max-width:40rem){.lx .tex-status>div{grid-template-columns:1fr;gap:4px}}
