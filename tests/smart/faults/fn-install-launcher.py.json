@@ -1,0 +1,50 @@
+[
+ {
+  "in": "fn/install-launcher.py",
+  "test": "Windows' window: Ctrl-C and a failure",
+  "file": "lib/launcher.py",
+  "from": "        say(\"stopped.\")",
+  "to": "        say(\"stoppeq.\")",
+  "reddens": [
+   "Ctrl-C while it starts: it stops, in words, its log whole"
+  ]
+ },
+ {
+  "in": "fn/install-launcher.py",
+  "test": "Windows' window: an update",
+  "file": "lib/launcher.py",
+  "from": "    if rc == updater.LAUNCHER_EXIT:",
+  "to": "    if not (rc == updater.LAUNCHER_EXIT):",
+  "reddens": [
+   "and the log goes on where it was",
+   "it stops, is updated and starts again in the same window, the browser opened once"
+  ]
+ },
+ {
+  "in": "fn/install-launcher.py",
+  "test": "Windows' window: Ctrl-C and a failure",
+  "file": "lib/launcher.py",
+  "from": "    return 0 if rc in (0, 0xC000013A, -2, 130) else rc",
+  "to": "    return rc or 1",
+  "why": "a stop asked for is called a failure",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-launcher.py",
+  "test": "Windows' window: Ctrl-C and a failure",
+  "file": "lib/launcher.py",
+  "from": "        rc = proc.wait(timeout=10)\n    except subprocess",
+  "to": "        rc = proc.wait(timeout=1)\n    except subprocess",
+  "why": "a second to stop",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-launcher.py",
+  "test": "Windows' window: Ctrl-C and a failure",
+  "file": "lib/launcher.py",
+  "from": "    say(\"stopped.\")\n    return rc",
+  "to": "    say(\"stopped.\")\n    return 0",
+  "why": "the window closes over the failure",
+  "reddens": []
+ }
+]
