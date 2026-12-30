@@ -2,7 +2,7 @@
 """A computer with a TeX, for the LaTeX drawings (page/studio-latex*.mjs, page/exercises-chain.mjs).  Only the programs are stood in
 for: latexdraw's one function that runs a compiler (tex() below: a picture for a block it knows, the log of a mistake for one it does
 not), kpsewhich's answer, and tlmgr.  The keys, the frames, the words made of a log, the queue of the packages are Parseh's own.
-That a real TeX draws: tests/test_latex_inline.py and tests/test_latex_batch.py; the real tlmgr's answers read: tests/test_texpackages.py."""
+That a real TeX draws: print/inline.py and print/batch.py; the real tlmgr's answers read: fn/studio-packages.py."""
 import json
 import os
 import re

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A WebP, A GIF AND A HEIC, put into a document (static/editor.js) and into a deck's card (static/exform.js), and shown there.
-   How each is kept, and refused: tests/test_picture_formats.py.  Scenes: scenes/studio-pictures.py. */
+   How each is kept, and refused: fn/studio-picture-formats.py.  Scenes: scenes/studio-pictures.py. */
 import { page } from '../stage.mjs';
 import { Buffer } from 'node:buffer';
 

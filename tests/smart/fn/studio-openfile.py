@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE DOORS OF A FILE FROM THE COMPUTER, OPEN IN THE STUDIO (markdown/app/server.py, "a file from anywhere on the computer"):
 what is listed and opened, what is refused and in which words, what a file's address offers and what it does not, and who may
-ask.  The pages as a person uses them: page/studio-openfile.mjs; what is read and written, byte for byte: tests/test_openfile.py;
-a browser that resets a kept connection: tests/test_openfile_server.py, which has a real socket."""
+ask.  The pages as a person uses them: page/studio-openfile.mjs; what is read and written, byte for byte: fn/studio-openfile-store.py;
+a browser that resets a kept connection: print/connection.py, which has a real socket."""
 import re
 import zipfile
 from types import SimpleNamespace

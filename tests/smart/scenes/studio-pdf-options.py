@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A computer that makes PDFs (page/studio-pdf-options.mjs).  Only XeLaTeX is stood in for: a page of black ink where its PDF would be.
-The .tex, the record of the build, what the page is told are Parseh's; that a real XeLaTeX sets them: tests/test_studio_pdf_print.py."""
+The .tex, the record of the build, what the page is told are Parseh's; that a real XeLaTeX sets them: print/sizes.py."""
 import os
 from types import SimpleNamespace
 

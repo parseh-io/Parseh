@@ -58,7 +58,7 @@ def exercise(md):
 # three jolly cards of one-line (and one `|` paragraph) fields, a vocab and an
 # opposites card, one in a box.  The vocab card is turned round, and says
 # `-side: question` of its three extras: that is the look a reverse card had
-# before they went with the answer (tests/test_flashcard_sides.py), kept
+# before they went with the answer (tests/smart/fn/exercises-card-sides.py), kept
 # byte for byte below
 COMPAT_MD = (
     '---\n'

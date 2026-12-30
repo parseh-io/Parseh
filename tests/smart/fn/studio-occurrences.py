@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A word coloured where it stands, asked by the routes a page asks (markdown/app/server.py api_color, api_recolor), and a word that
 stands beside a formula, in every language's starter.  How the page and the source count a word's places, construct by construct:
-tests/test_run_occurrences.py; the editors a person opens over a word: page/studio-occurrences.mjs."""
+fn/studio-runs.py; the editors a person opens over a word: page/studio-occurrences.mjs."""
 import re
 from html import unescape
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* MATHEMATICS IN A DOCUMENT AND IN AN EXERCISE: `[a^2]{math}` in a line, a `:::math` fence on its own, drawn by MathJax in the
-   page (lib/mathjax.js), and the sheet that writes one (static/exform.js openMathOverlay).  On paper: tests/test_studio_pdf_print.py;
+   page (lib/mathjax.js), and the sheet that writes one (static/exform.js openMathOverlay).  On paper: print/sizes.py;
    in an exported page: page/studio-export.mjs.  Scenes: scenes/studio-math.py. */
 import { page } from '../stage.mjs';
 

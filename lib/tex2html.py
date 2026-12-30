@@ -7085,6 +7085,7 @@ async function narrPost(what, body) {
   if (!j || !j.ok) {
     const e = new Error((j && j.error) || ('the server refused (' + r.status + ')'));
     e.log = (j && j.log) || '';
+    e.realTimes = !!(j && j.real_times);
     throw e;
   }
   return j;
@@ -7120,11 +7121,11 @@ function narrUpload(blob, what, name, onProgress, extra) {
 /* ---------- a question with a dangerous answer ---------------------------
    THE SHEET DOES THE WORK AND STAYS OPEN WHILE IT RUNS, as the deck page's
    dialogs do: a sheet that closes on "yes" and fails afterwards leaves the
-   refusal nowhere, and timestamp.py's refusals are the ones worth reading --
-   "covers 21 subparagraphs already timed for real (1.1 to 6.6): --force to
-   lay a guess over them".  So the answer is read here, the tick that answers
-   it is offered here even when the question did not carry one, and pressing
-   the button again is the retry.                                          */
+   refusal nowhere, and a refusal is worth reading -- "already has real times,
+   set by hand or found by an alignment".  So the answer is read here, the
+   tick that answers it is offered here even when the question did not carry
+   one (the answer's `real_times` says so, never its words), and pressing the
+   button again is the retry.                                          */
 function narrAsk(o) {
   const yes = $('#naskok'), no = $('#naskno'), tick = $('#naskforce'),
         box = $('#naskforcebox'), err = $('#naskerr');
@@ -7161,8 +7162,8 @@ function narrAsk(o) {
       } catch (e) {
         err.classList.add('bad');
         err.textContent = e.message + (e.log ? '\n\n' + e.log : '');
-        // the one option a refusal names, put where the refusal is
-        if (tick.hidden && /--force/.test(e.message || '')) {
+        // a guess may be laid over real times: the box, where the refusal is
+        if (tick.hidden && e.realTimes) {
           $('#naskforcelab').textContent = o.force ||
             'go on anyway, over the times already there';
           tick.hidden = false;
@@ -7621,10 +7622,9 @@ async function narrRun(n, saying, fn, opt) {
     narrLock(false);
   }
 }
-/* A REFUSAL IS ANSWERED WHERE IT IS RAISED.  timestamp.py refuses to lay a
-   guess over times that are already real and names --force in the sentence;
-   narrAsk's own catch puts that sentence in the sheet, reveals the tick it
-   names and re-enables the button, so the second press is the answer to the
+/* A REFUSAL IS ANSWERED WHERE IT IS RAISED.  A guess is not laid over times
+   that are already real (the answer carries `real_times`); narrAsk's own catch
+   puts the sentence in the sheet, reveals the tick and re-enables the button, so the second press is the answer to the
    first.  There was a narrForce() here that opened a SECOND sheet for the
    same refusal -- two dialogs for one question, and the one that could act
    was the one that had not been asked. */
@@ -7664,7 +7664,8 @@ async function narrSpread(n) {
       (n.manual ? ', including the ' + n.manual + ' fixed by hand' : ''),
     ok: 'estimate times', saying: 'sharing it out…', run: go};
   if (n.timed) { await narrAsk(ask); return; }
-  try { await go(false); } catch (e) { /* said in the row already */ }
+  // times set since this page was opened: the question it did not know to ask
+  try { await go(false); } catch (e) { if (e.realTimes) await narrAsk(ask); /* else said in the row already */ }
 }
 /* BY EAR: this recording's own stretch, boundary by boundary, over a
    picture of its sound.  align and estimate times both answer "where is
@@ -11999,7 +12000,7 @@ __BY__
      instead of closing everything.  IT DOES NOT CLOSE WHEN THE WORK STARTS:
      the deck page's dialogs hold their ground until the work is done, because
      a refusal is unreadable in a sheet that has already gone -- and the tick
-     that answers a refusal asking for --force is right there to turn on and
+     that answers a refusal is right there to turn on and
      press again.  Outside the form: it is the panel's question, not one of
      its fields. -->
 <div id="naskback" hidden></div>
