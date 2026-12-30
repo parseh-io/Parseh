@@ -3002,7 +3002,7 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
-- Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
+- Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/smart/page/words.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
 ### A pair with few sentences says so (4 December 2026; brief after the second evaluation, workstream 4)
@@ -3785,8 +3785,8 @@ rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstor
   and in the ⓘ sheet, on every exercise type that shows it, on the computer, the phone form and the app.
 - **Copy the sentence** is 48 px tall on a phone and in the app, as every other control there.
 
-Tests: `tests/words_door.mjs` o), `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
-first new word (`words_door.mjs` j), `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
+Tests: `tests/smart/page/words-study.mjs`, `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
+first new word (`tests/smart/scenes/words.py`, `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
 
 ### Which books and videos a pack uses (a0.8.3, item 8)
 

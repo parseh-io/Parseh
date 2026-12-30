@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run a command as on another day: does what it checks depend on the calendar?
 
-    python3 tests/onday.py 2026-12-31 deno run --allow-all tests/words_door.mjs
-    python3 tests/onday.py 2027-03-28,2027-01-02 python3 tests/repeat.py words_door -n 1
+    python3 tests/onday.py 2026-12-31 deno run --allow-all tests/words_sets.mjs
+    python3 tests/onday.py 2027-03-28,2027-01-02 python3 tests/repeat.py words_sets -n 1
     python3 tests/onday.py 2026-12-29T23:58 python3 tests/run.py --tier full --jobs 8
 
 A day alone keeps the hour of now.  With several days, the command runs once for each, and the exit status is 0 when

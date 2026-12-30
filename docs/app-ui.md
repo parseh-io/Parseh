@@ -340,7 +340,7 @@ act (Enter, Space, a digit, `/`, an arrow, a Ctrl chord) reaches any handler of 
 only that sheet's shortcuts act, and Ctrl+Enter is its primary action.
 
 Checked by: `dev.page.keyboard.press(…)` with no field focused, and the effect read from the page
-(`tests/app_kit.mjs`, "a hardware keyboard's shortcuts"); then the same key in a field and mid-composition, and
+(`tests/smart/page/kit.mjs`, "a hardware keyboard's shortcuts"); then the same key in a field and mid-composition, and
 nothing.
 
 ### 3.4 Turning and windows
@@ -446,7 +446,7 @@ Where the WebView does not give `env()` the insets, the app gives them through t
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
 own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/app_rules.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink
-(`tests/app_kit.mjs`, "the bridge's keyboard and insets").
+(`tests/smart/page/kit.mjs`, "the bridge's keyboard and insets").
 
 ### 3.8 Thumbs and reach
 
@@ -487,7 +487,7 @@ field: the markup wraps exactly that range.
 Checked by: a field gets a composition by CDP (`Input.imeSetComposition`), then Enter: nothing is sent until the
 composition ends. A Persian title at phone width: its `scrollWidth` equals its `clientWidth`, and the overflow is
 not hidden. The Japanese fixture book in the reader with its vertical passage: a sheet and the keyboard bar are
-across and in their places, and the page does not scroll sideways (`tests/app_kit.mjs`, "vertical text").
+across and in their places, and the page does not scroll sideways (`tests/smart/page/keys.mjs`, "vertical text").
 
 ### 3.11 Long work
 
@@ -722,14 +722,13 @@ to reach `/__drafts/` under the launch key. It shows every piece in Persian and 
 
 ### Its tests
 
-`tests/app_kit.mjs` (through `tests/lib/applaunch.mjs`, headless, by touch, in the five forms) and
+`tests/smart/page/kit.mjs`, `tests/smart/journey/kit.mjs` (through `tests/lib/applaunch.mjs`, headless, by touch, in the five forms) and
 `tests/test_drafts.py`; and `tests/app_rules.mjs`, which holds every app page (the hub, the shelves, Settings, the
 add flows, a deck, the exercise form, the editor, a note's edit, `/studio/prompt`, the reader and the player in their
 edit mode) to the checks of 3.1 (nothing only on hover), 3.7 (the edges), 3.12 (font scale 2 with zoom 200 % in
 light, dark and sepia) and 3.13 (the accessibility tree), in the five forms; a finding in a file of another lane is
-listed there as owed, said on every run, until that lane mends it. The suite proves itself on a deliberately broken kit (served through `page.route`): the
-keyboard changing the form, and back leaving the sheet open, are each caught. `KIT_SHOTS=<dir>` writes the
-samples page in every form.
+listed there as owed, said on every run, until that lane mends it. The suite proves itself on a deliberately broken kit (`python3 tests/smart/run.py --prove kit`): the
+keyboard changing the form, and back leaving the sheet open, are each caught.
 
 ### Not in the kit (left to the surfaces or to 2B)
 
@@ -2066,8 +2065,8 @@ All eight were put to the owner with the recommendation above; he took every rec
   holds* section of Settings (`lib/appsettings.js`, `drawBin`); 4A takes it over.
 * **3B's flow** takes `?way=doc&deck=<folder>/<slug>` (the deck's ⋯ → *Copy exercises from a document…*).
 * **Tests.** `tests/app_exercises.mjs` (by touch in the five forms; `EX_SHOTS=<dir>` photographs the screens with an
-  index; a broken draft and a missing range are caught), `tests/test_decktrash.py`; `tests/app_kit.mjs` gained 3C's
-  additions (`KIT_3C=only`), with three broken kits caught (the keyboard counted twice, the field kept in view by
+  index; a broken draft and a missing range are caught), `tests/test_decktrash.py`; `tests/smart/page/kit.mjs` gained 3C's
+  additions (`python3 tests/smart/run.py kit`), with three broken kits caught (the keyboard counted twice, the field kept in view by
   the window only, no range). The built screens: `.claude/a071-build/built-3c/index.html`.
 * **Moved against the design.** The form's fields are the computer form's own, dressed for a finger (a select of up
   to five choices becomes tiles, *Text appearance* an *Aa* sheet, the ⇤ RTL buttons gone, every button 48 px), not
@@ -2503,7 +2502,7 @@ his own answer. They are rules now.
   trips read from the document's file; the draft across a reload, a server restart and the background; back order;
   a note made from a book's seam and back at the same scroll; three broken versions caught: More not pinned, the
   caret not kept, the draft not saved). `ED_SHOTS=<dir>` photographs it: `.claude/a071-build/built-3d/index.html`.
-  `tests/app_kit.mjs` gained the 3D pieces (`KIT_3D=only`) on the samples page's new section; `tests/test_appedit.py`;
+  `tests/smart/page/kit.mjs` gained the 3D pieces (`python3 tests/smart/run.py kit`) on the samples page's new section; `tests/test_appedit.py`;
   `tests/app_add.mjs` expects the editor after *Write it yourself*; `tests/test_appframe.py` the new addresses.
 * **Moved against the design.**
   * The bar is **two rows on a phone upright** (← title Save; Preview, Layout, ＋, ⋯ and the state), one row from a
@@ -2946,7 +2945,7 @@ answer. They are rules now.
   another chunk opened while one is unsaved asks *Throw them away* / *Go back to them* first.
 * **Tests.** `tests/app_media_edit.mjs` (the five forms by touch, limits on; every part listed in its head; 3 broken
   versions caught: the page's tap under the mark, the sheet not under the video, the draft not saved),
-  `tests/app_kit.mjs` (`KIT_3E=only`: the seven items in the five forms, three broken kits caught),
+  `tests/smart/page/kit.mjs` (`python3 tests/smart/run.py kit`: the seven items in the five forms, three broken kits caught),
   `tests/test_videotrash.py`; `tests/app_editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
   The built screens: `.claude/a071-build/built-3e/index.html` (`E3_SHOTS=<dir>`). The suite relinks the reader as it is
   served (a context route), since a save rebuilds it in a tree outside the checkout.
@@ -3975,7 +3974,7 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 **Tests added.** `tests/lib/kitmark.mjs` (the namespace, used by app_rules and app_exercises); app_rules walks every app
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
 the contents as a sheet; app_exercises (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
-the ⚙ and chunk sheets at once, computer); app_kit (side sheet, rows, band order); app_add and app_jobs (E1–E3);
+the ⚙ and chunk sheets at once, computer); `tests/smart/page/kit.mjs` (side sheet, rows, band order); app_add and app_jobs (E1–E3);
 app_editor (F1–F5, part `review`); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
 `test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
 

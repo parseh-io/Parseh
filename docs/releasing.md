@@ -145,7 +145,7 @@ two since a0.7.5): up to four suites at once, **each in its own worktree**. A wo
 rewrites `books/index.html`.
 
 ```bash
-~/.cache/parseh-tests-tmp/suite-run.sh deno run --allow-all tests/words_door.mjs
+~/.cache/parseh-tests-tmp/suite-run.sh python3 tests/smart/run.py
 ~/.cache/parseh-tests-tmp/suite-run.sh --alone python3 tests/repeat.py app_words_pack -n 10 --stress 2
 ```
 

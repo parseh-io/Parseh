@@ -4,6 +4,13 @@ The browser suites are `tests/*.mjs`. They run under Deno with `npm:playwright-c
 `CHROME_BIN`. The runner is `tests/run_browser.py`, and its docstring has the details: where a suite runs, the
 slots, the verdicts and the record. The Python side has its own runner, `tests/run.py`.
 
+## The smart tests
+
+A new check is written in `tests/smart/` ([how](smart/README.md)): at the function where the function can show the fault,
+on the page alone where only a page can, in a journey with the real server where only that can. `python3
+tests/smart/run.py` runs them all; `tests/smart_tests.mjs` is the same run as a suite of the browser runner. The suites
+below are the older form and are moving there; what a move dropped is in `tests/DROPPED-a0.8.8.tsv`, with the reason.
+
 ## The tiers
 
 The lists are in `tests/lib/tiers.json`.
