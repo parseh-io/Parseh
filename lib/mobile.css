@@ -459,7 +459,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;
   border-color:var(--accentlt)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-chip{min-height:36px;font-size:14px;
   box-shadow:0 2px 10px rgba(0,0,0,.14)}
-/* in the app mode every target is 48 px, the speed chip too (docs/app-ui.md decision 7; tests/app_rules.mjs) */
+/* in the app mode every target is 48 px, the speed chip too (docs/app-ui.md decision 7; tests/smart/page/app-pages.mjs) */
 html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .nc-dock .nc-chip{min-height:48px;min-width:48px}
 /* the last line of a book is not read through the dock */
 html.m-reader[data-mode=mobile] body:not(.noaudio){
@@ -1144,7 +1144,7 @@ html.m-reader[data-mode=mobile][data-app] #tocpanel .tocsec{top:48px;padding-lef
 html.m-reader[data-mode=mobile][data-app] #tocpanel a.toce{min-height:48px;box-sizing:border-box;align-items:center}
 html.m-reader[data-mode=mobile][data-app] body:has(#tocwrap:not([hidden])) .nc-dock{display:none!important}
 /* a subparagraph's number (.lab, a button: it plays the subparagraph or puts the reading place there) is a finger's
-   48 px while reading too, as lib/appmedia.css makes it while editing (found when tests/app_rules.mjs walked the
+   48 px while reading too, as lib/appmedia.css makes it while editing (tests/smart/page/app-pages.mjs; found when it walked the
    reader outside its edit mode; review lane D) */
 html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;
   justify-content:center;box-sizing:border-box}

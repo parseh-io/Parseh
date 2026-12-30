@@ -220,7 +220,7 @@ version.
    Japanese and Chinese (vertical text where the browser page has it), Hindi in
    Devanagari: the registry's tokens (`langs.css`, `data-lang`) give each its
    face and direction, as on the browser pages.
-7. **Test it where it is drawn.** `tests/mobile_mode.mjs` drives the hub, and
+7. **Test it where it is drawn.** `tests/smart/page/settings-mode.mjs` drives the hub, and
    `tests/mobile_pages.mjs` the book shelf, the readers, the decks and the app,
    in a headless Chromium as a touch phone held upright (390x844 and 360x740)
    and sideways (844x390) and with a mouse, and measures what is on the
@@ -586,7 +586,7 @@ mobile mode:
   whole screen `lib/mobileplayer.js`'s `onPop` stays put when the entry it
   lands on is its own (`parsehVideoFull` carries an id, since
   `history.state` outlives a reload), so the back gesture closes the sheet
-  and not the video's whole screen.  `tests/phone_clouds.mjs` drives all of
+  and not the video's whole screen.  `tests/smart/page/reader-clouds.mjs` drives all of
   it, with an English, a Persian and an Arabic dictionary of its own.
 * **What a gloss is, on a phone** (the owner, 2026-09-25): ANY line of one --
   a meaning, a transliteration (the kana too, in a language with a reading),
@@ -747,7 +747,7 @@ book's reader has one:
   (`vd_subctx`). A caption of the video's own framing (`.plain`, an
   `.en-line`) is white over the picture too: it used to take the
   transcript's ink, dark on the black in the light theme
-  (`tests/phone_clouds.mjs`).
+  (`tests/smart/page/reader-clouds.mjs`).
 * **The size of the words** (a0.4.0, the owner's L12: "one size each"). The
   transcript has its own size and the subtitles have theirs, both remembered
   by the device under `yt_typo` (`fa`, and the new `sub`, a store from before
@@ -772,7 +772,7 @@ book's reader has one:
   (.64 for a plain line of the video's own English, .775 when it is the one
   being said, .66 and .8 for an English run inside a phrase line), all in
   `lib/mobile.css`; the dictionary's sheet is fixed-size, as the book reader's
-  is. (`tests/mobile_pages.mjs` e1, `tests/phone_clouds.mjs` m.)
+  is. (`tests/mobile_pages.mjs` e1, `tests/smart/page/reader-clouds.mjs`.)
 
 ### The exercise decks, `/exercises/`
 

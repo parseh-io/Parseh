@@ -61,7 +61,7 @@ today's in-process build.
 
 Between the bind and the first answered `/__ready` the slowed server is, as often as not, in one of its stopped
 spells (up to 180 ms at 1/10): that gap belongs to the emulation, before and after alike. Before, "bound" at 1/10
-also holds 0.18 s that the bench's own timing set-up took. Modules run by `import serve`: 320 before, 153 after (`tests/test_responsive.py` holds it under 175). The
+also holds 0.18 s that the bench's own timing set-up took. Modules run by `import serve`: 320 before, 153 after (`tests/smart/journey/app-start.mjs` holds it under 175). The
 studio, loaded later on a lowered thread or by its first page, takes 0.045 s at 1/1.
 
 ### A 300-chapter book added, computer emulation (a page every 200 ms)

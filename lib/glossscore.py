@@ -52,7 +52,7 @@ BATCH = 64                      # (source, target) pairs per ask of the worker
 # read worse for every pair: never used.  The glosses chosen by the other translator's scores read worse or the same:
 # it is not a scorer.  fa-en's read the same or worse: off.  Every other pair: not measured, so off.  The provider
 # whose scores earned it says so in its own module (PROVIDER["scorer"]: NLLB's); a provider is never named here (the
-# seam, tests/test_translators.py).
+# seam, tests/smart/fn/glosses-providers.py).
 EARNED = {("tr", "en"), ("it", "en")}
 # THE LEVER'S SWITCH (section 6.L: a switch of its own, off until measured, kept where it earns its place): OFF here,
 # for core to turn on when it wires the door into the chooser; on, earned() names NLLB for EARNED's pairs.

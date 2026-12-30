@@ -398,4 +398,4 @@ check the `Host` header against DNS rebinding (TO-DO §3.2).
 | only Parseh's own pages may write | `lib/crosssite.py`, asked in `serve.py` `Handler._dispatch` and `markdown/app/server.py` `Handler._dispatch` |
 | the door without a server | `tests/smart/fn/core-network.py` |
 | the cross-site check, through the real server | `tests/smart/fn/core-crosssite.py` |
-| the app mode: the switch, the key, one process | `lib/appmode.py`, `lib/inproc.py`, `serve.py` (`Handler._app_refused`, `main`); `tests/test_appmode.py` |
+| the app mode: the switch, the key, one process | `lib/appmode.py`, `lib/inproc.py`, `serve.py` (`Handler._app_refused`, `main`); `tests/smart/fn/app-mode.py` |

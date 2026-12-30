@@ -17,7 +17,7 @@ the code that uses it working unchanged:
 
 `pending(x)` says whether either has not been loaded yet (the start's measurements, tests/responsive_bench.py);
 `loaded_names()` lists the modules really run (a lazy one waiting in sys.modules is not), for the budget
-tests/test_responsive.py holds `import serve` to.
+tests/smart/journey/app-start.mjs holds `import serve` to.
 """
 
 import importlib.util
