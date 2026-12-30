@@ -266,9 +266,8 @@ page('flashcards: a card in the list of a deck', {scene: 'flashcards/deck revers
 /* ---------------- an exported file, opened by itself */
 async function exported(t, method, path, body) {
   await t.open('/lib/parseh.css');                              // a page of no script: the file is read, then opened in its place
-  await t.see(async ([method, path, body]) => { const r = await fetch(path, {method, ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {})}); window.__file = URL.createObjectURL(new Blob([await r.blob()], {type: 'text/html'})); }, [method, path, body]);
-  await t.see(() => { location.href = window.__file; });
-  await t.settle();
+  await t.see(async ([method, path, body]) => { const r = await fetch(path, {method, ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {})}); const a = document.body.appendChild(document.createElement('a')); a.id = 'the-file'; a.textContent = 'the file'; a.href = URL.createObjectURL(new Blob([await r.blob()], {type: 'text/html'})); }, [method, path, body]);
+  await t.press('#the-file');                                   // (a page that left from inside t.see would take its answer with it)
 }
 // what the file would have to ask for: it is opened where nobody answers
 const wants = t => t.see(() => [...document.querySelectorAll('[src],link[href],source[srcset]')].map(e => e.getAttribute('src') || e.getAttribute('href') || e.getAttribute('srcset')).filter(u => !/^(data:|blob:|#)/.test(u)));
