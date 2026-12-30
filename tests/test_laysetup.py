@@ -91,10 +91,10 @@ class Laying(unittest.TestCase):
             def runTest(it):
                 self.seen.append([wordpack.path_for("en", "it"), wordpack.path_for("it", "en")])
 
-            def ask(it, code, gloss, **more):
+            def ask(it, code, gloss):
                 self.seen = []
                 r = unittest.TestResult()
-                it.setUp = lambda: installed.needs_pack(it, code, gloss, **more)
+                it.setUp = lambda: installed.needs_pack(it, code, gloss)
                 it.run(r)
                 self.assertEqual(r.errors + r.failures, [])
                 return self.seen[0] if self.seen else r.skipped[0][1]
@@ -105,7 +105,6 @@ class Laying(unittest.TestCase):
                 mock.patch.dict(os.environ, {"PARSEH_TEST_STORE": str(self.store)}):
             self.assertEqual(Asking().ask("en", "it"), [str(corpus / "en-it.words.db"), was[1]], "the one asked for, and no other")
             self.assertEqual(wordpack.path_for("en", "it"), was[0], "for that test alone")
-            self.assertEqual(Asking().ask("en", "it", but="its words are another pack's"), "its words are another pack's")
             for pair in (("fa", "en"), ("tr", "en")):
                 self.assertIn("needs the pack of words %s-%s" % pair, Asking().ask(*pair))
             self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])

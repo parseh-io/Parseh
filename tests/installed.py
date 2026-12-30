@@ -75,10 +75,10 @@ def needs_lexicon(test, *pairs):
             ", ".join(os.path.relpath(glosslexicon.path_for(*p), ROOT) for p in missing)))
 
 
-def needs_pack(test, code, gloss, but=None):
+def needs_pack(test, code, gloss):
     """A real pack of words of a pair (corpus/<code>-<gloss>.words.db), whose sentences weigh a word's meanings: shown to
     THIS test alone, since every other says what is so without one.  Only one tests/packs.json names, from a kept store
-    (PARSEH_TEST_STORE); it is only read.  `but`: why the test cannot be asked with the pack there is."""
+    (PARSEH_TEST_STORE); it is only read."""
     from unittest import mock
 
     import parts
@@ -88,8 +88,6 @@ def needs_pack(test, code, gloss, but=None):
     at = [p for p in at if os.path.exists(p) and parts.may_have(p)]
     if not at:
         test.skipTest("needs the pack of words %s-%s that tests/packs.json names (corpus/%s of PARSEH_TEST_STORE)" % (code, gloss, name))
-    if but:
-        test.skipTest(but)
     real = wordpack.path_for
     p = mock.patch.object(wordpack, "path_for", lambda c, g: at[0] if (c, g) == (code, gloss) else real(c, g))
     p.start()
