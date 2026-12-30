@@ -72,8 +72,10 @@ def point(tree):
     models(tree)
     stores.point(tree)
     import lmlikelihoodconfig
+    import newbook
     import syncunits
     lmlikelihoodconfig.CONFIG = tree / "config" / "lm-likelihood.json"
+    newbook.ROOT = at("root")                                 # (what it lists the books' addresses from)
     books.all_books.__defaults__ = (books.BOOKS_DIR, None)     # (its folder is a default, bound as it was read)
     syncunits.configure(books=books.BOOKS_DIR, videos=ytpages.VIDEOS, anki=at("anki"), library=at("library"), clips=at("tray"),
                         words=at("words"), texts=at("texts"), exercises=at("exercises"))
