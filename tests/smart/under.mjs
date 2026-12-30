@@ -77,7 +77,7 @@ globalThis.addEventListener('unload', () => { try { Deno.removeSync(socket.repla
 (async () => { for (;;) { let c; try { c = await listener.accept(); } catch (_) { return; } new Server(c); } })();
 listener.unref();
 class Server {
-  constructor(conn) { this.conn = conn; this.buf = ''; this.turn = Promise.resolve(); servers.add(this); this.begun = this.line().then(l => { this.pid = l.pid; begun(l.pid); }).catch(() => servers.delete(this)); }
+  constructor(conn) { this.conn = conn; this.buf = ''; this.turn = Promise.resolve(); servers.add(this); this.begun = this.line().then(l => { this.pid = l.pid; begun(l.pid); return this.conn.write(new TextEncoder().encode(JSON.stringify({start: now()}) + '\n')); }).catch(() => servers.delete(this)); }
   async line() {
     for (;;) {
       const i = this.buf.indexOf('\n');
@@ -260,7 +260,7 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   if (method === 'waitForTimeout') return new Promise(done => timer(() => done({}), params.timeout, [], false));
   const pageKind = OF_PAGE.test(type) && !FREE.test(method), waits = WAITS.test(method);
   let ms = 0;
-  if (OF_PAGE.test(type) && LIMIT.test(method) || type === 'APIRequestContext' && method === 'fetch') { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
+  if (OF_PAGE.test(type) && LIMIT.test(method) || type === 'APIRequestContext' && method === 'fetch') { ms = params?.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
   version++;
   if (params && params.waitUntil === 'networkidle') params = {...params, waitUntil: 'load'};
   if (OF_PAGE.test(type)) front = pageOf(object) || front;
