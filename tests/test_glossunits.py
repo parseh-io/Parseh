@@ -284,8 +284,23 @@ EN_NOTES = {"snakes": "plural", "was": "first-person past singular", "saw": "pas
             "Mary": "alternative spelling"}
 
 
+# the tables glossunits fills from the dictionaries' files, and empties where a file changes (_fresh_dictionaries)
+TABLES = ("_GRAMMAR", "_FA_HEADS", "_ENTRIES", "_PACKS", "_LOOKED", "_STRESSED", "_VERBS", "_CLOSED_PIECE",
+          "_COMPOUND_OF", "_LEMMA_INDEX", "_LIGHT", "_READS")
+
+
 class Base(unittest.TestCase):
     def setUp(self):
+        # the made-up dictionaries fill tables of this test's own: the installed dictionaries' (seconds to make for one
+        # language) wait untouched for the next class that reads those, and are not made anew after every fixture.
+        # (That a changed file empties them is ADictionaryChangedUnderTheProcess's, which keeps the process's own.)
+        for name in TABLES:
+            p = mock.patch.object(glossunits, name, type(getattr(glossunits, name))())
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(glossunits, "_DICT_STAMP", [None])
+        p.start()
+        self.addCleanup(p.stop)
         self.tmp = tempfile.mkdtemp(prefix="glossunits-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for p in (mock.patch.object(lookup, "DICT_DIR", self.tmp),
