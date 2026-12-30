@@ -246,6 +246,9 @@ export const closeBrowser = () => browser && browser.close();
 const hang = (p, what, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = real.timeout(() => no(Error(`never: ${what()}`)), ms); })]).finally(() => real.clear(t)); };
 
 /* ---------------- one test */
+/* a step of a test, which knows whether anybody ever waited for it */
+class Step extends Promise { static get [Symbol.species]() { return Promise; } then(...a) { this.heard = true; return super.then(...a); } }
+
 /* `faults` and `cover`: prove.py's.  cover -> out.cover = {file: [[from, to], ...]}, what of each script and style was used */
 export async function play(test, ...more) {
   // a test that stands still is a red, with the last thing it asked: its browser, or the process behind its page, says no more
@@ -266,6 +269,11 @@ async function played(life, test, where, faults = [], cover = false) {
     ...(f.ua ? {userAgent: f.ua} : {}), locale: 'en-GB', timezoneId: o.zone || 'UTC', serviceWorkers: 'block',
     screen: {width: Math.min(f.w, f.h), height: Math.max(f.w, f.h)}, colorScheme: o.dark ? 'dark' : 'light'});
   const errors = [], away = [], holding = [], waiting = [];
+  const going = new Set(), failed = [], begun = p => {
+    if (!p || typeof p.then !== 'function' || p instanceof Step) return p;
+    const s = new Step((go, no) => p.then(go, no)), done = () => { going.delete(s); };
+    going.add(s); Promise.prototype.then.call(s, done, why => { done(); failed.push([s, why]); });
+    return s; };
   let over = false;                                           // the test has said all it had to
   let passed = 0;                                             // ms of the page's clock gone by: the handler's stands with it
   const t = {out, form: o.form || 'desk', kit: f.kit, size: f, notes: sc.notes, asked: [], ...checker(out)};
@@ -298,6 +306,9 @@ async function played(life, test, where, faults = [], cover = false) {
       const headers = Object.fromEntries(r.headers.filter(([k]) => !/^(content-length|connection|cache-control|transfer-encoding|content-encoding-x)$/.test(k)));
       headers['cache-control'] = 'no-store';
       if (r.cookies.length) await ctx.addCookies(r.cookies.map(c => { const [kv] = c.split(';'), i = kv.indexOf('='); return {name: kv.slice(0, i), value: kv.slice(i + 1), url: BASE, ...(/Max-Age=0/i.test(c) ? {expires: 1} : {})}; }).filter(c => c.value !== ''));
+      // (a page sent on to another address: the browser would ask for that one below this route, of nobody)
+      if (r.status > 299 && r.status < 400 && headers.location && route.request().isNavigationRequest())
+        return route.fulfill({status: 200, headers: {'content-type': 'text/html', 'cache-control': 'no-store'}, body: `<script>location.replace(${JSON.stringify(headers.location)})</script>`}).catch(gone);
       return route.fulfill({status: r.status, headers, body: Buffer.from(r.body)}).catch(gone);
     };
     /* the questions the server keeps open, asked again: something may have changed */
@@ -317,17 +328,20 @@ async function played(life, test, where, faults = [], cover = false) {
       const body = req.postDataBuffer(), one = {method, path, body: null};
       if (body) { one.body = req.postData(); try { one.body = JSON.parse(one.body); } catch (_) { /* not JSON: kept as text */ } }
       if (!SHARED.test(path)) t.asked.push(one);
+      // (what the page is asked for as, the browser adds below this: a page of its own, or one in a frame; appframe.gate judges by it)
+      const framed = () => { try { return !!req.frame().parentFrame(); } catch (_) { return false; /* a new tab's own: its frame is not made yet */ } };
+      const heads = async () => ({...await req.allHeaders(), ...(req.isNavigationRequest() ? {'sec-fetch-dest': framed() ? 'iframe' : 'document'} : {})});
       let mine = null;
       for (const h of [...holding]) if (h.open && h.re.test(method + ' ' + path)) {
         h.seen++;
         if (h.lose === 'before') return route.abort('connectionreset').catch(gone);
         flying.delete(req);
-        if (h.early) mine = await ask(method, path, await req.allHeaders(), body);
+        if (h.early) mine = await ask(method, path, await heads(), body);
         if (h.lose) return route.abort('connectionreset').catch(gone);
         await h.gate;
         flying.add(req);
       }
-      const headers = await req.allHeaders(), r = mine || await ask(method, path, headers, body);
+      const headers = await heads(), r = mine || await ask(method, path, headers, body);
       if (r.waiting) { flying.delete(req); waiting.push({route, ask: [method, path, headers, body]}); return; }
       const cd = req.isNavigationRequest() && r.headers.find(([k]) => k === 'content-disposition');
       if (cd && /^\s*attachment/i.test(cd[1])) {                // a file, and the page stays where it is
@@ -409,6 +423,8 @@ async function played(life, test, where, faults = [], cover = false) {
     const hands = async (t, p) => {
     t.page = p;
     t.cdp = await ctx.newCDPSession(p);
+    const cdpSend = t.cdp.send.bind(t.cdp);
+    t.cdp.send = async (method, params) => { const ms = stillFor(t.cdp, {method, params}); if (ms) await new Promise(go => setTimeout(go, ms)); return cdpSend(method, params); };
     takes(t, p);                                             // what it copied, what it gave to save (taking.mjs)
     t.chance = v => p.evaluate(drawn, v);                    // from here on, in the page that is open
     t.open = async path => { await p.goto(BASE + path, {waitUntil: 'commit'}); await t.settle(); };
@@ -488,13 +504,18 @@ async function played(life, test, where, faults = [], cover = false) {
        when it is let go; early: it is asked at once, and only its answer waits.  lose: 'before' the server heard it, or
        'after' it did what it was asked. */
     t.holdAnswer = (re, {early = false, lose = ''} = {}) => { let open; const h = {re, seen: 0, open: true, lose, early: early || lose === 'after', gate: new Promise(g => { open = g; })}; holding.push(h);
-      h.go = async () => { h.open = false; open(); await t.settle(); }; return h; };
+      h.go = () => begun((async () => { h.open = false; open(); await t.settle(); })()); return h; };
 
     if (cover) await Promise.all([p.coverage.startJSCoverage({resetOnNavigation: false}), p.coverage.startCSSCoverage({resetOnNavigation: false})]);
     if (o.open) await t.open(o.open === true ? sc.open : o.open);
+    // what the test has begun, so that nothing of it is still going when its page is closed
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(t))) if (typeof d.value === 'function') t[k] = function (...a) { return begun(d.value.apply(this, a)); };
     await test.fn(t);
   } catch (e) { out.push({name: 'the test ran to its end', ok: false, seen: String(e.stack || e).split('\n').slice(0, 6).join('\n')}); }
   for (const h of [...holding]) if (h.open) await h.go().catch(() => {});
+  // a step the test did not wait for goes to its end here, and what it throws is this test's
+  while (going.size) await new Promise(go => Promise.prototype.then.call([...going][0], go, go));
+  for (const [s, why] of failed) if (!s.heard) out.push({name: 'every step of the test came to its end', ok: false, seen: 'one it did not wait for: ' + String(why && why.stack || why).split('\n').slice(0, 6).join('\n')});
   if (cover) {
     out.cover = (await line.say({do: 'covered'})).lines || {};
     // (what ran of an address, given to each file it is made of, at that file's own places)
@@ -520,6 +541,19 @@ async function played(life, test, where, faults = [], cover = false) {
   line.close();
   return out;
 }
+
+/* A FINGER THAT DRAGS COMES TO A STAND BEFORE IT IS LIFTED.  Lifted while it moves, it leaves the browser a fling, which goes on in
+   the computer's own time (seconds, where nothing scrolls to be seen) and takes the next tap for a hand laid on it: no click.  On
+   the test's clock the time a person lets go by after a drag is gone in no time, so that tap was lost.  80 ms of standing were
+   enough at every length tried (2026-12-30).  A list that rolls on by itself after a swipe is a journey's, in real time.
+   -> how long to stand still, in the computer's own ms, before `what` is said to the browser. */
+const dragged = new WeakSet();
+export const stillFor = (session, what) => {
+  const type = what && what.method === 'Input.dispatchTouchEvent' && what.params && what.params.type;
+  if (type === 'touchMove') dragged.add(session);
+  if (type === 'touchStart') dragged.delete(session);
+  return type === 'touchEnd' && dragged.delete(session) ? 120 : 0;
+};
 
 /* THE APP'S BRIDGE: tests/app_bridge.js, the launcher's own stand-in, answered here (t.app: what the test sets) */
 async function bridge(ctx, t) {

@@ -23,6 +23,13 @@ def computer(s):
     s.opens("/dictionary/")
 
 
+@scene("tools/paired")
+def paired(s):
+    s.door()
+    s.partner("Desk")
+    s.opens("/settings/devices/")
+
+
 @scene("tools/cannot be set")
 def cannot(s):
     raise ValueError("no such shelf")

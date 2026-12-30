@@ -26,12 +26,18 @@ folding
 gear_player
 gear_reader
 ipad_narration real
+mobile_pages MOBILE_PARTS=drawings,decks
+mobile_pages MOBILE_PARTS=offline,checkout
+mobile_pages MOBILE_PARTS=prefs,studio
+mobile_pages MOBILE_PARTS=shelf,reader
+mobile_pages MOBILE_PARTS=touch,video
 outline
 parseh_link never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 player_lines
 player_words
 sections
+sentmodel_door
 sync_jobs_latex_page
 sync_jobs_page
 sync_jobs_stt_page
@@ -39,8 +45,8 @@ video_language
 vocline_video
 where_pages
 words_ipad real
-words_ui_review real
 words_list_columns real
 words_pair_topics
+words_ui_review real
 youtube_subtitles
 youtube_tab_door

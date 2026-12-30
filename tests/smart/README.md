@@ -96,6 +96,7 @@ Not a line of the suite changes. Its own `Date` and `setTimeout`, its pages and 
 goes on only when all of them wait (`under.mjs` says how, `under.py` is the half in the server). So a limit in it is of this
 clock, and a slow computer runs none down. Servers, ports and folders are the real ones. `PARSEH_UNDER_TELL=1` says what the
 clock cost. Not on this clock: a program that Parseh starts and that sleeps by itself, a service worker's own timers.
+A finger that drags comes to a stand before it is lifted (`stillFor` in `stage.mjs`): no swipe rolls on by itself here.
 One that stands still for a minute (no step, nobody at work) says who is waited for, and is red.
 
 **`carries.txt`** is the list of those that belong to the check, a line for each: the suite's name; `real` where it must run in real
