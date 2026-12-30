@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import inproc
 from fn import ROOT, test
 
 FIX = ROOT / "tests/fixtures"
@@ -66,6 +67,12 @@ def _(t):
         one = z.read("mini-en-book-full.zip")
     t.eq((doc["format"], doc["kind"], doc["shape"], sorted(i["name"] for i in doc["items"])), ("parseh-shelf/2", "book", "full", ["mini-ar", "mini-en"]), "and says what it is, in the format every Parseh reads")
     t.eq(os.path.realpath(os.path.dirname(path)), os.path.realpath(here / ".tmp"), "it is made inside Parseh's own folder")
+    with zipfile.ZipFile(io.BytesIO(one)) as z:
+        t.eq(json.loads(z.read(bundle.MANIFEST))["audio"], "full", "each says that it has its recording")
+    alone = t.tmp / "one.zip"
+    alone.write_bytes(one)
+    r = inproc.run_main(str(ROOT / "lib/bundle.py"), ["inspect", str(alone)])
+    t.eq((r.returncode, "mini-en" in r.stdout, r.stderr), (0, True, ""), "looked into as a program, it names its book")
     t.eq(bundle.install(one, root=str(t.tmp / "one"))["ok"], True, "each of them can be brought back alone")
     out = shelf.restore("book", path, root=str(far))
     t.eq((sorted(out["restored"]), out["kept"], out["warnings"]), (["mini-ar", "mini-en"], [], []), "in an empty Parseh all come back")
@@ -118,6 +125,8 @@ def _(t):
     t.has(no("video", path), re.compile("backup of books.*videos go", re.S), "a backup of the other shelf, by its name")
     (t.tmp / "none/books").mkdir(parents=True)
     empty, _n = shelf.pack("book", root=str(t.tmp / "none"))
+    with zipfile.ZipFile(empty) as z:
+        t.eq(z.namelist(), [shelf.MANIFEST], "(an empty shelf's backup says so and has nothing else)")
     t.has(no("book", empty), "no books", "one with nothing in it")
     t.eq([bool(refused(shelf.ShelfError, f)) for f in (lambda: shelf.pack("recipe"), lambda: shelf.restore("recipe", b"", root=far), lambda: shelf.items("recipe"))], [True] * 3, "and a shelf there is not")
     broken = io.BytesIO()
@@ -126,6 +135,7 @@ def _(t):
             w.writestr(n, b"not a bundle" if n.startswith("mini-ar") else z.read(n))
     out = shelf.restore("book", broken.getvalue(), root=far)
     t.eq((out["restored"], len(out["warnings"]), "mini-ar" in out["warnings"][0]), (["mini-en"], 1, True), "one book that is broken is said, and the others come back")
+    t.eq([p.relative_to(far).as_posix() for p in Path(far).rglob("*mini-ar*")], [], "and nothing of it is left")
 
 
 # ---------------------------------------------------------------- how large a download is
@@ -154,20 +164,22 @@ def _(t):
     t.eq((said["text"]["media"], said["linked"]["media"]), (0, 0), "the other two carry none")
     t.ok(said["text"]["bytes"] < said["linked"]["bytes"] < said["full"]["bytes"], "each is larger than the one before", said)
     t.ok(refused(bundle.BundleError, bundle.payload, "book", str(d), "most of it"), "and there is no fourth")
-    ds = [d] + [Path(p) for p in sorted(FIX.glob("books/*/mini-*"))]
+    ds = [d, in_parts(t.tmp / "a", "persian", "mini-fa")] + [Path(p) for p in sorted(FIX.glob("books/*/mini-*"))]
     for one in ds:
         off = []
         for mode in bundle.MODES:
             made, told = len(bundle.pack_book(str(one), audio=mode)[0]), bundle.payload_bytes("book", str(one), mode)
             if abs(made - told) >= 0.01 * made + 64:
                 off.append("%s: said %d, made %d" % (mode, told, made))
-        t.eq(off, [], ("with recordings" if one == d else one.name) + ": the size said is the size made")
-    t.eq(len(ds) >= 13, True, "in every language")
+        t.eq(off, [], (one.name + (" with recordings" if one in ds[:2] else "")) + ": the size said is the size made")
+    t.eq(len(ds) >= 14, True, "in every language")
     before = bundle.payload_bytes("book", str(d), "text")
     with open(d / "ch1.tex", "a", encoding="utf-8") as f:
         f.write("\n%% %s\n" % noise(3000).hex())
     after = bundle.payload_bytes("book", str(d), "text")
     t.ok(after > before + 2000, "a chapter that grew is counted again", [before, after])
+    made = len(bundle.pack_book(str(d), audio="text")[0])
+    t.near(after, made, .01 * made + 64, "as large as it is then made")
     v = t.tmp / "clip-abc123"
     v.mkdir()
     (v / "video.json").write_text(json.dumps({"id": "clip-abc123", "language": "en", "gloss": "en"}), encoding="utf-8")
@@ -177,6 +189,8 @@ def _(t):
     t.eq((full["media"], full["media_bytes"], bundle.payload("video", str(v), "text")["media"]), (1, 50_000, 0), "a film is counted where it is carried")
     import ytpages
     t.eq(ytpages.bundle_bytes(str(v)), full["bytes"], "and the player says that size")
+    made = len(bundle.pack_video(str(v), "full")[0])
+    t.near(full["bytes"], made, .03 * made + 4096, "which is about the size it is made")
 
 
 @test("a reader asks what its recordings and downloads weigh")
@@ -185,7 +199,7 @@ def _(t):
     door = t.door()
     ask = lambda: door.get("/books/english/mini-en/reader/__narration/status").json
     j = ask()
-    t.eq((sorted(j["bundle"]), j["bundle"]["full"]["media"], j["audio"]["exists"], j["audio"]["bytes"]), (["full", "linked", "text"], len(PARTS), True, PARTS["part1.mp3"]), "the three sizes, and the first recording")
+    t.eq((sorted(j["bundle"]), j["bundle"]["full"]["media"], j["bundle"]["full"]["media_bytes"], j["audio"]["exists"], j["audio"]["bytes"]), (["full", "linked", "text"], len(PARTS), sum(PARTS.values()), True, PARTS["part1.mp3"]), "the three sizes, and the first recording")
     (d / "audio/part1.mp3").unlink()
     j = ask()
     t.eq((j["audio"]["exists"], j["audio"]["bytes"], j["audio"]["declared"], j["bundle"]["full"]["media"]), (False, 0, "audio/part1.mp3", len(PARTS) - 1), "a first recording that is gone is said, and the others are still counted")
@@ -298,6 +312,9 @@ def _(t):
     with patch.dict(os.environ, {"PARSEH_BOOKS_DIR": str(far / "books")}), patch.object(serve, "ROOT", serve._HOME), patch.object(serve._AtRoot, "directory", serve._HOME), patch.object(books, "BOOKS_DIR", str(far / "books")), patch.object(ytpages, "VIDEOS", str(far / "videos")):
         for name in ("reader/index.html", "audio/voice.mp3"):
             t.eq(door.get("/books/english/elsewhere/" + name).body, (d / name).read_bytes(), "a book's file comes from there: " + name)
+        t.eq(door.get("/books/english/elsewhere/reader/").body, (d / "reader/index.html").read_bytes(), "its reader by its folder's address too")
+        r = door.get("/books/english/elsewhere/reader/__narration/status")
+        t.eq((r.status, r.json["ok"]), (200, True), "and its reader's own doors")
         t.eq(door.get("/youtube/videos/chinese/zElsewhere01/video.json").body, (vid / "video.json").read_bytes(), "and a video's")
         t.eq((serve.book_dir("/books/english/elsewhere"), serve.on_shelf(str(d))), (str(d), "english/elsewhere"), "its doors find it")
         t.eq(serve.book_dir("/books/english/%2e%2e%2f%2e%2e"), None, "and nothing outside")

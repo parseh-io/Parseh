@@ -10,7 +10,7 @@ may ever leave a line in).  A test may exercise every
 one of those stores and must never write the real one: it points the store
 at a temporary tree first, as `tests/decks_harness.py` and the harnesses
 beside it do, or patches it for as long as it runs, as
-`tests/test_wave_estimate.py` does.
+`tests/test_mobile_pages.py` does.
 
 WHY A GUARD AND NOT ONLY THE FIXES (TO-DO §2.25).  The same fault has now
 been found twice.  A suite once left the owner's theme dark by writing his

@@ -40,7 +40,7 @@ def book_dir(tmp):
 
 def make_book(d):
     """The book itself, at `d` (a books/<folder>/<slug> directory), not built:
-    what tests/test_regions.py reads without a server."""
+    what tests/smart/fn/reader-reading.py reads without a server."""
     import structure
     d = Path(d)
     shutil.copytree(REPO / "tests/fixtures/books/english/mini-en", d,

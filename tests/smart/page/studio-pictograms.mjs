@@ -76,6 +76,7 @@ page('what is looked for', at('the settings'), async t => {
   t.eq([await ids(t), await t.text('.pg-hidden-note')], [[], '1 more pictogram matches but is left out, because ARASAAC marks it as about violence or sex. Include them'], 'one left out is said to be');
   await t.press('.pg-hidden-note .pg-link');
   t.eq([await ids(t), await t.see(() => document.querySelector('.pg-sens input').checked)], [[2500], true], 'Include them lets it in, and ticks the box');
+  t.ok(await t.see(() => document.activeElement.matches('.pg-overlay .pg-q')), 'and the keys, whose button is gone, are the search box\'s');
   await t.press('.pg-cell');
   t.eq(await t.texts('.pg-tags .pg-flag'), ['about sex'], 'and it says what ARASAAC says of it');
   await t.press('.pg-sens input');
@@ -330,4 +331,35 @@ page('the frame on a phone', at('an editor', {form: 'phone'}), async t => {
   await t.press('.pg-actions .pg-primary');
   const now = await text(t);
   t.eq([await gone(t), now.includes(FIG('casa', 2317)), now.includes(FIG('casa', 2319))], [true, true, true], 'and Add shuts it, with both on the page');
+});
+
+/* a button that goes away as it is pressed: the keys stay in the frame */
+const inside = t => t.see(() => !!document.activeElement.closest('.pg-overlay'));
+page('the keys after Look again', at('none here'), async t => {
+  await opens(t, '#btn-pictograms');
+  await t.key('Escape');
+  await t.see(() => { ParsehPictograms.open({...pictogramOptions(), door: null}); });
+  await t.settle();
+  await t.later('they are fetched');
+  await press(t, '.pg-empty button', 'Look again');
+  t.ok(await inside(t), 'the keys are still the frame\'s');
+  await t.key('Escape');
+  t.ok(await gone(t), 'and Escape shuts it');
+});
+page('the keys after the last Show more', at('an editor'), async t => {
+  await opens(t, '#btn-pictograms');
+  while (await t.shown('.pg-more')) await t.press('.pg-more');
+  t.ok(await inside(t), 'the keys are still the frame\'s');
+  await t.key('Escape');
+  t.ok(await gone(t), 'and Escape shuts it');
+});
+page('the keys after Try again', at('an editor'), async t => {
+  await opens(t, '#btn-pictograms');
+  const lost = t.holdAnswer(/POST .*search/, {lose: 'before'});
+  await search(t, 'casa');
+  await press(t, '.pg-empty button', 'Try again');
+  t.eq([await t.shown('.pg-error'), await inside(t)], [true, true], 'lost once more, the keys are still the frame\'s');
+  await lost.go();
+  await press(t, '.pg-empty button', 'Try again');
+  t.eq([(await ids(t)).length > 0, await inside(t)], [true, true], 'answered, they are too');
 });

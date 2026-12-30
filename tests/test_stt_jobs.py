@@ -1175,7 +1175,7 @@ class Holds(Base):
     after the last piece: for the whole of a capture (as long as the video
     plays) Settings could take the model away, and the recording was lost to a
     failure that named nothing.  getstt.remove is refused while `using` is held
-    (tests/test_getstt.py); what is pinned here is that a job holds it, at
+    (tests/smart/fn/speech-program.py); what is pinned here is that a job holds it, at
     every moment it is alive, and lets it go at every end."""
 
     def held(self):

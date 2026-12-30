@@ -146,12 +146,10 @@ page('Recordings… with no tray to ask', at('an editor, two recordings and the 
   t.eq([(await rows(t)).length, await t.shown('.audclips')], [2, false], 'the document\'s own are listed, and of clips nothing is said');
   await lost.go();
 });
-const PASTE = {allow: ['clipboard-read', 'clipboard-write']};
-const paste = async (t, words) => { await t.see(w => navigator.clipboard.writeText(w), words); await t.key('Control+V'); };
-page('a text that names a clip, pasted', {...at('an editor, two recordings and the tray'), ...PASTE}, async t => {
+page('a text that names a clip, pasted', at('an editor, two recordings and the tray'), async t => {
   const {bye} = t.notes;
   await end(t);
-  await paste(t, `\n\n![goodbye](${bye.path})\n`);
+  await t.paste(`\n\n![goodbye](${bye.path})\n`);
   t.has(await text(t), `![goodbye](${bye.path})`, 'the words are in the text');
   t.eq([await has(t, bye.name), await toast(t), (await tray(t)).includes(bye.name)], [true, 'Brought 1 file from the clip tray', true], 'the clip is brought into the document, which is said, and the tray keeps it');
   t.eq((await players(t)).at(-1), [bye.name, 3], 'and the preview has its player');
@@ -238,14 +236,14 @@ page('a recording in a card of blocks', at('an editor, nothing recorded'), async
   await preview(t);
   t.eq([await players(t), await has(t, 'card.wav')], [[['card.wav', 1]], true], 'and the preview has it, from the document\'s own file');
 });
-page('a card copied as Markdown, pasted', {...at('an editor, a card\'s clip in the tray'), ...PASTE}, async t => {
+page('a card copied as Markdown, pasted', at('an editor, a card\'s clip in the tray'), async t => {
   const {wound, doc} = t.notes, front = `[زخم]{tl}\n![](${wound.path})`, back = '| tense | form |\n|---|---|\n| past | wound |', block = s => '|\n' + s.split('\n').map(x => '  ' + x).join('\n');
   const card = `:::exercise flashcard\ncard-type: jolly\nfront-primary: ${block(front)}\nback-primary: ${block(back)}\nback-secondary: wound the clock\n:::`;
   await end(t);
   await menu(t);
   await t.press('.ex-picker [data-x="paste"]');
   t.eq([await t.see(() => document.activeElement.classList.contains('ex-paste')), await t.shown('.ex-type-grid')], [true, false], 'Paste markdown… gives a box to paste into, in place of the kinds');
-  await paste(t, 'copied from a card sheet:\n\n' + card + '\n\nthe end\n');
+  await t.paste('copied from a card sheet:\n\n' + card + '\n\nthe end\n');
   await quiet(t);
   await t.press('.ex-picker [data-x="open"]');
   t.eq(await t.see(() => [document.querySelector('.ex-form-modal h3').textContent, document.querySelector('.ex-form-modal [data-x="save"]').textContent, ...[...document.querySelectorAll('.ex-form-modal textarea.ex-jolly-text')].map(x => x.value)]),

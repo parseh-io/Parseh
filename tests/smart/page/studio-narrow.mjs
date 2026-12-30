@@ -88,7 +88,7 @@ phones('a note read on a phone', async (t, w, h) => {
   let b = await bars(t);
   const head = b.tool[1];
   t.eq([b.top[0], b.tool[0] >= b.top[1], b.taps], [0, true, [true, true]], 'its two bars are at the top, the way home and Contents in reach');
-  if (w > 320) t.ok(b.top[1] - b.top[0] + b.tool[1] - b.tool[0] <= h * .33, 'and take a third of the screen at most', b);
+  t.ok(b.top[1] - b.top[0] + b.tool[1] - b.tool[0] <= h * .33, 'and take a third of the screen at most', b);
   await swipe(t, 100);
   b = await bars(t);
   t.eq([b.y > 60 && b.y < head, b.top[0], b.taps[0]], [true, 0, true], 'moved a little, with the head of the page still in sight, they stand');
@@ -207,4 +207,27 @@ page('the name in the bar', at('a long note', {form: 'phone'}), async t => {
   const {root} = await t.cdp.send('DOM.getDocument', {depth: 0});
   const faces = async selector => (await t.cdp.send('CSS.getPlatformFontsForNode', {nodeId: (await t.cdp.send('DOM.querySelector', {nodeId: root.nodeId, selector})).nodeId})).fonts.map(f => f.familyName);
   t.eq([await faces('.topbar .hublink'), (await faces('.topbar .hublink .glyph')).includes('TeX Gyre Chorus')], [['TeX Gyre Chorus'], false], 'is painted in TeX Gyre Chorus, the letter beside it is not');
+});
+/* the settings of the text over the foot of the screen, the page read on behind them */
+const shuts = {'its ✕': t => t.press('.pg-panel .pg-x', {scroll: false}), 'the way back of the phone': async t => { await t.see(() => history.back()); await t.settle(); },
+  'the page itself': async t => { await t.see(() => ParsehGear.mounted().close()); await t.settle(); }};
+page('the keyboard along a phone\'s bar', at('a long note', {form: 'phone'}), async t => {
+  await t.see(() => document.querySelector('.topbar .hublink').focus());
+  const seen = [];
+  for (let i = 0; i < 12; i++) { await t.key('Tab'); const at = await t.see(() => { const e = document.activeElement, row = e.closest('.topbar-actions'); if (!row) return null; const r = e.getBoundingClientRect(), b = row.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [e.textContent.trim().slice(0, 12), r.left >= b.left - 1 && r.right <= b.right + 1 && e.contains(h)]; }); if (at) seen.push(at); }
+  t.ok(seen.length >= 6, 'reaches its buttons', seen);
+  t.all(seen, ([, there]) => there, 'each is brought into the row\'s view, and nothing lies over it');
+});
+page('the settings of the text shut after reading on', at('a long note', {form: 'phone'}), async t => {
+  for (const [how, shut] of Object.entries(shuts)) {
+    await swipe(t, -20);                                                     // the bars, back
+    await t.press('#btn-typo');
+    await t.see(() => scrollBy(0, 700)); await t.settle();
+    const was = await t.see(() => scrollY);
+    await shut(t);
+    if (await t.see(() => ParsehGear.mounted().isOpen())) await shut(t);                     // the list of all settings, then the page
+    await t.move(200);
+    t.eq([await t.see(() => ParsehGear.mounted().isOpen()), Math.round(await t.see(() => scrollY) - was)], [false, 0], how + ' leaves the page where it was read to');
+    t.eq(await t.see(() => history.scrollRestoration), 'auto', how + ': and it is found there again after another page');
+  }
 });

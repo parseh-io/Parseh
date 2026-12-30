@@ -206,12 +206,24 @@ for _folder, _slugs in NAMES.items():
 
 
 # ---------------------------------------------------------------- the page that makes the folder, and the library
+def three_pages():
+    """A PDF of three pages, a paragraph on each, in base 64."""
+    import base64
+    import pymupdf
+    doc = pymupdf.open()
+    for n in ("first", "second", "third"):
+        doc.new_page().insert_text((72, 80), "The %s page is here." % n, fontsize=11)
+    return base64.b64encode(doc.tobytes()).decode()
+
+
 def add(how, more, shelf_=None, path="english/the-clock"):
     @scene("making/add" + how, shelf=shelf_)
     def go(s):
         computer(s, **more)
         s.note("books", str(s.tree / "root/books"))
         s.note("lib", __import__("making").LIB)
+        if shelf_:
+            s.note("pdf", three_pages())
         s.opens("/books/add/")
     also(go, path)
 
