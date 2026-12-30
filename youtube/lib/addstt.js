@@ -59,6 +59,7 @@
   var PIECE_DEADLINE_MS = 40000;   // one piece is 5 s of sound, 160 KB
   var READY_MS = 8 * 60 * 1000;    // a loaded video nobody records: the computer would give up at 10 minutes
   var PREFS = 'yt_add_stt';        // the model and the processor last chosen, in this browser only
+  var TAB = 'yt_add_stt_tab';      // (this tab's own) its name: a job is let go only by the tab that started it
   var STATE = 'yt_add_stt_state';  // what a reload must find again: the tie, held derived data, a running job
 
   /* ---------------------------------------------------------------- words */
@@ -90,6 +91,9 @@
   var SAY_HIDDEN = 'This tab is not in front. Bring it back, or the recording may fall behind.';
   var SAY_LEFT = 'The recording was stopped when the page was left, so nothing was written. Press ' +
                  'Transcribe to start again.';
+  var SAY_ELSEWHERE = 'A video is being recorded in another tab of this browser. Keep that tab in front ' +
+                      'until it is done.';
+  var SAY_ELSEWHERE_WORKING = 'A transcription is running in another tab of this browser.';
   var SAY_GIVE_UP = 'The recording was not started, so the transcription was let go. Press ' +
                     'Transcribe to begin again.';
   var SAY_SILENT = 'Parseh has not answered for a moment — still waiting.';
@@ -523,10 +527,39 @@
       prefs.model = selModel.value; prefs.processing = selProc.value; prefs.exact = exactWanted;
       store(PREFS, prefs);
     }
-    function persist() {
+    // THE JOB REMEMBERED IS OF THE TAB THAT STARTED IT, and every tab of the browser reads the one
+    // memory: with no job of its own, a tab keeps what is written there of another's (`drop`: that one is over).
+    function persist(drop) {
+      var there = S.job || drop ? null : load(STATE).job;
       store(STATE, {auto: AUTO, wave: WAVE, words: WORDS,
                     job: S.job ? {id: S.job, kind: S.kind, key: S.key, lang: S.lang, model: S.model,
-                                  hash: S.startHash} : null});
+                                  hash: S.startHash, tab: tab} : there && !own(there) ? there : null});
+    }
+    function own(j) { return !j.tab || j.tab === tab; }        // (one written before a0.8.8 names no tab)
+    // This tab's name lasts through a reload.  A tab that was DUPLICATED begins with the name of the one it
+    // was made from: a name is held by one page at a time, and one still held a second later is another's.
+    var tab = '';
+    function named() {
+      function hold(ms) {
+        return new Promise(function (ok, no) {
+          var ctl = new AbortController(), timer = ms && setTimeout(function () { ctl.abort(); }, ms);
+          navigator.locks.request(TAB + '-' + tab, {signal: ctl.signal}, function () {
+            clearTimeout(timer); ok();
+            return new Promise(function () {});                // until the page goes
+          }).catch(no);
+        });
+      }
+      function anew() {
+        tab = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        try { sessionStorage.setItem(TAB, tab); } catch (e) {}
+      }
+      try { tab = sessionStorage.getItem(TAB) || ''; } catch (e) {}
+      var had = !!tab;
+      if (!had) anew();
+      // (no locks where the page is not https: no tab is recorded there either)
+      if (!navigator.locks) return Promise.resolve();
+      if (!had) { hold(0).catch(function () {}); return Promise.resolve(); }
+      return hold(1000).catch(function () { anew(); hold(0).catch(function () {}); });
     }
     var was = load(STATE);
 
@@ -1448,24 +1481,27 @@
     /* ----------------------------------------- what a reload finds again */
     // A job the computer is still listening for is taken up again; a recording
     // cannot be (its tab share and its video are gone with the page), so it is
-    // let go, and said.
+    // let go, and said -- by the tab that began it: any other touches nothing of
+    // it, for it may be going on there (the add page opened a second time).
     function resume() {
       var src = o.source(), lang = o.lang(), j = was.job;
       if (!j || !j.id) return;
       post('status', {job: j.id}).then(function (r) {
-        var s = r.j;
+        var s = r.j, listening = s.state === 'awaiting-audio' || s.state === 'receiving';
         function over(text, kind) {
           if (text) note(text, kind);
-          if (text && (s.state === 'awaiting-audio' || s.state === 'receiving')) cancelServer(j.id);
+          if (text && listening) cancelServer(j.id);
           S.job = '';
-          persist();
+          persist(true);
           paint();
         }
         if (!s.ok || s.state === 'cancelled') { over(''); return; }
         if (s.state === 'failed') { over(s.error || 'The earlier transcription failed.', 'bad'); return; }
         var same = j.key === key(src) && j.lang === lang.code && S.phase === 'idle';
+        if (!own(j) && listening) { note(SAY_ELSEWHERE, 'warn'); return; }
+        if (!same && !own(j) && s.state !== 'done' && s.state !== 'awaiting-review-choice') { note(SAY_ELSEWHERE_WORKING, 'warn'); return; }
         if (!same) { over('A transcription that was running for another video or language was stopped.'); return; }
-        if (s.state === 'awaiting-audio' || s.state === 'receiving') { over(SAY_LEFT); return; }
+        if (listening) { over(SAY_LEFT); return; }
         var run = ++S.run;
         S.job = j.id; S.kind = src.kind; S.key = j.key; S.lang = j.lang; S.model = j.model;
         S.video = s.video_id || '';
@@ -1487,7 +1523,8 @@
       WORDS = was.words && was.words.source === k ? was.words : null;
     })();
     lock(false);
-    refresh().then(function(){refreshPending();var saved=new URLSearchParams(location.search).get('pending');if(saved)resumeSaved(saved);else resume();});
+    var name = named();
+    refresh().then(function(){return name;}).then(function(){refreshPending();var saved=new URLSearchParams(location.search).get('pending');if(saved)resumeSaved(saved);else resume();});
     return {
       sourceChanged: sourceChanged,
       langChanged: langChanged,

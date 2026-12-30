@@ -149,6 +149,30 @@ tab('the sharing stopped by the person', {}, async t => {
   t.eq([await note(t), await box(t)], ['The tab stopped being shared while its sound was being recorded.', OWN], 'said; the box is as it was');
   await nothing(t, 'and nothing of it is left');
 }, {text: OWN});
+for (const [how, opens] of [['opened again in a second tab', t => t.second('/youtube/add/?src=yt&by=empty')],
+  ['duplicated', async t => { await t.see(() => { window.open(location.href); }); return t.opened(); }]])
+  tab('the page ' + how + ' while it records', {}, async t => {
+    await ready(t); await record(t, 4000);
+    const b = await opens(t); await t.move(1500);
+    t.eq([await note(b), await state(b), await b.shown('#stt_go')], ['A video is being recorded in another tab of this browser. Keep that tab in front until it is done.', 'idle', true], 'it says that a recording is going on in the other tab');
+    t.eq([(await became(t))[0], await state(t), sent(t).includes('cancel')], [['receiving'], 'recording', false], 'and touches nothing of it: the recording goes on');
+    await b.fill('#url', 'https://www.youtube.com/watch?v=' + OTHER); await t.move(500);           // (what is written there is remembered, for every tab)
+    await use(t);
+    const [heard] = await t.later('what the transcriber was given');
+    t.eq([(await box(t)).split('\n').filter((_, i) => i % 2), heard.samples >= 192000, (await became(t)).slice(0, 3)], [WORDS, true, [['done'], [], 1]], 'to its end: all of the sound arrives, and its words are in the box');
+  });
+tab('the page loaded again while it records', {}, async t => {
+  await ready(t); await record(t, 6500);
+  await t.see(() => { dispatchEvent(new PageTransitionEvent('pagehide')); }); await t.settle();
+  await t.open('/youtube/add/?src=yt&by=empty'); await t.move(1500);
+  t.eq([(await became(t)).slice(0, 3), await state(t), await t.shown('#stt_go')], [[['cancelled'], [], 0], 'idle', true], 'its own recording is let go as the page goes, and Transcribe is there');
+}, {text: BOX});
+tab('the page loaded again after the browser ended it with no word', {}, async t => {
+  await ready(t); await record(t, 6500);
+  await t.open('/youtube/add/?src=yt&by=empty'); await t.move(1500);
+  t.eq([await note(t), await state(t), await t.shown('#stt_go')], ['The recording was stopped when the page was left, so nothing was written. Press Transcribe to start again.', 'idle', true], 'it finds its own job, whose recording cannot go on: it says so');
+  t.eq((await became(t)).slice(0, 3), [['cancelled'], [], 0], 'and tells the computer to let it go');
+}, {text: BOX, before: () => { addEventListener('pagehide', e => { if (e.isTrusted) e.stopImmediatePropagation(); }, true); }});
 tab('the page left', {}, async t => {
   await ready(t); await record(t, 6500);
   t.eq(await t.see(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; }), true, 'the browser asks before the page is left while it records');
