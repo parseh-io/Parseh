@@ -79,7 +79,6 @@ def here(s):
     root = s.tree / "root"
     books.BOOKS_DIR = draft.BOOKS_DIR = str(root / "books")
     newbook.ROOT = str(root)
-    scenes.LOADED["app"].shelf_is(s.tree)
     getstt.STT_DIR, getstt.GPU_PLATFORMS = str(s.tree / "nostt"), ()          # nothing to write speech down, no graphics card looked at
     s.note("reader", "/books/arabic/mini-ar/reader/")
     s.note("italian", "/books/italian/mini-it/reader/")
