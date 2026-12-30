@@ -64,6 +64,19 @@ def _tell():
         _moved.notify_all()
 
 
+def ended(before, seconds=120):
+    """The threads started since `before` (what threading.enumerate() was) end, by this clock: each is let run to its end, and
+    who waits for an hour has it, up to so many seconds on. -> those that are left: they wait for what does not come."""
+    end = _now[0] + int(seconds * 1000000)
+    while True:
+        rest()
+        left = [t for t in others() if t not in before]
+        hours = [h for h in (_at_rest.get(t, (None,))[0] for t in left) if h is not None and h <= end]
+        if not left or not hours:
+            return left
+        move(max(1, min(hours) - _now[0]) / 1000000)
+
+
 STOP = 30                                       # real seconds after which a thread that never rests is a red
 _moved = _th.Condition()
 _WAIT, _JOIN, _NOTIFY = _th.Condition.wait, _th.Thread.join, _th.Condition.notify
@@ -127,6 +140,7 @@ def _until(done, limit, held=None):
     """The main thread waits: `done()` really waits a moment and says whether it is over.  `held`, the Condition whose lock
     it holds, is let go while the clock moves, as a real wait lets it go: who is to end the wait may need it."""
     end = None if limit is None else _now[0] + int(limit * 1000000)
+    t0 = REAL["perf_counter"]()
     while not done():
         rest_of = others()
         if all(_waits(t) for t in rest_of):
@@ -147,6 +161,11 @@ def _until(done, limit, held=None):
                 return done()
         elif end is not None and _now[0] >= end:
             return done()
+        elif REAL["perf_counter"]() - t0 > STOP:        # held by a plain lock, say: it neither works nor waits for an hour
+            raise RuntimeError("never at rest: %s" % [t.name for t in rest_of if not _waits(t)])
+        else:
+            continue
+        t0 = REAL["perf_counter"]()
     return True
 
 

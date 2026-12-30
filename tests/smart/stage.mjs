@@ -8,11 +8,15 @@
        clock) until t.move(ms) or t.settle() moves them, and then everything due in between has run, in its order.
      * A request is answered by a fork of run.py's process, down a pipe; t.settle() ends when every one the page made has been answered and
        nothing in it has asked, changed or moved during 300 ms of the PAGE's time.
+     * What plays, plays in the page's time (playing.mjs); while it does, t.settle() gives the page 300 ms and no more.
      * A CSS transition or animation that ends is put at its end, at once; a scroll that glides arrives.
    What is waited for is a message from the browser that it has done what it was told, which comes at any speed.  If one
    never comes the test is red after HANG (30 s) and says what was missing: that is a stop, not a wait. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { Buffer } from 'node:buffer';
+import { playing } from './playing.mjs';
+import { tube } from './youtube.mjs';
+import { taking, takes } from './taking.mjs';
 
 export const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 export const BASE = 'http://127.0.0.1:8000';                  // an address nobody listens on: every request ends here
@@ -88,9 +92,13 @@ export function put(faults, file, text) {                      // prove.py's fau
   for (const f of faults.filter(f => f.file === file)) { if (text.split(f.from).length !== 2) throw Error(`the fault's text is not once in ${file}: ${f.from}`); text = text.replace(f.from, () => f.to); }
   return text;
 }
+/* the files of the checkout an address answers with: one, but for the studio's sheet, which is two joined
+   (markdown/app/server.py serve_app_css) */
+const JOINED = {'markdown/app/static/app.css': ['markdown/app/static/sheet.css', 'markdown/app/static/app.css']};
+export function filesOf(path) { const at = Object.keys(HERE).find(u => path.startsWith(u)), file = at && HERE[at] + path.slice(at.length).split('?')[0]; return at ? JOINED[file] || [file] : []; }
 function broken(faults, path, r) {
-  const at = faults.length && Object.keys(HERE).find(u => path.startsWith(u)), file = at && HERE[at] + path.slice(at.length).split('?')[0];
-  return at && faults.some(f => f.file === file) ? {...r, body: new TextEncoder().encode(put(faults, file, new TextDecoder().decode(r.body)))} : r;
+  const files = faults.length ? filesOf(path).filter(x => faults.some(f => f.file === x)) : [];
+  return files.length ? {...r, body: new TextEncoder().encode(files.reduce((text, x) => put(faults, x, text), new TextDecoder().decode(r.body)))} : r;
 }
 
 /* ---------------- before the page's own scripts */
@@ -109,8 +117,10 @@ function inPage() {
     for (const n of names) { const f = o[n]; o[n] = function (a) { return a && typeof a === 'object' ? f.call(this, Object.assign({}, a, {behavior: 'instant'})) : f.apply(this, arguments); }; }
   // what the browser does on its own and says when it has done: waited for by that word, never by a time
   const kept = p => { S.out++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
+  S.kept = kept;
   const does = (o, ...names) => { if (o) for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function () { return kept(f.apply(this, arguments)); }; } };
   does(navigator.mediaDevices && Object.getPrototypeOf(navigator.mediaDevices), 'getUserMedia');
+  does(window.Response && Response.prototype, 'arrayBuffer', 'text', 'json', 'blob', 'formData');
   does(window.Blob && Blob.prototype, 'arrayBuffer', 'text');
   does(window.SubtleCrypto && SubtleCrypto.prototype, 'digest', 'importKey', 'sign', 'encrypt', 'decrypt');
   does(window.CacheStorage && CacheStorage.prototype, 'open', 'match', 'keys', 'delete', 'has');
@@ -126,6 +136,13 @@ function inPage() {
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
   S.drawn = async () => { await turn(); await new Promise(go => raf(go)); await turn(); };
   S.look = async () => {
+    const one = await S.once(), out = S.out;
+    if (one.busy) return one;
+    await S.drawn();                                         // and what that set going, with no time gone by
+    const two = await S.once();
+    return {...two, busy: two.busy || two.shape !== one.shape || S.out !== out, ended: one.ended + two.ended};
+  };
+  S.once = async () => {
     await S.drawn();
     let ended = 0;
     for (const a of document.getAnimations()) {
@@ -135,9 +152,17 @@ function inPage() {
     if (ended) await S.drawn();
     const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length;
     const b = document.body, boxes = b ? [...document.querySelectorAll('[class*=sheet],[class*=bar],[role=dialog],textarea,[data-pane]')].map(e => { const r = e.getBoundingClientRect(); return r.x + r.y * 3 + r.height * 7 + e.scrollTop; }).join() : '';
-    return {busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
+    return {playing: S.playing.size > 0, busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
       shape: [S.asked, location.href, b ? b.innerHTML.length : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, document.documentElement.outerHTML.slice(0, 600).length, boxes].join('|')};
   };
+}
+
+/* CHANCE IS THE TEST'S: Math.random gives `v`, or the numbers of a list one after another and over again; and where the
+   test says nothing, one sequence that is the same at every run. */
+function drawn(v) {
+  let n = 0, s = 88;
+  Math.random = v == null ? () => { s = s + 0x6D2B79F5 | 0; let x = Math.imul(s ^ s >>> 15, 1 | s); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }
+    : () => { const l = [].concat(v); return l[n++ % l.length]; };
 }
 
 let browser = null;
@@ -176,10 +201,14 @@ async function played(test, where, faults = [], cover = false) {
     await ctx.addCookies([{name: 'parseh_mode', value: mobile ? 'mobile' : 'browser', url: BASE}, ...(app ? [{name: 'parseh_app_key', value: KEY, url: BASE}] : []),
       ...Object.entries(o.cookies || {}).map(([name, value]) => ({name, value, url: BASE}))]);
     await ctx.addInitScript(inPage);
+    await ctx.addInitScript(playing);
+    await ctx.addInitScript(drawn, o.chance);
+    await ctx.addInitScript(taking, {clipboard: o.clipboard || '', share: o.share || '', free: (o.allow || []).some(a => /clipboard/.test(a))});
     await ctx.addInitScript(([m, more]) => { try { if (!sessionStorage.getItem('__stage')) { sessionStorage.setItem('__stage', '1'); localStorage.setItem('parseh_mode', m); for (const [k, v] of Object.entries(more)) localStorage.setItem(k, v); } } catch (_) { /* no storage here */ } },
       [mobile ? 'mobile' : 'browser', o.storage || {}]);
     if (o.allow) await ctx.grantPermissions(o.allow, {origin: BASE});
     if (app) await bridge(ctx, t);
+    const youtube = o.youtube && tube(t, o.youtube);
     const gone = e => { if (!/closed|already handled|navigat|aborted|Invalid InterceptionId/i.test(e.message)) errors.push('the stage could not answer: ' + e.message); };
     const ask = async (method, path, headers, body) => {
       const mine = `${app ? 'app' : mobile ? 'mobile' : ''} ${path}`;
@@ -190,6 +219,7 @@ async function played(test, where, faults = [], cover = false) {
       return r;
     };
     const give = async (route, r) => {
+      answered.add(route.request());
       const headers = Object.fromEntries(r.headers.filter(([k]) => !/^(content-length|connection|cache-control|transfer-encoding|content-encoding-x)$/.test(k)));
       headers['cache-control'] = 'no-store';
       if (r.cookies.length) await ctx.addCookies(r.cookies.map(c => { const [kv] = c.split(';'), i = kv.indexOf('='); return {name: kv.slice(0, i), value: kv.slice(i + 1), url: BASE, ...(/Max-Age=0/i.test(c) ? {expires: 1} : {})}; }).filter(c => c.value !== ''));
@@ -197,8 +227,17 @@ async function played(test, where, faults = [], cover = false) {
     };
     /* the questions the server keeps open, asked again: something may have changed */
     const again = async () => { for (const w of waiting.splice(0)) { const r = await ask(...w.ask); if (r.waiting) waiting.push(w); else await give(w.route, r); } };
+    /* WHAT IS STILL TO ARRIVE: every question of every page and frame, scripts and styles among them, until it is answered.  (Of
+       a fetch the page itself says when it has read the words; one held back by the test, or kept open by the server, is not on its way) */
+    const flying = new Set(), answered = new WeakSet();
+    ctx.on('request', r => flying.add(r));
+    ctx.on('response', r => { if (/^(fetch|xhr|ping|other|eventsource)$/.test(r.request().resourceType())) flying.delete(r.request()); });
+    for (const e of ['requestfinished', 'requestfailed']) ctx.on(e, r => flying.delete(r));
+    const forget = q => { for (const r of flying) { let own = null; try { own = r.frame(); } catch (_) { /* its frame is gone */ } if (!own || own.isDetached() || own.page() === q && !r.isNavigationRequest()) flying.delete(r); } };
     const answer = async (route, req) => {
       const u = new URL(req.url()), path = u.pathname + u.search, method = req.method();
+      if (youtube && /youtube/.test(u.host)) { if (t.tube.waits) flying.delete(req); else answered.add(req); }
+      if (youtube && await youtube(route, u)) return;
       if (u.origin !== BASE) { away.push(`${method} ${req.url()}`); return route.abort().catch(gone); }
       const body = req.postDataBuffer(), one = {method, path, body: null};
       if (body) { one.body = req.postData(); try { one.body = JSON.parse(one.body); } catch (_) { /* not JSON: kept as text */ } }
@@ -207,42 +246,72 @@ async function played(test, where, faults = [], cover = false) {
       for (const h of [...holding]) if (h.open && h.re.test(method + ' ' + path)) {
         h.seen++;
         if (h.lose === 'before') return route.abort('connectionreset').catch(gone);
+        flying.delete(req);
         if (h.early) mine = await ask(method, path, await req.allHeaders(), body);
         if (h.lose) return route.abort('connectionreset').catch(gone);
         await h.gate;
+        flying.add(req);
       }
       const headers = await req.allHeaders(), r = mine || await ask(method, path, headers, body);
-      if (r.waiting) { waiting.push({route, ask: [method, path, headers, body]}); return; }
+      if (r.waiting) { flying.delete(req); waiting.push({route, ask: [method, path, headers, body]}); return; }
+      const cd = req.isNavigationRequest() && r.headers.find(([k]) => k === 'content-disposition');
+      if (cd && /^\s*attachment/i.test(cd[1])) {                // a file, and the page stays where it is
+        const name = /filename\*=UTF-8''([^;]+)/i.exec(cd[1]) || /filename="?([^";]+)/i.exec(cd[1]);
+        (t.attached = t.attached || []).push({name: name ? decodeURIComponent(name[1]) : path.split('?')[0].split('/').pop(), type: (r.headers.find(([k]) => k === 'content-type') || [])[1] || '', status: r.status, data: Buffer.from(r.body).toString('base64')});
+        return route.fulfill({status: 204}).catch(gone);
+      }
       await give(route, r);
       if (method !== 'GET' && method !== 'HEAD' && waiting.length) await again();
     };
     await ctx.route('**/*', (route, req) => over ? route.abort().catch(() => {}) : answer(route, req).catch(e => { if (!over) errors.push('the stage could not answer: ' + e.message); }));
-    const p = t.page = await ctx.newPage();
-    p.setDefaultTimeout(HANG);
-    await p.clock.install({time: START});
-    await p.clock.pauseAt(new Date(Date.parse(START) + 1000));
+    const pages = [];                                         // every page of this browser: `t`'s, t.second()'s, and those a page opened
+    ctx.setDefaultTimeout(HANG);
+    const born = [], toSee = [];                              // tabs a page opened, and who waits for one
+    let mine = 0;                                             // tabs the test itself is opening
+    ctx.on('page', q => { if (mine) mine--; else if (toSee.length) toSee.shift()(q); else born.push(q); pages.push(q); q.on('close', () => { pages.splice(pages.indexOf(q), 1); forget(q); }); q.on('framenavigated', f => { if (f === q.mainFrame()) forget(q); }); });
+    const tab = () => { mine++; return ctx.newPage(); };
+    const p = await tab();
+    await ctx.clock.install({time: START});
+    await ctx.clock.pauseAt(new Date(Date.parse(START) + 1000));
     passed = 1000;
-    t.cdp = await ctx.newCDPSession(p);
-    p.on('pageerror', e => errors.push('threw: ' + e.message));
+    ctx.on('weberror', e => errors.push('threw: ' + e.error().message));
     // (the two left out: a refusal is said by `response` below; a sandboxed frame of a page refuses the stage's own script)
-    p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|^Blocked script execution in 'about:blank'/.test(m.text())) errors.push('logged: ' + m.text()); });
-    p.on('response', r => { if (r.status() >= 400 && !(o.refusals || []).some(x => x.test(r.url()))) errors.push(`${r.status()} ${r.request().method()} ${r.url().slice(BASE.length)}`); });
+    ctx.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|^Blocked script execution in 'about:blank'/.test(m.text())) errors.push('logged: ' + m.text()); });
+    ctx.on('response', r => { if (r.status() >= 400 && !(o.refusals || []).some(x => x.test(r.url()))) errors.push(`${r.status()} ${r.request().method()} ${r.url().slice(BASE.length)}`); });
 
     /* TIME: move the page's clock, and the server's with it, and let what fell due be answered and drawn */
-    const look = () => hang(p.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
+    const lookAt = q => hang(q.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (q.isClosed()) return null; if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
                             () => 'the page drew what it was told', HANG);
-    async function quietNet() { const t0 = performance.now(); for (;;) { const l = await look(); if (!l.busy || holding.some(h => h.open && h.seen)) return l; if (performance.now() - t0 > HANG) throw Error('never: every request of the page answered, its fonts and pictures in'); } }
+    // (a page nobody has opened anything in yet is no page of Parseh's)
+    const look = async () => { const all = (await Promise.all(pages.filter(q => q.url() !== 'about:blank').map(lookAt))).filter(Boolean), some = k => all.some(l => l[k]);
+      return {busy: some('busy'), playing: some('playing'), ended: some('ended'), shape: all.map(l => l.shape).join(' || ')}; };
+    /* All that comes in the computer's time is in: twice running nothing is on its way and nothing moved.  Only then does the page's
+       time go on, so how much of it goes by is the page's doing and never the computer's */
+    async function quietNet() {
+      for (let t0 = performance.now(), calm = 0; ;) {
+        const begun = flying.size, l = await look(), held = t.tube && t.tube.waits || holding.some(h => h.open && h.seen);
+        if (!l.busy || held) {
+          if (!begun && !flying.size) return l;
+          // (a page that was left while it asked: the browser never says what became of the question.  Answered, and eight looks with nothing new)
+          if ([...flying].every(r => answered.has(r)) && ++calm > 8) { flying.clear(); return l; }
+        } else calm = 0;
+        if (performance.now() - t0 > HANG) throw Error('never: every request of the page answered, its fonts and pictures in.  Still to come: ' + ([...flying].map(r => r.method() + ' ' + r.url().slice(0, 120)).join(', ') || JSON.stringify(l).slice(0, 300)));
+      }
+    }
     // (what a timer of the page's throws comes back here, once the others have run: it is the page's error, not the test's)
-    const tick = async ms => { passed += ms; await p.clock.runFor(ms).catch(e => { if (!/_callFirstTimer/.test(e.stack || '')) throw e; errors.push('threw: ' + e.message.replace('clock.runFor: ', '').split('\n')[0]); }); };
+    const tick = async ms => { passed += ms; await ctx.clock.runFor(ms).catch(e => { if (!/_callFirstTimer/.test(e.stack || '')) throw e; errors.push('threw: ' + e.message.replace('clock.runFor: ', '').split('\n')[0]); }); };
     // (first what is under way arrives: an answer comes at the hour it was asked at, before any later one, on any computer)
     t.move = async ms => { await quietNet(); while (ms > 0) { const step = Math.min(ms, 1000); await tick(step); ms -= step; await again(); await quietNet(); } };
     t.settle = async (quiet = 300) => {
-      let was = (await quietNet()).shape;
+      const first = await quietNet();
+      // something plays: a page that plays never stands still, and to wait would play it away.  A press is given its 300 ms
+      if (first.playing) { await tick(quiet); await quietNet(); return; }
+      let was = first.shape;
       for (let k = 0; ; k++) {
         if (k > 60) throw Error(`the page never stood still: ${60 * quiet / 1000} s of its own time went by, and it still moved`);
         await tick(quiet);
         const l = await quietNet();
-        if (l.shape === was && !l.ended) return;
+        if (l.playing || l.shape === was && !l.ended) return;
         was = l.shape;
       }
     };
@@ -256,11 +325,20 @@ async function played(test, where, faults = [], cover = false) {
       return JSON.parse(new TextDecoder().decode(r.body)); };
     t.get = path => own('GET', path);
     t.post = (path, body) => own('POST', path, body);
+    /* A PAGE OF THE BROWSER, and what a person does with it: what t has for its own, a second one has too */
+    const hands = async (t, p) => {
+    t.page = p;
+    t.cdp = await ctx.newCDPSession(p);
+    takes(t, p);                                             // what it copied, what it gave to save (taking.mjs)
+    t.chance = v => p.evaluate(drawn, v);                    // from here on, in the page that is open
     t.open = async path => { await p.goto(BASE + path, {waitUntil: 'commit'}); await t.settle(); };
     t.reload = async () => { await p.reload({waitUntil: 'commit'}); await t.settle(); };
 
     /* WHAT THE PAGE SHOWS */
-    t.see = (fn, arg) => p.evaluate(fn, arg);
+    /* what plays (playing.mjs): the seconds heard, [[file, from, to], ...]; where a player is */
+    t.heard = () => p.evaluate(() => __stage.heard());
+    t.player = (sel = 'audio,video') => p.evaluate(s => { const m = document.querySelector(s); return m && {at: Math.round(m.currentTime * 1000) / 1000, paused: m.paused, ended: m.ended, rate: m.playbackRate, length: m.duration}; }, sel);
+    t.see = (fn, arg) => hang(p.evaluate(fn, arg), () => 'an answer of the page to ' + String(fn).slice(0, 160), HANG);
     t.text = sel => p.evaluate(s => { const e = document.querySelector(s); return e && e.textContent; }, sel);
     t.texts = sel => p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.textContent.trim()), sel);
     t.count = sel => p.evaluate(s => document.querySelectorAll(s).length, sel);
@@ -314,6 +392,18 @@ async function played(test, where, faults = [], cover = false) {
     t.keyboard = up => metrics(t.form, up);
     t.resize = async (width, height) => { await p.setViewportSize({width, height}); await t.settle(); };
 
+    return t;
+    };
+    await hands(t, p);
+    /* TWO PAGES OF ONE BROWSER: they share its storage, its channels, its cookies and the one clock.
+         const b = await t.second('/words/')       another tab; b has all that t has: b.press(…), b.text(…), b.see(…)
+         const b = await t.opened()                the tab a page opened by itself (a link to a new one, window.open)
+       What one does is settled in both.  await b.close() */
+    const another = async q => { const b = await hands(Object.create(t), q); b.close = async () => { await q.close({runBeforeUnload: false}); await t.settle(); }; return b; };
+    t.second = async path => { const b = await another(await tab()); if (path) await b.open(path); return b; };
+    t.opened = async () => { const q = born.shift() || await hang(new Promise(go => toSee.push(go)), () => 'a tab opened by the page', HANG);
+      await q.waitForURL(u => u.href !== 'about:blank', {waitUntil: 'commit'}); await t.settle(); return another(q); };
+
     /* AN ANSWER HELD BACK, OR LOST: const h = t.holdAnswer(/POST .*api\/answer/); ...; await h.go().  The server is asked
        when it is let go; early: it is asked at once, and only its answer waits.  lose: 'before' the server heard it, or
        'after' it did what it was asked. */
@@ -327,13 +417,16 @@ async function played(test, where, faults = [], cover = false) {
   for (const h of [...holding]) if (h.open) await h.go().catch(() => {});
   if (cover) {
     out.cover = (await line.say({do: 'covered'})).lines || {};
-    const file = u => { const at = Object.keys(HERE).find(k => u.startsWith(BASE + k)); return at && HERE[at] + u.slice(BASE.length + at.length).split('?')[0]; };
-    for (const e of await t.page.coverage.stopCSSCoverage()) if (file(e.url)) out.cover[file(e.url)] = e.ranges.map(r => [r.start, r.end]);
-    for (const e of await t.page.coverage.stopJSCoverage()) if (file(e.url)) {
+    // (what ran of an address, given to each file it is made of, at that file's own places)
+    const keep = (url, text, ranges) => { const files = url.startsWith(BASE) ? filesOf(url.slice(BASE.length)) : [];
+      for (const f of files) { const own = files.length > 1 ? Deno.readTextFileSync(ROOT + '/' + f) : text, at = files.length > 1 ? text.indexOf(own) : 0;
+        if (at >= 0) out.cover[f] = [...(out.cover[f] || []), ...ranges.map(([a, z]) => [Math.max(0, a - at), Math.min(own.length, z - at)]).filter(([a, z]) => a < z)]; } };
+    for (const e of await t.page.coverage.stopCSSCoverage()) keep(e.url, e.text || '', e.ranges.map(r => [r.start, r.end]));
+    for (const e of await t.page.coverage.stopJSCoverage()) {
       const ran = new Uint8Array(e.source.length), rs = e.functions.flatMap(f => f.ranges).sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset), all = [];
       for (const r of rs) ran.fill(r.count ? 1 : 0, r.startOffset, r.endOffset);
       for (let i = 0; i < ran.length;) { if (!ran[i]) { i++; continue; } let j = i; while (ran[j]) j++; all.push([i, j]); i = j; }
-      out.cover[file(e.url)] = all;
+      keep(e.url, e.source, all);
     }
   }
   const c = checker(out);
