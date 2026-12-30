@@ -132,7 +132,7 @@ try {
     await p.evaluate(() => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
     await dev.keyboard(true); await settled('.dk-keybar:not([hidden]) [data-dk=more]', 'the key row above the keyboard');
     await tap('.dk-keybar:not([hidden]) [data-dk=more]');
-    // upright the row's More is a sheet; sideways a second row (tests/app_editor.mjs)
+    // upright the row's More is a sheet; sideways a second row (tests/smart/page/studio-app-editor.mjs)
     const LATEX = '.dk-keymore.dk-in [data-dk-key=latex], .dk-keybar-more [data-dk-key=latex]';
     await until(() => p.evaluate(s => [...document.querySelectorAll(s)].some(x => x.getClientRects().length), LATEX), 'the row\'s More', {ms: 5000});
     await tap(LATEX);
