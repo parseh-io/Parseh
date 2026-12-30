@@ -115,7 +115,7 @@ async function takeIn(ctx) {                                  // a context the s
   });
   contexts.add(ctx); ctx.on('close', () => contexts.delete(ctx));
   const page = q => { pages.add(q); q.on('close', () => { pages.delete(q); for (const r of flying) if (whose(r) === q) flying.delete(r); });
-    q.on('framenavigated', f => { if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
+    q.on('framenavigated', f => { if (f === q.mainFrame()) come = true; if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
   ctx.pages().forEach(page); ctx.on('page', page);
   const done = r => { flying.delete(r); };
   ctx.on('request', r => { questions++; if (whose(r)) flying.add(r); });
@@ -202,7 +202,10 @@ let turn = Promise.resolve();
 let touched = true, restAt = null, passed = 0;
 const did = async () => working || fetching ? null : [version0(), ...await Promise.all([...pages].map(q => said(q, () => window.__stage ? __stage.did() : '', null, 'leaving').catch(() => String(Math.random()))))].join(' | ');
 const version0 = () => [questions, pages.size, [...flying, ...asked].filter(r => !kept.has(r)).length, [...servers].filter(s => !s.last).length].join();
-async function framed() { if (await coming()) await rest(); await tick(FRAME); await rest(); touched = false; passed = 0; restAt = await did(); }
+/* A page that has just come is STEP old when it is first read: by the computer's time none is there and read within a few
+   ms, and what a page still draws by a short timer of its own after its load is there when a suite looks */
+let come = false;
+async function framed() { if (await coming()) await rest(); const ms = come ? STEP : FRAME; come = false; await tick(ms); await rest(); touched = false; passed = 0; restAt = await did(); }
 const alone = fn => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
 async function ticked(ms) {
   gone += ms; steps++;
