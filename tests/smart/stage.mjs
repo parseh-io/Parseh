@@ -102,7 +102,7 @@ function broken(faults, path, r) {
 }
 
 /* ---------------- before the page's own scripts */
-function inPage() {
+export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
   post.port1.onmessage = () => turns.shift()();
   const turn = () => new Promise(go => { turns.push(go); post.port2.postMessage(0); });
@@ -152,8 +152,8 @@ function inPage() {
     if (ended) await S.drawn();
     const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length;
     const b = document.body, boxes = b ? [...document.querySelectorAll('[class*=sheet],[class*=bar],[role=dialog],textarea,[data-pane]')].map(e => { const r = e.getBoundingClientRect(); return r.x + r.y * 3 + r.height * 7 + e.scrollTop; }).join() : '';
-    return {playing: S.playing.size > 0, busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
-      shape: [S.asked, location.href, b ? b.innerHTML.length : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, document.documentElement.outerHTML.slice(0, 600).length, boxes].join('|')};
+    return {playing: S.playing.size > 0, due: [S.out, imgs, document.readyState, document.fonts.status].join(), busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
+      shape: [S.asked, location.href, b ? b.innerHTML.length : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, [...document.documentElement.attributes].map(a => a.name + a.value).join().length, boxes].join('|')};
   };
 }
 
@@ -168,7 +168,7 @@ function drawn(v) {
 let browser = null;
 export async function openBrowser() {
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true,
-    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
+    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
   return browser;
 }
 export const closeBrowser = () => browser && browser.close();

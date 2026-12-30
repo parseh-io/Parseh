@@ -45,7 +45,7 @@ def move(seconds):
     if seconds < 0:
         raise ValueError("a clock goes forward: set() puts it anywhere")
     end = _now[0] + int(seconds * 1000000)
-    if _th.current_thread() is _th.main_thread() and others():
+    if _th.current_thread() is mover() and others():
         while True:
             rest()
             hours = [h for h in (r[0] for r in list(_at_rest.values())) if h is not None and h <= end]
@@ -55,7 +55,7 @@ def move(seconds):
             _tell()
     _now[0] = max(_now[0], end)
     _tell()
-    if _th.current_thread() is _th.main_thread() and others():
+    if _th.current_thread() is mover() and others():
         rest()
 
 
@@ -82,6 +82,7 @@ _moved = _th.Condition()
 _WAIT, _JOIN, _NOTIFY = _th.Condition.wait, _th.Thread.join, _th.Condition.notify
 _at_rest = {}                                   # thread -> (the hour it wakes at or None, what says it still waits)
 nobody = [None]                                 # what to raise for a wait nobody can end (scene.py), or None
+mover = _th.main_thread                         # the thread whose waiting moves the clock: the test's own
 
 
 def _waits(t):
@@ -124,7 +125,7 @@ def rest():
 
 def _sleep(seconds):
     me = _th.current_thread()
-    if me is _th.main_thread():
+    if me is mover():
         return move(max(0, seconds))
     until = _now[0] + int(max(0, seconds) * 1000000)
     _at_rest[me] = (until, lambda: True)
@@ -173,7 +174,7 @@ def _wait(self, timeout=None):
     me = _th.current_thread()
     if self is _moved or timeout is not None and timeout <= 0:
         return _WAIT(self, timeout)
-    if me is _th.main_thread():
+    if me is mover():
         told = [False]
         self.__dict__.setdefault("_smart", []).append(told)
         try:
@@ -212,7 +213,7 @@ def _join(self, timeout=None):
     me = _th.current_thread()
     if timeout is not None and timeout <= 0:
         return _JOIN(self, 0)
-    if me is not _th.main_thread():
+    if me is not mover():
         until = None if timeout is None else _now[0] + int(timeout * 1000000)
         _at_rest[me] = (until, self.is_alive)
         try:
