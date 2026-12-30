@@ -251,9 +251,10 @@ class Step extends Promise { static get [Symbol.species]() { return Promise; } t
 
 /* `faults` and `cover`: prove.py's.  cover -> out.cover = {file: [[from, to], ...]}, what of each script and style was used */
 export async function play(test, ...more) {
-  // a test that stands still is a red, with the last thing it asked: its browser, or the process behind its page, says no more
+  // a test that stands still is a red, with the last thing it asked: its browser, or the process behind its page, says no more.
+  // What it had said before stays said: the real error may be there
   const life = {at: performance.now(), doing: 'the scene is set', test}; let watch;
-  const still = new Promise(go => { watch = real.every(() => { if (performance.now() - life.at > STILL) go([{name: 'the test ran to its end', ok: false, seen: `it stood still for ${STILL / 1000} s, after: ${life.doing}`}]); }, 2000); });
+  const still = new Promise(go => { watch = real.every(() => { if (performance.now() - life.at > STILL) go(Object.assign([...life.out || [], {name: life.over ? 'its pages were closed' : 'the test ran to its end', ok: false, seen: `it stood still for ${STILL / 1000} s, after: ${life.doing}`}], {cover: (life.out || {}).cover})); }, 2000); });
   const out = await Promise.race([played(life, test, ...more), still]).finally(() => real.unevery(watch));
   // the stage's own tests (page/tools.mjs): the checks that must be red there
   for (const name of test.opts.reddens || []) { const c = out.find(c => c.name === name); if (c) Object.assign(c, {ok: !c.ok, seen: c.ok ? 'it was green' : null}); else out.push({name, ok: false, seen: 'said nothing'}); }
@@ -261,6 +262,7 @@ export async function play(test, ...more) {
 }
 async function played(life, test, where, faults = [], cover = false) {
   const out = [], HANG = faults.length ? 6000 : STOP, o = test.opts, f = FORMS[o.form || 'desk'];
+  life.out = out;
   if (!f) throw Error(`no such form: ${o.form}`);
   const line = await Line.open(where), sc = await line.say({do: 'start', scene: o.scene, faults: faults.filter(f => f.file.endsWith('.py')), cover});
   if (sc.failed) { line.close(); out.push({name: 'the scene was set', ok: false, seen: sc.failed}); return out; }
@@ -535,7 +537,8 @@ async function played(life, test, where, faults = [], cover = false) {
   const end = await line.say({do: 'end'}).catch(e => ({printed: String(e)}));
   c.eq(end.printed || end.failed || '', '', 'the server printed no traceback');
   c.eq(errors.filter(e => !(o.expect || []).some(x => x.test(e))), [], 'the page threw and logged no error');
-  over = true;
+  over = life.over = true;
+  life.at = performance.now(); life.doing = 'all its checks were made; the browser was told to close its pages';
   await ctx.close().catch(() => {});
   await line.turn.catch(() => {});
   line.close();

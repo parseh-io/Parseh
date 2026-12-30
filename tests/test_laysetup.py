@@ -72,10 +72,11 @@ class Laying(unittest.TestCase):
         c.close()
 
     def test_a_pack_made_with_somebodys_own_books_is_in_no_set_up(self):
-        self.pack("en-it.words.db", shelf="{}", shelf_kept="{}")
+        self.pack("en-it.words.db", shelf="{}", shelf_off="{}", shelf_read="{}", shelf_kept="{}")      # as the builder writes it with no book
         self.pack("xx-en.words.db", built="2026-01-01")
         self.pack("fa-en.words.db", shelf='{"book:a": "A"}', shelf_kept='{"book:a": 3}')
-        self.pack("fr-en.words.db", shelf="{}", shelf_kept='{"video:a": 3}')
+        for k, holds in (("shelf", '{"book:a": "A"}'), ("shelf_off", '{"video:a": "A"}'), ("shelf_read", '{"book:a": [1, "x"]}'), ("shelf_kept", '{"video:a": 3}'), ("shelf", "not a record")):
+            self.pack("%s%d-en.words.db" % (k.replace("_", ""), len(holds)), **{**dict.fromkeys(("shelf", "shelf_off", "shelf_read", "shelf_kept"), "{}"), k: holds})
         (self.store / "corpus" / "no-rec.words.db").write_text("no record")
         at = self.lay("full")
         self.assertEqual(sorted(p.name for p in (at / "corpus").iterdir()), ["en-it.words.db", "model", "xx-en.words.db"])

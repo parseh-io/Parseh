@@ -11,7 +11,8 @@ journey('studio: the system ends Parseh with a document and an exercise half wri
   const one = async key => ((await t.get('/__drafts/' + encodeURIComponent(key))).draft || {value: {}}).value;
   const doc = (await t.post('/studio/api/docs', {markdown: '---\ntitle: Half written\ntarget: it\n---\n\nFirst line.\n'})).meta.id;
   await p().goto(t.base + `/studio/doc/${doc}/edit`);
-  await t.until('the editor', () => p().evaluate(() => !!window.__appEdit));
+  // (its text is read-only until the page holds the document's lease: lib/syncpage.js)
+  await t.until('the editor, and its text can be written in', () => p().evaluate(() => !!window.__appEdit && !document.querySelector('#src').readOnly));
   await p().evaluate(() => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
   await p().keyboard.insertText('Kept as a draft.');
   await t.until('the document\'s draft on the server', async () => await drafts(doc) > 0);

@@ -115,10 +115,16 @@ class Refused(AssertionError):
     pass
 
 
+# where run.py says the kept installs are (PARSEH_TEST_STORE): asked by the journeys and the plain modules, which no guard is round
+INSTALLED = ("PARSEH_TEST_DICT", "PARSEH_TEST_MT", "PARSEH_MT_FROM", "SOUND_LIST_DB")
+
+
 def guard(folder):
     """From here on this process reaches nothing outside `folder` but to read the checkout."""
     inside = [os.path.realpath(folder), "/dev/null", "/dev/urandom", "/dev/tty"]
     os.fsync = lambda _fd: None                       # nothing here outlives the run
+    for name in INSTALLED:                            # what the computer has installed is another's: a function test says the same everywhere
+        os.environ.pop(name, None)
 
     def ours(p):
         p = os.path.realpath(os.fsdecode(p))

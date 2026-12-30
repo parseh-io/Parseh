@@ -109,7 +109,7 @@ def one(line, model, folder, k, clock, started):
 
 
 # the longest first (a minute and a half and more, 2026-12-30): one that starts last is waited for by itself
-LONG = ("where_pages", "app_add", "app_settings", "gear_reader", "page_zoom", "app_takebar", "app_back_home", "app_frame", "app_android_findings", "video_language", "mobile_pages")
+FIRST = ("where_pages", "app_add", "app_settings", "gear_reader", "page_zoom", "app_takebar", "app_back_home", "app_frame", "app_android_findings", "video_language", "mobile_pages")
 
 
 def beside(jobs, play, room, nap):
@@ -136,7 +136,7 @@ def everything(words, folder, room, clock, started, say=print, wrote=lambda *_sa
         wrote(r)
         say("%s %s (%.1f s)" % ("RED  " if any(not c["ok"] for c in r["checks"]) else "green" if r["checks"] else "NOT RUN", r["test"], r["ms"] / 1000))
         return r
-    said = beside(sorted((k for k, x in enumerate(lines) if not x["real"]), key=lambda k: LONG.index(lines[k]["suite"]) if lines[k]["suite"] in LONG else len(LONG)),
+    said = beside(sorted((k for k, x in enumerate(lines) if not x["real"]), key=lambda k: FIRST.index(lines[k]["suite"]) if lines[k]["suite"] in FIRST else len(FIRST)),
                   play, room, time.sleep)
     said += [play(k) for k, x in enumerate(lines) if x["real"]]
     shutil.rmtree(model, ignore_errors=True)

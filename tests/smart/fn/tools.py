@@ -547,6 +547,12 @@ def _(t):
     t.eq(riding.read(out, 0, " M books/index.html\n")[0][-1], {"name": "the checkout is as it was", "ok": False, "seen": " M books/index.html\n"}, "what it changed in its checkout is a red")
 
 
+@test("a function test does not know what this computer has installed")
+def _(t):
+    import fn
+    t.eq([n for n in fn.INSTALLED if n in os.environ], [], "none of the names run.py gives the kept installs")
+
+
 @test("old suites beside each other: the next begins when there is room, asked each time, and what they say comes in order")
 def _(t):
     import threading
@@ -574,7 +580,7 @@ def _(t):
     doors[3].set()
     t.eq(riding.beside([0, 1, 2, 3], play, room, nap), ["said 0", "said 1", "said 2", "said 3"], "in the order they were given")
     t.ok(max(asked) == 2 and sorted(begun) == [0, 1, 2, 3], "never a third beside two", asked)
-    t.ok(all((fn.ROOT / "tests" / (x + ".mjs")).is_file() for x in riding.LONG), "the long ones that go first are there", riding.LONG)
+    t.ok(all((fn.ROOT / "tests" / (x + ".mjs")).is_file() for x in riding.FIRST), "the long ones that go first are there", riding.FIRST)
 
 
 @test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
