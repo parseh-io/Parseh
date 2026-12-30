@@ -41,6 +41,11 @@
 - Books and videos: Gloss with Parseh says why it did not start when another tab is glossing there, and waits for a chapter still loading
 - On a slow disk the dictionary and every page's settings no longer wait for a setting to be saved
 - A first start on a slow disk: the list of what Parseh is doing no longer waits for the computer's key to be written
+- Pictograms: after Look again, Try again, Include them or the last Show more, Escape still closes the frame
+- On a phone: closing the settings of a page after reading on no longer throws the page back
+- On a phone: the bars of a document take one row less of a small screen
+- On a phone: the LaTeX drawings page no longer goes sideways while a theme is edited
+- Books: a build that keeps the PDF no longer names an option of the terminal
 
 ## [a0.8.7] - 2026-12-27
 ### Added

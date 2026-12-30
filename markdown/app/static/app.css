@@ -1113,6 +1113,9 @@ body[data-live="1"] #btn-stop { display: none; }
        is scrolled to must stop short of them, not under them */
     scroll-padding-inline-end: 7rem;
   }
+  /* "?" (lib/explain.js) stands at that row's end: alone in a row of its own it made the bars of the smallest phone two
+     fifths of its screen */
+  body[data-page="doc"] .topbar:has(> .px-ask) > .topbar-actions { flex: 1 1 60%; min-width: 0; }
   body[data-page="doc"] .topbar .dropdown { position: static; }
   body[data-page="doc"] .topbar .dropdown .menu { right: .9rem; }
   body[data-page="doc"] .toolbar { top: var(--topbar-h, 0px); gap: .6rem 1.1rem; }

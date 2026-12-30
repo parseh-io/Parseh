@@ -136,7 +136,7 @@ page('a deck crammed', at('many exercises, cramming'), async t => {
 
 /* ---------------- a card copied as text, pasted */
 const form = t => t.see(() => ({title: document.querySelector('.ex-form-modal h3').textContent, save: document.querySelector('.ex-form-modal [data-x="save"]').textContent, jolly: [...document.querySelectorAll('.ex-form-modal textarea.ex-jolly-text')].map(x => x.value)}));
-page('a card pasted into Add exercise', at('a card pasted', {allow: ['clipboard-read', 'clipboard-write']}), async t => {
+page('a card pasted into Add exercise', at('a card pasted'), async t => {
   const clip = t.notes.clip;
   // the text the card sheets copy, made by the kit they use
   await t.see(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/lib/cardkit.js'; s.onload = ok; s.onerror = no; document.head.append(s); }));
@@ -144,8 +144,6 @@ page('a card pasted into Add exercise', at('a card pasted', {allow: ['clipboard-
     jolly: ParsehCards.markdown({latin: true, jolly: {'front-primary': '[wound]{tl}\n![](' + path + ')', 'front-secondary': 'waʊnd', 'back-primary': '| tense | form |\n|---|---|\n| past | wound |', 'back-secondary': 'wound the clock'}}, 'jolly'),
     vocab: ParsehCards.markdown({latin: true, fa: 'wound', en: 'past of wind', dir: 'both-random', audio: {side: 'front', path}}, 'vocab')}), clip.path);
   t.all([[cards.jolly, `  ![](${clip.path})\n`], [cards.vocab, `front-audio: ${clip.path}\n`], [cards.vocab, 'direction: both-random\n']], ([text, part]) => text.includes(part), 'a card sheet copies a card with its recording, and which side comes first');
-  const copy = words => t.see(w => navigator.clipboard.writeText(w), words);
-  await copy('Copied from the reader:\n\n' + cards.jolly + '\n(end)\n');
   await t.press('#btn-add-exercise');
   t.eq(await t.text('.ex-picker button[data-x="paste"]'), 'Paste markdown…', '“Add exercise…” takes text that was copied');
   await t.press('.ex-picker [data-x="paste"]');
@@ -156,7 +154,7 @@ page('a card pasted into Add exercise', at('a card pasted', {allow: ['clipboard-
   await t.press('.ex-picker .ex-text-direction');
   t.eq([rtl, await dir()], ['rtl', 'ltr'], 'written from right to left, or from left to right');
   await t.see(() => document.querySelector('.ex-picker textarea.ex-paste').focus());
-  await t.key('Control+V');
+  await t.paste('Copied from the reader:\n\n' + cards.jolly + '\n(end)\n');
   await t.press('.ex-picker [data-x="open"]'); await t.move(1000);
   t.eq(await form(t), {title: 'Add Embedded Jolly flashcard', save: 'Add to deck', jolly: ['[wound]{tl}\n![](' + clip.path + ')', 'waʊnd', '| tense | form |\n|---|---|\n| past | wound |', 'wound the clock']}, 'the card opens in its form, field by field, without the words around it');
   t.eq(await t.see(() => { const a = document.querySelector('.ex-form-preview .ex-card-front figure.audio audio'); return [a && new URL(a.currentSrc || a.src || a.querySelector('source').src).pathname, document.querySelectorAll('.ex-form-preview .ex-card-back table').length]; }), ['/clips/media/' + clip.name, 1], 'its preview has the table, and plays the recording still in the tray');
@@ -166,9 +164,8 @@ page('a card pasted into Add exercise', at('a card pasted', {allow: ['clipboard-
   const size = u => t.see(async u => { const r = await fetch(u); return [r.status, (await r.arrayBuffer()).byteLength]; }, u);
   t.eq([await size(`/exercises/media/${t.notes.deck}/audio/${clip.name}`), await size('/clips/media/' + clip.name)], [[200, 427], [200, 427]], 'the recording came into the deck with it, and the tray keeps its own');
   // straight on the kinds of exercise
-  await copy(cards.vocab);
   await t.press('#btn-add-exercise');
-  await t.key('Control+V');
+  await t.paste(cards.vocab);
   t.eq([(await form(t)).title, await t.see(() => [...document.querySelectorAll('.ex-form-modal .ex-author-field')].find(l => (l.querySelector(':scope > span') || {}).textContent === 'Front recording path').querySelector('input:not([type=file])').value)], ['Add Embedded vocabulary flashcard', clip.path], 'pasted over the kinds of exercise, it opens in its form at once, its recording in its field');
   await t.press('.ex-form-modal [data-x="save"]');
   t.ok((await items(t)).some(i => i.markdown === cards.vocab.trim()), 'and it is saved as it was copied');
