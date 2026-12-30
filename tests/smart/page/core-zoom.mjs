@@ -39,6 +39,9 @@ page('zoom: a window too narrow for what was chosen', {...HUB, form: 'mobile', s
   t.eq([chosen, kept], [150, '150'], 'and the choice is not lowered');
   t.eq(await t.see(() => ParsehZoom.set(200)), 'this screen is too narrow for more', 'a larger one is refused, in words');
   t.eq((await said())[2], '150', 'and not kept');
+  await t.see(() => { document.body.insertAdjacentHTML('beforeend', '<div style="width:900px;height:1px"></div>'); });
+  await t.settle();
+  t.eq(await t.see(() => ParsehZoom.allowedMax()), most, 'a page that goes past the side does not make the window wider: no larger size is allowed for it');
 });
 for (const [name, first] of [['hub', false], ['studio', true], ['decks', true]])
   page(`zoom: ${name} opens at the size it was left at`, {scene: 'core/working, ' + name, open: true, storage: {parseh_zoom: '125'}}, async t => {

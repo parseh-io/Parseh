@@ -14,6 +14,7 @@
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
 - Videos: the text stays in its place when YouTube cannot play the video, and while Firefox waits for the Parseh link extension
 - Videos on a phone: the bar no longer covers the top of the video while a slow computer is checked for
