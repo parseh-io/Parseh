@@ -311,7 +311,7 @@ body[data-page=words-study] #study-stage .fa:hover{background:none}
 body[data-page=words-study] .wd-w{cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
 body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent);--link:var(--on-hl)}
 body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true],
-body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent);--link:var(--on-hl)}
+body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent);--link:var(--on-hl);color:var(--ink,#241e21)}
 body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
 /* a picture card's words, once answered (a0.8.4): each opens, with the focus ring of a sentence's word; the options and
@@ -480,6 +480,7 @@ html[data-app] body[data-page=words-list] .wd-main,html[data-mode=mobile] body[d
 /* G1: after a wrong choice the right word is in the blank, marked right; the chosen one back in the bank, marked
    wrong; "Not quite. The answer: banca" on one line under the card */
 body[data-page=words-study] .ex-blank.wd-blank-right{color:var(--ok,#2e7d4f);border-color:var(--ok,#2e7d4f);font-weight:600}
+body[data-page=words-study] .ex-blank.wd-blank-right.wd-w-open{color:var(--ink,#241e21)}      /* on the open word's ground */
 body[data-page=words-study] .ex-item.wd-item-wrong{text-decoration:line-through;color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
 body[data-page=words-study] .ex-item.wd-item-right{color:var(--ok,#2e7d4f);border-color:var(--ok,#2e7d4f);font-weight:600}
 body[data-page=words-study] .dk-result .wd-answer{display:inline-block;margin:0 0 0 .3em;vertical-align:baseline}
@@ -672,7 +673,7 @@ body.ex-hide-transliteration .wd-sound-switch{display:none}
   background:var(--card,#fff);color:inherit;cursor:pointer;box-sizing:border-box;line-height:1.25}
 .wd-wt-cell small{color:var(--dim,#6b5f65);font-size:12px}
 .wd-wt-cell[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:var(--accent-fg,#fff)}
-.wd-wt-cell[aria-pressed=true] small{color:#fff}
+.wd-wt-cell[aria-pressed=true] small{color:var(--accent-fg,#fff)}
 .wd-wt-cell:disabled{opacity:.45;cursor:default}
 .wd-wt-only{display:flex;align-items:center;gap:8px;min-height:44px}
 .wd-wt-said{margin:0;font-weight:600}
@@ -711,7 +712,7 @@ html[data-mode=mobile] .wd-sheet .wd-x,html[data-app] .wd-sheet .wd-x{min-width:
 .wd-earlier-list{display:flex;flex-direction:column;gap:10px;min-width:0}
 .wd-earlier-item{min-width:0;overflow-wrap:anywhere}
 .wd-earlier-item + .wd-earlier-item{border-top:1px solid var(--rule,#e3d9dd);padding-top:10px}
-.wd-earlier-item .wd-sentence{font-size:1.05em;opacity:.92}
+.wd-earlier-item .wd-sentence{font-size:1.05em}
 .wd-earlier-item.wd-earlier-bad .wd-sentence{text-decoration:line-through;opacity:.6}
 .wd-earlier-step{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px}
 .wd-earlier-step[hidden]{display:none}

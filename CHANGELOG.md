@@ -27,6 +27,7 @@
 - App, an editor with the preview above the text: the text stays where it is while the preview arrives
 - App: every button and list of the Texts is large enough for a finger
 - Texts, the studio's shelf, a channel, Settings: the small words and links are dark enough to read in every theme
+- Everywhere: small grey words, and what an empty field says, are dark enough to read in every theme
 - Everywhere: links, buttons and the words that say done, careful or failed can be read on a highlight and in every theme; in the app a phrase opened for editing can be read in the dark
 - App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way

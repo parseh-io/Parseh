@@ -271,14 +271,14 @@ main{max-width:var(--yt-width,760px);margin:0 auto;padding:14px 14px 60vh;overfl
 body.synced .seg .fa{color:var(--faint)}
 body.synced .seg:hover .fa{color:var(--dim)}
 body.synced .seg.near .fa{color:var(--dim)}
-.seg.on-air{background:var(--hl);--link:var(--on-hl);box-shadow:0 0 0 4px var(--hl)}
+.seg.on-air{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);box-shadow:0 0 0 4px var(--hl)}
 body.synced .seg.on-air .fa,.seg.on-air .fa{color:var(--ink)}
 .seg::after{content:"";display:block;clear:both}
 
 /* a hoverable phrase: a quiet dotted underline as the affordance,
    the card colour lifting it when the pointer is on it */
 .w{border-radius:4px;cursor:default;
-  text-decoration:underline dotted var(--faint) 1px;
+  text-decoration:underline dotted var(--gl-line,var(--faint)) 1px;
   text-decoration-skip-ink:none;text-underline-offset:7px}
 .w:hover,.w.hot{background:var(--card);
   box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(0,0,0,.14);
@@ -332,7 +332,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    never in the type the glosses are set in.  The same panel, the same rule,
    as the book reader's (lib/tex2html.py). */
 #cloud .dict{margin:6px -12px 0;padding:8px 12px 2px;
-  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);
+  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   border-inline-start:3px solid var(--faint)}
 /* THREE BLOCKS, RULED APART.  The dictionary (.ddict), the model's reading
    (.dmt) and the sentences somebody translated (.dpairs) are three different
@@ -419,7 +419,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .eside .snone{color:var(--faint);font-style:italic;font-size:11.5px}
 #cloud .eside .sput{margin-top:2px;display:flex;gap:4px;flex-wrap:wrap}
 #cloud .eside .sput button{font:inherit;font-size:10.5px;color:var(--dim);
-  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:4px;
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--rule);border-radius:4px;
   padding:1px 6px;cursor:pointer}
 #cloud .eside .sput button:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* a verb the dictionary could not complete puts a line somebody still has to
@@ -440,10 +440,10 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .eside .sllmctl{display:grid;gap:5px}
 #cloud .eside .sllmctl textarea{box-sizing:border-box;width:100%;min-height:60px;
   resize:vertical;font:inherit;font-size:12px;line-height:1.45;color:var(--ink);
-  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:5px;padding:5px 7px}
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--rule);border-radius:5px;padding:5px 7px}
 #cloud .eside .sllmactions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 #cloud .eside .sllmactions button{font:inherit;font-size:10.5px;color:var(--dim);
-  background:var(--hl);--link:var(--on-hl);border:1px solid var(--rule);border-radius:4px;
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--rule);border-radius:4px;
   padding:2px 7px;cursor:pointer}
 #cloud .eside .sllmactions button:first-child{color:var(--link,var(--accent));border-color:var(--accent)}
 #cloud .eside .sllmactions button:hover{filter:brightness(1.08)}
@@ -455,7 +455,7 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    like the ones it stood among, with its size and its reminder under it */
 #cloud .eside .llmrow{margin:0;font-size:11px}
 #cloud .eside .llmrow-bar button{font:inherit;font-size:10.5px;color:var(--link,var(--accent));
-  background:var(--hl);--link:var(--on-hl);border:1px solid var(--accent);border-radius:4px;
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--accent);border-radius:4px;
   padding:2px 7px;cursor:pointer}
 #cloud .eside .llmrow-bar button:hover{filter:brightness(1.08)}
 #cloud .eside .llmrow-bar button:disabled{opacity:.55;cursor:wait}
@@ -711,7 +711,7 @@ html[data-theme=dark]{
   border-color:var(--accent)}
 #cloud .mkrow button.esave:hover{color:var(--accent-fg);
   border-color:var(--accent);filter:brightness(1.08)}
-#cloud .esave .kbd{opacity:.7;font-size:10.5px}
+#cloud .esave .kbd{font-size:10.5px}
 /* DELETE GLOSS, beside save and never in the hover cloud: one click takes the
    gloss off (no confirm -- undo delete is right there), so it wears no accent,
    only the danger colour when the pointer is on it.  Greyed while the chunk as
@@ -781,7 +781,7 @@ body.altdown .wd:hover{background:var(--hl);color:var(--ink);border-radius:3px;
    all read as the plain buttons beside them. */
 #anki #asave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #anki #asave:hover{filter:brightness(1.08)}
-#asave .kbd{opacity:.7;font-size:11px}
+#asave .kbd{font-size:11px}
 #astat{color:var(--link,var(--accent));font-size:12.5px}
 #apvframe{width:100%;height:430px;border:1px solid var(--rule);
   border-radius:10px;background:var(--bg)}
@@ -1191,9 +1191,9 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
    page paints again on the switch; scoped here as well, a class left behind
    by anything draws nothing in the phone's mode. */
 html:not([data-mode=mobile]) .seg.rgpick{
-  background:color-mix(in srgb,var(--accent) 8%,transparent);--link:var(--on-hl);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);--link:var(--on-hl);--faint:var(--dim);
   box-shadow:inset 3px 0 0 var(--accent)}
-html:not([data-mode=mobile]) .seg.rgpick.on-air{background:var(--hl);--link:var(--on-hl);
+html:not([data-mode=mobile]) .seg.rgpick.on-air{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   box-shadow:0 0 0 4px var(--hl),inset 3px 0 0 var(--accent)}
 /* picking: a caption is something to click, whatever it holds */
 html:not([data-mode=mobile]) body.rgpicking .seg,
@@ -1237,10 +1237,10 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
 .gap{display:flex;align-items:center;gap:6px;min-height:14px;
   margin:-6px 0 2px 0;padding-left:58px;flex-wrap:wrap}
 .gap.last{margin:10px 0 40px}
-.gap .plus{opacity:.5;transition:opacity .12s;font-size:12px;line-height:1;
+.gap .plus{font-size:12px;line-height:1;
   padding:1px 7px;border:1px dashed var(--rule);border-radius:10px;
   background:none;color:var(--faint);cursor:pointer}
-.gap:hover .plus,.gap .plus:focus{opacity:1}
+.gap:hover .plus,.gap .plus:focus{color:var(--dim)}
 .gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--link,var(--accent))}
 .gap .mark{font-size:11.5px;line-height:1.3;padding:2px 9px;cursor:pointer;
   border:1px solid var(--rule);border-radius:10px;background:var(--card);
@@ -1294,7 +1294,7 @@ html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!importan
 .seg .rows{clear:both;margin:4px 0 2px;padding-top:4px;border-top:1px dotted var(--rule)}
 .seg .row{display:flex;gap:18px;align-items:baseline;padding:5px 6px;border-radius:6px}
 html[data-dir="rtl"] .seg .row{flex-direction:row-reverse}
-.seg .row.lit{background:var(--hl);--link:var(--on-hl)}
+.seg .row.lit{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .seg .row .rfa{flex:0 0 min(36%,16em);font-family:var(--tl-font,serif);
   font-size:calc(var(--yt-fa,20px) * .9);line-height:calc(1.8 * var(--yt-lead,1));
   text-align:start;color:var(--ink);cursor:pointer}
@@ -1309,8 +1309,7 @@ html[data-dir="rtl"] .seg .row{flex-direction:row-reverse}
 .seg .rgl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--yt-gl,12.5px) + 1px);font-style:normal}
 .seg .rgl .unwritten{color:var(--faint);font-style:italic}
 /* the rows fade with their line while the video is synced, as the line does */
-body.synced .seg .rows{opacity:.6;transition:opacity .15s}
-body.synced .seg.on-air .rows,body.synced .seg.near .rows,body.synced .seg:hover .rows{opacity:1}
+body.synced .seg:not(.on-air,.near,:hover) .rows{--ink:var(--dim)}
 @media (max-width:620px){
   .seg .row,html[data-dir="rtl"] .seg .row{flex-direction:column;gap:2px}
   .seg .row .rfa{flex:0 0 auto}
@@ -1402,7 +1401,7 @@ body.reflowing .rf-pause::after{content:"\2016";color:var(--link,var(--accent));
 #rfnote{color:var(--dim);font-size:12px;margin:-2px 0 6px;line-height:1.35}
 #rfnote[hidden]{display:none}
 #rfpop .rfgo small{display:block;color:var(--dim);font-size:12px;margin-top:2px;line-height:1.35}
-#rfpop .rfgo:hover:not(:disabled),#rfpop .rfgo:focus-visible{border-color:var(--accent);background:var(--hl);--link:var(--on-hl)}
+#rfpop .rfgo:hover:not(:disabled),#rfpop .rfgo:focus-visible{border-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 #rfpop .rfgo:disabled{opacity:.6;cursor:not-allowed}
 #rfdock{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:14px;
   width:min(760px,94vw);background:var(--card);border:1px solid var(--rule);border-radius:12px;

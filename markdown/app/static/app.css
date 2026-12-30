@@ -224,7 +224,7 @@ select {
   color: var(--chrome-mut); border-radius: 99px; padding: .18rem .65rem;
   font-size: .8rem; cursor: pointer;
 }
-.tagchip .n { opacity: .6; margin-left: .25rem; font-size: .72rem; }
+.tagchip .n { margin-left: .25rem; font-size: .72rem; }
 .tagchip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .tagchip.active::before { content: "+"; font-weight: 700; margin-right: .2rem; }
 .tagchip.excluded {
@@ -264,7 +264,7 @@ select {
   font-size: .72rem; background: var(--chrome-bg); border-radius: 99px;
   padding: .1rem .5rem; color: var(--chrome-mut);
 }
-.card .dates { margin-top: .5rem; font-size: .72rem; color: var(--chrome-mut); opacity: .8; }
+.card .dates { margin-top: .5rem; font-size: .72rem; color: var(--chrome-mut); }
 /* the language badge of a card: the language's own name, in its face */
 .card .badge.lang { font-family: var(--fa-font); color: var(--link, var(--accent));
   border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -278,12 +278,11 @@ select {
   color: var(--chrome-mut); border-radius: 99px; padding: .2rem .7rem;
   font-size: .82rem; cursor: pointer; display: inline-flex; gap: .3rem; align-items: baseline;
 }
-.parseh-langs .chip .n { opacity: .6; font-size: .72rem; }
+.parseh-langs .chip .n { font-size: .72rem; }
 /* the native name in its own face: the chip carries data-lang, and langs.css
    turns that into the --tl-font token */
 .parseh-langs .chip .native { font-family: var(--tl-font, inherit); }
 .parseh-langs .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.parseh-langs .chip.on .n { opacity: .85; }
 .card .card-del {
   position: absolute; top: .55rem; right: .55rem; border: 0; background: none;
   color: var(--chrome-mut); font-size: 1rem; cursor: pointer; border-radius: 5px;
@@ -446,9 +445,9 @@ body.chrome-off .toolbar { display: none; }
 .bars-show {
   position: fixed; top: .35rem; right: .5rem; z-index: 60;
   padding: .1rem .5rem; font-size: .78rem; line-height: 1.6;
-  opacity: .42; transition: opacity .15s ease;
+  color: var(--chrome-mut);
 }
-.bars-show:hover, .bars-show:focus-visible { opacity: 1; }
+.bars-show:hover, .bars-show:focus-visible { color: var(--chrome-fg); }
 @media print { .bars-show { display: none !important; } }
 
 /* The sheet always occupies the full width so it sits centred in the
@@ -1665,4 +1664,4 @@ html.pg-sheet .kp-bar{display:none}
 
 /* the decks as the last launch knew them, until this launch's answer comes (static/decks.js drawLastKnown, a0.8.0):
    faded as lib/parseh.css fades every last-known drawing, .85, so the ink stays 4.5 : 1 in light, dark and sepia */
-.dk-cards[data-last-known] { opacity: .85; transition: opacity .2s; }
+.dk-cards[data-last-known] { opacity: .92; --faint: var(--dim); transition: opacity .2s; }

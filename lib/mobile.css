@@ -736,7 +736,7 @@ html.m-player[data-mode=mobile] .m-subs .m-dword{background:rgba(255,255,255,.16
    glossed phrase's line is a near white: the same mark, the stronger ink
    for the ground it is on. */
 html.m-reader[data-mode=mobile].m-sparse :is(.pass .w.m-gl,.row.m-gl>.fa){
-  text-decoration:underline dotted var(--faint) 1px;text-decoration-skip-ink:none;
+  text-decoration:underline dotted var(--gl-line,var(--faint)) 1px;text-decoration-skip-ink:none;
   text-underline-offset:7px}
 html.m-reader[data-mode=mobile].m-sparse body.hovermode .p1 .w.m-gl:not(.hot):not(:hover),
 html.m-player.m-sparse[data-mode=mobile] .w.m-gl:not(.hot):not(:hover){
@@ -821,7 +821,7 @@ html.m-player[data-mode=mobile] header .m-rmore{order:6;margin-inline-start:auto
 html.m-player[data-mode=mobile] header .pg-gear{order:6;margin-inline-start:auto}
 html.m-player.pg-player[data-mode=mobile] header > :is(#follow,#hoverpause,#aloud,#pin,#dictmode,
   #defmode,#defmt,#theme,.parseh-mode,.kp-btn){display:none!important}
-html.m-player[data-mode=mobile] header.m-more .m-rmore{background:var(--hl);--link:var(--on-hl);
+html.m-player[data-mode=mobile] header.m-more .m-rmore{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   border-color:var(--accent);color:var(--link,var(--accent))}
 /* the rest, under ⋯: a line saying what the group is, then the group */
 html.m-player[data-mode=mobile] header .m-rlab{flex:1 0 100%;margin:8px 0 -2px;
@@ -1104,7 +1104,7 @@ html.m-player[data-mode=mobile] .m-vfull{font-size:19px;line-height:1}
 /* a0.8.3: a YouTube video playing in a YouTube tab (youtube/lib/ytlink.js) has no picture here to fill the
    screen with, so the whole screen and the words over the picture are not offered */
 html.ytl-tab .m-vfull{display:none!important}
-html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);--link:var(--on-hl);
+html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   border-color:var(--accent);color:var(--link,var(--accent))}
 
 /* THE APP MODE (a0.7.1, docs/app.md, lib/appbridge.js): the mobile pages only, so no Browser | Mobile switch in

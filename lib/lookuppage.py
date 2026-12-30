@@ -747,10 +747,10 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it-lic{font-size:12px;color:var(--dim);margin-top:2px}
 .rh .it-lic a{color:var(--dim);white-space:nowrap}
 .rh .nw{white-space:nowrap}
-.rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl)}
+.rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .rh .it-pair .it-name{font-size:14px}
 .rh .it-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.rh .it.busy{background:var(--hl);--link:var(--on-hl)}
+.rh .it.busy{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .rh .it .note{font-size:12.5px;color:var(--dim);margin-top:4px}
 .rh .it .note.bad{color:var(--danger)}
 .rh .it .ask{margin-top:8px}

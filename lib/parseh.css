@@ -12,7 +12,8 @@
   --card:#ffffff;      /* its panels and sheet */
   --ink:#241e21;       /* text */
   --dim:#635358;       /* secondary text, glosses */
-  --faint:#a2949a;     /* hints, labels, the lines not in play */
+  --faint:#78696e;     /* hints, labels, the lines not in play: words too, so 4.5 : 1 or more on --bg, --card and --boxbg (a0.8.8;
+                         a comment that says it is 2.3 to 3.1 : 1 speaks of the grey before that) */
   --rule:#e3d9dd;      /* borders */
   --accent:#be3455;    /* Viva Magenta, PANTONE 18-1750 */
   --link:var(--accent); /* a link in a line of text: the accent, and darker where the paper is (sepia, below) */
@@ -20,7 +21,7 @@
   --accent-fg:#ffffff; /* text on an accent background */
   --hl:#f7dde5;        /* the line being spoken / played */
   --on-hl:color-mix(in srgb,var(--link) 80%,var(--ink));   /* the accent as words laid on --hl.  A ground of --hl that
-     holds links says so beside its background: --link:var(--on-hl) (a0.8.8) */
+     holds links or hints says so beside its background: --link:var(--on-hl);--faint:var(--dim) (a0.8.8) */
   --boxbg:#faf4f6;
   /* Danger is a deeper, browner red than it was: beside a magenta accent an
      ordinary alarm red reads as another shade of the same thing, and the
@@ -33,7 +34,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]):not([data-theme=sepia]){
-    --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#6e6065;
+    --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#998a8f;
     --rule:#382c31; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
     --hl:#3d222a; --boxbg:#2a2024;
     --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
@@ -41,7 +42,7 @@
   }
 }
 :root[data-theme=dark]{
-  --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#6e6065;
+  --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#998a8f;
   --rule:#382c31; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
   --hl:#3d222a; --boxbg:#2a2024;
   --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
@@ -58,7 +59,7 @@
   --card:#f8f3e6;      /* its --chrome-panel: the sheet */
   --ink:#3c3425;
   --dim:#655c4a;       /* the studio's --chrome-mut: 4.5 : 1 or more on --hl too (a0.8.8) */
-  --faint:#9d9078;
+  --faint:#6f6653;
   --rule:#d8cfba;
   --hl:#efd6d0;        /* the accent at 15% over the cream, as --hl is over white */
   --link:#b42f50;      /* 4.8 : 1 on this page, where the accent is 4.39 : 1 (a0.8.8) */
@@ -109,6 +110,11 @@ body{margin:0;background:var(--bg);color:var(--ink);
 /* a link no rule colours is Parseh's: the browser's own blue is 1.5 to 1.8 : 1 in the dark.  :where() weighs nothing, so any
    other rule wins (a0.8.8) */
 :where(a[href]){color:var(--link)}
+/* the dotted line under a word that has a gloss: the page's own faint grey, also where --faint is drawn in the dim tone
+   (a line being played), so that a glossed word's darker line still differs from its neighbours' */
+html{--gl-line:var(--faint)}
+/* and so is what an empty field says: the browser's grey is 3.7 to 4.2 : 1 */
+:where(input,textarea)::placeholder{color:var(--faint);opacity:1}
 
 /* ---------------- the brand strip ----------------
    A slim bar at the top of the hub-level pages: the way home, where you
@@ -263,7 +269,7 @@ p.sub code,footer code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
   white-space:nowrap}
 .parseh-langs .chip:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .parseh-langs .chip.on{color:var(--link,var(--accent));border-color:var(--accent);
-  background:var(--hl);--link:var(--on-hl)}
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 /* the native name in the language's own face (the chip carries data-lang,
    so langs.css hands it the token); the count and "all" stay in the UI's */
 .parseh-langs .chip .native{font-family:var(--tl-font,inherit)}
@@ -328,7 +334,7 @@ a.book .tags{margin-top:11px;display:flex;gap:6px;flex-wrap:wrap;align-items:fle
   border-radius:20px;padding:2px 9px;font-variant-numeric:tabular-nums}
 .tag.on{color:var(--link,var(--accent));border-color:var(--accent)}
 .tag.no{color:var(--faint)}
-a.book.pending{opacity:.6}
+a.book.pending{border-style:dashed}
 a.book.pending:hover{transform:none;border-color:var(--rule)}
 a.book.chan{padding:20px 22px}
 a.book.chan .chname{font-family:var(--tl-font,Vazirmatn,serif);direction:ltr;
@@ -449,7 +455,7 @@ a.door.wide .tags{margin:0}
 body.shiftdown .w,body.shiftdown .seg .fa,body.shiftdown .sub .pass,
 body.shiftdown .seg .en-line{cursor:copy}
 body.shiftdown .w:hover{outline:2px solid var(--accentlt);outline-offset:2px;
-  border-radius:4px;background:var(--hl);--link:var(--on-hl)}
+  border-radius:4px;background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 /* the copy button that sits beside "+ anki card" in a gloss cloud */
 #cloud .mkrow{display:flex;gap:6px;flex-wrap:wrap}
 
@@ -566,8 +572,8 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .nc-popb{font:inherit;font-size:14px;line-height:1;padding:10px 10px;min-width:44px;
   border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);
   cursor:pointer;font-variant-numeric:tabular-nums}
-.nc-popb:hover{background:var(--hl);--link:var(--on-hl);color:var(--link,var(--accent))}
-.nc-popb.on{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl)}
+.nc-popb:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent))}
+.nc-popb.on{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .nc-popb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 /* ---------------- kept on this phone ----------------
    lib/keep.js: the two buttons under ⋯ -- Keep on this phone, which becomes
@@ -578,7 +584,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .kp-keep,.kp-drop{font:inherit;font-size:15px;min-height:48px;padding:6px 12px;
   border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);
   cursor:pointer}
-.kp-keep.kp-have{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl)}
+.kp-keep.kp-have{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .kp-keep[disabled],.kp-drop[disabled]{opacity:.6;cursor:progress}
 /* the computer is away and the list of recordings is the computer's: the
    button is not a button just now, and its label says why */
@@ -760,7 +766,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
   box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:14.5px;line-height:1.4;color:var(--ink)}
 .pf-bar button{font:inherit;font-size:14px;min-height:44px;padding:6px 14px;
   border:1px solid var(--rule);border-radius:9px;background:var(--bg);color:var(--ink);cursor:pointer}
-.pf-bar .pf-go{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl)}
+.pf-bar .pf-go{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .pf-bar button:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 /* on a phone the dock is in that corner: the line sits above it */
 html.m-reader[data-mode=mobile] .pf-bar{bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
@@ -787,7 +793,7 @@ body:has(.tl-root) .pf-bar{display:none}
 .wt-menu button{font:inherit;font-size:15px;line-height:1.3;text-align:start;
   min-height:48px;padding:8px 12px;border:0;border-radius:8px;background:transparent;
   color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wt-menu button:hover,.wt-menu button:focus-visible{background:var(--hl);--link:var(--on-hl);color:var(--link,var(--accent));outline:none}
+.wt-menu button:hover,.wt-menu button:focus-visible{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent));outline:none}
 
 /* on a screen a finger works, every choice is a finger's size -- a phone in
    the mobile mode, and a tablet in the browser mode alike */
@@ -913,10 +919,10 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 .awaiting-glosses a.book [data-glossed]{visibility:hidden}
 
 /* WHAT THE LAST LAUNCH KNEW (a0.8.0, lib/lastknown.py): drawn at once, a little faded, until this launch's answer
-   replaces it in the same place.  Faded no further than it still reads (UX lane U4, tests/app_launch.mjs): at .85 the
-   ink keeps 4.5 : 1 and the dim lines 3 : 1 in light, dark and sepia; at .6 sepia's dim lines were 2.3 : 1, and at
-   .8 the kit's 7.2 : 1 grey fell to 4.45 : 1 on the light paper */
-[data-last-known] { opacity: .85; transition: opacity .2s; }
+   replaces it in the same place.  Faded no further than it still reads: at .92 the ink and
+   the dim lines keep 4.5 : 1 in light, dark and sepia (at .85 sepia's dim lines were 4.3 : 1), and the small grey words
+   are drawn in the dim tone there (a0.8.8) */
+[data-last-known] { opacity: .92; --faint: var(--dim); transition: opacity .2s; }
 
 /* «names», the door to a book's or a video's list of names (lib/names-reader.js), in the reader's and the player's header:
    7px at its sides, not 9: at 1280 the reader's second row holds that much and no more, and two pixels over sent

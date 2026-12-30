@@ -11,7 +11,7 @@
    book with no narration hides it with !important. */
 .pc-root{
   --pc-bg:var(--bg,#f3eff1); --pc-card:var(--card,#ffffff); --pc-ink:var(--ink,#241e21);
-  --pc-dim:var(--dim,#635358); --pc-faint:var(--faint,#a2949a); --pc-rule:var(--rule,#e3d9dd);
+  --pc-dim:var(--dim,#635358); --pc-faint:var(--faint,#78696e); --pc-rule:var(--rule,#e3d9dd);
   --pc-accent:var(--accent,#be3455); --pc-accentlt:var(--accentlt,#ce5b78);
   --pc-accent-fg:var(--accent-fg,#ffffff); --pc-hl:var(--hl,#f7dde5);
   --pc-boxbg:var(--boxbg,#faf4f6); --pc-danger:var(--danger,#9b3327);
@@ -22,7 +22,7 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]):not([data-theme=sepia]) .pc-root{
     --pc-bg:var(--bg,#171214); --pc-card:var(--card,#211a1d); --pc-ink:var(--ink,#e6dade);
-    --pc-dim:var(--dim,#ac9ba1); --pc-faint:var(--faint,#6e6065); --pc-rule:var(--rule,#382c31);
+    --pc-dim:var(--dim,#ac9ba1); --pc-faint:var(--faint,#998a8f); --pc-rule:var(--rule,#382c31);
     --pc-accent:var(--accent,#ee8aa3); --pc-accentlt:var(--accentlt,#d97c93);
     --pc-accent-fg:var(--accent-fg,#171214); --pc-hl:var(--hl,#3d222a);
     --pc-boxbg:var(--boxbg,#2a2024); --pc-danger:var(--danger,#e79b84);
@@ -31,7 +31,7 @@
 }
 :root[data-theme=dark] .pc-root{
   --pc-bg:var(--bg,#171214); --pc-card:var(--card,#211a1d); --pc-ink:var(--ink,#e6dade);
-  --pc-dim:var(--dim,#ac9ba1); --pc-faint:var(--faint,#6e6065); --pc-rule:var(--rule,#382c31);
+  --pc-dim:var(--dim,#ac9ba1); --pc-faint:var(--faint,#998a8f); --pc-rule:var(--rule,#382c31);
   --pc-accent:var(--accent,#ee8aa3); --pc-accentlt:var(--accentlt,#d97c93);
   --pc-accent-fg:var(--accent-fg,#171214); --pc-hl:var(--hl,#3d222a);
   --pc-boxbg:var(--boxbg,#2a2024); --pc-danger:var(--danger,#e79b84);

@@ -531,14 +531,14 @@ def _in_script(obj):
 STYLE = """
 main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .settings h1.idx { margin-bottom: .2rem; }
-.settings .sub { opacity: .8; margin-top: 0; }
+.settings .sub { color: var(--dim); margin-top: 0; }
 .settings section { border: 1px solid var(--rule, #8884); border-radius: .6rem;
   padding: .9rem 1.1rem 1.1rem; margin: 1.1rem 0; background: var(--card, transparent); }
 .settings section > h2 { margin: .2rem 0 .3rem; font-size: 1.15rem; }
-.settings .why { opacity: .82; margin: .25rem 0 .8rem; }
+.settings .why { color: var(--dim); margin: .25rem 0 .8rem; }
 .settings label.door { display: block; margin: .45rem 0; }
 .settings label.door b { font-weight: 600; }
-.settings label.door .said { display: block; margin-left: 1.7rem; opacity: .8; font-size: .92rem; }
+.settings label.door .said { display: block; margin-left: 1.7rem; color: var(--dim); font-size: .92rem; }
 .settings input[type=text], .settings input[type=number], .settings textarea {
   font: inherit; padding: .35rem .5rem; border-radius: .35rem;
   border: 1px solid var(--rule, #8886); background: var(--bg, transparent);

@@ -3070,7 +3070,7 @@ ADD_PAGE_HEAD = r'''
 .addvid .path em{display:block;margin-top:8px;font-style:normal;font-size:11px;
   letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 /* "chosen" wears the chip row's own signature (parseh.css .chip.on) */
-.addvid .path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl)}
+.addvid .path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .addvid .path[aria-checked="true"] em{color:var(--link,var(--accent))}
 .addvid .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}

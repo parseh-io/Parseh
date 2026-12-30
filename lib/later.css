@@ -54,7 +54,7 @@ html[data-mode=mobile] .later-btn{min-height:48px;min-width:48px;justify-content
 .lp-title+.lp-count::before{content:'·';margin-inline-end:8px;font-weight:400}
 .lp-head .lp-x{margin-inline-start:auto}
 .lp-grip{display:none;position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;
-  border-radius:2px;background:var(--faint,#a2949a)}
+  border-radius:2px;background:var(--faint,#78696e)}
 .lp-x{flex:0 0 auto;min-width:36px;min-height:36px;margin:0;padding:0;font:inherit;font-size:17px;line-height:1;
   border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dim,#635358);cursor:pointer}
 .lp-x:hover{color:var(--ink,#241e21);border-color:var(--accent,#be3455)}

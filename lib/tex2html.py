@@ -854,9 +854,9 @@ body.chrome-off header{display:none}
 #buildwhere:empty{display:none}
 .bars-show{
   position:fixed;top:.35rem;right:.5rem;z-index:51;
-  padding:.1rem .5rem;font-size:.78rem;line-height:1.6;
-  opacity:.42;transition:opacity .15s ease}
-.bars-show:hover,.bars-show:focus-visible{opacity:1}
+  padding:.1rem .5rem;font:inherit;font-size:.78rem;line-height:1.6;cursor:pointer;
+  color:var(--dim);background:var(--card);border:1px solid var(--rule);border-radius:8px}
+.bars-show:hover,.bars-show:focus-visible{color:var(--ink)}
 .hrow .grp{display:flex;align-items:center;gap:4px;
   padding-inline-end:8px;margin-inline-end:2px;border-inline-end:1px solid var(--rule)}
 /* .dl is the download.  On a book with no narration it is a link, straight to
@@ -1043,7 +1043,7 @@ html[data-mode=mobile] .row.pz-doubt .pz-doubtwhy{display:inline-block;position:
 html[data-mode=mobile] .row .pz-doubtwhy::after{content:"";position:absolute;inset:-11px -6px}   /* a finger's 44px */
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
-.sub.on-air{background:var(--hl);--link:var(--on-hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
+.sub.on-air{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
 .sub{cursor:pointer;border-radius:6px}
 .sub:hover{box-shadow:0 0 0 6px var(--rule)}
 /* A subparagraph without a time reads exactly like the rest: the text is the
@@ -1112,7 +1112,7 @@ body.hovermode:not(.no5) .p5{display:block}
 /* the affordance the video player uses: a quiet dotted underline, the card
    colour lifting the chunk while the pointer is on it */
 body.hovermode .p1 .w{cursor:default;
-  text-decoration:underline dotted var(--faint) 1px;
+  text-decoration:underline dotted var(--gl-line,var(--faint)) 1px;
   text-decoration-skip-ink:none;text-underline-offset:7px}
 body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
   box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(0,0,0,.14);
@@ -1152,7 +1152,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    glancing at the cloud must never have to work out which of the two they
    are reading. */
 #cloud .dict{margin:6px -12px 0;padding:6px 12px 2px;
-  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);
+  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   border-inline-start:3px solid var(--rule)}
 /* THREE BLOCKS, AND WHERE ONE ENDS HAS TO BE SEEN.  The dictionary, the
    machine's reading and the sentences somebody translated were told apart by
@@ -1216,7 +1216,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    not move when the column opens or when a lookup lands in it. */
 #chside{flex:1 1 0;min-width:260px;max-width:480px;overflow-y:auto;
   -webkit-overflow-scrolling:touch;contain:size;
-  border:1px solid var(--rule);border-radius:9px;background:var(--hl);--link:var(--on-hl);
+  border:1px solid var(--rule);border-radius:9px;background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   padding:10px 12px;margin:0}
 #chside .anote{margin:0 0 8px}
 /* the source tools are ruled off like the panel's blocks */
@@ -1389,7 +1389,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
    all read as the plain buttons beside them. */
 #anki #asave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #anki #asave:hover{filter:brightness(1.08)}
-#asave .kbd,#chsave .kbd{opacity:.7;font-size:11px}
+#asave .kbd,#chsave .kbd{font-size:11px}
 #astat{color:var(--link,var(--accent));font-size:12.5px}
 #apvframe{width:100%;height:430px;border:1px solid var(--rule);
   border-radius:10px;background:var(--bg)}
@@ -1501,7 +1501,7 @@ header #narr.cta{border-color:var(--accent);color:var(--link,var(--accent))}
 #narrbox .nmenu a,#narrbox .nmenu .nimport{display:block;padding:6px 9px;
   border-radius:5px;color:var(--ink);text-decoration:none;cursor:pointer;
   font-size:12.5px;white-space:nowrap}
-#narrbox .nmenu a:hover,#narrbox .nmenu .nimport:hover{background:var(--hl);--link:var(--on-hl);
+#narrbox .nmenu a:hover,#narrbox .nmenu .nimport:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   color:var(--link,var(--accent))}
 #narrbox .nmenu a[hidden]{display:none}
 /* the panel had no select rule at all, so two 147-option pickers stood in a
@@ -1552,7 +1552,7 @@ header #narr.cta{border-color:var(--accent);color:var(--link,var(--accent))}
 /* the page on screen is from before */
 #narrbox .nredo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   margin-bottom:10px;padding:8px 12px;border-radius:8px;font-size:12.5px;
-  color:var(--ink);background:var(--hl);--link:var(--on-hl);border:1px solid var(--accentlt)}
+  color:var(--ink);background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--accentlt)}
 #narrbox .nredo[hidden]{display:none}
 
 /* the sections that open from the head */
@@ -1763,7 +1763,7 @@ header #narr.cta{border-color:var(--accent);color:var(--link,var(--accent))}
 .olr:hover{box-shadow:inset 0 0 0 1px var(--rule);background:var(--card)}
 .oltw{flex:0 0 22px;height:26px;display:inline-flex;align-items:center;
   justify-content:center;border-radius:5px;color:var(--faint);font-size:11px}
-.oltw:hover{background:var(--hl);--link:var(--on-hl);color:var(--link,var(--accent))}
+.oltw:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent))}
 li[aria-expanded] > .olr > .oltw::before{content:"\25B8";transition:transform .12s}
 li[aria-expanded="true"] > .olr > .oltw::before{transform:rotate(90deg)}
 .olk{flex:0 0 auto;color:var(--dim);font-size:12px;white-space:nowrap;
@@ -1781,8 +1781,8 @@ li.ol-ch > .olr > .olt,li.ol-sec > .olr > .olt{font-size:14px}
 .oltag.olend{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .oltag.olfold{border-style:dashed}
 .oltag.olrec{font-family:ui-monospace,Menlo,monospace}
-li.in > .olr{background:var(--hl);--link:var(--on-hl)}
-li.in > .olr:hover{background:var(--hl);--link:var(--on-hl)}
+li.in > .olr{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+li.in > .olr:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 li.part > .olr{box-shadow:inset 3px 0 0 var(--accent)}
 li[aria-disabled="true"] > .olr{cursor:default}
 li[aria-disabled="true"] > .olr > .olk,li[aria-disabled="true"] > .olr > .olt{opacity:.5}
@@ -2055,10 +2055,10 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 .gap{display:flex;align-items:center;gap:6px;min-height:16px;
   margin:-16px 0 2px;flex-wrap:wrap}
 .gap.last{margin:8px 0 30px}
-.gap .plus{opacity:.5;transition:opacity .12s;font-size:12px;line-height:1;
+.gap .plus{font-size:12px;line-height:1;
   padding:1px 7px;border:1px dashed var(--rule);border-radius:10px;
   background:none;color:var(--faint);cursor:pointer}
-.gap:hover .plus,.gap .plus:focus{opacity:1}
+.gap:hover .plus,.gap .plus:focus{color:var(--dim)}
 .gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--link,var(--accent))}
 /* the same pill in the seam and on a fold bar: one note looks like one note
    wherever the page has had to put it */
@@ -2269,8 +2269,8 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   border-bottom:1px solid var(--rule)}
 a.toce{display:flex;gap:10px;align-items:baseline;text-decoration:none;
   color:var(--ink);padding:10px 12px;border-bottom:1px solid var(--rule)}
-a.toce:hover{background:var(--hl);--link:var(--on-hl)}
-a.toce:focus{background:var(--hl);--link:var(--on-hl);outline:2px solid var(--accent);outline-offset:-2px}
+a.toce:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+a.toce:focus{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);outline:2px solid var(--accent);outline-offset:-2px}
 a.toce .tocn{flex:0 0 auto;font-family:var(--tl-font,serif);font-size:14px;
   color:var(--link,var(--accent))}
 a.toce .toci{flex:1;font-family:var(--tl-font,serif);font-size:16px;line-height:1.8;
@@ -2308,8 +2308,8 @@ a.toce .toci{flex:1;font-family:var(--tl-font,serif);font-size:16px;line-height:
 a.dlopt{display:block;text-decoration:none;color:var(--ink);
   padding:11px 14px;border-bottom:1px solid var(--rule)}
 a.dlopt:last-child{border-bottom:none}
-a.dlopt:hover{background:var(--hl);--link:var(--on-hl)}
-a.dlopt:focus{background:var(--hl);--link:var(--on-hl);outline:2px solid var(--accent);outline-offset:-2px}
+a.dlopt:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+a.dlopt:focus{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);outline:2px solid var(--accent);outline-offset:-2px}
 a.dlopt b{display:block;font-size:14px;font-weight:600;color:var(--link,var(--accent))}
 a.dlopt span{display:block;font-size:12.5px;line-height:1.55;color:var(--dim);
   margin-top:3px}

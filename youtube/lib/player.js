@@ -7893,7 +7893,7 @@
     function draw(force) {
       var w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h) return;
-      var on = ink('--accent', '#be3455'), off = ink('--faint', '#a2949a');
+      var on = ink('--accent', '#be3455'), off = ink('--faint', '#78696e');
       var dur = span(), now = film.currentTime || 0;
       // drawn again only when something it shows has changed
       var sig = [w, h, Math.round(now * 10), Math.round(dur), wave ? wave.peaks.length : 0,

@@ -8,7 +8,7 @@
    (z 300 against 290), which is why it is the one that answers Escape. */
 .se-root{
   --se-bg:var(--bg,#f3eff1); --se-card:var(--card,#ffffff); --se-ink:var(--ink,#241e21);
-  --se-dim:var(--dim,#635358); --se-faint:var(--faint,#a2949a); --se-rule:var(--rule,#e3d9dd);
+  --se-dim:var(--dim,#635358); --se-faint:var(--faint,#78696e); --se-rule:var(--rule,#e3d9dd);
   --se-accent:var(--accent,#be3455); --se-accentlt:var(--accentlt,#ce5b78);
   --se-accent-fg:var(--accent-fg,#ffffff); --se-hl:var(--hl,#f7dde5);
   --se-boxbg:var(--boxbg,#faf4f6); --se-danger:var(--danger,#9b3327);
@@ -17,7 +17,7 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]):not([data-theme=sepia]) .se-root{
     --se-bg:var(--bg,#171214); --se-card:var(--card,#211a1d); --se-ink:var(--ink,#e6dade);
-    --se-dim:var(--dim,#ac9ba1); --se-faint:var(--faint,#6e6065); --se-rule:var(--rule,#382c31);
+    --se-dim:var(--dim,#ac9ba1); --se-faint:var(--faint,#998a8f); --se-rule:var(--rule,#382c31);
     --se-accent:var(--accent,#ee8aa3); --se-accentlt:var(--accentlt,#d97c93);
     --se-accent-fg:var(--accent-fg,#171214); --se-hl:var(--hl,#3d222a);
     --se-boxbg:var(--boxbg,#2a2024); --se-danger:var(--danger,#e79b84);
@@ -26,7 +26,7 @@
 }
 :root[data-theme=dark] .se-root{
   --se-bg:var(--bg,#171214); --se-card:var(--card,#211a1d); --se-ink:var(--ink,#e6dade);
-  --se-dim:var(--dim,#ac9ba1); --se-faint:var(--faint,#6e6065); --se-rule:var(--rule,#382c31);
+  --se-dim:var(--dim,#ac9ba1); --se-faint:var(--faint,#998a8f); --se-rule:var(--rule,#382c31);
   --se-accent:var(--accent,#ee8aa3); --se-accentlt:var(--accentlt,#d97c93);
   --se-accent-fg:var(--accent-fg,#171214); --se-hl:var(--hl,#3d222a);
   --se-boxbg:var(--boxbg,#2a2024); --se-danger:var(--danger,#e79b84);
@@ -88,7 +88,7 @@
   border:1px solid var(--se-rule);border-radius:8px;padding:4px;background:var(--se-bg)}
 .se-row{display:flex;gap:6px;align-items:flex-start;padding:3px 4px;border-radius:6px}
 .se-row:hover{background:var(--se-card)}
-.se-row.se-wrong{background:var(--se-hl);--link:var(--on-hl,var(--se-accent));outline:1px solid var(--se-danger)}
+.se-row.se-wrong{background:var(--se-hl);--link:var(--on-hl,var(--se-accent));--se-faint:var(--se-dim);outline:1px solid var(--se-danger)}
 .se-n{flex:none;width:2.2em;text-align:right;color:var(--se-faint);font-size:12px;
   padding-top:6px;font-variant-numeric:tabular-nums}
 /* When a caption starts: the six steps of the book's timing editor around

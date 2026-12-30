@@ -127,6 +127,8 @@ body {
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 a { color: var(--link); }
+/* what an empty field says: the browser's grey is 3.7 to 4.2 : 1 (lib/parseh.css) */
+:where(input, textarea)::placeholder { color: var(--chrome-mut); opacity: 1; }
 button { font: inherit; }
 .hidden { display: none !important; }
 [hidden] { display: none !important; }
@@ -614,7 +616,7 @@ table.bt .fa { white-space: nowrap; }
   border: 1px dashed var(--accentlt); border-radius: 8px;
   background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));
 }
-.ex-blank:empty::after { content: attr(data-slot); margin: auto; color: var(--graytx); opacity: .45; font: .72em var(--sans); }
+.ex-blank:empty::after { content: attr(data-slot); margin: auto; color: var(--graytx); font: .72em var(--sans); }
 .ex-bank { min-height: 2.6em; padding: .45em; border-radius: 9px; background: color-mix(in srgb,var(--rulec) 35%,transparent); }
 /* ---- typed answers (a0.8.0): a typed blank, and a sentence translated whole ----
    The field is as wide as its answer (htmlgen._typed_width), never wider than the line; at least 16px, which keeps a
@@ -743,7 +745,7 @@ html[data-mode=mobile] .exercise[data-subtype="fill-blanks"] .ex-bank-hint {
 .ex-pair-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(8em,1fr); gap: .7em; align-items: center; }
 .ex-pair-left { padding: .45em .2em; unicode-bidi: isolate; }
 .ex-match-drop { margin: 0; min-width: 0; }
-.ex-match-drop:empty::after { content: "drop or click to choose"; margin: auto; color: var(--graytx); opacity: .48; font: .7em var(--sans); }
+.ex-match-drop:empty::after { content: "drop or click to choose"; margin: auto; color: var(--graytx); font: .7em var(--sans); }
 .ex-segments .ex-options { gap: .15em; }
 .ex-segments .ex-option { border-radius: 4px; }
 .answer-correct { border-color: var(--ok) !important; background: color-mix(in srgb,var(--ok) 12%,var(--sheet-bg)) !important; }
@@ -1044,6 +1046,11 @@ body[data-page="edit"] .ex-flashcard figure.img:hover img { outline: none; }
 }
 .modal.ex-form-modal .ex-author-field textarea {
   min-height: 4.3rem; font: .9rem/1.42 var(--sans); padding: .48rem .6rem;
+}
+/* the app mode's form in the editor, where static/appdeck.css is not asked for: a field has the page's colours, and is
+   not the browser's white in the dark (where appdeck.css is, its own rules win: this one weighs nothing) */
+:where(.exa-fields :is(textarea, select, input:not([type=checkbox], [type=radio], [type=color], [type=range]))) {
+  border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--chrome-bg); color: var(--chrome-fg);
 }
 .ex-author-field small { line-height: 1.35; }
 /* a jolly field is markdown, written as in the editor, several lines of it */

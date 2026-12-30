@@ -2,8 +2,6 @@
 /* EVERY WORD CAN BE READ: 4.5 : 1 or more on what is under it (3 : 1 for a large heading), light, dark and sepia, on every page of the app mode, of a computer
    and of a computer's mobile pages.  A page is measured with every part it hides shown, and as if the pointer lay on all of it at once: what a hover, a dialog
    or a sheet written into the page changes is measured with it.  The panels a page builds only when they are opened: the second half. */
-/* OWED: Parseh's faint grey (--faint in lib/parseh.css, 2.5 to 3.1 : 1), the colour of hints and labels: whether it is made darker is asked of the owner.
-   Until then its words are left out here (they are given the ink's colour while the others are measured). */
 import { page } from '../stage.mjs';
 import { faint } from './app-looks.mjs';
 
@@ -17,7 +15,7 @@ const all = t => t.see(() => {
   for (const e of document.body.querySelectorAll('*')) { if (e.closest('svg,script,style,template,noscript,textarea,select,.sup')) continue;      // (.sup: a phone's line, a computer's pages give it no colour)
     e.removeAttribute('hidden'); if (/^D(ETAILS|IALOG)$/.test(e.tagName)) e.open = true;
     if (getComputedStyle(e).display === 'none') e.style.setProperty('display', 'block', 'important'); }
-  const s = document.createElement('style'); s.textContent = '*,*::before,*::after{transition:none!important} *{--faint:var(--ink)!important}'; document.head.append(s);
+  const s = document.createElement('style'); s.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}'; document.head.append(s);
 });
 const read = async (t, name) => { await all(t); for (const theme of THEMES) { const f = await faint(t, theme, 'body'); t.eq([f.of > 0, f.out.filter(x => !NOT.test(x))], [true, []], `${name}, ${theme}`); } };
 

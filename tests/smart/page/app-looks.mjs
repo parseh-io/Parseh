@@ -129,13 +129,19 @@ export const faint = (t, theme, sel, least = 4.5) => t.see(([theme, sel, least])
   const lum = c => c.slice(0, 3).map(x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
   const over = (c, g) => c.slice(0, 3).map((x, i) => x * c[3] + g[i] * (1 - c[3]));
   const ground = e => { const on = []; for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3]) { on.push(c); if (c[3] >= .99) break; } } return on.reduceRight((g, c) => over(c, g), [255, 255, 255]); };
+  const known = new Map(), through = e => { if (!e) return 1; let o = known.get(e); if (o === undefined) known.set(e, o = +getComputedStyle(e).opacity * through(e.parentElement)); return o; };
   const out = []; let of = 0;
-  for (const e of document.querySelectorAll(sel)) for (const x of [e, ...e.querySelectorAll('*')]) {
-    if (!x.getClientRects().length || x.closest(':disabled,[aria-disabled=true]') || ![...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-    const cs = getComputedStyle(x), f = rgb(cs.color); if (!f || cs.visibility === 'hidden') continue;
+  for (const x of new Set([...document.querySelectorAll(sel)].flatMap(e => [e, ...e.querySelectorAll('*')]))) {
+    if (!x.getClientRects().length || x.closest(':disabled,[aria-disabled=true],.disabled,.locked,.pp-off,.pg-off,.ex-from-item.off')) continue;
+    // its own words, what a rule writes before or after them, and what an empty field says
+    const says = [[null, [...x.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() && x.textContent.trim()], ...['::before', '::after'].map(p => [p, (/^"(.*\p{L}.*)"$/su.exec(getComputedStyle(x, p).content) || [])[1]]), ['::placeholder', !x.value && x.placeholder]];
+    for (const [pseudo, words] of says) { if (!words) continue;
+    const cs = getComputedStyle(x, pseudo), f = rgb(cs.color); if (!f || cs.visibility === 'hidden') continue;
+    const seen = (pseudo ? +cs.opacity : 1) * through(x);            // what is half transparent lets the ground through
+    if (!seen) continue; f[3] *= seen;
     const g = ground(x), a = lum(over(f, g)), b = lum(g), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), px = parseFloat(cs.fontSize);
     of++;
-    if (r < (/^H\d$/.test(e.tagName) || px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : least)) out.push(`${x.tagName.toLowerCase()} "${x.textContent.trim().slice(0, 30)}" ${r.toFixed(2)}`);
+    if (r < ((x.closest('h1,h2,h3,h4,h5,h6') && px >= 16) || px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : least)) out.push(`${x.tagName.toLowerCase()} "${words.slice(0, 30)}" ${r.toFixed(2)}`); }
   }
   if (was[0] === null) el.removeAttribute('data-theme'); else el.setAttribute('data-theme', was[0]);
   if (was[1] !== null) document.body.setAttribute('data-theme', was[1]); else document.body.removeAttribute('data-theme');

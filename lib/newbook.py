@@ -339,7 +339,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 /* "chosen" wears the chip row's own signature, so it reads here exactly as
    it does on every language row in the toolbox (parseh.css .chip.on) */
-.path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl)}
+.path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .path[aria-checked="true"] :is(span,em){color:var(--ink)}
 .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}
