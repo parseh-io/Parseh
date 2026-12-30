@@ -15,7 +15,6 @@ import unittest
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "lib")]
 
 import bundle  # noqa: E402
 import readerfiles  # noqa: E402

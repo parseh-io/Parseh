@@ -62,7 +62,7 @@ class Running(unittest.TestCase):
 
     def test_without_deno_it_says_so(self):
         with tempfile.TemporaryDirectory() as empty:
-            done = self.run_tool("reach", "-n", "1", path=empty)
+            done = self.run_tool("chapters", "-n", "1", path=empty)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("deno is not on the path", done.stderr + done.stdout)
 
@@ -76,15 +76,15 @@ class Running(unittest.TestCase):
                             "if [ $n = 2 ]; then echo '  FAIL: the second run'; exit 1; fi\necho '  ok'\nexit 0\n"
                             % (counter, counter))
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-            done = self.run_tool("reach", "-n", "3", "--logs", logs, path=bin_dir + os.pathsep + os.environ["PATH"])
+            done = self.run_tool("chapters", "-n", "3", "--logs", logs, path=bin_dir + os.pathsep + os.environ["PATH"])
             self.assertEqual(done.returncode, 1)
             out = done.stdout
             self.assertIn("run 1: green", out)
             self.assertIn("run 2: RED", out)
             self.assertIn("run 3: green", out)
-            self.assertIn("reach: 2 green, 1 red of 3", out)
+            self.assertIn("chapters: 2 green, 1 red of 3", out)
             self.assertIn("1 x FAIL: the second run", out)
-            self.assertTrue((Path(logs) / "reach-2.log").is_file())
+            self.assertTrue((Path(logs) / "chapters-2.log").is_file())
 
 
 if __name__ == "__main__":
