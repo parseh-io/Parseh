@@ -173,6 +173,75 @@ async function asked(srv, made) {
   }
 }
 
+/* THE SAME OF A BOOK'S READER (12-30: a phrase flagged, 45 to 52 px at 360, 390 and 412; none flagged, 48 to 52 px of empty
+   room at 345 and 375), the first opening and the second, which knows what the first came to. */
+async function askedBook(srv) {
+  const url = '/books/persian/mini-fa/reader/';
+  const says = can => async r => { const a = await r.fetch(), j = await a.json(); j.installed.can = can; j.sends = false; await r.fulfill({json: j}); };
+  const ANSWERS = {'can gloss': says(true), 'cannot gloss': says(false), 'no answer to be had': r => r.abort(), 'nothing yet': () => {}};
+  const phone = async width => {
+    const ctx = await browser.newContext({viewport: {width, height: 860}, isMobile: true, hasTouch: true, serviceWorkers: 'block'});
+    await ctx.route(u => u.hostname !== 'localhost' && u.hostname !== '127.0.0.1', r => r.abort());
+    await ctx.addInitScript(() => {
+      localStorage.setItem('parseh_mode', 'mobile'); document.cookie = 'parseh_mode=mobile; Path=/';
+      const S = window.__at = [];
+      (function f() {
+        const t = document.querySelector('.para'), h = document.querySelector('header');
+        if (t && h) S.push([Math.round(t.getBoundingClientRect().top + scrollY), h.offsetHeight, performance.now()]);
+        requestAnimationFrame(f);
+      })();
+    });
+    return ctx;
+  };
+  // whole: the gear in, the answer had, and text and bar as they are for 1.3 s (a taller bar gets its room after one)
+  const opened = async (page, want) => {
+    await page.goto(srv.base + url);
+    await page.waitForFunction(want => {
+      const S = window.__at || [], z = S.at(-1), root = document.documentElement;
+      if (!z || !document.querySelector('header .pg-gear') || !window.ParsehLater || want && !root.classList.contains('m-gloss-own')) return false;
+      let i = S.length - 1;
+      while (i > 0 && S[i - 1][0] === z[0] && S[i - 1][1] === z[1]) i--;
+      return z[2] - S[i][2] > 1300;
+    }, want, {timeout: 50000, polling: 100});
+    return page.evaluate(() => {
+      const z = __at.at(-1), h = document.querySelector('header');
+      return {moved: Math.max(...__at.map(x => Math.abs(x[0] - z[0]))), empty: parseFloat(getComputedStyle(document.body).paddingTop) - h.offsetHeight - 6, bar: h.offsetHeight,
+              small: [...h.querySelectorAll('a,button')].filter(e => e.getClientRects().length && (e.offsetWidth < 44 || e.offsetHeight < 44)).length, past: h.scrollWidth > h.clientWidth};
+    });
+  };
+  for (const flagged of [false, true]) {
+    if (flagged) {
+      const ctx = await phone(430), page = await ctx.newPage();
+      await opened(page);
+      check(await page.evaluate(async () => { const L = ParsehLater, ref = L.refOf(location.pathname);
+        await L.add(L.record({kind: 'book', ref, lang: 'fa', glossLang: 'en', title: 'A book', text: 'a', sub: '1.1-aaaaaaaaaaaa', k: 0, para: '1:1'}));
+        await L.sync();
+        return L.count({ref}) === 1; }), 'a phrase of the book is flagged');
+      await ctx.close();
+    }
+    const todo = [320, 345, 359, 360, 374, 375, 390, 400, 412, 430, 480].flatMap(width => Object.keys(ANSWERS).map(what => ({width, what}))), bad = [], cases = todo.length;
+    await Promise.all(Array.from({length: AT_ONCE}, async () => {
+      for (let c; (c = todo.shift());) {
+        const ctx = await phone(c.width), page = await ctx.newPage();
+        if (flagged) {                                // this device has heard of the flag, and learnt no height
+          await opened(page);
+          await page.waitForFunction(() => ParsehLater.count({ref: ParsehLater.refOf(location.pathname)}) === 1);
+          await page.goto('about:blank');
+          await page.goto(srv.base + '/licences/');
+          await page.evaluate(() => localStorage.removeItem('bk_barroom'));
+        }
+        await page.route(/glossjob\/state/, r => Promise.resolve(ANSWERS[c.what](r)).catch(() => {}));
+        for (const time of ['first', 'second']) {
+          const g = await opened(page, c.what === 'can gloss'), lines = c.width < 360 && flagged ? 2 : 1;
+          if (g.moved > 1 || Math.abs(g.empty) > 1 || g.bar > lines * 62 || g.small || g.past) bad.push(`${c.width}, ${c.what}, the ${time} time: ${JSON.stringify(g)}`);
+        }
+        await ctx.close();
+      }
+    }));
+    check(!bad.length, `a book on a phone${flagged ? ', a phrase flagged' : ''}: whatever the computer says of glossing, the text keeps its place and no empty room is left, the first time and the second (${cases} cases)`, bad.join(' | '));
+  }
+}
+
 /* A PAGE WITHOUT THE "?" AND THE GUIDE LINK IS A PAGE: their scripts are written into the head, so a copy a device has not
    got, asked of a computer that says nothing, held a kept page blank for half a minute (lib/sw.js EXTRAS). */
 async function without(srv) {
@@ -220,6 +289,7 @@ try {
     check(settings.length >= 10, `Settings' own index names its pages: ${settings.join(' ')}`);
     await table(browser, srv.base, [...PAGES, ['Settings', null, () => '/settings/'], ...settings.map(u => ['Settings, ' + u.split('/').slice(2, -1).join(' '), null, () => u])], made);
     if (ONLY.test('the player')) await asked(srv, made);
+    if (ONLY.test('a book on a phone')) await askedBook(srv);
     await without(srv);
     await stopped(srv);
   }

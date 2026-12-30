@@ -503,7 +503,7 @@ html.m-reader[data-mode=mobile] #rgbox .olr > .olk{line-height:44px}
 html.m-reader[data-mode=mobile].m-gloss-own #rgback{top:var(--headh, 57px)}
 /* the bar away, there is nothing to leave clear: the dim reaches the top of the screen, under the clock too */
 html.m-reader[data-mode=mobile].m-gloss-own body.barhidden #rgback{top:0}
-html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:30}
+html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:11}
 html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
 /* IN THE APP THE DOOR IS A ROW OF THE ⚙'S FIRST THEME, beside Names (lib/parseh.js): the app's bar fills the header's
    one line, so the button stood on a second line of its own, with the ✎ the bar's Edit already wears */
@@ -515,8 +515,8 @@ html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{di
    icon, as ☰ is the contents': its words stay in it, so a screen reader names it and ? says its title.  From 375px
    wide the targets stay 48px with tighter gaps; under it they are 44px.  A job running shows as a dot on it (its
    count is still in its words).  Without .m-gloss-own none of this applies: the header is a0.8.6's exactly. */
-html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:4px;padding:6px 8px}
-@media (max-width:479px){
+html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:6px 4px;padding:6px 8px}
+@media (max-width:503px){
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header #rgn{font-size:0;padding:0;position:relative;
     align-items:center;justify-content:center}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header #rgn::before{content:"\270E";font-size:20px;line-height:1}
@@ -533,6 +533,19 @@ html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:4px;paddin
 @media (max-width:344px){      /* the player's seven, a flag's among them: 308px of targets on the one line of 320 */
   html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:1px;padding-inline:3px}
   html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) a.home.glyph{padding-inline:4px}
+}
+/* THE READER'S, seven and a flag's: one line at every width too, so the page guesses nothing (lib/parseh.js barRoom).  The
+   flag's has a line of its own under 360px, as without the button */
+@media (max-width:427px){ html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:2px;padding-inline:4px} }
+@media (max-width:407px){
+  html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){padding-block:8px}
+  html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) :is(button,a.home){min-height:44px;min-width:44px;padding-inline:0}
+}
+@media (max-width:375px){ html.m-reader[data-mode=mobile].m-gloss-own header{padding-inline:7px} }
+@media (max-width:373px){ html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:0} }
+@media (max-width:359px){
+  html.m-reader[data-mode=mobile].m-gloss-own header,html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){gap:3px 1px;padding-inline:3px}
+  html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) button.later-btn{min-height:48px}
 }
 /* a note in a seam is written on the device in the app mode (a0.7.1 3D, decision 8): its + and the viewer's ✎ stay
    there, and the editor opens as a page of its own (lib/devkit.js, notesAsPages); a phone's browser stays a reader */
