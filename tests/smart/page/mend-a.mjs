@@ -75,3 +75,26 @@ page('study: right, and the ⓘ open meanwhile', at('typed blank'), async t => {
   await save.go();
   t.ok(await t.see(() => !!document.activeElement.closest('.wd-sheet')), 'the sheet opened while the answer is written keeps the keyboard');
 });
+
+/* A LANGUAGE THAT HAS ONLY WORDS (serve.py hub_counts, lib/parseh.js langApply): chosen once, it stays chosen. */
+const KEPT = t => t.see(() => localStorage.getItem('parseh_lang'));
+page('hub: a language with only words is kept', {scene: 'words/hub', form: 'desk', open: false}, async t => {
+  await t.open('/words/?all');
+  await t.press('.wd-langs a[data-pick=it]');
+  const counts = t.holdAnswer(/GET \/__hub\/counts/);
+  await t.open('/');
+  await counts.go();
+  t.eq([await t.count('.hub-browser .parseh-langs .chip.on[data-pick=it]'), await KEPT(t)], [1, 'it'], 'the late counts bring its chip, lit, and leave the choice alone');
+  await t.press('.hub-browser a.door[href="/words/"]');
+  t.eq(await t.see(() => location.pathname), '/words/it-en/', 'Words opens the pair chosen, not the list');
+});
+page('hub: a page with nothing in the language leaves the choice', {scene: 'words/hub', form: 'desk', open: true}, async t => {
+  await t.see(() => localStorage.setItem('parseh_lang', 'it'));
+  for (const path of ['/m/books/', '/studio/', '/exercises/']) {
+    await t.open(path);
+    t.eq([await t.count('.parseh-langs .chip.on[data-pick=all]') > 0, await KEPT(t)], [true, 'it'], path + ' shows all, and Italian stays chosen');
+  }
+  await t.see(() => localStorage.setItem('parseh_lang', 'zz'));
+  await t.open('/m/books/');
+  t.eq(await KEPT(t), 'all', 'a code that is no language of Parseh is put right');
+});
