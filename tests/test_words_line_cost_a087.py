@@ -135,6 +135,22 @@ def _made_pack(corpus, folder):
     return at
 
 
+def _routes_once():
+    """lookup._routes (the ways to take a word's endings off) worked out once per word, each caller given a list of its
+    own.  It lies UNDER the three rules compared here, which keep look-ups, hyphens and parses: with them off, those
+    are all made again, from the same endings."""
+    real, had = lookup._routes, {}
+
+    def routes(word, L, depths=None):
+        if depths is not None:
+            return real(word, L, depths)
+        k = (lookup.DICT_DIR, L.key, word)
+        if k not in had:
+            had[k] = real(word, L)
+        return list(had[k])
+    return mock.patch.object(lookup, "_routes", routes)
+
+
 class RealPack(unittest.TestCase):
     def test_the_300_lines_byte_for_byte(self):
         import getanalysis
@@ -148,6 +164,9 @@ class RealPack(unittest.TestCase):
         lookup.DICT_DIR = os.environ.get("PARSEH_TEST_DICT") or lookup.DICT_DIR
         getanalysis.FOLDER = os.environ.get("PARSEH_TEST_ANALYSIS") or getanalysis.FOLDER
         installed.needs_dictionaries(self, "fa")
+        once = _routes_once()
+        once.start()
+        self.addCleanup(once.stop)
         try:
             import analyzer
             with mock.patch.object(wordgen, "RULE_LOOKUP_MEMO", False), \

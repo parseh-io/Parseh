@@ -413,22 +413,34 @@ def _read_caches():
 _CACHES = []
 
 
-def clear_read_caches():
+# what is made from the dictionary's and the frequency list's files ALONE, whatever is read after (the list of the
+# entries of several words, seconds to make for one language; the headwords; the ranks): made once for the class.  The
+# engine empties them itself where a file changes (glossunits._fresh_dictionaries)
+FROM_THE_FILES = {("glossunits", "_ENTRIES"), ("glossunits", "_FA_HEADS"), ("lookup", "_FREQ")}
+
+
+def clear_read_caches(files=False):
+    """Everything a sentence read before left behind; with `files`, also the tables made from the files."""
     import sys
     if not _CACHES:
         _CACHES.extend(_read_caches())
     import importlib
     for name, k in _CACHES:
-        getattr(importlib.import_module(name), k).clear()
+        if files or (name, k) not in FROM_THE_FILES:
+            getattr(importlib.import_module(name), k).clear()
     sys.modules["lookup"]._CONNS.__dict__.clear()
 
 
 class OnTheInstalledDictionary(unittest.TestCase):
     """choose_at on the Persian dictionary installed in the checkout, as the pages lane drives it."""
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         # another suite's tests (test_glossunits) read a temporary dictionary and leave what they read in the
         # modules' caches: this class reads the installed one, so it starts from empty caches
-        clear_read_caches()
+        clear_read_caches(files=True)
+
+    def setUp(self):
+        clear_read_caches()             # and each test from none of another's sentences
         # the old line's rules (lib/glosspairs.json reads fa-en by the joint division where its two translators are
         # installed; TheLinePerPairIsData tests that): these tests pin the old line, whatever is installed
         p = mock.patch.object(G, "JOINT", False)
