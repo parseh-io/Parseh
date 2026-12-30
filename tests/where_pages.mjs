@@ -230,6 +230,38 @@ async function translateBothPart() {
   await seen(async () => await translated() >= 2, 'and the lines are here', {ms: 40000});
 }
 
+/* THE PASSAGES' LANGUAGE, not the headword's (a bilingual dictionary explains Persian in English): a reader of Italian, and
+   a Linux box that translates only Persian into Italian */
+async function passagesPair() {
+  const only = {PARSEH_TRANSLATORS: TRANSLATORS + 'fixedline.py', PARSEH_FIXEDLINE_PAIRS: 'fa-it'};
+  extra = {fake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + 'pageline.py'}}, boxFake: {env: only}};
+  await pair(tree => py('tests/dictdoor_harness.py', 'fixture', tree + '/dict', '--bilingual'));
+  extra = null;
+}
+async function passagesPart() {
+  await page.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
+  const open = async q => {
+    const r = await (await fetch(`${mac.base}/dictionary/api/search?lang=fa&q=${encodeURIComponent(q)}`)).json();
+    const id = (r.groups || []).flatMap(g => g.entries).map(e => e.id).filter(i => /bilingual/.test(i))[0] || r.entries[0].id;
+    await page.goto(`${mac.base}/dictionary/fa/e/${encodeURIComponent(id)}`);
+    await page.waitForSelector('[data-dd-where]');
+    eq(await page.locator('[data-dd-to]').inputValue(), 'it', q + ' for a reader of Italian');
+  };
+  const send = () => page.locator('[data-dd-send]');
+  await open('ساختن');                                     // its one passage is English
+  await page.locator('[data-dd-translate]').click();
+  await seen(async () => await send().locator('[data-pc]').count() === 1, 'none here for English into Italian: the paired computers, by name', {show: async () => flat(await page.locator('main').innerText())});
+  const said = flat(await send().innerText()), able = await send().locator('[data-pc]').isEnabled();
+  await shoot(page, 'passages');
+  if (able) { await send().locator('[data-pc]').click(); await sleep(1500); console.log('  pressed:', flat(await send().innerText())); }
+  check(!able && /Linux box has no translator for English into Italian/.test(said), 'the Linux box is not offered what it cannot translate, and why: ' + said);
+  await open('شدن');                                       // a Persian example, then two English definitions
+  await seen(async () => await option('Linux box').count() === 1, 'the Persian example can go to the Linux box');
+  await page.locator('[data-dd-translate]').click();
+  await seen(async () => await translated() === 1, 'and its translation is here, the English ones left for another press', {ms: 20000, show: async () => flat(await page.locator('main').innerText())});
+  await shoot(page, 'passages-mixed');
+}
+
 async function shelfOf(tree) {
   // the Persian fixture book and video, every gloss of both taken off
   await py('tests/glossjob_harness.py', 'build', tree);
@@ -661,6 +693,61 @@ async function readingPart() {
   await shoot(page, 'review-after');
 }
 
+/* A LINUX BOX WITH a0.8.7, which prepares what Parseh doubted and no more, and never an entry (docs/sync.md, `review`) */
+async function olderPair() {
+  extra = {box: {reviews: true}};
+  await pair();
+  extra = null;
+}
+async function olderPart() {
+  const box_ = page.locator('.pr-box'), text = async () => flat(await box_.innerText().catch(() => ''));
+  const theirs = box_.locator('.pj-where label', {hasText: 'Linux box'}), prep = box_.locator('button', {hasText: /^Prepare the folder/});
+  const review = async () => {
+    await page.goto(at);
+    const asked = page.waitForResponse(r => /__jobs\/where$/.test(r.url()) && r.request().postDataJSON().kind === 'review');
+    await page.locator('[data-dd-review]').click();
+    const j = await (await asked).json();
+    await prep.waitFor();
+    await sleep(300);
+    return j;
+  };
+  const at = `${mac.base}/dictionary/it/e/${encodeURIComponent(await entry('it', 'casa'))}`;
+  await page.goto(at);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');
+  await page.locator('[data-dd-gloss]').click();
+  await page.locator('[data-dd-gloss-start]').click();
+  await page.locator('[data-dd-review]').waitFor({timeout: 60000});
+  const there = (await review()).computers[0].id;
+  await shoot(page, 'older-entry');
+  eq(await theirs.locator('input:enabled').count(), 0, 'the review of an entry does not offer the Linux box');
+  check(await prep.isEnabled(), 'this computer prepares it');
+  // the last review, of a book, was prepared there: nothing is chosen in its place, and nothing runs until a person chooses
+  await post(mac, '/__jobs/where', {kind: 'review', args: {}, keep: there});
+  await review();
+  await seen(async () => /Choose where it runs/.test(await text()), 'the last place cannot do this one: the choice is asked', {ms: 8000, show: text});
+  await shoot(page, 'older-entry-last');
+  check(!await theirs.locator('input').isEnabled() && /Linux box has an older Parseh, which cannot do this/.test(await theirs.innerText()), 'the Linux box still not offered, and why');
+  check(!await prep.isEnabled(), 'and nothing is prepared before it');
+  await box_.locator('.pj-where label', {hasText: 'This computer'}).click();
+  await seen(() => prep.isEnabled(), 'chosen, it can be');
+}
+/* the same for a book: the box is offered, for the one level it knows */
+async function olderBookPart() {
+  const box_ = page.locator('.pr-box'), text = async () => flat(await box_.innerText().catch(() => ''));
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await page.click('#rgn');
+  await page.locator('button', {hasText: 'Have an AI assistant review'}).first().click();
+  await box_.locator('.pj-where label', {hasText: 'Linux box'}).click();
+  const go = box_.locator('[data-pr-send]');
+  await go.waitFor();
+  await box_.locator('[data-pr-level=all] input').click();
+  await seen(async () => /Linux box is an older version: it can prepare only what Parseh doubted/.test(await text()), 'everything: said to be more than it can', {show: text});
+  check(await go.isDisabled(), 'and it cannot be pressed');
+  await shoot(page, 'older-book');
+  await box_.locator('[data-pr-level=doubted] input').click();
+  await seen(async () => await go.isEnabled(), 'what Parseh doubted: it can', {show: text});
+}
+
 async function narrationPair() {
   extra = {mac: {...CAPS, narration: true}, box: {...CAPS, narration: true}, fake: {}};
   narrated = true;
@@ -758,6 +845,8 @@ async function latePart() {
 const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
                   translate: [translators('pageline.py', 'fixedline.py'), translateAwayPart], translateboth: [translators('fixedline.py', 'fixedline.py'), translateBothPart],
+                  older: [olderPair, olderPart], olderbook: [othersPair, olderBookPart],
+                  passages: [passagesPair, passagesPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
                   texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
 async function stop() {

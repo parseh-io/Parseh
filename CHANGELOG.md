@@ -12,6 +12,7 @@
 - Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- App: a Dictionary definition is sent to a computer that translates its language, not the word's; none is lost on the way
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds

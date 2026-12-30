@@ -32,8 +32,10 @@ const SHOTS = Deno.env.get('SHOTS') || '';
 const text = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
 
 Deno.env.set('PARSEH_TRANSLATORS', FIX + '/fixedline.py');          // the computer's (the partner takes this env)
+Deno.env.set('PARSEH_FIXEDLINE_PAIRS', 'it-en,en-it');              // and English into Italian, for a Persian word explained in English
 const RUN = Deno.env.get('DD_RUN') || `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-dict-${crypto.randomUUID().slice(0, 8)}`;
-await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/device/dict']);
+await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/device/dict', '--bilingual']);
+for (const f of ['it', 'ar', 'ar.egy', 'ar.lev']) await Deno.remove(`${RUN}/device/dict/${f}.db`);      // the Persian one alone
 // THE COMPUTER HAS NO DICTIONARY OF ITS OWN, whatever this checkout's dict/ holds (core's tree links twenty): its
 // tree's own empty dict/ (tests/cardkit_harness.py reads a tree's dict/ where it has one), so it can gloss no pair and
 // says so, and its door says no Italian dictionary is here, on any computer
@@ -119,6 +121,22 @@ try {
   const kept = [...Deno.readDirSync(dev.tree + '/root/dictionary/it')].map(e => e.name);
   assert(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
   await shoot(page, 'entry-translated');
+
+  // THE PASSAGES' LANGUAGE IS ASKED, not the headword's: ساختن is explained in English, which the computer translates into
+  // Italian; it has nothing for Persian into Italian, and was not offered
+  const bp = await dev.newPage('phone');
+  await bp.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
+  await bp.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent('ساختن'), {timeout: 60000});
+  await bp.locator('.dd-hits a.dd-head[href*="bilingual"]').first().click();
+  await bp.waitForSelector('.dd-senses', {timeout: 30000});
+  await bp.locator('[data-dd-translate]').click();
+  const bs = bp.locator('[data-dd-send] [data-pc]').first();
+  await bs.waitFor({timeout: 30000});
+  if (SHOTS) await bp.screenshot({path: SHOTS + '/passages-language.png'});
+  assert(await bs.isEnabled(), 'an English definition into Italian: the computer that translates it is offered: ' + (await bp.locator('[data-dd-send]').innerText()).replace(/\s+/g, ' '));
+  await bs.click();
+  await bp.waitForFunction(f => [...document.querySelectorAll('[data-dd-mt]')].some(x => x.textContent.includes(f)), FIXED, {timeout: 90000, polling: 200});
+  await bp.close();
 
   // AN ONLINE ENTRY READ BY THE APP SAYS SO: the app's object is a stand-in answering the tests' made-up capture
   const cap = JSON.parse(await py(['-c', 'import sys, json\nsys.path[:0] = ["lib", "tests"]\nfrom test_onlinedict_capture import ONE, WORD\nprint(json.dumps([ONE, WORD]))']));

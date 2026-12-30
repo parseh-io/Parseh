@@ -476,8 +476,10 @@ and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers
   one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
   `follow`, `cancel`), offered to the computer chosen. On a computer the same choice is drawn only where a paired
   one can translate the pair too (a0.8.8).
+  - One language a press here too (a0.8.8): the computers are asked with the language of the passages about to go, which
+    in a bilingual dictionary is not always the headword's, and only those passages are sent (`keys`).
   - Doors: `GET /dictionary/api/where?lang&to` (the paired computers and whether each can), `POST
-    /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer"}` -> `{"jobs": [{"hash", "job"}]}`,
+    /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer", "keys"}` -> `{"jobs": [{"hash", "job"}]}`,
     `GET /dictionary/api/follow?jobs=<id,...>`, `POST /dictionary/api/cancel {"jobs"}`.
   - What comes back is kept as a translation made here would be.
 
