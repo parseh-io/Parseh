@@ -3,6 +3,7 @@
    drawings; the button that compiles it; and the same as the website has it, with the website's bar.  Opened from the disk with no
    Parseh at all: journey/settings-guide.mjs.  What its door gives and refuses: fn/settings-guide.py. */
 import { page } from '../stage.mjs';
+import { faint } from './app-looks.mjs';
 
 const G = '/guide/', S = G + 'site/', SHOW = S + 'showcase.html', COLOURS = S + 'dialect/colours-and-pronunciation.html', CODE = S + 'writing-this-guide/code-blocks.html';
 const at = {scene: 'guide/served', form: 'desk'}, clip = {allow: ['clipboard-read', 'clipboard-write']}, copied = t => t.see(() => navigator.clipboard.readText());
@@ -30,6 +31,16 @@ page('the colours', {...at, open: SHOW, storage: {parseh_theme: 'light'}}, async
   const look = () => t.see(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.g-article .sheet')).backgroundColor, localStorage.getItem('parseh_theme'), document.documentElement.dataset.sheet]), seen = [];
   for (let i = 0; i < 3; i++) { await t.press('[data-parseh-theme]'); seen.push(await look()); } t.eq(seen.map(x => [x[0], x[2], x[3], x[4]]), [['dark', 'rgb(33, 26, 29)', 'dark', 'dark'], ['sepia', 'rgb(248, 242, 226)', 'sepia', 'sepia'], ['light', 'rgb(255, 255, 255)', 'light', 'paper']], '◐ goes through the three, the sheet the studio’s own in each, and the choice is kept'); t.eq(new Set(seen.map(x => x[1])).size, 3, 'each with its ground');
   t.eq(await t.see(() => [document.querySelector('.g-article .sheet > p'), document.querySelector('.g-top')].map(e => /Pagella/.test(getComputedStyle(e).fontFamily))), [true, false], 'the text in the studio’s letters, the bar in the toolbox’s'); await t.press('[data-parseh-theme]'); await t.open('/'); t.eq(await t.attr('html', 'data-theme'), 'dark', 'chosen here, it is the hub’s too');
+});
+/* every word of a page on its ground, in each theme; not a colour that the page's author wrote as a number (its examples
+   show some), nor a sign that has colours of its own (❌) */
+for (const [name, p] of [['the front page', G], ['the showcase, a search open', SHOW], ['colours', COLOURS], ['code', CODE]]) page(`every word is dark enough in every theme: ${name}`, {...at, open: p}, async t => {
+  if (p === SHOW) { await t.type('[data-guide-search]', 'nested fences'); await t.settle(); }
+  const own = await t.see(() => [...document.querySelectorAll('.g-article [style*="color"]')].map(e => e.textContent.trim()).filter(Boolean));
+  for (const v of ['light', 'dark', 'sepia']) {
+    await theme(t, v); const f = await faint(t, v, 'body');
+    t.eq([f.of > 300, f.out.filter(x => !x.includes('"❌"') && !own.some(o => x.includes(`"${o.slice(0, 30)}"`)))], [true, []], `${name}, ${v}`);
+  }
 });
 page('the search', {...at, open: SHOW}, async t => {
   await t.type('[data-guide-search]', 'nested fences'); t.eq((await t.texts('.g-results a .g-r-t'))[0], 'Code blocks', 'the page that says it comes first'); await t.key('Enter'); await t.settle(); t.eq(await t.see(() => location.pathname), CODE, 'Enter opens it');
@@ -82,6 +93,11 @@ for (const [scene, form] of [['guide/served', 'desk'], ['guide/served', 'mobile'
   if (form !== 'desk') return; await t.press('[data-guide-side]'); await t.move(400); t.eq((await point(t, 'تند'))?.by, true, 'with the contents put away it goes with its word'); await leave(t);
   await point(t, await t.see(() => [...document.querySelectorAll('.fa[data-fa]')].findIndex(s => !s.dataset.translit && !s.dataset.kana && !s.parentElement.dataset.translit && !s.parentElement.dataset.kana && s.getClientRects().length && !s.closest('.g-code')))); t.eq(await cloud(t), null, 'a word of which nothing is known opens none');
 });
+page('what a page carries for the cloud', {...at, open: COLOURS}, async t => {
+  const has = () => t.see(() => ({layers: document.querySelectorAll('.g-cloud-layer').length, script: !!document.querySelector('script[src$="_parseh/app.js"]'), langs: JSON.parse(document.getElementById('langs-json')?.textContent || '[]').map(l => l.code), furniture: document.querySelectorAll('.xp-bar, .xp-unsaved, .xp-foot, #toast').length}));
+  const h = await has(); t.eq([h.layers, h.script, ['fa', 'ja', 'it'].filter(c => !h.langs.includes(c)), h.furniture], [1, true, [], 0], 'one place for it, the languages it is set in, and nothing of an exported page’s');
+  await t.open(S + 'getting-started/installing.html'); t.eq(await has(), {layers: 0, script: false, langs: [], furniture: 0}, 'a page with no such word loads nothing for it');
+});
 for (let part = 0; part < 3; part++) page(`the cloud on every page that has such a word, part ${part + 1}`, {...at, storage: {parseh_theme: 'light'}}, async t => {
   const all = t.notes.marked, wrong = [], seen = new Set(); for (const p of all.filter((_, i) => i % 3 === part)) { await t.open(S + p);
     const first = await t.see(() => { const out = {}; [...document.querySelectorAll('.fa[data-fa]')].forEach((s, i) => { const w = s.parentElement; if ((s.dataset.translit || s.dataset.kana || w.dataset.translit || w.dataset.kana) && s.getClientRects().length && !s.closest('.exercise, details:not([open])') && !(s.lang in out)) out[s.lang] = i; }); return out; });
@@ -131,4 +147,25 @@ for (const form of ['desk', 'mobile']) for (const dark of [false, true]) page(`o
 });
 page('on the web, from page to page', {scene: 'guide/on the web', form: 'desk', open: true, refusals: [/__status/]}, async t => {
   await mark(t, '#g-nav a', 'The showcase', 'go'); await t.see(() => { for (let d = document.querySelector('[data-go]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }); await t.press('[data-go]'); await t.settle(); t.eq([await t.see(() => location.pathname), await t.count('.exercise') > 5, await t.see(() => getComputedStyle(document.querySelector('.g-article .sheet')).boxShadow !== 'none')], [SHOW, true, true], 'a page opens, dressed, its exercises drawn'); await t.press('a.g-prev'); await t.settle(); t.eq(await t.see(() => location.pathname.startsWith('/guide/') && !location.pathname.endsWith('showcase.html')), true, 'and the one before it');
+});
+
+/* a site of GitHub's own lies under its repository's name: the published pages are opened there and followed, none written for it */
+for (const form of ['desk', 'mobile']) page(`on the web, under a folder named Parseh: ${form}`, {scene: 'guide/on the web, another folder', form, open: true}, async t => {
+  const at = () => t.see(() => location.pathname), dressed = () => t.see(() => getComputedStyle(document.querySelector('.g-article .sheet')).boxShadow !== 'none');
+  await mark(t, '#g-nav a', 'The showcase', 'go');
+  await t.see(() => { for (let d = document.querySelector('[data-go]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+  if (form === 'mobile') { await t.press('[data-guide-side]'); await t.move(600); }
+  await t.press('[data-go]'); await t.settle();
+  t.eq([await at(), await dressed(), await t.count('.exercise') > 5], ['/Parseh/site/showcase.html', true, true], `${form}: a page chosen from the contents opens, dressed, its exercises drawn`);
+  t.ok(await t.count('figure.video iframe') > 0 && !await t.count('a.g-yt'), `${form}: and its film has the player`);
+  await t.press('a.g-prev'); await t.settle();
+  t.eq([/^\/Parseh\/site\//.test(await at()), await at() !== '/Parseh/site/showcase.html', await dressed()], [true, true, true], `${form}: the way back leads to the page before it, in the same folder`);
+  await t.open('/Parseh/site/books/levels.html');
+  t.eq(await t.see(async () => { const own = [...document.querySelectorAll('.g-article img')].filter(i => i.src.startsWith(location.origin)); for (const i of own) i.loading = 'eager'; await Promise.all(own.map(i => i.decode().catch(() => 0))); return [own.length > 1, own.filter(i => !i.naturalWidth).map(i => i.src)]; }), [true, []], `${form}: the pictures of a page are there`);
+  const to = await t.see(() => { const a = [...document.querySelectorAll('.g-article a[href]')].find(a => a.origin === location.origin && a.pathname !== location.pathname && a.getClientRects().length && a.textContent.trim()); a.setAttribute('data-link', ''); return a.pathname; });
+  await t.press('[data-link]'); await t.settle();
+  t.eq([/^\/Parseh\/site\//.test(to), await at(), await t.count('h1')], [true, to, 1], `${form}: a link in the text leads to its page`);
+  if (form === 'mobile') { await t.press('[data-guide-side]'); await t.move(600); }          // (it waits with the contents)
+  await t.type('[data-guide-search]', 'nested fences'); await t.key('Enter'); await t.settle();
+  t.eq(await at(), '/Parseh/site/writing-this-guide/code-blocks.html', `${form}: and what the search finds to its own`);
 });

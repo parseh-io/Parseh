@@ -813,8 +813,9 @@ inside `sync.blobs`, up to `BATCH_BYTES` (8 MiB) and `BLOBS_BATCH` (400) files
 a call; a bigger one is named in `"big"` and comes in chunks with `sync.blob`,
 as before, and what did not fit is `"later"`. Each file is still checked by its
 sha256 and written into `incoming/` whole: the files of one answer are written,
-put on disk together (`_flush_files`: one `syncfs` on Linux, else an `fsync`
-each), and only then renamed to their names. What a deck's sync still spends
+put on disk together (`_flush_files`: these files only, never the whole
+filesystem, which would wait for every other program's data), and only then
+renamed to their names, and the folder after them. What a deck's sync still spends
 its time on is the write of each unit: its journal is written and synced to
 disk (file and folder) one unit at a time. The send direction batches the same
 way (`sync.puts`, below). A partner older than a0.8.0 refuses the unknown op

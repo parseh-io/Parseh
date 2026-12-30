@@ -46,17 +46,21 @@ import tasks                                                       # noqa: E402
 REAL_TASKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "tasks")
 
 
-def settle_tasks(limit=5.0):
-    """The job's task writes its last record after the job ends: waited for while the store is still the temp one."""
-    end = time.time() + limit
-    while time.time() < end:
+PICTURE = r"/pictograms/\d+/"          # a picture asked of the static host
+
+
+def settle_tasks():
+    """The job's own thread, waited for to its end, however long that takes this computer: it writes the task's last
+    record after the job is over, while the store is still the temporary one.  There is no limit here: a thread that
+    never ends is stopped with its whole module by tests/run.py (--timeout), which says so in red."""
+    while True:
         with tasks._LOCK:
             th = [t.get("_thread") for t in tasks._TASKS.values() if t.get("kind") == "arasaac"]
         th = [x for x in th if x is not None and x.is_alive()]
         if not th:
             return
         for x in th:
-            x.join(max(0.0, end - time.time()))
+            x.join()
 
 
 class Tree(unittest.TestCase):
@@ -78,6 +82,8 @@ class Tree(unittest.TestCase):
             mock.patch.object(ga, "MIN_RECORDS", 5),
             mock.patch.object(ga, "PAUSE", 0.0),
             mock.patch.object(ga, "RETRIES", (0, 0, 0)),
+            # an answer is waited for however long it takes: a picture held back, or a busy computer, is no dead line
+            mock.patch.object(ga._Session.__init__, "__defaults__", (None,)),
             # a job is a task since a0.8.3 (lib/tasks.py): its records go to the temporary tree, never config/
             mock.patch.object(tasks, "STORE", str(self.tmp / "config" / "tasks")),
         ]
@@ -87,9 +93,11 @@ class Tree(unittest.TestCase):
         ga._FACTS.clear()
         ga.JOB.clear()
         self.said = []
+        self._held = self._go = None
 
     def tearDown(self):
-        ga.stop_all(3)
+        self.let_go()
+        ga.stop_all(0)                  # asked to stop, and then waited for to its end
         settle_tasks()
         for p in reversed(self.patches):
             p.stop()
@@ -110,13 +118,26 @@ class Tree(unittest.TestCase):
         folder = self.dir / "pictograms"
         return sorted(int(p.stem) for p in folder.glob("*.png")) if folder.is_dir() else []
 
-    def wait(self, what, ms=15000):
-        end = time.time() + ms / 1000
-        while time.time() < end:
-            if what():
-                return True
-            time.sleep(0.02)
-        self.fail("timed out waiting for " + what.__doc__ if what.__doc__ else "a condition")
+    def hold_at(self, n):
+        """The host keeps its n-th picture in its hands until let_go(): a job begun after this stands there, that
+        picture asked for and not answered, and is under way for as long as the test needs it to be."""
+        held, go = self._held, self._go = threading.Event(), threading.Event()
+
+        def hand():
+            held.set()
+            go.wait()
+        self.fake.after[PICTURE] = (n, hand)
+
+    def until_held(self):
+        """The job has come to the picture the host holds; one that ends before it is said so."""
+        while not self._held.wait(0.02):
+            if not ga.running():
+                self.fail("the job ended before it asked for the picture the host holds: %r" % ga.job())
+
+    def let_go(self):
+        self.fake.after.pop(PICTURE, None)
+        if self._go is not None:
+            self._go.set()
 
 
 class Names(unittest.TestCase):
@@ -565,7 +586,7 @@ class Trouble(Tree):
         with mock.patch.object(ga, "API", "http://127.0.0.1:9/v1"):
             answer, status = ga.start(["en"], 300)
             self.assertEqual((answer["ok"], status), (True, 200))
-            self.wait(lambda: not ga.running())
+            settle_tasks()
         j = ga.job()
         self.assertTrue(j["error"], j)
         self.assertFalse(j["stopped"])
@@ -703,16 +724,20 @@ class Remove(Tree):
         self.assertFalse(ga.installed())
 
     def test_nothing_is_removed_while_it_is_being_fetched(self):
-        self.world.delay = 0.05
+        self.hold_at(2)
         answer, status = ga.start(["en"], 300)
         self.assertEqual(status, 200)
-        self.wait(lambda: self.fake.count(r"/pictograms/\d+/") >= 2)
+        self.until_held()
         with self.assertRaises(ga.ArasaacError) as cm:
             ga.remove()
         self.assertEqual(cm.exception.code, "busy")
         self.assertTrue(self.dir.exists())
         self.assertTrue(ga.stop())
-        self.wait(lambda: not ga.running())
+        self.let_go()
+        settle_tasks()
+        self.assertFalse(ga.running())
+        ga.remove()                                         # and once it is over it can be
+        self.assertFalse(self.dir.exists())
 
     def test_a_name_that_is_not_a_language_is_never_a_path_to_remove(self):
         self.build(("en",), 300)
@@ -732,17 +757,23 @@ class Job(Tree):
     n = 14
 
     def test_a_job_runs_on_a_thread_says_how_far_and_ends_in_done(self):
-        self.world.delay = 0.02
-        answer, status = ga.start(["en", "fr"], 300)
-        self.assertEqual((answer, status), ({"ok": True}, 200))
-        self.wait(lambda: ga.job().get("phase") == "pictures" and ga.job().get("done", 0) >= 3)
+        self.hold_at(4)
+        # (the bar is told of its count four times a second at most, lib/download.py's TICK: here every time)
+        with mock.patch.object(download, "TICK", 0):
+            answer, status = ga.start(["en", "fr"], 300)
+            self.assertEqual((answer, status), ({"ok": True}, 200))
+            self.until_held()
         j = ga.job()
         self.assertTrue(j["running"])
+        self.assertEqual((j["phase"], j["done"], j["fetched"]), ("pictures", 3, 3), "the fourth is on its way")
         self.assertEqual((j["total"], j["resolution"], j["locales"]), (self.n, 300, ["en", "fr"]))
         again, status = ga.start(["en"], 300)
         self.assertEqual((again, status), ({"ok": True, "already": True}, 200), "the same job: not a second one")
-        self.wait(lambda: not ga.running())
+        self.let_go()
+        settle_tasks()
         j = ga.job()
+        self.assertFalse(j["running"])
+        self.assertEqual(self.fake.count(PICTURE), self.n, "each picture asked for once: one job")
         self.assertEqual((j["error"], j["stopped"], j["say"]), ("", False, "done"))
         self.assertEqual(j["fetched"], self.n)
         self.assertIsNotNone(j["finished"])
@@ -769,20 +800,24 @@ class Job(Tree):
         self.assertEqual(ga.status()["state"], "installed")
 
     def test_stop_ends_the_job_as_stopped_and_not_as_failed(self):
-        self.world.delay = 0.05
+        self.hold_at(3)
         ga.start(["en"], 300)
-        self.wait(lambda: self.fake.count(r"/pictograms/\d+/") >= 3)
+        self.until_held()
         self.assertTrue(ga.stop())
-        self.wait(lambda: not ga.running())
+        self.let_go()
+        settle_tasks()
+        self.assertFalse(ga.running())
+        self.assertEqual(self.fake.count(PICTURE), 3, "none is asked for after Stop")
+        self.assertEqual(len(self.files()), 3, "and the one on its way is kept")
         j = ga.job()
         self.assertTrue(j["stopped"])
         self.assertEqual(j["error"], "")
         self.assertFalse(ga.stop(), "nothing is running to be stopped")
         self.assertEqual(ga.status()["state"], "partial")
         # and Carry on is the same call
-        self.world.delay = 0
         ga.start(["en"], 300)
-        self.wait(lambda: not ga.running())
+        settle_tasks()
+        self.assertFalse(ga.running())
         self.assertEqual(ga.status()["state"], "installed")
 
     def test_a_request_that_is_not_ARASAACs_to_ask_for_is_refused_before_anything_starts(self):
@@ -826,24 +861,24 @@ class Job(Tree):
 class ParsehStops(Tree):
     def test_a_download_too_slow_to_notice_goes_on_at_the_next_start(self):
         """serve.py's own end calls stop_all, which waits a moment: nobody pressed Stop, so it is not one (a0.8.8)."""
-        self.world.gate.clear()
+        self.hold_at(1)
         self.assertEqual(ga.start(["en"], 300)[1], 200)
-        self.wait(lambda: self.fake.count(r"/pictograms/\d+/") >= 1 and ga.job().get("task"))
+        self.until_held()
         tid = ga.job()["task"]
         ga.stop_all(0.2)
         self.assertTrue(ga.running(), "it has not noticed")
         after = str(self.tmp / "after")
         shutil.copytree(tasks.where(), after)               # what is on the disk as the server goes
-        self.world.gate.set()
-        self.wait(lambda: not ga.running())           # the old server's thread
-        settle_tasks()
+        self.let_go()
+        settle_tasks()                                # the old server's thread
+        self.assertFalse(ga.running())
+        self.assertIn("when Parseh closed", tasks.get(tid)["line"], "it ends saying who ended it: no press of Stop")
         ga.JOB.clear()
         with mock.patch.object(tasks, "STORE", after), mock.patch.object(tasks, "_TASKS", {}), \
                 mock.patch.object(tasks, "_STATE", {"loaded": False}), \
                 mock.patch.dict(tasks._RESUMERS, {"arasaac": ga.resume}):
             tasks.start_up()
             self.assertEqual(tasks.get(tid).get("resumed"), True, tasks.get(tid))
-            self.wait(lambda: tasks.get(tid)["state"] not in tasks.LIVE)
             settle_tasks()
             self.assertEqual(tasks.get(tid)["state"], "done", tasks.get(tid))
         self.assertTrue(ga.manifest().get("complete"))

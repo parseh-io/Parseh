@@ -548,12 +548,12 @@
       if (!fs.length) return;
       zipLook = null; F.state.dup = '';
       $('#zip-picked').textContent = fs[0].name + ' · ' + AF.size(fs[0].size);
-      AF.send(fs[0], F, 'zip', $('#zip-send')).then(function (a) { return AF.look(a.token, 'video'); }).then(describeZip,
+      AF.send(fs[0], F, 'zip', $('#zip-send')).then(function (a) { return AF.look(a.token, 'video'); }).then(function (d) { describeZip(d, true); },
         function (e) { AF.refuse($('#s-zip'), e.message); });
     });
   });
   function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
-  function describeZip(d) {
+  function describeZip(d, chosen) {              // chosen: just now, so the page goes on; never on a page that comes back
     zipLook = d;
     var facts = $('#zip-facts'), el = $('#zip-else');
     facts.hidden = true; el.hidden = true; $('#zip-exists').hidden = true;
@@ -573,12 +573,12 @@
       fact('The film', d.film ? 'in it' : 'not in it (it plays from YouTube)') + fact('Size', d.size);
     if (d.at || d.here) { $('#zip-exists').hidden = false; $('#zip-exists-what').textContent = (d.title_here || d.title || 'Some of them') + ' is already on your shelf.'; }
     F.changed();
-    if (F.st.mode() === 'one' && !d.at && !d.here) F.st.next();
+    if (chosen && F.st.mode() === 'one' && !d.at && !d.here) F.st.next();
   }
   F.onRestore(function () {
-    if (F.data.zip) AF.resumeSend(F, 'zip', $('#zip-send')).then(function (v) {
-      if (v && v.token) { $('#zip-picked').textContent = v.name + ' · ' + AF.size(v.bytes); AF.look(v.token, 'video').then(describeZip); }
-    });
+    if (F.data.zip) F.looked = AF.resumeSend(F, 'zip', $('#zip-send')).then(function (v) {
+      if (v && v.token) { $('#zip-picked').textContent = v.name + ' · ' + AF.size(v.bytes); return AF.look(v.token, 'video').then(function (d) { describeZip(d); }); }
+    }).catch(function () {});
     if (F.data.filmSending && !F.data.film) K.upload.check('addup:video').then(function (c) {
       if (c.state === 'in') { F.data.film = {path: c.answer.path, name: c.answer.name, bytes: c.answer.bytes}; F.data.filmSending = null; F.changed(); return; }
       var box = $('#film-send'); box.hidden = false;
@@ -600,7 +600,7 @@
       if (r.body.state !== 'in') return;
       F.state.src = 'zip'; F.data.zip = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save();
       F.st.refresh(); F.st.go(3);
-      AF.look(given, 'video').then(describeZip);
+      AF.look(given, 'video').then(function (d) { describeZip(d, true); });
     });
   });
 
@@ -694,20 +694,22 @@
   }
 
   /* the work: the request is the server's; after a kill the page asks whether the video is on the shelf */
+  var mine = {slot: 'zip', file: 's-zip', what: 's-zip', look: function () { return zipLook; }};
   var pr = AF.task($('#task'), F, function (t) {
-    if (t.state === 'done') { F.data.result = Object.assign({kind: 'zip'}, t.result || {}); F.save(); F.st.next(); }
-    else { F.data.task = null; F.save(); F.st.go(F.st.index() - 1); AF.refuse($('#s-zip'), t.error || t.line); }
+    if (t.state !== 'done') return AF.cut(F, mine, t);
+    F.data.result = Object.assign({kind: 'zip'}, t.result || {}); F.save(); AF.goTo(F, 's-ready');
   });
+  /* made since this page asked for it: one that was on the shelf before is not what was added (a0.8.8; until then this asked
+     for a file Parseh does not serve, and an add whose answer was lost was always said not to have finished) */
   function onShelf(id) {
-    return id ? fetch('/youtube/v/' + encodeURIComponent(id) + '/video.json', {credentials: 'same-origin', cache: 'no-store'})
-      .then(function (r) { return r.ok; }, function () { return false; }) : Promise.resolve(false);
+    return id ? AF.json('/__add/video?video=' + encodeURIComponent(id)).then(function (r) {
+      return !!r.body.here && r.body.at >= (F.data.sentAt || 0) - 2;
+    }, function () { return false; }) : Promise.resolve(false);
   }
   function back(to, text, problems) {
     F.data.sent = false; F.save();
-    var el = $('#' + to);
-    var k = Array.prototype.indexOf.call(F.st.el.querySelectorAll(':scope > [data-step]'), el);
-    F.st.go(k);
-    AF.refuse(el, text, problems);
+    AF.goTo(F, to);
+    AF.refuse($('#' + to), text, problems);
   }
   function start() {
     var line = $('#a-line');
@@ -715,22 +717,17 @@
     if (F.data.result) { F.st.next(); return; }
     if (F.state.src === 'zip') {
       line.hidden = true;
-      pr.ready.then(function () {
-        if (pr.resume()) return;
-        AF.json('/__add/install', {token: F.data.zip.token, choice: zipLook && (zipLook.at || zipLook.here) ? F.state.dup : ''}).then(function (r) {
-          if (r.status !== 200) return back('s-zip', r.body.error);
-          if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
-          pr.track(r.body.task, false, r.body.finished);
-        });
-      });
+      AF.install(F, pr, mine);
       return;
     }
     if (F.data.sent) {                      // the page was closed while the server worked: is it on the shelf?
       line.textContent = 'Looking whether it was added…';
+      var asks = F.state.gl === 'chatbot' ? 's-ans' : F.state.gl === 'parseh' ? 's-own' : 's-empty';
       onShelf(F.data.vid).then(function (yes) {
         // it was added while no page watched: the add is over, and this page becomes a fresh one (AF.finished)
-        if (yes) { F.unwatched = true; F.data.result = {id: F.data.vid, recovered: true}; F.save(); F.st.next(); }
-        else back(F.state.gl === 'chatbot' ? 's-ans' : F.state.gl === 'parseh' ? 's-own' : 's-empty', 'It did not finish; nothing was added. Start it again.');
+        if (yes) { F.unwatched = true; F.data.result = {id: F.data.vid, recovered: true}; F.save(); AF.goTo(F, 's-ready'); }
+        else back(asks, F.data.vid ? 'It did not finish; nothing was added. Start it again.' :
+                  AF.UNKNOWN);
       });
       return;
     }
@@ -744,10 +741,12 @@
       };
       made();
       if (!F.data.vid && F.state.src === 'youtube') F.data.vid = vid($('#v-url').value);
-      F.data.sent = true; F.save();
       line.textContent = 'Reading, checking and writing…';
+      // each ask's mark, and the page's step, written before the work is asked for: a page killed from then on finds them
       var send = function (extra) {
-        return AF.json(door, Object.assign({}, b, extra || {})).then(function (r) {
+        F.data.sent = true; F.data.sentAt = Date.now() / 1000; F.save();
+        return F.flush().then(function () { return AF.json(door, Object.assign({}, b, extra || {})); }).then(function (r) {
+          if (r.status !== 200) { F.data.sent = false; F.save(); }      // (nothing is under way while the person is asked something)
           if (doubt(r, function (code) {
             if (code) { made(); send(extra); return; }
             back('s-lang', r.body.error + ' Choose its language here, then go on.');
@@ -804,7 +803,7 @@
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = '';
     if (r.skipped) { $('#r-title').textContent = 'Nothing was added'; say.textContent = 'Yours stays as it is.'; AF.finished(F, null); return; }
-    $('#r-title').textContent = (F.name || 'The video') + ' is on your shelf';
+    $('#r-title').textContent = (F.called() || r.title || 'The video') + ' is on your shelf';
     say.textContent = r.captions != null ? (r.glossed != null ? r.glossed + ' captions glossed' : r.captions + ' captions') +
       (r.blank ? ', ' + r.blank + ' chunks left blank to gloss in the player.' : '.') :
       (r.kind === 'zip' ? 'Added from the zip.' : 'Every gloss is blank: fill them in the player.');
@@ -815,9 +814,9 @@
       'computer of yours glosses them.';
     var href = (r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/') + (r.part ? '#parseh-gloss' : '');
     ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
-      '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');
+      '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.called() || r.title || '') + '</span></div></a></li>');
     ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
-    AF.finished(F, {title: F.name || r.id || 'the video', href: href});
+    AF.finished(F, {title: F.called() || r.title || r.id || 'the video', href: href});
   }
 })();
 </script>

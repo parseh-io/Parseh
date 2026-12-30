@@ -112,7 +112,7 @@
     return AF.look(f.token, 'book').then(describe);
   }
   F.onRestore(function () {
-    AF.resumeSend(F, 'file', $('#send')).then(lookAgain);
+    F.looked = AF.resumeSend(F, 'file', $('#send')).then(lookAgain).catch(function () {});
   });
   // a file handed over by another flow (a book zip chosen in the videos' flow): ?token=
   var given = new URLSearchParams(location.search).get('token');
@@ -140,26 +140,15 @@
     });
   });
 
+  var mine = {slot: 'file', file: 's-file', what: 's-what', look: function () { return look; }};
   var pr = AF.task($('#task'), F, function (t) {
-    if (t.state === 'done') { F.data.result = t.result || {}; F.save(); F.st.next(); }
-    else {
-      F.data.task = null; F.save();
-      F.st.go(1);
-      AF.refuse($('#s-what'), t.stopped ? 'It did not finish; nothing was added. Add it again.' : (t.error || t.line || 'It could not be added.'));
-    }
+    if (t.state !== 'done') return AF.cut(F, mine, t);
+    F.data.result = t.result || {}; F.save(); AF.goTo(F, 's-ready');
   });
   function start() {
     $('#a-title').textContent = 'Adding ' + (F.name || 'the book');
     if (F.data.result) { F.st.next(); return; }
-    pr.ready.then(function () {
-      if (pr.resume()) return;                 // a task the drafts name: the kit polls it, never asked again
-      var choice = look && (look.at || look.here) ? F.state.dup : '';
-      AF.json('/__add/install', {token: F.data.file.token, choice: choice}).then(function (r) {
-        if (r.status !== 200) { F.st.go(1); AF.refuse($('#s-what'), r.body.error || 'It could not be added.'); return; }
-        if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
-        pr.track(r.body.task, false, r.body.finished);
-      });
-    });
+    AF.install(F, pr, mine);
   }
   function ready() {
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
@@ -174,10 +163,10 @@
       $('#r-title').textContent = (r.restored || []).length + ' put back';
       say.textContent = (r.kept && r.kept.length ? r.kept.length + ' already here kept as they were. ' : '') +
         'Their readers were made on this device; their PDFs are not made here.';
-      AF.finished(F, {title: F.name || 'a backup of the shelf', href: '/m/books/'});
+      AF.finished(F, {title: F.called() || 'a backup of the shelf', href: '/m/books/'});
       return;
     }
-    $('#r-title').textContent = (r.title || F.name) + ' is on your shelf';
+    $('#r-title').textContent = (r.title || F.called() || 'The book') + ' is on your shelf';
     var reader = r.reader && r.reader.ok;
     var p = K.words.partner;
     say.textContent = (reader ? 'Its reader was made on this device. ' : 'Its reader could not be made here' +
@@ -205,7 +194,7 @@
       a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); });
     });
     if (reader && r.href) glossOffer(r.href);
-    AF.finished(F, {title: r.title || F.name, href: reader && r.href ? r.href : '/m/books/'});
+    AF.finished(F, {title: r.title || F.called() || 'the book', href: reader && r.href ? r.href : '/m/books/'});
   }
   /* A BOOK WITH GLOSSES LEFT BLANK (a0.8.7, the owner 2026-12-26: "only a part"): a paired computer that can gloss the
      pair is offered for all of it, or for a part picked in the reader (gloss a stretch, nothing sent before); with

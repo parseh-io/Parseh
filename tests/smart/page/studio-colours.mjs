@@ -55,8 +55,8 @@ page('a colour chosen, and taken away', at('the editor'), async t => {
 /* ---------------- read where it was exported to */
 page('a word coloured in parts, in an exported page', at('the exported page'), async t => {
   await t.open('/lib/devkit.css');
-  await t.see(async path => location.assign(URL.createObjectURL(new Blob([await (await fetch(path)).arrayBuffer()], {type: 'text/html'}))), t.notes.file);
-  await t.settle();
+  await t.see(async path => { const a = document.body.appendChild(document.createElement('a')); a.id = 'the-file'; a.textContent = 'the file'; a.href = URL.createObjectURL(new Blob([await (await fetch(path)).arrayBuffer()], {type: 'text/html'})); }, t.notes.file);
+  await t.press('#the-file');                                // (a page that left from inside t.see would take its answer with it)
   t.asked.length = 0;
   const word = w => t.see(w => {
     const all = [...document.querySelectorAll(`.fa[data-fa="${w}"]`)], run = all.find(e => e.classList.contains('segmented-colour-run')), plain = all.find(e => e !== run), o = getComputedStyle(run), wide = e => e.getBoundingClientRect().width;

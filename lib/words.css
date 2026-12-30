@@ -371,6 +371,7 @@ html[data-mode=mobile] .wd-others .btn{min-height:48px}
 /* an answer that was not saved, said on its card (a0.8.8) */
 .wd-unsaved .btn{min-height:40px;margin-inline-start:.3em}
 html[data-mode=mobile] .wd-unsaved .btn{min-height:48px}
+html[data-mode=mobile] #study-nopack .btn{min-height:48px}
 .wd-others-list ul{margin:.3em 0 0;padding-inline-start:1.2em}
 .wd-others-list li{margin:.15em 0;overflow-wrap:anywhere}
 .wd-other-form,.wd-other-meaning{color:var(--dim,#6b5f65)}
@@ -512,8 +513,7 @@ html.wd-cramming [data-wd-add]{display:none}
    pair's heading stays as one small line, for what the bar does not say: the language in its own name. */
 html:is(.ab-wordlist,.ab-wordpage) .wd-main :is(h1.idx,.wd-back-line){display:none}
 html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-transform:none;font-weight:600;
-  color:var(--dim,#6b5f65);margin:4px 0 10px;line-height:1.4}
-html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
+  color:var(--dim,#6b5f65);margin:0 0 4px;line-height:1.4}      /* (its link up is a finger's height) */
 
 /* "IN THE DICTIONARY" (a0.8.5, the meanings brief H; lib/wordspage.py dictionary_html): one block, drawn the same
    after the answer, in a tapped word's cloud and on the word's page.  The card's line is marked plainly (a bar and

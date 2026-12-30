@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -99,7 +100,7 @@ class Base(unittest.TestCase):
             setattr(mod, name, value)
             self.addCleanup(setattr, mod, name, old)
         # the sounds asked in the background (wordstore._warm_sounds) end before this test's stand-ins are put back
-        self.addCleanup(lambda: [t.join(10) for t in list(wordstore._WARMING.values())])
+        self.addCleanup(lambda: [t.join() for t in list(wordstore._WARMING.values())])
         wordstore._SCHED.clear()
         wordstore._PACKS.clear()
         wordstore._MEANINGS.clear()
@@ -247,12 +248,37 @@ class Rows(Base):
         self.assertEqual(sorted(r["key"] for r in got["rows"]), ["banca", "cane", "città", "gatto", "pane"])
 
     def test_thousands_of_words_answer_a_page(self):
-        import time
-        for i in range(3000):
-            self.put("w%04d" % i, sched(T0 - timedelta(days=i % 50), interval=1 + i % 60, head="w%04d" % i))
-        t = time.monotonic()
+        # a page of the list looks at every word ONCE.  Counted, not timed: the schedules read, and the calls made (a
+        # number of the program's, the same on every computer; what goes on inside one call of C's is not in it)
+        def words(a, b):
+            for i in range(a, b):
+                with open(os.path.join(self.d(), "schedule", wordstore.file_of("w%04d" % i)), "w", encoding="utf-8") as fh:
+                    json.dump(sched(T0 - timedelta(days=i % 50), interval=1 + i % 60, head="w%04d" % i), fh)
+
+        def page(**kw):
+            calls, read, real = [0], [], wordstore._read_json
+
+            def count(_frame, event, _arg):
+                calls[0] += event in ("call", "c_call")
+            with mock.patch.object(wordstore, "_read_json", lambda p: read.append(p) or real(p)):
+                sys.setprofile(count)
+                try:
+                    got = self.rows(limit=50, **kw)
+                finally:
+                    sys.setprofile(None)
+            return got, calls[0], [os.path.basename(p) for p in read if os.path.basename(os.path.dirname(p)) == "schedule"]
+        words(0, 250)
+        page(q="w")
+        few = page(q="w")
+        words(250, 1000)
+        got, _, read = page(q="w")
+        self.assertEqual((got["total"], len(got["rows"])), (1001, 50))       # and città, for "town"
+        self.assertEqual((len(read), len(set(read))), (750, 750), "each new schedule is read once, and those known are not read again")
+        many = page(q="w")
+        self.assertEqual((few[2], many[2]), ([], []), "a second page reads no schedule")
+        self.assertLess(many[1], 5 * few[1], "four times the words cost about four times the calls, not sixteen")
+        words(1000, 3000)
         got = self.rows(q="w12", limit=50)
-        self.assertLess(time.monotonic() - t, 5.0)
         self.assertEqual(got["total"], 100)          # w1200 .. w1299
         self.assertEqual(len(got["rows"]), 50)
 
@@ -304,7 +330,7 @@ class SearchPersian(Base):
         wordgen.reading_of = lambda code, head: asked.append(head) or {"translit": "s-" + head}
         page = wordstore.word_list(*self.pair, limit=2, now=T0)
         self.assertEqual(len(page["rows"]), 2)
-        wordstore._WARMING["fa"].join(10)
+        wordstore._WARMING["fa"].join()
         heads = [r["head"] for r in wordstore.word_list(*self.pair, limit=200, now=T0, sounds=False)["rows"]]
         self.assertEqual(len(heads), 5)
         self.assertEqual(sorted(asked), sorted(heads), "every word, each once")
@@ -477,7 +503,7 @@ class Reset(Base):
 
     def test_bringing_back_many_words_puts_every_schedule_back_and_leaves_no_temp_file(self):
         # 313 words brought back took 15 to 30 s on this computer's disk with an fsync a file one after another (~90 ms
-        # each), and the pair's page gave up waiting (tests/words_list.mjs); the timing is BusyDisk's
+        # each), and the pair's page gave up waiting; what is asked of the disk is TheDisk's
         for i in range(120):
             self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
         before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
@@ -500,8 +526,12 @@ class Reset(Base):
         placed = []
         real_replace = os.replace
 
+        by = set()
+
         def fsync(fd):
             flushed.append(os.path.basename(os.readlink("/proc/self/fd/%d" % fd)) if os.path.exists("/proc/self/fd") else fd)
+            if not placed:
+                by.add(threading.current_thread())
             return real(fd)
 
         def replace(a, b):
@@ -515,6 +545,7 @@ class Reset(Base):
         self.assertEqual({n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}, before)
         temps = [a for a, _ in placed if a.endswith(".tmp") and not a.startswith(".pair.json.")]   # the schedules'
         self.assertEqual(len(temps), 23)
+        self.assertNotIn(threading.current_thread(), by, "the words' files are flushed beside one another, not one after another")
         if os.path.exists("/proc/self/fd"):
             self.assertTrue(all(t in seen for t, seen in placed if t.endswith(".tmp")),
                             "every temp file flushed before it is put in place")
@@ -565,78 +596,116 @@ class Reset(Base):
         self.assertEqual((p["words"], p["added"], p["units"], p["placement"]), (0, 0, 0, False))
 
 
-# ------------------------------------------------------------------ the words the placement test counted as known
-# ------------------------------------------------------------------ bringing back with the disk busy
-def _memory_fs(path):
-    """True when `path` is on a filesystem in memory (tmpfs, ramfs): no disk to be busy."""
-    try:
-        with open("/proc/mounts", encoding="utf-8") as fh:
-            mounts = [ln.split()[1:3] for ln in fh if len(ln.split()) > 2]
-    except OSError:
-        return False
-    real = os.path.realpath(path)
-    best = max((m for m in mounts if real == m[0] or real.startswith(m[0].rstrip("/") + "/")),
-               key=lambda m: len(m[0]), default=None)
-    return bool(best) and best[1] in ("tmpfs", "ramfs")
+# ------------------------------------------------------------------ what bringing back asks of the disk
+class Libc:
+    """ctypes.CDLL's stand-in: the real library, each call told to `tell(name, fd, result)`."""
+
+    def __init__(self, real, tell):
+        self.__dict__.update(_real=real, _tell=tell, _made={})
+
+    def __getattr__(self, name):
+        if name not in self._made:
+            self._made[name] = Call(name, getattr(self._real, name), self._tell)
+        return self._made[name]
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "the busy disk is reproduced on Linux (its page cache)")
-class BusyDisk(Base):
-    """BRINGING BACK WAITS FOR NO OTHER PROGRAM.  Another writer leaves its data in the page cache, not yet on the
-    disk (as the Android emulator, a browser or a download do): bringing back one word costs about one file's
-    flush, and 313 words stay well inside what the pair's page waits for.  It was a flush of the whole filesystem
-    (syncfs, c5f317ac): 4 to 8 s for one word on this computer while a suite ran, and words_list.mjs part b red.
-    The writer's file is in this test's own temp tree (TMPDIR, never /tmp), on the store's filesystem, and goes with
-    it."""
-    BUSY_MB = 600
+class Call:
+    def __init__(self, name, f, tell):
+        self.__dict__.update(_name=name, _f=f, _tell=tell)
 
-    def setUp(self):
-        # a real disk is what is busy: the runner, whose files are in memory, names one (tests/memfiles.py)
-        with mock.patch.dict(os.environ, TMPDIR=os.environ.get("PARSEH_TEST_DISK") or tempfile.gettempdir()):
-            super().setUp()
-        if _memory_fs(self.tmp):
-            self.skipTest("the test tree is on a memory filesystem: no disk to be busy (set TMPDIR to a disk)")
+    def __setattr__(self, k, v):
+        setattr(self._f, k, v)
 
-    def busy(self):
-        # the writer: BUSY_MB of data left dirty in the page cache (no fsync), next to the store
-        p = os.path.join(self.tmp, "busy.bin")
-        self.addCleanup(lambda: os.path.exists(p) and os.unlink(p))
-        chunk = b"\0" * (8 << 20)
-        with open(p, "wb") as fh:
-            for _ in range(self.BUSY_MB // 8):
-                fh.write(chunk)
+    def __call__(self, *a):
+        got = self._f(*a)
+        self._tell(self._name, a[0] if a else None, got)
+        return got
 
-    def timed_bring_back(self, copy):
-        import time
-        with mock.patch.object(os, "sync", side_effect=AssertionError("the whole system flushed")):
-            t = time.monotonic()
-            back = wordstore.bring_back(*self.pair, copy, now=T0 + timedelta(minutes=5))
-            took = time.monotonic() - t
-        print("\n    %s: %.2f s, %d MB left dirty by another writer" % (self._testMethodName, took, self.BUSY_MB),
-              file=sys.stderr)
-        return back, took
 
-    def test_one_word_brought_back_waits_for_no_other_writer(self):
+class TheDisk(Base):
+    """BRINGING BACK WAITS FOR NO OTHER PROGRAM, NOR FOR ITS OWN FILES ONE AFTER ANOTHER, with the pair's lock held.  Two
+    versions did: an fsync a file (313 words: 15 to 30 s, and the pair's page gave up), then one flush of the whole
+    filesystem (syncfs, c5f317ac), which waits for whatever a browser, an emulator or a download has not yet put on
+    the disk (4 to 8 s for one word).  What is looked at is what was ASKED of the disk, of which files, in which order:
+    it is the same on a disk that is busy and on one that is not, so no second is counted."""
+
+    def asked(self, do):
+        """-> (what do() answers, [(what was asked, the file's inode, served)], every flush and every file put in place)"""
+        import ctypes
+        import concurrent.futures as futures
+        seen, real_fsync, real_replace, real_cdll = [], os.fsync, os.replace, ctypes.CDLL
+        self.folders, self.by, self.pools = set(), {}, []         # where files were placed; inode -> the thread that flushed it; how many at a time
+
+        def tell(name, fd, got=0):
+            ino = os.fstat(fd).st_ino if isinstance(fd, int) else None
+            seen.append((name, ino, got == 0))
+            if name == "fsync":
+                self.by[ino] = threading.current_thread()
+
+        def fsync(fd):
+            real_fsync(fd)
+            tell("fsync", fd)
+
+        def replace(a, b):
+            seen.append(("place", os.stat(a).st_ino, os.path.basename(b)))
+            self.folders.add(os.stat(os.path.dirname(b)).st_ino)
+            return real_replace(a, b)
+
+        class Pool(futures.ThreadPoolExecutor):
+            def __init__(me, n=None, *a, **k):
+                self.pools.append(n)
+                super().__init__(n, *a, **k)
+        with mock.patch.object(futures, "ThreadPoolExecutor", Pool), mock.patch.object(wordstore, "_SRF", []), mock.patch.object(ctypes, "CDLL", lambda *a, **k: Libc(real_cdll(*a, **k), tell)), \
+                mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace), \
+                mock.patch.object(os, "sync", lambda: seen.append(("sync", None, True))):
+            return do(), seen
+
+    def only_its_own(self, seen):
+        """No flush but of a file this call itself puts in place, and of the folder it is in."""
+        mine = {ino for what, ino, _ in seen if what == "place"}
+        self.assertTrue(mine)
+        mine |= self.folders
+        self.assertEqual([x for x in seen if x[0] not in ("place", "fsync", "sync_file_range")], [],
+                         "the whole filesystem was flushed: that waits for every other program's data")
+        self.assertEqual([x for x in seen if x[1] not in mine], [], "a file that is not this call's was flushed")
+
+    def test_one_word_brought_back_flushes_no_other_programs_data(self):
         self.put("cane", sched(T0 - timedelta(days=1)))
         before = open(os.path.join(self.d(), "schedule", "cane.json"), "rb").read()
         got = wordstore.forget(*self.pair, "cane", now=T0)
-        self.busy()
-        back, took = self.timed_bring_back(got["copy"])
+        back, seen = self.asked(lambda: wordstore.bring_back(*self.pair, got["copy"], now=T0 + timedelta(minutes=5)))
         self.assertEqual(back["back"], 1)
         self.assertEqual(open(os.path.join(self.d(), "schedule", "cane.json"), "rb").read(), before)
-        self.assertLess(took, 1.5, "one word brought back waited %.2f s for the other writer's data" % took)
+        self.assertIn("cane.json", [n for what, _, n in seen if what == "place"])
+        self.only_its_own(seen)
 
-    def test_a_reset_of_313_words_brought_back_with_the_disk_busy(self):
+    def test_a_reset_of_313_words_brought_back_flushes_them_together(self):
         for i in range(313):
             self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
         before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
         got = wordstore.reset(*self.pair, now=T0)
-        self.busy()
-        back, took = self.timed_bring_back(got["copy"])
+        together = wordstore._write_out([os.path.join(self.d(), "pair.json")])       # can this disk write many files out at once?
+        back, seen = self.asked(lambda: wordstore.bring_back(*self.pair, got["copy"], now=T0 + timedelta(minutes=5)))
         self.assertEqual(back["back"], 313)
         self.assertEqual({n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}, before)
         self.assertEqual([n for n in os.listdir(os.path.join(self.d(), "schedule")) if n.endswith(".tmp")], [])
-        self.assertLess(took, 3.0, "313 words brought back took %.2f s" % took)
+        self.only_its_own(seen)
+        words = {ino for what, ino, n in seen if what == "place" and n in before}
+        self.assertEqual(len(words), 313)
+        first = [what for what, _, _ in seen].index("place")
+        fsyncs = [ino for what, ino, _ in seen[:first] if what == "fsync" and ino in words]
+        self.assertEqual(sorted(fsyncs), sorted(words), "every word's file has its own fsync before the first is put in place: on btrfs "
+                                                        "the fsync of one says nothing of the others")
+        self.assertNotIn(threading.current_thread(), [self.by[ino] for ino in words], "they are flushed beside one another ...")
+        self.assertTrue(self.pools and min(self.pools) > 1, "... several at a time, not one after another: %r" % self.pools)
+        if together:
+            out = [i for i, x in enumerate(seen) if x[0] == "sync_file_range" and x[1] in words]
+            self.assertEqual({seen[i][1] for i in out}, words, "their data goes out together")
+            self.assertLess(max(out), min(i for i, x in enumerate(seen) if x[0] == "fsync" and x[1] in words), "before the first is waited for")
+        if os.name != "nt":
+            placed = max(i for i, x in enumerate(seen) if x[0] == "place" and x[1] in words)
+            folder = os.stat(os.path.join(self.d(), "schedule")).st_ino
+            self.assertIn(("fsync", folder, True), seen[placed:], "last the folder, which holds their names")
 
 
 class Placement(Base):

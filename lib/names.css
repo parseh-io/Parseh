@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
    THE LIST OF NAMES of a book or a video (a0.8.7; lib/names.js).  The theme's own names only (--ink, --card, --rule,
-   --accent, --muted from lib/parseh.css), as the Texts shelf's page, so light and dark both follow it; a language's
+   --accent, --dim from lib/parseh.css), as the Texts shelf's page, so light and dark both follow it; a language's
    font and direction from lib/langs.css by data-lang. */
 .nm-main{max-width:46rem;margin:0 auto;padding:1rem 1rem 4rem;color:var(--ink,#222)}
 .nm-main h1{font-size:1.5rem;margin:.4rem 0 .6rem}

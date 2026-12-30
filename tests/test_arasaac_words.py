@@ -16,7 +16,7 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-from test_getarasaac import Tree, ga      # noqa: E402
+from test_getarasaac import Tree, ga, settle_tasks      # noqa: E402
 
 
 def pictures_asked(fake):
@@ -118,7 +118,8 @@ class SomeOnly(Tree):
         ids = sorted(self.world.dates)
         answer, code = ga.start(["en"], 300, ids=ids[:2])
         self.assertEqual((answer, code), ({"ok": True}, 200))
-        self.wait(lambda: not ga.running())
+        settle_tasks()
+        self.assertFalse(ga.running())
         self.assertEqual(self.files(), ids[:2])
         self.assertEqual(ga.start(["en"], 300, ids=["x"])[1], 400)
 

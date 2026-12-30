@@ -7692,6 +7692,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(dict(t, ok=True))
             if sub == "book" and method == "GET":
                 return self.send_json(appadd.book_facts(q("book")))
+            if sub == "video" and method == "GET":
+                return self.send_json(appadd.video_here(q("video")))
             if sub == "languages" and method == "GET":
                 return self.send_json(appadd.languages_list())
             if sub == "exercises" and method == "GET":

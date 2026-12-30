@@ -24,7 +24,6 @@ import shutil
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from datetime import timedelta
@@ -504,17 +503,19 @@ class Stale(unittest.TestCase):
     def test_getarasaac_start_hands_refresh_to_get_pictures(self):
         import getarasaac
         got = {}
-        done = threading.Event()
 
         def fake_get(ids, locales=("en",), resolution=None, *, refresh=False, say=print, progress=None, cancel=None):
             got.update(ids=ids, refresh=refresh)
-            done.set()
             return len(ids)
+
+        def no_build(*a, **k):                       # the whole set, from ARASAAC itself: never from a test
+            got.update(whole_set=True)
+            return 0
         import tasks
         from test_getarasaac import REAL_TASKS, settle_tasks
         had = os.path.isdir(REAL_TASKS)
-        old = (getarasaac.get_pictures, getarasaac.ARASAAC_DIR, tasks.STORE)
-        getarasaac.get_pictures = fake_get
+        old = (getarasaac.get_pictures, getarasaac.build, getarasaac.ARASAAC_DIR, tasks.STORE)
+        getarasaac.get_pictures, getarasaac.build = fake_get, no_build
         getarasaac.ARASAAC_DIR = os.path.join(self.tmp, "arasaac")
         # the job is a task since a0.8.3: its record goes to the temporary tree, never the checkout's config/
         tasks.STORE = os.path.join(self.tmp, "config", "tasks")
@@ -522,16 +523,13 @@ class Stale(unittest.TestCase):
 
         def back():
             settle_tasks()
-            getarasaac.get_pictures, getarasaac.ARASAAC_DIR, tasks.STORE = old
+            getarasaac.get_pictures, getarasaac.build, getarasaac.ARASAAC_DIR, tasks.STORE = old
             self.assertTrue(had or not os.path.isdir(REAL_TASKS), "a test wrote into the checkout's config/tasks/")
         self.addCleanup(back)
         answer, status = getarasaac.start(["en"], 300, ids=[2318, 2317], refresh=True)
         self.assertEqual(status, 200, answer)
-        self.assertTrue(done.wait(10))
-        for _ in range(100):
-            if not getarasaac.running():
-                break
-            time.sleep(0.05)
+        settle_tasks()                               # to its end, however long that takes this computer
+        self.assertFalse(getarasaac.running())
         self.assertEqual(got, {"ids": [2317, 2318], "refresh": True})
 
 

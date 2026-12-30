@@ -76,6 +76,7 @@ import wordgen                                                # noqa: E402
 import wordsense                                              # noqa: E402
 import wordpack                                               # noqa: E402
 import srs                                                    # noqa: E402
+import storeguard                                             # noqa: E402
 
 try:
     import synctouch                                          # noqa: E402
@@ -238,8 +239,8 @@ def _write_json(path, obj):
 
 def _write_many(items):
     """MANY FILES AT ONCE, each as atomic as _write_json: every temp file written, all flushed to the disk together
-    (_flush_all: each file's own data, never the whole filesystem's), then each put in place.  An fsync a file one
-    after another cost 30 to 90 ms each on this computer's disk (bringing back a reset of 313 words: 15 to 30 s, and
+    (_flush_all: each file's own data, never the whole filesystem's), then each put in place, and last the folders,
+    which hold the names (storeguard._sync_dir).  An fsync a file one after another cost 30 to 90 ms each on this computer's disk (bringing back a reset of 313 words: 15 to 30 s, and
     the pair's page gave up waiting).  `items`: [(path, obj)]."""
     done = []
     try:
@@ -253,6 +254,8 @@ def _write_many(items):
             _flush_all([tmp for _path, tmp in done])
         for path, tmp in done:
             os.replace(tmp, path)
+        for folder in dict.fromkeys(os.path.dirname(path) for path, _tmp in done):
+            storeguard._sync_dir(folder)
     finally:
         for _path, tmp in done:
             if os.path.exists(tmp):
@@ -265,18 +268,16 @@ def _write_many(items):
 def _flush_all(paths):
     """Put the data of every file in `paths` on the disk: theirs, and never the whole filesystem's.  A flush of the
     filesystem (syncfs, os.sync) waits for every other program's writes left in the page cache -- 4 to 8 s for ONE
-    word brought back here while the disk was busy (tests/test_words_list.py BusyDisk) -- and the pair's lock is held
+    word brought back here while the disk was busy (tests/test_words_list.py TheDisk) -- and the pair's lock is held
     meanwhile.
-    Linux: each file written out and waited for (sync_file_range: their data goes to the disk together, the disk's
-    queue sorting it), then ONE fsync, of the file written out last, whose journal commit holds every one of them
-    and flushes the disk's own cache: git's core.fsyncMethod=batch.  Elsewhere, or if that is refused: an fsync a
-    file, eight at a time (a Mac's fsync is the writeout; one F_FULLFSYNC of the last then flushes its disk's
-    cache)."""
+    Their data goes out together where the system can (Linux: _write_out, the disk's queue sorting it), then EACH file
+    has its own fsync, eight at a time.  Its own, not one for all, as it was until a0.8.8: the fsync of one file holds
+    the others only where one journal holds every file (ext4); on btrfs it says nothing of them, and a power cut could
+    lose words said to be back.  (A Mac's fsync is the writeout; one F_FULLFSYNC of the last then flushes its disk's
+    cache.)"""
     if not paths:
         return
-    if _write_out(paths):
-        _fsync(paths[-1])
-        return
+    _write_out(paths)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(min(8, len(paths))) as pool:
         list(pool.map(_fsync, paths))
@@ -308,7 +309,7 @@ _SRF = []
 
 def _write_out(paths):
     """Linux's sync_file_range(WAIT_BEFORE | WRITE | WAIT_AFTER) on each file: its data on the disk, its metadata
-    left to the one fsync after.  False (nothing assumed done) where there is none, or a file refuses it."""
+    left to the file's own fsync after.  False (nothing assumed done) where there is none, or a file refuses it."""
     if not sys.platform.startswith("linux"):
         return False
     if not _SRF:

@@ -12,9 +12,9 @@ const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/];
 const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian', 'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words', 'the dictionary': 'Dictionary'};
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
 const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences', 'the dictionary', 'the texts'];
-/* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, a + that only
-   a pointer brings.  Each is named here by its page, so that no other passes. */
-const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
+/* a pointer over a word of a document opens its cloud, and a finger's tap opens the same one: a + that this walk's pointer finds is held to its
+   size below ("the cloud over a word") */
+const REPORTED = [['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
 /* OWED: "Not on this device", the app's answer to an address that is another device's (lib/appframe.py absent_page), is not walked: Parseh gives
@@ -27,6 +27,24 @@ const BAD = /\b(the computer|on a computer(?! of yours)|needs the computer|brows
 // (and a Words pack is made on a computer: with none paired there is no name to say)
 const KEPT = /^In sentmodel\/models\/, when you ask for it under Sentence model, in Settings, on a computer: /;
 
+
+/* a sheet of Words is there only once it is asked for: its links and its words, in the three themes */
+for (const [where, more] of [['the app', {scene: 'words/app/study', form: 'phone', open: true}], ['a computer', {scene: 'words/typed blank, another waiting', form: 'desk', open: true}]]) page('the ⓘ of a word being studied can be read: ' + where, more, async t => {
+  await t.press('#btn-origin');
+  for (const theme of ['light', 'dark', 'sepia']) { const links = await faint(t, theme, '.wd-sheet a[href]'), all = await faint(t, theme, '.wd-sheet'); t.eq([links.of > 0, links.out, all.out], [true, [], []], `${theme}: its links, and every word of it`); }
+});
+
+for (const form of ['phone', 'phone-sideways', 'tablet']) page('the cloud over a word, by a tap: ' + form, {scene: 'app', form, open: true, refusals: REFUSED}, async t => {
+  await t.open(t.notes.at['a Persian document']);
+  const tap = async () => { await t.see(() => { const e = document.querySelector('.sheet .fa[data-fa]'); e.scrollIntoView({block: 'center'}); e.setAttribute('data-here', ''); }); await t.settle(); await t.press('[data-here]'); };
+  const finger = sel => t.see(s => { const r = document.querySelector(s).getBoundingClientRect(), c = document.querySelector('.fapal').getBoundingClientRect(); return [r.width >= 48, r.height >= 48, c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight]; }, sel);
+  await tap();
+  t.eq(await finger('.fapal .tr-add'), [true, true, true], `${form}: its + is a finger's, the cloud in the window`);
+  await t.press('.fapal .tr-add', {scroll: false});
+  t.eq(await finger('.fapal .tr-in'), [true, true, true], `${form}: so is the field it opens`);
+  await t.fill('.fapal .tr-in', 'salām'); await t.key('Enter'); await t.settle(); await tap();
+  t.eq([await t.text('.fapal .tr-val'), await finger('.fapal .tr-val')], ['salām', [true, true, true]], `${form}: and what was written, tapped to change it`);
+});
 
 for (const [group, names] of Object.entries(GROUPS)) {
   page(`every page: ${group}`, {scene: 'app', form: 'phone', dark: true, cookies: {parseh_mode: 'browser'}, refusals: REFUSED, storage: {parseh_mode: 'browser'}}, async t => {
@@ -82,8 +100,8 @@ for (const [group, names] of Object.entries(GROUPS)) {
         const ax = await nameless(t);
         b.add('a screen reader is given a name for every control', at, ax.out, ax.of);
       }
-      for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]');       // (the words beside a link's own, and a channel's way back, are reported)
-        b.add('every link, and every button that is one, can be read (4.5 : 1) in the three themes', `${name}, ${theme}`, f.out.filter(x => /^a /.test(x) && !/all videos/.test(x)), /^(the (words|dictionary|licences|books)|a pair|Settings)/.test(name) ? f.of : 1); }
+      for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]');       // (and the words that stand in it)
+        b.add('every link, and every button that is one, can be read (4.5 : 1) in the three themes', `${name}, ${theme}`, f.out, /^(the (words|dictionary|licences|books)|a pair|Settings)/.test(name) ? f.of : 1); }
       /* a pointer over everything (a tablet's mouse): nothing comes that a finger would not see */
       await t.page.mouse.move(1, t.size.h - 1);
       const was = new Set([...await look(t, 'seen'), ...await look(t, 'seen')]);

@@ -82,14 +82,14 @@ at('Stop by the keyboard', 'a slow host', {}, async t => {
 at('one lost answer does not end the looking', 'a slow host', {}, async t => {
   await t.press('#ar [data-get]'); await later(t, 3);
   const hold = t.holdAnswer(/POST .*arasaac\/state/, {lose: 'after'});
-  await t.move(1000); await t.settle(); hold.open = false; hold.go();
+  await t.move(1000); await t.settle(); hold.open = false; await hold.go();
   await later(t, 45);
   t.has(await say(t, '[data-row="whole"]'), 'Installed', 'the page looked again, and saw the end');
 });
 
 at('a press that never arrives', 'none', {}, async t => {
   const hold = t.holdAnswer(/POST .*arasaac\/get/, {lose: 'before'});
-  await t.press('#ar [data-get]'); hold.go(); await t.settle();
+  await t.press('#ar [data-get]'); await hold.go(); await t.settle();
   t.has(await say(t, '#ar .ask'), 'The server did not answer.', 'it says so');
   t.eq(await t.see(() => document.querySelector('#ar [data-get]').disabled), false, 'and the button is there to press again');
 });
