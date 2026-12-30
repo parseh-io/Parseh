@@ -69,12 +69,12 @@ def _(t):
 # ---------------------------------------------------------------- the guard
 @test("the guard: nothing outside the run's folder")
 def _(t):
-    t.has(raised(fn.Refused, lambda: socket.socket().connect(("127.0.0.1", 9))), "opened a connection", "a connection is refused")
-    t.has(raised(fn.Refused, lambda: socket.socket().bind(("127.0.0.1", 0))), "opened a connection", "a port is refused")
-    t.has(raised(fn.Refused, lambda: subprocess.run(["true"])), "started a program", "a program is refused")
+    t.has(raised(fn.Refused, lambda: socket.socket().connect(("127.0.0.1", 9))), "refused a connection, and none was made", "a connection is refused")
+    t.has(raised(fn.Refused, lambda: socket.socket().bind(("127.0.0.1", 0))), "refused a connection, and none was made", "a port is refused")
+    t.has(raised(fn.Refused, lambda: subprocess.run(["true"])), "refused a program, and it was not started", "a program is refused")
     out = str(fn.ROOT / "tests" / "smart" / "written-by-a-test")
-    t.has(raised(fn.Refused, lambda: open(out, "w")), "wrote outside its folder", "a file written in the checkout is refused")
-    t.has(raised(fn.Refused, lambda: sqlite3.connect(out)), "opened a database outside", "a database opened there is refused")
+    t.has(raised(fn.Refused, lambda: open(out, "w")), "and nothing was written", "a file written in the checkout is refused")
+    t.has(raised(fn.Refused, lambda: sqlite3.connect(out)), "refused a database outside", "a database opened there is refused")
     t.ok(not os.path.exists(out), "and nothing of them is there")
     (t.tmp / "a").write_text("x")
     t.eq((t.tmp / "a").read_text(), "x", "the test's own folder is its own")
