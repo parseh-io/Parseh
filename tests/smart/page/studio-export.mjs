@@ -19,7 +19,7 @@ const opened = async t => {
 const askedNobody = t => t.eq(t.asked.map(a => a.path), [], 'the page asked for nothing: all of it is in the file');
 const look = t => t.see(() => [document.body.dataset.theme || 'paper', document.querySelector('#xp-theme').value, getComputedStyle(document.body).backgroundColor]);
 // what the page keeps in the browser (the stage's own two marks aside)
-const kept = t => t.see(async () => [Object.keys(localStorage).filter(k => k !== 'parseh_mode'), Object.keys(sessionStorage).filter(k => !k.startsWith('__')), document.cookie,
+const kept = t => t.see(async () => [Object.keys(localStorage).filter(k => k !== 'parseh_mode'), Object.keys(sessionStorage).filter(k => k !== '__stage'), document.cookie,
   await indexedDB.databases().then(d => d.length, () => 0)]);
 const toast = t => t.text('#toast');
 // what the page hands the browser to save, as it was given
