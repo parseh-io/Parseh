@@ -1,0 +1,109 @@
+{
+ "stems": {
+  "bar": "bar",
+  "bare": "bare",
+  "barred": "bar",
+  "bars": "bar",
+  "boxes": "box",
+  "bus": "bus",
+  "buses": "bus",
+  "car": "car",
+  "care": "care",
+  "cared": "care",
+  "careful": "care",
+  "careless": "care",
+  "cares": "care",
+  "caring": "care",
+  "cars": "car",
+  "create": "creat",
+  "creating": "creat",
+  "dare": "dare",
+  "dared": "dare",
+  "daring": "dare",
+  "far": "far",
+  "fare": "fare",
+  "fixed": "fix",
+  "gas": "gas",
+  "gases": "gas",
+  "hop": "hop",
+  "hope": "hope",
+  "hoped": "hope",
+  "hoping": "hope",
+  "hopping": "hop",
+  "looking": "look",
+  "made": "make",
+  "make": "make",
+  "making": "make",
+  "played": "plai",
+  "running": "run",
+  "scar": "scar",
+  "scare": "scare",
+  "scared": "scare",
+  "scarred": "scar",
+  "scars": "scar",
+  "share": "share",
+  "shared": "share",
+  "sharing": "share",
+  "size": "size",
+  "sizes": "size",
+  "stopped": "stop",
+  "tour": "tor",
+  "touring": "tor",
+  "write": "write",
+  "writing": "write",
+  "wrote": "write",
+  "begin": "begin",
+  "started": "start",
+  "cities": "citi",
+  "colour": "color",
+  "centres": "center",
+  "realised": "realiz",
+  "goalless": "goal",
+  "flies": "fly",
+  "fried": "fry",
+  "happier": "happier",
+  "children's": "child",
+  "dog's": "dog",
+  "don't": "dont",
+  "rises": "rize",
+  "prizes": "prize",
+  "staring": "stare",
+  "stared": "stare",
+  "star": "star",
+  "starring": "star",
+  "rate": "rate",
+  "rated": "rate",
+  "rat": "rat",
+  "rats": "rat"
+ },
+ "old": {
+  "synonyms": {
+   "car": [
+    "auto"
+   ],
+   "mak": [
+    "do"
+   ],
+   "begin": [
+    "start"
+   ]
+  }
+ },
+ "now": {
+  "car": [
+   "auto"
+  ],
+  "care": [
+   "auto"
+  ],
+  "mak": [
+   "do"
+  ],
+  "make": [
+   "do"
+  ],
+  "begin": [
+   "start"
+  ]
+ }
+}

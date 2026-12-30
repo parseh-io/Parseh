@@ -17,6 +17,11 @@ def module_of(file):
     for m in list(sys.modules.values()):
         if getattr(m, "__file__", None) == path:
             return m
+    # one that was read from its file and is not in sys.modules: serve.studio, the studio's own server, behind what stands in for it
+    # until it is asked for (lib/lazymod.py)
+    serve = sys.modules.get("serve")
+    if serve is not None and file == "markdown/app/server.py":
+        return serve.studio._get()
     return None
 
 

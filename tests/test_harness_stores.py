@@ -104,12 +104,9 @@ HARNESSES = {
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",
-    "doclinks_harness.py": "redirects",
     "languages_harness.py": "redirects",
     "no_terminal_harness.py": "redirects",
-    "openfile_harness.py": "redirects",
     "prompts_harness.py": "redirects",
-    "smoke.py": "redirects in SERVE_BOOT",
     "speech_harness.py": "redirects",
     "studio_harness.py": "redirects",
     "mobile_harness.py": "cardkit_harness.py",

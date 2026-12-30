@@ -9,7 +9,7 @@
 
      * WHO WAITS is looked at, not guessed by a time: the pages have drawn and have all they asked for, the servers' threads
        stand, no program of the suite's runs, and the suite itself has asked for nothing new.  Then the clock goes to the next
-       hour somebody waits for, STEP at the most, and all that is looked at again.
+       hour somebody waits for, STEP at the most (STRIDE where nothing moves), and all that is looked at again.
      * A LIMIT (waitForSelector's 30 s, until()'s 20 s) is of this clock.  A slow computer runs none down.
      * A CALL TO A PAGE finds it at rest, and costs one frame of its time: a page is never looked at half drawn.
    PARSEH_UNDER_TELL=1 says at the end how far the clock went, and in how long. */
@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { inPage } from './stage.mjs';
 import { playing } from './playing.mjs';
 
-const FRAME = 17, STEP = 100, LOOKS = 12, WORDS = 40, HANG = 60000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
+const FRAME = 17, STEP = 100, STRIDE = 1000, LOOKS = 12, WORDS = 40, HANG = 10000, FAR = 4000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
 const real = {Date: globalThis.Date, timeout: globalThis.setTimeout, clear: globalThis.clearTimeout, interval: globalThis.setInterval, unevery: globalThis.clearInterval, fetch: globalThis.fetch, now: performance.now.bind(performance)};
 const START = real.Date.now(), BORN = real.now(), own = new AsyncLocalStorage(), pause = ms => new Promise(go => real.timeout(go, ms));
 let gone = 0, version = 0, steps = 0;                         // ms gone by; how often the suite did something
@@ -73,7 +73,7 @@ class Server {
   async ask() {
     await this.begun;
     if (!servers.has(this)) return {busy: [], next: null};
-    if (!this.waits) this.waits = this.conn.write(new TextEncoder().encode(JSON.stringify({now: now()}) + '\n')).then(() => this.line()).catch(() => { servers.delete(this); return {busy: [], next: null}; }).finally(() => { this.waits = null; });
+    if (!this.waits) this.waits = this.conn.write(new TextEncoder().encode(JSON.stringify({now: now()}) + '\n')).then(() => this.line()).then(r => { if (r.failed) { console.error("FAIL: the clock in the suite's server: " + r.failed); Deno.exit(1); } return r; }).catch(() => { servers.delete(this); return {busy: [], next: null}; }).finally(() => { this.waits = null; });
     for (;;) { let t; const r = await Promise.race([this.waits, new Promise(go => { t = real.timeout(go, 200); })]); real.clear(t); if (r) return r; if (this.stands()) return {busy: [], next: null}; }
   }
 }
@@ -99,19 +99,28 @@ async function takeIn(ctx) {                                  // a context the s
   return ctx;
 }
 const whose = r => { try { return r.frame().page(); } catch (_) { return null; } };
-const lookAt = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+const lookAt = q => { looking.pages.add(q); return lookOne(q).finally(() => looking.pages.delete(q)); };
+/* the page the suite is at is looked at whole; one it left open behind it says in a word whether anything of it is to come */
+let front = null;
+const pageOf = o => { for (let x = o; x; x = x._parent) { if (x._type === 'Page') return x; if (x._page) return x._page; } return null; };
+const lookOne = q => q === front || pages.size === 1 ? lookWhole(q) : word(q).then(s => !s || /^0,(complete|interactive)$/.test(s) ? {busy: false, shape: ''} : lookWhole(q), () => lookWhole(q));
+const word = q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : ''));
+const lookWhole = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
 async function looked() {
+  looking = {at: real.now(), servers: true, pages: new Set()};
   const told = await Promise.all([...servers].map(s => s.at()));
+  looking.servers = false;
   let open; const said = new Promise(go => { open = go; dialogTold = () => go(null); });
   if (dialogs.size) open(null);
   const ofPage = [...pages], all = await Promise.race([Promise.all(ofPage.map(lookAt)), said]) || [];
+  looking = null;
   const next = told.map(s => s.next).filter(n => n !== null);
   // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
   all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
-  return {hard: working > 0 || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
+  return {held: told.reduce((n, s) => n + (s.holds || 0), 0) + (fetching ? 0 : routes.size), hard: working > 0 || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
     busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? ['the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
     shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing)};
 }
@@ -121,22 +130,31 @@ async function rested(was) {
     const l = await look();
     if (was !== undefined && version !== was) return null;
     calm = l.hard || l.shape !== shape ? 0 : calm + 1; shape = l.shape;
-    if (l.busy && !l.hard && calm > LOOKS) { l.busy = false; for (const [q, due] of l.due) if (due) keptFrom.set(q, due); }
+    // WHO KEEPS IT: as many questions are open as the servers and the suite say they hold, and the rest is not to come by waiting.
+    // One nobody owns to is on its way, in a browser or a net that has not got to it: it is given FAR of the wall's time
+    const open = flying.size + asked.size, owned = calm > 1 && open > 0 && open <= l.held, late = calm > LOOKS && real.now() - t0 > FAR;
+    if (l.busy && !l.hard && (owned || late)) { l.busy = false; for (const [q, due] of l.due) if (due) keptFrom.set(q, due); }
     if (!l.busy) {
       const out = [...flying, ...asked].filter(r => !kept.has(r));
       if (!out.length) return l;                             // (a look of a page is two, with a frame between them)
-      // asked, everybody stands, and no answer: it is kept open (a wait for news, an answer the suite holds back)
-      if (calm > LOOKS) { out.forEach(r => kept.add(r)); return l; }
+      if (owned || late) { out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
-    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 2) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
+    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
 }
 rested.told = 0;
+const routes = new Set(); let fetching = 0;                    // questions in the suite's own hands (page.route); what it asks for them
+let looking = null, held = 0;                                 // a look that does not come back: said, and then a red
+Deno.unrefTimer(real.interval(() => {
+  if (!looking || real.now() - looking.at < HANG) return;
+  console.error('the clock stands: no word from ' + (looking.servers ? 'a server of the suite' : [...looking.pages].map(q => q.url()).join(', ') || 'nobody'));
+  if (++held > 5) { console.error('FAIL: nobody goes on'); Deno.exit(1); }
+}, HANG));
 
 /* whether anything is still to come: one word of each page, for a call that finds it at rest most of the time */
 const coming = async () => working || [...flying, ...asked].some(r => !kept.has(r)) || servers.size && [...servers].some(s => !s.last) ||
-  (await Promise.all([...pages].map(q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : '')).then(s => s && !/^0,complete$/.test(s) && !(keptFrom.get(q) || '-').startsWith(s.split(',')[0] + ',')).catch(() => true)))).some(Boolean);
+  (await Promise.all([...pages].map(q => word(q).then(s => s && !/^0,complete$/.test(s) && !(keptFrom.get(q) || '-').startsWith(s.split(',')[0] + ',')).catch(() => true)))).some(Boolean);
 
 /* ---------------------------------------------------------------- the clock goes on */
 let turn = Promise.resolve();
@@ -156,7 +174,7 @@ async function ticked(ms) {
   await pause(0);
 }
 const calls = new Set();                                      // what the suite asked of the browser, unanswered
-let going = false;
+let going = false, stride = STEP, lastShape = null, lastAsked = 0;
 async function go() {
   if (going) return;
   going = true;
@@ -168,7 +186,9 @@ async function go() {
     const l = await rest(was);
     if (!l) return;
     const hours = [...[...timers.values()].map(t => t.at), ...(l.next === null ? [] : [l.next]), ...[...calls].map(c => c.end)].map(h => h - now());
-    await tick(Math.max(1, Math.min(STEP, ...hours)));
+    // where a step moved nothing the next one is longer: what falls due in it runs in its order all the same
+    stride = l.shape === lastShape && questions === lastAsked ? Math.min(STRIDE, stride * 2) : STEP; lastShape = l.shape; lastAsked = questions;
+    await tick(Math.max(1, Math.min(stride, ...hours)));
   }).catch(e => { console.error('FAIL: the clock: ' + (e.stack || e)); Deno.exit(1); });
   going = false;
 }
@@ -184,16 +204,20 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   const type = object._type;
   if (own.getStore() || type === 'LocalUtils' || method === 'waitForEventInfo') return send.call(this, object, method, params, ...more);
   if (/^setDefault(Navigation)?TimeoutNoReply$/.test(method)) { if (params.timeout !== undefined) limit = params.timeout; return send.call(this, object, method, params, ...more); }
+  if (type === 'Route') { routes.delete(object._guid); version++; }
   if (type === 'Dialog') { dialogs.clear(); version++; }
   if (method === 'waitForTimeout') return new Promise(done => timer(() => done({}), params.timeout, [], false));
   const pageKind = OF_PAGE.test(type) && !FREE.test(method), waits = WAITS.test(method);
   let ms = 0;
-  if (OF_PAGE.test(type) && LIMIT.test(method)) { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
+  if (OF_PAGE.test(type) && LIMIT.test(method) || type === 'APIRequestContext' && method === 'fetch') { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
   version++;
+  if (params && params.waitUntil === 'networkidle') params = {...params, waitUntil: 'load'};
+  if (OF_PAGE.test(type)) front = pageOf(object) || front;
   const ask = () => {
     const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`};
     calls.add(c); version++; go();
-    const t = real.now(), p = send.call(this, object, method, params, ...more), end = () => { calls.delete(c); version++; const k = cost[waits ? 'waits' : 'calls'] = cost[waits ? 'waits' : 'calls'] || [0, 0]; k[0]++; k[1] += real.now() - t; };
+    const net = type === 'APIRequestContext'; if (net) fetching++;
+    const t = real.now(), p = send.call(this, object, method, params, ...more), end = () => { calls.delete(c); version++; if (net) fetching--; const k = cost[waits ? 'waits' : 'calls'] = cost[waits ? 'waits' : 'calls'] || [0, 0]; k[0]++; k[1] += real.now() - t; };
     p.then(end, end);
     if (!ms) return p;
     let id; const late = new Promise((_, no) => { id = timer(() => { calls.delete(c); no(lateError(ms, method)); }, ms, [], false); });
@@ -204,10 +228,17 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
 };
 proto.dispatch = function (m) {
   if (m.method === '__create__' && m.params.type === 'Dialog') { dialogs.add(m.params.guid); version++; dialogTold(); }
-  if (m.method === '__dispose__' && dialogs.delete(m.guid)) version++;
+  if (m.method === '__dispose__' && (dialogs.delete(m.guid) || routes.delete(m.guid))) version++;
+  if (m.method === 'route' && m.params.route) routes.add(m.params.route.guid);
   if (!m.id && m.method && !/^__/.test(m.method)) version++;
+  // our own script in a frame that may run none: the browser says so, and it is not the page's doing
+  if (m.method === 'console' && m.params && /^Blocked script execution in 'about:blank'/.test(m.params.text || '')) return;
   return dispatch.call(this, m);
 };
+/* "THE NET IS IDLE": the library waits for half a second of the wall's with nothing asked, which a page with a question kept
+   open never has.  Here it is known: all that was asked is answered, or is kept by who was asked */
+const frameLib = Object.entries(createRequire(import.meta.url).cache).find(([k]) => k.endsWith('/lib/client/frame.js'))[1].exports.Frame.prototype, loadState = frameLib.waitForLoadState;
+frameLib.waitForLoadState = async function (state, o) { await loadState.call(this, state === 'networkidle' ? 'load' : state, o); if (state === 'networkidle') await alone(() => rest()); };
 /* the limits the library counts by itself (waitForEvent, waitForURL, waitForResponse) */
 const lib = Object.entries(createRequire(import.meta.url).cache).find(([k]) => k.endsWith('/lib/client/waiter.js'));
 if (!lib) throw Error("under.mjs: the browser library's waiter was not found");
@@ -219,7 +250,7 @@ lib[1].exports.Waiter.prototype.rejectOnTimeout = function (ms, message) {
   this._rejectOn(p, () => timers.delete(id));
 };
 const kind = Object.getPrototypeOf(chromium), launch = kind.launch, persistent = kind.launchPersistentContext;
-const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw']});
+const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync']});
 kind.launch = async function (o) {
   const b = await launch.call(this, this.name() === 'chromium' ? args(o) : o), make = b._innerNewContext;
   b._innerNewContext = async function (...a) { return takeIn(await make.apply(this, a)); };

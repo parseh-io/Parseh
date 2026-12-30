@@ -124,7 +124,7 @@ It works when:
 ```
 python3 lib/newlang.py --check
 python3 -m unittest tests.test_languages_easier tests.test_languages_store tests.test_wordbook_tex
-python3 tests/smoke.py --only registry,compile
+python3 tests/smart/run.py core-whole-registry
 ```
 
 pass, and `build.sh` makes a PDF of one short book. Look at the PDF: the direction, a line broken inside a word, the marks over the letters,

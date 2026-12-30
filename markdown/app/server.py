@@ -615,7 +615,7 @@ def byte_range(header, size):
     `bytes=0-` to begin with, `bytes=<n>-` for every seek.
 
     THE HUB'S RULE, TO THE LETTER.  serve.py's byte_range answers every
-    header the same way (tests/test_studio_audio.py holds the two side by
+    header the same way (tests/smart/fn/studio-audio.py holds the two side by
     side), so a recording seeks alike in the studio run on its own and at
     /studio in the hub."""
     m = re.match(r"bytes=(\d*)-(\d*)", (header or "").strip())

@@ -128,7 +128,7 @@ _WORD = re.compile(r"^[a-zA-Z]+$")
 # The irregular English forms lib/mt.js's `stem` corrects before it strips a
 # suffix -- copied from there, because a table built under a different set
 # of stems is a table whose keys the aligner can never ask for.  Keep the two
-# lists identical; `tests/smoke.py`'s `test_getsyn` checks they agree.
+# lists identical; `tests/smart/fn/core-whole-fetched.py` checks they agree.
 _IRREGULAR_PAIRS = (
     "arose:arise arisen:arise ate:eat eaten:eat awoke:awake bade:bid began:begin "
     "begun:begin bent:bend bit:bite bitten:bite blew:blow blown:blow bore:bear "
@@ -210,7 +210,7 @@ def keyed_now(doc):
 def stem(word):
     """The same word lib/mt.js's `stem(w, true)` would compute -- the key
     both the aligner's live matching and this table use.  Ported by hand,
-    rule for rule; the two are checked against each other in tests/smoke.py."""
+    rule for rule; the two are checked against each other in tests/smart/fn/core-whole-*.py."""
     w = word.lower()
     w = re.sub(r"['’]s$", "", w)
     w = w.replace("'", "").replace("’", "")

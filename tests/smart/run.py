@@ -168,7 +168,7 @@ def make_shelf(name, out, _folder):
         scene.SHELVES[name](Path(tree))
 
 
-def attended(shares, run, folder):
+def attended(shares, run, folder, many=0):
     """The page tests' processes, one for each share, each with its browser, and a fork of this one behind each page they
     open (scene.attend)."""
     import select
@@ -183,9 +183,24 @@ def attended(shares, run, folder):
     with open(said, "wb") as out:
         ps = [subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs]) for args in shares]
     os.close(theirs)
-    kids = set()
+    kids, notes, told, written = set(), [], REAL(), None
+    outs = [str(a[-1]) for a in shares]
+
+    def played():
+        return sum(int(Path(o + ".n").read_text() or 0) for o in outs if os.path.exists(o + ".n"))
     while True:
-        ready, _, _ = select.select([door, end], [], [])
+        ready, _, _ = select.select([door, end], [], [], 2)
+        if many and REAL() - told > 30:
+            told = REAL()
+            print("… %d of %d page tests" % (played(), many), file=sys.stderr, flush=True)
+        if all(p.poll() is not None for p in ps):
+            break                                       # (a browser that outlives them holds the pipe: it is not waited for)
+        if all(os.path.exists(o) for o in outs):        # all is said: what does not end by itself is ended
+            written = written or REAL()
+            if REAL() - written > 20:
+                notes.append("the page tests had said all they had to, and their process did not end: it was ended")
+                for p in ps:
+                    p.kill()
         if door in ready:
             line, _ = door.accept()
             sys.stdout.flush()
@@ -214,12 +229,21 @@ def attended(shares, run, folder):
             break
     for p in ps:
         p.wait()
-    for pid in kids:
-        os.waitpid(pid, 0)
+    t0 = REAL()
+    while kids:
+        kids -= {pid for pid in kids if os.waitpid(pid, os.WNOHANG)[0]}
+        if kids and REAL() - t0 > 20:
+            notes.append("%d processes behind the pages did not end with them: they were ended" % len(kids))
+            for pid in kids:
+                os.kill(pid, 9)
+                os.waitpid(pid, 0)
+            break
+        if kids:
+            select.select([], [], [], 0.02)
     os.close(end)
     door.close()
     os.unlink(path)
-    return Path(said).read_text(encoding="utf-8", errors="replace")
+    return Path(said).read_text(encoding="utf-8", errors="replace") + "".join(n + "\n" for n in notes)
 
 
 DENO = ["deno", "run", "--allow-all", "--no-lock", str(HERE / "run.mjs")]
@@ -338,7 +362,7 @@ def play(jobs, run, many, say=print):
             Path(what).write_text(json.dumps({"many": max(1, many // n), "files": sorted({jobs[k]["test"]["file"] for k in mine}),
                                               "jobs": [{"job": k, "file": jobs[k]["test"]["file"], "test": jobs[k]["test"]["name"],
                                                         "faults": jobs[k].get("faults") or None, "cover": bool(jobs[k].get("cover"))} for k in mine]}), encoding="utf-8")
-        text = attended(shares, run, folder)
+        text = attended(shares, run, folder, len(js))
         for _what, out in shares:
             if not os.path.exists(out):
                 raise SystemExit("the page tests stopped:\n" + text[-3000:])
@@ -392,7 +416,12 @@ def main():
     ap.add_argument("--find", type=int, default=0, metavar="ROUNDS")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--record")
+    ap.add_argument("--rows", action="store_true", help="take the rows of deleted files out of the lists; the words are lanes' drops.tsv")
     a = ap.parse_args()
+    if a.rows:
+        import rows
+        rows.rows(ROOT, a.words)
+        return 0
     import lint
     found = lint.everything()
     for f in found:

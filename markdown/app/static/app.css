@@ -412,7 +412,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; }
 /* A finger's 48px, for both: the toolkit makes the gear that size under 561px and
    wherever the pointer is a finger, and ◐ is made to match.  The row they stand
    in is taller by the difference (a pinned document bar on the narrowest phone
-   is a third of the screen, not a quarter: tests/studio_narrow.mjs) -- a button
+   is a third of the screen, not a quarter: tests/smart/page/studio-narrow.mjs) -- a button
    that is hard to hit on a phone is worth more than twenty pixels of bar. */
 @media (max-width: 560px), (pointer: coarse) {
   .bar-theme { min-width: 48px; min-height: 48px; }

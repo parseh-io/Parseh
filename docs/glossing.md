@@ -2205,7 +2205,7 @@ and reuse it across that book"). Texts keep none: a text is no gloss job's surfa
   the page points to the reader's **gloss a stretch**.
 - **Sync.** `glossing.json` is one of the book's or the video's files. An edit is a change of that unit on this side:
   it reaches the other installs, and their older list does not bring a removed name back
-  (`tests/test_booknames_sync.py`). The app edits its own copy, offline too, and sync carries it. **Changed on both
+  (`tests/smart/two/booknames.py`). The app edits its own copy, offline too, and sync carries it. **Changed on both
   sides while apart** (the list on one, the list or any gloss on the other: a gloss landing rewrites `glossing.json`
   too), sync decides for the whole book, never name by name (docs/sync.md, the rule "choice"). The newer change wins on
   both, so a name taken off on one side can be back. The replaced copy is kept for a day on the side that lost, with
@@ -2350,7 +2350,7 @@ skill `parseh-review` in `lib/skills.py`).
   replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
   draws no *Open the folder*, *Take back* or *Remove*.
 - **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
-  `test_glossreview_e2e.py`): each level's passages are counted on the device, from the records sync brought.
+  `tests/smart/two/glossreview.py`): each level's passages are counted on the device, from the records sync brought.
   *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
   accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone
   (its capability `reviews` is `true`, not 2): the dialog says so and sends it no other. *Take the answers in

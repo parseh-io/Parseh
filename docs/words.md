@@ -4611,7 +4611,7 @@ The owner's answer to all three: "Yes, all fourteen".
   English words, and how a synonym file built before it is read: `docs/languages.md`, *A short word keeps its e*.
   **No raise of the packs' rules**: `PACK_RULES` was 1 in the released a0.8.2 and is already 3 in a0.8.3, so every
   English-glossed pack is built again once anyway, and rules 3 includes this stem ("one raise of the packs' rules for
-  the version"). Tests: `tests/smoke.py` `test_getsyn` (the stem's answers, an old table, Python against
+  the version"). Tests: `tests/smart/fn/core-whole-fetched.py` (the stem's answers, an old table, Python against
   `lib/mt.js` under deno), `tests/test_wordpack.py` `CareIsNotCar` (رعاية and سيارة built by the real builder: two
   translations, no synonyms), `tests/mtcheck.py --align`.
 - **W2. Both names stay.** **I was right** after a miss and **I meant this one** after "another word is wanted" both
