@@ -4271,12 +4271,12 @@ function initIndex() {
   const chipRow = $(".parseh-langs");
   function applyLangFilter() {
     let pick = sharedLang();
-    // a stored preference no chip offers (including a language with no
-    // remaining documents) would hide every card and mark
-    // no chip: read it as 'all' and put the store right, as parseh.js does
+    // a stored preference no chip offers would hide every card and mark
+    // no chip: the page shows all.  The choice of a language Parseh has is
+    // left alone, only an unknown code is put right, as parseh.js does
     if (pick !== "all" && chipRow && !$(`.chip[data-pick="${pick}"]`, chipRow)) {
+      if (!byCode[pick]) setSharedLang("all");
       pick = "all";
-      setSharedLang("all");
     }
     if (chipRow) $$(".chip", chipRow).forEach(c =>
       c.classList.toggle("on", c.dataset.pick === pick));

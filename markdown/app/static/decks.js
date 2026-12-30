@@ -790,10 +790,11 @@ function initDecks() {
   function applyLangFilter() {
     let pick = sharedLang();
     // a stored preference no chip offers would hide every card and light
-    // no chip: read it as 'all' and put the store right, as the studio does
+    // no chip: the page shows all.  The choice of a language Parseh has is
+    // left alone, only an unknown code is put right, as the studio does
     if (pick !== "all" && chipRow && !$$(".chip", chipRow).some(c => c.dataset.pick === pick)) {
+      if (!LANG_LIST.some(l => l.code === pick)) setSharedLang("all");
       pick = "all";
-      setSharedLang("all");
     }
     if (chipRow) $$(".chip", chipRow).forEach(c => c.classList.toggle("on", c.dataset.pick === pick));
     let shown = 0;

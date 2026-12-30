@@ -1295,6 +1295,17 @@ def hub_stats(now=None):
     return out
 
 
+def hub_pairs(studied=()):
+    """The pairs the hub's language row counts (a0.8.8): the `studied` ones (hub_stats "by_pair") and those with a
+    practice pack here, each once.  File names alone are read."""
+    end = ".words.db"
+    try:
+        packs = [n[:-len(end)] for n in os.listdir(wordpack.CORPUS_DIR) if n.endswith(end) and not n.startswith(".")]
+    except OSError:
+        packs = []
+    return sorted(set(studied) | {n for n in packs if pair_ok(n)})
+
+
 def _stage_of(s):
     st = wordgen.stage(s)
     return "known" if st == "mature" else ("new" if st == "new" else "learning")
