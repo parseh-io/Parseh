@@ -4781,6 +4781,19 @@ function initIndex() {
 
   loadTags();
   loadDocs();
+
+  // a shelf left open, shown again (as decks.js's): a sync that took a document away or brought one moved the
+  // library's stamp (serve.py /api/shelf-stamp), and the list is drawn again; never while cards are being picked
+  let shelfSeen = null;
+  const shelfLook = redraw => fetch("/api/shelf-stamp?kind=docs", {cache: "no-store", credentials: "same-origin"})
+    .then(r => r.json()).then(j => {
+      if (!j || !j.stamp) return;
+      if (shelfSeen === null || !redraw) { shelfSeen = j.stamp; return; }
+      if (j.stamp !== shelfSeen && !document.querySelector(".dk-selecting")) { shelfSeen = j.stamp; loadDocs(); loadTags(); }
+    }).catch(() => {});
+  shelfLook(false);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) shelfLook(true); });
+  addEventListener("pageshow", e => { if (e.persisted) shelfLook(true); });
 }
 
 /* ---------------- doc page ---------------- */

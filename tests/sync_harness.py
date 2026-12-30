@@ -331,6 +331,7 @@ def fake_jobs(serve, fake):
                     wait()
                 with open(os.path.join(u.where, "ch1.tex"), "a", encoding="utf-8") as fh:
                     fh.write("% @par 1.25\n")
+                syncjobs.synclog.refresh(rec["unit"])
             reader(u.where)
             if not align:
                 with open(os.path.join(u.where, "main.pdf"), "wb") as fh:

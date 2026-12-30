@@ -36,6 +36,10 @@ OWN_FOLDERS = {
     "test_project.py": "html-guide",            # html-guide/build.py, imported in a method
     "test_licences.py": "html-guide",
     "test_browser_lint.py": "HERE / 'lib'",     # tests/lib/ (browserlint.py, the browser lane's), not the product's lib
+    "test_harness_stores.py": "TESTS / 'lib'",  # tests/lib/ (stores.py, the list of the product's stores)
+    "test_sync_end_to_end.py": "'smart'",       # tests/smart/ (two/...): a name kept for the suites that borrow from it
+    "test_sync_jobs_end_to_end.py": "'smart'",
+    "test_sync_pairing.py": "'smart'",
 }
 
 

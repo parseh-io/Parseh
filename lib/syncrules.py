@@ -8,7 +8,7 @@ module answers each one:
   setting, latest      the most recent wins, by the values' own times; never asked
   progress             the exercise state whose latest answer is newest wins; never asked
   additions            seen.json: the union; any other entry: the most recent wins
-  both                 never asked (a0.8.0): the NEWEST change wins, by each side's change-log time
+  both                 never asked (a0.8.0): the NEWEST change wins, by when each was made
                        (ties by hash, so both computers decide the same); the version that loses is
                        kept for a day and as a diff file, with one line on Settings -> Devices
   deletion             a deletion of a unit untouched since is taken like any change (the exchange);
@@ -593,7 +593,7 @@ def _at(row):
 
 def on_both(case):
     """CHANGED ON BOTH SIDES since they last agreed (a0.8.0, the owner's decision 4b): never asked.  The NEWEST
-    change wins: each side's time in its own change log (`at` in the partner's rows; asked with rules.when of an
+    change wins, by when each was made (synclog's rows, `at`, and the partner's; asked with rules.when of an
     older partner), equal times decided by the larger hash, so both computers decide the same, whichever pulls
     first.  Only the side whose version loses writes anything: it takes the newer one, keeps its own for a day
     and as a diff file, and says so in one line on Settings -> Devices.  The side whose version wins changes

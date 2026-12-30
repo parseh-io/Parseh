@@ -834,7 +834,7 @@ def shelf_stamp(root=None):
 
 
 def dir_stamp(root, marker):
-    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json) or the decks' (deck.json), two folders
+    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json), the decks' (deck.json) or the documents' (meta.json), two folders
     deep as theirs are -> a short hash of each <language>/<thing> holding the marker, with its time and size.  An
     open page of that shelf asks it (serve.py /__shelf-stamp) when shown again, and draws itself again when it
     moved.  Folders whose name starts with a dot (.trash) are not things."""
@@ -854,6 +854,22 @@ def dir_stamp(root, marker):
             except OSError:
                 continue
             h.update(("%s/%s\0%d\0%d\n" % (L, n, st.st_mtime_ns, st.st_size)).encode("utf-8"))
+    return h.hexdigest()[:20]
+
+
+def files_stamp(root, deep=True):
+    """The same of a folder of files (a0.8.8): the Texts, a pair of Words, or (deep=False) one book's or video's own
+    files, its folders aside -> a short hash of each file's name, time and size; of an empty one too."""
+    h = hashlib.sha1()
+    for d, dirs, files in os.walk(root):
+        dirs[:] = sorted(n for n in dirs if deep and not n.startswith("."))
+        for n in sorted(files):
+            try:
+                st = os.stat(os.path.join(d, n))
+            except OSError:
+                continue
+            if not n.startswith("."):
+                h.update(("%s\0%d\0%d\n" % (os.path.relpath(os.path.join(d, n), root), st.st_mtime_ns, st.st_size)).encode("utf-8", "replace"))
     return h.hexdigest()[:20]
 
 

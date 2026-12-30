@@ -12,12 +12,6 @@
    "name": "tests/words_ipad.mjs",
    "reason": "WebKit",
    "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
-  },
-  {
-   "side": "py",
-   "name": "tests/smoke.py",
-   "reason": "no example document in exlex/examples/",
-   "why": "the folder ships empty; the same checks run on the fixtures' documents"
   }
  ],
  "parts": [
@@ -44,30 +38,9 @@
   },
   {
    "side": "browser",
-   "name": "tests/analysis_door.mjs",
-   "part": "the real analyzers fetched and installed",
-   "switch": "REAL",
-   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
-  },
-  {
-   "side": "browser",
    "name": "tests/sentmodel_door.mjs",
    "part": "PyTorch and LaBSE fetched and installed",
    "switch": "REAL",
-   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
-  },
-  {
-   "side": "browser",
-   "name": "tests/own_dict_pages.mjs",
-   "part": "Get it: the Persian Wiktionary's dump fetched and built",
-   "switch": "OWN_FETCH",
-   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
-  },
-  {
-   "side": "browser",
-   "name": "tests/app_words_after.mjs",
-   "part": "quickmt fetched through the computer's own door",
-   "switch": "WAFTER_REAL",
    "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
   },
   {
@@ -77,14 +50,6 @@
    "switch": "YT_REAL",
    "tier": "timing",
    "why": "plays from YouTube: a test asks nobody outside the computer"
-  },
-  {
-   "side": "browser",
-   "name": "tests/glossmodel_door.mjs",
-   "part": "the light model fetched; a writing model installed, asked its questions (up to an hour), a file of one's own tried",
-   "switch": "LLAMA",
-   "tier": "installed",
-   "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
   }
  ]
 }

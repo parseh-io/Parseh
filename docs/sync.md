@@ -18,7 +18,7 @@ always leaves a way back to what a choice threw away.
 
 | rule | for | what happens |
 |---|---|---|
-| **choice** | most units | Changed on one side: the change goes everywhere, with no question. Changed on both sides since they last agreed: the **newest change wins** (each side's change-log time, equal times by the larger hash), never asked (a0.8.0). Nothing is merged. The version replaced is kept for a day and given back as a diff file, with one line under **Settled by sync**. |
+| **choice** | most units | Changed on one side: the change goes everywhere, with no question. Changed on both sides since they last agreed: the **newest change wins** (by when each was made, whenever its change log heard of it, equal times by the larger hash), never asked (a0.8.0). Nothing is merged. The version replaced is kept for a day and given back as a diff file, with one line under **Settled by sync**. |
 | **progress** | an exercise's schedule | Never asked. Exercises studied on different computers simply combine. When the same exercise was studied on both, the state with the newest latest answer wins, judged by the answers' own times. |
 | **latest** | a reading place | Never asked. The place set last wins. The reader already asks whether to jump to another device's place. |
 | **additions** | an entry of a list | Each side gets the other's: a clip, a Review-later flag, an Anki card, the notes the Anki store has seen. |
@@ -394,11 +394,33 @@ changes_since(seq=0, limit=1000) -> [{"seq","unit","op","hash","added","install"
 last_seq()
 compare(a, b) -> "same" | "ahead" | "behind" | "both"      # version vectors
 merge(a, b), bump(vv, install)
-adopt(uid, hash, vv, files=None, deleted=False, by=None, place=None)   # lane B, inside sync_write: a partner's version written here
+adopt(uid, hash, vv, files=None, deleted=False, by=None, place=None, made=None)   # lane B, inside sync_write: a partner's version written here, made when the partner says
 chosen(uid, other_vv)      # lane C: this computer's version kept; its vector is now ahead of both
 forget(uid)                # lane C: drop a tombstone once answered and synced everywhere
 start(shelves), stop()     # serve.py
 ```
+
+**When a version was made (a0.8.8).** A row's `at` says when its version was
+MADE, and is what "the newest change wins" compares; a change's own `at`, in the
+list of changes, says when this log HEARD of it. The log may hear hours late: a
+program that Parseh starts tells it nothing, and a file written while Parseh is
+closed is found at the next start. So `at` is the later of a file's own two times
+(written, and put there), the newest of the files that differ from the version
+before (`_made`). A book edited by hand at noon where Parseh is closed, and
+edited elsewhere at 15:00, keeps the 15:00 edit when Parseh opens at 17:00.
+
+- Never after now: a file dated in the future counts as made now.
+- Never before the log last heard of the unit, when it was still the version
+  before. That is what is left for a new content with an old date on a disk that
+  does not say when a file was put there (Windows for a file written over, a FAT
+  stick). Elsewhere a backup put back or a zip unpacked with its old dates
+  counts from when it was put there.
+- A deletion, a file taken away from a unit and a setting kept with others in one
+  file say no time: they count from when the log heard, as before.
+- A version taken from a partner keeps the partner's time (`adopt(made=…)`; the
+  partner says it in `sync.unit`'s answer, an older one in its rows), so a third
+  computer weighs it by when it was made. `chosen()` and a move carried out here
+  keep the time the version had.
 
 The operations are: `put` (changed here), `add` (an additions unit that appeared
 here, with `added` = its files or value), `delete` (a tombstone), `adopt` (a
@@ -1022,10 +1044,10 @@ tables of an older version are dropped on upgrade.
 
 | situation | what the rule does |
 |---|---|
-| `setting`, `latest` | Never asked. The most recent wins, by the value's own `at` (`prefs` stores it); a value with no time is judged by the change log's time of each side (`rules.when`). Equal times: the larger hash, so both computers agree. The newer partner's is taken; this computer's newer one is put ahead of both (`synclog.chosen`) and travels. |
+| `setting`, `latest` | Never asked. The most recent wins, by the value's own `at` (`prefs` stores it); a value with no time is judged by the time in each side's change log (`rules.when`). Equal times: the larger hash, so both computers agree. The newer partner's is taken; this computer's newer one is put ahead of both (`synclog.chosen`) and travels. |
 | `progress` | Never asked. Different exercises are different units and simply combine. The same exercise: the state whose latest answer (`history[].at`, `state.last_review`) is newest. A word of Words (`wordprog:`) likewise; between two versions with the same latest answer, the newer rest, split, bring-forward or adding wins. |
 | `additions` | Never asked. `ankiseen:` is the union of both sides' guids, written here and put ahead of both; `wordblock:` (Words' blocked list) the union of both sides' refs, each keeping its first flagging, and a deletion of it against a live list keeps the list (never asked). Any other entry changed on both (a clip's record, a card, a Review-later flag): the most recent wins. |
-| `both` | Never asked (a0.8.0, `on_both`): the **newest change wins**, by each side's change-log time (`at` in the partner's rows; `rules.when` for an older partner), equal times by the larger hash, so both computers decide the same whichever pulls first. Only the side that loses writes: it takes the newer version (`case.take(why="newer")`), keeps its own for a day and as a diff file, and records one settled line (`what: "newer"`). The side that wins changes nothing and records a line with `here_won`. |
+| `both` | Never asked (a0.8.0, `on_both`): the **newest change wins**, by when each side's version was made (`at` in the log's row, below, and in the partner's rows; `rules.when` for an older partner), equal times by the larger hash, so both computers decide the same whichever pulls first. Only the side that loses writes: it takes the newer version (`case.take(why="newer")`), keeps its own for a day and as a diff file, and records one settled line (`what: "newer"`). The side that wins changes nothing and records a line with `here_won`. |
 | `deletion` | Never asked (`on_deletion`): what `comeback` did not group (above) is settled the same way, **the edit wins**: a live unit here is put ahead of the tombstone, a live unit there is taken; one settled line (`what: "back"`) for its whole thing. |
 
 **The delete box.** With a partner, every page that deletes a book, a video, a
@@ -1675,6 +1697,13 @@ a partner's. `<book>/.reader-turn` holds when the one in place began. It is in
 no download and no backup, and a book brought in over this one throws it away
 with the reader (`lib/bundle.py` `_is_derived`).
 
+**An alignment that was not kept** (a0.8.8, `_edited_over`). A book edited after
+it was aligned on another computer, before the new times came, keeps the edit
+(the newest wins, whole), so the times are not in it. The job then ends failed
+and says so, with *Align it again*, where the page said "aligned". Said only when
+the sync after the job went through and nothing of that computer's came here
+since the asking.
+
 **A lent job's reader and PDF, and a book edited meanwhile** (a0.8.8,
 `lib/syncjobs.py` `_write_outputs`). The computer that made them says which text
 each was made from (`jobs.state`'s `made_from`, its own record), and hands over
@@ -1737,12 +1766,21 @@ the page, which asks it when it opens and when its tab is shown again, is drawn
 again when the stamp is not its own (once a stamp, never in a loop). Every
 other shelf a person can have open does the same when it is shown again (the
 tab, or the app brought back), from one door, `/api/shelf-stamp?kind=books |
-videos | decks` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
-videos' and the decks' folders): the phone's `/m/books/`, `/m/videos/` and a
+videos | decks | docs | texts | names | words` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
+videos', the decks' and the studio documents' folders): the phone's `/m/books/`, `/m/videos/` and a
 channel's page, and the computer's `/youtube/` and a channel's page
 (lib/parseh.js `shelfWatch`, which reloads them), and the decks' page, on the
-computer and in the app (`decks.js`, which draws its list again); never while
-cards are being picked. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
+computer and in the app (`decks.js`, which draws its list again), and the studio's
+library, on both (`app.js`, likewise); never while
+cards are being picked. Since a0.8.8 the pages that draw a list of their own ask
+too, through `Parseh.follow` (lib/parseh.js; the stamp is
+`make_index.files_stamp`, each file's name, time and size): the Texts and an open
+text (`texts`), the names of a book or a video (`names&book=` or `names&video=`),
+and Your words and a pair's front page with Your sets (`words&code=&gloss=`).
+They draw the list again in place, and only when nothing is being typed or
+picked there: a sheet, a question or a field in use leaves the page as it is
+until it is next shown. A study session is never drawn again under the learner;
+what it writes is merged as ever. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
 the server passes), in one rename. A build made here asks for a
 sync with every partner (`syncexchange.request`), so a rebuild travels without
 waiting for an edit.

@@ -8,9 +8,9 @@ finds out how often (a rate, not a feeling), and `--stress` makes the machine sl
 the suite and everything it starts (the hub, the browser, ffmpeg) are pinned to a few cores that busy loops also
 use, so that every wait in it is a fraction of what it expects.
 
-    python3 tests/repeat.py reach -n 20                         # twenty runs, one after the other, as they are
-    python3 tests/repeat.py reach -n 20 --stress 2              # the same on two cores shared with two busy loops
-    python3 tests/repeat.py reach -n 6 --env REACH_PARTS=slow   # a suite's own selectors are environment variables
+    python3 tests/repeat.py chapters -n 20                         # twenty runs, one after the other, as they are
+    python3 tests/repeat.py chapters -n 20 --stress 2              # the same on two cores shared with two busy loops
+    python3 tests/repeat.py mobile_pages -n 6 --env MOBILE_PARTS=shelf   # a suite's own selectors are environment variables
     python3 tests/repeat.py arasaac_door -n 30 --env SECTIONS=g --env ARASAAC_DOOR_WHO=phone
 
 Each run's log is kept in the folder printed first.  Needs `deno` on the path and CHROME_BIN (docs/releasing.md,
@@ -57,7 +57,7 @@ def reason(log):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("suite", help="a suite of tests/, without .mjs (arasaac_door, reach, mobile_pages ...)")
+    ap.add_argument("suite", help="a suite of tests/, without .mjs (chapters, gear_reader, mobile_pages ...)")
     ap.add_argument("-n", "--runs", type=int, default=10)
     ap.add_argument("--stress", type=int, default=0, metavar="K",
                     help="pin the suite to K cores that K busy loops share (a slow computer); 0 = none")

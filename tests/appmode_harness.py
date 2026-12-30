@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One whole Parseh in a temporary tree, started the way an app starts it
-(lib/appmode.py), for tests/test_appmode.py: the REAL serve.main, with every
+(lib/appmode.py), for tests/smart/journey/app-start.mjs and core-start.mjs: the REAL serve.main, with every
 store pointed into the tree by tests/cardkit_harness.py's serve_it.
 
     python3 tests/appmode_harness.py serve <tmp> <port>
