@@ -22,7 +22,7 @@
 .settings.tools [role=status]:empty {display:none;}
 .settings.tools .selected-model {font-size:14px;overflow-wrap:anywhere;}
 .settings.tools .privacy {font-size:13px;color:var(--dim);line-height:1.5;}
-.settings.tools .help a {color:var(--accent);}
+.settings.tools .help a {color:var(--link,var(--accent,#be3455));}
 @media(max-width:620px) {
   .settings.tools .form-grid {grid-template-columns:minmax(0,1fr);gap:12px;}
   .settings.tools fieldset {padding:12px;}

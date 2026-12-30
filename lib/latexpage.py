@@ -219,7 +219,7 @@ STYLE = r"""
 @media (prefers-reduced-motion:reduce){.lx .bar.loose i{width:100%;opacity:.45;animation:none}}
 .lx .edit-missing{position:sticky;bottom:0;margin:8px 0 0;padding:8px 12px;font-size:13px;background:var(--boxbg);
   border:1px solid var(--rule);border-inline-start:3px solid var(--warn);border-radius:8px}
-.lx .edit-missing a{color:var(--accent);text-underline-offset:2px}
+.lx .edit-missing a{color:var(--link,var(--accent,#be3455));text-underline-offset:2px}
 .lx .bad{color:var(--danger,#c33)}
 @keyframes lx-plan-flash{0%{outline:3px solid var(--accent);outline-offset:3px}100%{outline:3px solid transparent;outline-offset:7px}}
 .lx img.sample{max-width:100%;background:#fff;padding:6px;border-radius:4px}

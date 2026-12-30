@@ -169,7 +169,7 @@ STYLE = r"""
 .sk-page .tool h3{margin:.1rem 0;font-size:15px}
 .sk-page .tool p{margin:.2rem 0;font-size:14px}
 .sk-page .tool .links{color:var(--dim);font-size:13px}
-.sk-page .tool .links a,.sk-page .foot a{color:var(--accent,#be3455);text-decoration:underline}
+.sk-page .tool .links a,.sk-page .foot a{color:var(--link,var(--accent,#be3455));text-decoration:underline}
 .sk-page code{overflow-wrap:anywhere}
 """
 

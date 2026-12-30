@@ -114,7 +114,7 @@ STYLE = r"""
 .sp .whomay .gate{flex:none}
 .sp section.about{padding:14px 16px}
 .sp .shared>.about{padding:12px 16px}
-.sp .about a{color:var(--accent)}
+.sp .about a{color:var(--link,var(--accent,#be3455))}
 .sp .about p{margin:.35rem 0;font-size:14px}
 .sp .about ul{margin:.4rem 0 .2rem;padding-inline-start:1.25rem;font-size:14px}
 .sp .about li{margin:.15rem 0}
@@ -122,7 +122,7 @@ STYLE = r"""
   padding:1px 9px;margin-inline-start:8px;white-space:nowrap;vertical-align:middle;background:var(--boxbg)}
 .sp .need{margin:.35rem 0 .1rem;padding-inline-start:1.25rem;font-size:13.5px}
 .sp .need li{margin:.1rem 0}
-.sp .need a{color:var(--accent)}
+.sp .need a{color:var(--link,var(--accent,#be3455))}
 .sp .it .mem{color:var(--dim);font-size:12.5px}
 .sp details.tech{margin-top:8px;font-size:12.5px;color:var(--dim)}
 .sp details.tech summary{cursor:pointer;color:var(--dim);width:max-content;max-width:100%}
@@ -143,7 +143,7 @@ STYLE = r"""
 .sp .lang-chip i{font-style:normal;font-weight:700;font-size:12px;color:var(--ok)}
 .sp .lang-chip.no i{color:var(--dim)}
 .sp a.plain{text-decoration:none}
-.sp .band .who a{color:var(--accent)}
+.sp .band .who a{color:var(--link,var(--accent,#be3455))}
 @media (max-width:620px){
   .sp .it-act a.plain,.sp .it-act button{flex:1 1 auto}
   .sp details.tech dl{grid-template-columns:1fr;gap:0}

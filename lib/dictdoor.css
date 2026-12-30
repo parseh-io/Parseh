@@ -122,3 +122,8 @@ html[data-dd-framed] .dk-bar{display:none!important}
   .dd-lang h2 .dd-native,.dd-card-tools a.dd-small,.dd-switch label,.dd-older{display:inline-flex;align-items:center;min-height:44px}
   .dd-switch input{width:20px;height:20px;margin-inline-end:8px}
   .dd-hits a.dd-head,.dd-rel a{display:inline-flex;align-items:center;min-height:44px}.dd-dict>summary{min-height:24px}.dd-hits li{padding:2px}}
+/* in the app every one of them is the finger's 48 px, and so are what a dictionary costs, a link in its line, and a
+   language's own name (a0.8.8, docs/app-ui.md decision 7) */
+html[data-app] :is(.dd-btn,.dd-search input,.dd-search button,.dd-chip,.dd-tools select,.dd-older,.dd-switch label,
+  .dd-card-tools a.dd-small,.dd-hits a.dd-head,.dd-rel a){min-height:48px}
+html[data-app] :is(.dd-lang h2 .dd-native,a[data-dd-get-src]){display:inline-flex;align-items:center;min-height:48px;min-width:48px}
