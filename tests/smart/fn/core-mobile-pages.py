@@ -478,7 +478,7 @@ class RegistryTests(unittest.TestCase):
                       '  text-decoration-color:var(--dim)}', few)
         # where nothing is underlined, the faint line, as built
         self.assertIn('html.m-reader[data-mode=mobile].m-sparse :is(.pass .w.m-gl,.row.m-gl>.fa){\n'
-                      '  text-decoration:underline dotted var(--faint) 1px;', few)
+                      '  text-decoration:underline dotted var(--gl-line,var(--faint)) 1px;', few)
 
     def test_the_video_on_a_phone_offers_no_note_to_write(self):
         # the + between two captions writes a note into the video (player.js,
