@@ -595,7 +595,8 @@ def main(argv=None):
     if a.clock == "test":
         if a.reach:
             ap.error("--reach gives the suites a browser library of its own: not with --clock test")
-        ON_CLOCK.update(l.split("#")[0].strip() for l in (root / "tests" / "smart" / "carries.txt").read_text().splitlines() if l.split("#")[0].strip())
+        lines = [l.split("#")[0].split() for l in (root / "tests" / "smart" / "carries.txt").read_text().splitlines()]
+        ON_CLOCK.update(w[0] for w in lines if len(w) == 1)           # (a line that needs more is tests/smart/riding.py's)
     tag = f"[{a.setup}] " if a.setup else ""
 
     if a.tier == "lint":

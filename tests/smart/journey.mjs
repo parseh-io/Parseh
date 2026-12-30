@@ -27,6 +27,8 @@
    run: [a program of tests/, its words]     no page at all: t.said is the JSON of its last line, t.printed the others
    In `t`: page (dev.page on the device), base, get(path), post(path, body), until(what, () => is it so), eq, ok, has.  `until` waits for a state of
    the page or of the server; there is no wait for a time.
+     notRun(why)  what cannot be asked on this computer (no translator, no dictionary): said at the end of the run, NOT RUN HERE
+                  (a whole journey that needs what is not here: the option without: 'why', and nothing is opened for it)
      open(path)   the page opened            press(sel)   a tap or a click, on a page AT REST: loaded, with every question
      rest()       the page at rest           it asked answered (never a page that a late answer may still change under
                                              the hand: which of the two came first would be the computer's load to say)
@@ -75,6 +77,9 @@ const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs';          // door.py'
 async function play({opts, fn}) {
   let quiet = false;
   const out = [], t = checker(out), errors = [], ends = [], t0 = performance.now(), seen = [];
+  out.notRun = [];
+  t.notRun = why => { out.notRun.push(String(why)); };
+  if (opts.without) { t.notRun(opts.without); return out; }
   const note = x => seen.push(((performance.now() - t0) / 1000).toFixed(2) + ' s  ' + x);
   try {
     if (opts.install === 'app') {

@@ -25,6 +25,6 @@ journey('core: the books and the documents through the real programs', {install:
   }
   for (const r of rest) {
     for (const c of r.checks) t.ok(c.ok, c.name, c.seen);
-    for (const s of r.skipped) console.log('   not asked here: ' + s);
+    for (const s of r.skipped) t.notRun(s);
   }
 });

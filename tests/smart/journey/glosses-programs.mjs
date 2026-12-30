@@ -18,6 +18,6 @@ journey('glosses: what only a second program says', {install: {args: ['{port}'],
     try { got = JSON.parse(text(r.stdout).trim().split('\n').at(-1)); } catch { /* said below */ }
     t.eq([r.code, got.checks.length + got.skipped.length], [0, many], `${name}: all of them ran` + (r.code ? '\n' + text(r.stderr).slice(-900) : ''));
     for (const c of got.checks) t.ok(c.ok, `${name}: ${c.name}`, c.seen);
-    for (const s of got.skipped) console.log(`   not asked here: ${name}: ${s}`);
+    for (const s of got.skipped) t.notRun(`${name}: ${s}`);
   }));
 });
