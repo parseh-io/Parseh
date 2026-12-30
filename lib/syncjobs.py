@@ -496,6 +496,11 @@ def _run_align(rec, say):
         if r.returncode:
             tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:] or ["no output"]
             raise JobFailed("%s failed on %s: %s" % (what, syncid.name(), tail[0]))
+        if c is cmd:
+            # the times are the book's from now, not from the job's end: a program wrote them, which tells the change log
+            # nothing, and an edit made elsewhere while the reader is made would count as older than they are
+            with contextlib.suppress(Exception):
+                synclog.refresh(rec["unit"])
     return {"result": {}, "outputs": _built_files(d, "html")}
 
 
@@ -991,7 +996,7 @@ NEWS_TITLE = {"record-transcribe": "Transcript ready", "transcribe": "Transcript
 NEWS_REVIEW = {"prepare": ("The review is ready", "the folder is prepared on %s for your AI assistant"),
                "take": ("Review taken in", "the corrected glosses came from %s")}
 NEWS_KIND = {"record-transcribe": "Transcript", "transcribe": "Transcript", "book-build": "PDF",
-             "doc-build": "PDF", "latex-draw": "Drawings"}
+             "doc-build": "PDF", "latex-draw": "Drawings", "narration-align": "Alignment"}
 
 
 def _news_of(rec):
@@ -2709,6 +2714,7 @@ def _collect(rec, pid, ans):
     pulled through the exchange."""
     Unreachable, Refused = _transport_errors()
     staged = {}
+    name = rec.get("taken_by_name") or "the other computer"
     folder = _files_dir(rec["id"])
     for f in ans.get("outputs") or []:
         inner = f.get("inner") or ""
@@ -2716,10 +2722,11 @@ def _collect(rec, pid, ans):
             continue
         dst = os.path.join(folder, *inner.split("/"))
         staged[inner] = _fetch_file(pid, "jobs.blob", rec["id"], inner, int(f["size"]), f["sha"], dst)
+    pulled = {}
     if rec.get("unit"):
         import syncexchange
         with contextlib.suppress(Exception):
-            syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
+            pulled = syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
         if syncunits.kind_of(rec["unit"]) == "text":
             # a text's glosses are its sentences' own units (textsent, shared by every text that has the sentence,
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
@@ -2753,12 +2760,27 @@ def _collect(rec, pid, ans):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             os.replace(src, dst)
     shutil.rmtree(folder, ignore_errors=True)
+    if _edited_over(rec, pid, (ans.get("made_from") or {}).get("reader"), pulled):
+        why = ("the book was changed after %s had aligned it, and the newer version is the one kept: the new times are "
+               "not in it. Align it again" % name)
+        _set(rec, state="failed", reason=why, say=why, at=time.time(), drops=rec["drops"] + [pid], news=True,
+             stage=None, waits=None, progress=None)
+        return
     if not _set(rec, state="done", result=ans.get("result"), say="done", at=time.time(), reason="",
                 drops=rec["drops"] + [pid], news=True, stage="back", waits=None, progress=None):
         return
     for cb in list(ON_APPLIED):
         with contextlib.suppress(Exception):
             cb(dict(rec))
+
+
+def _edited_over(rec, pid, aligned, pulled):
+    """AN ALIGNMENT THAT WAS NOT KEPT (a0.8.8): an edit made after its times wins over them whole (docs/sync.md "Both"),
+    on whichever of the two computers they met.  Said only when it is known: the sync after the job went through, and
+    neither the text aligned (`aligned`, its hash) nor anything else of that computer's has come here since the asking."""
+    if rec["kind"] != "narration-align" or not aligned or not (pulled or {}).get("complete"):
+        return False
+    return not synclog.came(rec["unit"], aligned, pid, rec.get("asked_at") or 0)
 
 
 def _safe_inner(inner):
