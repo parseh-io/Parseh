@@ -4980,6 +4980,26 @@
     return ans;
   }
   var hadLine = false;               // a line has been current once on this page
+  /* NOTHING MOVES UNDER A PHRASE SOMEBODY IS AT (a0.8.8).  While its cloud is open (its form and the dictionary's sheet
+     are the cloud's), while a finger is down on it or has its menu up, and for POINTED ms after a mouse last moved over
+     it, the page does not go to the line being played: the slide took the phrase from under the hand, and its cloud
+     closed.  A mouse left lying on the text does not hold the page for ever; the cloud it has open does.  Let go of, the
+     page catches up, after a moment (GRACE): from one phrase to the next the cloud closes and opens again. */
+  var POINTED = 2500, GRACE = 350;
+  var pointedAt = 0, fingerOn = false, atPhraseTill = 0;
+  var behind = null;                 // where the page stood when there was a line to go to; null: there is none
+  function onPhrase(e) { return !!(e.target && e.target.closest && e.target.closest('.seg .w')); }
+  function atPhrase() {
+    return !!cloudFor || fingerOn || Date.now() - pointedAt < POINTED || !!document.querySelector('.wt-menu') ||
+           (rf.on && !RF.pop.hidden);        // the card of the move-text mode is set by the word the click was on
+  }
+  document.addEventListener('mousemove', function (e) {
+    if (hoverPointer()) pointedAt = onPhrase(e) ? Date.now() : 0;      // off the phrase, it is pointed at no more
+  }, { passive: true });
+  document.addEventListener('touchstart', function (e) { fingerOn = onPhrase(e); }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(function (ev) {
+    document.addEventListener(ev, function () { fingerOn = false; }, { passive: true });
+  });
   function show(i, now) {
     if (i < 0 || i >= els.length) return;
     els[i].scrollIntoView({ behavior: now ? 'auto' : 'smooth', block: 'nearest' });
@@ -4989,13 +5009,13 @@
     var t = player.getCurrentTime();
     var dur = player.getDuration ? player.getDuration() : 0;
     $('#pos').textContent = fmt(t) + (dur ? ' / ' + fmt(dur) : '');
-    var i = findSeg(t);
+    var i = findSeg(t), opening = false;
     if (i !== active) {
       [active - 1, active, active + 1].forEach(function (k) {
         if (k >= 0 && k < els.length)
           els[k].classList.remove('on-air', 'near');
       });
-      var opening = !hadLine;
+      opening = !hadLine;
       active = i;
       document.body.classList.toggle('synced', active >= 0);
       if (active >= 0) {
@@ -5004,13 +5024,15 @@
         // the neighbours stay readable: a sentence often carries over
         if (active > 0) els[active - 1].classList.add('near');
         if (active + 1 < els.length) els[active + 1].classList.add('near');
-        // never from under the card of the move-text mode: it is set by the word the click was on
-        // THE FIRST TIME, as the film becomes ready (a0.8.8): at once, not in a slide, and not where a phrase's cloud
-        // is open already -- the slide took the phrase from under the pointer, and its cloud closed
-        if (opts.follow && Date.now() - lastUserScroll > 2500 && !(rf.on && !RF.pop.hidden) && !(opening && cloudFor))
-          show(active, opening);
-      }
+        behind = opts.follow && Date.now() - lastUserScroll > 2500 ? window.scrollY : null;
+      } else behind = null;
     }
+    if (atPhrase()) { atPhraseTill = Date.now(); return; }
+    if (behind === null || Date.now() - atPhraseTill < GRACE) return;
+    // THE FIRST TIME, as the film becomes ready: at once, not in a slide.  (Moved meanwhile -- a wheel, a finger, a key,
+    // the scroll bar -- the page is where the person wants it.)
+    if (opts.follow && Math.abs(window.scrollY - behind) <= 1) show(active, opening);
+    behind = null;
   }
   /* A FILM NOTHING HAS BEEN LOADED OF (a0.8.1).  An iPad loads nothing of a film
      before a gesture, whatever `preload` says, so a film of this machine is not

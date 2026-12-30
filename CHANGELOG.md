@@ -44,6 +44,9 @@
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
 - Videos: the text stays in its place when YouTube cannot play the video, and while Firefox waits for the Parseh link extension
 - Videos on a phone: the bar no longer covers the top of the video while a slow computer is checked for
+- Videos: the page no longer slides to the line being played while a phrase's cloud is open
+- Videos on a phone's whole screen: the line over the film, and its cloud, stay while a phrase of it is open
+- Books: the page no longer goes after the narration while a phrase's cloud is open
 - On a phone: after an update, what is kept there takes the new files on the first visit, on a slow connection too
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds

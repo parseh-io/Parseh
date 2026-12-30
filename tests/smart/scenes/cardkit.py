@@ -191,6 +191,11 @@ def in_decks(s):
     return out
 
 
+@sheets.later("the inbox")
+def in_inbox(s):
+    return {p.name: p.read_bytes().hex() for p in sorted((s.tree / "anki" / "inbox").glob("*"))}
+
+
 @sheets.later("anki")
 def in_anki(s):
     out = {}
