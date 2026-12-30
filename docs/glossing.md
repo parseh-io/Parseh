@@ -595,7 +595,10 @@ given no meaning), aligns it word to word (IBM Model 1 both ways on numpy, inter
 wordalign's own tables where numpy is missing) and counts, per lemma and unit, what its sentences' translations give
 it. What enters is the Words builder's rule (lib/wordsense.py `find`'s constants): an equivalent the dictionaries name
 on any sentence, one they lack on three and a share, three times likelier than in the corpus. The file is
-`lexicon/<key>-<gloss>.corpus.db`, never synced; a stop keeps the chunks read, and the next call resumes. A pair
+`lexicon/<key>-<gloss>.corpus.db`, never synced; a stop keeps the chunks read, and the next call resumes. The sentences
+are read, and the dictionaries asked, by up to eight processes, each a new Python started for it and never a fork of the
+server (a0.8.8): a fork takes with it the locks the server's other threads hold, SQLite's among them, and nobody lets
+those go in it. They are told to end and end between two sentences; none is killed. A pair
 without English is composed through English from xx-en's and en-yy's files. `counts(code, gloss, lemma)` ->
 [(equivalent, count, share)]; `details`, `examples`, `about`. The lexicon (lane core) calls it as a rung.
 

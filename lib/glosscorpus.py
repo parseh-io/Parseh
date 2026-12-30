@@ -577,9 +577,13 @@ def _named_rows(args):
 def _working(workers):
     """The worker processes, for as long as they are needed.  They are told to end, and end between two sentences: one
     ended by terminate() in the middle of writing its result left the pool waiting for the rest for ever (a Stop that
-    never ended, 1 in some hundreds)."""
+    never ended, 1 in some hundreds).
+
+    EACH IS A NEW PYTHON (spawn), never a fork of the server: a fork takes with it the locks the server's other threads
+    hold at that moment, and one of them in a dictionary (the page asking its row) left the worker waiting for SQLite's
+    lock for ever, and the count with it (a0.8.8)."""
     import lookup
-    ctx = multiprocessing.get_context("spawn" if os.name == "nt" else "fork")
+    ctx = multiprocessing.get_context("spawn")
     ending = ctx.RawValue("b", 0)
     pool = ctx.Pool(workers, initializer=_worker_init, initargs=({"DICT_DIR": lookup.DICT_DIR}, ending))
     try:

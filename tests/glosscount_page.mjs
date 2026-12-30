@@ -11,7 +11,7 @@ import { startServer } from './lib/server.mjs';
 // serve.main over a temporary tree (tests/glossjob_harness.py), its dictionaries linked from GLOSSCOUNT_DATA and the
 // count reading A SMALL FIXED PART of GLOSSCOUNT_SENTENCES' collection (some 12,000 pairs, the same every run: the real
 // lib/glosscorpus.compile runs over them).  The whole of the full set-up's, 523,000 pairs, took 11 to 13 minutes of a
-// 15-minute limit; what only its size reached is held by tests/test_glosscorpus.py (LargeCollection).  Every action
+// 15-minute limit; what only its size reached is held by tests/test_glosscorpus_processes.py (LargeCollection).  Every action
 // the page's own: the Persian card's row says what the count is and how long, Count starts it, its progress shows,
 // Stop stops it with what was read kept, Go on finishes it, and the row says "Counted on <date>"; a language (no
 // sentences) is refused with the row that fetches them; nothing starts by itself on a load; light and dark, 1280 and

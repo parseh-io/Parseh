@@ -20,6 +20,7 @@
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
 - Books and videos: a glossing just started stays on the page, though an answer of before the press comes after it
 - How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
+- How common each meaning is: a count never stands still for ever; now and then it did while its page was open
 - How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
 - The sentence model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
 - The sentence model and the word analyzers: an install started again right after Stop goes on; it could fail with "No such file or directory"
