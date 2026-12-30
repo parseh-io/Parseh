@@ -3265,7 +3265,7 @@ def _untold(since):
     """The partners to ask because of the changes made here after `since` in the log: not one that has agreed with each
     of them since it was made (a0.8.7).  A sync asked for something else (a pairing, Sync now, the partner's own
     nudge) can bring a change over before its CHANGE_DEBOUNCE is out, and the sync asked for it then had nothing in
-    it: the pages said the sync over, and two seconds later running again (tests/test_sync_one_record.py).  Whatever
+    it: the pages said the sync over, and two seconds later running again (tests/smart/two/one_record.py).  Whatever
     is not known to be agreed -- a deletion, a unit the partner leaves out, a log too long to read -- is asked for.
     The shelves are looked at first, as that sync did: an edit made in another program logged nothing."""
     ids = [p["id"] for p in _partners()]
