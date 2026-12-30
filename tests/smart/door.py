@@ -15,6 +15,7 @@ import io
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,28 @@ class _Nobody:
         raise AssertionError("a test's request asked the server to stop")
 
 
+class _Own(io.TextIOBase):
+    """What is printed while a request is answered, kept for the request; what another thread prints meanwhile goes where it
+    would have gone without the request."""
+    def __init__(self, under, said):
+        self.under, self.said, self.thread = under, said, threading.get_ident()
+
+    def _to(self):
+        return self.said if self.said is not None and threading.get_ident() == self.thread else self.under
+
+    def write(self, x):
+        return self._to().write(x)
+
+    def flush(self):
+        self._to().flush()
+
+    def writable(self):
+        return True
+
+    def __getattr__(self, name):                # encoding, buffer, fileno, isatty
+        return getattr(self.under, name)
+
+
 class Door:
     def __init__(self, tree, app=False):
         paths()
@@ -118,12 +141,17 @@ class Door:
 
     def through(self, wire, what, address=("127.0.0.1", 50000), printed=False):
         """The bytes serve.Handler answers to what is on the wire."""
-        err, out = sys.stderr, sys.stdout
-        sys.stderr = sys.stdout = said = io.StringIO()
+        said = io.StringIO()
+        mine = {n: _Own(getattr(sys, n), said) for n in ("stderr", "stdout")}
+        for n, own in mine.items():
+            setattr(sys, n, own)
         try:
             self.serve.Handler(wire, address, _Nobody())
         finally:
-            sys.stderr, sys.stdout = err, out
+            for n, own in mine.items():
+                if getattr(sys, n) is own:      # (another thread's own redirection, begun meanwhile, is let be)
+                    setattr(sys, n, own.under)
+                own.said = None
         if "Traceback" in said.getvalue():
             raise AssertionError("the server's own traceback, asked %s:\n%s" % (what, said.getvalue()[-3000:]))
         if not wire.heard:

@@ -13,6 +13,7 @@
    is a function's.  There are a few dozen of these, not hundreds.
 
    install: 'app'    the launcher's device (tests/lib/applaunch.mjs): t.dev, with dev.killBySystem(), background(), turn()
+            (limits: true for a device that is paired: without them it has no name of its own to be known by)
             device: async () => ({tree, partner, run, env, partnerEnv})   startDevice's own words, for a tree laid first or a
             paired computer beside it
             {harness, build, args, ready}   one of tests/ harnesses (tests/lib/server.mjs): t.srv, with srv.restart()
@@ -51,9 +52,9 @@ function watch(page, note) {
   const waiting = new Set();
   open.set(page, waiting);
   // (a question the server keeps open until something changes is no answer still to come; and of a writing the browser
-  //  says that it was answered, and where nobody reads the answer's words it never says that it was finished)
+  //  says that it was answered, and where nobody reads the answer's words it never says that it was finished; so too of a refusal)
   page.on('request', r => { if (!/[?&]after=/.test(r.url())) waiting.add(r); });
-  page.on('response', r => { if (r.request().method() !== 'GET') waiting.delete(r.request()); });
+  page.on('response', r => { if (r.request().method() !== 'GET' || r.status() >= 400) waiting.delete(r.request()); });
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, r => waiting.delete(r));
   page.on('framenavigated', f => { if (f === page.mainFrame()) for (const r of waiting) if (r.frame() === f && !r.isNavigationRequest()) waiting.delete(r); });
   const name = r => r.method() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '');
@@ -128,7 +129,7 @@ async function play({opts, fn}) {
       await t.until('the page at rest (loaded, all it asked answered)', async () => {
         const p = page(), done = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(() => r(document.readyState === 'complete'), 0))));
         calm = done && !open.get(p).size ? calm + 1 : 0;
-        return calm > 1;
+        return calm > 1 || (() => { throw Error('waits for ' + ([...open.get(p)].map(r => r.method() + ' ' + r.url()).join(', ') || 'the page to be loaded')); })();
       });
     };
     t.open = async path => { await page().goto(t.base + path); await t.rest(); };

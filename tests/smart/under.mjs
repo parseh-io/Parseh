@@ -42,6 +42,7 @@ globalThis.clearInterval = id => { if (!timers.delete(id)) real.unevery(id); };
 let working = 0;                                              // files it reads, programs it runs to their end
 const work = (o, names) => { for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function (...a) { const p = f.apply(this, a); if (!p || typeof p.then !== 'function') return p; working++; const end = () => { working--; version++; }; p.then(end, end); return p; }; } };
 work(Deno, ['readTextFile', 'readFile', 'writeTextFile', 'writeFile', 'mkdir', 'remove', 'rename', 'copyFile', 'stat', 'lstat', 'realPath', 'makeTempDir', 'makeTempFile', 'symlink', 'utime', 'chmod']);
+const others = new Set();                                     // what it started and did not wait for
 const programs = new Set(), DenoCommand = Deno.Command;
 /* does it wait?  Every thread of it and of what it started sleeps, and none has had the processor since the last look */
 function waits(r) {
@@ -57,7 +58,7 @@ const starting = new Set();                                   // servers begun t
 const begun = pid => { if (starting.delete(pid)) { working--; version++; } };
 Deno.Command = class extends Deno.Command {
   constructor(cmd, o) { super(cmd, o); this.said = [cmd, o]; this.serves = (o && o.args || []).some(a => /\/?bindfree\.py$/.test(String(a))); }
-  spawn() { const p = super.spawn(); if (this.serves) { starting.add(p.pid); working++; p.status.then(() => begun(p.pid), () => begun(p.pid)); } return p; }
+  spawn() { const p = super.spawn(), r = {pid: p.pid, spent: -1}; others.add(r); const end = () => others.delete(r); p.status.then(end, end); if (this.serves) { starting.add(p.pid); working++; p.status.then(() => begun(p.pid), () => begun(p.pid)); } return p; }
   /* one run to its end holds the time as a file does, but where it asks a server that itself waits for an hour: then it is
      a question kept open like a page's */
   async output() {
@@ -116,7 +117,7 @@ async function takeIn(ctx) {                                  // a context the s
   });
   contexts.add(ctx); ctx.on('close', () => contexts.delete(ctx));
   const page = q => { pages.add(q); q.on('close', () => { pages.delete(q); for (const r of flying) if (whose(r) === q) flying.delete(r); });
-    q.on('framenavigated', f => { if (f === q.mainFrame()) come = true; if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
+    q.on('framenavigated', f => { if (f === q.mainFrame()) { come = true; for (const c of calls) if (c.page === q._guid) c.goes = false; } if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
   ctx.pages().forEach(page); ctx.on('page', page);
   const done = r => { if (flying.delete(r)) came(); };
   ctx.on('request', r => { questions++; if (whose(r)) flying.add(r); });
@@ -135,15 +136,17 @@ const pageOf = o => { for (let x = o; x; x = x._parent) { if (x._type === 'Page'
 const lookOne = q => q === front || pages.size === 1 ? lookWhole(q) : word(q).then(s => !s || /^0,(complete|interactive)$/.test(s) ? {busy: false, shape: ''} : lookWhole(q), () => lookWhole(q));
 /* A page that is leaving for one that has not arrived gives no word at all: the browser library keeps it back.  It is let be
    till it has arrived, and what it was asked meanwhile is one question, not one at every look */
-const mute = new Map(), leaving = q => [...flying].some(r => r.isNavigationRequest() && whose(r) === q);
+const mute = new Map(), leaving = q => [...flying].some(r => r.isNavigationRequest() && whose(r) === q) || [...calls].some(c => c.goes && c.page === q._guid);
 const said = async (q, fn, arg, other) => {
   if (mute.has(q)) { if (leaving(q)) return other; await mute.get(q); }
-  const p = mine(() => q.evaluate(fn, arg)); if (!leaving(q)) return p;
+  const p = mine(() => q.evaluate(fn, arg)); p.catch(() => {});
+  // (told to go, it may not have asked for the other page yet: whether it leaves is seen when it gives no word)
+  for (const none = {}; !leaving(q);) { let t; const r = await Promise.race([p, new Promise(go => { t = real.timeout(() => go(none), 200); })]); real.clear(t); if (r !== none) return r; }
   let t; const none = {}, r = await Promise.race([p, new Promise(go => { t = real.timeout(() => go(none), 1000); })]); real.clear(t);
   if (r !== none) return r;
   mute.set(q, p.catch(() => {}).then(() => { mute.delete(q); })); return other;
 };
-const word = q => said(q, () => window.__stage ? [__stage.out, document.readyState].join() : '', null, '');
+const word = q => said(q, () => window.__stage ? __stage.still() : '', null, '');
 const lookWhole = q => { const a = acted, live = acting; return lookNow(q, !live && seenAt.get(q) === a).then(l => { if (l && l.did && !live) seenAt.set(q, a); return l; }); };
 const seenAt = new WeakMap(); let acted = 0, acting = 0;         // what the suite did to its pages, and does
 const lookNow = (q, lazy) => said(q, lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, lazy, {busy: false, shape: 'leaving'}).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
@@ -189,18 +192,31 @@ async function rested(was) {
       if (owned || late) { if (TELL && late) { await tellStand(); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
     }
     if (!owned && !late) { await word1(nap); nap = Math.min(16, nap * 2); }
-    if (l.at) t0 = real.now();                              // a program of the suite works: long, and not standing
-    if (real.now() - t0 > HANG) { if (TELL) await tellStand(); console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
+    seen = l; if (l.at || l.hard) t0 = worked = real.now();                              // a program of the suite works: long, and not standing
+    if (real.now() - t0 > HANG) { t0 = real.now(); stood('it is looked at over and over'); }
   }
 }
-rested.told = 0;
 const routes = new Set(); let fetching = 0;                    // questions in the suite's own hands (page.route); what it asks for them
-let looking = null, held = 0;                                 // a look that does not come back: said, and then a red
+let looking = null, seen = null;                               // a look that has not come back; what the last one found
+/* NOTHING STANDS FOR EVER, whatever holds it: this looks by the computer's time, beside all the rest.  Where for STANDS the
+   clock took no step, the suite did nothing and nobody was seen at work, who is waited for is said, and it is a red; where
+   somebody works all the while and no step comes of it, after WORKS */
+const STANDS = 60000, WORKS = 600000;
+let worked = real.now(), moved = real.now(), was = '';
+const stood = how => console.error(`the clock stands (${how}): ` + (looking ? 'no word from ' + (looking.servers ? 'a server of the suite' : [...looking.pages].map(q => q.url()).join(', ') || 'nobody') : (seen && seen.who.join('; ')) || 'nothing says it works') +
+  `; asked of the browser: ${[...calls].map(c => c.method).join(', ') || 'nothing'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`);
+let beat = real.now();
 Deno.unrefTimer(real.interval(() => {
-  if (!looking || real.now() - looking.at < HANG) return;
-  console.error('the clock stands: no word from ' + (looking.servers ? 'a server of the suite' : [...looking.pages].map(q => q.url()).join(', ') || 'nobody'));
-  if (++held > 5) { console.error('FAIL: nobody goes on'); Deno.exit(1); }
-}, HANG));
+  const t = real.now(), is = [steps, version, dialogs.size].join();
+  if (is !== was || t - beat > 5000 + HANG / 2) { was = is; moved = worked = t; }          // (or this very program had no turn)
+  beat = t;
+  if ([...others, ...programs].map(waits).some(x => !x)) worked = t;
+  if (working && !programs.size) return;                       // a file, or a server that starts: it has its own limit
+  if (t - Math.max(moved, worked) < STANDS && t - moved < WORKS) return;
+  stood('no step for ' + Math.round((t - moved) / 1000) + ' s');
+  const end = () => { console.error('FAIL: nobody goes on'); Deno.exit(1); };
+  real.timeout(end, 3000); tellStand().then(end, end);
+}, 5000));
 
 /* whether anything is still to come: one word of each page, for a call that finds it at rest most of the time */
 const coming = async () => working || [...flying, ...asked].some(r => !kept.has(r)) || servers.size && [...servers].some(s => !s.last) ||
@@ -282,7 +298,7 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   if (params && params.waitUntil === 'networkidle') params = {...params, waitUntil: 'load'};
   if (OF_PAGE.test(type)) front = pageOf(object) || front;
   const ask = () => {
-    const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`};
+    const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`, goes: /^(goto|reload|goBack|goForward)$/.test(method), page: (pageOf(object) || {})._guid};
     calls.add(c); version++; go();
     const net = type === 'APIRequestContext'; if (net) fetching++;
     const t = real.now(), p = send.call(this, object, method, params, ...more), end = () => { calls.delete(c); version++; if (net) fetching--; const k = cost[waits ? 'waits' : 'calls'] = cost[waits ? 'waits' : 'calls'] || [0, 0]; k[0]++; k[1] += real.now() - t; };

@@ -151,7 +151,7 @@ export function inPage() {
   XMLHttpRequest.prototype.send = function () { S.out++; S.asked++; this.addEventListener('loadend', () => { S.out--; }); return send.apply(this, arguments); };
   // a glide arrives: what is tested is where it goes
   for (const [o, names] of [[Element.prototype, ['scrollIntoView', 'scrollTo', 'scrollBy', 'scroll']], [window, ['scrollTo', 'scrollBy', 'scroll']]])
-    for (const n of names) { const f = o[n]; o[n] = function (a) { return a && typeof a === 'object' ? f.call(this, Object.assign({}, a, {behavior: 'instant'})) : f.apply(this, arguments); }; }
+    for (const n of names) o[n] = new Proxy(o[n], {apply: (f, me, a) => Reflect.apply(f, me, a[0] && typeof a[0] === 'object' ? [Object.assign({}, a[0], {behavior: 'instant'})] : a)});   // (the browser's own, to who asks)
   // what the browser does on its own and says when it has done: waited for by that word, never by a time
   const kept = p => { S.out++; did++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
   S.kept = kept;
@@ -190,6 +190,7 @@ export function inPage() {
     raf(() => { blind = false; on(); });
     after(() => { if (!came) { blind = true; on(); } }, blind ? 30 : 1000);
   });
+  S.still = () => [S.out, document.readyState].join();
   S.drawn = async () => { await turn(); await frame(); await turn(); };
   let last = null, long = [-1, 0];
   // the first hour a timer of the page waits for, in ms from now
@@ -262,7 +263,7 @@ async function played(life, test, where, faults = [], cover = false) {
   if (sc.failed) { line.close(); out.push({name: 'the scene was set', ok: false, seen: sc.failed}); return out; }
   const app = sc.app, mobile = app || o.form === 'mobile' || !!o.mobile;
   const ctx = await browser.newContext({viewport: {width: f.w, height: f.h}, deviceScaleFactor: f.dsf, isMobile: !f.mouse, hasTouch: !f.mouse,
-    ...(f.ua ? {userAgent: f.ua} : {}), locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block',
+    ...(f.ua ? {userAgent: f.ua} : {}), locale: 'en-GB', timezoneId: o.zone || 'UTC', serviceWorkers: 'block',
     screen: {width: Math.min(f.w, f.h), height: Math.max(f.w, f.h)}, colorScheme: o.dark ? 'dark' : 'light'});
   const errors = [], away = [], holding = [], waiting = [];
   let over = false;                                           // the test has said all it had to
@@ -344,10 +345,11 @@ async function played(life, test, where, faults = [], cover = false) {
     let mine = 0;                                             // tabs the test itself is opening
     ctx.on('page', q => { if (mine) mine--; else if (toSee.length) toSee.shift()(q); else born.push(q); pages.push(q); q.on('close', () => { pages.splice(pages.indexOf(q), 1); forget(q); }); q.on('framenavigated', f => { if (f === q.mainFrame()) forget(q); }); });
     const tab = () => { mine++; return ctx.newPage(); };
-    const p = await tab();
+    // (before there is a page: in one, the second between the two would be the computer's, and gone by on a slow one)
     await ctx.clock.install({time: START});
     await ctx.clock.pauseAt(new Date(Date.parse(START) + 1000));
     await ctx.addInitScript(stands);
+    const p = await tab();
     passed = 1000;
     ctx.on('weberror', e => errors.push('threw: ' + e.error().message));
     // (the two left out: a refusal is said by `response` below; a sandboxed frame of a page refuses the stage's own script)

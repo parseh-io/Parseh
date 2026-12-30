@@ -16,9 +16,13 @@ export function playing() {
   const real = {rate: own('playbackRate'), src: own('src'), load: M.load, play: M.play, set: M.setAttribute};
   const now = () => performance.now();
   /* whether the person has touched the page, or one of this address before it in this tab, as the browser reckons it for
-     sound (what a test asks of a page counts as a touch to navigator.userActivation: not here) */
-  S.touched = () => { try { return sessionStorage.getItem('__touched') === '1'; } catch (_) { return S.felt; } };
-  for (const w of ['pointerup', 'mousedown', 'touchend', 'keydown']) addEventListener(w, e => { if (e.isTrusted) { S.felt = true; try { sessionStorage.setItem('__touched', '1'); } catch (_) { /* a page with no storage */ } } }, true);
+     sound (what a test asks of a page counts as a touch to navigator.userActivation: not here).  From one page to the next
+     it goes by the tab's store, put there as the one is left and taken out before the next one's scripts: no page finds it */
+  try { if (sessionStorage.getItem('__touched')) { S.felt = true; sessionStorage.removeItem('__touched'); } } catch (_) { /* a page with no storage */ }
+  addEventListener('pagehide', () => { if (S.felt) try { sessionStorage.setItem('__touched', '1'); } catch (_) { /* the same */ } });
+  addEventListener('pageshow', e => { if (e.persisted) try { sessionStorage.removeItem('__touched'); } catch (_) { /* the same */ } });
+  S.touched = () => !!S.felt;
+  for (const w of ['pointerup', 'mousedown', 'touchend', 'keydown']) addEventListener(w, e => { if (e.isTrusted) S.felt = true; }, true);
   const round = x => Math.round(x * 1000) / 1000;
   /* WHERE SOMETHING PLAYS IS: one for each element, and for each player of YouTube's (youtube.mjs) */
   class Track {

@@ -111,7 +111,7 @@ page('words: a pair', {scene: 'words/pair', form: 'phone', open: true}, async t 
 ```
 
 - Forms: `phone`, `phone-sideways`, `tablet`, `tablet-sideways`, `split`, `tablet-768`, `tablet-1133`, `tablet-mouse`, `mobile`
-  (a phone's browser), `desk`. `dark: true`. A loop over forms names the form in the test and in the check (`phone: …`).
+  (a phone's browser), `desk`. `dark: true`. `zone: 'Europe/Rome'` (UTC where nothing is said). A loop over forms names the form in the test and in the check (`phone: …`).
 - Chance: `chance: 0.5`, or a list taken in its order, is what `Math.random` gives the page; `await t.chance(0.1)` changes it in the
   open page. With neither it is one sequence, the same at every run. Python's `random` starts from one seed in each test too.
 - Options: `storage`, `cookies`, `allow` (permissions), `refusals` (answers of 400 and over that are meant).
