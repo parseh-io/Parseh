@@ -698,25 +698,6 @@
    "log": ""
   },
   {
-   "name": "tests/app_media_edit.mjs",
-   "tier": "full",
-   "parts": [],
-   "status": "fail",
-   "exit": 1,
-   "seconds": 571.9,
-   "copy": 3,
-   "counts": {
-    "run": 1,
-    "failures": 1,
-    "errors": 0,
-    "skipped": 0
-   },
-   "skips": [],
-   "left_out": [],
-   "checkout": [],
-   "log": ""
-  },
-  {
    "name": "tests/later_exchange.mjs",
    "tier": "full",
    "parts": [],
