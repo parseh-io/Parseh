@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The tree tests/words_arabic_line_page.mjs and tests/app_words_arabic_line.mjs drive (a0.8.5, the seven points,
+"""The tree tests/smart/page/languages-arabic-line.mjs and tests/app_words_arabic_line.mjs drive (a0.8.5, the seven points,
 the Arabic line's page part, TODOs/PROMPT-a0.8.5-seven-line-arabic.md): tests/words_harness.py's tree with an
 Arabic dictionary and an Arabic-English pack built WITHOUT the analyzer, one sentence holding a verb whose person
 nothing in it says (كتبت: katabtu, katabta, katabat), a name the dictionary does not know read from the English (كريمو,
