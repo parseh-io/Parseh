@@ -88,6 +88,7 @@ const noticeText = () => p.evaluate(() => { const b = document.querySelector('[d
 let pid = '', pname = '';
 async function syncNow() {
   const t0 = Date.now() / 1000;
+  await sleep(50);                 // on the test's clock (tests/smart/under.mjs) a whole run can take no time: it is asked for after t0
   await dev.devicePost('/settings/api/devices/sync-now', {});
   return await until(async () => {
     const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
