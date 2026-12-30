@@ -1404,25 +1404,19 @@ class _Moved(Exception):
     """The unit changed here since the exchange looked at it."""
 
 
-def _flush_files(paths, folder):
-    """Every file of `paths` (all in `folder`) on disk: one syncfs of the folder's file system where the system has
-    it (Linux), else one fsync each."""
+def _flush_files(paths):
+    """Every file of `paths` on the disk, and nothing else: a flush of the whole filesystem (syncfs, until a0.8.8)
+    waited for whatever a build, a download or a backup had not yet put there, and the sync stood still meanwhile.
+    Their data goes out together where the system can (Linux: wordstore._write_out), then each file has its own fsync,
+    eight at a time.  Its own, not one for all: on a filesystem without one journal for every file (btrfs) the fsync
+    of one says nothing of the others; and it costs no more (256 files here: 0.2 to 0.4 s either way)."""
     if not paths:
         return
-    if sys.platform.startswith("linux"):
-        try:
-            import ctypes
-            fd = os.open(folder, os.O_RDONLY)
-            try:
-                if ctypes.CDLL(None, use_errno=True).syncfs(fd) == 0:
-                    return
-            finally:
-                os.close(fd)
-        except (OSError, AttributeError):
-            pass
-    for p in paths:
-        with open(p, "rb+") as fh:
-            os.fsync(fh.fileno())
+    from concurrent.futures import ThreadPoolExecutor
+    import wordstore
+    wordstore._write_out(paths)
+    with ThreadPoolExecutor(min(8, len(paths))) as pool:
+        list(pool.map(wordstore._fsync, paths))
 
 
 class Pull:
@@ -1541,10 +1535,10 @@ class Pull:
                 self.staged[sha] = final
                 self.out["blobs"]["chunks"] += 1
                 self.out["blobs"]["bytes"] += size
-            # ON DISK ALL AT ONCE (one syncfs where there is one: a file's own fsync costs a tenth of a second on a
-            # slow disk, and a deck brings a thousand), and only then put in place: what is in incoming/ under its
-            # name is whole, as a file fetched alone is
-            _flush_files([t for t, _ in written], d)
+            # ON DISK TOGETHER (one after another, a file's own fsync costs a tenth of a second on a slow disk, and a
+            # deck brings a thousand), and only then put in place: what is in incoming/ under its name is whole, as a
+            # file fetched alone is.  Then the folder, which holds the names
+            _flush_files([t for t, _ in written])
             for tmp, final in written:
                 with _STAGING_GUARD:
                     lock = _BLOB_LOCKS.get(final)
@@ -1555,6 +1549,8 @@ class Pull:
                         os.unlink(tmp)                 # another pull placed the same file meanwhile
                     else:
                         os.replace(tmp, final)
+            if written:
+                storeguard._sync_dir(d)
             later = [x for x in meta.get("later") or [] if _is_sha(x)]
             if not meta.get("files") and later:
                 return                                 # nothing fitted: those go alone
