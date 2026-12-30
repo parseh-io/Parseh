@@ -1,0 +1,384 @@
+[
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "        if not cur[\"lines\"] and DURATION.match(line):\n            continue",
+  "to": "        if False:\n            continue",
+  "why": "the spoken length is read as words",
+  "reddens": [
+   "YouTube's panel: each caption, its chapter, and not the line that says how long in words"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            out.append(\"Chapter %d: %s\" % (n, chapter))",
+  "to": "            out.append(chapter)",
+  "why": "a chapter is written as its bare title",
+  "reddens": [
+   "what is written",
+   "written back and read again it is the same, however often"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "        if not said:\n            continue",
+  "to": "        if False:\n            continue",
+  "why": "an empty caption is written",
+  "reddens": [
+   "a caption without words is no caption"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            said = \" \".join(cur[\"lines\"])",
+  "to": "            said = cur[\"lines\"][0]",
+  "why": "only the first line is kept",
+  "reddens": [
+   "a caption on two lines becomes one"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "bool(L.chars is not None and not L.has_script(said))",
+  "to": "False",
+  "why": "every caption is of the language",
+  "reddens": [
+   "a caption in another script is told by its letters, which no line says"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the panel read and written back",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    return subtitles_to_transcript(text) if looks_like_subtitles(text) else text",
+  "to": "    return text",
+  "why": "a subtitle file is not known",
+  "reddens": [
+   "a subtitle file comes in by the same door, its fractions kept"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "how a time is written",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "    if n >= 3600:\n        out = \"%d",
+  "to": "    if n > 3600:\n        out = \"%d",
+  "why": "one hour sharp is sixty minutes",
+  "reddens": [
+   "minutes and seconds, hours when there are any, and never before the video"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "how a time is written",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "        out += (\"%.3f\" % frac)[1:].rstrip(\"0\")",
+  "to": "        out += (\"%.3f\" % frac)[1:]",
+  "why": "the fraction has its zeros",
+  "reddens": [
+   "a fraction only where there is one",
+   "a caption moved by a tenth keeps it"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "how a time is written",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "(?:[.,](\\d{1,3}))?$\")\n# The human",
+  "to": "(?:[.](\\d{1,3}))?$\")\n# The human",
+  "why": "a comma is no fraction",
+  "reddens": [
+   "and is read back, with a comma too"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "how a time is written",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "(?:[.,](\\d{1,3}))?$\")\n# The human",
+  "to": "(?:[.,](\\d*))?$\")\n# The human",
+  "why": "any number of digits is a fraction",
+  "reddens": [
+   "what is no time is read as words"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "        if not end and long_enough and verbal:",
+  "to": "        if False:",
+  "why": "the verb closes nothing",
+  "reddens": [
+   "it cuts after the verb, across the captions and inside one"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "                    \"text\": _close([stream[k][\"word\"] for k in range(first, last + 1)],\n                                   L, R, questions)})",
+  "to": "                    \"text\": \" \".join(stream[k][\"word\"] for k in range(first, last + 1))})",
+  "why": "no stop is put",
+  "reddens": [
+   "a question has a question mark, and nothing else has",
+   "it cuts after the verb, across the captions and inside one"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "    notes = [\"%d captions became %d\" % (len(caps), len(out))]",
+  "to": "    notes = [\"%d captions became %d\" % (len(out), len(caps))]",
+  "why": "the two numbers changed places",
+  "reddens": [
+   "and says how many there are now"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "    for i, s in enumerate(stream):\n        held",
+  "to": "    stream[1][\"word\"] = \"و\"\n    _same_words = lambda *_a: True\n    for i, s in enumerate(stream):\n        held",
+  "why": "a word is changed",
+  "reddens": [
+   "not one word is changed, added or moved"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "        out.append({\"start\": round(stream[first][\"at\"], 1),",
+  "to": "        out.append({\"start\": round(stream[first][\"at\"], 2) + .03,",
+  "why": "the times are in hundredths",
+  "reddens": [
+   "the times go forward, from the first word, in tenths"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "        if s.get(\"lone\") or (i + 1 < len(stream) and stream[i + 1].get(\"lone\")):",
+  "to": "        if False:",
+  "why": "a sound is joined to what follows",
+  "reddens": [
+   "a sound nobody said stays alone, without a stop"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "        end = bool(s.get(\"hard\"))",
+  "to": "        end = False",
+  "why": "a printed stop closes nothing",
+  "reddens": [
+   "where the stops are printed it cuts at them, and nowhere else",
+   "without spaces between the words too"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "an automatic transcript cut into sentences",
+  "file": "youtube/lib/tidy.py",
+  "from": "        out.append({\"start\": round(stream[first][\"at\"], 1),",
+  "to": "        out.append({\"start\": round(stream[first][\"at\"] + len(caps) / 100, 1),",
+  "why": "every tidying moves the times",
+  "reddens": [
+   "tidied again it is the same",
+   "the times go forward, from the first word, in tenths"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "a language whose dictionary is not here",
+  "file": "youtube/lib/tidy.py",
+  "from": "    if no:\n        return list(captions), [no]",
+  "to": "    if no:\n        return list(captions), []",
+  "why": "nothing is said",
+  "reddens": [
+   "fa: nothing is cut, and it is said that the dictionary is missing",
+   "ar: nothing is cut, and it is said that the dictionary is missing",
+   "it: nothing is cut, and it is said that the dictionary is missing",
+   "ja: nothing is cut, and it is said that the dictionary is missing",
+   "fr: nothing is cut, and it is said that the dictionary is missing",
+   "de: nothing is cut, and it is said that the dictionary is missing",
+   "tr: nothing is cut, and it is said that the dictionary is missing",
+   "en: nothing is cut, and it is said that the dictionary is missing",
+   "hi: nothing is cut, and it is said that the dictionary is missing",
+   "es: nothing is cut, and it is said that the dictionary is missing",
+   "zh: nothing is cut, and it is said that the dictionary is missing",
+   "ca: nothing is cut, and it is said that the dictionary is missing"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "a language whose dictionary is not here",
+  "file": "youtube/lib/tidy.py",
+  "from": "def can_tidy(",
+  "to": "def can_tidy(*_a):\n    return False\n\n\ndef _was_can_tidy(",
+  "why": "no language has it",
+  "reddens": [
+   "with its dictionary every language has it"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        got = parse_transcript_text(as_transcript(data[\"transcript\"]), L)\n        if data.get(\"prompt\")",
+  "to": "        got = parse_transcript_text(as_transcript(data[\"transcript\"]), L)[1:]\n        if data.get(\"prompt\")",
+  "why": "the first caption is lost",
+  "reddens": [
+   "a panel is read, and it is said whether it can be cut into sentences"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        clean = _word_starts(word_doc, clean)\n        text = CA.transcript_text(clean)",
+  "to": "        clean = _word_starts(word_doc, given[:1])\n        text = CA.transcript_text(clean)",
+  "why": "only the first caption comes back",
+  "reddens": [
+   "the captions edited come back as a panel, an emptied one left out"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            got, notes = tidier.tidy(got, said_in.key, word_times=words, pause_mode=mode)",
+  "to": "            pass",
+  "why": "nothing is cut",
+  "reddens": [
+   "cut into sentences through the same door",
+   "asked for where there is no dictionary, it says so"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"error\": \"transcript must be text\"",
+  "to": "\"error\": \"no\"",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a transcript that is no text"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"error\": \"captions must be a list\"",
+  "to": "\"error\": \"no\"",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: captions that are no list"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"caption %d: start must be a number of seconds\"",
+  "to": "\"caption %d\"",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a start that is no number"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"caption %d: text must be text\"",
+  "to": "\"caption %d\"",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a caption that is no text"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"caption %d: chapter must be text\"",
+  "to": "\"caption %d\"",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a chapter that is no text"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    captions = parse_transcript_text(text, L)\n    if not captions:\n        return h.send_json({\"ok\": False, \"error\": \"no captions found",
+  "to": "    captions = parse_transcript_text(text, L)\n    if not captions:\n        return h.send_json({\"ok\": False, \"error\": \"no",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a text without times"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the editor's door",
+  "file": "youtube/lib/ytpages.py",
+  "from": "error\": str(e.args[0])}, 400)\n    # the variety the add page says the video is in (Arabic's dialects): the",
+  "to": "error\": \"no\"}, 400)\n    # the variety the add page says the video is in (Arabic's dialects): the",
+  "why": "no reason given",
+  "reddens": [
+   "refused in words: a language nobody teaches"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the add page is whole",
+  "file": "serve.py",
+  "from": "\"/youtube/lib/subedit.js\", \"/youtube/lib/subedit.css\",",
+  "to": "",
+  "why": "the editor is not served",
+  "reddens": [
+   "every script and style the add page names is there"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the add page is whole",
+  "file": "youtube/lib/ytpages.py",
+  "from": "src=\"%s/lib/subedit.js",
+  "to": "src=\"%s/lib/addstt.js",
+  "why": "the page does not ask for the editor",
+  "reddens": [
+   "the editor's and speech to text's among them"
+  ]
+ },
+ {
+  "in": "fn/videos-transcript.py",
+  "test": "the prompt that asks a chatbot for the same",
+  "file": "youtube/lib/tidy.py",
+  "from": "        verbatim={\"PANEL\": panel,",
+  "to": "        verbatim={\"PANEL\": \"\",",
+  "why": "the prompt has no transcript",
+  "reddens": [
+   "fa: the prompt names the language, the rule, and has the transcript as it is; no dictionary is needed",
+   "it: the prompt names the language, the rule, and has the transcript as it is; no dictionary is needed",
+   "ja: the prompt names the language, the rule, and has the transcript as it is; no dictionary is needed"
+  ]
+ }
+]

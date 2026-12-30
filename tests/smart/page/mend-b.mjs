@@ -14,7 +14,10 @@ async function slowly(t, sel, ms) {
   }
 }
 const INSTALLS = [['the sentence model', 'mend-b/sentence model', '#sm-stop', '#sm', /sentence-model\/stop/, '#sm-get'],
-                  ['the word analyzers', 'mend-b/analyzers', '#an-stop', '#an', /analysis\/stop/, null]];
+                  ['the word analyzers', 'mend-b/analyzers', '#an-stop', '#an', /analysis\/stop/, null],
+                  ['the pictograms', 'mend-b/pictograms', '[data-stop]', '#ar', /arasaac\/stop/, null],
+                  ['speech to text', 'mend-b/speech', '[data-stop]', '#sp', /stopspeech/, null],
+                  ['reading help', 'mend-b/reading help', '[data-stop]', '#rh', /lookup\/api\/stop/, null]];
 for (const [name, scene, stop, box, asked, get] of INSTALLS) for (const form of ['desk', 'mobile'])
   page(`${name}, ${form}: Stop pressed across a redraw`, {scene, form, open: true}, async t => {
     if (get) await t.press(get, {settle: false});
@@ -40,7 +43,7 @@ for (const [name, scene, stop, box, , get] of INSTALLS)
     t.ok(await says() !== was, `${name}: a press let go elsewhere stops nothing, and the page goes on saying how far it is`, [was, await says()]);
     await t.see(s => document.querySelector(s).focus(), stop);
     await t.move(4000);
-    t.eq(await t.see(() => document.activeElement.id), stop.slice(1), `${name}: the keyboard stays on Stop while the page draws itself again`);
+    t.ok(await t.see(s => document.activeElement.matches(s), stop), `${name}: the keyboard stays on Stop while the page draws itself again`);
   });
 
 /* ---------------- a stretch glossed by Parseh itself */
@@ -53,8 +56,12 @@ const bookSheet = async (t, chapter) => {
     for (let k = 0; k < 60; k++) { const shut = [ch, ...ch.querySelectorAll('li')].find(e => e.getAttribute('aria-expanded') === 'false'); if (!shut) break; shut.querySelector(':scope > .olr > .oltw').click(); }
     ch.querySelector('li.ol-s > .olr').click(); }, chapter);
 };
+const canGo = t => t.see(() => { const b = document.querySelector('#rgowngo'); return b.disabled ? b.title || 'greyed' : 'can be pressed'; });
 page('gloss a stretch: refused in a book', {scene: 'mend-b/book', open: true, refusals}, async t => {
   await bookSheet(t, 0);
+  await t.press('#rgregloss');                 // this chapter is glossed already: without it there is nothing to start
+  await t.move(1500);                          // the stretch counted, before the other tab begins
+  t.eq(await canGo(t), 'can be pressed', 'a book: a sentence picked, its glossing can be started');
   await t.later('another tab glosses the book');
   await t.press('#rgowngo', {settle: false});
   await t.move(5000);
@@ -64,6 +71,9 @@ page('gloss a stretch: refused in a video', {scene: 'mend-b/video', open: true, 
   await t.press('#rgn');
   await t.press('#rgwayown');
   await t.press('#segs .seg[data-i="1"]');
+  await t.press('#rgregloss');
+  await t.move(1500);
+  t.eq(await canGo(t), 'can be pressed', 'a video: a caption picked, its glossing can be started');
   await t.later('another tab glosses the video');
   await t.press('#rgowngo', {settle: false});
   await t.move(5000);

@@ -1,0 +1,831 @@
+[
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card asked from either side, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.51) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "the meaning first: the example, the notes and the source are on the side the card turns to",
+   "the meaning first: notes put on the side shown first stay there, the other two do not",
+   "the meaning first: a card of opposites too",
+   "the meaning first: each recording stays on its own side",
+   "the meaning first: a free card turns whole"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card asked from either side, the word drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.49) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "the word first: the example, the notes and the source are on the side the card turns to",
+   "the word first: notes put on the side shown first stay there, the other two do not",
+   "the word first: a card of opposites too",
+   "the word first: each recording stays on its own side",
+   "the word first: a free card turns whole"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card asked from either side, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  front.hidden = true; back.hidden = false;\n",
+  "to": "",
+  "why": "both names changed and the wrong side seen",
+  "reddens": [
+   "the meaning first: one side is seen, and it is the first"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card asked from either side, the word drawn",
+  "file": "markdown/app/htmlgen.py",
+  "from": "\"\" if preview else \" hidden\", back",
+  "to": "\"\", back",
+  "why": "both sides are seen",
+  "reddens": [
+   "the word first: one side is seen, and it is the first"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card that is not drawn never moves",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "back first: the meaning alone asks, the example, notes and source come with the word",
+   "back first, all three put on the side shown first"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card that is not drawn never moves",
+  "file": "markdown/app/htmlgen.py",
+  "from": "first = ' data-first=\"random\"' if direction == \"both-random\" else \"\"",
+  "to": "first = ' data-first=\"random\"' ",
+  "why": "every card is drawn",
+  "reddens": [
+   "front first",
+   "asked both ways in a deck: front first on the page"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card turned, and turned back",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (back) back.hidden = !flipped;\n",
+  "to": "",
+  "why": "the side the card turns to stays hidden",
+  "reddens": [
+   "pressed, the card shows its other side, and what was on it"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card turned, and turned back",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (front) front.hidden = flipped;\n",
+  "to": "  if (front && flipped) front.hidden = flipped;\n",
+  "why": "turned back, the first side does not come back",
+  "reddens": [
+   "pressed again, it is as it was"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card turned, and turned back",
+  "file": "markdown/app/static/app.js",
+  "from": "  card.dataset.drawn = \"1\";\n",
+  "to": "",
+  "why": "a card is drawn again each time it is bound",
+  "reddens": [
+   "the page binding its cards again draws none a second time"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: every combination of sides, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  back.append(...fromFront); front.append(...fromBack);\n",
+  "to": "",
+  "why": "the extras do not follow the answer",
+  "reddens": [
+   "the meaning first: on each of the twelve cards an extra is on the side its card says, in order"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: every combination of sides, the word drawn",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "question = (fields.get(key + \"-side\") or \"\").strip().lower() == \"question\"",
+  "to": "question = False",
+  "why": "what a card says of a field's side is not read",
+  "reddens": [
+   "the word first: on each of the twelve cards an extra is on the side its card says, in order"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a word coloured in parts goes to the other side whole",
+  "file": "markdown/app/static/app.js",
+  "from": "  back.append(...fromFront); front.append(...fromBack);\n",
+  "to": "",
+  "why": "the extras do not follow the answer",
+  "reddens": [
+   "the example is on the revealed side",
+   "with its colour on the same part"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: Enlarge",
+  "file": "markdown/app/static/app.js",
+  "from": "    const copy = card.cloneNode(true);\n",
+  "to": "    const copy = card.cloneNode(true); copy.append(copy.firstElementChild);\n    [...copy.querySelectorAll(':scope > div')].forEach((x, i) => { x.className = i ? 'ex-card-back' : 'ex-card-front'; x.hidden = !!i; });\n",
+  "why": "the enlarged card begins with the other side",
+  "reddens": [
+   "random: enlarged, the same side is first, and each has what it had",
+   "mixed: enlarged, the same side is first, and each has what it had",
+   "reverse: enlarged, the same side is first, and each has what it had",
+   "repeat: enlarged, the same side is first, and each has what it had",
+   "random: enlarged and turned, it shows the other",
+   "mixed: enlarged and turned, it shows the other",
+   "reverse: enlarged and turned, it shows the other",
+   "repeat: enlarged and turned, it shows the other"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: as they look, en, desk",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-card-field { unicode-bidi: isolate; }",
+  "to": ".ex-card-field { unicode-bidi: isolate; position: relative; left: 30em; }",
+  "why": "the fields stick out of the card",
+  "reddens": [
+   "desk: en: asked, every field is in its card, centred and uncovered",
+   "desk: en: and turned"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: as they look, fa, desk",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-card-field { unicode-bidi: isolate; }",
+  "to": ".ex-card-field { unicode-bidi: isolate; position: relative; left: 30em; }",
+  "why": "the fields stick out of the card",
+  "reddens": [
+   "desk: fa: asked, every field is in its card, centred and uncovered",
+   "desk: fa: and turned"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: as they look, ja, desk",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-card-field { unicode-bidi: isolate; }",
+  "to": ".ex-card-field { unicode-bidi: isolate; position: relative; left: 30em; }",
+  "why": "the fields stick out of the card",
+  "reddens": [
+   "desk: ja: asked, every field is in its card, centred and uncovered",
+   "desk: ja: and turned"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the sides in fa",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "turned = (fields.get(\"direction\") or \"\").strip().lower() == \"reverse\"",
+  "to": "turned = False",
+  "why": "on a card shown back first the extras stay with the meaning",
+  "reddens": [
+   "fa: the meaning asks; the word, how it is read, the example, the notes and the source answer, in that order"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the sides in ja",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "turned = (fields.get(\"direction\") or \"\").strip().lower() == \"reverse\"",
+  "to": "turned = False",
+  "why": "on a card shown back first the extras stay with the meaning",
+  "reddens": [
+   "ja: the meaning asks; the word, how it is read, the example, the notes and the source answer, in that order"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the sides in zh",
+  "file": "markdown/app/htmlgen.py",
+  "from": "_card_field(f, \"target\", ctx, \"primary\") + _card_field(f, \"reading\", ctx)\n                   + _card_field(f, \"transliteration\", ctx)",
+  "to": "_card_field(f, \"transliteration\", ctx) + _card_field(f, \"reading\", ctx)\n                   + _card_field(f, \"target\", ctx, \"primary\")",
+  "why": "the transliteration before the word",
+  "reddens": [
+   "zh: the meaning asks; the word, how it is read, the example, the notes and the source answer, in that order"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the note of a card asked both ways",
+  "file": "markdown/app/static/sheet.css",
+  "from": "flex: 1 1 0%; min-width: 8em; color: var(--graytx);",
+  "to": "flex: 1 1 0%; min-width: 8em; color: var(--accent);",
+  "why": "the note is drawn as FLASHCARD is",
+  "reddens": [
+   "beside FLASHCARD on one line, above the card, small and grey as the card's hint"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the note of a card asked both ways",
+  "file": "markdown/app/static/app.js",
+  "from": "const flash = e.target.closest(\".ex-flashcard\");",
+  "to": "const flash = e.target.closest(\".ex-flashcard\") || $(\".ex-flashcard\", e.target.closest(\".exercise\") || e.target);",
+  "why": "a press anywhere in the exercise turns the card",
+  "reddens": [
+   "a press on the note does not turn the card"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the note on a Persian card, desk",
+  "file": "markdown/app/htmlgen.py",
+  "from": "<span class=\"ex-card-note\" dir=\"ltr\">",
+  "to": "<span class=\"ex-card-note\" dir=\"rtl\">",
+  "why": "the note runs the card's way",
+  "reddens": [
+   "desk: the note runs left to right on a Persian card, beside FLASHCARD, clear of the buttons"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the note on a Persian card, mobile",
+  "file": "markdown/app/htmlgen.py",
+  "from": "<span class=\"ex-card-note\" dir=\"ltr\">",
+  "to": "<span class=\"ex-card-note\" dir=\"rtl\">",
+  "why": "the note runs the card's way",
+  "reddens": [
+   "mobile: the note runs left to right on a Persian card, under FLASHCARD, clear of the buttons"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the editor's preview",
+  "file": "markdown/app/static/app.js",
+  "from": "|| card.dataset.drawn || card.classList.contains(\"flipped\")) return;",
+  "to": "|| card.dataset.drawn) return;",
+  "why": "the preview draws too",
+  "reddens": [
+   "a card asked from either side is shown whole, word first, and nothing is drawn"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the editor's preview",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "a card shown back first is shown whole, meaning first"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the editor's preview",
+  "file": "markdown/app/htmlgen.py",
+  "from": "<span class=\"ex-card-note\" dir=\"ltr\">When exported to a deck, both '",
+  "to": "<span class=\"ex-card-note\" dir=\"ltr\">In a deck, both '",
+  "why": "other words",
+  "reddens": [
+   "the note is in the head here too, beside FLASHCARD and clear of the buttons"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "const CARD_EXTRAS = [\"context\", \"notes\", \"source\"];",
+  "to": "const CARD_EXTRAS = [\"notes\", \"source\", \"meaning\"];",
+  "why": "the box under the wrong fields",
+  "reddens": [
+   "a word's card has it under the example, the notes and the source, unticked, in Text appearance, which is shut"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "summary.textContent = \"Text appearance\"; style.appendChild(summary);",
+  "to": "summary.textContent = \"Text appearance\"; style.appendChild(summary); style.open = key === \"notes\";",
+  "why": "the disclosure stands open",
+  "reddens": [
+   "shut, it is not seen"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle input { width: auto; padding: 0; margin: 0; }",
+  "to": ".ex-field-style .ex-side-toggle input { padding: 0; margin: 0; }",
+  "why": "the box is as wide as a field",
+  "reddens": [
+   "opened: a box of its own size, and what unticked means"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "            model.fields[key + \"-side\"] = box.checked ? \"question\" : \"\";\n            scheduleExercisePreview();\n",
+  "to": "            model.fields[key + \"-side\"] = box.checked ? \"question\" : \"\";\n",
+  "why": "the preview does not follow the box",
+  "reddens": [
+   "ticked, the notes are on the side shown first in the preview",
+   "the source after the notes"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "check.append(box, document.createTextNode(\"Show on the side shown first\"));",
+  "to": "check.htmlFor = \"none\"; check.append(box, document.createTextNode(\"Show on the side shown first\"));",
+  "why": "the words are not the box's",
+  "reddens": [
+   "its words tick it as the box does"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "            model.fields[key + \"-side\"] = box.checked ? \"question\" : \"\";\n            scheduleExercisePreview();\n",
+  "to": "            model.fields[key + \"-side\"] = \"question\";\n            scheduleExercisePreview();\n",
+  "why": "unticked, the side stays written",
+  "reddens": [
+   "unticked and saved, nothing is written of a side"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "        sourceField(lines, key + \"-side\", side);\n",
+  "to": "        void 0;\n",
+  "why": "the side is not written",
+  "reddens": [
+   "saved, the card says so of the two, and nothing of the example",
+   "opened again, the form shows what the card says"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "(meaning if question == turned else word).append(key)",
+  "to": "word.append(key)",
+  "why": "the extras all with the word",
+  "reddens": [
+   "the form's preview is the card as it is"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "const CARD_EXTRAS = [\"context\", \"notes\", \"source\"];",
+  "to": "const CARD_EXTRAS = [\"context\", \"notes\", \"source\", \"opposite\", \"front-primary\"];",
+  "why": "the box under more fields than it has a meaning for",
+  "reddens": [
+   "a card of opposites has it under the notes and the source",
+   "a free card has none"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's box for the side of a field",
+  "file": "markdown/app/static/exform.js",
+  "from": "          const box = document.createElement(\"input\"); box.type = \"checkbox\";\n          box.checked = String(model.fields[key + \"-side\"]",
+  "to": "          const box = document.createElement(\"input\"); box.type = \"checkbox\"; box.addEventListener(\"keydown\", e => e.preventDefault());\n          box.checked = String(model.fields[key + \"-side\"]",
+  "why": "the keyboard does not tick it",
+  "reddens": [
+   "and the space bar"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a side the form does not know",
+  "file": "markdown/exlex/mdparser.py",
+  "from": "\"%s-side must be answer or question\" % key",
+  "to": "\"%s-side is wrong\" % key",
+  "why": "the card does not say what is wrong",
+  "reddens": [
+   "the card says on the page what is wrong with it"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a side the form does not know",
+  "file": "markdown/app/static/exform.js",
+  "from": ".trim().toLowerCase() === \"question\";\n          box.addEventListener",
+  "to": ".trim() !== \"\";\n          box.addEventListener",
+  "why": "any side is read as ticked",
+  "reddens": [
+   "the box is unticked"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a side the form does not know",
+  "file": "markdown/app/static/exform.js",
+  "from": "if (CARD_EXTRAS.includes(key) && side && side !== \"answer\" && side !== \"question\")",
+  "to": "if (false)",
+  "why": "a side nobody knows is saved",
+  "reddens": [
+   "it is not saved: which field is said, and the form stays"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a side the form does not know",
+  "file": "markdown/app/static/exform.js",
+  "from": "            model.fields[key + \"-side\"] = box.checked ? \"question\" : \"\";\n            scheduleExercisePreview();\n",
+  "to": "            scheduleExercisePreview();\n",
+  "why": "ticking changes nothing in the card",
+  "reddens": [
+   "ticked and unticked, it is saved and mended"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a side the form does not know",
+  "file": "markdown/app/static/exform.js",
+  "from": "if (CARD_EXTRAS.includes(key) && side && side.toLowerCase() !== \"answer\")",
+  "to": "if (CARD_EXTRAS.includes(key) && side)",
+  "why": "answer is written out",
+  "reddens": [
+   "what is written by hand is kept as it is; \"answer\", which is what unsaid means, is not"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's \"Which side appears first\"",
+  "file": "markdown/app/static/exform.js",
+  "from": "[\"both-random\", \"Both (random)\"], [\"both-repeat\", \"Both (repeat)\"]]",
+  "to": "[\"both-random\", \"Both (random)\"], [\"both-repeat\", \"Both\"]]",
+  "why": "another name",
+  "reddens": [
+   "the four, the card's own chosen"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's \"Which side appears first\"",
+  "file": "markdown/app/htmlgen.py",
+  "from": "or (b[\"fields\"].get(\"direction\") or \"\").strip().lower() != \"both-repeat\"):",
+  "to": "or True):",
+  "why": "no card has the note",
+  "reddens": [
+   "Both (repeat) chosen, the form's preview has the note"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's \"Which side appears first\"",
+  "file": "markdown/app/static/exform.js",
+  "from": "select(card, \"Which side appears first\", now, sides, v => model.fields.direction = v);",
+  "to": "select(card, \"Which side appears first\", now, sides, v => { model.fields.direction = v === \"both-repeat\" ? \"forward\" : v; });",
+  "why": "what is chosen is not what is written",
+  "reddens": [
+   "and the card says it, saved"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's \"Which side appears first\"",
+  "file": "markdown/app/static/exform.js",
+  "from": "v === now || !directions || directions.includes(v)",
+  "to": "!directions || directions.includes(v)",
+  "why": "what the card has is not offered",
+  "reddens": [
+   "in a deck Both (repeat) is offered only to a card that has it"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the form's \"Which side appears first\"",
+  "file": "markdown/app/static/exform.js",
+  "from": "if (!CARD_DIRECTIONS.some(([v]) => v === now)) now = model.fields.direction = \"forward\";",
+  "to": "if (!CARD_DIRECTIONS.some(([v]) => v === now)) now = model.fields.direction = \"reverse\";",
+  "why": "a direction nobody knows is read as Back",
+  "reddens": [
+   "a direction nobody knows is read as Front"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, light",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; color: var(--chrome-line); }",
+  "why": "the words in the colour of a line",
+  "reddens": [
+   "desk: light: its words stand out from the form"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, light",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; width: 140%; }",
+  "why": "wider than its field",
+  "reddens": [
+   "desk: light: ticked by a press, the box and its words are inside the form and uncovered, and nothing scrolls sideways"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, dark",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; color: var(--chrome-line); }",
+  "why": "the words in the colour of a line",
+  "reddens": [
+   "desk: dark: its words stand out from the form"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, dark",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; width: 140%; }",
+  "why": "wider than its field",
+  "reddens": [
+   "desk: dark: ticked by a press, the box and its words are inside the form and uncovered, and nothing scrolls sideways"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, sepia",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; color: var(--chrome-line); }",
+  "why": "the words in the colour of a line",
+  "reddens": [
+   "desk: sepia: its words stand out from the form"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: the box for the side of a field, as it looks, desk, sepia",
+  "file": "markdown/app/static/sheet.css",
+  "from": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }",
+  "to": ".ex-field-style .ex-side-toggle { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; width: 140%; }",
+  "why": "wider than its field",
+  "reddens": [
+   "desk: sepia: ticked by a press, the box and its words are inside the form and uncovered, and nothing scrolls sideways"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's study page, the word drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.49) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "study: the word asks, and the example, the notes and the source are on the other side"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's study page, the word drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (back) back.hidden = !flipped;\n",
+  "to": "",
+  "why": "the side the card turns to stays hidden",
+  "reddens": [
+   "study: the word first: Show answer turns to them"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's study page, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.51) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "study: the meaning asks, and the example, the notes and the source are on the other side"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's study page, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (back) back.hidden = !flipped;\n",
+  "to": "",
+  "why": "the side the card turns to stays hidden",
+  "reddens": [
+   "study: the meaning first: Show answer turns to them"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's cram page, the word drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.49) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "cram: the word asks, and the example, the notes and the source are on the other side"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's cram page, the word drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (back) back.hidden = !flipped;\n",
+  "to": "",
+  "why": "the side the card turns to stays hidden",
+  "reddens": [
+   "cram: the word first: Show answer turns to them"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's cram page, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "!front || !back || Math.random() < 0.5) return;",
+  "to": "!front || !back || Math.random() < 0.51) return;",
+  "why": "the draw is not even",
+  "reddens": [
+   "cram: the meaning asks, and the example, the notes and the source are on the other side"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a deck's cram page, the meaning drawn",
+  "file": "markdown/app/static/app.js",
+  "from": "  if (back) back.hidden = !flipped;\n",
+  "to": "",
+  "why": "the side the card turns to stays hidden",
+  "reddens": [
+   "cram: the meaning first: Show answer turns to them"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card back first, studied",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "the meaning alone asks"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: a card in the list of a deck",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "a row opened shows both sides at once, the side shown first above"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the word drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('Math.random() < 0.5', 'Math.random() < 0.49')",
+  "why": "the file's own draw is not even",
+  "reddens": [
+   "exported, the word first: the example, notes and source are on the other side",
+   "exported, the word first: notes put on the side shown first stay there"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the word drawn",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "exported, the word drawn: a card that is not drawn does not move"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the word drawn",
+  "file": "markdown/app/htmlgen.py",
+  "from": "            or ctx.get(\"export\")\n",
+  "to": "",
+  "why": "an exported page has the note",
+  "reddens": [
+   "exported, the word first: nothing about a deck"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the word drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('if (back) back.hidden = !flipped;', '')",
+  "why": "the file's cards show nothing when turned",
+  "reddens": [
+   "exported, the word first: the card turns"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported deck, the word drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('Math.random() < 0.5', 'Math.random() < 0.49')",
+  "why": "the file's own draw is not even",
+  "reddens": [
+   "an exported deck, the word first: the same, and all it needs is in the file"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the meaning drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('Math.random() < 0.5', 'Math.random() < 0.51')",
+  "why": "the file's own draw is not even",
+  "reddens": [
+   "exported, the meaning first: the example, notes and source are on the other side",
+   "exported, the meaning first: notes put on the side shown first stay there"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the meaning drawn",
+  "file": "markdown/app/htmlgen.py",
+  "from": "    if direction == \"reverse\":\n        front, back = back, front\n",
+  "to": "",
+  "why": "Back is drawn as Front",
+  "reddens": [
+   "exported, the meaning drawn: a card that is not drawn does not move"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the meaning drawn",
+  "file": "markdown/app/htmlgen.py",
+  "from": "            or ctx.get(\"export\")\n",
+  "to": "",
+  "why": "an exported page has the note",
+  "reddens": [
+   "exported, the meaning first: nothing about a deck"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the meaning drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('if (back) back.hidden = !flipped;', '')",
+  "why": "the file's cards show nothing when turned",
+  "reddens": [
+   "exported, the meaning first: the card turns"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported deck, the meaning drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "src = path.read_text(encoding=\"utf-8\")",
+  "to": "src = path.read_text(encoding=\"utf-8\").replace('Math.random() < 0.5', 'Math.random() < 0.51')",
+  "why": "the file's own draw is not even",
+  "reddens": [
+   "an exported deck, the meaning first: the same, and all it needs is in the file"
+  ]
+ },
+ {
+  "in": "page/flashcards-sides.mjs",
+  "test": "flashcards: an exported page, the meaning drawn",
+  "file": "markdown/app/webexport.py",
+  "from": "            self.store[key] = _data_uri(disk.read_bytes(), _mime(disk))\n            self.whole[n] = key",
+  "to": "            self.store[key] = 'audio/' + _name\n            self.whole[n] = key",
+  "why": "a recording named and not carried",
+  "reddens": [
+   "exported: all it needs is in the file, the recordings too"
+  ]
+ }
+]

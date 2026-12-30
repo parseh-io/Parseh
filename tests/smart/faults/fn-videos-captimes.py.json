@@ -1,0 +1,193 @@
+[
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a start moved",
+  "file": "youtube/lib/captimes.py",
+  "from": "            f.write(transcript_text(caps))\n",
+  "to": "            f.write(transcript_text(caps).replace(\"0:0\", \"0:1\"))\n",
+  "why": "the transcript is written with other starts",
+  "reddens": [
+   "one caption's start moves, in the glosses and in the transcript, and nothing else",
+   "and the checker still finds nothing wrong",
+   "several at once"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a start moved",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "def check(",
+  "to": "def check(video_dir, *a, **k):\n    return ['an error'], [], (0, 0, 0)\n\n\ndef _check(",
+  "why": "the checker complains of a right video",
+  "reddens": [
+   "the video is right before anything moves"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "the batches move too",
+  "file": "youtube/lib/captimes.py",
+  "from": "            batch[k][\"start\"] = starts[i]\n",
+  "to": "            pass\n",
+  "why": "the batches keep the old start",
+  "reddens": [
+   "the glosses put together again from their batches are the same file, byte for byte"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "        if starts[i] < starts[i - 1]:",
+  "to": "        if False:",
+  "why": "a caption may pass the one in front",
+  "reddens": [
+   "refused in words, and nothing is written: a start before the caption in front of it"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "- was) > 0.0011:",
+  "to": "- was) > 1e9:",
+  "why": "a caption that has moved is moved all the same",
+  "reddens": [
+   "refused in words, and nothing is written: a caption that has moved since the page was opened"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "        if i in want:",
+  "to": "        if False:",
+  "why": "the later of two wins",
+  "reddens": [
+   "refused in words, and nothing is written: the same caption twice"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "        if not 0 <= i < len(segs):",
+  "to": "        if i > 999:\n            raise ValueError(\"it cannot be moved\")\n        if i >= len(segs):\n            i = 0\n        if False:",
+  "why": "the caption's number is not looked at",
+  "reddens": [
+   "refused in words, and nothing is written: a caption that is not there"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "        if to < 0:",
+  "to": "        if False:",
+  "why": "a start below nothing is taken",
+  "reddens": [
+   "refused in words, and nothing is written: a start before the video"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "what is refused",
+  "file": "youtube/lib/captimes.py",
+  "from": "if not isinstance(moves, list) or not moves:",
+  "to": "if False:",
+  "why": "an empty request is taken",
+  "reddens": [
+   "refused in words, and nothing is written: nothing to move",
+   "refused in words, and nothing is written: something that is no list"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "how a start is written",
+  "file": "youtube/lib/captimes.py",
+  "from": "    return int(f) if f == int(f) else f\n",
+  "to": "    return f\n",
+  "why": "a whole second is written 6.0",
+  "reddens": [
+   "a whole second is written whole"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "how a start is written",
+  "file": "youtube/lib/captimes.py",
+  "from": "    f = round(float(x), 3)\n",
+  "to": "    f = round(float(x))\n",
+  "why": "fractions are lost",
+  "reddens": [
+   "and a half is kept, in both files"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a video still without glosses",
+  "file": "youtube/lib/captimes.py",
+  "from": "left = [_START_IN.sub(\"(start)\", m) for m in before]",
+  "to": "left = list(before)",
+  "why": "an old complaint reads as a new one",
+  "reddens": [
+   "a caption nobody has glossed moves like any other"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a video still without glosses",
+  "file": "youtube/lib/captimes.py",
+  "from": "    if caps is not None:\n        tmp = ",
+  "to": "    caps = caps or []\n    if True:\n        tmp = ",
+  "why": "a transcript is always written",
+  "reddens": [
+   "and a video with no transcript is given none"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a note of the caption",
+  "file": "youtube/lib/captimes.py",
+  "from": "if at is not None and at in olds:",
+  "to": "if at is not None and at in olds and False:",
+  "why": "notes stay behind",
+  "reddens": [
+   "a note goes with the caption it is on"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "a note of the caption",
+  "file": "youtube/lib/captimes.py",
+  "from": "                    if at is not None and at in olds:\n                        row = \"%s%s%s\" % (m.group(1), _num(olds[at]), m.group(3))",
+  "to": "                    if at is not None:\n                        row = \"%s%s%s\" % (m.group(1), _num(at + 1), m.group(3))",
+  "why": "every note moves",
+  "reddens": [
+   "a note of another caption stays where it is"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "the drawn sound in the bundle",
+  "file": "lib/bundle.py",
+  "from": "                  \"waveform.json\", \"wordtimes.json\",",
+  "to": "                  \"wordtimes.json\",",
+  "why": "the drawn sound is left out of the bundle",
+  "reddens": [
+   "the drawn sound arrives with the video, byte for byte",
+   "and a bundle with one replaces it"
+  ]
+ },
+ {
+  "in": "fn/videos-captimes.py",
+  "test": "the drawn sound in the bundle",
+  "file": "lib/bundle.py",
+  "from": "if entry in (\"waveform.json\", \"wordtimes.json\") and",
+  "to": "if entry in (\"wordtimes.json\",) and",
+  "why": "the drawn sound goes with the older copy",
+  "reddens": [
+   "a bundle without one leaves the one that is here"
+  ]
+ }
+]

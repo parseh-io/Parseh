@@ -1601,7 +1601,7 @@ SCRIPT = r"""
   var ROWS = {};            // "kind:key" -> the row as last drawn, for the buttons
   var anchorRow = null;     // which row #character-components names
   function mine(L) { return L.books + L.videos > 0; }
-  function draw() {
+  var draw = Parseh.unpressed(root, function () {
     if (document.activeElement && document.activeElement.tagName === 'SELECT' && root.contains(document.activeElement)) {
       setTimeout(draw, 700);    // a picker being chosen from is not redrawn under the hand
       return;
@@ -1620,7 +1620,12 @@ SCRIPT = r"""
     if (list.length) out += '<div class="others">' + list.map(oneLine).join('') + '</div>';
     out += others.filter(function (L) { return opened[L.code]; }).map(function (L) { return card(L, true); }).join('');
     out += shared();
+    // the keyboard stays on its control (its first data-… attribute names it) while the page draws itself again
+    var at = root.contains(document.activeElement) && document.activeElement;
+    var tag = at && Array.prototype.filter.call(at.attributes, function (x) { return x.name.indexOf('data-') === 0; })[0];
     root.innerHTML = out;
+    var back = tag && root.querySelector('[' + tag.name + '="' + CSS.escape(tag.value) + '"]');
+    if (back) back.focus({preventScroll: true});
     S.languages.forEach(function (L) { rowsOf(L).forEach(function (r) { ROWS[r.kind + ':' + r.key] = r; }); });
     ROWS['synonyms:'] = {kind: 'synonyms', key: '', name: 'the synonym table', get: 'getsyn', drop: 'dropsyn', body: {},
                          kept: S.syn.size, have: S.syn.have};
@@ -1628,7 +1633,7 @@ SCRIPT = r"""
                                 get: 'getdecomposition', drop: 'dropdecomposition', body: {source: 'cjkvi'},
                                 kept: (S.packs.cjkvi || {}).size, have: (S.packs.cjkvi || {}).have};
     drawBand();
-  }
+  });
   function drawBand() {
     var who;
     if (S.where === 'self') who = 'You are on <b>the computer Parseh runs on</b>. Another device that has been let in may get ' +

@@ -1,0 +1,348 @@
+[
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "which address is a channel's",
+  "file": "youtube/lib/ytpages.py",
+  "from": "port not in (None, 443)",
+  "to": "port not in (None,)",
+  "why": "the usual door written out is refused",
+  "reddens": [
+   "an address of YouTube's own is kept as it is"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "which address is a channel's",
+  "file": "youtube/lib/ytpages.py",
+  "from": "p.hostname != \"www.youtube.com\"",
+  "to": "not str(p.hostname).endswith(\"youtube.com\")",
+  "why": "every name that ends so is YouTube's",
+  "reddens": [
+   "every other is dropped: another site, another door, a name and password, a script"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "which address is a channel's",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        url = channel_url_ok(d.get(\"author_url\"))",
+  "to": "        url = d.get(\"author_url\")",
+  "why": "whatever address came is taken",
+  "reddens": [
+   "what YouTube says of a video, with https://evil.example/@C: only its own address is taken"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "which address is a channel's",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            got[\"channel_url\"] = url",
+  "to": "            got[\"channel\"] = url",
+  "why": "the address is kept as the name",
+  "reddens": [
+   "what YouTube says of a video, with https://www.youtube.com/@SomeChannel: only its own address is taken"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "which address is a channel's",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        return (got, \"\") if got[\"title\"] or got[\"channel\"] else ({}, \"refused\")",
+  "to": "        return (got, \"\") if url else ({}, \"refused\")",
+  "why": "no address, no title",
+  "reddens": [
+   "what YouTube says of a video, with no address: only its own address is taken"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        **({} if film or not channel_url_ok(fetched.get(\"channel_url\"))\n           else {\"channel_url\": channel_url_ok(fetched.get(\"channel_url\"))}),",
+  "to": "",
+  "why": "the address is not kept",
+  "reddens": [
+   "a video added with a chatbot's answer keeps the channel's address YouTube gave"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        **({} if film or not channel_url_ok(fetched.get(\"channel_url\"))\n           else {\"channel_url\": channel_url_ok(fetched.get(\"channel_url\"))}),",
+  "to": "        **({\"channel_url\": fetched.get(\"channel_url\") or \"https://evil.example/\"}),",
+  "why": "any address is kept",
+  "reddens": [
+   "a video added with a chatbot's answer keeps no other address",
+   "a video added with a chatbot's answer nor the one the chatbot wrote"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    shutil.move(path, dest)\n    # where",
+  "to": "    shutil.copytree(path, dest)\n    # where",
+  "why": "a copy goes to the bin and the video stays",
+  "reddens": [
+   "a video deleted leaves the shelf and is in the bin"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    shutil.move(src, dest)\n",
+  "to": "    shutil.copytree(src, dest)\n",
+  "why": "the bin keeps it",
+  "reddens": [
+   "put back, it is where it stood, and the bin is empty"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    return (L.folder + \"/\" + vid) if L else vid",
+  "to": "    return vid",
+  "why": "an old one goes to no language's folder",
+  "reddens": [
+   "one deleted by an older Parseh comes back by its language"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "\"taken\": video_dir_by_id(m.group(1)) is not None",
+  "to": "\"taken\": False",
+  "why": "the bin does not see that the video is here",
+  "reddens": [
+   "where the same video is here again, the bin says so",
+   "and putting it back is refused in words"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        if now - when > datetime.timedelta(days=days):",
+  "to": "        if False:",
+  "why": "the bin never forgets",
+  "reddens": [
+   "after thirty days it is not offered"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    if t is None:\n        raise TrashError(\"that",
+  "to": "    if t is None:\n        return {}\n        raise TrashError(\"that",
+  "why": "an unknown name is said to be put back",
+  "reddens": [
+   "nor is a name that is none of the bin's"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the player's page",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    if chan and chan_url:",
+  "to": "    if False:",
+  "why": "no link",
+  "reddens": [
+   "the channel's name is a link to it on YouTube, once"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the player's page",
+  "file": "youtube/lib/ytpages.py",
+  "from": "chan_url = \"\" if cfg[\"local\"] else channel_url_ok(meta.get(\"channel_url\"))",
+  "to": "chan_url = meta.get(\"channel_url\") or \"/none\"",
+  "why": "any address is linked",
+  "reddens": [
+   "with https://evil.example/ the name stands without a link",
+   "with no address the name stands without a link"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added before the address was kept",
+  "file": "youtube/lib/ytpages.py",
+  "from": "        if vid in _BACKFILL_ASKED:",
+  "to": "        if False:",
+  "why": "asked at every page",
+  "reddens": [
+   "YouTube is asked once, and only the address is written"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added before the address was kept",
+  "file": "youtube/lib/ytpages.py",
+  "from": "                doc[\"channel_url\"] = url\n",
+  "to": "                doc[\"channel\"] = url\n",
+  "why": "the address is written as the name",
+  "reddens": [
+   "YouTube is asked once, and only the address is written",
+   "the next page has the link"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added before the address was kept",
+  "file": "youtube/lib/ytpages.py",
+  "from": "if meta is None or meta.get(\"channel_url\") or bundle",
+  "to": "if meta is None or bundle",
+  "why": "a known address is asked for again",
+  "reddens": [
+   "and nothing is asked again"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "YouTube with no answer to give",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            if not url:\n                return\n            with",
+  "to": "            url = got.get('channel_url') or 'x'\n            with",
+  "why": "something is always written",
+  "reddens": [
+   "nothing is written after an empty answer"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "YouTube with no answer to give",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            url = channel_url_ok(got.get(\"channel_url\"))\n",
+  "to": "            url = got.get(\"channel_url\")\n",
+  "why": "any address is written",
+  "reddens": [
+   "nothing is written after another site's address"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "YouTube with no answer to give",
+  "file": "youtube/lib/ytpages.py",
+  "from": "            got = oembed(vid)\n",
+  "to": "            open(os.path.join(path, \"video.json\"), \"a\").write(\" \")\n            got = oembed(vid)\n",
+  "why": "the file is written before the answer",
+  "reddens": [
+   "nothing is written after no network"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "YouTube with no answer to give",
+  "file": "youtube/lib/ytpages.py",
+  "from": " or bundle.film_at(path):\n            return None\n    except",
+  "to": ":\n            return None\n    except",
+  "why": "a film is asked about",
+  "reddens": [
+   "a film of this computer, and a video that is not here, are not asked about"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added",
+  "file": "lib/draft.py",
+  "from": "        **({\"channel_url\": ytpages.channel_url_ok(channel_url)}",
+  "to": "        **({\"channel_uri\": ytpages.channel_url_ok(channel_url)}",
+  "why": "the address goes under another name",
+  "reddens": [
+   "a video started empty, given https://www.youtube.com/@SomeChannel: the same"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added",
+  "file": "lib/draft.py",
+  "from": "        **({\"channel_url\": ytpages.channel_url_ok(channel_url)}\n           if ytpages.channel_url_ok(channel_url) and",
+  "to": "        **({\"channel_url\": channel_url}\n           if channel_url and",
+  "why": "any address is taken",
+  "reddens": [
+   "a video started empty, given http://www.youtube.com/@x: the same"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the address stays with the video",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    meta.update(checked)\n    for",
+  "to": "    meta.update(checked)\n    meta.pop(\"channel_url\", None)\n    for",
+  "why": "an edit drops the address",
+  "reddens": [
+   "the channel's name corrected by hand leaves its address"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the address stays with the video",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    unknown = sorted(set(fields) - set(EDITABLE_META))",
+  "to": "    unknown = sorted(set(fields) - set(EDITABLE_META) - {\"channel_url\"})",
+  "why": "the address is written by hand",
+  "reddens": [
+   "which nobody writes by hand"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the player's page",
+  "file": "youtube/lib/ytpages.py",
+  "from": "channel_slug(meta.get(\"channel\") or \"Unknown channel\")),",
+  "to": "channel_slug(\"Unknown channel\")),",
+  "why": "the link leads to another channel",
+  "reddens": [
+   "beside the link to Parseh's own page of the channel"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "a video added before the address was kept",
+  "file": "youtube/lib/ytpages.py",
+  "from": "    t.start()\n    return t\n\n\ndef oembed(vid)",
+  "to": "    t.start()\n    t.join()\n    return t\n\n\ndef oembed(vid)",
+  "why": "the page waits for YouTube",
+  "reddens": [
+   "the page comes while YouTube has not answered yet"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin's doors, on a computer",
+  "file": "serve.py",
+  "from": "    def _video_trash(self, method, sub):\n        if not appmode.on():",
+  "to": "    def _video_trash(self, method, sub):\n        if False:",
+  "why": "the app's doors are there on a computer",
+  "reddens": [
+   "they are the app's only: there is no such door, and nothing is put back"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin's doors, in the app",
+  "file": "serve.py",
+  "from": "\"days\": ytpages.TRASH_DAYS, \"videos\": ytpages.list_trash()",
+  "to": "\"days\": ytpages.TRASH_DAYS, \"videos\": []",
+  "why": "the list is empty",
+  "reddens": [
+   "deleted in the app, the video is listed in the bin, kept thirty days"
+  ]
+ },
+ {
+  "in": "fn/videos-shelf.py",
+  "test": "the bin's doors, in the app",
+  "file": "serve.py",
+  "from": "            got = ytpages.restore_trash(name)\n",
+  "to": "            got = {}\n",
+  "why": "nothing is put back",
+  "reddens": [
+   "and is put back",
+   "what is not in the bin is refused"
+  ]
+ }
+]
