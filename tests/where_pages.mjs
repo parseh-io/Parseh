@@ -266,7 +266,7 @@ async function passagesPart() {
     const r = await (await fetch(`${mac.base}/dictionary/api/search?lang=fa&q=${encodeURIComponent(q)}`)).json();
     const id = (r.groups || []).flatMap(g => g.entries).map(e => e.id).filter(i => /bilingual/.test(i))[0] || r.entries[0].id;
     await page.goto(`${mac.base}/dictionary/fa/e/${encodeURIComponent(id)}`);
-    await page.waitForSelector('[data-dd-where]');
+    await page.waitForSelector('ol.dd-senses');
     eq(await page.locator('[data-dd-to]').inputValue(), 'it', q + ' for a reader of Italian');
   };
   await open('ساختن');                                     // its one passage is English

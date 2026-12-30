@@ -178,7 +178,7 @@ try {
   }
   {
     // ONLY WHAT IS WRITTEN IN THE LANGUAGE LOOKED UP (the owner, 2026-12-30), for a reader of a third one: شدن has English
-    // definitions and a Persian example, ساختن English alone
+    // definitions and a Persian example, ساختن English alone.  On the second server: the first one's store has the example translated already
     const ctx = await b.newContext({viewport: {width: 1280, height: 900}});
     await ctx.route(u => !/^(127\.0\.0\.1|localhost)$/.test(new URL(u).hostname), r => { off.push(r.request().url()); r.abort(); });
     await ctx.route(/\/lib\/mt\.js$/, r => r.fulfill({contentType: 'application/javascript', body:
@@ -186,12 +186,13 @@ try {
       ' reading: function (f, t, xs) { window.__asked.push([f, t, xs]); return Promise.resolve({text: xs.map(function (x) { return "T:" + x; }), by: {name: "stub"}}); }};'}));
     await ctx.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
-    const idOf = async q => (await api('search', {lang: 'fa', q})).groups.find(g => g.source === 'fa.bilingual').entries[0].id;
+    const api2 = async (what, q) => (await fetch(`${base2}/dictionary/api/${what}?` + new URLSearchParams(q))).json();
+    const idOf = async q => (await api2('search', {lang: 'fa', q})).groups.find(g => g.source === 'fa.bilingual').entries[0].id;
     const both = await idOf('شدن'), english = await idOf('ساختن');
     const NOTE = 'Written in English: Translate and Gloss with Parseh are for what is written in Persian.';
     const buttons = l => l.locator('[data-dd-card-act], [data-dd-translate], [data-dd-gloss], [data-pc]').count();
-    const page = async id => { await p.goto(`${base}/dictionary/fa/e/${encodeURIComponent(id)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); };
-    const cardOf = async q => { await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent(q)}`); await p.locator('[data-dd-dict="fa.bilingual"] [data-dd-card]').first().waitFor({timeout: 60000});
+    const page = async id => { await p.goto(`${base2}/dictionary/fa/e/${encodeURIComponent(id)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); };
+    const cardOf = async q => { await p.goto(`${base2}/dictionary/fa/?q=${encodeURIComponent(q)}`); await p.locator('[data-dd-dict="fa.bilingual"] [data-dd-card]').first().waitFor({timeout: 60000});
                                 await atRest(p, 'the result page at rest'); return p.locator('[data-dd-dict="fa.bilingual"] li').first(); };
     const saidOn = l => l.locator('[data-dd-said]').first().innerText().catch(() => '');
     // English alone: a note and no button, on the card and on the page
@@ -201,7 +202,7 @@ try {
     checked('another language: an entry with English alone has the note and no button', await saidOn(p) === NOTE && await buttons(p) === 0, JSON.stringify([await saidOn(p), await buttons(p)]));
     // both kinds: the Persian example is counted, timed and translated, the English never
     await page(both);
-    const n = await saidOn(p), est = await api('gloss-estimate', {lang: 'fa', id: both, to: 'it'});
+    const n = await saidOn(p), est = await api2('gloss-estimate', {lang: 'fa', id: both, to: 'it'});
     checked('another language: one passage is counted, and one sentence timed for the gloss', n === '1 passage' && est.sentences === 1 && est.left === 0, JSON.stringify([n, est]));
     c = await cardOf('شدن');
     await c.locator('[data-dd-card-act="translate"]').click();
@@ -210,8 +211,8 @@ try {
     checked('another language: the card asks for the Persian example alone, and is then done', asked === JSON.stringify([['fa', 'it', ['خسته شدم.']]]) &&
       (await c.locator('[data-dd-translate]').innerText()) === 'Translated', [asked, drawn].join(' '));
     // what an older Parseh kept of the English is still shown, with nothing offered on it
-    const e = await api('entry', {lang: 'fa', id: both, to: 'it'}), en = e.sentences.find(s => s.key === 's0');
-    await post('keep', {lang: 'fa', id: both, to: 'it', kind: 'translation', items: [{hash: en.hash, text: 'KEPT FROM BEFORE', by: {name: 'a test'}}]});
+    const e = await api2('entry', {lang: 'fa', id: both, to: 'it'}), en = e.sentences.find(s => s.key === 's0');
+    await fetch(`${base2}/dictionary/api/keep`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({lang: 'fa', id: both, to: 'it', kind: 'translation', items: [{hash: en.hash, text: 'KEPT FROM BEFORE', by: {name: 'a test'}}]})});
     await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json();
       x.kept.gloss[en.hash] = {chunks: [{fa: 'to become', en: 'GLOSSED BEFORE'}], alone: true, better: ['the translator']}; return r.fulfill({json: x}); });
     await page(both);
