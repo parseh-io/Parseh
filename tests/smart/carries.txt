@@ -1,15 +1,38 @@
 # The old browser suites that run on the test's clock, unchanged (run_browser.py --clock test; under.mjs).  A name comes in
 # when the whole suite was green on it.  Not here: mobile_pages, whose parts about the service worker's own patience need
 # real time (a worker counts the computer's seconds).
+app_android_findings
+app_back_home
+app_doors
 app_frame
+app_gesture_bar
+app_latency
+app_launch
+app_notices
+app_reading_pairs
+backups_door
 chapters
+chatbot_round_trip
+contrast
 decomposition
+dictdoor_late_bridge
 doors
 gear_reader
+gear_studio
 glossjob_pages
+guide_links
+later_exchange
+nastaliq_words
+no_terminal
+page_gear
+page_zoom
 player_lines
+reading_help_steady
 readings
+sentmodel_door
+skills_page
 studio_home_bar
 words
 words_dicts
 words_sets
+your_prompts
