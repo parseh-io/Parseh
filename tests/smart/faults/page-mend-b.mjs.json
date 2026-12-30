@@ -310,8 +310,18 @@
   "to": "$('#rgowngo').disabled = picked;",
   "why": "a caption picked greys the button",
   "reddens": [
-   "a video: a caption picked, its glossing can be started",
-   "a video: and still when another tab has begun"
+   "a video: a caption picked, its glossing can be started"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a book",
+  "file": "lib/tex2html.py",
+  "from": "  $('#rgowngo').disabled = !picked || !RGOWN.can ||",
+  "to": "  $('#rgowngo').disabled = picked || !RGOWN.can ||",
+  "why": "a sentence picked greys the button",
+  "reddens": [
+   "a book: a sentence picked, its glossing can be started"
   ]
  }
 ]
