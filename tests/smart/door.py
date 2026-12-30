@@ -78,9 +78,6 @@ class Door:
     def __init__(self, tree, app=False):
         paths()
         self.tree = Path(tree)
-        for d in ("root/books", "root/youtube/videos", "library", "exercises", "anki/inbox", "config", "words", "corpus", "dict",
-                  "clips", "texts", "lexicon", "tray"):
-            (self.tree / d).mkdir(parents=True, exist_ok=True)
         self.app = app
         for k in [k for k in os.environ if k.startswith("PARSEH_APP")]:
             del os.environ[k]
@@ -94,22 +91,11 @@ class Door:
         self._point()
 
     def _point(self):
-        """Every store of Parseh's at the tree, by the one function that already does it for the servers the old suites
-        start (tests/cardkit_harness.py serve_it), stopped before its last line, which starts one."""
-        import cardkit_harness
-        serve, main, argv = self.serve, self.serve.main, sys.argv
-        for lib in ("lib",):
-            link = self.tree / "root" / lib
-            if not link.exists():
-                link.symlink_to(ROOT / lib)
-        serve.main = lambda: None
-        try:
-            cardkit_harness.serve_it(self.tree, PORT, True, "tray")
-        finally:
-            serve.main, sys.argv = main, argv
-        import stores
-        stores.point(self.tree)
-        serve.RUN.update(host="127.0.0.1", port=PORT, scheme="http")
+        import audiofile
+        import tree
+        audiofile.ffmpeg = lambda: None
+        tree.point(self.tree)
+        self.serve.RUN.update(host="127.0.0.1", port=PORT, scheme="http")
 
     def ask(self, method, path, body=None, headers=None, cookies=None):
         data = b"" if body is None else body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -128,17 +114,21 @@ class Door:
         """The request as it is on the wire: `h` is every header it has."""
         data = data or b""
         raw = ("%s %s HTTP/1.1\r\n" % (method, path) + "".join("%s: %s\r\n" % kv for kv in h.items()) + "\r\n").encode("utf-8") + data
-        wire, err, out = _Wire(raw), sys.stderr, sys.stdout
+        return Answer(*self.through(_Wire(raw), "%s %s" % (method, path), printed=True))
+
+    def through(self, wire, what, address=("127.0.0.1", 50000), printed=False):
+        """The bytes serve.Handler answers to what is on the wire."""
+        err, out = sys.stderr, sys.stdout
         sys.stderr = sys.stdout = said = io.StringIO()
         try:
-            self.serve.Handler(wire, ("127.0.0.1", 50000), _Nobody())
+            self.serve.Handler(wire, address, _Nobody())
         finally:
             sys.stderr, sys.stdout = err, out
         if "Traceback" in said.getvalue():
-            raise AssertionError("the server's own traceback, asked %s %s:\n%s" % (method, path, said.getvalue()[-3000:]))
+            raise AssertionError("the server's own traceback, asked %s:\n%s" % (what, said.getvalue()[-3000:]))
         if not wire.heard:
-            raise AssertionError("no answer at all to %s %s: %s" % (method, path, said.getvalue()[-2000:]))
-        return Answer(bytes(wire.heard), said.getvalue())
+            raise AssertionError("no answer at all to %s: %s" % (what, said.getvalue()[-2000:]))
+        return (bytes(wire.heard), said.getvalue()) if printed else bytes(wire.heard)
 
     get = lambda self, path, **k: self.ask("GET", path, **k)
     post = lambda self, path, body=None, **k: self.ask("POST", path, {} if body is None else body, **k)

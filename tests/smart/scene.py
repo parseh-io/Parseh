@@ -28,6 +28,7 @@ asked of the stage (t.holdAnswer).
 """
 import json
 import os
+import random
 import shutil
 import sys
 import tempfile
@@ -35,6 +36,7 @@ from pathlib import Path
 
 SCENES = {}                             # name -> Scene
 SHELVES = {}                            # name -> function
+FOLDER = [None]                         # where run.py made this run's shelves
 LOADED = {}                             # scenes/<name>.py, read by run.py: what a function test takes its helpers from
 
 
@@ -96,6 +98,22 @@ class Stand:
         import web
         web.answers(*sites)
 
+    def partner(self, name, fill=None, app=False, paired=True, shelf=None):
+        """Another computer with Parseh on it: partner.py."""
+        import partner
+        return partner.add(self, name, fill, app, paired, shelf)
+
+    def sync(self, name=None):
+        import partner
+        return partner.sync(self, name)
+
+    @property
+    def models(self):
+        """Speech to text, the analyzers, a translator, the writing model: models.py."""
+        import models
+        self.__dict__.setdefault("_models", models.Models(self.tree))
+        return self._models
+
     def note(self, name, value):
         self.notes[name] = value
         return value
@@ -109,7 +127,9 @@ def attend(line, shelves, folder):
     """One page test's server: read what the stage says from `line` (a two-way pipe) and answer, till it hangs up."""
     import clock
     import io
+    import partner
     f = line.makefile("rwb")
+    FOLDER[0] = shelves
     sys.stderr = printed = io.StringIO()        # what a thread of the server's own says beside a request
 
     def say(head, body=b""):
@@ -133,6 +153,7 @@ def attend(line, shelves, folder):
                 broken.put(m.get("faults") or [])
                 if m.get("cover"):
                     broken.cover()
+                random.seed(88)             # chance, too, is the same at every run
                 sc = SCENES.get(m["scene"])
                 if not sc:
                     raise KeyError("no scene is called %s" % m["scene"])
@@ -155,6 +176,7 @@ def attend(line, shelves, folder):
                 continue
             if m.get("at") is not None and start + m["at"] / 1000 > clock.now():
                 clock.move(start + m["at"] / 1000 - clock.now())
+                partner.hours()
             clock.rest()                        # the server's own threads are as far as this hour takes them
             if m["do"] == "later":
                 if m["label"] not in sc.steps:

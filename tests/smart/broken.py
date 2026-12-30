@@ -17,12 +17,20 @@ def module_of(file):
     for m in list(sys.modules.values()):
         if getattr(m, "__file__", None) == path:
             return m
+    # one that was read from its file and is not in sys.modules: serve.studio, the studio's own server, behind what stands in for it
+    # until it is asked for (lib/lazymod.py)
+    serve = sys.modules.get("serve")
+    if serve is not None and file == "markdown/app/server.py":
+        return serve.studio._get()
     return None
 
 
 def short():
-    """A fault can make a loop without an end: 20 seconds of the processor, and the process is ended."""
+    """A fault can make a loop without an end: 20 seconds of the processor, and the process is ended.  Or a thread that
+    waits for ever, which costs the processor nothing: the clock says so after 6 seconds in place of 30."""
     import resource
+    import clock
+    clock.STOP = 6
     resource.setrlimit(resource.RLIMIT_CPU, (20, 21))
 
 
