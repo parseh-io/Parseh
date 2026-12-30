@@ -3983,7 +3983,7 @@ the page's `#toc`, which lane C's bar hides behind its ☰; the note page's unit
 inside an inline script as tags it loads (red before the review too); a drive script lacked its licence line;
 `tests/app_holds.mjs` opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
 holds, so the *On this device* group was not there yet (the red of "the five forms", already red on 445382e): it now
-waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs`
+waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs` (now `tests/smart/page/languages-strip.mjs`)
 answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
 
 **Mended after four verifiers drove the build (2026-11-28).** Their 32 reports (P1–P12, T1–T10, LT1–LT10) all

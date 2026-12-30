@@ -85,6 +85,8 @@ def ready(s, packs=True, app=False):
     for code, lang in (("ja", "japanese"), ("zh", "chinese"), ("en", "english")):
         s.note(code, "/books/%s/mini-%s/reader/" % (lang, code))
     s.note("film", "/youtube/v/%s/" % FILM)
+    import languages
+    s.note("langs", {c: languages.LANGS[c].as_json() for c in ("ja", "zh")})
 
 
 @scene("languages-scripts", shelf="languages-scripts")
