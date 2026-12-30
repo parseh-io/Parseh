@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import corpus                 # noqa: E402
 import glosslevels            # noqa: E402
 import glosslexicon as LX     # noqa: E402
-from installed import needs_dictionaries, needs_git, needs_installed, needs_lexicon, needs_writer  # noqa: E402
+from installed import needs_dictionaries, needs_git, needs_installed, needs_lexicon, needs_pack, needs_writer  # noqa: E402
 import glossing as G          # noqa: E402
 import lookup                 # noqa: E402
 import wordpack               # noqa: E402
@@ -657,6 +657,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("about", r["chunks"][0]["en"])
 
     def test_an_unconfirmed_grammar_word_is_offered_to_the_writer_with_its_senses(self):
+        needs_pack(self, "fa", "en")
         # fa-en 129 «دیگر همه‌چیز»: nothing confirms a sense of دیگر; the arm says no word of ours ("other") and
         # gives the writer the listed senses
         needs_dictionaries(self, "en", "fa")
@@ -1739,6 +1740,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("went", en)
 
     def test_the_article_english_wants(self):
+        needs_pack(self, "fa", "en")
         needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
         # a bare subject, or an object marked as one (-I, را), is a known one; a name, a word with its own
         # possessive or determiner, and "something" take none
@@ -2666,6 +2668,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("di", en("zh", "我的书在桌子上。", "it"))
 
     def test_the_noun_making_endings(self):
+        needs_pack(self, "fa", "en")
         needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
         # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
         # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
@@ -2768,6 +2771,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
+        needs_pack(self, "fa", "en")
         needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
         # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
         # second ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en
