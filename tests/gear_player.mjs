@@ -1716,7 +1716,8 @@ async function boxMovesNothing() {
       let fail; const failed = new Promise(r => { fail = r; });
       if (why === 'refused') await p.addInitScript(() => { window.__ytError = 150; });
       await p.route('https://www.youtube.com/iframe_api', async r => { await failed; return why === 'refused' ? r.fallback() : r.abort(); });
-      await p.addInitScript(() => { const S = window.__at = [];
+      // (in the page alone: its two preview frames may run no script, and a timer in one never comes back)
+      await p.addInitScript(() => { if (top !== window) return; const S = window.__at = [];
         (function f() { const t = document.querySelector('#segs .seg'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
       await p.goto(B + `/youtube/v/${EN.id}/`, {waitUntil: 'commit'});      // the page is not loaded while YouTube is waited for
       await p.waitForFunction(() => window.__at && __at.length > 5 && document.getElementById('ytnote'));
