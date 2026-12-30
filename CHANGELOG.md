@@ -15,8 +15,13 @@
 - A language that has only words stays chosen on the hub and on every shelf, and has its chip there
 - App, a video's dictionary: nothing moves when the computer's answer lands
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
+- A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
+- A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
+- Adding a book: the small notes beside each choice are dark enough to read
+- A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
 - App: the list of names has buttons and links large enough for a finger
 - App: a job's notice never lies over the Close of what is open
+- Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
 - Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits
@@ -41,6 +46,11 @@
 - Books and videos: Gloss with Parseh says why it did not start when another tab is glossing there, and waits for a chapter still loading
 - On a slow disk the dictionary and every page's settings no longer wait for a setting to be saved
 - A first start on a slow disk: the list of what Parseh is doing no longer waits for the computer's key to be written
+- Pictograms: after Look again, Try again, Include them or the last Show more, Escape still closes the frame
+- On a phone: closing the settings of a page after reading on no longer throws the page back
+- On a phone: the bars of a document take one row less of a small screen
+- On a phone: the LaTeX drawings page no longer goes sideways while a theme is edited
+- Books: a build that keeps the PDF no longer names an option of the terminal
 
 ## [a0.8.7] - 2026-12-27
 ### Added

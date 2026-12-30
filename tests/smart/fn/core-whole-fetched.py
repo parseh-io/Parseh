@@ -89,7 +89,7 @@ def test_getsyn():
           json.dumps(sorted(table)))
 
     # --- stem(): the same rules lib/mt.js's `stem` runs, checked here
-    # against known answers; tests/mtcheck.py --align checks the two
+    # against known answers; core-whole.mjs checks the two
     # implementations agree with each other on the SAME word list.
     got = [getsyn.stem(w) for w in
           ("begin", "started", "cities", "colour", "colours", "centre",

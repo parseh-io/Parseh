@@ -76,6 +76,7 @@ command only, in a commit of their own.
 ## An old suite on this clock
 
     deno run -A --preload tests/smart/under.mjs tests/words_sets.mjs
+    python3 tests/run_browser.py --clock test ...      the suites named in carries.txt on it, the others as ever
 
 Not a line of the suite changes. Its own `Date` and `setTimeout`, its pages and the server it starts read one clock, which
 goes on only when all of them wait (`under.mjs` says how, `under.py` is the half in the server). So a limit in it is of this

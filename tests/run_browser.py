@@ -452,6 +452,9 @@ def stop_all(procs):
         time.sleep(1)
 
 
+ON_CLOCK = set()                    # --clock test: the suites that carry on the test's clock (tests/smart/carries.txt)
+
+
 def run_one(copy, name, tier, timeout, out, slot, at, reached=None):
     copy.reset()
     # the suite's TMPDIR is SHORT, in the run's short folder (tests/memfiles.py: in memory when the run's files are) and
@@ -474,7 +477,8 @@ def run_one(copy, name, tier, timeout, out, slot, at, reached=None):
     t0 = time.time()
     timed_out = False
     with open(log, "w", encoding="utf-8") as lf:
-        p = subprocess.Popen(["deno", "run", "--allow-all", *reach.deno(seen), f"tests/{name}.mjs"], cwd=copy.path, env=env,
+        p = subprocess.Popen(["deno", "run", "--allow-all", *reach.deno(seen),
+                              *(["--preload", "tests/smart/under.mjs"] if name in ON_CLOCK else []), f"tests/{name}.mjs"], cwd=copy.path, env=env,
                              stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
         memfiles.LIVE.add(p.pid)
         try:
@@ -544,7 +548,7 @@ def run_one(copy, name, tier, timeout, out, slot, at, reached=None):
     else:                           # a suite not yet migrated: one item
         counts = {"run": 1, "failures": int(status in ("fail", "timeout")), "errors": 0, "skipped": int(status == "skip")}
     return {"name": f"tests/{name}.mjs", "short": name, "tier": tier, "parts": [], "status": status, "exit": code,
-            "seconds": seconds, "copy": slot,
+            "seconds": seconds, "copy": slot, **({"clock": "test"} if name in ON_CLOCK else {}),
             "counts": counts,
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
                      if status in ("skip", "partial") else [],
@@ -580,12 +584,18 @@ def main(argv=None):
                                                  "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
     ap.add_argument("--reach", action="store_true",
                     help="write down what each suite's server runs and opens, for the map of tests/reach.py (--keep)")
+    ap.add_argument("--clock", choices=("own", "test"), default="own",
+                    help="test: the suites of tests/smart/carries.txt run on the test's clock (tests/smart/under.mjs), the others as ever")
     ap.add_argument("--against", default="",
                     help="an earlier run's record-browser.json, or `release` (tests/baseline/): say which reds are new and which are as before")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
                     help="where the copies and the suites' files are (tests/memfiles.py): in memory where the computer has it")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
+    if a.clock == "test":
+        if a.reach:
+            ap.error("--reach gives the suites a browser library of its own: not with --clock test")
+        ON_CLOCK.update(l.split("#")[0].strip() for l in (root / "tests" / "smart" / "carries.txt").read_text().splitlines() if l.split("#")[0].strip())
     tag = f"[{a.setup}] " if a.setup else ""
 
     if a.tier == "lint":

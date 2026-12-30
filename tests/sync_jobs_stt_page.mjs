@@ -98,7 +98,7 @@ for (const again of [false, true]) try {
   check(paired.status === 200, 'B paired with A');
   write(`${B.tree}/config/sync/jobs-switches.json`, JSON.stringify({send: true}));
   write(`${A.tree}/config/sync/jobs-switches.json`, JSON.stringify({accept: true}));
-  // the server's own lib/ and youtube/lib/, as the toolbox serves them from its root (tests/add_stt.mjs does the same)
+  // the server's own lib/ and youtube/lib/, as the toolbox serves them from its root
   Deno.symlinkSync(`${root}/lib`, `${B.tree}/root/lib`);
   Deno.symlinkSync(`${root}/youtube/lib`, `${B.tree}/root/youtube/lib`);
 

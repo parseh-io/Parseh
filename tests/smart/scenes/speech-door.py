@@ -135,6 +135,7 @@ def persian(_s):
     speechconfig.select("fa", "fa-fast")
     speechconfig.select("hi", "hi-accuracy")
     getstt.MODEL_INFO["de-turbo"] = dict(getstt.MODEL_INFO["de-turbo"], label="German <img src=x onerror=window.bad=1>")
+    getstt.MODEL_INFO["hi-fast"] = dict(getstt.MODEL_INFO["hi-fast"], available=False, availability_reason="A verified package is not yet available.")
 
 
 computer("languages", "ready", ["turbo", "fa_fast", "fa_accuracy", "hi_accuracy", "it_turbo"], more=persian)

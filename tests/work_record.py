@@ -162,6 +162,10 @@ def analyse(lines, what=("sync",)):
 
 
 if __name__ == "__main__":
+    if os.environ.get("PARSEH_TEST_CLOCK"):            # a suite on the test's clock (tests/smart/under.mjs): its hours are what is written
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "smart"))
+        import under
+        under.attach()
     args = sys.argv[1:]
     if len(args) < 2:
         sys.exit(__doc__)

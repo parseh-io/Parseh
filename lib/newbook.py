@@ -324,7 +324,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
    A <p> naming the group through aria-labelledby says the same thing to a
    screen reader and lays out the same everywhere. */
 .qlab{display:block;margin:0 0 10px;font:400 13px/1.3 inherit;letter-spacing:.14em;
-  text-transform:uppercase;color:var(--faint)}
+  text-transform:uppercase;color:var(--dim)}
 .paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 6px}
 .paths.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:760px){.paths,.paths.two{grid-template-columns:1fr}}
@@ -336,21 +336,21 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
 .path b{display:block;font-size:15px;font-weight:600;color:var(--ink)}
 .path span{display:block;margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--dim)}
 .path em{display:block;margin-top:8px;font-style:normal;font-size:11px;
-  letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 /* "chosen" wears the chip row's own signature, so it reads here exactly as
    it does on every language row in the toolbox (parseh.css .chip.on) */
 .path[aria-checked="true"]{border-color:var(--accent);background:var(--hl)}
-.path[aria-checked="true"] em{color:var(--accent)}
+.path[aria-checked="true"] :is(span,em){color:var(--ink)}
 .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}
 .pathnote b{color:var(--ink)}
-.pathnote .also{display:block;margin-top:10px;color:var(--faint);font-size:12px}
+.pathnote .also{display:block;margin-top:10px;color:var(--dim);font-size:12px}
 
 /* ---------------- one sentence under one control ----------------
    Requirement 4: every option says what it does, where it is, in a line.
    Anything longer than a line goes behind the way's own disclosure. */
-.fieldnote{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--faint)}
-.fieldnote b{color:var(--dim)}
+.fieldnote{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--dim)}
+.fieldnote b{color:var(--ink)}
 .fieldnote.warn{color:var(--warn)}
 .fieldnote.bad{color:var(--danger)}
 /* a disabled button keeps its pointer events (style.css only dims it), so
@@ -370,7 +370,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   padding:10px 12px;margin-top:10px}
 .hlab{color:var(--dim);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;
   margin-bottom:8px}
-.hbox p{font-size:12.5px;line-height:1.55;color:var(--faint);margin:0 0 8px}
+.hbox p{font-size:12.5px;line-height:1.55;color:var(--dim);margin:0 0 8px}
 .hbox p:last-child{margin-bottom:0}
 .hbox p b{color:var(--dim)}
 .hbox label{margin-top:6px}

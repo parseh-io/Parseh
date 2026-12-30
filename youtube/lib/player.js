@@ -2172,7 +2172,7 @@
     // with the head above them and the save row and the colours below them
     // (outside both, so neither column can scroll them away).  Everything
     // stays inside #cloud: the click dispatch and the hover-close below both
-    // assume the form lives there, and tests/mtcheck.py looks for
+    // assume the form lives there, and tests/smart/page/core-sources.mjs looks for
     // `#cloud .eside` and `#cloud .esrcbody`.
     var h = '<div class="ehead">editing<span class="ewhere">segment ' + at.si +
             ' chunk ' + at.ci + '</span><span class="sp"></span>' +

@@ -1138,7 +1138,7 @@ def _(t):
     look.said(t, "an entry the computer does not have")
 
 
-@test("glosses: review: the job brings the glosses this computer has not")
+@test("glosses: review: the job on an entry brings the glosses this computer has not")
 def _(t):
     me = SentEntry(t)
     look = me.look
@@ -1153,7 +1153,7 @@ def _(t):
         texts.keep_sentence('it', 'en', 'Torno a casa.', {'chunks': [{'fa': 'Torno a casa.', 'en': 'mine'}], 'by': 'person'}, '')
         glossreview.keep_records('entry', me.where, recs)
         look.eq(texts.sentence('it', 'en', 'Torno a casa.')['chunks'][0]['en'], 'mine')
-    look.said(t, "the job brings the glosses this computer has not")
+    look.said(t, "the job on an entry brings the glosses this computer has not")
 
 
 @test("glosses: review: the job says which entry")

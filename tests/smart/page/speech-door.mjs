@@ -257,10 +257,13 @@ page('speech to text: the models of each language', at('languages'), async t => 
   t.eq((await rows()).sort(), Object.keys(models).sort(), 'every model is there');
   t.eq([await t.count('#sp img[src=x]'), await t.see(() => window.bad || 0)], [0, 0], 'a model\'s words are words, whatever they are');
   t.has(await said(t, row('de-turbo')), 'German <img src=x', 'and are shown as they are');
-  for (const code of ['ar', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'it', 'ja', 'tr', 'zh']) {
+  for (const code of ['ar', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'it', 'ja', 'tr', 'zh']) {          // (Catalan has no model of its own: those of every language serve it)
     await t.choose('#sp_language', code);
     t.eq((await rows()).sort(), Object.keys(models).filter(id => !models[id].languages.length || models[id].languages.includes(code)).sort(), `${code}: its own models and those of every language`);
   }
+  await t.choose('#sp_language', 'hi');
+  t.has(await said(t, row('hi-fast')), 'A verified package is not yet available.', 'one that cannot be had yet says why');
+  t.eq(await t.count(get('hi-fast')), 0, 'and offers nothing to press');
   await t.choose('#sp_language', 'fa');
   t.has(await said(t, row('fa-accuracy')), 'Accuracy, slower', 'what a model is for is said');
   t.eq(await t.see(() => document.getElementById('sp_preferred_model').value), 'fa-fast', 'the one chosen for Persian is marked');

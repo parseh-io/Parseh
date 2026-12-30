@@ -50,7 +50,7 @@ EXTS = ("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "webm")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._\-]*\.(?:%s)$" % "|".join(EXTS))
 
 # a path the dialect may name.  mdparser keeps its own copy (exlex is usable
-# on its own), and tests/test_audiofile.py holds the two together.
+# on its own), and tests/smart/fn/speech-sound.py holds the two together.
 PATH_RE = re.compile(r"^audio/[A-Za-z0-9][A-Za-z0-9._\-]*\.(?:%s)$" % "|".join(EXTS), re.I)
 
 # under the servers' 32 MB body ceiling, so an upload never needs spooling
