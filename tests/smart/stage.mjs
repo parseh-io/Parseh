@@ -136,11 +136,18 @@ export function inPage() {
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
   // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
   //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
-  let dot = null;
+  let dot = null, fade = null;
   const frame = () => new Promise(go => {
-    if (!dot || !dot.isConnected) { dot = document.documentElement && document.body ? document.documentElement.appendChild(Object.assign(document.createElement('i'), {ariaHidden: 'true'})) : null; if (dot) dot.style.cssText = 'position:fixed!important;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0'; }
-    const fade = dot && dot.animate([{opacity: 0}, {opacity: .001}], {duration: 1e6});
-    raf(() => { if (fade) fade.cancel(); go(); });
+    if (!dot || !dot.isConnected) {
+      dot = fade = null;
+      if (document.documentElement && document.body) {
+        dot = document.documentElement.appendChild(Object.assign(document.createElement('i'), {ariaHidden: 'true'}));
+        dot.style.cssText = 'position:fixed!important;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0';
+        fade = dot.animate([{opacity: 0}, {opacity: .001}], {duration: 1e9});
+      }
+    }
+    if (fade) fade.play();
+    raf(() => { if (fade) fade.pause(); go(); });
   });
   S.drawn = async () => { await turn(); await frame(); await turn(); };
   S.look = async () => {
@@ -154,7 +161,7 @@ export function inPage() {
     await S.drawn();
     let ended = 0;
     for (const a of document.getAnimations()) {
-      if (a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
+      if (a === fade || a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
       if (Number.isFinite(a.effect.getComputedTiming().endTime)) { try { a.finish(); ended++; } catch (_) { /* taken away meanwhile */ } }
       else if (a.playState === 'running') a.pause();          // one without an end goes by the computer's time: it stands
     }

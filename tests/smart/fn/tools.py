@@ -443,3 +443,26 @@ def _(t):
     line = [x for x in (broken.ROOT / "markdown/app/server.py").read_text(encoding="utf-8").split("\n") if x.startswith("def set_base(")][0]
     broken.put([{"file": "markdown/app/server.py", "from": line, "to": "FAULTY = 88\n\n\n" + line}])
     t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
+
+
+@test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
+def _(t):
+    import rows
+    at = t.tmp / "tests"
+    for d in ("lib", "baseline"):
+        (at / d).mkdir(parents=True)
+    (at / "here.mjs").write_text("", encoding="utf-8")
+    (at / "tiers_table.py").write_text("TABLE = {\n    'test_gone.py': ('gate', 'x'),\n    'test_never.py': ('gate', 'x'),\n}\n", encoding="utf-8")
+    (at / "lib" / "tiers.json").write_text('{"gate": ["gone", "here"],\n "slow": {"here": 2, "gone": 3}}\n', encoding="utf-8")
+    (at / "baseline" / "b.json").write_text(json.dumps({"items": [{"name": "tests/gone.mjs"}, {"name": "tests/here.mjs"}]}, indent=1), encoding="utf-8")
+    drops, lane = at / "DROPPED-a0.8.8.tsv", t.tmp / "1.tsv"
+    drops.write_text("suite\tcheck\twhy\tnow\na\tb\tc\td\n", encoding="utf-8")
+    lane.write_text("suite\tcheck\twhy\tnow\na\tb\tother\twords\nx\ty\tz\tw\n", encoding="utf-8")
+    said = []
+    for _k in range(2):
+        rows.rows(t.tmp, [lane], {"gone", "test_gone"}, said.append)
+    t.eq((at / "tiers_table.py").read_text(encoding="utf-8"), "TABLE = {\n    'test_never.py': ('gate', 'x'),\n}\n", "the table: a name nobody ever had is left alone")
+    t.eq((at / "lib" / "tiers.json").read_text(encoding="utf-8"), '{"gate": ["here"],\n "slow": {"here": 2}}\n', "the tiers, their lines as they were")
+    t.eq([x["name"] for x in json.loads((at / "baseline" / "b.json").read_text(encoding="utf-8"))["items"]], ["tests/here.mjs"], "the record")
+    t.eq(drops.read_text(encoding="utf-8"), "suite\tcheck\twhy\tnow\na\tb\tc\td\nx\ty\tz\tw\n", "the dropped checks")
+    t.eq(said[-1], "nothing to take out or put in", "and a second time there is nothing to do")
