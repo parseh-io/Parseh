@@ -91,7 +91,8 @@
 .dd-computers{margin:6px 0}
 .dd-computers label{display:block;margin:4px 0}
 /* links and the language picker in the theme's own colours (the browser's blue could not be read in dark) */
-.dd-main a{color:var(--accent,#be3455)}
+/* (not a button's: its label took the link's colour, magenta on magenta, and "Get a dictionary in Italian…" had no words: a0.8.8) */
+.dd-main a:where(:not(.dd-btn)){color:var(--link,var(--accent,#be3455))}
 .dd-main a.dd-chip,.dd-hits a.dd-head{color:var(--ink,#241e21)}
 .dd-tools select{font:inherit;font-size:14px;padding:3px 6px;border:1px solid var(--rule,#e3d9dd);border-radius:6px;
   background:var(--card,#fff);color:var(--ink,#241e21)}
