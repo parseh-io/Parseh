@@ -218,6 +218,7 @@ def _(t):
     (d / "timings.json").write_text(json.dumps({"subs": times}))
     j = door.get("/books/english/outline-en/reader/__narration/status").json
     t.eq([(n["id"], n["lo"], n["hi"], n["timed"], n["subs"], n["manual"]) for n in j["narrations"]], [("n1", 0, 3, 2, 4, 1), ("n2", 4, 7, 2, 4, 1)], "the panel counts the times inside what each covers")
+    t.eq([j["labels"][4][k] for k in ("label", "chapter", "key")], ["1.1", "2", "2:1.1"], "and names every place a stretch may begin, with its chapter")
     r = door.post("/books/english/outline-en/reader/__narration/region", {"id": "n1", "from": "4:1.1", "to": ""})
     t.eq((r.status, r.json["error"]), (400, "there is no subparagraph 1.1 in chapter 4"), "a stretch the book does not have is refused")
     h = object.__new__(serve.Handler)

@@ -8,7 +8,7 @@ import { assert, done } from './lib/check.mjs';
 // ./serve.sh", and a hyphenation warning whose fix was "./install.sh --pdf".
 // A build started from a page reaches it through lib/bookbuild.py's job log,
 // which now says those things in plain words.  Here a real bookbuild job is
-// fed build.sh's own lines (its runner, as tests/test_book_build.py feeds it),
+// fed build.sh's own lines (its runner, as tests/smart/fn/books-build.py feeds it),
 // and the log it keeps is what the page's status route answers; lib/parseh.js's
 // buildBook is driven on a page and its toast read:
 //   - a build that failed because LaTeX did not run says so, and that Parseh
