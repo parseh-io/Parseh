@@ -39,7 +39,7 @@ for (const form of ['desk', 'mobile']) for (let k = 0; k < PARTS; k++)
       for (const theme of ['light', 'dark', 'sepia']) {
         t.eq((await faint(t, theme, 'h1.idx, .lang-head .name', 3)).out, [], `${tag}: its heading can be read, ${theme}`);
         t.eq((await faint(t, theme, 'h2.part, .foot')).out, [], `${tag}: and its parts’ headings and its foot, ${theme}`);
-        if (path.includes('settings')) t.eq((await faint(t, theme, 'main a[href]')).out, [], `${tag}: and every link of it, ${theme}`);
+        if (/settings|dictionary|words|licences|texts/.test(path)) t.eq((await faint(t, theme, 'main a[href]')).out, [], `${tag}: and every link and button it leads on with, ${theme}`);
       }
       const g = await guide(t);
       if (form === 'mobile' && path.includes('likelihood')) continue;                 // no door leads a telephone there

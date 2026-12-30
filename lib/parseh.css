@@ -390,7 +390,7 @@ a.door.wide .tags{margin:0}
 .notices p{line-height:1.6;margin:0 0 12px}
 .notices p.intro{color:var(--dim);font-size:14.5px}
 .notices code{font-family:ui-monospace,Menlo,monospace;font-size:.88em}
-.notices a{color:var(--accent)}
+.notices a{color:var(--link)}
 /* the author's line (lib/author.py): its two links in --dim, as at every foot
    that carries them -- --accent is 4.39:1 against the sepia page, under AA */
 .notices p.by a{color:var(--dim)}
