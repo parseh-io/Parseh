@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* FIREFOX BEHIND A JOURNEY (a0.8.8): the Firefox Playwright keeps, never the computer's own, headless, on a profile of the test's that is gone after it, driven by
-   geckodriver (tests/lib/firefox_webdriver.mjs says where the two are looked for).  Internal: under tests/.  It is driven here
+/* FIREFOX BEHIND A JOURNEY (a0.8.8): a Firefox, headless, on a profile of the test's that is gone after it, driven by
+   geckodriver (tests/lib/firefox_webdriver.mjs says which, and where the two are looked for).  Internal: under tests/.  It is driven here
    and not by Playwright; so this is the small part of a page a journey uses, no more.
    What the page asks and what it throws come over the session's own socket (WebDriver BiDi): "at rest" means here
    what it means in the other engine. */

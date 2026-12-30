@@ -37,6 +37,7 @@ sync_jobs_page
 sync_jobs_stt_page
 video_language
 vocline_video
+where_pages
 words_ipad real
 words_ui_review real
 words_list_columns real

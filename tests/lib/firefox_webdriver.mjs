@@ -3,9 +3,10 @@
 // (tests/parseh_link.mjs).  Never the owner's own Firefox profile: a fresh one in a temporary folder, gone
 // at the end.  No sound reaches the speakers (media.cubeb.force_null_context).
 //
-// NEVER THE COMPUTER'S OWN FIREFOX (a0.8.8): only one that Playwright keeps, under ~/.cache/ms-playwright.  Where there is none,
-// noFirefox() says so, launch() refuses, and who needs it is a check NOT RUN HERE.
-//   FIREFOX_BIN   which of those, where there are several.  One from anywhere else is refused.
+// WHICH FIREFOX (a0.8.8): one that Playwright keeps, under ~/.cache/ms-playwright.  The computer's own only where
+// PARSEH_TEST_SYSTEM_FIREFOX=1 says so, and no extension is ever put into that one.  Where neither is to be had, noFirefox() says
+// so, launch() refuses, and who needs it is a check NOT RUN HERE.
+//   FIREFOX_BIN   which one.  The computer's own, named here or reached by a link, needs the switch all the same.
 //   GECKODRIVER   geckodriver.  Default: the one beside that binary, else `geckodriver`.
 //
 // www.youtube.com and parseh.example are answered by this machine (network.dns.localDomains): a suite
@@ -14,25 +15,30 @@
 const exists = p => { try { Deno.statSync(p); return true; } catch (_) { return false; } };
 
 export function firefoxPaths() {
-  let bin = '';
+  let bin = '', own = false;
   try {
     const kept = Deno.realPathSync(Deno.env.get('HOME') + '/.cache/ms-playwright');
     const named = Deno.env.get('FIREFOX_BIN') || [...Deno.readDirSync(kept)].filter(d => /^firefox-\d+$/.test(d.name)).map(d => `${kept}/${d.name}/firefox/firefox`).filter(exists).sort().pop();
     if (named && Deno.realPathSync(named).startsWith(kept + '/')) bin = Deno.realPathSync(named);
   } catch (_) { /* no such folder, or no such file: none */ }
+  if (!bin && Deno.env.get('PARSEH_TEST_SYSTEM_FIREFOX') === '1') {
+    const snap = '/snap/firefox/current/usr/lib/firefox/firefox';       // (run outside the snap, whose confinement refuses a profile in a hidden folder)
+    bin = Deno.env.get('FIREFOX_BIN') || (exists(snap) ? snap : 'firefox');
+    own = true;
+  }
   const gd = Deno.env.get('GECKODRIVER') ||
     (exists(bin.replace(/[^/]*$/, 'geckodriver')) && bin.includes('/') ? bin.replace(/[^/]*$/, 'geckodriver') : 'geckodriver');
-  return {bin, gd};
+  return {bin, gd, own};
 }
 
 /** Why no Firefox can be started here, or '' where one can. */
-export const noFirefox = () => firefoxPaths().bin ? '' : "no Playwright Firefox under ~/.cache/ms-playwright, and the computer's own is never started";
+export const noFirefox = () => firefoxPaths().bin ? '' : "no Playwright Firefox under ~/.cache/ms-playwright, and the computer's own is started only with PARSEH_TEST_SYSTEM_FIREFOX=1";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // bidi: true gives ff.bidi, the address of the session's WebDriver BiDi socket (its events: what the page asks for, its console)
 export async function launch({prefs = {}, work, bidi = false} = {}) {
-  const {bin, gd} = firefoxPaths();
+  const {bin, gd, own} = firefoxPaths();
   if (!bin) throw Error(noFirefox());
   const profRoot = work || await Deno.makeTempDir({prefix: 'parseh-ff-'});
   const drv = new Deno.Command(gd, {args: ['--port', '0', '--allow-system-access', '--profile-root', profRoot],
@@ -72,7 +78,7 @@ export async function launch({prefs = {}, work, bidi = false} = {}) {
   const ff = {
     log, bidi: s.capabilities.webSocketUrl,
     call: (m, p, b) => call(m, S(p), b),
-    async install(path) { return await call('POST', S('/moz/addon/install'), {path, temporary: true}); },
+    async install(path) { if (own) throw Error("no extension is put into the computer's own Firefox"); return await call('POST', S('/moz/addon/install'), {path, temporary: true}); },
     async go(url) { await call('POST', S('/url'), {url}); },
     async js(script, ...args) { return await call('POST', S('/execute/sync'), {script, args}); },
     async jsAsync(script, ...args) { return await call('POST', S('/execute/async'), {script, args}); },

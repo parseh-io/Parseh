@@ -169,8 +169,8 @@ of the test's in place of a model or a long build. Not for a part of Parseh anot
 `t.press(sel)`, `t.until('what is waited for', () => …)`; `journey/words.mjs` is the shortest example.
 It stands on a scene, as a page test does (`scene: 'words/door'`), with a whole server behind it (`house.py`): `await t.off()`,
 `t.silent()`, `t.on()` for a computer that goes away and comes back, `await t.worker()` where the page's service worker is what is
-tried (`journey/away.mjs`). `engine: 'firefox'` is the same journey in the Firefox Playwright keeps (never the computer's own: without
-one it is NOT RUN HERE), for what an engine does its own way.
+tried (`journey/away.mjs`). `engine: 'firefox'` is the same journey in the Firefox Playwright keeps; without one it is
+NOT RUN HERE, unless `PARSEH_TEST_SYSTEM_FIREFOX=1` lets the tests start the computer's own, for what an engine does its own way.
 
 ## The files
 

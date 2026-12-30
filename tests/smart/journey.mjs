@@ -22,7 +22,7 @@
             await t.off()     the computer is switched off: its port refuses        await t.silent()   it answers nothing
             await t.on()      it is there again, over the same files
             await t.worker()  the page's own service worker is at work, and holds the page
-   engine: 'firefox'  with a scene or a harness: the same journey in Playwright's Firefox (never the computer's own; geckodriver, headless; firefox.mjs), for
+   engine: 'firefox'  with a scene or a harness: the same journey in Firefox (which one: tests/lib/firefox_webdriver.mjs; geckodriver, headless; firefox.mjs), for
             what an engine does its own way.  t.page there has goto, evaluate, click, tap, fill, url
    run: [a program of tests/, its words]     no page at all: t.said is the JSON of its last line, t.printed the others
    In `t`: page (dev.page on the device), base, get(path), post(path, body), until(what, () => is it so), eq, ok, has.  `until` waits for a state of
