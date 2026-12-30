@@ -30,7 +30,7 @@ Everything a step needs is in the repository:
 | both lookups at hand | `lib/lookupboth.py`, `lib/lookupboth.js`, `lib/lookup.py` `_by_resolver` | yes |
 | the record per language | `tools/lookup/state/<code>.record.json` | no |
 | the tools | `tools/lookup/*.py` | no |
-| the checks | `tests/test_resolve.py`, `tests/test_lookup_by_language.py`, `tests/smart/page/dictionary-both.mjs`, `tests/test_lookup_both.py`, `tests/lookup_both_pages.mjs` | no |
+| the checks | `tests/test_resolve.py`, `tests/test_lookup_by_language.py`, `tests/smart/page/dictionary-both.mjs`, `tests/test_lookup_both.py` | no |
 
 `tools/` and `tests/` are in git but never in a release. Work files go to `~/.cache/parseh-lookup/`, or to the folder `PARSEH_LOOKUP_WORK` names (`tools/lookup/common.py` lists the other folders).
 
