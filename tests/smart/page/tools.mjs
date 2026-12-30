@@ -46,6 +46,20 @@ page('stage: a script or a sheet the page asks for later is waited for', at(), a
   await t.settle();
   t.eq(await t.count('body script'), 1, 'and what never comes is not waited for');
 });
+page('stage: a script the browser says late that it is asked for is waited for', at(), async t => {
+  // the browser's word for it, and the question itself, are held until the stage has looked at the page four times and found nothing asked
+  const ctx = t.page.context(), says = ctx.emit, look = t.page.evaluate, held = [];
+  let looks = 0;
+  ctx.emit = (e, r, ...more) => /^request/.test(String(e)) && /late=/.test(r.url()) && looks < 4 ? (held.push(() => says.call(ctx, e, r, ...more)), true) : says.call(ctx, e, r, ...more);
+  await ctx.route(/late=/, route => looks < 4 ? void held.push(() => route.fallback()) : route.fallback());
+  t.page.evaluate = (...a) => { if (++looks === 4) for (const go of held.splice(0)) go(); return look.apply(t.page, a); };
+  for (const [k, v] of [['script', {src: '/lib/devkit.js?late=1'}], ['link', {rel: 'stylesheet', href: '/lib/langs.css?late=2'}]]) {
+    looks = -1;                                                // (this look is the test's own)
+    await t.see(([k, v]) => { window.said = null; const e = Object.assign(document.createElement(k), v, {onload: () => { said = 'there'; }}); setTimeout(() => { said = said || 'the hour came first'; }, 100); document.head.append(e); }, [k, v]);
+    await t.move(200);
+    t.eq(await look.call(t.page, () => said), 'there', `the ${k} is there before the page's clock goes on`);
+  }
+});
 page('stage: the hour of another place', at({zone: 'Europe/Rome'}), async t => {
   t.eq(await t.see(() => [new Date(2026, 6, 1).getTimezoneOffset(), new Date(2026, 0, 1).getTimezoneOffset()]), [-120, -60], 'its summer and its winter');
 });

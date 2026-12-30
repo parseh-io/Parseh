@@ -145,6 +145,13 @@ export function inPage() {
   Object.defineProperty(window, '__stage', {value: S});
   const was = window.fetch;
   window.fetch = function () { S.out++; S.asked++; const p = was.apply(this, arguments); const end = () => { S.out--; }; p.then(end, end); return p; };
+  // A SCRIPT OR A STYLE THE PAGE ADDS BY ITSELF is on its way until it has loaded or failed, by the element's own word: the
+  // browser can say that it is asked for after the stage has looked, and the page's time would go by without it
+  const adds = new Set();
+  Document.prototype.createElement = new Proxy(Document.prototype.createElement, {apply: (f, me, a) => { const e = Reflect.apply(f, me, a);
+    if (e instanceof HTMLScriptElement || e instanceof HTMLLinkElement) { adds.add(e); for (const w of ['load', 'error']) e.addEventListener(w, () => { adds.delete(e); did++; }, {once: true}); }
+    return e; }});
+  const coming = () => { let n = 0; for (const e of adds) if (e.isConnected && (e.localName === 'link' ? e.relList.contains('stylesheet') && e.href && !e.disabled && !e.sheet : e.src && !e.noModule && /^$|javascript|^module$/i.test(e.type))) n++; return n; };
   const send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function () { S.out++; S.asked++; this.addEventListener('loadend', () => { S.out--; }); return send.apply(this, arguments); };
   // a glide arrives: what is tested is where it goes
@@ -190,7 +197,7 @@ export function inPage() {
     raf(() => { blind = false; on(); });
     after(() => { if (!came) { blind = true; on(); } }, blind ? 30 : 1000);
   });
-  S.still = () => [S.out, document.readyState].join();
+  S.still = () => [S.out + coming(), document.readyState].join();
   S.drawn = async () => { await turn(); await frame(); await turn(); };
   let last = null, long = [-1, 0];
   // the first hour a timer of the page waits for, in ms from now
@@ -220,7 +227,7 @@ export function inPage() {
       else if (a.playState === 'running') a.pause();          // one without an end goes by the computer's time: it stands
     }
     if (ended) await S.drawn();
-    const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length;
+    const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length + coming();
     const b = document.body, boxes = b ? [...document.querySelectorAll('[class*=sheet],[class*=bar],[role=dialog],textarea,[data-pane]')].map(e => { const r = e.getBoundingClientRect(); return r.x + r.y * 3 + r.height * 7 + e.scrollTop; }).join() : '';
     return {playing: S.playing.size > 0, due: [S.out, imgs, document.readyState, document.fonts.status].join(), busy: S.out > 0 || imgs > 0 || document.readyState !== 'complete' || document.fonts.status !== 'loaded', ended,
       shape: [S.asked, location.href, b ? size(b) : 0, document.documentElement.scrollHeight, scrollX, scrollY, innerWidth, innerHeight, [...document.documentElement.attributes].map(a => a.name + a.value).join().length, boxes].join('|')};
