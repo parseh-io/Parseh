@@ -6,14 +6,19 @@ import { page } from '../stage.mjs';
 import { misdrawn, strays, tabsound, tones } from '../tabsound.mjs';
 
 const YT = 'kL9mN1oP3qR', NONE = [], near = (a, b, by) => Math.abs(a - b) <= by;
+/* a player asked for, and YouTube's script come or refused.  The page adds that script itself, and the browser may say later than the page that it is asked for: until then
+   the stage knows of nothing to wait for, and would move the page's clock past a player that is not there yet */
+const embed = async (t, o = {}, id = YT) => { await t.see(([o, id]) => { __try(o, id); const s = document.querySelector('script[data-tc-yt]'); return window.YT || !s ? null : new Promise(go => { s.addEventListener('load', () => go()); s.addEventListener('error', () => go()); }); }, [o, id]); };
+/* and that player there: it says so in the page's own time, the same on every computer */
+const there = async t => { for (let k = 0; !await t.see(() => !!window.__p); k++) { if (k > 30) throw Error('the player never came: ' + JSON.stringify(await tried(t))); await t.move(100); } };
 /* `video`: its seconds; `embed: false`: no player yet */
-const rec = (name, conf, fn, {video = 12, embed = true, before, youtube = {[YT]: {length: video}}} = {}) => page('the tab recorded: ' + name, {scene: 'speech-adding/not installed', youtube}, async t => {
+const rec = (name, conf, fn, {video = 12, embed: has = true, before, youtube = {[YT]: {length: video}}} = {}) => page('the tab recorded: ' + name, {scene: 'speech-adding/not installed', youtube}, async t => {
   await t.page.addInitScript(tabsound, {free: true, ...conf});
   if (before) await t.page.addInitScript(before);
   await t.open('/youtube/add/?src=yt&by=empty');
   await t.press('#url');                                                       // (YouTube plays in a page that was touched)
   await t.see(() => { const b = Object.assign(document.createElement('div'), {id: 'box'}); document.body.append(b); window.__try = (o, id = 'kL9mN1oP3qR') => { const r = {said: []}; window.__got_player = r; ParsehTabCapture.embed(b, id, {...o, onError: (c, w) => r.said.push([c, w])}).then(p => { window.__p = p; r.ready = typeof p.getDuration; }, e => { r.why = e.message; r.code = e.code; }); }; });
-  if (embed) { await t.see(() => __try({})); await t.move(300); await t.see(() => { window.__timers = [...__tab.timers.values()].sort().join(); }); }
+  if (has) { await embed(t); await there(t); await t.see(() => { window.__timers = [...__tab.timers.values()].sort().join(); }); }
   await fn(t);
 });
 /* a recording begun; what it says is kept in the page */
@@ -223,14 +228,14 @@ rec('an hour of sound', {}, async t => {
 const WORDS = {2: 'YouTube does not know this address', 5: 'YouTube will not play this video in this browser', 100: 'this video is gone from YouTube — it was taken down, or it was made private', 101: 'the owner of this video does not allow it to be played outside YouTube', 150: 'the owner of this video does not allow it to be played outside YouTube', 7: 'YouTube would not play this video (error 7)'};
 const ID = c => ('refused' + c + '-----------').slice(0, 11), tried = t => t.see(() => __got_player), AWAY = 'YouTube’s player could not be fetched — Parseh itself is answering, so it is YouTube this computer cannot reach';
 rec('YouTube\'s refusals', {unknown: true}, async t => {
-  for (const [c, w] of Object.entries(WORDS)) { await t.see(id => __try({}, id), ID(c)); await t.move(300); t.eq(await tried(t), {said: [[+c, w]], why: w, code: +c}, `its error ${c}, in words`); }
+  for (const [c, w] of Object.entries(WORDS)) { await embed(t, {}, ID(c)); await t.move(300); t.eq(await tried(t), {said: [[+c, w]], why: w, code: +c}, `its error ${c}, in words`); }
 }, {embed: false, youtube: Object.fromEntries(Object.keys(WORDS).map(c => [ID(c), {error: +c}]))});
 rec('a player that knows how long the video is', {}, async t => {
-  await t.see(() => __try({lengthWait: 400})); await t.move(150);
+  await embed(t, {lengthWait: 400}); await t.move(150);
   t.eq((await tried(t)).ready, 'function', 'is ready at once');
 }, {embed: false});
 rec('a player that does not', {unknown: true}, async t => {
-  await t.see(() => __try({lengthWait: 400})); await t.move(400);
+  await embed(t, {lengthWait: 400}); await t.move(400);
   t.eq((await tried(t)).ready, undefined, 'is waited for');
   await t.move(400);
   t.eq((await tried(t)).ready, 'function', 'for a moment, and no longer');
@@ -242,10 +247,10 @@ rec('a player that never comes', {}, async t => {
 const YOUTUBE = {script: 'away'};
 rec('YouTube out of reach, and there again', {}, async t => {
   YOUTUBE.script = 'away';
-  await t.see(() => __try({})); await t.move(300);
+  await embed(t); await t.move(300);
   t.eq((await tried(t)).why, AWAY, 'said to be YouTube, and not Parseh');
   YOUTUBE.script = '';
-  await t.see(() => __try({timeout: 8000})); await t.move(500);
+  await embed(t, {timeout: 8000}); await t.move(500);
   t.eq([(await tried(t)).ready, await t.count('script[data-tc-yt]'), t.tube.asked.filter(u => /iframe_api/.test(u)).length], ['function', 1, 2], 'tried again it is asked for again, and its player comes at once');
 }, {embed: false, youtube: YOUTUBE});
 rec('what its pages allow', {}, async t => {
