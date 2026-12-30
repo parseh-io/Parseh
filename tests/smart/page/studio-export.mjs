@@ -11,9 +11,10 @@ const opened = async t => {
   await t.see(async ([method, path, body]) => {
     const r = await fetch(path, {method, ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {})});
     if (!r.ok) throw Error(await r.text());
-    location.assign(URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'text/html'})));
+    const a = document.body.appendChild(document.createElement('a'));
+    a.id = 'the-file'; a.textContent = 'the file'; a.href = URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'text/html'}));
   }, t.notes.file);
-  await t.settle();
+  await t.press('#the-file');                                // (a page that left from inside t.see would take its answer with it)
   t.asked.length = 0;
 };
 const askedNobody = t => t.eq(t.asked.map(a => a.path), [], 'the page asked for nothing: all of it is in the file');
