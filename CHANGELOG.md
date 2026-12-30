@@ -35,7 +35,7 @@
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - Two computers: of two edits of the same thing, the one made last stays, also when the other computer hears of the earlier one later
 - Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
-- Two computers: an alignment lost to an edit of the book made meanwhile says so, with Align it again; it said «aligned»
+- Two computers: an alignment, a glossing or a review lost to an edit made meanwhile says so, and what to do again; it said done
 - Two computers: a correction made here while a lent alignment is finishing there is no longer undone
 - Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
