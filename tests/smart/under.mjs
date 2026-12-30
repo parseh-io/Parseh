@@ -162,6 +162,7 @@ async function looked() {
     shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing),
     pageNext: Math.min(...all.map(l => l && typeof l.next === 'number' ? l.next : Infinity), ...(all.some(l => l && l.next === undefined) ? [0] : []))};
 }
+const tellStand = async () => { for (const s of servers) console.error((await s.stand()).map(x => '    ' + x).join('\n')); };
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
 async function rested(was) {
   for (let t0 = real.now(), calm = 0, shape = null; ;) {
@@ -175,11 +176,11 @@ async function rested(was) {
     if (!l.busy) {
       const out = [...flying, ...asked].filter(r => !kept.has(r));
       if (!out.length) return l;                             // (a look of a page is two, with a frame between them)
-      if (owned || late) { if (TELL && late) { for (const s of servers) console.error((await s.stand()).map(x => '    ' + x).join('\n')); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
+      if (owned || late) { if (TELL && late) { await tellStand(); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
     if (l.at) t0 = real.now();                              // a program of the suite works: long, and not standing
-    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
+    if (real.now() - t0 > HANG) { if (TELL) await tellStand(); console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
 }
 rested.told = 0;

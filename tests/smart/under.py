@@ -130,7 +130,12 @@ def _holds(clock):
     does.  (A thread between two questions of a page is in no do_GET or do_POST.)"""
     frames, n = sys._current_frames(), 0
     for t in threading.enumerate():
-        f = frames.get(t.ident) if "process_request_thread" in t.name else None
+        if "process_request_thread" not in t.name:
+            continue
+        if t in clock._at_rest:                 # (also before the question is read: a look at the first byte of a line)
+            n += 1
+            continue
+        f = frames.get(t.ident)
         while f and not f.f_code.co_name.startswith("do_"):
             if f.f_code.co_name == "create_connection" or f.f_code.co_filename.endswith("http/client.py"):
                 f = None                        # it asks another server: whoever that is holds it
