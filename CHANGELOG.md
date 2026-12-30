@@ -13,6 +13,7 @@
 - Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
 - Words: a right answer says so at once, not only when a busy disk has it; one that is not saved says that, with Save again
 - A language that has only words stays chosen on the hub and on every shelf, and has its chip there
+- App, a video's dictionary: nothing moves when the computer's answer lands
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes

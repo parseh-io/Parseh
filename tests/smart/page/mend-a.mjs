@@ -98,3 +98,20 @@ page('hub: a page with nothing in the language leaves the choice', {scene: 'word
   await t.open('/m/books/');
   t.eq(await KEPT(t), 'all', 'a code that is no language of Parseh is put right');
 });
+
+/* THE PLACE KEPT FOR THE COMPUTER'S ANSWER (lib/glosspage.js wait), in the sheet of a video on another device. */
+page('choice: nothing moves in a video\'s sheet when the answer lands', {scene: 'words-chose/video, reads', form: 'phone', open: true, refusals: [/timings\.json/]}, async t => {
+  await t.see(() => {
+    if (typeof setHover === 'function') setHover(true);
+    const e = [...document.querySelectorAll('.seg .fa .w')].find(e => e.textContent.includes('است'));
+    e.setAttribute('data-here', '');
+    e.scrollIntoView({block: 'center'});
+  });
+  const h = t.holdAnswer(/POST .*\/api\/choose/), under = () => t.see(() => document.querySelector('.m-dsheet .ddict').getBoundingClientRect().top);
+  await t.press('[data-here]');
+  if (await t.shown('#cloud .mkdict')) await t.press('#cloud .mkdict');
+  const y = await under();
+  await h.go();
+  t.eq(await t.count('.m-dsheet .pch') > 0, true, 'what the computer chose is there');
+  t.near(await under(), y, 1, 'and what stands under it has not moved');
+});
