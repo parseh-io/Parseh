@@ -105,7 +105,6 @@ HARNESSES = {
     "no_terminal_harness.py": "redirects",
     "openfile_harness.py": "redirects",
     "prompts_harness.py": "redirects",
-    "smoke.py": "redirects in SERVE_BOOT",
     "speech_harness.py": "redirects",
     "studio_harness.py": "redirects",
     "mobile_harness.py": "cardkit_harness.py",
