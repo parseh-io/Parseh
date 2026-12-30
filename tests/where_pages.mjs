@@ -230,6 +230,28 @@ async function translateBothPart() {
   await seen(async () => await translated() >= 2, 'and the lines are here', {ms: 40000});
 }
 
+/* PRESSED EARLY: Translate pressed before the server has said where it can run waits for that, and never decides by itself */
+async function pressEarly() {
+  let go; const held = new Promise(ok => { go = ok; }), ours = r => /"translate"/.test(r.request().postData() || '');
+  await page.route('**/__jobs/where', async r => { if (ours(r)) await held; await r.continue().catch(() => {}); });
+  await page.reload();
+  await page.locator('[data-dd-translate]').click();
+  await sleep(1000);                                   // the time a page that does not wait needs to go wrong: nothing to see in one that does
+  go();
+  await page.unroute('**/__jobs/where', {behavior: 'wait'}).catch(() => {});
+}
+async function translateEarlyPart() {
+  await translateOpen('casa');
+  const kept = page.waitForRequest(r => /\/__jobs\/where$/.test(r.url()) && /"keep"/.test(r.postData() || '')).then(r => r.response());
+  await page.locator('[data-dd-where-tr] select').selectOption({label: 'Linux box'});
+  await kept;
+  const asked = [];
+  page.on('request', r => { const m = /\/dictionary\/api\/(send|keep)$/.exec(r.url()); if (m) asked.push(m[1]); });
+  await pressEarly();
+  await seen(async () => await translated() >= 2, 'the Linux box remembered, Translate pressed early: the lines are here', {ms: 40000});
+  eq(asked.join(), 'send', 'translated there, not here');
+}
+
 /* THE PASSAGES' LANGUAGE, not the headword's (a bilingual dictionary explains Persian in English): a reader of Italian, and
    a Linux box that translates only Persian into Italian */
 async function passagesPair() {
@@ -249,11 +271,10 @@ async function passagesPart() {
   };
   const send = () => page.locator('[data-dd-send]');
   await open('ساختن');                                     // its one passage is English
-  await page.locator('[data-dd-translate]').click();
+  await pressEarly();
   await seen(async () => await send().locator('[data-pc]').count() === 1, 'none here for English into Italian: the paired computers, by name', {show: async () => flat(await page.locator('main').innerText())});
   const said = flat(await send().innerText()), able = await send().locator('[data-pc]').isEnabled();
   await shoot(page, 'passages');
-  if (able) { await send().locator('[data-pc]').click(); await sleep(1500); console.log('  pressed:', flat(await send().innerText())); }
   check(!able && /Linux box has no translator for English into Italian/.test(said), 'the Linux box is not offered what it cannot translate, and why: ' + said);
   await open('شدن');                                       // a Persian example, then two English definitions
   await seen(async () => await option('Linux box').count() === 1, 'the Persian example can go to the Linux box');
@@ -845,6 +866,7 @@ async function latePart() {
 const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
                   translate: [translators('pageline.py', 'fixedline.py'), translateAwayPart], translateboth: [translators('fixedline.py', 'fixedline.py'), translateBothPart],
+                  translateearly: [translators('fixedline.py', 'fixedline.py'), translateEarlyPart],
                   older: [olderPair, olderPart], olderbook: [othersPair, olderBookPart],
                   passages: [passagesPair, passagesPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],

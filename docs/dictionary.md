@@ -15,6 +15,8 @@ An entry is shown as the dictionary has it. Three controls, each its own button,
 
 - **Translate.** Each definition and example translated by the translators installed for the pair, under the
   original, marked as a machine's translation with the translator's credit.
+  Pressed before the page knows where it can run (the choice "Translations run on" is asked of the server as the page
+  opens), it waits for that answer, so a remembered computer is used and nothing is translated elsewhere unasked.
 - **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
   reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
 - **Have an AI assistant review the glosses…** On the entry's page, once any of it is glossed (below, "The review by
