@@ -170,6 +170,16 @@ for (const [how, opens] of [['opened again in a second tab', t => t.second('/you
     const [heard] = await t.later('what the transcriber was given');
     t.eq([(await box(t)).split('\n').filter((_, i) => i % 2), heard.samples >= 192000, (await became(t)).slice(0, 3)], [WORDS, true, [['done'], [], 1]], 'to its end: all of the sound arrives, and its words are in the box');
   });
+tab('another video in a second tab while the first is transcribed', {}, async t => {
+  await t.later('it is slow'); await ready(t); await record(t, 1000);
+  const b = await t.second('/youtube/add/?src=yt&by=empty'); await b.fill('#url', 'https://www.youtube.com/watch?v=' + OTHER); await t.move(1000);
+  await comes(t, 'working');
+  await b.open('/youtube/add/?src=yt&by=empty'); await t.move(500);
+  t.eq([await b.see(() => document.querySelector('#url').value.endsWith('zD1eF2gH3iJ')), await note(b), await state(b)], [true, 'A transcription is running in another tab of this browser.', 'idle'], 'loaded with its own video, it says that one is running in the other tab');
+  t.eq([await state(t), sent(t).includes('cancel')], ['working', false], 'and touches nothing of it');
+  await comes(t, 'review', 200); await t.press('#stt_use'); await comes(t, 'idle');
+  t.eq((await box(t)).split('\n').filter((_, i) => i % 2), ['سلام دنیا', 'خداحافظ'], 'whose words come');               // (the slow transcriber's own)
+});
 tab('the page loaded again while it records', {}, async t => {
   await ready(t); await record(t, 6500);
   await t.see(() => { dispatchEvent(new PageTransitionEvent('pagehide')); }); await t.settle();
