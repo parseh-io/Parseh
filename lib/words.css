@@ -86,8 +86,8 @@ html[data-mode=mobile] .wd-core > summary{padding:12px 0;min-height:48px;box-siz
 .wd-nowrap{white-space:nowrap}
 /* the door's links in the page's own colour, never the browser's blue: Pictograms' path, Tatoeba's numbers on a
    word's page (finding 5, 17) */
-.wd-main a:not(.wd-btn):not(.wd-lang):not(.wd-also):not(.wd-up){color:var(--accent,#be3455)}
-.wd-sheet a{color:var(--accent,#be3455)}
+.wd-main a:not(.wd-btn):not(.wd-lang):not(.wd-also):not(.wd-up){color:var(--link,var(--accent,#be3455))}
+.wd-sheet a:where(:not(.wd-btn)){color:var(--link,var(--accent,#be3455))}
 .wd-progress{display:flex;flex-direction:column;gap:4px}
 .wd-progress progress{width:100%}
 .wd-langs{list-style:none;padding:0;margin:8px 0}
@@ -559,7 +559,7 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
    of 44 px on a phone and in the app that makes its line no taller (as lib/dictlink.js does) */
 .wd-went-ex{margin:2px 0 6px}
 .wd-went-ex > span{display:block}
-.wd-dicts .wd-dict-src a{color:var(--accent,#be3455);position:relative}
+.wd-dicts .wd-dict-src a{color:var(--link,var(--accent,#be3455));position:relative}
 html:is([data-mode=mobile],[data-app]) .wd-dicts .wd-dict-src a::after{content:"";position:absolute;inset:-14px -6px}
 /* inside a tapped word's cloud: under the short entry, a rule apart */
 .wd-cloud .wd-dicts{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px}
