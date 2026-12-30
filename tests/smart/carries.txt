@@ -3,11 +3,5 @@
 #   name real NAME=value          in real time and alone, with what it finds in its environment
 app_frame
 chapters
-decomposition
 gear_reader
-glossjob_pages
 player_lines
-readings
-words
-words_dicts
-words_sets

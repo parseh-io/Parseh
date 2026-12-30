@@ -559,6 +559,9 @@ def main():
         print("LINT", f)
     if found:
         return 1
+    if a.old:
+        import riding
+        riding.listed()                               # a line that names no suite is said now, not after all the rest
     t0 = REAL()
     first_start()
     warm()
@@ -570,7 +573,6 @@ def main():
     rec = everything(a.words, a.only, a.at_once)
     rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
     if a.old:                                         # (first those on the clock and the real ones; the journeys want the computer to themselves)
-        import riding
         with folder() as run:
             c = riding.everything(a.words, run, a.at_once // 2, REAL, started)
         rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
