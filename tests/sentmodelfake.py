@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A made-up sentence model and a made-up download of it, for the suites (tests/test_sentmodel.py,
+"""A made-up sentence model and a made-up download of it, for the suites (tests/smart/fn/words-sentmodel.py and its journey,
 tests/sentmodel_harness.py).  Nothing here touches the network beyond 127.0.0.1, and nothing is PyTorch.
 
     wheel(name, version, local)   the bytes of a tiny wheel pip installs as `name` (with __version__)

@@ -2,7 +2,15 @@
 """What the function tests of the Words door share (scene.LOADED["words-rules"])."""
 import contextlib
 import copy
+import json
+import os
 import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+import wordpack
+import words_fixture
+import wordstore
 
 class Look:
     """Several things read of one answer, said as one check: a red shows each that is not as it should be."""
@@ -99,3 +107,65 @@ def on(kind):
                         f()
         return run
     return put
+
+
+TZ = timezone(timedelta(hours=1))
+T0 = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)
+
+
+def no_clock():
+    raise AssertionError("the store read the clock")
+
+
+class Store(Case):
+    """A pair of its own for every test, with a pack made by hand, and a store that may not read the clock."""
+    pair = ("it", "en")
+    builder = staticmethod(words_fixture.italian)
+
+    def setUp(self):
+        for mod, name, value in ((wordpack, "CORPUS_DIR", os.path.join(self.tmp, "corpus")),
+                                 (wordstore, "WORDS_DIR", os.path.join(self.tmp, "words")),
+                                 (wordstore, "_wall", no_clock)):
+            old = getattr(mod, name)
+            setattr(mod, name, value)
+            self.after(setattr, mod, name, old)
+        wordstore._SCHED.clear()
+        wordstore._PACKS.clear()
+        if self.builder:
+            self.builder(wordpack.path_for(*self.pair)).close()
+
+    def rebuild(self, edit):
+        """Change the pack as a rebuild would (a new file: new mtime and size)."""
+        path = wordpack.path_for(*self.pair)
+        c = sqlite3.connect(path)
+        edit(c)
+        c.commit()
+        c.close()
+        st = os.stat(path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+
+    def sdir(self):
+        return os.path.join(wordstore.pair_dir(*self.pair), "schedule")
+
+    def files(self):
+        try:
+            return sorted(os.listdir(self.sdir()))
+        except OSError:
+            return []
+
+    def sched(self, key):
+        with open(os.path.join(self.sdir(), wordstore.file_of(key)), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def study(self, now, result="right", n=1, flt=None, **extra):
+        out = []
+        for _ in range(n):
+            r = wordstore.next(*self.pair, flt or {}, now)
+            if r["state"] != "ok":
+                break
+            outcome = {"form": r["post"]["form"], "result": result, "ref": r["post"]["ref"],
+                       "trans": r["post"]["trans"], **extra}
+            a = wordstore.answer(*self.pair, r["unit"], outcome, now, reps=r["post"]["reps"])
+            out.append((r, a))
+            now += timedelta(seconds=5)
+        return out
