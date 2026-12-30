@@ -29,6 +29,8 @@
    PARSEH_APP_KEY (a random key, 43 characters), PARSEH_APP_DEVICE, PARSEH_APP_NAME, PARSEH_APP_PORT.  Until 1A is merged the server
    ignores them, and the pages are today's mobile pages. */
 import { chromium } from 'npm:playwright-core@1.52.0';
+import https from 'node:https';
+import { Buffer } from 'node:buffer';
 
 export const ROOT = await Deno.realPath(new URL('../..', import.meta.url));
 export const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -114,6 +116,34 @@ export class Server {
     clearTimeout(t);
     try { this.log.close(); } catch (_) {}
   }
+}
+
+/* A QUESTION TO A COMPUTER, whose certificate is its own: the suite's plain fetch, through a door of this process that asks
+   it over TLS.  A program did it until a0.8.8 (tests/app_device.py post), 0.3 s and more each time; and the test's clock
+   (tests/smart/under.mjs) stands while a program runs, so an answer that needed time to pass never came. */
+let door = null;
+const throughTls = (port, route, body) => new Promise((ok, no) => {
+  const q = https.request({host: '127.0.0.1', port, path: route, method: 'POST', rejectUnauthorized: false, agent: false,
+                           headers: {'Content-Type': 'application/json', 'Content-Length': body.length}}, r => {
+    const got = []; r.on('data', b => got.push(b)); r.on('error', no);
+    r.on('end', () => { clearTimeout(late); ok(new Response(Buffer.concat(got), {headers: {'x-status': String(r.statusCode)}})); });
+  });
+  const late = setTimeout(() => q.destroy(Error('no answer in 60 s')), 60000);
+  q.on('error', e => { clearTimeout(late); no(e); });
+  q.end(body);
+});
+async function askComputer(port, route, body) {
+  if (!door) {
+    door = Deno.serve({hostname: '127.0.0.1', port: 0, onListen() {}}, async q => {
+      const u = new URL(q.url), [, at, path] = /^\/(\d+)(\/.*)$/.exec(u.pathname);
+      return throughTls(Number(at), path + u.search, Buffer.from(await q.arrayBuffer())).catch(e => new Response(String(e.message || e), {status: 502}));
+    });
+    door.unref();
+  }
+  const r = await fetch(`http://127.0.0.1:${door.addr.port}/${port}${route}`, {method: 'POST', body: JSON.stringify(body)}), text = await r.text();
+  if (!r.ok) throw Error(`the computer on ${port}, asked ${route}: ${text}`);
+  let got; try { got = JSON.parse(text || '{}'); } catch (_) { got = text.slice(0, 2000); }
+  return {status: Number(r.headers.get('x-status')), body: got};
 }
 
 /* startDevice(opts):
@@ -203,8 +233,7 @@ export async function startDevice(opts = {}) {
     delete cenv.PARSEH_LAUNCHER;
     Object.assign(cenv, env);
     const folder = run + '/' + name;
-    const post = async (route, body = {}) =>
-      JSON.parse(await py(['tests/app_device.py', 'post', 'https', String(server.port), route, JSON.stringify(body)]));
+    const post = (route, body = {}) => askComputer(server.port, route, body);
     const server = new Server(label, ['tests/app_device.py', 'partner', folder, '{port}'], cenv, run + '/' + name + '.log',
                               async () => (await post('/settings/api/devices/state')).status === 200);
     say('starting ' + label + ' (a computer)');

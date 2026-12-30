@@ -11,7 +11,7 @@ holds every paragraph against source/paras/ch<N>_p<NN>.txt by that number.
 The doors are driven through serve.Handler._route, not by calling the handler
 straight: a door can be perfectly right and still be unreachable because the
 POST guard in _route does not name its prefix, and that is a mistake only the
-route table can show (tests/test_reading.py:472 exists for the same reason).
+route table can show.
 """
 import io
 import os

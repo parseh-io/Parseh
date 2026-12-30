@@ -44,7 +44,7 @@ VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'met
 # (and every book's places in `offline.WHERES`): config/digests.json and
 # config/wheres.json beside the checkout, which are the owner's.  Left there,
 # this file wrote into his digests at every run.  Patched for as long as the
-# module runs, as tests/test_wave_estimate.py patches them -- and the memories
+# module runs -- and the memories
 # themselves with them, which lib/offline.py keeps between calls, so that
 # nothing learnt in here goes on into the next module to be written wherever
 # the stores point by then.  What the SHIPPED constants say is read off the
