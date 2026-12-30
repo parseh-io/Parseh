@@ -82,6 +82,11 @@ for (const [scene, form] of [['guide/served', 'desk'], ['guide/served', 'mobile'
   if (form !== 'desk') return; await t.press('[data-guide-side]'); await t.move(400); t.eq((await point(t, 'تند'))?.by, true, 'with the contents put away it goes with its word'); await leave(t);
   await point(t, await t.see(() => [...document.querySelectorAll('.fa[data-fa]')].findIndex(s => !s.dataset.translit && !s.dataset.kana && !s.parentElement.dataset.translit && !s.parentElement.dataset.kana && s.getClientRects().length && !s.closest('.g-code')))); t.eq(await cloud(t), null, 'a word of which nothing is known opens none');
 });
+page('what a page carries for the cloud', {...at, open: COLOURS}, async t => {
+  const has = () => t.see(() => ({layers: document.querySelectorAll('.g-cloud-layer').length, script: !!document.querySelector('script[src$="_parseh/app.js"]'), langs: JSON.parse(document.getElementById('langs-json')?.textContent || '[]').map(l => l.code), furniture: document.querySelectorAll('.xp-bar, .xp-unsaved, .xp-foot, #toast').length}));
+  const h = await has(); t.eq([h.layers, h.script, ['fa', 'ja', 'it'].filter(c => !h.langs.includes(c)), h.furniture], [1, true, [], 0], 'one place for it, the languages it is set in, and nothing of an exported page’s');
+  await t.open(S + 'getting-started/installing.html'); t.eq(await has(), {layers: 0, script: false, langs: [], furniture: 0}, 'a page with no such word loads nothing for it');
+});
 for (let part = 0; part < 3; part++) page(`the cloud on every page that has such a word, part ${part + 1}`, {...at, storage: {parseh_theme: 'light'}}, async t => {
   const all = t.notes.marked, wrong = [], seen = new Set(); for (const p of all.filter((_, i) => i % 3 === part)) { await t.open(S + p);
     const first = await t.see(() => { const out = {}; [...document.querySelectorAll('.fa[data-fa]')].forEach((s, i) => { const w = s.parentElement; if ((s.dataset.translit || s.dataset.kana || w.dataset.translit || w.dataset.kana) && s.getClientRects().length && !s.closest('.exercise, details:not([open])') && !(s.lang in out)) out[s.lang] = i; }); return out; });

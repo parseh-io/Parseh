@@ -27,6 +27,9 @@ def _(t):
     t.eq([(pages / p).is_file() for p in ("index.html", ".nojekyll", "site/nav.js", "lib/icons/parseh-192.png", "lib/icons/make.mjs")], [True, True, True, True, False],
          "laid out for the website: its pages, the app's icons, and not the script that draws them")
     t.eq((t.tmp / "html-guide" / "site" / "index.html").exists() or (t.tmp / "html-guide" / "site" / "nav.js").exists(), True, "and Parseh's own are beside it")
+    import re
+    asks = [(p.relative_to(pages).as_posix(), x) for p in pages.rglob("*.html") for x in re.findall(r'\s(?:href|src)="(/[^"]+)"', p.read_text(encoding="utf-8")) if not x.startswith("/guide/assets/favicon.svg?")]
+    t.eq([len(list(pages.rglob("*.html"))) > 60, asks[:5]], [True, []], "but for the way back to Parseh (\"/\", hidden there) no page asks for an address from the root, so the site stands under any folder's name")
 
 
 @test("every language has a word to point at")
