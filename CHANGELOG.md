@@ -25,6 +25,7 @@
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
 - Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
