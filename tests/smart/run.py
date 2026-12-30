@@ -179,12 +179,16 @@ def attended(shares, run, folder, many=0):
     door.bind(path)
     door.listen(64)
     said = os.path.join(run, "deno.txt")
+    outs = [str(a[-1]) for a in shares]
+    for o in outs:                                    # (what an earlier round of this run said is not this one's)
+        for old in (o, o + ".n"):
+            if os.path.exists(old):
+                os.unlink(old)
     end, theirs = os.pipe()                           # read to its end when the last process of theirs has ended
     with open(said, "wb") as out:
         ps = [subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs]) for args in shares]
     os.close(theirs)
     kids, notes, told, written = set(), [], REAL(), None
-    outs = [str(a[-1]) for a in shares]
 
     def played():
         return sum(int(Path(o + ".n").read_text() or 0) for o in outs if os.path.exists(o + ".n"))
