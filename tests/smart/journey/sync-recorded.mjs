@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A DEVICE ASKS A COMPUTER FOR A VIDEO'S WORDS AND A PERSON THERE RECORDS IT: tests/app_jobs.mjs, part B, word for word, in the computer's own time.
-   The browser's MediaRecorder hears a tab as it plays: no clock of a test's is heard by it.  The suite's other parts ride on the test's clock
+   The browser's MediaRecorder hears a tab as it plays: no clock of a test's is heard by it.  So its limits are the computer's own seconds
+   too: what a real recorder is given to hear lasts as long as it lasts, and a limit counted in any other time would measure something else.  The suite's other parts ride on the test's clock
    (tests/smart/carries.txt), and leave this one here. */
 import { journey } from '../journey.mjs';
 
