@@ -18,6 +18,9 @@ const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words',
   ['the texts', /^(select\.tx-(lang|gloss)|button\.tx-go) «.*» \d+x38$/], ['a text', /^button(\.tx-\w+)? «.*» \d+x38$/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
+/* OWED: "Not on this device", the app's answer to an address that is another device's (lib/appframe.py absent_page), is not walked: Parseh gives
+   it only to a browser that says it opens a page (Sec-Fetch-Dest), and these page tests do not say it yet. */
+
 /* words a page of the app never says: there is no mouse, and the far end has a name.  The Licences page says once, of the
    optional sentence model, that it is fetched on a computer (the owner, 2026-12-24) */
 const BAD = /\b(the computer|on a computer(?! of yours)|needs the computer|browser interface|click(?:ed|ing|s)?|hover(?:ing|s)?|mouse|press [A-Z]|anki|\.?apkg)\b/i;
