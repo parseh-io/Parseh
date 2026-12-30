@@ -628,6 +628,7 @@ try {
     eq([t.stored, t.html], ['auto', null], 'Colours: Follow my device is no attribute on <html>, as the readers have it');
     eq(t.body, 'paper', 'and (the system being light here) the page is paper');
     await tapOrClick(doc, chip('Light'));
+    await sleep(100);         // (two choices at one instant of a clock that stands have no newer one)
     // ◐ pressed (a click outside shuts the popover): the gear, opened again, says what ◐ chose
     await doc.locator('.topbar [data-parseh-theme]').click();
     eq((await looks(doc))[2], 'dark', 'the bar\'s ◐ goes on to dark from Light');
