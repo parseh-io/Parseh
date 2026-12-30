@@ -20,7 +20,8 @@ os.symlink(sys.argv[3], str(tree / "root" / "mt"))
 getmt.offered = lambda: None
 words_harness.serve_it(tree, int(sys.argv[2]))`;
 
-if (here(FROM + '/it-en/meta.json') && here(FROM + '/engine')) journey('glosses: a real translator reads a phrase and a sentence', {install: {program, args: ['{tree}', '{port}', FROM], ready: '/__ready'}}, async t => {
+journey('glosses: a real translator reads a phrase and a sentence', {without: here(FROM + '/it-en/meta.json') && here(FROM + '/engine') ? '' :
+  'Mozilla\'s Italian model (no mt/it-en and mt/engine; PARSEH_MT_FROM names a folder that has them)', install: {program, args: ['{tree}', '{port}', FROM], ready: '/__ready'}}, async t => {
   const p = t.page;
   await p.goto(t.base + '/books/italian/mini-it/reader/');       // (t.open waits for the body of timings.json's 404, which the page never reads)
   await t.until('the reader knows who translates', () => p.evaluate(() => typeof MT === 'object' && !!MT.ready));
@@ -35,14 +36,14 @@ if (here(FROM + '/it-en/meta.json') && here(FROM + '/engine')) journey('glosses:
   await t.until('the sentence read', async () => /oven|cake|grandmother|shore|river/i.test(await p.textContent('[data-wd-machine-line] bdi').catch(() => '')));
   t.has(await p.textContent('[data-wd-machine-by]'), 'Mozilla', 'the Words door: its name under the line');
 });
-else console.log('   not asked here: Mozilla\'s Italian model (no mt/it-en and mt/engine; PARSEH_MT_FROM names a folder that has them)');
 
 /* OPUS-MT's published files are the ones Parseh asks for, and what it reads of a real meta.json is what the app must know: the smallest
    model of the folder beside this checkout (or OPUSMT_REAL); page/glosses-opusmt.mjs drives the rest with small ones */
 const git = new TextDecoder().decode((await new Deno.Command('git', {args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: ROOT}).output()).stdout).trim().replace(/\/[^/]+$/, '');
 const MODEL = 'opus-mt-deu_eng_fra_por_spa-itc', OPUS = (Deno.env.get('OPUSMT_REAL') || git + '/../Parseh-translator-models/dist') + '/' + MODEL;
 const nothing = "import http.server, sys\nhttp.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()";
-if (here(OPUS + '/meta.json')) journey('glosses: OPUS-MT\'s real files are the ones expected', {install: {program: nothing, args: ['{port}'], ready: '/'}}, async t => {
+journey('glosses: OPUS-MT\'s real files are the ones expected', {without: here(OPUS + '/meta.json') ? '' :
+  'OPUS-MT\'s real files (no ../Parseh-translator-models/dist; OPUSMT_REAL names a folder like it)', install: {program: nothing, args: ['{port}'], ready: '/'}}, async t => {
   const ask = `
 import hashlib, json, os, sys
 sys.path[:0] = ["lib"]
@@ -71,4 +72,3 @@ print(json.dumps({"wrong": wrong, "files": len(opusmtpins.PINS[folder]["files"])
   t.eq([r.wrong, r.files], [[], 8], 'every file is the one Parseh expects, to the byte');
   t.eq(r.spec, r.want, 'and what the app is told is what its own meta.json says');
 });
-else console.log('   not asked here: OPUS-MT\'s real files (no ../Parseh-translator-models/dist; OPUSMT_REAL names a folder like it)');

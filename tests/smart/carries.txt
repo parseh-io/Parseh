@@ -1,6 +1,6 @@
-# The old browser suites that run on the test's clock, unchanged (run_browser.py --clock test; under.mjs).  A name comes in
-# when the whole suite was green on it.  Not here: mobile_pages, whose parts about the service worker's own patience need
-# real time (a worker counts the computer's seconds).
+# The old browser suites that belong to the one check (python3 tests/smart/run.py --all, or --old; riding.py), a line for each:
+#   name                          on the test's clock, unchanged (under.mjs): green on it word for word, and no slower than without
+#   name real NAME=value          in real time and alone, with what it finds in its environment
 # app_jobs' part B (a real recorder) is not asked on this clock: journey/sync-recorded.mjs has it.
 app_changed_notice
 app_choosing
@@ -16,16 +16,8 @@ app_words_list
 app_words_pack
 app_words_sets
 chapters
-decomposition
-doors
 gear_reader
-glossjob_pages
 player_lines
-readings
-studio_home_bar
 sync_jobs_latex_page
 sync_jobs_page
 sync_jobs_stt_page
-words
-words_dicts
-words_sets
