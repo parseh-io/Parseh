@@ -45,6 +45,84 @@ def own_folder(test):
     return folder.name
 
 
+# sentences of these tests' own, and what their human translations made of the word: what a pack of words counts.
+# Which of two right meanings Parseh prefers hangs on such counts (ترسناک scary or frightening, زدن beat, strike or
+# play), so a test that wants one of them plants the pack that gives it, and asks nothing of any other
+SAID = {"کوچک": ("small", "small", ("خانه کوچک است", "یک باغ کوچک", "میز کوچک")),
+        "زرد": ("yellow", "yellow", ("برگ زرد است", "یک گل زرد", "کاغذ زرد")),
+        "زدن": ("strike", "to strike", ("در زدن", "به پنجره زدن", "توپ زدن"))}
+FEARFUL = ("فیلم ترسناک", "یک شب ترسناک", "خواب ترسناک")
+
+
+def own_pack(test, fearful):
+    """A Persian-English pack of words of this test's own, SAID and what ترسناک was made of (`fearful`), and a lexicon
+    of its own compiled with it: whatever packs the computer has, this test sees this one."""
+    folder = own_folder(test)
+    at = os.path.join(folder, "fa-en.words.db")
+    c = sqlite3.connect(at)
+    c.executescript(PACK)
+    for key, (trans, shown, sentences) in dict(SAID, **{"ترسناک": fearful}).items():
+        c.execute("INSERT INTO trans VALUES (?, ?, ?, ?, -1, 0)", (key, trans, shown, len(sentences)))
+        c.executemany("INSERT INTO sent (key, trans, src, at, len) VALUES (?, ?, ?, ?, ?)",
+                      [(key, trans, s, s.index(key), len(key)) for s in sentences])
+    c.commit()
+    c.close()
+    real = wordpack.path_for
+    LX.close_all()
+    for p in (mock.patch.object(wordpack, "path_for", lambda k, g: at if (k, g) == ("fa", "en") else real(k, g)),
+              mock.patch.object(LX, "LEXICON_DIR", os.path.join(folder, "lexicon"))):
+        p.start()
+        test.addCleanup(p.stop)
+    test.addCleanup(LX.close_all)
+
+
+def the_noun_making_endings(test, levels):
+    """Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own entry
+    is the noun keeps it (بلندی height); English says "being …" where -ness does not go on the word, and -ness where it
+    does, whichever meaning the sentences prefer; Italian says it "l'essere …"."""
+    def en(s, g="en"):
+        w = s.split()[0]
+        got = G.read_sentence("fa", g, s, [[0, len(w)], [len(w) + 1, len(s)]], levels=levels)["chunks"][0]["en"]
+        return re.sub(r"^(the|la|il|lo|l') ?", "", got) if not got.startswith("l'essere") else got
+    own_pack(test, fearful=("frighten", "frightening", FEARFUL))
+    test.assertEqual(en("کوچکی او را دیدم."), "smallness")
+    test.assertEqual(en("زردی او را دیدم."), "yellowness")
+    test.assertEqual(en("ترسناکی او را دیدم."), "being frightening")
+    test.assertEqual(en("بلندی او را دیدم."), "height")
+    test.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
+    own_pack(test, fearful=("scari", "scary", FEARFUL))
+    clear_read_caches()
+    test.assertEqual(en("ترسناکی او را دیدم."), "scariness")
+
+
+def a_unit_split_over_two_chunks(test, levels):
+    """گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the second
+    ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en."""
+    import glossunits
+    own_pack(test, fearful=("scari", "scary", FEARFUL))
+    s = "جلاد وزیر را گردن زد."
+    a, b = s.index("گردن"), s.index("زد")
+    real = glossunits.units
+
+    def units(code, sentence, **k):
+        us = real(code, sentence, **{x: v for x, v in k.items() if x != "bounds"})
+        if sentence != s:
+            return us
+        return [u for u in us if u["span"][0] < a] + [
+            {"span": [a, b + 2], "pieces": [[a, a + 4], [b, b + 2]], "kind": "compound-verb", "lemma": "گردن زدن",
+             "entry": None, "words": ["گردن", "زد"], "sort": "compound-verb", "sure": True, "source": "dictionary",
+             "relation": "", "attested": True, "checked": "dictionary"}]
+    with mock.patch.object(glossunits, "units", units):
+        r = G.read_sentence("fa", "en", s, [[0, b - 1], [b, len(s)]], levels=levels)
+    first, second = r["chunks"]
+    test.assertIn("behead", first["en"])
+    test.assertIn("struck", second["en"])
+    test.assertNotIn("behead", second["en"])
+    piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
+    test.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
+    test.assertTrue(second["voc"])
+
+
 class Chooser(unittest.TestCase):
     def setUp(self):
         # the old line's rules (lib/glosspairs.json reads fa-en by the joint division where its two translators are
@@ -91,6 +169,46 @@ class Chooser(unittest.TestCase):
 
     def word(self, r, text):
         return next(w for w in r["words"] if w["lemma"] == text or w["unit"]["words"] == [text])
+
+    def more_words(self):
+        """The words of the two tests below, in the made-up Persian dictionary, and a made-up English one that says them
+        in Italian and gives its verbs' past."""
+        folder = lookup.DICT_DIR
+        c = sqlite3.connect(os.path.join(folder, "fa.db"))
+        words = [(20, "کوچک", "adj", "small\nyoung", "kučak"), (21, "زرد", "adj", "yellow", "zard"),
+                 (22, "ترسناک", "adj", "scary\nfrightening", "tarsnāk"), (23, "بلند", "adj", "tall\nhigh", "boland"),
+                 (24, "بلندی", "noun", "height", "bolandi"), (25, "گردن", "noun", "neck", "gardan"),
+                 (26, "زدن", "verb", "to beat, hit, strike\nto play (an instrument)", "zadan"),
+                 (27, "گردن زدن", "verb", "to behead", "gardan zadan"), (28, "جلاد", "noun", "executioner", "jallād"),
+                 (29, "وزیر", "noun", "minister", "vazir"), (30, "دیدن", "verb", "to see", "didan")]
+        c.executemany("INSERT INTO entry (id, headword, pos, sense, translit) VALUES (?, ?, ?, ?, ?)", words)
+        c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, ?)",
+                      [(w[1], w[0], "") for w in words] + [("زد", 26, "past third-person singular"),
+                                                           ("دیدم", 30, "past first-person singular")])
+        c.commit()
+        c.close()
+        c = sqlite3.connect(os.path.join(folder, "en.db"))
+        c.executescript(lookup.SCHEMA)
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)",
+                      [(1, "small", "adj", "not large"), (2, "strike", "verb", "to hit"),
+                       (3, "behead", "verb", "to cut off the head of")])
+        c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, ?)",
+                      [("small", 1, ""), ("strike", 2, ""), ("struck", 2, "past"), ("behead", 3, ""),
+                       ("beheaded", 3, "past")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (1, 0, 0, 'not large', ?, ?, ?)", [("it", "piccolo", "piccolo"), ("fa", "کوچک", "کوچک")])
+        c.commit()
+        c.close()
+        lookup._CONNS.map = {}
+        clear_read_caches()
+
+    def test_the_noun_making_endings(self):
+        self.more_words()
+        the_noun_making_endings(self, ["dictionary"])
+
+    def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
+        self.more_words()
+        a_unit_split_over_two_chunks(self, ["dictionary"])
 
     def test_with_nothing_to_tell_the_first_sense_and_weak(self):
         r = G.read_sentence("fa", "en", "شیر نوشیدم")
@@ -2680,21 +2798,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("di", en("zh", "我的书在桌子上。", "it"))
 
     def test_the_noun_making_endings(self):
-        needs_pack(self, "fa", "en", but="with the public pack Parseh says 'scariness' where this test wants 'being frightening': it was written with a pack the tests no longer have")
-        needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
-        # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
-        # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
+        needs_installed(self, "analysis")
         needs_dictionaries(self, "en", "fa", "it")
-        def en(s, g="en"):
-            w = s.split()[0]
-            got = G.read_sentence("fa", g, s, [[0, len(w)], [len(w) + 1, len(s)]],
-                                  levels=["dictionary", "analyzer"])["chunks"][0]["en"]
-            return re.sub(r"^(the|la|il|lo|l') ?", "", got) if not got.startswith("l'essere") else got
-        self.assertEqual(en("کوچکی او را دیدم."), "smallness")
-        self.assertEqual(en("زردی او را دیدم."), "yellowness")
-        self.assertEqual(en("ترسناکی او را دیدم."), "being frightening")
-        self.assertEqual(en("بلندی او را دیدم."), "height")
-        self.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
+        the_noun_making_endings(self, ["dictionary", "analyzer"])
 
     def test_a_converb_says_its_subordinator(self):
         needs_installed(self, "analysis")
@@ -2783,33 +2889,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
-        needs_pack(self, "fa", "en", but="with the public pack Parseh says 'played' where this test wants 'struck': it was written with a pack the tests no longer have")
-        needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
-        # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
-        # second ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en
+        needs_installed(self, "analysis")
         needs_dictionaries(self, "en", "fa")
-        import glossunits
-        s = "جلاد وزیر را گردن زد."
-        a, b = s.index("گردن"), s.index("زد")
-        real = glossunits.units
+        a_unit_split_over_two_chunks(self, ["dictionary", "analyzer"])
 
-        def units(code, sentence, **k):
-            us = real(code, sentence, **{x: v for x, v in k.items() if x != "bounds"})
-            if sentence != s:
-                return us
-            return [u for u in us if u["span"][0] < a] + [
-                {"span": [a, b + 2], "pieces": [[a, a + 4], [b, b + 2]], "kind": "compound-verb", "lemma": "گردن زدن",
-                 "entry": None, "words": ["گردن", "زد"], "sort": "compound-verb", "sure": True, "source": "dictionary",
-                 "relation": "", "attested": True, "checked": "dictionary"}]
-        with mock.patch.object(glossunits, "units", units):
-            r = G.read_sentence("fa", "en", s, [[0, b - 1], [b, len(s)]], levels=["dictionary", "analyzer"])
-        first, second = r["chunks"]
-        self.assertIn("behead", first["en"])
-        self.assertIn("struck", second["en"])
-        self.assertNotIn("behead", second["en"])
-        piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
-        self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
-        self.assertTrue(second["voc"])
 
 class DoubtStored(unittest.TestCase):
     """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): what a book's glossing.json
