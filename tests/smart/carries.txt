@@ -2,6 +2,8 @@
 # when the whole suite was green on it.  Not here: mobile_pages, whose parts about the service worker's own patience need
 # real time (a worker counts the computer's seconds).
 app_frame
+app_sync_record
+app_video_language
 chapters
 decomposition
 doors
@@ -10,6 +12,8 @@ glossjob_pages
 player_lines
 readings
 studio_home_bar
+sync_jobs_latex_page
+sync_jobs_page
 words
 words_dicts
 words_sets
