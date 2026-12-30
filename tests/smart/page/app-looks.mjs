@@ -123,7 +123,7 @@ export const controls = CONTROLS;
    background above it, as WCAG's ratio.  A heading and large letters 3 : 1, the rest 4.5 : 1; a control that is off is exempt. */
 export const faint = (t, theme, sel, least = 4.5) => t.see(([theme, sel, least]) => {
   const el = document.documentElement, was = [el.getAttribute('data-theme'), document.body.getAttribute('data-theme')];
-  el.setAttribute('data-theme', theme); if (was[1] !== null) document.body.setAttribute('data-theme', theme);
+  el.setAttribute('data-theme', theme); if (was[1] !== null || document.body.dataset.page) document.body.setAttribute('data-theme', theme);   // (the studio's pages wear it on <body>, and have none till one is chosen)
   const rgb = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const v = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [...v.slice(0, 3), v.length > 3 ? v[3] : 1]; };
   const lum = c => c.slice(0, 3).map(x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
   const ground = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3] >= .99) return c; } return [255, 255, 255, 1]; };
@@ -136,7 +136,7 @@ export const faint = (t, theme, sel, least = 4.5) => t.see(([theme, sel, least])
     if (r < (/^H\d$/.test(e.tagName) || px >= 24 || (px >= 18.6 && +cs.fontWeight >= 700) ? 3 : least)) out.push(`${x.tagName.toLowerCase()} "${x.textContent.trim().slice(0, 30)}" ${r.toFixed(2)}`);
   }
   if (was[0] === null) el.removeAttribute('data-theme'); else el.setAttribute('data-theme', was[0]);
-  if (was[1] !== null) document.body.setAttribute('data-theme', was[1]);
+  if (was[1] !== null) document.body.setAttribute('data-theme', was[1]); else document.body.removeAttribute('data-theme');
   return {out: [...new Set(out)], of};
 }, [theme, sel, least]);
 
