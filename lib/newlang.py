@@ -975,7 +975,7 @@ def tex_vb_labels(code):
 
     A wrapping \\textit or \\emph comes off: the label is the word, and how
     it is set is the page's business (ja prints \\textit{-te} for "-te").
-    tests/smoke.py imports this, so the .tex is read one way only."""
+    tests/smart/whole.py imports this, so the .tex is read one way only."""
     path = os.path.join(LANG_TEX, code + ".tex")
     found = {}
     try:
@@ -1547,7 +1547,7 @@ def add(a):
     print("    python3 lib/langprompts.py %s conventions          (then --answer FILE)" % code)
     print("\nThen:  python3 lib/newlang.py --features %s   (what it has, feature by feature)" % code)
     print("       python3 lib/newlang.py --check     (every language, its files and fonts)")
-    print("       python3 tests/smoke.py             (the regression run)")
+    print("       python3 tests/smart/run.py core-whole   (the regression run)")
     print("The whole process is the guide's page \"Adding a language\".")
     return 0
 

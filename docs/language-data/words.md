@@ -140,7 +140,7 @@ Checks:
 
 - `python3 lib/words.py <code> "<text>"` prints the line. (With `--fetch <code>` it downloads the analyzer's models.)
 - The words joined together must give the text again, or the proposal is thrown away. Try figures, Latin letters, spaces and brackets.
-- `python3 -m unittest tests.test_words_line_hi_zh_ja tests.test_wordalign tests.test_fillwords tests.test_phrase_cut tests.test_language_data_docs`, and `python3 tests/smoke.py`. Run them in Parseh's own environment: without the analyzers most of them skip.
+- `python3 -m unittest tests.test_words_line_hi_zh_ja tests.test_wordalign tests.test_fillwords tests.test_phrase_cut tests.test_language_data_docs`, and `python3 tests/smart/run.py core-whole`. Run them in Parseh's own environment: without the analyzers most of them skip.
 - Open a book in the language, edit a chunk, and press **propose** at its words.
 
 ## 5. Enlarging one language's file

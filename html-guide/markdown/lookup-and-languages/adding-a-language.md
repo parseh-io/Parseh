@@ -299,8 +299,8 @@ every page links is generated from the registry when Parseh starts.
 
 ```bash
 python3 lib/newlang.py --check       # every language: files, folders, fonts, ids, ranges
-python3 tests/smoke.py               # the regression run, every renderer
-python3 tests/smoke.py --pdf         # ... and the LaTeX builds (minutes)
+python3 tests/smart/run.py core-whole                 # the regression run, every renderer
+python3 tests/smart/run.py --journeys core-programs   # ... and the LaTeX builds (minutes)
 ```
 
 `--check` walks the **whole** registry — both files, marking the languages

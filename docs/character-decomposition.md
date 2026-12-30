@@ -107,7 +107,7 @@ remain intact. Dynamically redrawn video text is handled while the mode is activ
 
 ```sh
 python3 -m unittest discover -s tests -p test_decomposition.py
-python3 tests/smoke.py --only js,books,videos,server
+python3 tests/smart/run.py core-whole
 CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 \
   deno run --allow-all tests/decomposition.mjs
 ```
