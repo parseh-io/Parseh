@@ -233,7 +233,7 @@ select {
 }
 .tagchip.excluded::before { content: "−"; font-weight: 700; margin-right: .2rem; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(305px, 1fr)); gap: .9rem; margin-top: 1rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr)); gap: .9rem; margin-top: 1rem; }
 .card {
   position: relative; display: block; text-decoration: none; color: var(--chrome-fg);
   background: var(--chrome-panel); border: 1px solid var(--chrome-line);
@@ -423,6 +423,10 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; }
 @media (max-width: 560px) {
   body:is([data-page="deck"], [data-page="study"], [data-page="cram"]) .topbar { flex-wrap: wrap; row-gap: .35rem; }
 }
+/* The decks' bar: its buttons fold beside the two names while they have 14rem there, and go under them where they
+   have not -- a narrow window, or a page made larger, which no media query sees (lib/pagezoom.js). */
+body[data-page="decks"] .topbar { flex-wrap: wrap; row-gap: .35rem; }
+body[data-page="decks"] .topbar-actions { flex: 1 1 14rem; justify-content: flex-end; }
 
 /* THE BARS, PUT AWAY BY HAND.  A reading page carries three of them -- the
    topbar, the tags and the toolbar -- and a reader who has set the text
@@ -1240,7 +1244,7 @@ html[data-app] .dk-worded { flex-wrap: wrap; row-gap: 0; }
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem 0;
   min-height: 1.4em; color: var(--chrome-mut); font-size: .88rem;
 }
-.dk-card-actions { display: flex; align-items: center; gap: .4rem; margin-top: auto; padding-top: .75rem; }
+.dk-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: auto; padding-top: .75rem; }
 .dk-card-actions .dropdown { margin-left: auto; }
 
 /* a deck: its head, then the browse list */

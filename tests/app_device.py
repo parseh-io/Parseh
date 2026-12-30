@@ -650,7 +650,14 @@ def _blob(path, mb):
 def owner_shelf(tmp, scale=1.0):
     """The seeded shelf grown to the size of the owner's (OWNER above); `scale` multiplies the sizes of the
     recordings only (0 = none)."""
-    tmp = Path(tmp)
+    from unittest import mock
+    import decks
+    # (an exercise added is looked for among all there are, each read again: 270 s of the 280 for these, no two alike)
+    with mock.patch.object(decks, "_refuse_duplicate", lambda *_a, **_k: None):
+        _owner_shelf(Path(tmp), scale)
+
+
+def _owner_shelf(tmp, scale):
     root = tmp / "root"
     made = {"books": 0, "videos": 0, "docs": 0, "items": 0}
     src = {"en": root / "books/english/mini-en", "fa": root / "books/persian/mini-fa"}
