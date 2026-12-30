@@ -134,8 +134,7 @@ books('making a folder: from another device', 'add, another device', {form: 'mob
 });
 
 /* ---------------------------------------------------------------- the library */
-books('the library: a book being made', 'the library', {refusals: [...NO_SOUND, /\/books\/null\/__making$/]},      // (a card whose making is over goes on asking, for a book called null: told, a0.8.8)
-  async t => {
+books('the library: a book being made', 'the library', {}, async t => {
   const tag = slug => t.text(`a.book[data-making="${slug}"] [data-making-tag]`);
   t.has(await tag('english/not-started'), /^being made · not started yet/, 'its card says where the making stands');
   t.has(await tag('persian/farsi'), /^being made · batch 2 of 2/, 'each card its own');
@@ -231,14 +230,25 @@ books('the panel: what is wrong is said', 'one-in', {}, async t => {
   t.lacks(await panelSays(t), /cannot be read just now/, 'and it goes when the record is whole');
 });
 
+/* ---------------------------------------------------------------- the bar has room for its button before it is there */
+for (const [scene, form, width] of [...['one-in', 'farsi', 'parts', 'not-started'].flatMap(s => [[s, 'desk', 1280], [s, 'mobile', null]]), ['one-in', 'desk', 1000], ['one-in', 'desk', 700], ['finished', 'desk', 1280]])
+  books(`the text stays where it is as the book opens: ${scene}, ${form}${width ? ', ' + width : ''}`, scene, {form, open: false}, async t => {
+    if (width) await t.resize(width, 800);
+    const top = () => t.see(() => Math.round(document.querySelector('main').getBoundingClientRect().top)), shown = () => t.see(() => [...document.querySelectorAll('.mk-btn')].filter(e => e.getClientRects().length).length);
+    const h = t.holdAnswer(/__making$/);
+    await t.open(t.notes.path);
+    await t.move(3000);
+    const before = [await shown(), await top()];
+    await h.go();
+    await t.move(3000);
+    t.eq([before[0], await shown(), await top() - before[1]], [0, scene === 'finished' ? 0 : 1, 0], 'the text stands where it stood before the button came');
+  });
+
 /* ---------------------------------------------------------------- no editing, and the asks */
 for (const [form, scene, ask, chunk0, address] of [['desk', 'one-in', 'Make it literal.', 'The old man', 'chapter 1, paragraph 1, subparagraph 1.1, chunk 0'], ['desk', 'farsi', 'معنی را تحت‌اللفظی بنویس', null, 'chapter 1, paragraph 1, subparagraph 1.1, chunk 0']])
   books('a chunk while the agent works: ' + scene, scene, {form}, async t => {
     const folder = await look(t);
     t.has(await t.attr('#rgn', 'title'), /being made by an agent/, 'gloss with an LLM is off, and says why');
-    await t.move(3000);      // the header makes room for the making's button a second after the page opens (told, a0.8.8)
-    await panel(t);          // the sheet's lock is drawn once the panel was opened (told, a0.8.8)
-    await t.key('Escape');
     await chunk(t);
     t.has(await t.attr('#chpen', 'title'), /editing is off while an agent makes this book/, 'the pencil says why');
     await t.press('#chpen', {scroll: false});

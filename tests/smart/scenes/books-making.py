@@ -194,6 +194,7 @@ def book(path, how, more):
         computer(s, **more)
         s.note("dir", str(s.tree / "root/books" / path))
         s.note("part2", (s.tree / "part2.txt").read_text(encoding="utf-8"))
+        s.note("path", "/books/%s/reader/" % path)
         s.opens("/books/%s/reader/" % path)
     also(go, path)
 
