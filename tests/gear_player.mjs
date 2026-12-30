@@ -1662,10 +1662,10 @@ async function partN() {
       const x = Math.min(r.left + r.width / 2, box.right - 4), y = r.top + r.height / 2;
       return {inside: r.left >= box.left - 1 && r.left < box.right - 20 && r.top >= h.top && r.bottom <= h.bottom + 1 && r.left >= 0 && r.right <= innerWidth + 1,
               hit: document.elementFromPoint(x, y) === a, titleRoom: t.width >= 300,
-              accent: getComputedStyle(a).color === getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().replace(/^#(..)(..)(..)$/, (m, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`)};
+              accent: getComputedStyle(a).color === (() => { const p = document.createElement('i'); p.style.color = getComputedStyle(a).getPropertyValue('--link'); document.body.appendChild(p); const is = getComputedStyle(p).color; p.remove(); return is; })()};
     });
     eq(at, {inside: true, hit: true, titleRoom: true, accent: true},
-       `at ${w}px the channel's link is inside the header and its own box, a click at its middle reaches it, the title has room, and it is in the accent at rest (a link without a hover)`);
+       `at ${w}px the channel's link is inside the header and its own box, a click at its middle reaches it, the title has room, and it is in the accent of a link at rest (--link, without a hover)`);
   }
   await desk.setViewportSize(DESK.viewport);
   eq(await desk.evaluate(() => document.querySelector('header a.home:not(.glyph):not(#dl)').getAttribute('href')),

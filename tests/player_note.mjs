@@ -561,7 +561,7 @@ try {
     const styleOf = (page, sel) => page.evaluate(sel => {
       const e = document.querySelector(sel), s = getComputedStyle(e), a = getComputedStyle(e, '::after');
       return {line: s.textDecorationLine, style: s.textDecorationStyle, color: s.textDecorationColor, ink: s.color,
-              after: a.content, afterColor: a.color, classes: e.className};
+              after: a.content, afterColor: a.color, words: s.getPropertyValue('--link'), classes: e.className};
     }, sel);
     const spanOf = ([i, j]) => `#segs .seg[data-i="${i}"] .fa > :nth-child(${j + 1})`;
 
@@ -600,9 +600,10 @@ try {
                        disabled: [false, false], lit: 3}, `${k}: on, it says 3 -- the file's count -- with its arrows`);
     const accent = await probe(page, '--accent'), blue = await probe(page, '--hl-blue');
     for (const at of I.noted) {
-      const s = await styleOf(page, spanOf(at));
-      eq([s.line.includes('underline'), s.style, s.color, s.after, s.afterColor], [true, 'dashed', accent, '"✱"', accent],
-         `${k}: ${JSON.stringify(at)} is underlined with a dashed line in the accent, and a ✱ follows it`);
+      // (the ✱ is a word in the accent: where it lies on the highlight of the line being played, the accent that can be read there, --link)
+      const s = await styleOf(page, spanOf(at)), words = await page.evaluate(c => { const p = document.createElement('i'); p.style.color = c; document.body.appendChild(p); const is = getComputedStyle(p).color; p.remove(); return is; }, s.words);
+      eq([s.line.includes('underline'), s.style, s.color, s.after, s.afterColor], [true, 'dashed', accent, '"✱"', words],
+         `${k}: ${JSON.stringify(at)} is underlined with a dashed line in the accent, and a ✱ follows it in the accent's words`);
     }
     const plainOne = await styleOf(page, spanOf(I.free));
     eq([plainOne.style, plainOne.after], ['dotted', 'none'], `${k}: a phrase with no note is as it was`);
