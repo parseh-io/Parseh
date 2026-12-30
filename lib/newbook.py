@@ -299,15 +299,15 @@ def page():
   font-size:12px;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:0 4px}
 .step details{margin:8px 0 0}
 .step summary{cursor:pointer;color:var(--dim);font-size:13.5px}
-.stat{color:var(--accent);font-size:12.5px}
-.stat.warn{color:var(--warn)}
+.stat{color:var(--link,var(--accent));font-size:12.5px}
+.stat.warn{color:var(--warn-ink,var(--warn))}
 /* the chapter is text in the book's language, not a command: it overrides
    the monospace the command blocks share, and wraps */
 .step textarea[data-tl]{font-family:var(--tl-font,inherit);font-size:15px;
   line-height:1.8;white-space:pre-wrap}
 /* the prose links wear the accent: the browser's own link colour is the one
    thing on these pages that follows neither theme's palette */
-.step a,.pathnote a,footer.idx a{color:var(--accent)}
+.step a,.pathnote a,footer.idx a{color:var(--link,var(--accent))}
 /* a refusal from a door may be several lines (the control-character one
    quotes thirty characters of context under its sentence) and must read as
    it was written */
@@ -339,7 +339,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 /* "chosen" wears the chip row's own signature, so it reads here exactly as
    it does on every language row in the toolbox (parseh.css .chip.on) */
-.path[aria-checked="true"]{border-color:var(--accent);background:var(--hl)}
+.path[aria-checked="true"]{border-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .path[aria-checked="true"] :is(span,em){color:var(--ink)}
 .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}
@@ -351,7 +351,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
    Anything longer than a line goes behind the way's own disclosure. */
 .fieldnote{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--dim)}
 .fieldnote b{color:var(--ink)}
-.fieldnote.warn{color:var(--warn)}
+.fieldnote.warn{color:var(--warn-ink,var(--warn))}
 .fieldnote.bad{color:var(--danger)}
 /* a disabled button keeps its pointer events (style.css only dims it), so
    its title can still say what is missing -- but a touch screen never shows
@@ -365,7 +365,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
    between a person and the buttons. */
 .hbtn{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--rule);
   background:transparent;color:var(--dim);border-radius:6px;cursor:pointer;margin-top:14px}
-.hbtn:hover{border-color:var(--accentlt);color:var(--accent)}
+.hbtn:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .hbox{background:var(--boxbg);border:1px solid var(--rule);border-radius:10px;
   padding:10px 12px;margin-top:10px}
 .hlab{color:var(--dim);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;

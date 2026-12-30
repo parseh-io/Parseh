@@ -1703,7 +1703,7 @@ Asked one by one.
 * **Doors** (app mode only, behind the launch key): `POST /__add/file?name=` (the file copied in, whole or not at
   all, on `/__activity`), `GET|DELETE /__add/file/<token>`, `GET /__add/look/<token>?for=<flow>` (what it is, written
   nothing), `POST /__add/install {token, choice, scheduling}` (a task, on `/__activity`), `GET /__add/task/<id>`,
-  `GET /__add/book?book=` (a linked book's expected recording and the end of its times), `GET /__add/languages`,
+  `GET /__add/book?book=` (a linked book's expected recording and the end of its times), `GET /__add/video?video=` (whether a video is on the shelf, and since when: what an add page opened again after a kill asks; a0.8.8), `GET /__add/languages`,
   `GET /__add/exercises?doc=`. Waiting copies and task records live beside the drafts (`config/adding/`), so every
   harness that points `drafts.STORE` already keeps them out of the owner's `config/`; seven days, then swept.
 * **Keep both:** `bundle.install(..., as_name=)`; `<slug>-2` (-3 …), every title field marked `(2)`, `slug` written.
@@ -4033,7 +4033,7 @@ reproduced; each is mended, with a check in the suite of its surface (after shot
 * **P10.** The document's ⋯ sheet lists its entries (*↩ Linked from*, *Make a copy*, *✎ Edit*, *PDF…*) as rows of its
   body (`dk-menu`), not as buttons at the foot of an empty body.
 * **P11.** A language whose own name is its English one is named once (*English*, not *English · English*).
-* **LT3.** In sepia the studio's quiet grey (`--chrome-mut` #7a7057, 3.91 : 1) is #6f6653 in the app mode (4.52),
+* **LT3.** In sepia the studio's quiet grey (`--chrome-mut` #7a7057, 3.91 : 1) is #655c4a everywhere since a0.8.8 (it was #6f6653, 4.52, in the app mode only),
   and the kit's `--dk-dim` on the studio's pages prefers `--graytx`.
 * **LT7.** The checked theme chip in Settings takes the theme's ink on its accent (`--accent-fg`; 7.77 : 1 in dark).
 

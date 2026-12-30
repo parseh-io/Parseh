@@ -125,7 +125,7 @@ page('look: Your words on a wide screen', at('list'), async t => {
 });
 for (const [form, scene] of [['desk', 'list'], ['mobile', 'list'], ['phone', 'app/list'], ['tablet', 'app/list']])
   page('look: a word that is due, ' + form, at(scene, form), async t => {
-    const r = await t.see(() => { const p = document.createElement('span'); p.style.color = 'var(--accent)'; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove();
+    const r = await t.see(() => { const p = document.createElement('span'); p.style.color = 'var(--link)'; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove();
       return [...document.querySelectorAll('[data-wl-row]')].filter(r => /today|overdue/.test(r.textContent)).slice(0, 5).map(r => [...r.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.trim() && !e.closest('button,.wl-word,.wl-w') && getComputedStyle(e).color === c).map(e => e.classList.contains('wl-due')).join()); });
     t.eq([r.length > 0, [...new Set(r)]], [true, ['true']], form + ': in the row of a word that is due only its time is in colour');
     if (!scene.startsWith('app/')) return;

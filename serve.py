@@ -1939,7 +1939,7 @@ def clips_page():
 .crow .cabt a{color:var(--dim)}
 button.plain{font:inherit;font-size:13px;background:var(--bg);color:var(--dim);
   border:1px solid var(--rule);border-radius:7px;padding:6px 12px;cursor:pointer}
-button.plain:hover{color:var(--accent);border-color:var(--accent)}
+button.plain:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 button.plain.del:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-fg)}
 button.plain[disabled]{opacity:.5;cursor:default}
 .trayhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}

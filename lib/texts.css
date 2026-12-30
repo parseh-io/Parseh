@@ -13,10 +13,10 @@
 .tx-main select,.tx-main button{font:inherit;padding:.35rem .7rem;border-radius:.4rem;border:1px solid var(--rule,#999);
   background:transparent;color:inherit;min-height:2.4rem}
 .tx-main button{cursor:pointer}
-.tx-main button.tx-go{border-color:var(--accent,#a0205a);color:var(--accent,#a0205a);font-weight:600}
-.tx-main button.tx-danger{border-color:#b3261e;color:#b3261e}
+.tx-main button.tx-go{border-color:var(--accent,#a0205a);color:var(--link,var(--accent,#a0205a));font-weight:600}
+.tx-main button.tx-danger{border-color:#b3261e;color:var(--danger,#b3261e)}
 html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8b5}
-.tx-main button[aria-pressed=true]{background:var(--accent,#a0205a);color:#fff;border-color:var(--accent,#a0205a)}
+.tx-main button[aria-pressed=true]{background:var(--accent,#a0205a);color:var(--accent-fg,#fff);border-color:var(--accent,#a0205a)}
 .tx-new .tx-go{align-self:flex-start}
 .tx-line{min-height:1.3em;margin:.2rem 0;color:var(--dim,#635358)}
 .tx-list{display:flex;flex-direction:column;gap:.5rem}
@@ -25,7 +25,7 @@ html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8
 .tx-card:hover,.tx-card:focus{border-color:var(--accent,#a0205a)}
 .tx-card-title{font-size:1.15rem;font-family:var(--tl-font,inherit)}
 .tx-card-meta,.tx-meta{color:var(--dim,#635358);font-size:.9rem}
-.tx-back{display:inline-block;margin:.2rem 0 .4rem;color:var(--accent,#a0205a)}
+.tx-back{display:inline-block;margin:.2rem 0 .4rem;color:var(--link,var(--accent,#a0205a))}
 .tx-title{font-family:var(--tl-font,inherit)}
 .tx-tools{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.6rem 0}
 .tx-tools > span{display:inline-flex;flex-wrap:wrap;gap:.4rem;align-items:center}
@@ -51,7 +51,7 @@ html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8
 /* a chunk is tapped for its sheet; a chunk on Review later wears the dotted line the reader's flagged chunks wear */
 .tx-c{cursor:pointer;border-radius:.3rem;-webkit-tap-highlight-color:transparent}
 .tx-c:focus-visible{outline:2px solid var(--accent,#a0205a);outline-offset:2px}
-.tx-rows .tx-c.tx-on,.tx-side .tx-c.tx-on .tx-fa{background:color-mix(in srgb,var(--accent,#a0205a) 14%,transparent)}
+.tx-rows .tx-c.tx-on,.tx-side .tx-c.tx-on .tx-fa{background:color-mix(in srgb,var(--accent,#a0205a) 14%,transparent);--link:var(--on-hl)}
 .tx-c.tx-marked .tx-fa{text-decoration:underline dotted var(--accent,#a0205a);text-underline-offset:.3em}
 .tx-sheet{margin:.6rem 0 .2rem;padding:.6rem .8rem;border:1px solid var(--rule,#ccc);border-radius:.5rem;background:var(--card,#fff);
   color:var(--ink,#222)}
