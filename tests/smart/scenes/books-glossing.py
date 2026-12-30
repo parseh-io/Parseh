@@ -40,6 +40,10 @@ def computer(s, app=False, partners=None, title="offline"):
     import syncjobs
     import ytpages
     s.door(app=app)
+    import books
+    books.all_books.__defaults__ = (str(s.tree / "root/books"), None)      # (the folder was bound before the tree was named)
+    import newbook
+    newbook.ROOT = str(s.tree / "root")
     import getstt
     getstt.STT_DIR, getstt._run_probe = str(s.tree / "stt"), lambda timeout=30: {"error": "no graphics card"}      # nothing of speech to text here
     LOADED["reader-shelf"].built_here()

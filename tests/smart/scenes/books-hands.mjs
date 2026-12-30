@@ -14,3 +14,4 @@ export const youtube = t => t.page.addInitScript(() => {
 });
 /* a caption brought to where nothing stays over it: under the video, which keeps its place above */
 export const below = (t, sel) => t.see(s => { document.querySelector(s).scrollIntoView({block: 'end'}); scrollBy(0, 60); }, sel);
+export const hover = async (t, sel) => { await below(t, sel); const {x, y} = await t.at(sel); await t.page.mouse.move(x, y); await t.settle(); };
