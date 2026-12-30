@@ -129,7 +129,8 @@ async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, widt
   await ctx.addInitScript(s => {
     try { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {}
   }, storage);
-  if (watch) await ctx.addInitScript(() => { const S = window.__at = [];
+  // (the page's own text, so in the page alone: its two preview frames may run no script, and a timer in one never comes back)
+  if (watch) await ctx.addInitScript(() => { if (top !== window) return; const S = window.__at = [];
     (function f() { const t = document.querySelector('#segs .seg'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
