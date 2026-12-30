@@ -12,10 +12,9 @@ const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/];
 const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian', 'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words'};
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
 const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences'];
-/* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, a + that only
-   a pointer brings, and a row of buttons without the kit's mark.  Each is named here by its page, so that no other passes. */
-const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/],
-  ['Settings · reading', /^div\.dk-row has no mark$/]];
+/* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, and a + that only
+   a pointer brings.  Each is named here by its page, so that no other passes. */
+const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
 /* words a page of the app never says: there is no mouse, and the far end has a name.  The Licences page says once, of the
