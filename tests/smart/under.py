@@ -75,7 +75,7 @@ def _task(p, t):
 def _where(t):
     """The thread's name and the line it is at."""
     f = sys._current_frames().get(t.ident)
-    return "%s at %s:%d" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
+    return "%s at %s:%s" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
 
 
 def _stand(clock):
@@ -84,7 +84,7 @@ def _stand(clock):
     for t in threading.enumerate():
         f, at = frames.get(t.ident), []
         while f and t is not ME[0]:
-            at.append("%s:%d" % (os.path.basename(f.f_code.co_filename), f.f_lineno))
+            at.append("%s:%s" % (os.path.basename(f.f_code.co_filename), f.f_lineno))
             f = f.f_back
         if at:
             r = clock._at_rest.get(t)

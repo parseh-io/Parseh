@@ -130,7 +130,7 @@ let front = null;
 const pageOf = o => { for (let x = o; x; x = x._parent) { if (x._type === 'Page') return x; if (x._page) return x._page; } return null; };
 const lookOne = q => q === front || pages.size === 1 ? lookWhole(q) : word(q).then(s => !s || /^0,(complete|interactive)$/.test(s) ? {busy: false, shape: ''} : lookWhole(q), () => lookWhole(q));
 const word = q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : ''));
-const lookWhole = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+const lookWhole = q => mine(() => q.evaluate(lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, !touched)).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
@@ -185,6 +185,11 @@ const coming = async () => working || [...flying, ...asked].some(r => !kept.has(
 
 /* ---------------------------------------------------------------- the clock goes on */
 let turn = Promise.resolve();
+/* the pages at rest: what each had done by then (stage.mjs, S.did), and whether the suite did more than read since */
+let touched = true, restAt = null, passed = 0;
+const did = async () => working || fetching ? null : [version0(), ...await Promise.all([...pages].map(q => mine(() => q.evaluate(() => window.__stage ? __stage.did() : '')).catch(() => String(Math.random()))))].join(' | ');
+const version0 = () => [questions, pages.size, [...flying, ...asked].filter(r => !kept.has(r)).length, [...servers].filter(s => !s.last).length].join();
+async function framed() { if (await coming()) await rest(); await tick(FRAME); await rest(); touched = false; passed = 0; restAt = await did(); }
 const alone = fn => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
 async function ticked(ms) {
   gone += ms; steps++;
@@ -223,6 +228,7 @@ async function go() {
 /* ---------------------------------------------------------------- the browser library, at the one place its questions pass */
 const LIMIT = /^(goto|reload|goBack|goForward|setContent|waitFor\w+|click|dblclick|tap|dragAndDrop|fill|focus|blur|hover|check|uncheck|selectOption|selectText|setInputFiles|press|type|textContent|innerText|innerHTML|getAttribute|inputValue|is[A-Z]\w+|dispatchEvent|expect|screenshot|scrollIntoViewIfNeeded)$/;
 const WAITS = /^(waitForSelector|waitForFunction|waitForElementState)$/, OF_PAGE = /^(Frame|ElementHandle|JSHandle|Page)$/;
+const READS = /^(evaluateExpression|evaluateExpressionHandle|evalOnSelector|evalOnSelectorAll|querySelector|querySelectorAll|queryCount|textContent|innerText|innerHTML|inputValue|getAttribute|getPropertyList|boundingBox|title|content|isVisible|isHidden|isChecked|isEnabled|isDisabled|isEditable|jsonValue|contentFrame|ownerFrame|screenshot)$/;
 const FREE = /^(waitForEventInfo|setDefault\w*NoReply|updateSubscription|setNetworkInterceptionPatterns|setWebSocketInterceptionPatterns|close|dispose|exposeBinding|addInitScript|bringToFront|setViewportSize|start\w+|stop\w+|newCDPSession|registerLocatorHandler)$/;
 let limit = 30000;
 const proto = Object.getPrototypeOf(chromium._connection), send = proto.sendMessageToServer, dispatch = proto.dispatch;
@@ -250,8 +256,13 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
     let id; const late = new Promise((_, no) => { id = timer(() => { calls.delete(c); no(lateError(ms, method)); }, ms, [], false); });
     return Promise.race([p, late]).finally(() => timers.delete(id));
   };
+  const reads = READS.test(method);
+  if (!reads) touched = true;
   if (!pageKind || waits) return ask();
-  return alone(async () => { if (dialogs.size) return; if (await coming()) await rest(); await tick(FRAME); await rest(); }).then(ask);
+  // what only reads a page where nothing has moved since it was last at rest gets its answer; the eighth in a row takes a frame
+  // with it, or a suite that reads till something comes would wait for ever
+  if (reads) return alone(async () => { if (dialogs.size) return; if (!touched && restAt && passed < 8 && await did() === restAt) { passed++; return; } await framed(); }).then(ask);
+  return alone(async () => { if (!dialogs.size) await framed(); }).then(ask).finally(() => { touched = true; });
 };
 proto.dispatch = function (m) {
   if (m.method === '__create__' && m.params.type === 'Dialog') { dialogs.add(m.params.guid); version++; dialogTold(); }
