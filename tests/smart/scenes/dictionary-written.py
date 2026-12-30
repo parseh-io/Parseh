@@ -23,6 +23,17 @@ def books(tree):
             c.close()
 
 
+@shelf("dictionary-written-video")
+def video(tree):
+    import shutil
+
+    import glossjob_harness
+    both = scenes.LOADED["dictionary-both"]
+    both.dictionaries(tree)
+    shutil.copytree(str(glossjob_harness.FA_VIDEO), str(tree / "root" / "youtube" / "videos" / "persian" / both.VIDEO), ignore=shutil.ignore_patterns("glossing.json"))
+    (tree / "root" / "youtube" / "lib").symlink_to(glossjob_harness.REPO / "youtube" / "lib")
+
+
 def chunks(book):
     import texwrite
     for tex in sorted(book.glob("ch*.tex")):
@@ -60,3 +71,30 @@ def door(s):
     import writtensource
     s.door(scenes.LOADED["dictionary-both"].dictionaries, app=True)
     s.opens("/dictionary/fa/?q=" + writtensource.rows("fa", "en")[0]["head"])
+
+
+def film(name, app):
+    @scene("dictionary-written/" + name, shelf="dictionary-written-video")
+    def at(s):
+        """The first phrase of the captions with a written entry, its own gloss left out: its panel is then the dictionary's.
+        And one word whose line says another meaning than the written one (کار, "thing (done)"); چشم, "eye", says the same."""
+        import json
+        both = scenes.LOADED["dictionary-both"]
+        f = s.tree / "root" / "youtube" / "videos" / "persian" / both.VIDEO / "annotations.json"
+        ann = json.loads(f.read_text(encoding="utf-8"))
+        next(c for g in ann["segments"] for c in g.get("chunks") or () if c["voc"].startswith("سلام"))["voc"] += "; کار kār job"
+        s.door(app=app)
+        for c in (c for g in ann["segments"] for c in g.get("chunks") or ()):
+            a = s.doors.post("/youtube/api/lookup", {"video": both.VIDEO, "text": c["fa"], "register": "spoken"}).json
+            if any(r.get("written") for r in a.get("written_rows") or ()):
+                break
+        else:
+            raise AssertionError("no phrase of the video has a written entry")
+        c.update(voc="", tr="", en="")
+        f.write_text(json.dumps(ann, ensure_ascii=False), encoding="utf-8")
+        s.note("phrase", c["fa"].strip())
+        s.note("path", "/youtube/v/%s/" % both.VIDEO)
+
+
+film("video", False)
+film("video, the app", True)

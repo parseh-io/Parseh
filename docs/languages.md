@@ -102,7 +102,7 @@ table does; a missing `config/languages.json` adds nothing to either key, so
 no existing book's key moved when the second half was introduced.
 
 **`_shipped`** at the top of `lib/languages.json` names the rows that are
-Parseh's, in order, and a unit test (`tests/test_languages_store.py`) holds it
+Parseh's, in order, and a unit test (`tests/smart/fn/languages-store.py`) holds it
 to the table. It is how a row that is **not** Parseh's is told apart when it
 turns up in Parseh's file anyway — an older `newlang.py` spliced every new
 language there, and a hand may still. **`languages.migrate()` moves such a
@@ -2814,7 +2814,7 @@ the same thing.
 
   **Who goes through it** (each held by a test with two translators for one
   direction, one run in the page and one on the server, the line the chosen
-  one's: `tests/mt_choice.mjs`, `tests/app_translators.mjs`,
+  one's: `tests/smart/page/glosses-translators.mjs`,
   `tests/test_translator_callers.py`): the readers' translation of a chunk (`ParsehMT.has`,
   `ParsehMT.translate`: a reader built before the seam keeps working), Settings'
   door (`lib/lookuppage.py`: what there is, the sizes, get, remove, one engine
@@ -2850,14 +2850,14 @@ the same thing.
   names a local folder of `<model>/` folders laid out as the repositories
   are: the files are got from there through the same `lib/download.py`
   path (file:// addresses) and the same hash checks. Tests:
-  `tests/test_opusmt.py`, `tests/app_opusmt.mjs` (`OPUSMT_REAL=<folder>` for
+  `tests/test_opusmt.py`, `tests/smart/page/glosses-opusmt.mjs`, `tests/smart/journey/glosses-real.mjs` (`OPUSMT_REAL=<folder>` for
   one real model, `tests/fixtures/translators/opusmt_tiny.py` for tiny
   stand-ins).
 
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
   at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
   install that holds models keeps translating without fetching anything again
-  (`tests/test_translators.py` OldInstall, and `tests/mt_seam.mjs` with a real
+  (`tests/smart/fn/glosses-providers.py` OldInstall, and `tests/smart/journey/glosses-real.mjs` with a real
   model). Every other translator keeps its files in `mt/<id>/`. The aligner's
   synonym table (`mt/synonyms.en.json`, below) belongs to no translator.
 
@@ -2879,7 +2879,7 @@ the same thing.
      only."). Its files go in `mt/<id>/`. Its quirks (a service's
      spelling of a language, which directions exist) stay in it, and it
      may name itself there: the rule that no file names a provider's id
-     (`tests/test_translators.py`, *Seam*) passes over the providers' own
+     (`tests/smart/fn/glosses-providers.py`, *Seam*) passes over the providers' own
      modules.
   2. Add its module's name to `translators.ORDER`, where it should be asked.
   3. If it runs in the page, write its adapter: a script that calls
@@ -2924,7 +2924,7 @@ the same thing.
      its credit goes on the ⓘ sheet, and the pair's card offers, names and
      removes the model -- all through the registry, with nothing written in
      the Words door (`docs/words.md`, *A machine's reading of a source 5
-     sentence*). What proves it: `tests/mt_seam.mjs` (a made-up translator, also
+     sentence*). What proves it: `tests/smart/page/glosses-machine.mjs` (a made-up translator, also
      preferred over the first one for the same direction: the button, the line,
      its reliability, the ⓘ sheet and the pair's card are all its own) and
      `tests/test_words_machine.py` (the pair's card's state, and that
@@ -2934,7 +2934,7 @@ the same thing.
      added by naming its file in the environment variable `PARSEH_TRANSLATORS`
      -- the tests register a made-up one that way
      (`tests/fixtures/translators/fixedline.py`, driven in the reading help and
-     in Words by `tests/mt_seam.mjs`).
+     in Words by `tests/smart/page/glosses-machine.mjs`).
 
   That Parseh's `zh` teaches the **simplified** characters is settled here,
   and the rest follows from it rather than being decided again: the model

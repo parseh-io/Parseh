@@ -162,8 +162,8 @@ It works when these pass:
 
 ```
 python3 lib/newlang.py --check
-python3 -m unittest tests.test_language_examples tests.test_example_per_scheme tests.test_prompts tests.test_prompt_options
-python3 tests/smart/run.py studio-starters
+python3 -m unittest tests.test_language_examples tests.test_example_per_scheme tests.test_prompts
+python3 tests/smart/run.py studio-starters glosses-prompt-options
 python3 tests/smart/print starters
 ```
 

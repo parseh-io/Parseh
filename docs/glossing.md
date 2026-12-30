@@ -701,11 +701,11 @@ to that sense instead. Each meaning is an equivalent of trust 8 with one proof o
 <check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
 parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
 and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
-both lines, byte-equal). `tests/test_written.py`, `tests/test_glosslexicon.py`.
+both lines, byte-equal). `tests/test_written.py`, `tests/smart/fn/glosses-lexicon.py`.
 
 ### C. The compiled lexicon (`core`)
 
-`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
+`lib/glosslexicon.py`, `tests/smart/fn/glosses-lexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 `tests/test_glossing.py` `test_a_learned_word_never_reaches_the_lexicon` fails if one reaches a lexicon row.
 
 Built as the contract's schema says; `origin` has one more value,
@@ -2349,7 +2349,7 @@ skill `parseh-review` in `lib/skills.py`).
   this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
   replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
   draws no *Open the folder*, *Take back* or *Remove*.
-- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
+- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `tests/smart/fn/glosses-reviewed.py` and
   `tests/smart/two/glossreview.py`): each level's passages are counted on the device, from the records sync brought.
   *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
   accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone

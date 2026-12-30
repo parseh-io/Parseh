@@ -2500,14 +2500,14 @@ As built (lane D):
     words' Sound column (`wordstore._SOUND_FROM`), a card's reading (`reading_of`'s `from`, the exercise's
     `sound_from`), a Persian infinitive's `\vb` sound (`verbs/fa._listed_inf`, a note), and the prompt's context
     (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
-    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/sound_list_pages.mjs,
+    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/smart/page/dictionary-sounds.mjs,
     tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
   - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
     nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
     `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
     line of the first such card: "Arabic is written without its short vowels, so a verb may be another person. Italics are guesses; tap one for its other readings." Under the
     line, not beside its controls or Another sentence; hidden with the line (words.js `lineNote`, words.css
-    `.wd-line-note`). Tests: tests/words_arabic_line_page.mjs, tests/app_words_arabic_line.mjs.
+    `.wd-line-note`). Tests: tests/smart/page/languages-arabic-line.mjs, tests/app_words_arabic_line.mjs.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
@@ -2547,7 +2547,7 @@ As built (lane D):
     in kana: in the line's face the kana of row two of the probe barely slant; no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
     row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
     words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
-    than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
+    than the row still wraps inside its box. Tests: tests/smart/page/languages-arabic-line.mjs (at 320 px),
     tests/words_otherlines_page.mjs, tests/app_words_otherlines.mjs (Hindi, Chinese and Japanese on the page and in
     the app). **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
     share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
@@ -2716,7 +2716,7 @@ As built (lane D):
   reliability, "Often wrong: …" for the first one (`[data-wd-machine-warn]`, fixes.md 24; workstream D), as do the
   pair's card and the ⓘ sheet's credit. The first value of `lowest_source` is labelled
   "Only sentences a person translated directly" (fixes.md 11 (c): source 1 is every collection a person
-  translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/mt_seam.mjs` and
+  translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/smart/page/glosses-machine.mjs` and
   `tests/test_wordspage.py` (`ExerciseView`).
 - **Every card is marked: the marker's bound** (a0.8.3, after the second measurement of these fixes). One bound, in
   `wordgen`: `JUDGE_MAX_ANSWERS` (3000 entries of `accept` and `near` together, and of recall's `forms`),
@@ -3133,10 +3133,10 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   memory rule, a rebuild, a copy), `tests/test_sync_packs.py` (`test_the_computers_machine_readings_come_with_its_pack`),
   `tests/words_machine_pack.mjs` (a real computer and a real app-mode device with no translator: the card, the memory
   refusal, Stop, a restart, the next sync, the press and the ⓘ sheet there), `tests/test_words_machine.py`,
-  `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
+  `tests/smart/fn/glosses-providers.py` (`Preference`), `tests/smart/page/glosses-machine.mjs` (the
   made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
   direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
-  fetched), `tests/mt_choice.mjs` (two made-up translators for Italian into English, one run in the page and one on
+  fetched), `tests/smart/page/glosses-translators.mjs` (two made-up translators for Italian into English, one run in the page and one on
   the server: the line is the chosen one's, then the other's after the choice changes; the pair's Remove) and
   `tests/test_translator_callers.py`.
 
@@ -4620,7 +4620,7 @@ The owner's answer to all three: "Yes, all fourteen".
   checked it." under the sentence and beside its name on the ⓘ sheet alike; the short "Often wrong: no person checked
   it." is gone (`lib/getmt.py`'s `PROVIDER` has no `reliability_credit`, and `translators.reliability` gives the
   line in its place). The pair card's sentence is unchanged, as are the other translators' lines. Tests:
-  `tests/mt_seam.mjs`, `tests/test_translators.py`, `tests/test_words_machine.py`.
+  `tests/smart/page/glosses-machine.mjs`, `tests/smart/fn/glosses-providers.py`, `tests/test_words_machine.py`.
 
 ### The rules of the build after the Words evaluation (a0.8.3)
 

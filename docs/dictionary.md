@@ -252,8 +252,8 @@ a search carries `back` (this door's own search address, nothing else), and its 
 your sentence**.
 
 **The sentence goes to the person's own paired computer at most, and never to an outside service.** The online dictionaries' sections (Dehkhoda and the others)
-are opened and asked with the word alone, as before. `tests/dictdoor_sentence.mjs` proves that no outward link the
-page offers holds a word of the sentence, and that no request leaves the computer. `tests/test_dictdoor_sentence.py`
+are opened and asked with the word alone, as before. `tests/smart/page/dictionary-door.mjs` proves that no outward link the
+page offers holds a word of the sentence, and that no request leaves the computer. `tests/smart/fn/dictionary-sentence.py`
 covers the rest on the fixtures with the harness's stand-in analyzer (`dictdoor_harness.StandIn`).
 
 ## Online dictionaries

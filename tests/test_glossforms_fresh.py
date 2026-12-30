@@ -5,7 +5,7 @@ A person fetches a dictionary again from Settings while the server runs, and a g
 server: a new dict/<code>.db is built aside and put in place with os.replace, as lib/getdict.py puts one.  The five
 caches of glossforms that hold what was read from the file (_ENTRY_CACHE, _FORMS_CACHE, _FORMSET_CACHE, the
 _own_senses and _fa_zwnj_headword lru caches) must answer from the new file.  The cases are the tests lane's
-(tests/test_caches_see_a_changed_file.py, 3dbf1697: glossforms_*), here in this module's own words, plus the
+(tests/smart/fn/glosses-caches.py, 3dbf1697: glossforms_*), here in this module's own words, plus the
 renumbering case on its own: a rebuilt dictionary in which an entry id belongs to another word must never serve the
 first word's forms.  And the other way: where the file did not change, a cache is not emptied.
 """

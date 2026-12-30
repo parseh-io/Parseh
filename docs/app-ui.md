@@ -1190,9 +1190,8 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   `/lib/mt.js`), which every open page hears (a `BroadcastChannel`, `parseh:mt-forget`): a reader drops the lines it
   had and asks again who translates.
 
-The four forms draw the same rows (each row's line wraps; nothing sideways); pictures of a pair with one translator,
-with three and a pair without English are made by `tests/app_translators.mjs` (`SHOTS=<dir>`) and, for the
-computer's page, `tests/mt_choice.mjs` (`MT_SHOTS=<dir>`).
+The four forms draw the same rows (each row's line wraps; nothing sideways): `tests/smart/page/glosses-translators.mjs`, the
+computer's page too.
 
 Chinese's word models are offered when the analyzer's packages are here (`segmenter.installed`), not when it can
 already cut (`segmenter.available`, which in the app mode waits for the word model): asking the latter made the
@@ -3980,7 +3979,7 @@ the page's `#toc`, which lane C's bar hides behind its ☰; the note page's unit
 inside an inline script as tags it loads (red before the review too); a drive script lacked its licence line;
 `tests/app_holds.mjs` opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
 holds, so the *On this device* group was not there yet (the red of "the five forms", already red on 445382e): it now
-waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs`
+waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs` (now `tests/smart/page/languages-strip.mjs`)
 answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
 
 **Mended after four verifiers drove the build (2026-11-28).** Their 32 reports (P1–P12, T1–T10, LT1–LT10) all
