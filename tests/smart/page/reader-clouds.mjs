@@ -242,6 +242,18 @@ for (const first of [true, false]) {
     await t.hold(w(0)); t.eq([await t.count('.wt-menu'), await cloud(t)], [1, ''], 'held, its menu is up, and nothing opens under it as the finger lifts');
   });
 }
+/* ---- a word opened in the Dictionary, from a reader built before it could be and from one built today */
+for (const at of ['old-en', 'en']) for (const form of ['desk', 'mobile']) for (const dark of [false, true]) clouds(`open in the Dictionary, ${at === 'en' ? 'built today' : 'built by a0.4.4'}: ${form}${dark ? ', dark' : ''}`, 'book-' + (form === 'mobile' ? at : at === 'en' ? 'cloud-en' : 'old-bare-en'), {form, dark, storage: {parseh_theme: dark ? 'dark' : 'light'}}, async t => {
+  t.eq(await t.see(() => /ParsehDictLink/.test(document.documentElement.innerHTML)), at === 'en', '(the page itself knows of the link only where it was built today)');
+  await looks(t); await hovers(t);
+  if (form === 'desk') { await t.over(w(0)); await t.move(1000); }   // (a phrase nobody glossed: its cloud is the entry)
+  else { await t.press(w(0)); await dictionary(t); }
+  const rows = await t.see(() => [...document.querySelectorAll('#cloud .ddict > .dw:not(.dcpd), .m-dsheet .ddict > .dw:not(.dcpd)')].filter(r => r.getClientRects().length).map(r => { const a = [...r.querySelectorAll('.pz-dictlink')]; return [r.querySelector('.dwd').firstChild.textContent.trim(), a.map(a => a.textContent), a[0] ? a[0].getAttribute('href') : '']; }));
+  t.eq(rows.map(r => r[1].length), rows.map(() => 1), 'one link a word');
+  t.has(rows.map(r => r[0]), 'old', 'the word looked up is among them');
+  const {sentence, theme} = await t.see(() => ({sentence: chunkCtx(0).sentence, theme: document.documentElement.getAttribute('data-theme')})), [word, , href] = rows.find(r => r[0] === 'old') || ['', [], ''], u = new URL(href, 'http://x'), q = k => u.searchParams.get(k);
+  t.eq([u.pathname, q('q'), q('s'), Array.from(sentence).slice(+q('at')).join('').startsWith(word), theme], ['/dictionary/en/', 'old', sentence, true, dark ? 'dark' : 'light'], 'its address: the word, its sentence, and where it stands in it');
+});
 /* ---- few glosses: the mark */
 const marked = (t, ...sels) => t.see(sels => { const ink = v => { const p = document.createElement('i'); p.style.color = v; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }, names = {[ink('var(--faint)')]: 'faint', [ink('var(--dim)')]: 'dim', [ink('var(--accent)')]: 'accent'};
   return sels.map(s => { const c = getComputedStyle(document.querySelector(s)); return c.textDecorationLine === 'none' ? 'none' : [c.textDecorationLine, c.textDecorationStyle, c.textDecorationThickness].join(' ').replace('underline dotted 1px', '') + (names[c.textDecorationColor] || c.textDecorationColor); }); }, sels);
