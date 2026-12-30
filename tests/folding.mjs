@@ -19,7 +19,7 @@ import { assert, eq, sleep, done } from './lib/check.mjs';
 //     anybody would think to try.
 //
 // The book is built for real and served off disk; the two doors are answered
-// here, since what they do to reading.json is tests/test_reading.py's affair.
+// here, since what they do to reading.json is tests/smart/fn/reader-reading.py's affair.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';

@@ -91,7 +91,7 @@ PROBE = os.path.join(HERE, "sttprobe.py")
 # ---------------------------------------------------------------- the pin
 # THE ONE PLACE.  Moving the program means moving these together, by hand:
 # lib/stt-requirements.txt (hashes included), PIN below, MEASURED, and the
-# generation.  tests/test_getstt.py holds them to one another.
+# generation.  tests/smart/fn/speech-program.py holds them to one another.
 #
 # `generation` is the number in the runtime's folder name.  Raise it whenever
 # the pin list changes: the folder a Parseh made under the old number is then

@@ -39,6 +39,8 @@ for (const [scene, form] of [['book', 'desk'], ['app/book', 'phone']]) for (cons
   names(`added, shown otherwise, taken off, put back: ${form}, ${theme}`, scene, {form, dark: theme === 'dark', storage: {parseh_theme: theme}}, async t => {
     await opens(t);
     t.has(await said(t, '#nm-empty'), /No names yet\. Parseh keeps here the names it meets while glossing this book/, 'an empty list says what will be in it');
+    const [r, g, b] = (await t.see(() => getComputedStyle(document.body).backgroundColor)).match(/\d+/g);
+    t.eq(+r + +g + +b < 384, theme === 'dark', 'the page is drawn in the ' + theme + ' theme');
     t.eq(await faint(t, WORDS, 4.5), [], 'every word can be read on its ground');
     await add(t, SARA, 'Sara');
     const [met, glossed] = await t.later('the passages that hold the name'), notice = await said(t, '#nm-notice');
@@ -78,6 +80,39 @@ names('a change that did not arrive', 'book', {}, async t => {
   await t.settle();
   t.has(await said(t, '#nm-add .nm-bad'), 'Not saved: this page cannot reach Parseh now. What you typed is kept here; try again.', 'it says so');
   t.eq(await t.see(() => [document.getElementById('nm-add-name').value, document.getElementById('nm-add-shown').value]), [SARA, 'Sara'], 'and keeps what was typed');
+});
+
+names('«Not a name» that did not arrive', 'book', {}, async t => {
+  await opens(t);
+  await add(t, SARA, 'Sara');
+  const held = await t.holdAnswer(/POST .*names\/api\/change/, {lose: 'before'});
+  await t.press(ROW + ' .nm-off');
+  await held.go();
+  await t.settle();
+  t.has(await said(t, ROW + ' .nm-pressbad'), 'Not saved', 'its row says so');
+  await t.press(ROW + ' .nm-off');
+  t.eq([await t.count('#nm-offlist ' + ROW), await t.count('.nm-pressbad')], [1, 0], 'pressed again it is taken off, and the words go');
+});
+
+names('the question of the end, found again', 'book', {}, async t => {
+  await opens(t);
+  await add(t, SARA, 'Sara');
+  await t.press('#nm-again');
+  await t.press('#nm-start');
+  await t.move(8000);
+  await t.reload();
+  await t.move(1500);
+  t.has(await said(t, '#nm-confirm'), /^Replace \d+ gloss/, 'the page read again, it is asked again');
+  t.lacks(await t.text('#nm'), 'No glossed passage', 'and nothing false is said beside it');
+  await t.press('#nm-close');
+  t.eq(await t.shown('#nm-confirm'), false, 'not wanted, it goes');
+});
+
+for (const what of ['book', 'video']) names(`Back, ${what}`, what, {}, async t => {
+  await youtube(t);
+  await t.open(t.notes.names);
+  await t.press('.nm-backlink');
+  t.eq(await path(t), t.notes.thing, 'opened on its own, its «Back» goes to the ' + what);
 });
 
 names('its passages glossed again', 'book', {}, async t => {
@@ -122,4 +157,5 @@ names('a place opened in the reader', 'book', {}, async t => {
   t.eq(await t.see(() => document.documentElement.getAttribute('data-names-went')), '2', 'the reader goes to that chunk');
   const b = await t.box('.row[data-c="2"]');
   t.ok(b && b.top >= 0 && b.bottom <= b.H, 'which is in the window', b);
+  t.has(await t.see(() => [...document.querySelectorAll('main *')].filter(e => !e.children.length && e.getClientRects().length && /^\s*[\d۰-۹]+\.[\d۰-۹]+\s*$/.test(e.textContent)).map(e => e.textContent.trim()).join(' ')), '1.2', 'whose passages have the numbers the list gives them');
 });

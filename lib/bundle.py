@@ -378,7 +378,7 @@ NOTES_EXTS = (".md", ".json", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf") 
 # THE TWO DIRECTORIES OF A BOOK MADE BY AN AGENT (lib/making.py): the annotation
 # JSON its chapters were assembled from, and the original it was made from.  The
 # original's kinds are the tools' own -- a PDF with a text layer, an epub, plain
-# text -- and are the list making.ORIGINAL_EXTS keeps (tests/test_making.py reads
+# text -- and are the list making.ORIGINAL_EXTS keeps (tests/smart/fn/books-making.py reads
 # the two against each other).  It is the person's own file on their own machine,
 # so it has no ceiling of its own, as a recording has none (MAX_MEDIA).
 ANNOT_DIR = "annot"

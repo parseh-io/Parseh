@@ -12096,7 +12096,7 @@ def main():
     def _stop_drawings(*_a):
         # ONLY WHAT WAS EVER LOADED IS STOPPED (a0.7.5 P2): a module still waiting to be loaded (lib/lazymod.py) has
         # started nothing, and loading it here would hold the exit -- half a second of imports, .pyc written into
-        # the install after the server was told to stop (tests/making.mjs saw them land after its kill)
+        # the install after the server was told to stop (they were seen to land after a kill)
         def running(mod):
             if isinstance(mod, str):
                 mod = sys.modules.get(mod)

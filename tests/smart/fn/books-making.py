@@ -84,6 +84,7 @@ def _(t):
     d = made(t)
     t.eq([f for f in files(d) if not f.startswith((".claude/", ".agents/"))],
          ["AGENTS.md", "ASKS.md", "CLAUDE.md", "NOTES.md", "book.json", "main.tex", "making.json", "original/Il-Gatto.txt", "original/parts.json"], "it has what an agent starts from")
+    t.eq([(d / n).is_dir() for n in ("source/paras", "annot")], [True, True], "and the two folders it fills")
     t.eq((d / "original/Il-Gatto.txt").read_bytes(), TEXT, "the original as it was given")
     t.eq((d.parent.name, d.name), ("italian", "il-gatto"), "on its language's shelf, named from its title")
     meta = json.loads(read(d, "book.json"))
@@ -91,6 +92,7 @@ def _(t):
     t.eq(read(d, "ASKS.md"), "", "nothing is asked yet")
     doc = record(d)
     t.eq((doc["state"], doc["stage"], doc["parseh"]), ("making", "folder", making.version.VERSION), "the record says a folder was made, and by which Parseh")
+    t.eq([making._epoch(doc[k]) is None for k in ("started", "updated")], [False, False], "and when")
     b = books.all_books(str(d.parents[1]))
     t.eq([(x.language, x.title_latin) for x in b], [("it", "Il gatto")], "the book is on the shelf at once")
     t.eq(os.listdir(d.parent), ["il-gatto"], "with nothing left beside it")
@@ -148,8 +150,10 @@ def _(t):
     text = read(made(t, {"slug": "two"}, options={"reference": "persian/farsi"}, into=into), "AGENTS.md")
     t.has(text, str(into / "persian/farsi"), "the one to learn from is named where it lies")
     t.has(text, "read it, change nothing", "to be read only")
+    t.eq([p for p in (into / "italian/two").rglob("*farsi*")], [], "and nothing of it is copied")
     text = read(made(t, {"slug": "three"}, options={"examples": True}, into=into), "AGENTS.md")
     t.eq([n for n in ("done-it", "closed-it", "half-it", "farsi", "old-it") if n in text], ["done-it", "closed-it"], "as examples: this language's finished books, and no other")
+    t.has(text, "as examples only", "which they are told are examples only")
     (t.tmp / "outside").mkdir()
     put(t.tmp / "outside", "book.json", {"slug": "outside", "language": "it", "title": "x"})
     for bad in ("../outside", "italian/../../outside", str(t.tmp / "outside"), ".trash/old-it", "italian/a/b"):
@@ -164,6 +168,7 @@ def told(code, **more):
 
 @test("the instructions of every language")
 def _(t):
+    import books
     import languages
     import making
     import runtime
@@ -178,8 +183,9 @@ def _(t):
              code + ": they say what the agent needs")
         t.eq([n for n in ("{{", "](", "conda activate", "conda env create", "others/", "PROMPT.md", "cp -r") if n in text and (n != "](" or re.search(r"\]\([a-z-]+\.md\)", text))], [],
              code + ": nothing is left to fill in, to look up or for the person to type")
-        t.eq("**The short vowels are written**" in text, bool(L.strip_range), code + ": the short vowels, where the language has them")
-        t.eq("fill_words.py --lang %s --json" % code in text, bool(L.words), code + ": the words of a chunk, where the language divides them")
+        t.eq(("**The short vowels are written**" in text, "short vowels are" in text), (bool(L.strip_range),) * 2, code + ": the short vowels, where the language has them, and no word of them elsewhere")
+        t.eq(("fill_words.py --lang %s --json" % code in text, "`## Words`" in text, "fill_words" in text), (bool(L.words),) * 3, code + ": the words of a chunk, where the language divides them, and no word of them elsewhere")
+        t.eq([b.language for b in books.all_books(str(d.parents[1]))], [code], code + ": it is on the shelf as a book in it")
         t.eq(text.count(rule), 1, code + ": the rule on the meaning, once")
         t.eq((d.parent.name, made(t, {"lang": code}).name), (L.folder, "il-gatto"), code + ": the folder is on its shelf")
 
@@ -197,7 +203,7 @@ def _(t):
     t.ok("Persian" in half and "{{" not in half, "and it can be shown while the form is half filled")
     text = making.method_template()
     for lesson in ("A PDF with no text layer is a scan", "Never merge or split a source paragraph silently", "Where are you?", "Introduced so far", "chosen, not confirmed", "is not zero things to check",
-                   "A word dropped at a chunk seam", "Two fields agreeing on the wrong reading", "The book disagreeing with itself", "one sceptic a batch", "read the whole book against itself once"):
+                   "A word dropped at a chunk seam", "Two fields agreeing on the wrong reading", "The book disagreeing with itself", "one sceptic a batch", "cost three times as much for the same findings", "read the whole book against itself once"):
         t.ok(lesson in asked and lesson in text, "the lesson is in: " + lesson)
 
 
@@ -227,7 +233,7 @@ def _(t):
     t.eq((sorted(p.stem for p in folder.iterdir()), [n for n, _x in making.method_parts()]), (sorted(names), names), "every part of docs/book-method/ is used")
     parts, titles, linked = dict(making.method_parts()), {}, []
     for name, text in parts.items():
-        titles[name] = re.match(r"#{1,2} (.+)", text).group(1)
+        titles[name] = re.match("# (.+)" if name == making.METHOD_ENTRY else "## (.+)", text).group(1)
     for name, text in parts.items():
         for m in making.METHOD_LINK.finditer(text):
             linked.append((name, m.group(2), m.group(1) == titles.get(m.group(2))))
@@ -294,6 +300,7 @@ def _(t):
     put(d, "making.json", doc)
     making.rewrite_instructions(str(d))
     t.has(read(d, "AGENTS.md").split("\n")[0], "→", "a folder of before the choices were kept gets the usual ones")
+    t.eq(record(d), doc, "and its record is left as it is")
     writes(d, state="finished")
     t.has(no(making.rewrite_instructions, str(d)), "is finished", "refused for a finished book")
     (d / "making.json").unlink()
@@ -325,6 +332,14 @@ def _(t):
     for bad in ("../x.md", "/etc/x.md", "a/../../x.md", "a\\b.md"):
         with with_files({"SKILL.md": "x", bad: "y"}):
             t.ok("outside the skill's folder" in no(made, t, into=into) and not os.listdir(into), "a file that would land outside its folder makes no folder: " + bad)
+
+    def fails(*_a, **_k):
+        raise KeyError("references")
+    with patch.dict(sys.modules, {"skills": types.SimpleNamespace(build_for_book=fails)}):
+        t.ok("the project skill could not be made" in no(made, t, into=into) and not os.listdir(into), "a skill that cannot be made is said, and makes no folder")
+    with patch.dict(sys.modules, {"skills": None}):
+        d = made(t, into=into)
+        t.eq(([n for n in files(d) if n.startswith((".claude", ".agents"))], (d / "AGENTS.md").is_file(), making.skill_request_for(facts, {}, 9)), ([], True, None), "with no skills at all the folder has the instructions, and none is asked for")
 
 
 # ---------------------------------------------------------------- the record
@@ -392,6 +407,11 @@ def _(t):
     got = making.describe(s)
     t.eq((got["updated_by_parseh"], got["parseh"], got["parseh_now"]), (True, "a0.1.0", making.version.VERSION), "Parseh updated during the making is known, with both versions")
     t.eq(got["updated"], at, "the time is the agent's")
+    doc = record(d)
+    doc.pop("updated")
+    put(d, "making.json", doc)
+    os.utime(d / "making.json", (at + 60, at + 60))
+    t.eq(making.describe(s)["updated"], at + 60, "or the file's own, where the agent wrote none")
     for text, want in (("2026-09-29T16:20:01+02:00", at), ("2026-09-29 12:20", at - 7201), (int(at), at), ("yesterday", None), (True, None)):
         t.eq(making._epoch(text), want, "a time as an agent may write it: %r" % text)
     put(d, "NOTES.md", "".join("line %04d of the journal\n" % n for n in range(400)))
@@ -523,6 +543,7 @@ def _(t):
     put(d, "making.json", doc)
     (d / "original/parts.json").unlink()
     t.eq(making.describe(str(d))["parts"], [], "has none to list")
+    t.eq([x.split(":")[0] for x in making.finish_blockers(str(d))], ["the agent has not said it is done"], "and finish waits for none")
     making.add_part(str(d), {"text": "x"})
     t.eq([(p["n"], p["file"]) for p in record(d)["parts"]], [(1, "original/Il-Gatto.txt"), (2, "original/part-002-pasted.txt")], "until one is added: then its original is the first")
 
@@ -535,6 +556,12 @@ def _(t):
     t.eq(making.recovered_text({"name": "b.txt", "path": str(t.tmp / "x.zip")}, "it"), "Uno.\n\nDue.", "read as what it is named, wherever it was received")
     t.has(no(making.recovered_text, {"name": "a.txt", "data": b""}, "it"), "the original is empty", "an empty one is refused")
     t.has(no(making.recovered_text, {"name": "a.pdf", "data": b"%PDF-1.4\nno\n"}, "it"), "PDF could not be read", "and one that cannot be read")
+    import sourcetext
+    asked = []
+    with patch.object(sourcetext, "recover", lambda path, lang, pages=None, kind=None: asked.append((lang, pages and list(pages), kind)) or ["Uno.", "Due."]):
+        for name, data in (("a.pdf", PDF), ("a.txt", TEXT)):
+            t.eq(making.recovered_text({"name": name, "data": data}, "it", "2-3"), "Uno.\n\nDue.", "read: " + name)
+    t.eq(asked, [("it", [2, 3], "pdf"), ("it", None, "txt")], "of a PDF, the pages that were asked for alone")
 
 
 # ---------------------------------------------------------------- the draft
@@ -592,6 +619,7 @@ def _(t):
     import making
     d = made(t)
     job, ran = finish(t, d, (0, OK), (0, "pdf"))
+    t.eq([s["state"] for s in job["steps"]], ["done", "done"], "both are ticked")
     t.eq((job["state"], job["ok"], [s["said"] for s in job["steps"]]), ("done", True, ["every paragraph reproduces its source (2 paragraphs)", "the PDF and the reader were built"]), "the check, then the build, each says what it found")
     t.eq((ran[0][2:], ran[-1]), (["--book", str(d)], ["library"]), "the check comes first, and the library page last")
     t.eq((making.state(str(d)), bool(record(d)["finished"])), ("finished", True), "the making is over")
@@ -665,6 +693,8 @@ def _(t):
     t.eq([("cannot be read just now" in x) for x in making.finish_blockers(s)], [True], "a record that is half written is said, and not guessed at")
     put(d, "making.json", {"state": "finished"})
     t.eq(making.finish_blockers(s), [], "a finished book waits for nothing")
+    (d / "making.json").unlink()
+    t.eq(making.finish_blockers(s), [], "nor does one no agent makes")
 
 
 @test("a finished book made again")
@@ -733,6 +763,9 @@ def _(t):
     for name in ("frankdraft.tex", "frankdraft.pdf", "frankdraft.log", "annot/ch1_p00.json"):
         put(d, name, "x")
     t.eq([inproc.run_main(str(ROOT / "lib" / n), ["--book", str(d)]).returncode for n in ("tex2html.py", "verify_book.py")], [0, 0], "what an agent leaves beside the book breaks neither its reader nor its check")
+    with patch.object(books, "BOOKS_DIR", str(d.parents[1])):
+        r = inproc.run_main(str(ROOT / "lib/books.py"), [])
+    t.eq((r.returncode, r.stderr), (0, ""), "nor the list of the shelf")
 
 
 # ---------------------------------------------------------------- the bundle
@@ -796,6 +829,8 @@ def _(t):
 @test("the bundle: its sizes, and what may not come in")
 def _(t):
     import bundle
+    import making
+    t.eq((bundle.ORIGINAL_EXTS, bundle.SHAPE["book"]["dirs"]["original"], bundle.SHAPE["book"]["dirs"]["annot"]), (making.ORIGINAL_EXTS, making.ORIGINAL_EXTS, (".json",)), "every kind of original a book can be made from can travel")
     d = packed(t, original={"name": "big.pdf", "data": PDF + bytes(range(256)) * 80})
     data = bundle.pack_book(str(d))[0]
     said = bundle.payload("book", str(d), "linked")
