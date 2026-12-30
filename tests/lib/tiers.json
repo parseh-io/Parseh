@@ -1,20 +1,16 @@
 {
   "_what": "The browser suites' tiers (a0.8.7 tests rework B4; tests/run_browser.py). full = every suite of tests/*.mjs not listed under timing or installed (modules and 'Not a suite' files are left out by the lint). gate = one suite per page x form, a person's main path: a PROPOSAL until stage 2 times each suite alone (TODOs/tests-audit/GATE-browser.md has the table page x form -> suite); it is trimmed to about 15 minutes then. tools = programs of tests/ that are not suites (a person runs them for what they make): out of every tier and of the lint, and refused by --only.",
   "gate": [
-    "shelffind", "activity", "mobile_mode",
-    "shelf_after_sync", "app_shelf_after_sync",
-    "pages_say", "sections", "app_choosing", "ipad_narration",
-    "video_language", "youtube_subtitles", "mt_refusal",
-    "studio_home_bar", "studio_delete",
-    "follow_up_decks", "app_exform_fix",
-    "words_pair_topics", "words_own_study", "words_machine_pack",
-    "devices_page", "languages_door", "app_reading_pairs",
+    "sections", "app_choosing", "ipad_narration",
+    "video_language", "youtube_subtitles",
+    "words_pair_topics",
+    "app_reading_pairs",
     "later_exchange"
   ],
-  "timing": ["app_latency", "startup_bench", "app_sheet_tap", "cardkit", "youtube_capture", "studio_narrow",
-             "player_note", "reach", "review_later_core"],
-  "installed": ["glossmodel_door"],
-  "slow": {"mobile_pages": 3, "decks": 3, "youtube_capture": 2, "phone_clouds": 2, "smart_tests": 2,
+  "timing": ["app_latency", "youtube_capture",
+             "player_note"],
+  "installed": [],
+  "slow": {"mobile_pages": 3, "youtube_capture": 2, "smart_tests": 2,
            "app_add": 2, "app_media_edit": 2},
   "tools": {"guide_shots": "the guide's pictures retaken from the real pages (html-guide/markdown/writing-this-guide/pictures.md): a person runs it to take pictures, its pauses are their framing; never run or counted as a check"}
 }
