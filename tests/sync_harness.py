@@ -364,9 +364,15 @@ def fake_jobs(serve, fake):
         ours = serve.Handler._where
         serve.Handler._where = lambda self: network.LAN if self.headers.get("X-Test-Remote") else ours(self)
     if fake.get("count"):
-        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
+        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over (after 1.5 s, or `count` seconds)
+        count_s = 1.5 if fake["count"] is True else float(fake["count"])
         syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")
-        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(1.5), {"result": {"words": 12}})[2]
+        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(count_s), {"result": {"words": 12}})[2]
+    if fake.get("translate"):
+        # THE PARTNER'S TRANSLATOR, stood in: `translate` seconds a sentence
+        syncjobs.KINDS["translate"]["here"] = lambda args: (True, "")
+        syncjobs.RUNNERS["translate"] = lambda rec, say: (say("translating…"), time.sleep(float(fake["translate"])), {"result": {
+            "text": "(en) " + rec["args"]["text"], "by": {"provider": "stand-in", "name": "a stand-in"}}})[2]
     if fake.get("count_task"):
         # the count itself stood in for, its task (lib/glosscount.py) and its runner the real ones
         import glosscorpus

@@ -11,6 +11,7 @@
 - Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
 - Get everything: Start again after Stop goes on with what was left
 - Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
+- Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens

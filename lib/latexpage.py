@@ -1055,7 +1055,7 @@ SCRIPT = r"""
     polling = true;
     function check() {
       post('package-status').then(function (st) {
-        if (!st.ok) { packageMessage = st.error || 'Could not check package progress.'; polling = false; renderPackages(); return; }
+        if (!st.ok) { again(); return; }
         S.packages = st;
         renderPackages();
         var busy = Object.keys(st.jobs || {}).some(function (name) {
@@ -1065,13 +1065,17 @@ SCRIPT = r"""
         if (busy) { setTimeout(check, 1000); return; }
         polling = false;
         refreshPackageFacts();
-      }).catch(function () { packageMessage = 'Could not check package progress.'; polling = false; renderPackages(); });
+      }, again);
     }
+    // an answer that does not come is asked for again (as lib/words.js follows a download), never the end of the
+    // following: the package goes on being got, and its row said "Waiting" until the page was loaded again
+    function again() { if (root.isConnected) setTimeout(check, 4000); else polling = false; }
     check();
   }
 
   loadQuotes();
   draw();
+  if (Object.keys((S.packages || {}).jobs || {}).length) pollPackages();   // one under way as the page opens is followed too
   if (q.get('theme')) { var t0 = S.themes.filter(function (x) { return x.name.toLowerCase() === q.get('theme').toLowerCase(); })[0]; if (t0 && may('latex.theme')) { editing = {was: t0.name, theme: JSON.parse(JSON.stringify(t0))}; draw(); revealEditor(); } }
   if (q.get('make') && may('latex.theme')) { root.querySelector('[data-new]').click(); }
   if (q.get('install') && may('latex.packages')) {
