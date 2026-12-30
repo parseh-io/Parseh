@@ -212,7 +212,7 @@ have no sense in this edition; most get theirs from Wikidata, a second source in
 6. Add the row to `own_dicts`, and the category and file words of the edition to the code (see the part after next).
 7. Build it aside: `python3 lib/owndict.py <code>.wiktionary --from DUMP --out trial.db`. Then read the counts it keeps (part 5).
 8. Write a test with short real pages, one of each kind, in `tests/test_owndict_editions.py`. Run
-   `python3 -m unittest tests.test_owndict_editions tests.test_owndict tests.test_wikiparse_headings tests.test_licences`.
+   `python3 -m unittest tests.test_owndict_editions tests.test_owndict tests.test_wikiparse_headings`.
 9. Start Parseh, fetch the dictionary from Settings → Reading help, and look a few words up on the Dictionary door.
 
 **What other kinds of language need.** *Vowel marks* (ar, fa): decide first whether titles carry them; that settles `title_is_headword`, `sound_marks` and

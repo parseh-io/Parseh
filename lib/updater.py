@@ -178,7 +178,7 @@ WORK = ".parseh-update"
 # when an address is wanted (feed_url(), _releases()), never here at the top.  This
 # file is also the HELPER, run on its own from .parseh-update/ beside an install that
 # may be half replaced, and the helper never needs an address: so it imports nothing
-# of Parseh's at the top (tests/test_project.py holds it to that).
+# of Parseh's at the top (tests/smart/fn/install-project.py holds it to that).
 # The feed is releases/latest: GitHub's newest PUBLISHED release that is not a
 # prerelease -- which every Parseh release is (the owner, 2026-09-24: releases are
 # not marked as prereleases), and never a draft.

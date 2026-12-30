@@ -10,13 +10,13 @@ an edit of the three names below, and then
     python3 lib/release.py links
 
 which asks every address what it answers (docs/releasing.md, "Where Parseh
-lives").  tests/test_project.py pins the literal addresses: a move is a
+lives").  tests/smart/fn/install-project.py pins the literal addresses: a move is a
 decision, and that test is where it is written down.
 
 STANDARD LIBRARY ONLY, AND NO OTHER PARSEH MODULE: the guide's compiler
 (html-guide/engine) and the studio's own server import it with nothing else
 around, as they import lib/author.py.  No version is written here either
-(tests/test_version.py scans for one): `agent()` is handed it.
+(tests/smart/fn/install-version.py scans for one): `agent()` is handed it.
 
 THE PERSON IS NOT THE PROJECT.  The author's own GitHub profile is
 lib/author.py's, the GitHub link of the author line (the Licences page, About,

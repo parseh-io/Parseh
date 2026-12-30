@@ -66,8 +66,8 @@ A step a machine enforces is a step nobody can forget. These are enforced:
 | `lib/release.py guide`, run by GitHub before it builds anything | a compiled guide (`html-guide/site/`, which ships as committed) that is not what the guide's sources compile to — a page, a picture, the guide's engine or the studio's renderer changed after the last compile — or whose last compile had errors, or that is missing. GitHub then makes no draft. |
 | `lib/release.py build`, locally and on GitHub | a release missing a folder Parseh writes into or a file it cannot do without; a `.bat` without CRLF line endings; a launcher that lost its executable bit; anything personal or any content (`.tls/`, a file in `config/`, `books/`, `dict/` and the rest other than a `.gitkeep` or a `README.md`); `tests/` or a GIF in `docs/`; a symbolic link. `--tag` refuses a tag that is not `VERSION`'s own or a rehearsal of it. It writes no zip then. |
 | the release workflow (`.github/workflows/release.yml`) | building over a release that is already published: a published release is never replaced. An earlier **draft** of the same tag is replaced. It marks a rehearsal's draft **pre-release** and a version's draft not. **When a release is published**, a version's own tag published as a pre-release has the mark taken off and is made the latest (a guard for step 10's one box ticked by hand); marking a release pre-release later, to withdraw it, is left alone. It runs **no test suite**. |
-| `tests/test_html_guide.py` | a guide page *What changed, version by version* whose `## ` headings are not the changelog's versions, in its order, with its days. |
-| `tests/test_version.py` | a `VERSION` that is not one line holding a version (never a rehearsal's name); a version written by hand anywhere in the code; a `README.md` that names a version (it links to the newest release instead, so it never goes stale); a kind of file Parseh keeps without a data-format number in `lib/version.py`. |
+| `tests/smart/fn/install-guide-site.py` | a guide page *What changed, version by version* whose `## ` headings are not the changelog's versions, in its order, with its days. |
+| `tests/smart/fn/install-version.py` | a `VERSION` that is not one line holding a version (never a rehearsal's name); a version written by hand anywhere in the code; a `README.md` that names a version (it links to the newest release instead, so it never goes stale); a kind of file Parseh keeps without a data-format number in `lib/version.py`. |
 | `tests/test_release.py` | an `export-ignore` list in `.gitattributes`, a `/dist/` rule in `.gitignore`, or a release workflow that drifted from what this page relies on (its steps and their order — check, guide, build, notes, pre-release or not, the draft — and no test suite in it) — and the builder's own refusals, each driven in a scratch repository. |
 
 **Not enforced — this page is the only guard:** that the suites were run
@@ -541,7 +541,7 @@ Then hold the three together — the tests must end `OK`, and `check` must
 say `Agreed: <version>-rc1 rehearses <version> …`:
 
 ```bash
-python3 -m unittest tests/test_version.py tests/test_html_guide.py; python3 lib/release.py check <version>-rc1
+python3 tests/smart/run.py install-version install-guide-site; python3 lib/release.py check <version>-rc1
 ```
 
 `check` here reads the working tree; GitHub runs the same check on the
@@ -682,7 +682,7 @@ its commit.
    and `guide` says `In step`:
 
    ```bash
-   python3 -m unittest tests/test_version.py tests/test_html_guide.py
+   python3 tests/smart/run.py install-version install-guide-site
    ```
 
    ```bash
@@ -900,7 +900,7 @@ releases, **Go back to <previous>**).
    - the guide compiled again (`python3 html-guide/build.py`): the new
      heading changed What's new.
 
-   `python3 -m unittest tests/test_version.py tests/test_html_guide.py`
+   `python3 tests/smart/run.py install-version install-guide-site`
    must be `OK`. Commit, push.
 8. **Clear up**: `dist/` (ignored by git, and made again at will) and the
    downloads.
@@ -935,7 +935,7 @@ python3 lib/release.py links --old
 ```
 
 which asks every address Parseh names and prints what answers (step 12.4).
-`tests/test_project.py` pins the literal addresses and keeps the old place
+`tests/smart/fn/install-project.py` pins the literal addresses and keeps the old place
 out of the tree.
 
 **Three repositories and one domain.** The domain `parseh.io` is the

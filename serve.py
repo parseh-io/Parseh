@@ -7542,7 +7542,7 @@ class Handler(SimpleHTTPRequestHandler):
         # a book with its recording, a video with its film, are hundreds of
         # megabytes
         # THE FILE IS GONE BEFORE THE LAST BYTE IS: nothing is left to do once the answer is written, so the
-        # Working… entry closes the moment the browser has it (tests/test_activity.py reads the list right then)
+        # Working… entry closes the moment the browser has it (tests/smart/fn/core-activity.py reads the list right then)
         try:
             if os.path.getsize(path) <= 1 << 20:
                 # a megabyte or less goes in one write, as it always did (and uncounted on the Working… list)

@@ -864,7 +864,7 @@ def _sha256_of(path):
 
 # ------------------------------------------------------------------ links: what every address answers, asked live
 # THE OLD PLACE, written here and ONLY here, and in halves: a test keeps the old
-# account's name out of the whole tree (tests/test_project.py), and this command
+# account's name out of the whole tree (tests/smart/fn/install-project.py), and this command
 # alone has to ask the old addresses what they answer now -- `--old`, the proof
 # that GitHub's redirect after the transfer works and that the old Pages
 # address is dead.  Never write it whole.
