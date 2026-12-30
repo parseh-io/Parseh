@@ -132,19 +132,19 @@ def guard(folder):
 
     def hook(event, args):
         if event in ("socket.bind", "socket.connect"):
-            raise Refused("a function test opened a connection: %s %r" % (event, args[1:]))
+            raise Refused("the tests' guard refused a connection, and none was made: %s %r" % (event, args[1:]))
         if event in ("subprocess.Popen", "os.system", "os.posix_spawn", "os.exec"):
-            raise Refused("a function test started a program: %r" % (args[:2],))
+            raise Refused("the tests' guard refused a program, and it was not started: %r" % (args[:2],))
         if event == "open" and args[0] is not None and not isinstance(args[0], int):
             mode, flags = args[1], args[2] or 0
             writes = any(c in mode for c in "wax+") if isinstance(mode, str) else flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT)
             if writes and not ours(args[0]):
-                raise Refused("a function test wrote outside its folder: %s" % os.fsdecode(args[0]))
+                raise Refused("the tests' guard refused to write outside the test's folder, and nothing was written: %s" % os.fsdecode(args[0]))
         if event == "sqlite3.connect" and args[0] not in (":memory:", ""):
             p = os.fsdecode(args[0])
             p = p[5:].split("?")[0] if p.startswith("file:") else p
             if p and not ours(p):
-                raise Refused("a function test opened a database outside its folder: %s" % p)
+                raise Refused("the tests' guard refused a database outside the test's folder, and it was not opened: %s" % p)
     sys.addaudithook(hook)
 
 

@@ -26,6 +26,8 @@ green checks too, `--journeys` adds the journeys, `--record file.json` keeps wha
 - **The lint** (`lint.py`, at the start of every run) refuses in A and B: a server, a program, the network, a sleep or a wait
   in JavaScript, the real clock, an answer written by hand, chance, a check whose list may be empty. No line can switch it
   off. **The guard** (`fn.py`) refuses the same while the test runs, whoever asks, Parseh's own code included.
+  It refuses BEFORE anything starts.  Where Parseh is made to go on without the program (openssl, the Books page written anew), it says so in a
+  line that begins with `!!` and holds "the tests' guard refused …": in a green run that line is expected, and no fault.
 - There is **no second try, no list of known reds and no longer limit**. The one real-time stop (30 s for the browser to do
   what it was told, 120 s of the processor's time for a process) ends what would never end, and says what was missing.
 
