@@ -17,20 +17,6 @@ def bare():
     getstt._run_probe = lambda timeout=30: {"ct2": None, "cublas": {"loads": False}, "smi": None}
 
 
-def shelf_is(tree):
-    """Every "all the books" means this tree's (lib/books.py takes the checkout's where no folder is given), and the books are
-    under Parseh's own folder, as they always are: a page makes a book's address from that (lib/newbook.py)."""
-    import books
-    import newbook
-    newbook.ROOT = str(tree / "root")
-    whole = getattr(books.all_books, "whole", books.all_books)
-
-    def all_books(root=None, language=None):
-        return whole(root or str(tree / "root" / "books"), language)
-    all_books.whole = whole
-    books.all_books = all_books
-
-
 def here(tree):
     """Parseh's own tools run in this process, and find the tree where a real Parseh would have them find it."""
     import inproc
@@ -61,7 +47,6 @@ def door(t, app=False):
         for n in names:
             setattr(m, n, FIRST.setdefault((m.__name__, n), getattr(m, n)))
     d = t.door(app=app)
-    shelf_is(t.tmp)
     bare()
     import getstt
     import make_index
@@ -76,7 +61,6 @@ def phone(s):
     import appmode
     s.door(app=True)
     bare()
-    shelf_is(s.tree)
     (s.tree / "inbox").mkdir(exist_ok=True)
     appmode._STATE["inbox"] = str(s.tree / "inbox")                # the folder the app's share receiver writes into
 
