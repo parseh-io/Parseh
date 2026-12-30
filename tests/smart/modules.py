@@ -89,7 +89,7 @@ def play(cwd, mine, tier, at_once, folder, started, *more):
 
 def laid(folder, stores):
     """This checkout as it stands, in a copy with every part Parseh can install: links, and the kept parts are only read.
-    A pack with sentences of a person's own books stays out (parts.of_a_shelf)."""
+    No pack of words is in it: a test asks for one by its name (tests/installed.py needs_pack)."""
     if str(ROOT / "tests") not in sys.path:
         sys.path.append(str(ROOT / "tests"))
     import laysetup
@@ -99,12 +99,15 @@ def laid(folder, stores):
     if lacks:
         raise RuntimeError("PARSEH_TEST_STORE (%s) has no %s" % (os.pathsep.join(stores), ", ".join(lacks)))
     at = Path(riding.first(folder))
+    out = []
     for rel, src in found.items():
         if (at / rel).is_dir():                     # (the tree's own, with a .gitkeep in it)
             for x in (at / rel).iterdir():
                 x.unlink()
             (at / rel).rmdir()
-        laysetup._put(src, at / rel)
+        out += laysetup._put(src, at / rel)
+    if out:
+        print("left out of the copy with the installed parts, packs of words (a test asks for one by its name): " + ", ".join(out), flush=True)
     return at
 
 

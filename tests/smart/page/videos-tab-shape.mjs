@@ -126,6 +126,8 @@ page('the captions of a pasted transcript, moved by ear', {scene: 'speech-adding
   await t.choose('#lang', 'it');
   await t.fill('#transcript', '0:10\nPrima frase\n0:14\nSeconda frase\n0:20\nTerza frase\n');
   await t.press('#subedit');
+  // (the editor adds YouTube's script itself, and the browser may say later than the page that it is asked for: it has come, then its frame is made)
+  await t.see(() => window.YT ? null : new Promise(go => document.querySelector('script[data-se-yt]').addEventListener('load', () => go()))); await t.settle();
   t.eq(await rows(), [['0:10', 'Prima frase'], ['0:14', 'Seconda frase'], ['0:20', 'Terza frase']], 'the box opens as its captions');
   t.eq([await t.count('.se-yt iframe'), await t.see(() => document.querySelector('.se-row').querySelectorAll('.se-when button').length), await t.count('button[data-a="ear"]')], [1, 6, 0], 'with the video, six steps for each caption, and nothing that records');
   const can = (await t.post('/youtube/api/transcript', {transcript: '0:01\nCiao a tutti\n', lang: 'it'})).can_tidy, offered = await t.see(() => [...document.querySelectorAll('.se-btn')].filter(b => b.getClientRects().length).map(b => b.textContent));

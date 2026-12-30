@@ -1,0 +1,6 @@
+{
+ "what": "The packs of words (corpus/<pair>.words.db) a test may ask for by name (tests/installed.py needs_pack), each with its sha256: built from the public collections alone. A pack that is not here, or is not the very file named here, is never opened, linked or copied by any test or set-up (tests/parts.py may_have; the owner, 2026-12-30: nothing of his books or videos, ever). What a test builds itself needs no line.",
+ "packs": {
+  "fa-en.words.db": "13af490c1686344712316470c6aa3563d76cc202a44e1149f4d423929ec77c65"
+ }
+}
