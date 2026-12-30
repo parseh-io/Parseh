@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import wave
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fn import ROOT, test
@@ -283,6 +284,12 @@ def _(t):
     t.eq([(x["src"], x["conf"] < 1) for x in got.values()], [("spread", True)] * 2, "said to be a guess")
     r = door.post("/books/english/mini-en/reader/__narration/spread", {"narration": "nowhere"})
     t.eq((r.status, "nowhere" in r.json["error"]), (400, True), "a recording there is not is refused")
+    import inproc
+    run = inproc.run_python
+    ends_3 = lambda script, *a, **k: SimpleNamespace(returncode=3, stdout="", stderr="no reader") if script.endswith("tex2html.py") else run(script, *a, **k)
+    with patch.dict(os.environ, {"PARSEH_BOOKS_DIR": str(t.tmp / "root/books")}), patch.object(shutil, "which", lambda _n, *a, **k: None), patch.object(inproc, "run_python", ends_3):
+        r = door.post("/books/english/mini-en/reader/__narration/spread", {"narration": "n1"})
+    t.eq((r.json["ok"], r.json["error"], "real_times" in r.json), (False, "reader failed (tex2html.py)", False), "a later step that ends with the same number is not taken for real times")
 
 
 @test("two recordings aligned, each with its own transcript")
