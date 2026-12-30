@@ -206,6 +206,17 @@ def _(t):
         t.eq(d.get(path).status, 200, "the app is given " + path)
 
 
+@test("the theme goes to the paired computer")
+def _(t):
+    import prefs
+    s = t.stand()
+    s.door(app=True)
+    desk = s.partner("Desk")
+    prefs.set_settings({"parseh_theme": {"v": "dark", "at": int(time.time())}}, "Phone")
+    s.sync()
+    t.eq(desk.get("/__prefs").json["settings"].get("parseh_theme", {}).get("v"), "dark", "what was chosen on the device is the computer's too, after a sync")
+
+
 @test("the first colours")
 def _(t):
     d = APP.door(t, app=True)
