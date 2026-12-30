@@ -29,6 +29,24 @@ green checks too, `--journeys` adds the journeys, `--record file.json` keeps wha
 - There is **no second try, no list of known reds and no longer limit**. The one real-time stop (30 s for the browser to do
   what it was told, 120 s of the processor's time for a process) ends what would never end, and says what was missing.
 
+### And a journey's red, on a computer with much to do
+
+A journey runs in real time, so the computer's load reaches it. What keeps its red to Parseh's own faults:
+
+- **It goes only where a person can go**: `t.open`, `t.press`, no state written into the browser's stores by hand. A state
+  no person can bring about is a state Parseh may well be wrong in.
+- **It presses only a page at rest** (`t.press` waits for it): loaded, and everything it asked answered. Pressed earlier,
+  which came first, the press or a late answer, would be the load's to say.
+- **It waits for a state, never for a time**, and between two steps it asks nothing about how long something took.
+- **A red says what was going on**: what the page shows and keeps, its last 60 requests and answers with their seconds, what
+  the server printed. A page that waits for nothing and stands in the wrong place is Parseh's fault; a request that never
+  came back says which.
+
+**The limit, plainly**: each wait ends after 30 seconds of real time. A computer that gives the server or the browser no
+turn for 30 seconds makes a journey red with nothing wrong in Parseh, and nothing here can prevent it: the trace then
+shows requests going out and coming back slowly. A and B have no such limit. So a journey asks little, and whatever A or B can see
+is not asked in one.
+
 ## Each check can fail
 
 ```bash

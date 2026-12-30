@@ -6,11 +6,11 @@ const TEXT = 'سلام دنیا و بیشتر';
 const ready = () => !!(window.__kit && window.__kit.draft && window.__kit.draft.ready);
 journey('kit: the system ends Parseh in the middle of a draft and a long task', {install: 'app', form: 'phone'}, async t => {
   const {dev} = t, p = () => dev.page, draft = async () => ((await t.get('/__drafts/kit%3Adraft')).draft || {value: {}}).value.text;
-  await p().goto(t.base + '/m/__kit/');
+  await t.open('/m/__kit/');
   await t.until('the page of samples ready', () => p().evaluate(ready));
-  await p().tap('#steps [data-dk=next]');
+  await t.press('#steps [data-dk=next]');
   await t.until('the second step', () => p().evaluate(() => __kit.steps.index() === 1));
-  await p().tap('#task-start');
+  await t.press('#task-start');
   await t.until('the long task under way', () => p().evaluate(() => (document.querySelector('#task progress') || {}).value > 0));
   const at = await p().evaluate(() => document.querySelector('#task progress').value);
   await p().fill('#draft', TEXT);
