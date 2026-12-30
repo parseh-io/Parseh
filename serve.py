@@ -9548,12 +9548,12 @@ class Handler(SimpleHTTPRequestHandler):
             cmd += ["--narration", want]
         if opts.get("force"):
             cmd.append("--force")
-        self._step_status = 0
+        self._step_failed = None
         ok, log, err = self._run_steps(
             [("estimate", cmd, b.dir),
              ("reader", [os.path.join(LIB, "tex2html.py")], b.dir),
              ("library page", [os.path.join(LIB, "make_index.py")], ROOT)])
-        if not ok and self._step_status == tstamp.REAL_TIMES:
+        if not ok and self._step_failed == ("estimate", tstamp.REAL_TIMES):
             # nothing was written.  `real_times` is what the page offers its box on; the tool's own sentence names
             # an option of the terminal, so the page is told in words of its own.
             m = re.search(r"covers (\d+) subparagraphs? already timed for real \(([^)]*)\)", log or "")
@@ -9688,7 +9688,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return False, "\n".join(log), "%s did not run" % what
             log.append((r.stdout + r.stderr).strip())
             if r.returncode:
-                self._step_status = r.returncode
+                self._step_failed = (what, r.returncode)
                 return False, "\n".join(log), "%s failed (%s)" % (what, os.path.basename(c[0]))
         return True, "\n".join(log), ""
 

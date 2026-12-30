@@ -336,3 +336,18 @@ def three_documents(s):
         if tag:
             s.doors.ask("PATCH", "/studio/api/docs/%s/meta" % meta["id"], {"tags": [tag]})
     s.opens("/studio/")
+
+
+@scene("exercises/desk: due around a change of the clocks")
+def due_days(s):
+    """Three exercises answered before the clocks of Rome changed: two due at the hour a day begins on, one at an instant."""
+    import decks
+    desk(s)
+    dues = {"summer": "2026-11-02T04:00:00+02:00", "winter": "2027-03-28T04:00:00+01:00", "instant": "2026-11-02T03:00:00Z"}
+    path = deck(s, "Due days", "fa", [ex("true-false", "- it is %s => true" % what) for what in dues])
+    folder = decks.deck_dir(*path.split("/")) / "schedule"
+    folder.mkdir(exist_ok=True)
+    for what, ident in zip(dues, s.notes["deck-ids"]):
+        s.note(what, ident)
+        (folder / (ident + ".json")).write_text(json.dumps({"state": {"state": "review", "due": dues[what], "interval": 13, "ease": 2.5, "reps": 3, "lapses": 0, "step": 0}, "history": []}), encoding="utf-8")
+    s.opens("/exercises/deck/%s/" % path)
