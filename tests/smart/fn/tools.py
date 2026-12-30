@@ -501,6 +501,24 @@ def _(t):
     t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
 
 
+@test("an old suite: its line of the list, and what it says")
+def _(t):
+    import riding
+    t.eq(riding.listed("# all of them\n\napp_settings   # why\nmobile_pages real MOBILE_PARTS=background,app\n"),
+         [{"suite": "app_settings", "real": False, "env": {}}, {"suite": "mobile_pages", "real": True, "env": {"MOBILE_PARTS": "background,app"}}], "a name, and what it needs")
+    t.ok(riding.listed(), "the list there is can be read")
+    for line, why in (("no_such_suite", "there is no tests/no_such_suite.mjs"), ("app_settings alone", "alone is not a word of its lines")):
+        t.has(raised(SystemExit, lambda: riding.listed(line)) or "", why, "refused, with why: " + line)     # noqa: B023 -- called at once
+    out = "  ok the first\n  ok   the second\nSKIP: no dictionary here\n"
+    t.eq(riding.read(out, 0, ""), ([{"name": "the first", "ok": True, "seen": None}, {"name": "the second", "ok": True, "seen": None}], ["no dictionary here"]), "its checks, and what it could not ask")
+    red, _none = riding.read(out + "  FAIL the third: 3, not 4\nmore\n", 1, "")
+    t.eq([c["ok"] for c in red], [True, True, False], "ended red, it is red")
+    t.has(red[-1]["seen"], "FAIL the third: 3, not 4", "with the line that says why")
+    t.eq(riding.read(out, 77, "")[0][-1]["ok"], True, "77 is not a red: it asked what it could")
+    t.eq(riding.read("", 0, ""), ([], ["it asked nothing, and did not say why"]), "one that asks nothing is not green")
+    t.eq(riding.read(out, 0, " M books/index.html\n")[0][-1], {"name": "the checkout is as it was", "ok": False, "seen": " M books/index.html\n"}, "what it changed in its checkout is a red")
+
+
 @test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
 def _(t):
     import rows

@@ -9,8 +9,10 @@ for (const f of [...Deno.readDirSync(here)].map(f => f.name).filter(f => f.endsW
 }
 for (const j of JOURNEYS) {
   const t0 = performance.now(), checks = await play(j), ms = performance.now() - t0;
-  said.push({file: j.file, test: j.name, kind: 'C', checks, ms});
-  console.log(`${checks.every(c => c.ok) ? 'green' : 'RED  '} ${j.name} (${(ms / 1000).toFixed(1)} s)`);
+  // (that no page threw is asked of every journey: one that asked no more, and says why, was not run here)
+  const none = checks.notRun.length && checks.every(c => c.ok && c.name === 'the page threw no error');
+  said.push({file: j.file, test: j.name, kind: 'C', checks: none ? [] : checks, notRun: checks.notRun, ms});
+  console.log(`${none ? 'NOT RUN' : checks.every(c => c.ok) ? 'green' : 'RED  '} ${j.name} (${(ms / 1000).toFixed(1)} s)`);
 }
 await Deno.writeTextFile(out, JSON.stringify(said));
 Deno.exit(0);
