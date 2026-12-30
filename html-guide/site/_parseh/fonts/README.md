@@ -61,5 +61,5 @@ not under the OFL), and an entry in `FONTS` — or `GUST_FONTS`, for a face
 under that licence — in `lib/notices.py`, which draws
 the app's Licences page (`/licences/`). A font travels with its licence, and
 the guide's build copies the licence files of this folder into its site
-along with the fonts. `tests/test_licences.py` checks that every font here
+along with the fonts. `tests/smart/fn/install-licences.py` checks that every font here
 is named in all three, and that each file's own metadata says the same.

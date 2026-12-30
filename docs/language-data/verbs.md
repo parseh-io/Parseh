@@ -156,7 +156,7 @@ Each recipe's own opening text has the finer counts and the reasons, and `docs/l
    keys or fewer. Anything a row can say must stay out of it.
 7. Put eight real entries in `tests/fixtures/verbs/<code>.json`, with what you expect. `tests/fixtures/verbs/README.md` gives the form.
 
-It works when `python3 tests/smoke.py --only verbs` passes; this needs no dictionary. Then tap a verb in a book and in a video, and put it
+It works when `python3 tests/smart/run.py core-whole-verbs` passes; this needs no dictionary. Then tap a verb in a book and in a video, and put it
 in the vocabulary line.
 
 ## 5. Enlarging one language's file
@@ -167,7 +167,7 @@ one; and verbs the dictionary gives two forms for.
 **Choose the right place.** If the dictionary has the fact in a row the recipe does not ask for, change the recipe. If the dictionary is silent or wrong, add the
 verb to the hand table. If the convention itself is wrong, change the convention first.
 
-**Check it.** Add the verb to the fixture, run `python3 tests/smoke.py --only verbs` and `python3 -m unittest tests.test_video_macros`, and count again over the whole
+**Check it.** Add the verb to the fixture, run `python3 tests/smart/run.py core-whole-verbs` and `python3 -m unittest tests.test_video_macros`, and count again over the whole
 dictionary: the number found must not fall. For a change that touches many verbs, have a reader compare the old and the new entries on
 verbs you did not look at, as [the index](README.md) says.
 
