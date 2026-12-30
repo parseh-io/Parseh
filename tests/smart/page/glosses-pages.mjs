@@ -4,6 +4,7 @@
    a device's browser, which has that way alone; and what Parseh chose for a word, in the panels, the editors and the
    Vocabulary list.  Scenes: scenes/glosses-pages.py. */
 import { page } from '../stage.mjs';
+import { caption } from './glosses-kit.mjs';
 import { PLAYER, film } from './dictionary-kit.mjs';
 /* global RGOWN OWN SRC DICT dictSwitch dictBtn setHover chunkCtx rgOpen ParsehPlayer ParsehVocabReader */
 
@@ -22,23 +23,11 @@ async function pick(t, kind, a, b) {
     put(a, false); put(b, true); }, [a, b]);
   await t.settle();
 }
-/* a caption, brought to where neither the film nor the panel covers it, and pressed */
-async function caption(t, i) {
-  const sel = `#segs .seg[data-i="${i}"]`;
-  const look = () => t.see(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), x = r.left + 8, y = r.top + 8, h = document.elementFromPoint(x, y); return {x, y, free: !!h && e.contains(h), h: r.height}; }, sel);
-  let at;
-  for (const how of ['nearest', 'center', 'end', 'over the panel']) {
-    await t.see(([s, how]) => { const e = document.querySelector(s), panel = document.querySelector('#rgpanel:not([hidden])');
-      if (how !== 'over the panel') e.scrollIntoView({block: how}); else scrollBy(0, e.getBoundingClientRect().top - panel.getBoundingClientRect().top + Math.min(80, e.offsetHeight + 16)); }, [sel, how]);
-    await t.settle();
-    if ((at = await look()).free) break;
-  }
-  if (!at.free) throw Error(`caption ${i} is covered wherever it is brought`);
-  if (t.size.mouse) await t.page.mouse.click(at.x, at.y); else await t.page.touchscreen.tap(at.x, at.y);
-  await t.settle();
-}
 /* the page's clock goes on, a second at a time, until its job's line says so */
 async function follow(t, re, most = 300) { let l; for (let k = 0; k < most; k++) { l = await line(t); if (re.test(l)) return l; await t.move(1000); } throw Error(`${most} s of the page's time, and its job's line never said ${re}: ${l}`); }
+/* the same with the clock standing still: while an answer is held back the stage waits for none of the others, so a second must
+   not go by before the one looked for is here */
+async function here(t, re) { let l; for (let k = 0; k < 3000; k++) { l = await line(t); if (re.test(l)) return l; await t.drawn(); } throw Error(`its job's line never said ${re}: ${l}`); }
 /* the first question of the kind, and none after it (for t.holdAnswer) */
 const once = re => { let n = 0; return {test: x => re.test(x) && !n++}; };
 const own = async t => { await t.press('#rgn'); await t.press('#rgwayown'); };
@@ -281,7 +270,7 @@ for (const [kind] of KINDS) for (const who of ['can', 'cannot', 'none'])
     t.ok(held.seen > 0, `${is}(how things stand is asked as the sheet opens)`);
     await pick(t, kind, 0, kind === 'book' ? 0 : 1);
     await t.press('#rgowngo', {settle: false});
-    const sent = await follow(t, /^(?!Sending)./);
+    const sent = await here(t, /^(?!Sending)./);
     t.has(sent, /waiting for|Study computer/i, `${is}pressed, it says that it is sent`);
     t.eq(t.wrote(/glossjob\/start/).length, 1, `${is}once`);
     await held.go();
@@ -321,7 +310,7 @@ for (const [kind, , sheet] of KINDS) {
       if (form === 'desk') await t.press('#rgwayown');
       await pick(t, kind, 0, 3);
       await t.press('#rgowngo', {settle: false});
-      await follow(t, /^(Starting|Glossing)/);
+      await here(t, /^(Starting|Glossing)/);
       await held.go();
       const seen = [];
       for (let k = 0; k < 60 && !/^Done/.test(seen.at(-1) || ''); k++) { seen.push(await line(t)); await t.move(1000); }

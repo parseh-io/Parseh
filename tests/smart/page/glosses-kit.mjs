@@ -80,3 +80,18 @@ export async function askPlayer(t) {
   await t.press('#cloud .mkedit');
   if (!await t.shown('#cloud .eside')) await t.press('#cloud .esrc');
 }
+/* a caption, brought to where neither the film nor the panel covers it, and pressed */
+export async function caption(t, i) {
+  const sel = `#segs .seg[data-i="${i}"]`;
+  const look = () => t.see(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), x = r.left + 8, y = r.top + 8, h = document.elementFromPoint(x, y); return {x, y, free: !!h && e.contains(h), h: r.height}; }, sel);
+  let at;
+  for (const how of ['nearest', 'center', 'end', 'over the panel']) {
+    await t.see(([s, how]) => { const e = document.querySelector(s), panel = document.querySelector('#rgpanel:not([hidden])');
+      if (how !== 'over the panel') e.scrollIntoView({block: how}); else scrollBy(0, e.getBoundingClientRect().top - panel.getBoundingClientRect().top + Math.min(80, e.offsetHeight + 16)); }, [sel, how]);
+    await t.settle();
+    if ((at = await look()).free) break;
+  }
+  if (!at.free) throw Error(`caption ${i} is covered wherever it is brought`);
+  if (t.size.mouse) await t.page.mouse.click(at.x, at.y); else await t.page.touchscreen.tap(at.x, at.y);
+  await t.settle();
+}
