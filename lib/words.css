@@ -371,6 +371,7 @@ html[data-mode=mobile] .wd-others .btn{min-height:48px}
 /* an answer that was not saved, said on its card (a0.8.8) */
 .wd-unsaved .btn{min-height:40px;margin-inline-start:.3em}
 html[data-mode=mobile] .wd-unsaved .btn{min-height:48px}
+html[data-mode=mobile] #study-nopack .btn{min-height:48px}
 .wd-others-list ul{margin:.3em 0 0;padding-inline-start:1.2em}
 .wd-others-list li{margin:.15em 0;overflow-wrap:anywhere}
 .wd-other-form,.wd-other-meaning{color:var(--dim,#6b5f65)}
