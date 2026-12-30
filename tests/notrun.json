@@ -44,13 +44,6 @@
   },
   {
    "side": "browser",
-   "name": "tests/book_words.mjs",
-   "part": "the reader compared with the one built by d231de8, the commit before the word layer",
-   "switch": "PARSEH_BASE",
-   "why": "that commit is in no repository since the history was made one commit (2026-09-21): it can never run again"
-  },
-  {
-   "side": "browser",
    "name": "tests/analysis_door.mjs",
    "part": "the real analyzers fetched and installed",
    "switch": "REAL",
