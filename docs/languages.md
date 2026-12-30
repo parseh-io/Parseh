@@ -2857,7 +2857,7 @@ the same thing.
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
   at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
   install that holds models keeps translating without fetching anything again
-  (`tests/test_translators.py` OldInstall, and `tests/mt_seam.mjs` with a real
+  (`tests/test_translators.py` OldInstall, and `tests/smart/journey/glosses-real.mjs` with a real
   model). Every other translator keeps its files in `mt/<id>/`. The aligner's
   synonym table (`mt/synonyms.en.json`, below) belongs to no translator.
 
@@ -2924,7 +2924,7 @@ the same thing.
      its credit goes on the ⓘ sheet, and the pair's card offers, names and
      removes the model -- all through the registry, with nothing written in
      the Words door (`docs/words.md`, *A machine's reading of a source 5
-     sentence*). What proves it: `tests/mt_seam.mjs` (a made-up translator, also
+     sentence*). What proves it: `tests/smart/page/glosses-machine.mjs` (a made-up translator, also
      preferred over the first one for the same direction: the button, the line,
      its reliability, the ⓘ sheet and the pair's card are all its own) and
      `tests/test_words_machine.py` (the pair's card's state, and that
@@ -2934,7 +2934,7 @@ the same thing.
      added by naming its file in the environment variable `PARSEH_TRANSLATORS`
      -- the tests register a made-up one that way
      (`tests/fixtures/translators/fixedline.py`, driven in the reading help and
-     in Words by `tests/mt_seam.mjs`).
+     in Words by `tests/smart/page/glosses-machine.mjs`).
 
   That Parseh's `zh` teaches the **simplified** characters is settled here,
   and the rest follows from it rather than being decided again: the model
