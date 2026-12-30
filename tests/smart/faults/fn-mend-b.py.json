@@ -1,0 +1,112 @@
+[
+ {
+  "in": "fn/mend-b.py",
+  "test": "the word analyzers: an install that ends while the page asks",
+  "file": "lib/getanalysis.py",
+  "from": "\"models\": models, \"job\": now, \"cannot\"",
+  "to": "\"models\": models, \"job\": job(), \"cannot\"",
+  "why": "the job read after the files, as before a0.8.8",
+  "reddens": [
+   "the word analyzers: an install that ends while the page asks is still said to run"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the light sentence model: an install that ends while the page asks",
+  "file": "lib/glossmodelsent.py",
+  "from": "\"job\": now, \"in_use\"",
+  "to": "\"job\": job(), \"in_use\"",
+  "why": "the job read after the files, as before a0.8.8",
+  "reddens": [
+   "the light sentence model: an install that ends while the page asks is still said to run"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the writing model: an install that ends while the page asks",
+  "file": "lib/glossmodelwriteget.py",
+  "from": "\"job\": now, \"asked_per_page\"",
+  "to": "\"job\": job(), \"asked_per_page\"",
+  "why": "the job read after the files, as before a0.8.8",
+  "reddens": [
+   "the writing model: an install that ends while the page asks is still said to run"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the scoring program: Install pressed again while the last one is tidied away",
+  "file": "lib/llamaruntime.py",
+  "from": "        _PROBE.clear()\n        shutil.rmtree(os.path.join(HOME, \"tmp\"), ignore_errors=True)\n",
+  "to": "        _PROBE.clear()\n        INSTALL.update(end)\n        shutil.rmtree(os.path.join(HOME, \"tmp\"), ignore_errors=True)\n",
+  "why": "how it ended said before its folder is gone, as before a0.8.8",
+  "reddens": [
+   "the scoring program is said to be installing until its temporary folder is gone"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "a first start: the computer's name while its key is still written",
+  "file": "lib/syncid.py",
+  "from": "    doc = _read() if os.name == \"posix\" else None\n",
+  "to": "    doc = None\n",
+  "why": "whoever asks the name waits for the key's lock, as before a0.8.8",
+  "reddens": [
+   "a first start: at every flush after the identity is there, its name is told at once"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the word analyzers: an install that ends while the page asks",
+  "file": "lib/getanalysis.py",
+  "from": "    now = job() ",
+  "to": "    now = {\"state\": \"running\"} ",
+  "why": "an install that is over is never said to be",
+  "reddens": [
+   "the word analyzers: and the page's next question finds it installed"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the light sentence model: an install that ends while the page asks",
+  "file": "lib/glossmodelsent.py",
+  "from": "    now = job() ",
+  "to": "    now = {\"state\": \"running\"} ",
+  "why": "an install that is over is never said to be",
+  "reddens": [
+   "the light sentence model: and the page's next question finds it installed"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the writing model: an install that ends while the page asks",
+  "file": "lib/glossmodelwriteget.py",
+  "from": "    now = job() ",
+  "to": "    now = {\"state\": \"running\"} ",
+  "why": "an install that is over is never said to be",
+  "reddens": [
+   "the writing model: and the page's next question finds it installed"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "the scoring program: Install pressed again while the last one is tidied away",
+  "file": "lib/llamaruntime.py",
+  "from": "        shutil.rmtree(os.path.join(HOME, \"tmp\"), ignore_errors=True)\n",
+  "to": "        pass\n",
+  "why": "the temporary folder is left behind",
+  "reddens": [
+   "then failed, stopped or complete, with the folder gone and the next Install free to start"
+  ]
+ },
+ {
+  "in": "fn/mend-b.py",
+  "test": "a first start: the computer's name while its key is still written",
+  "file": "lib/syncid.py",
+  "from": "        doc[\"key\"] = {\"fingerprint\": fingerprint(p[\"cert\"]), \"made\": time.time()}\n        _write(doc)\n",
+  "to": "        doc[\"key\"] = {\"fingerprint\": fingerprint(p[\"cert\"]), \"made\": time.time()}\n",
+  "why": "the key made and never kept",
+  "reddens": [
+   "a first start: the identity kept has the key made last"
+  ]
+ }
+]

@@ -140,8 +140,9 @@ body.nopin #playerwrap{position:static;box-shadow:none}
 #novid .novid-still{color:#bbb}
 @media (max-width:560px){#novid{gap:4px;padding:8px 10px;font-size:13.5px;line-height:1.4}}
 /* NOTHING PLAYS HERE while the box says why: the note under the player, which speaks of plays here, steps aside
-   with its link -- the box has its own (a0.8.3 review: the two contradicted each other) */
-#playerwrap:has(#novid:not([hidden])) #ytnote{display:none}
+   with its link -- the box has its own (a0.8.3 review: the two contradicted each other).  Its line stays, empty:
+   taken away it moved the text being read up, 24 px, 43 on a phone (a0.8.8) */
+#playerwrap:has(#novid:not([hidden])) #ytnote{visibility:hidden}
 /* an ID rule beats the UA's [hidden]{display:none}, so say it again --
    without this the offline note sits over the video permanently */
 #novid[hidden]{display:none}
@@ -208,10 +209,6 @@ body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
 #ytnote .ytn-why{max-width:62ch;margin:4px auto 0;text-align:start;color:var(--ink)}
 #ytnote .ytn-why p{margin:0}
 #ytnote .ytn-why[hidden]{display:none}
-/* ONE LINK TO YOUTUBE AT A TIME: when the player could not be had, the box over it offers "Watch it on YouTube"
-   (giveUp), and the line's own link steps aside while it does */
-#playerwrap:has(#novid:not([hidden]) a.novid-out[href^="https://www.youtube.com/watch"]) #ytnote :is(.ytn-out,.ytn-sep){display:none}
-/* (and since the a0.8.3 review the whole note steps aside while the box is up: see #novid above) */
 
 /* ---------------- a SOUND in the video's place ----------------
    html[data-kind=audio]: the media is a sound alone (video.json's "kind"), so
