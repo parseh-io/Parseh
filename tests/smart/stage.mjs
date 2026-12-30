@@ -173,6 +173,8 @@ export function inPage() {
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
   // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
   //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
+  // (the page, and a suite, count its own movements: this one is not among them)
+  for (const o of [Document.prototype, Element.prototype]) o.getAnimations = new Proxy(o.getAnimations, {apply: (f, me, args) => Reflect.apply(f, me, args).filter(a => a !== fade)});
   let dot = null, fade = null, blind = false; const after = window.setTimeout.bind(window);
   const frame = () => new Promise(go => {
     if (!dot || !dot.isConnected) {
@@ -215,7 +217,7 @@ export function inPage() {
     await S.drawn();
     let ended = 0;
     for (const a of document.getAnimations()) {
-      if (a === fade || a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
+      if (a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
       if (Number.isFinite(a.effect.getComputedTiming().endTime)) { try { a.finish(); ended++; } catch (_) { /* taken away meanwhile */ } }
       else if (a.playState === 'running') a.pause();          // one without an end goes by the computer's time: it stands
     }
