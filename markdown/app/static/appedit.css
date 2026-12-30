@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Parseh — THE STUDIO EDITOR ON A DEVICE (a0.7.1, 3D; docs/app-ui.md "The editor (3D)").  Asked for by
    templates/edit.html in the app mode only (the server writes its tag there then, and nothing with the mode off);
-   every rule hangs off body.ae, which static/appedit.js sets.  The computer's editor is the same page: its bar is
+   every rule hangs off body.ae, which the server writes on the page itself in the app mode (a0.8.8).  The computer's editor is the same page: its bar is
    hidden here and a device's bar, panes and insert row (lib/devkit.js) work the same editor. */
 
 html:has(body.ae){height:100%;overflow:hidden}
@@ -67,6 +67,12 @@ body.ae .preview-scroll .sheet{margin:0 auto;padding:12px 16px 96px;max-width:72
 /* stacked: the preview above the text, a third of the height, folded to its head while typing (the kit's rule) */
 body.ae .split.dk-stacked .dk-panes-row > .preview-pane{max-height:33vh;max-height:33dvh}
 html[data-keyboard=up] body.ae .split.dk-stacked .dk-panes-row > .preview-pane:not(.dk-unfold){max-height:var(--dk-target,48px)}
+/* UNTIL THE KIT HAS THE PANES (a0.8.8): the text where it will be -- alone, or beside the preview where the two stand side
+   by side (lib/appbar.js says which, from the form and the person's choice) */
+body.ae .split:not(:has(> .dk-panes-row)) > .editor-pane{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;padding:0;border:none}
+body.ae .split:not(:has(> .dk-panes-row)) > .preview-pane{display:none}
+html[data-ae-first=two] body.ae .split:not(:has(> .dk-panes-row)){flex-direction:row}
+html[data-ae-first=two] body.ae .split:not(:has(> .dk-panes-row)) > .preview-pane{display:block;flex:1 1 0;min-width:0;padding:0;background:var(--dk-page)}
 /* side by side on a phone (the person's choice, decision 2): the divider's buttons stay 48 px, the panes share the rest */
 body.ae .split.dk-two .dk-divider{width:auto}
 /* a phone sideways with the keyboard up: only the text and the insert row, whatever the layout (decision 2) */

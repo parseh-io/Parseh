@@ -17,6 +17,7 @@
 - App, a video's dictionary: nothing moves when the computer's answer lands
 - App, studying: with Android's letters at their largest the card, the counts and every button fit the screen, held either way
 - App, Settings: the buttons under the pictograms and under «Choose what this device holds» keep their spacing in every form
+- App, the editor: no computer's toolbar with «Stop server» while it opens, and the text stays in its place, a Persian one written its own way at once
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
