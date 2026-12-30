@@ -8307,9 +8307,8 @@
   } else {
     // the notice under the embedded player: built with the frame's place and not with YouTube's answer, so that it is
     // there whether or not YouTube's script ever arrives
-    // a0.8.3: not where the video may play in a YouTube tab beside this page -- there the line comes with the
-    // embedded player, if that is what start() decides (yt-firefox-link, below)
-    if (!(LINK && LINK.possible())) ytNoticeBuild();
+    // (where the video goes to a YouTube tab beside this page, start() decides so and the line is taken off again: below)
+    ytNoticeBuild();
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
@@ -8511,7 +8510,12 @@
     // a0.8.3: Firefox on this computer, with the Parseh link extension, plays the video in a YouTube tab, and
     // then YouTube's player is not loaded here at all (youtube/lib/ytlink.js decides, once)
     if (LINK && LINK.possible()) {
-      LINK.start({embed: function () { ytNoticeBuild(); measure(); loadApi(); }, tab: window.onYouTubeIframeAPIReady});
+      // the notice is there while it decides (0.4 s, or 1.5): added after, it moved the text 24 px down (a0.8.8)
+      LINK.start({embed: loadApi, tab: function () {
+        if (ytNote && ytNote.el) ytNote.el.remove();
+        ytNote = null;
+        window.onYouTubeIframeAPIReady();
+      }});
     }
     else loadApi();
   }

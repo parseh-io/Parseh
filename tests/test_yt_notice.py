@@ -80,12 +80,11 @@ class Words(unittest.TestCase):
                          "asked by the builder, and read by the caption")
         self.assertEqual(src.count("if (ytNote || !ytNoticeWanted()) return;"), 1, "the builder asks it")
         self.assertEqual(src.count("caption: ytNoticeWanted() ? "), 1, "the caption reads it, and builds nothing")
-        # a0.8.3, yt-firefox-link: a third, where the door with the Parseh link extension decides on the embed
-        self.assertEqual(len(re.findall(r"\bytNoticeBuild\(\);", src)), 3,
-                         "built in the embed's branch, again on Show, and where the link's door chooses the embed")
-        self.assertIn("LINK.start({embed: function () { ytNoticeBuild();", src)
+        # a0.8.8: there while the door with the Parseh link extension decides, and taken off if it decides on the tab
+        self.assertEqual(len(re.findall(r"\bytNoticeBuild\(\);", src)), 2, "built in the embed's branch, and again on Show")
+        self.assertRegex(src, r"LINK\.start\(\{embed: loadApi, tab: function \(\) \{\s+if \(ytNote && ytNote\.el\) ytNote\.el\.remove\(\);")
         embed = src.index("window.onYouTubeIframeAPIReady = function () {")
-        build = src.index("    if (!(LINK && LINK.possible())) ytNoticeBuild();\n    // The IFrame API calls a global")
+        build = src.index("    ytNoticeBuild();\n    // The IFrame API calls a global")
         self.assertLess(build, embed)
         self.assertGreater(build, src.index("} else if (CFG.local) {"), "in the branch that builds YouTube's player")
         self.assertIn("if (!CFG.id || CFG.local || CFG.media) return false;", src)

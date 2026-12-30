@@ -112,7 +112,7 @@ const EXT = (on, version, access) => `(function () {
 const FIREFOX_UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0';
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
-async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, width = 1280, host = '127.0.0.1', app = false} = {}) {
+async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, width = 1280, host = '127.0.0.1', app = false, watch = false} = {}) {
   const ctx = await browser.newContext({viewport: {width, height: 900}, serviceWorkers: 'block', userAgent: ua || undefined});
   const api = [], popups = [];
   await ctx.route('**/*', route => {
@@ -129,6 +129,8 @@ async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, widt
   await ctx.addInitScript(s => {
     try { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {}
   }, storage);
+  if (watch) await ctx.addInitScript(() => { const S = window.__at = [];
+    (function f() { const t = document.querySelector('#segs .seg'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://${host}:${port}/youtube/v/${video}/`);
@@ -408,6 +410,15 @@ try {
   ({ctx, page} = await open({ext: {}, storage: {yt_play_in: 'here'}}));
   eq(await note(page), {shown: true, tail: LINK_TAIL, install: null}, 'the extension here, played here: the words, no link');
   await ctx.close();
+  // THE NOTICE IS THERE WHILE THE DOOR DECIDES (a0.8.8): in Firefox on this computer the extension is waited for, and the
+  // notice built after it moved the text 24 px down.  Every frame is looked at
+  for (const [what, o] of [['no extension', {}], ['an extension that was here and is gone', {storage: {yt_link_seen: '0.8.3'}}],
+                           ['the extension, played here', {ext: {}, storage: {yt_play_in: 'here'}}]]) {
+    ({ctx, page} = await open({...o, watch: true}));
+    const at = await page.evaluate(() => __at);
+    eq([at.length > 5, Math.max(...at.map(y => Math.abs(y - at.at(-1)))), (await note(page)).shown], [true, 0, true], 'Firefox, ' + what + ': the text keeps its place');
+    await ctx.close();
+  }
   await Deno.remove(SIGNED);
   ({ctx, page} = await open({}));
   eq(await note(page), {shown: true, tail: 'We think that is wrong, and we are still looking for a way around it inside Parseh.', install: null},
