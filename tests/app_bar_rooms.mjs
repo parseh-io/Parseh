@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* IN THE APP, THE TEXT KEEPS ITS PLACE UNDER THE BAR (a0.8.8): tests/bar_rooms.mjs's measure on the pages the app has, in every
+/* IN THE APP, THE TEXT KEEPS ITS PLACE UNDER THE BAR (a0.8.8): tests/smart/page/hub-bars.mjs's measure on the pages the app has, in every
    form of tests/lib/applaunch.mjs, a book's reader and Settings' own index among them.  The app's one bar (lib/appbar.js) comes
    once the page is read, since it says the page's title: its room is there from the first frame (lib/appbar.css).
 
