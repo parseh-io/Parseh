@@ -3007,8 +3007,8 @@ the same thing.
   morning" ends the English one; a Persian verb comes last. Measured on the
   393 chunks of the fixtures' Persian, Chinese, Spanish and Italian books and
   videos, against the human gloss of each (twelve of those real cases are
-  frozen in `tests/fixtures/align/cases.json`, which `tests/mtcheck.py
-  --align` runs): Persian
+  frozen in `tests/fixtures/align/cases.json`, which `tests/smart/fn/core-align.mjs`
+  runs): Persian
   marks right went from 76% to 84% and **wrong from 21% to 4%**; Chinese,
   Spanish and Italian wrong from 10%, 4% and 0% to none, with precision up
   8–15 points in each. On the 214 chunks the model garbled past matching,
@@ -3094,7 +3094,7 @@ the same thing.
   what kept `pueblo`'s second, unrelated hit (`poblar`, "to populate") from
   lending `living` to `pueblo`'s real sense ("town, village") in a Tatoeba
   sentence, measured. `stem` is ported by hand into `lib/getsyn.py`
-  (`tests/mtcheck.py --align`'s `synonyms()` checks the two agree on the
+  (`tests/smart/fn/core-whole.mjs` checks the two agree on the
   same word list; `tests/smart/fn/core-whole-fetched.py` builds a table from a
   synthetic archive and checks the mutual-first-sense rule on its own, and
   runs `lib/mt.js`'s `stem` under deno against `getsyn.stem` on its words).
@@ -3187,7 +3187,7 @@ the same thing.
   beside the words it is a reading of, leaving the corpus — which is
   explicitly *not this sentence* — as the footnote it always was. Both
   readers draw it in that order and `tests/smart/fn/core-whole-*.py` pins it by position in
-  both, `tests/mtcheck.py --panels` by opening a real book and a real video
+  both, `tests/smart/page/core-sources.mjs` by opening a real book and a real video
   and reading the panel's children back.
 
   **Where one block ends and the next begins has to be seen**, and for a
@@ -3239,7 +3239,7 @@ the same thing.
   (`mimetypes.add_type("application/wasm", ".wasm")`), because
   `WebAssembly.instantiateStreaming` refuses anything else, and `/mt/` joins
   the static prefixes. And the test is a **separate script**,
-  `tests/mtcheck.py` (Playwright and Chromium), rather than a case in
+  `tests/smart/journey/core-translate.mjs` (Playwright and Chromium), rather than a case in
   `tests/smart/fn/core-whole-*.py`: the only honest test of WebAssembly needs a browser, and a
   browser is not something this toolbox otherwise depends on — so it skips
   cleanly with a message where Playwright or a model is absent, and `core-whole-*.py`
@@ -3417,7 +3417,7 @@ the same thing.
   **Both halves are driven in a browser.** `tests/smart/fn/core-whole-*.py` holds the wiring
   (a door in each editor, a filler behind it, the remembered key, the fields
   it can write into, and that the only route to a file is still the editor's
-  own save), and `tests/mtcheck.py --panels` drives it: it opens the gloss
+  own save), and `tests/smart/page/core-sources.mjs` drives it: it opens the gloss
   editor in a real book and a real video, opens the sidebar, checks the three
   headings and their order, presses `meaning →`, and checks both that the
   sense arrived in the meaning box and that the page asked the server to save

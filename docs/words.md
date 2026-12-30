@@ -4608,7 +4608,7 @@ The owner's answer to all three: "Yes, all fourteen".
   English-glossed pack is built again once anyway, and rules 3 includes this stem ("one raise of the packs' rules for
   the version"). Tests: `tests/smart/fn/core-whole-fetched.py` (the stem's answers, an old table, Python against
   `lib/mt.js` under deno), `tests/test_wordpack.py` `CareIsNotCar` (رعاية and سيارة built by the real builder: two
-  translations, no synonyms), `tests/mtcheck.py --align`.
+  translations, no synonyms), `tests/smart/fn/core-align.mjs`.
 - **W2. Both names stay.** **I was right** after a miss and **I meant this one** after "another word is wanted" both
   count the answer as right; each names its own case, so neither is renamed.
 - **W3. One wording, the long one.** The first translator's caution reads "Often wrong: a small model made it, and no person
