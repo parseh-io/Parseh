@@ -92,6 +92,21 @@ def _stand(clock):
     return out
 
 
+_had = {}                                       # thread -> the processor time it had at the last look
+
+
+def _worked(tid):
+    """Did it have the processor since the last look?  A thread that is ready and waits its turn for Python SLEEPS, by the
+    system's word, as one with nothing to do; but it had its turn while this one napped between two looks."""
+    try:
+        with open("/proc/self/task/%d/schedstat" % tid) as f:
+            now = f.read().split()[0]
+    except OSError:
+        return False                            # it has ended
+    was, _had[tid] = _had.get(tid), now
+    return now != was
+
+
 def _look(clock):
     """-> (who works, the first hour one waits for)."""
     busy, hours = [], []
@@ -105,7 +120,7 @@ def _look(clock):
                     hours.append(r[0])
                 continue
             busy.append(_where(t))
-        elif t.native_id is None or _state(t.native_id) in ("R", "D"):
+        elif t.native_id is None or _worked(t.native_id) or _state(t.native_id) in ("R", "D"):
             busy.append(_where(t))
     return busy, hours
 
@@ -171,18 +186,21 @@ def _listens(line, clock):
             continue
         end = int(said["now"] * 1000)
         t0 = clock.REAL["perf_counter"]()
+        _look(clock)
+        real(0.0005)
         while True:
             busy, hours = _look(clock)
             programs = [] if busy else _children(clock.REAL["perf_counter"])
             if busy or programs:
                 if clock.REAL["perf_counter"]() - t0 > 2:           # said, and asked again: the suite counts how long
                     break
-                real(0.0003 if busy else 0.003)
+                real(0.0005 if busy else 0.003)
                 continue
             due = [h for h in hours if h <= end]
             if clock._now[0] < end:             # each at ITS hour, and what it does done before the next one's
                 clock._now[0] = max(clock._now[0], min(due) if due else end)
                 clock._tell()
+                real(0.0005)
                 continue
             break
         f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None, "holds": _holds(clock)}) + "\n")

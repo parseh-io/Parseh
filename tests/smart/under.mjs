@@ -9,14 +9,14 @@
 
      * WHO WAITS is looked at, not guessed by a time: the pages have drawn and have all they asked for, the servers' threads
        stand, no program of the suite's runs, and the suite itself has asked for nothing new.  Then the clock goes to the next
-       hour somebody waits for, STEP at the most (STRIDE where nothing moves), and all that is looked at again.
+       hour somebody waits for, STEP at the most (STRIDE where no page has an hour of its own before), and all that is looked at again.
      * A LIMIT (waitForSelector's 30 s, until()'s 20 s) is of this clock.  A slow computer runs none down.
      * A CALL TO A PAGE finds it at rest, and costs one frame of its time: a page is never looked at half drawn.
    PARSEH_UNDER_TELL=1 says at the end how far the clock went, and in how long, and each question it gave up waiting for. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
-import { inPage } from './stage.mjs';
+import { inPage, stands } from './stage.mjs';
 import { playing } from './playing.mjs';
 
 const TELL = Deno.env.get('PARSEH_UNDER_TELL');
@@ -111,7 +111,7 @@ const mine = fn => own.run(true, fn);
 async function takeIn(ctx) {                                  // a context the suite made: its time is ours
   await mine(async () => {
     await ctx.addInitScript(inPage); await ctx.addInitScript(playing);
-    await ctx.clock.install({time: now()}); await ctx.clock.pauseAt(now() + 1);
+    await ctx.clock.install({time: now()}); await ctx.clock.pauseAt(now() + 1); await ctx.addInitScript(stands);
   });
   contexts.add(ctx); ctx.on('close', () => contexts.delete(ctx));
   const page = q => { pages.add(q); q.on('close', () => { pages.delete(q); for (const r of flying) if (whose(r) === q) flying.delete(r); });
@@ -129,8 +129,18 @@ const lookAt = q => { looking.pages.add(q); return lookOne(q).finally(() => look
 let front = null;
 const pageOf = o => { for (let x = o; x; x = x._parent) { if (x._type === 'Page') return x; if (x._page) return x._page; } return null; };
 const lookOne = q => q === front || pages.size === 1 ? lookWhole(q) : word(q).then(s => !s || /^0,(complete|interactive)$/.test(s) ? {busy: false, shape: ''} : lookWhole(q), () => lookWhole(q));
-const word = q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : ''));
-const lookWhole = q => mine(() => q.evaluate(lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, !touched)).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+/* A page that is leaving for one that has not arrived gives no word at all: the browser library keeps it back.  It is let be
+   till it has arrived, and what it was asked meanwhile is one question, not one at every look */
+const mute = new Map(), leaving = q => [...flying].some(r => r.isNavigationRequest() && whose(r) === q);
+const said = async (q, fn, arg, other) => {
+  if (mute.has(q)) { if (leaving(q)) return other; await mute.get(q); }
+  const p = mine(() => q.evaluate(fn, arg)); if (!leaving(q)) return p;
+  let t; const none = {}, r = await Promise.race([p, new Promise(go => { t = real.timeout(() => go(none), 1000); })]); real.clear(t);
+  if (r !== none) return r;
+  mute.set(q, p.catch(() => {}).then(() => { mute.delete(q); })); return other;
+};
+const word = q => said(q, () => window.__stage ? [__stage.out, document.readyState].join() : '', null, '');
+const lookWhole = q => said(q, lazy => window.__stage ? window.__stage.look(lazy) : {busy: false, shape: document.readyState}, !touched, {busy: false, shape: 'leaving'}).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
@@ -145,11 +155,12 @@ async function looked() {
   const next = told.map(s => s.next).filter(n => n !== null);
   // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
   all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
-  const holds = told.reduce((n, s) => n + (s.holds || 0), 0), stuck = programs.size && [...programs].map(waits).every(Boolean) && holds >= programs.size;
+  const holds = told.reduce((n, s) => n + (s.holds || 0), 0), idle = [...programs].map(waits), stuck = programs.size && idle.every(Boolean) && holds >= programs.size;
   const run = programs.size > 0 && !stuck;
-  return {held: holds - (stuck ? programs.size : 0) + (fetching ? 0 : routes.size), hard: working > 0 || run || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
+  return {at: idle.some(x => !x), held: holds - (stuck ? programs.size : 0) + (fetching ? 0 : routes.size), hard: working > 0 || run || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
     busy: working > 0 || run || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...[...programs].map(r => 'a program of the suite: ' + r.name), ...(working ? [starting.size ? 'a server of the suite, which is starting' : 'the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
-    shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing)};
+    shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing),
+    pageNext: Math.min(...all.map(l => l && typeof l.next === 'number' ? l.next : Infinity), ...(all.some(l => l && l.next === undefined) ? [0] : []))};
 }
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
 async function rested(was) {
@@ -167,6 +178,7 @@ async function rested(was) {
       if (owned || late) { if (TELL && late) { for (const s of servers) console.error((await s.stand()).map(x => '    ' + x).join('\n')); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
+    if (l.at) t0 = real.now();                              // a program of the suite works: long, and not standing
     if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
 }
@@ -187,13 +199,16 @@ const coming = async () => working || [...flying, ...asked].some(r => !kept.has(
 let turn = Promise.resolve();
 /* the pages at rest: what each had done by then (stage.mjs, S.did), and whether the suite did more than read since */
 let touched = true, restAt = null, passed = 0;
-const did = async () => working || fetching ? null : [version0(), ...await Promise.all([...pages].map(q => mine(() => q.evaluate(() => window.__stage ? __stage.did() : '')).catch(() => String(Math.random()))))].join(' | ');
+const did = async () => working || fetching ? null : [version0(), ...await Promise.all([...pages].map(q => said(q, () => window.__stage ? __stage.did() : '', null, 'leaving').catch(() => String(Math.random()))))].join(' | ');
 const version0 = () => [questions, pages.size, [...flying, ...asked].filter(r => !kept.has(r)).length, [...servers].filter(s => !s.last).length].join();
 async function framed() { if (await coming()) await rest(); await tick(FRAME); await rest(); touched = false; passed = 0; restAt = await did(); }
 const alone = fn => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
 async function ticked(ms) {
   gone += ms; steps++;
-  if (!dialogs.size) await Promise.all([...contexts].map(c => mine(() => c.clock.runFor(ms)).catch(() => { /* closed, or a page's timer threw: the page says so itself */ })));
+  if (!dialogs.size) await Promise.all([...contexts].map(c => {
+    const p = mine(() => c.clock.runFor(ms)).catch(() => { /* closed, or a page's timer threw: the page says so itself */ });
+    return c.pages().some(leaving) ? null : p;                // (one that is leaving takes its steps when it has arrived, or stays)
+  }));
   for (;;) {
     const due = [...timers].filter(([, t]) => t.at <= now()).sort((a, b) => a[1].at - b[1].at)[0];
     if (!due) break;
@@ -206,7 +221,7 @@ async function ticked(ms) {
   await pause(0);
 }
 const calls = new Set();                                      // what the suite asked of the browser, unanswered
-let going = false, stride = STEP, lastShape = null, lastAsked = 0;
+let going = false;
 async function go() {
   if (going) return;
   going = true;
@@ -214,13 +229,12 @@ async function go() {
   while (calls.size || timers.size || asked.size || programs.size) await alone(async () => {
     const was = version;
     // a press, say, is many words with the browser: it is given looks before it is given time
-    for (let k = 0; [...calls].some(c => !c.waits) && k < WORDS; k++) { await Promise.all([...pages].map(q => mine(() => q.evaluate(() => 1)).catch(() => {}))); if (!pages.size) await pause(1); if (version !== was) return; }
+    for (let k = 0; [...calls].some(c => !c.waits) && k < WORDS; k++) { await Promise.all([...pages].map(q => said(q, () => 1, null, 0).catch(() => {}))); if (!pages.size) await pause(1); if (version !== was) return; }
     const l = await rest(was);
     if (!l) return;
     const hours = [...[...timers.values()].map(t => t.at), ...(l.next === null ? [] : [l.next]), ...[...calls].map(c => c.end)].map(h => h - now());
-    // where a step moved nothing the next one is longer: what falls due in it runs in its order all the same
-    stride = l.shape === lastShape && questions === lastAsked ? Math.min(STRIDE, stride * 2) : STEP; lastShape = l.shape; lastAsked = questions;
-    await tick(Math.max(1, Math.min(stride, ...hours)));
+    // to the first hour of anybody's.  A page's is not passed by more than STEP: what it asks then is answered before it goes on
+    await tick(Math.max(1, Math.min(STRIDE, Math.max(STEP, l.pageNext), ...hours)));
   }).catch(e => { console.error('FAIL: the clock: ' + (e.stack || e)); Deno.exit(1); });
   going = false;
 }

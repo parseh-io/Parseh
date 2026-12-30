@@ -102,6 +102,19 @@ function broken(faults, path, r) {
 }
 
 /* ---------------- before the page's own scripts */
+/* THE PAGE'S CLOCK STAYS PAUSED.  A new page is told by a log what its clock did before it was there, and a script of a
+   test's or a suite's that sets a timer while the log is still being written has it read in two pieces: in the second the
+   library no longer knows that the clock stands, and adds the computer's own time since the last step (seconds, on a busy
+   one).  Added right after the clock is paused. */
+export function stands() {
+  const c = window.__pwClock && window.__pwClock.controller, was = c && c._replayLogOnce;
+  if (!was) return;
+  c._replayLogOnce = function () {
+    const l = this._log;
+    if (!l.length || l.some(e => e.type !== 'runFor')) return was.call(this);
+    for (const e of l.splice(0)) this._advanceNow(this._now.ticks + e.param);
+  };
+}
 export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
   post.port1.onmessage = () => turns.shift()();
@@ -163,12 +176,14 @@ export function inPage() {
   });
   S.drawn = async () => { await turn(); await frame(); await turn(); };
   let last = null, long = [-1, 0];
+  // the first hour a timer of the page waits for, in ms from now
+  S.next = () => { const c = window.__pwClock && window.__pwClock.controller, t = c && c._firstTimer(); return t ? Math.max(0, t.callAt - c._now.ticks) : null; };
   /* `lazy`: nobody did anything to the page from outside since the last look, so where it did nothing itself the last one holds */
   S.look = async lazy => {
-    if (lazy && last && last.did === S.did()) return last;
+    if (lazy && last && last.did === S.did()) return {...last, next: S.next()};
     last = null;
     const l = await S.whole();
-    l.did = S.did(); if (!l.busy) last = {...l, ended: 0};
+    l.did = S.did(); l.next = S.next(); if (!l.busy) last = {...l, ended: 0};
     return l;
   };
   S.whole = async () => {
@@ -316,6 +331,7 @@ async function played(life, test, where, faults = [], cover = false) {
     const p = await tab();
     await ctx.clock.install({time: START});
     await ctx.clock.pauseAt(new Date(Date.parse(START) + 1000));
+    await ctx.addInitScript(stands);
     passed = 1000;
     ctx.on('weberror', e => errors.push('threw: ' + e.error().message));
     // (the two left out: a refusal is said by `response` below; a sandboxed frame of a page refuses the stage's own script)
