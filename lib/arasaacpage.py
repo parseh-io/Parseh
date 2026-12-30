@@ -232,7 +232,7 @@ STYLE = r"""
 .ar .pickline input{margin:0;width:20px;height:20px;flex:none}
 .ar .pickline .mark{width:20px;flex:none;text-align:center;color:var(--ok);font-weight:700}
 .ar .lang .nm{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.ar .lang .nat{font-size:17px;color:var(--accent)}
+.ar .lang .nat{font-size:17px;color:var(--link,var(--accent))}
 .ar .lang .facts{grid-column:1;padding-inline-start:30px;color:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums;
   padding-bottom:4px}
 .ar .lang.no{color:var(--dim)}

@@ -232,7 +232,7 @@ STYLE = r"""
 .an .use:first-of-type{border-top:0}
 .an .use small{display:block;color:var(--dim);font-size:12.5px;margin-top:1px}
 .an .use .state{margin-top:3px}
-.an .use .state.no{color:var(--warn)}
+.an .use .state.no{color:var(--warn-ink,var(--warn))}
 .an .use select{width:100%;min-height:34px}
 .an select,.an textarea{font:inherit;max-width:100%}
 .an #an-lang{min-height:34px}

@@ -30,7 +30,7 @@
 .tb-pick select:focus-visible, .tb-chip:focus-visible, .tb-head:focus-visible { outline: 2px solid var(--tb-accent); outline-offset: 2px; }
 .tb-new { border-style: dashed; }
 .tb-said { margin: 0; font-size: .9rem; color: var(--tb-dim); display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.tb-clear { min-height: 48px; padding: 0 .8rem 0 0; border: 0; background: none; color: var(--tb-accent); font: inherit;
+.tb-clear { min-height: 48px; padding: 0 .8rem 0 0; border: 0; background: none; color: var(--link,var(--tb-accent)); font: inherit;
             text-decoration: underline; cursor: pointer; }
 .tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--tb-accent); color: var(--tb-on); font: inherit;
               font-weight: 600; font-size: 1.02rem; padding: 0 1rem; cursor: pointer;

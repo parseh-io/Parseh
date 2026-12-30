@@ -99,6 +99,6 @@ html[data-app] :is(.ex-translit-switch,.ex-card-zoom,.ex-edit,.ex-to-deck,.ex-dr
 @media (max-width:379px){html[data-app] .ex-head > :is(.ex-translit-switch,.ex-card-zoom,.ex-drag-switch){padding-inline:.2em}}  /* one line on a phone 360 wide */
 html[data-app] .ex-option{min-width:48px;box-sizing:border-box;text-align:center}
 /* ---------------- review mend (LT3): the studio's quiet grey in sepia (--chrome-mut #7a7057) is 3.91 : 1 on its page;
-   in the app mode it takes the sepia's dim text (#6f6653, lib/parseh.css's --dim, 4.52 : 1), so the deck's language,
+   in the app mode it takes the sepia's dim text (#655c4a, lib/parseh.css's --dim, 5.3 : 1), so the deck's language,
    the shelves' badges and every line in that grey read at 4.5 : 1.  A computer's pages keep their palette */
-html[data-app] body[data-theme=sepia]{--chrome-mut:#6f6653}
+html[data-app] body[data-theme=sepia]{--chrome-mut:#655c4a}

@@ -224,7 +224,7 @@ select {
   color: var(--chrome-mut); border-radius: 99px; padding: .18rem .65rem;
   font-size: .8rem; cursor: pointer;
 }
-.tagchip .n { opacity: .6; margin-left: .25rem; font-size: .72rem; }
+.tagchip .n { margin-left: .25rem; font-size: .72rem; }
 .tagchip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .tagchip.active::before { content: "+"; font-weight: 700; margin-right: .2rem; }
 .tagchip.excluded {
@@ -257,14 +257,14 @@ select {
   border: 1px solid var(--chrome-line);
 }
 .badge.ok    { color: var(--ok);   border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
-.badge.warn  { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.badge.warn  { color: var(--warn-ink,var(--warn)); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .badge.err   { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .card .tagrow { display: flex; flex-wrap: wrap; gap: .3rem; }
 .card .tag {
   font-size: .72rem; background: var(--chrome-bg); border-radius: 99px;
   padding: .1rem .5rem; color: var(--chrome-mut);
 }
-.card .dates { margin-top: .5rem; font-size: .72rem; color: var(--chrome-mut); opacity: .8; }
+.card .dates { margin-top: .5rem; font-size: .72rem; color: var(--chrome-mut); }
 /* the language badge of a card: the language's own name, in its face */
 .card .badge.lang { font-family: var(--fa-font); color: var(--link, var(--accent));
   border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -278,12 +278,11 @@ select {
   color: var(--chrome-mut); border-radius: 99px; padding: .2rem .7rem;
   font-size: .82rem; cursor: pointer; display: inline-flex; gap: .3rem; align-items: baseline;
 }
-.parseh-langs .chip .n { opacity: .6; font-size: .72rem; }
+.parseh-langs .chip .n { font-size: .72rem; }
 /* the native name in its own face: the chip carries data-lang, and langs.css
    turns that into the --tl-font token */
 .parseh-langs .chip .native { font-family: var(--tl-font, inherit); }
 .parseh-langs .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-.parseh-langs .chip.on .n { opacity: .85; }
 .card .card-del {
   position: absolute; top: .55rem; right: .55rem; border: 0; background: none;
   color: var(--chrome-mut); font-size: 1rem; cursor: pointer; border-radius: 5px;
@@ -446,9 +445,9 @@ body.chrome-off .toolbar { display: none; }
 .bars-show {
   position: fixed; top: .35rem; right: .5rem; z-index: 60;
   padding: .1rem .5rem; font-size: .78rem; line-height: 1.6;
-  opacity: .42; transition: opacity .15s ease;
+  color: var(--chrome-mut);
 }
-.bars-show:hover, .bars-show:focus-visible { opacity: 1; }
+.bars-show:hover, .bars-show:focus-visible { color: var(--chrome-fg); }
 @media print { .bars-show { display: none !important; } }
 
 /* The sheet always occupies the full width so it sits centred in the
@@ -716,7 +715,7 @@ body[data-live="1"] #btn-stop { display: none; }
 }
 .pp-title { margin: 0 0 .25rem; font-size: 1rem; }
 .pp .pp-why { margin: 0 0 .7rem; color: var(--chrome-mut); font-size: .84rem; }
-.pp-busy { margin: 0 0 .7rem; color: var(--warn); font-size: .84rem; }
+.pp-busy { margin: 0 0 .7rem; color: var(--warn-ink,var(--warn)); font-size: .84rem; }
 .pp-busy:empty { display: none; }
 .pp-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .8rem; }
 .pp-preset {
@@ -739,7 +738,7 @@ body[data-live="1"] #btn-stop { display: none; }
 .pp-name { font-weight: 600; overflow-wrap: anywhere; }
 .pp-size { color: var(--chrome-mut); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pp-says { grid-column: 2 / 4; color: var(--chrome-mut); font-size: .8rem; overflow-wrap: anywhere; }
-.pp-offwhy { grid-column: 2 / 4; color: var(--warn); font-size: .78rem; font-style: italic; }
+.pp-offwhy { grid-column: 2 / 4; color: var(--warn-ink,var(--warn)); font-size: .78rem; font-style: italic; }
 .pp-offwhy:empty { display: none; }
 .pp-box.pp-off { cursor: not-allowed; }
 .pp-box.pp-off .pp-name, .pp-box.pp-off .pp-says { opacity: .55; }
@@ -1299,7 +1298,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
 }
 .dk-row:hover { border-color: var(--accentlt); }
 .dk-row.open { border-color: var(--accent); }
-.dk-row.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--chrome-panel)); }
+.dk-row.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--chrome-panel)); --link: var(--on-hl); }
 .dk-select { grid-column: 1; grid-row: 1 / span 2; width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; cursor: pointer; }
 .dk-row-toggle {
   grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem;
@@ -1493,7 +1492,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
    tint in all three themes.  The mix is what --hl IS where it is defined
    ("the accent at 15% over the cream"), said in tokens the studio does own,
    so it comes out right in light, in sepia and in dark rather than in one. */
-.kp-keep.kp-have{border-color:var(--accent);color: var(--link);
+.kp-keep.kp-have{border-color:var(--accent);color:var(--on-hl);
   background:color-mix(in srgb, var(--accent) 15%, var(--chrome-panel))}
 .kp-keep[disabled],.kp-drop[disabled]{opacity:.6;cursor:progress}
 /* the computer is away and the list of recordings is the computer's: the
@@ -1518,7 +1517,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
 /* what the buttons say when the page has no toast of its own (the studio's):
    a line of its own under the pair, never squeezed in beside it */
 .kp-said{flex:1 0 100%;margin:6px 0 0;font-size:13.5px;line-height:1.4;color:var(--chrome-mut)}
-.kp-said.kp-bad{color:var(--warn)}
+.kp-said.kp-bad{color:var(--warn-ink,var(--warn))}
 /* THE SHEET IS WRITTEN IN ENGLISH WHEREVER IT IS OPENED.  A studio document
    may be Persian or Arabic and its page right to left, and this sheet is
    opened from inside it: left is where the owner asked for the rows and the
@@ -1575,10 +1574,10 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
    so in its own row, rather than losing its tick overnight and leaving him to
    wonder which of them he had unticked himself. */
 .kp-row.kp-torn{border-color:var(--warn)}
-.kp-whytorn{color:var(--warn)}
+.kp-whytorn{color:var(--warn-ink,var(--warn))}
 /* the line that says the check is running, and then what it found */
 .kp-check{margin:0 0 10px;font-size:13.5px;line-height:1.45;color:var(--chrome-mut)}
-.kp-check.kp-bad{color:var(--warn)}
+.kp-check.kp-bad{color:var(--warn-ink,var(--warn))}
 /* The one line under the notes' rows (TO-DO §0, the notes kept with their
    book).  What a note opens ON -- the studio's sheet, its thirteen faces,
    MathJax where there is a formula -- is four megabytes kept ONCE for the
@@ -1607,7 +1606,7 @@ html.pg-sheet .kp-bar{display:none}
    studio's own tokens (lib/keep.js, `chips`) */
 .kp-again{display:inline-flex;align-items:center;justify-content:center;min-height:36px;
   min-width:36px;padding:0 10px;margin-inline-start:6px;border:1px solid var(--warn);
-  border-radius:20px;background:none;color:var(--warn);font:inherit;font-size:17px;line-height:1;
+  border-radius:20px;background:none;color:var(--warn-ink,var(--warn));font:inherit;font-size:17px;line-height:1;
   cursor:pointer}
 .kp-again:hover{background:var(--warn);color:#fff}
 .kp-wait{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:20px;
@@ -1645,7 +1644,7 @@ html.pg-sheet .kp-bar{display:none}
   border-radius:10px;background:var(--chrome-bg);color:var(--chrome-mut);cursor:pointer}
 .m-keptoff:hover{border-color:var(--danger);color:var(--danger)}
 /* why one of them would not go: a deck that is still out on this phone */
-.m-keptwhy{margin:0;font-size:13.5px;line-height:1.45;color:var(--warn)}
+.m-keptwhy{margin:0;font-size:13.5px;line-height:1.45;color:var(--warn-ink,var(--warn))}
 
 /* a failed build's log, shown under the buildinfo line (2.5) */
 .buildinfo .fails pre{margin:0;white-space:pre-wrap;
@@ -1665,4 +1664,4 @@ html.pg-sheet .kp-bar{display:none}
 
 /* the decks as the last launch knew them, until this launch's answer comes (static/decks.js drawLastKnown, a0.8.0):
    faded as lib/parseh.css fades every last-known drawing, .85, so the ink stays 4.5 : 1 in light, dark and sepia */
-.dk-cards[data-last-known] { opacity: .85; transition: opacity .2s; }
+.dk-cards[data-last-known] { opacity: .92; --faint: var(--dim); transition: opacity .2s; }

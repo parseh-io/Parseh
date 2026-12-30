@@ -38,7 +38,7 @@
 .ah-what{list-style:none;margin:0;padding:0}
 .ah-what li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--dk-rule,#e3d9dd)}
 .ah-room{font-size:14px;color:var(--dk-dim,#635358)}
-.ah-room.ah-warn{color:#8a5a12;font-weight:600}
+.ah-room.ah-warn{color:var(--warn-ink,#8a5a12);font-weight:600}
 
 /* the streamed film's chip */
 .ah-chip{position:absolute;z-index:31;background:rgba(0,0,0,.66);color:#fff;font-size:13px;padding:4px 10px;border-radius:12px;

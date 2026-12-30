@@ -39,10 +39,10 @@ STYLE = """
 .upd .row .sp{flex:1}
 .upd .dir{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.2;
   padding:2px 10px 2px 8px;border-radius:20px;border:1px solid currentColor;white-space:nowrap;
-  background:color-mix(in srgb,currentColor 9%,transparent)}
+  background:color-mix(in srgb,currentColor 6%,transparent)}
 .upd .dir i{font-style:normal;font-weight:700}
 .upd .dir.newer{color:var(--ok)}
-.upd .dir.older{color:var(--warn)}
+.upd .dir.older{color:var(--warn-ink,var(--warn))}
 .upd .dir.same{color:var(--dim)}
 .upd .vers{font-size:20px;font-weight:600;letter-spacing:.01em}
 .upd .vers .arrow{color:var(--faint);font-weight:400;margin:0 .35em}
@@ -71,7 +71,7 @@ STYLE = """
 .upd ol.steps li .m{font-weight:700;text-align:center}
 .upd ol.steps li .d{grid-column:2;font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
 .upd ol.steps li.waiting{color:var(--faint)}
-.upd ol.steps li.running{color:var(--accent);font-weight:600}
+.upd ol.steps li.running{color:var(--link,var(--accent));font-weight:600}
 .upd ol.steps li.done .m{color:var(--ok)}
 .upd ol.steps li.failed .m,.upd ol.steps li.failed{color:var(--danger)}
 .upd .said{min-height:1.3rem;margin:.5rem 0}

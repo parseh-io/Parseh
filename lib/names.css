@@ -5,7 +5,7 @@
 .nm-main{max-width:46rem;margin:0 auto;padding:1rem 1rem 4rem;color:var(--ink,#222)}
 .nm-main h1{font-size:1.5rem;margin:.4rem 0 .6rem}
 .nm-main h2{font-size:1.1rem;margin:1.4rem 0 .5rem}
-.nm-backlink,.nm-at{color:var(--accent,#a0205a)}
+.nm-backlink,.nm-at{color:var(--link,var(--accent,#a0205a))}
 .nm-intro,.nm-met,.nm-kept,.nm-est{color:var(--dim,#6b5d62);line-height:1.5}
 .nm-word,.nm-title,.nm-label{font-family:var(--tl-font,inherit)}
 .nm-name{margin:0;font-size:1.4rem;font-weight:500}
@@ -19,7 +19,7 @@
 .nm-main button,.nm-in{font:inherit;padding:.35rem .7rem;border-radius:.4rem;border:1px solid var(--rule,#999);
   background:transparent;color:inherit;min-height:2.4rem;box-sizing:border-box}
 .nm-main button{cursor:pointer}
-.nm-main button.nm-go{border-color:var(--accent,#a0205a);color:var(--accent,#a0205a);font-weight:600}
+.nm-main button.nm-go{border-color:var(--accent,#a0205a);color:var(--link,var(--accent,#a0205a));font-weight:600}
 .nm-in{width:100%;max-width:24rem;background:var(--bg,#fff);color:var(--ink,#222);display:block;margin:.2rem 0 .6rem}
 .nm-in-word{font-family:var(--tl-font,inherit);font-size:1.2rem}
 .nm-add,.nm-notice{margin:1.2rem 0;padding:.8rem .9rem;border:1px solid var(--rule,#ccc);border-radius:.6rem;

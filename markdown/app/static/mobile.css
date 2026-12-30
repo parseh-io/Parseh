@@ -129,7 +129,6 @@ html[data-mode=mobile] body[data-page=decks] .parseh-langs::-webkit-scrollbar{di
 }
 html[data-mode=mobile] body[data-page=decks] .parseh-langs .chip{flex:none;min-height:48px;
   padding:0 16px;border-radius:24px;font-size:.95rem;display:inline-flex;align-items:center;gap:.45rem}
-html[data-mode=mobile] body[data-page=decks] .parseh-langs .chip .n{opacity:.85}
 /* a deck: one to a line (two, from 600px, where each has 15rem: not in a page
    made larger, or with large letters), what is due in it, and its two
    doors -- study it, open it -- the whole width, a thumb's height.  No ⋯:
@@ -350,7 +349,7 @@ html[data-mode=mobile] :is(.dk-answerbar,#cram-actions) .btn{white-space:normal}
    buttons, beside Study now and Cram all */
 html[data-mode=mobile] :is(.m-takeout,.m-giveback){min-height:52px;font-size:1rem;
   justify-content:center}
-html[data-mode=mobile] .m-giveback{border-color:var(--accent);color:var(--accent)}
+html[data-mode=mobile] .m-giveback{border-color:var(--accent);color:var(--link,var(--accent))}
 /* the line that says where the deck is: a phone reads it too */
 html[data-mode=mobile] .dk-checkout{font-size:.95rem}
 

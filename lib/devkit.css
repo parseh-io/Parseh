@@ -142,20 +142,20 @@ html[data-form=short] .dk-job-steps{display:none}
 .dk-send-h{font-size:15px;margin:10px 0 2px}
 .dk-send-what{font-weight:600;overflow-wrap:anywhere;margin:4px 0}
 .dk-send-line{font-weight:600;margin-top:6px}
-.dk-send-line.dk-warn-line{color:#8a5d00;border-left:4px solid #c98a00;padding-left:8px}
+.dk-send-line.dk-warn-line{color:var(--warn-ink,#8a5d00);border-left:4px solid #c98a00;padding-left:8px}
 .dk-send-sub,.dk-send-note{color:var(--dk-dim);font-size:14px;line-height:1.4;margin:4px 0}
 .dk-send-more{margin:6px 0;border-top:1px solid var(--dk-rule)}
 .dk-send-moreh{min-height:var(--dk-target);display:flex;align-items:center;cursor:pointer;font-weight:600}
 .dk-send-exact{display:flex;gap:10px;align-items:center;min-height:var(--dk-target)}
 .dk-send-exact input{width:48px;height:48px;margin:0;flex:none;accent-color:var(--dk-accent)}
-.dk-send-bad{color:#b00020}
+.dk-send-bad{color:var(--danger,#b00020)}
 .dk-jobnote{color:var(--dk-dim);font-size:14px}
 /* Settings → Jobs (lib/appsettings.js, 4B's part): a row a job, 64 px, a button */
 .as-jobs>li{list-style:none}
 .as-jobrow{display:flex;gap:12px;align-items:center;min-height:64px;width:100%;box-sizing:border-box;padding:8px 10px;
   border:0;border-bottom:1px solid var(--dk-rule);background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
-.as-jobrow[data-state=done] .as-dim{color:#2e7d32}
-.as-jobrow[data-state=failed] .as-dim{color:#b00020}
+.as-jobrow[data-state=done] .as-dim{color:var(--ok,#2e7d32)}
+.as-jobrow[data-state=failed] .as-dim{color:var(--danger,#b00020)}
 .as-jobic{font-size:22px;width:28px;text-align:center;flex:none}
 
 /* ---------------- a button of the kit: 48 px, pressed the moment a finger lands */
@@ -253,7 +253,7 @@ html[data-form=short] .dk-steps.dk-one .dk-steps-nav [data-dk=next]{margin-left:
 .dk-select-box input{width:24px;height:24px;margin:0;accent-color:var(--dk-accent);pointer-events:none}
 .dk-selecting .dk-select-box{display:inline-flex}
 .dk-selecting .dk-item{user-select:none;-webkit-user-select:none}
-.dk-item.dk-chosen{background:var(--dk-hl)}
+.dk-item.dk-chosen{background:var(--dk-hl);--link:var(--on-hl,var(--dk-accent))}
 .dk-item{-webkit-touch-callout:none}
 .dk-actionbar{position:fixed;left:0;right:0;bottom:0;z-index:900;box-sizing:border-box;display:flex;flex-wrap:wrap;
   align-items:center;gap:var(--dk-gap);padding:8px calc(12px + var(--dk-safe-r)) calc(8px + var(--dk-safe-b)) calc(12px + var(--dk-safe-l));
@@ -372,7 +372,7 @@ html[data-form=medium] .dk-steps.dk-one .dk-steps-nav,html[data-form=wide] .dk-s
 .dk-steps-outline li{min-height:48px;display:flex;align-items:center;gap:10px;color:var(--dk-dim);
   border-left:3px solid var(--dk-rule,rgba(127,127,127,.35));padding-left:12px}
 .dk-steps-outline li.dk-now:where([data-dkit]){color:inherit;font-weight:600;border-left-color:var(--dk-accent)}
-.dk-steps-outline li.dk-done:where([data-dkit])::before{content:'\2713';color:var(--dk-accent)}
+.dk-steps-outline li.dk-done:where([data-dkit])::before{content:'\2713';color:var(--link,var(--dk-accent))}
 /* a big field's tools sit ABOVE it, beside its label: below it they would be under the Next bar with the
    keyboard up on a phone upright */
 .dk-bigfield{display:flex;flex-direction:column;gap:8px;scroll-margin-top:64px}
@@ -418,7 +418,7 @@ html[data-keyboard=up] .dk-panes.dk-stacked .dk-panes-row>[data-pane=b]:not(.dk-
 .dk-menu .dk-btn{width:100%;justify-content:flex-start;text-align:start;flex-direction:column;align-items:flex-start;
   padding:8px 14px;border-color:transparent}
 .dk-menu .dk-btn small{font-size:13px;color:var(--dk-dim);font-weight:400}
-.dk-menu .dk-btn.dk-danger,.dk-btn.dk-danger{color:#b3261e}
+.dk-menu .dk-btn.dk-danger,.dk-btn.dk-danger{color:var(--danger,#b3261e)}
 /* 5. THE RECORDER */
 .dk-rec{display:flex;flex-direction:column;align-items:center;gap:14px;padding:8px 0;text-align:center}
 .dk-rec [hidden]{display:none!important}
@@ -555,12 +555,12 @@ html[data-form=short] .dk-bar .dk-bar-title,.dk-bar.dk-bar-hassub .dk-bar-title{
 .dk-bar .dk-bar-act:not(.dk-primary){font-size:18px}
 .dk-bar .dk-btn.dk-primary{background:var(--dk-accent);color:var(--dk-accent-fg);border-radius:10px;font-size:15px;
   font-weight:600;padding:0 14px}
-.dk-bar .dk-btn[aria-pressed=true]{background:color-mix(in srgb,var(--dk-accent) 16%,transparent);color:var(--dk-accent)}
+.dk-bar .dk-btn[aria-pressed=true]{background:color-mix(in srgb,var(--dk-accent) 16%,transparent);color:color-mix(in srgb,var(--link,var(--dk-accent)) 80%,var(--dk-ink))}
 .dk-bar a.dk-btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .dk-bar .dk-btn[hidden],.dk-bar .dk-bar-over{display:none!important}
 .dk-bar-brand{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 10px 0 6px;color:inherit;
   text-decoration:none;font-size:20px;font-weight:700}
-.dk-bar-brand .dk-bar-glyph{color:var(--dk-accent);font-size:24px;line-height:1;padding-bottom:6px}
+.dk-bar-brand .dk-bar-glyph{color:var(--link,var(--dk-accent));font-size:24px;line-height:1;padding-bottom:6px}
 .dk-bar-overlist{display:flex;flex-direction:column;gap:var(--dk-gap)}
 .dk-bar-overlist .dk-btn{justify-content:flex-start;width:100%}
 @media (hover:hover){.dk-bar .dk-btn:not(.dk-primary):hover{background:color-mix(in srgb,var(--dk-ink) 8%,transparent)}}
@@ -584,7 +584,7 @@ html.dk-bar-sticky{scroll-padding-top:var(--dk-bar-h,56px)}
 .dk-shelfhead-tools:empty{display:none}
 .dk-shelfhead .dk-shelfhead-tool{min-width:48px;min-height:48px;padding:0;border:0;border-radius:24px;background:transparent;
   color:var(--dk-ink);font-size:20px}
-.dk-shelfhead .dk-shelfhead-tool[aria-expanded=true]{background:color-mix(in srgb,var(--dk-accent) 16%,transparent);color:var(--dk-accent)}
+.dk-shelfhead .dk-shelfhead-tool[aria-expanded=true]{background:color-mix(in srgb,var(--dk-accent) 16%,transparent);color:color-mix(in srgb,var(--link,var(--dk-accent)) 80%,var(--dk-ink))}
 a.dk-btn.dk-shelfhead-add{flex:none;display:none;align-items:center;min-height:48px;padding:0 18px;border-radius:10px;
   text-decoration:none;font-weight:600;white-space:nowrap}
 html:is([data-form=medium],[data-form=wide]) a.dk-btn.dk-shelfhead-add{display:inline-flex}
