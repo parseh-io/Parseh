@@ -73,7 +73,7 @@
 //   MOBILE_PARTS=shelf,reader,touch,prefs,video,studio,decks,offline runs some of it
 //   (MOBILE_KEEP_WAY=worker: keeping the iPad's way only; see WAY below)
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, changed, done, eq, failed, helper, onPage, sleep, still, until } from './lib/check.mjs';
+import { assert, changed, counts, done, eq, failed, helper, onPage, sleep, still, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 import {gearOpen, gearClose, gearUp, gearSwitch, rowDrawn} from './lib/gear_driver.mjs';
 
@@ -81,7 +81,13 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-const PARTS = (Deno.env.get('MOBILE_PARTS') || 'shelf,reader,touch,prefs,video,studio,decks,offline').split(',');
+// the parts, in their order (offline last: it stops the server)
+const ALL = {shelf: partShelf, reader: partReader, touch: partTouch, prefs: partPrefs, video: partVideo, studio: partStudio, decks: partDecks, offline: partOffline};
+const PARTS = (Deno.env.get('MOBILE_PARTS') || Object.keys(ALL).join()).split(',').map(p => p.trim());
+{ // a part asked for and not run is never green
+  const unknown = PARTS.filter(p => !Object.hasOwn(ALL, p));
+  if (unknown.length) { failed(`MOBILE_PARTS asks for ${unknown.map(p => `"${p}"`).join(', ')}: the parts are ${Object.keys(ALL).join(', ')}`); done(); }
+}
 // a wait's outcome as a check (came: not "held", which partOffline declares for itself): true when it came, false (its reason printed) when it timed out
 const came = (p) => p.then(() => true, e => { console.log('    ' + String((e && e.message) || e).split('\n')[0]); return false; });
 const close = (a, b, tol = 2) => Math.abs(a - b) <= tol;
@@ -3151,15 +3157,11 @@ async function cramAnswerBar(page, tag, rail) {
 }
 
 try {
-  if (PARTS.includes('shelf')) await partShelf();
-  if (PARTS.includes('reader')) await partReader();
-  if (PARTS.includes('touch')) await partTouch();
-  if (PARTS.includes('prefs')) await partPrefs();
-  if (PARTS.includes('video')) await partVideo();
-  if (PARTS.includes('studio')) await partStudio();
-  if (PARTS.includes('decks')) await partDecks();
-  // last: it stops the server
-  if (PARTS.includes('offline')) await partOffline();
+  for (const [name, part] of Object.entries(ALL)) if (PARTS.includes(name)) {
+    const before = counts();
+    await part();
+    if (counts().passed + counts().failed === before.passed + before.failed) failed(`the part ${name} ran no check at all`);
+  }
 } finally {
   await browser.close();
   await hub.stop();
