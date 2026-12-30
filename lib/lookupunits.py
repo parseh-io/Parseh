@@ -276,7 +276,7 @@ def apply(code, result, text, sentence, variety=None, register=None):
         # A WORD WITH A SPOKEN READING (lib/spoken.py: Persian's colloquial forms) has its readings ordered already, by
         # the page's register: the written entry first on a page not said to be speech, a spoken reading as its small
         # closed row (خون از زخم جاری شد is blood, never the units' خواندن); خونه read as خانه first; the dictionary's
-        # own colloquial page as its formal entry.  This reorder never undoes it (tests/fa_colloquial_panel.mjs).
+        # own colloquial page as its formal entry.  This reorder never undoes it (tests/smart/page/dictionary-spoken.mjs).
         if any(x.get("spoken") for x in hits):
             continue
         w["hits"] = [h] + [x for x in hits if x is not h]

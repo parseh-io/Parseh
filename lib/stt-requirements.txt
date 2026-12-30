@@ -12,7 +12,7 @@
 #
 # It is the whole closure, complete because pip's hash-checking mode refuses any
 # package that is not listed.  Moving a pin means moving lib/getstt.py PIN and MEASURED
-# with it, and the generation there: tests/test_getstt.py holds the three together.
+# with it, and the generation there: tests/smart/fn/speech-program.py holds the three together.
 # Installed by:  python -m pip install --require-hashes --no-deps --only-binary=:all:
 #                --target <stt/runtime.part-...> -r lib/stt-requirements.txt
 

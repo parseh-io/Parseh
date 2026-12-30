@@ -123,7 +123,7 @@ SURFACES = tuple(s for s in promptkit.SURFACES if s in LABELS and s in DATA)
 # page, offline too), and the kit has no template for them -- a test of its
 # own pins that.  They are held here as well, in the words the page says, so
 # that a prompt of yours can begin from a copy of them and be told when they
-# change; tests/test_prompts_store.py holds the two to each other.
+# change; tests/smart/fn/glosses-prompts.py holds the two to each other.
 ASK = ("Translate the TARGET SENTENCE from {{LANGUAGE}} into {{GLOSS_LANGUAGE}}.\n"
        "Return ONLY the translation. Do not include an explanation, notes, alternatives, "
        "labels, quotation marks, or Markdown formatting.\n"

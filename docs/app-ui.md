@@ -297,8 +297,8 @@ A second check fires `pointerover` on every element and fails if a new control b
 #### A tap while a sheet slides in (a0.7.5)
 
 The Android session lost a tap on an exercise tile while the deck editor's add sheet slid in (tablet, 1 run of 2).
-Measured with REAL touches (`tests/app_sheet_tap.mjs`: CDP `Input.dispatchTouchEvent`, touch emulation on, 50 taps
-0–250 ms after **+ Add**, the slide forced to run), a0.7.4's kit lost them: a finger at the place where the
+Measured with REAL touches (CDP `Input.dispatchTouchEvent`, touch emulation on, 50 taps
+0–250 ms after **+ Add**, the slide forced to run; `tests/smart/page/app-foot.mjs` holds the slide at four moments and taps), a0.7.4's kit lost them: a finger at the place where the
 vocabulary tile comes to rest opened its form 47/50 times on the tablet (3 fell on the scrim, which closed the sheet)
 and 36/50 on the phone (3 opened another tile's form, 3 closed the sheet, 8 fell on a heading or the sheet's head and
 did nothing); a finger on the tile where it was drawn at that moment did worse (28/50, 17/50: the browser acts on
@@ -444,7 +444,7 @@ Where the WebView does not give `env()` the insets, the app gives them through t
 (`ParsehPage.setInsets`, `--app-inset-*`): the kit's `--dk-safe-*` and `lib/mobile.css` take the larger of the two.
 
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
-own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/app_rules.mjs` on every
+own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/smart/page/app-pages.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink
 (`tests/smart/page/kit.mjs`, "the bridge's keyboard and insets").
 
@@ -706,7 +706,7 @@ Devkit.pickBar({text, actions, onClose}) -> {el, setText(), close()}
   anything older than a day at every start (`lib/scratch.py`), and a draft left over a weekend must still be there.
   At most 200 drafts and 2 MB each; one untouched for 60 days goes at the next write.
 * **Never synced:** `lib/syncunits.py`'s `config_files()` lists the config stores that sync and this is not one,
-  so `lib/synclog.py` never sees it; `tests/test_drafts.py` holds it (no unit, `units_for` empty,
+  so `lib/synclog.py` never sees it; `tests/smart/fn/app-drafts.py` holds it (no unit, `units_for` empty,
   `is_synced_path` false). Not in a bundle or a shelf backup either (they walk the shelves).
 * **The door:** `GET /__drafts` (every key), `GET | PUT {"value": …} | DELETE /__drafts/<key>`, in the app mode
   only (404 with it off), behind the launch key like every request. `GET` answers the server's clock (`now`) too.
@@ -723,11 +723,10 @@ to reach `/__drafts/` under the launch key. It shows every piece in Persian and 
 ### Its tests
 
 `tests/smart/page/kit.mjs`, `tests/smart/journey/kit.mjs` (through `tests/lib/applaunch.mjs`, headless, by touch, in the five forms) and
-`tests/test_drafts.py`; and `tests/app_rules.mjs`, which holds every app page (the hub, the shelves, Settings, the
+`tests/smart/fn/app-drafts.py`; and `tests/smart/page/app-pages.mjs`, which holds every app page (the hub, the shelves, Settings, the
 add flows, a deck, the exercise form, the editor, a note's edit, `/studio/prompt`, the reader and the player in their
 edit mode) to the checks of 3.1 (nothing only on hover), 3.7 (the edges), 3.12 (font scale 2 with zoom 200 % in
-light, dark and sepia) and 3.13 (the accessibility tree), in the five forms; a finding in a file of another lane is
-listed there as owed, said on every run, until that lane mends it. The suite proves itself on a deliberately broken kit (`python3 tests/smart/run.py --prove kit`): the
+light, dark and sepia) and 3.13 (the accessibility tree), in the seven forms. The kit's tests prove themselves on a deliberately broken kit (`python3 tests/smart/run.py --prove kit`): the
 keyboard changing the form, and back leaving the sheet open, are each caught.
 
 ### Not in the kit (left to the surfaces or to 2B)
@@ -1311,7 +1310,7 @@ in (see "on <partner>" cards above and `docs/sync.md` decision 7); books' narrat
 * **Files.** `lib/appsettings.py` (the page, `/m/settings/api/…`: `summary`, `free`, `sizes`, `holds`, `levels`,
   `fault`, `task`, and `backup-look` / `backup-load`), `lib/appsettings.js`, `lib/appsettings.css`;
   `lib/appshelf.js` / `.css` (Add, the groups as blocks, the hub's columns), loaded by `lib/appbridge.js` in the app
-  mode only. The hub's door is `appsettings.hub_door()`. Tests: `tests/app_settings.mjs`, `tests/test_appsettings.py`.
+  mode only. The hub's door is `appsettings.hub_door()`. Tests: `tests/app_settings.mjs`, `tests/smart/fn/settings-app.py`.
 * **Every action goes through the computer's own routes** (devices, backups, the reading help, the pictograms, the
   prompts, `/__prefs`); what is new is the device's: the reminder, the sizes before, the free room, a backup brought
   in (looked at under a token, then loaded as a task found again after a kill).
@@ -2938,10 +2937,10 @@ answer. They are rules now.
   page, saved 600 ms after a change and at once on hidden; a reload, a kill or a server restart brings the page back
   in the edit mode with the sheet open ("Your changes not yet saved are back"). × throws it away; back keeps it;
   another chunk opened while one is unsaved asks *Throw them away* / *Go back to them* first.
-* **Tests.** `tests/app_media_edit.mjs` (the five forms by touch, limits on; every part listed in its head; 3 broken
+* **Tests.** `tests/smart/page/app-edit.mjs`, `tests/smart/page/app-edit-saved.mjs` and `tests/smart/journey/videos-edit.mjs` (the five forms by touch, limits on; every part listed in its head; 3 broken
   versions caught: the page's tap under the mark, the sheet not under the video, the draft not saved),
   `tests/smart/page/kit.mjs` (`python3 tests/smart/run.py kit`: the seven items in the five forms, three broken kits caught),
-  `tests/test_videotrash.py`; `tests/smart/page/studio-app-editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
+  `tests/smart/fn/videos-shelf.py`; `tests/smart/page/studio-app-editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
   The built screens: `.claude/a071-build/built-3e/index.html` (`E3_SHOTS=<dir>`). The suite relinks the reader as it is
   served (a context route), since a save rebuilds it in a tree outside the checkout.
 * **Moved against the design.**
@@ -2977,7 +2976,7 @@ answer. They are rules now.
   *Reload* (the drafts come back with it), *Look at theirs* (the drafts put aside under `sync-aside:<unit>`, the page on
   the partner's version, then *Bring mine back* / *Throw mine away*) and ×; with no draft, "Reload to see it". The
   page's drafts are the store's keys naming its address or its unit. Tests: `tests/app_changed_notice.mjs` (the editor,
-  the deck), `tests/app_media_edit.mjs` (`changed`: the video, the book).
+  the deck), `tests/smart/page/app-edit-saved.mjs` (the video, the book).
 * **Open.** The computer's sources column's machine reading and external chatbot are not in *Look it up*.
 
 ---
@@ -3966,20 +3965,20 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 `Devkit.steps` (`data-choice`, *Step n · title*, `dk-first`); `Devkit.shelfHead({title, add, tools, chips, place})`,
 `Devkit.addDoor(el, {phone, wide, name})`, `Devkit.chips`; the send sheet's `book-build` `what: html` line.
 
-**Tests added.** `tests/lib/kitmark.mjs` (the namespace, used by app_rules); app_rules walks every app
+**Tests added.** `tests/lib/kitmark.mjs` (the namespace); app-pages and app-sheets walk every app
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
-the contents as a sheet; exercises-app-deck (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
+the contents as a sheet; exercises-app-deck (study and cram card on the screen, A2–A6); app-edit (band, side, rows,
 the ⚙ and chunk sheets at once, computer); `tests/smart/page/kit.mjs` (side sheet, rows, band order); app_add and app_jobs (E1–E3);
 studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); sync-holds-shelves (C5, D1, D2, I); unit tests
-`test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
+`test_app_shelves_review.py`, `test_appadd.py`, `settings-app.py`, `app-drafts.py`.
 
 **Found in the integration, mended.** The ⚙ sheet's margin (lane D) and a kit side sheet's padding (lane E) added up
 when both were open; *Explain the buttons*' band said *✓ Done* (now *Done ✓* like every band); lane D's checks tapped
 the page's `#toc`, which lane C's bar hides behind its ☰; the note page's unit tests read the app mode's kit tags
 inside an inline script as tags it loads (red before the review too); a drive script lacked its licence line;
-`tests/app_holds.mjs` opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
+the test of what a device holds opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
 holds, so the *On this device* group was not there yet (the red of "the five forms", already red on 445382e): it now
-waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs` (now `tests/smart/page/languages-strip.mjs`)
+waits for the group; the exercises' test did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and the words' (now `tests/smart/page/languages-strip.mjs`)
 answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
 
 **Mended after four verifiers drove the build (2026-11-28).** Their 32 reports (P1–P12, T1–T10, LT1–LT10) all
@@ -4012,7 +4011,7 @@ reproduced; each is mended, with a check in the suite of its surface (after shot
   home) apart. The Words door's pages say their title at once: *Words* on the door, *Words · Italian* on a pair, a word
   and studying; they get the shelves' gear (Zoom, Colours), so the theme is one tap away there as it is in Settings →
   Languages and look. Studying words, the head row under the bar drops its ‹ and its title and keeps the counts, at
-  its end, as a deck's study page does. `tests/app_rules.mjs` walks every bar page for a second bar, a theme button
+  its end, as a deck's study page does. `tests/smart/page/app-pages.mjs` walks every bar page for a second bar, a theme button
   or a second way back.
 * **P8, T9, LT9.** *Not on this device* (`lib/appframe.py`) draws no header of its own; `<html data-app-absent>`
   gives it the app bar (← *Back to the hub* · its title · ⚙).
@@ -4037,7 +4036,7 @@ reproduced; each is mended, with a check in the suite of its surface (after shot
   and the kit's `--dk-dim` on the studio's pages prefers `--graytx`.
 * **LT7.** The checked theme chip in Settings takes the theme's ink on its accent (`--accent-fg`; 7.77 : 1 in dark).
 
-`tests/app_rules.mjs` now walks every tap area at font 1 and zoom 100 % too (it walked them only at font 2 and zoom
+`tests/smart/page/app-pages.mjs` now walks every tap area at font 1 and zoom 100 % too (it walked them only at font 2 and zoom
 200 %, where the card's buttons had grown past 48), adds the pages *studying*, *the player* and *Not on this device*,
 and checks the bar's title not said twice, ⛶ in the bar, ⚙ on the shelves, the column beside the ⚙ sheet and the
 contents, the focus back on ☰, the band's room and the study rail.
@@ -4046,7 +4045,7 @@ contents, the focus back on ☰, the band's room and the study rail.
 shelf title and chips outweigh the studio's own with `:root:root` and doubled classes rather than removing those
 studio rules in the app mode; a Persian line that ends in English still shows its trailing punctuation by the
 browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
-app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs`, today `tests/smart/page/studio-prompt.mjs` (the studio run alone answers 404
+app mode has none yet). Red before the review and left: `tests/smart/page/studio-prompt.mjs` (the studio run alone answers 404
 for `/lib/appbridge.js`, which its templates have loaded on every page since 2B).
 
 ## As built (a0.7.2)

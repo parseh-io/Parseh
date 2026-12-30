@@ -11,7 +11,7 @@ swept of anything older than a day at every start (lib/scratch.py), and a draft 
 there on Monday.
 
 DRAFTS NEVER SYNC.  They are this device's half-typed work, not a unit: lib/syncunits.py's config_files() names the
-config stores that sync, and this is not one of them, so lib/synclog.py never sees it (tests/test_drafts.py holds
+config stores that sync, and this is not one of them, so lib/synclog.py never sees it (tests/smart/fn/app-drafts.py holds
 that).  Nor is it in a bundle or a shelf backup (those walk the shelves).
 
     drafts.get(key)            -> {"value": ..., "at": seconds} or None
