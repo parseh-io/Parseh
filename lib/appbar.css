@@ -88,9 +88,13 @@ html.ab-doc .ex-correct-all{min-height:48px;padding-inline:18px}
 /* ---------------- review mend (P3, T7, LT6; P12): a card's small head buttons -- Hide transliterations, ⤢ Enlarge,
    ✎ Edit, + to a deck, the drag switch -- and a one-letter choice are a finger's 48 px in the app mode (part one,
    decision 7: one size for every target); they were 21 px high, and "a" 40 px wide */
+/* a flashcard's head goes on a second line sooner than its button lies over the card's name (large letters, a0.8.8) */
+html[data-app] .ex-head:has(> :is(.ex-translit-switch,.ex-drag-switch)){flex-wrap:wrap;row-gap:30px}
+html[data-app] .ex-head > :is(.ex-translit-switch,.ex-card-zoom,.ex-drag-switch){flex:1 1 min-content;max-width:max-content}
 html[data-app] :is(.ex-translit-switch,.ex-card-zoom,.ex-edit,.ex-to-deck,.ex-drag-switch){min-height:48px;min-width:48px;
   display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0 .8em;font-size:.8em;
   margin-block:-12px}   /* the head's line keeps its height: the 48 px reach into the card's padding, not push the card */
+@media (max-width:379px){html[data-app] .ex-head > :is(.ex-translit-switch,.ex-card-zoom,.ex-drag-switch){padding-inline:.2em}}  /* one line on a phone 360 wide */
 html[data-app] .ex-option{min-width:48px;box-sizing:border-box;text-align:center}
 /* ---------------- review mend (LT3): the studio's quiet grey in sepia (--chrome-mut #7a7057) is 3.91 : 1 on its page;
    in the app mode it takes the sepia's dim text (#6f6653, lib/parseh.css's --dim, 4.52 : 1), so the deck's language,

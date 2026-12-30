@@ -13,10 +13,9 @@ const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a p
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
 const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences'];
 /* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, a + that only
-   a pointer brings, a row of buttons without the kit's mark, and studying a card with letters twice as large, wider than a phone.  Each is
-   named here by its page, so that no other passes. */
+   a pointer brings, and a row of buttons without the kit's mark.  Each is named here by its page, so that no other passes. */
 const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/],
-  ['Settings · reading', /^div\.dk-row has no mark$/], ['studying', /^\d.* px: .*dk-w «due»/], ['studying Persian', /^\d.* px: .*dk-w «due»/]];
+  ['Settings · reading', /^div\.dk-row has no mark$/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
 /* words a page of the app never says: there is no mouse, and the far end has a name.  The Licences page says once, of the
