@@ -252,8 +252,8 @@ async function translateEarlyPart() {
   eq(asked.join(), 'send', 'translated there, not here');
 }
 
-/* THE PASSAGES' LANGUAGE, not the headword's (a bilingual dictionary explains Persian in English): a reader of Italian, and
-   a Linux box that translates only Persian into Italian */
+/* ONLY WHAT IS WRITTEN IN THE LANGUAGE LOOKED UP (a bilingual dictionary explains Persian in English): a reader of Italian,
+   and a Linux box that translates only Persian into Italian */
 async function passagesPair() {
   const only = {PARSEH_TRANSLATORS: TRANSLATORS + 'fixedline.py', PARSEH_FIXEDLINE_PAIRS: 'fa-it'};
   extra = {fake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + 'pageline.py'}}, boxFake: {env: only}};
@@ -269,18 +269,18 @@ async function passagesPart() {
     await page.waitForSelector('[data-dd-where]');
     eq(await page.locator('[data-dd-to]').inputValue(), 'it', q + ' for a reader of Italian');
   };
-  const send = () => page.locator('[data-dd-send]');
   await open('ساختن');                                     // its one passage is English
-  await pressEarly();
-  await seen(async () => await send().locator('[data-pc]').count() === 1, 'none here for English into Italian: the paired computers, by name', {show: async () => flat(await page.locator('main').innerText())});
-  const said = flat(await send().innerText()), able = await send().locator('[data-pc]').isEnabled();
-  await shoot(page, 'passages');
-  check(!able && /Linux box has no translator for English into Italian/.test(said), 'the Linux box is not offered what it cannot translate, and why: ' + said);
-  await open('شدن');                                       // a Persian example, then two English definitions
+  const said = flat(await page.locator('[data-dd-said]').innerText());
+  check(/^Written in English: Translate and Gloss with Parseh are for what is written in Persian\.$/.test(said) &&
+        await page.locator('[data-dd-translate],[data-dd-gloss],[data-dd-where] input,[data-dd-where-tr] select').count() === 0, 'English alone: the note, and nothing to press or choose: ' + said);
+  await open('شدن');                                       // a Persian example, and two English definitions
   await seen(async () => await option('Linux box').count() === 1, 'the Persian example can go to the Linux box');
-  await page.locator('[data-dd-translate]').click();
-  await seen(async () => await translated() === 1, 'and its translation is here, the English ones left for another press', {ms: 20000, show: async () => flat(await page.locator('main').innerText())});
-  await shoot(page, 'passages-mixed');
+  const jobs = [];
+  page.on('response', async r => { if (/\/dictionary\/api\/send$/.test(r.url())) jobs.push(...(await r.json()).jobs); });
+  await pressEarly();
+  await seen(async () => await translated() === 1, 'pressed early, it goes there, and its translation is here', {ms: 40000, show: async () => flat(await page.locator('main').innerText())});
+  eq(jobs.length, 1, 'one job: no English was sent');
+  await shoot(page, 'passages');
 }
 
 async function shelfOf(tree) {

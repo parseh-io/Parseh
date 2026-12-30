@@ -163,6 +163,29 @@ class BilingualSection(unittest.TestCase):
             self.assertEqual(sorted(asked), [("en", "it", "to become"), ("en", "it", "to happen"), ("fa", "it", "خسته شدم.")])
             self.assertIn(("en", "it", "to become"), read)
 
+    def test_only_what_is_written_in_the_language_looked_up_and_what_was_kept_is_still_shown(self):
+        # the owner, 2026-12-30: English definitions of a Persian word are not translated or glossed, for anyone
+        import glossreview
+        import texts
+        import wordsafter
+        eid = self.group(self.search("fa", "شدن", False), "fa.bilingual")["entries"][0]["id"]
+        english = self.group(self.search("fa", "ساختن", False), "fa.bilingual")["entries"][0]["id"]
+        asked = []
+        with mock.patch.object(wordsafter, "ask", lambda a: asked.append(a["text"]) or {"job": "j"}), \
+                mock.patch.object(dictdoor, "on_device", lambda: True):
+            self.assertEqual(dictdoor.gloss("fa", eid, "it", h=object())[1]["sentences"], ["خسته شدم."], "a device's job")
+            self.assertEqual(dictdoor.gloss("fa", eid, "it", ["s0", "s1"])["task"], None, "nor by its key")
+            self.assertEqual(dictdoor.gloss("fa", english, "it")["left"], 0)
+            dictdoor.send("fa", eid, "it", "translate", "pc")
+            self.assertEqual(asked, ["خسته شدم."])
+        self.assertEqual(glossreview.entry_sentences("fa/it/" + eid), ["خسته شدم."])
+        kept = {"translation": {"text": "diventare", "by": ""}, "chunks": [{"fa": "to become", "en": "diventare"}], "by": "parseh"}
+        with mock.patch.object(texts, "sentence", lambda c, to, x: kept if (c, to, x) == ("en", "it", "to become") else None):
+            e = dictdoor.entry("fa", eid, "it")
+        h = e["sentences"][0]["hash"]
+        self.assertEqual(e["kept"]["translation"][h]["text"], "diventare")
+        self.assertEqual((e["kept"]["gloss"][h]["chunks"][0]["en"], e["kept"]["gloss"][h]["better"]), ("diventare", []))
+
     def test_its_entry_page(self):
         r = self.search("fa", "شدن", False)
         e = dictdoor.entry("fa", self.group(r, "fa.bilingual")["entries"][0]["id"])

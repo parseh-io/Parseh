@@ -13,14 +13,20 @@ English Wiktionary's English entries, which `owndict` reads as English's source 
 
 An entry is shown as the dictionary has it. Three controls, each its own button, add to it:
 
-- **Translate.** Each definition and example translated by the translators installed for the pair, under the
-  original, marked as a machine's translation with the translator's credit.
+- **Translate.** Each definition and example written in the word's language translated by the translators installed
+  for the pair, under the original, marked as a machine's translation with the translator's credit.
   Pressed before the page knows where it can run (the choice "Translations run on" is asked of the server as the page
   opens), it waits for that answer, so a remembered computer is used and nothing is translated elsewhere unasked.
-- **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
+- **Gloss with Parseh.** The same definitions and examples glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
   reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
 - **Have an AI assistant review the glosses…** On the entry's page, once any of it is glossed (below, "The review by
   an AI assistant").
+
+**Only what is written in the language looked up** (the owner, 2026-12-30). A bilingual dictionary and the written
+entries explain a Persian word in English: those definitions are shown as they are, and are never counted, translated,
+glossed, sent to another computer or put in a review's folder, whatever the reader's language. Where nothing shown is
+in the word's language there is no button, and a note says so. A translation or a gloss of such a definition kept by an
+earlier Parseh is still shown, without **Gloss again**, and stays in the store.
 
 The result page draws each entry it lists as a card: its own dictionaries', the bilingual section's and a kept online
 entry's (Dehkhoda's) alike. A card carries **Translate** and **Gloss with Parseh**, which act in place on the senses
@@ -173,8 +179,8 @@ door's second keyword in `dictdoor.DOOR_SOURCES`. The glossing engine never asks
 - **Its entries open on their own page** (`<code>.written:<row>`), with Translate, Gloss with Parseh and the review,
   as every entry's.
 - **Explained in English**: `explained_in` believes the entry, then its source's record (`"en"`), so the meanings
-  are drawn left to right and, like the bilingual dictionary's definitions, are translated and glossed from English,
-  or not at all for a reader of English.
+  are drawn left to right and, like the bilingual dictionary's definitions, are neither translated nor glossed: only the example
+  is (above, *Only what is written in the language looked up*).
 - **Its example** is a collection's sentence with a person's translation. The page says *(a person's translation,
   CoVoST 2)* where a dictionary's own example says *(the dictionary's)* (`trans_by`).
 
@@ -455,10 +461,9 @@ belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `
   `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash", "lang"}`. `hash` is the SHA-256 (hex, first 16) of the text
   after NFC and trimming. The translations and glosses are keyed by it. `lang` is the language the text is written
   in: a definition's is the one its dictionary explains in (`explained_in`: English for a bilingual dictionary's),
-  an example's is the headword's. Translate, Gloss with Parseh, sending to a computer, the word links and the
-  review act on each text in its own language, and never on a text in the reader's language (`dictdoor._work`). A
-  press works one language at a time, the headword's first. A press where every text is in the reader's language
-  says so, and its buttons never read as done.
+  an example's is the headword's. Translate, Gloss with Parseh, sending to a computer and the review act
+  only on the texts in the headword's language (`dictdoor._work`, and `sents` in `lib/dictdoor.js`); the word links on
+  each text in its own.
 - `kept`: what is already kept for these sentences, `{"translation": {hash: {...}}, "gloss": {hash: {...}}}`
   (below), so that a revisit draws them at once.
 
@@ -478,8 +483,6 @@ and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers
   one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
   `follow`, `cancel`), offered to the computer chosen. On a computer the same choice is drawn only where a paired
   one can translate the pair too (a0.8.8).
-  - One language a press here too (a0.8.8): the computers are asked with the language of the passages about to go, which
-    in a bilingual dictionary is not always the headword's, and only those passages are sent (`keys`).
   - Doors: `GET /dictionary/api/where?lang&to` (the paired computers and whether each can), `POST
     /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer", "keys"}` -> `{"jobs": [{"hash", "job"}]}`,
     `GET /dictionary/api/follow?jobs=<id,...>`, `POST /dictionary/api/cancel {"jobs"}`.
@@ -511,7 +514,7 @@ on a computer and the words "on a computer" on another device.
 ## Glossing
 
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
-or `keys`) in one language a press. On a computer a press takes every such text; a device sends at most `GLOSS_MAX`
+or `keys`), those written in the headword's language. On a computer a press takes every such text; a device sends at most `GLOSS_MAX`
 (40) texts a job.
 
 - **On the measured pace** (the coordinator, 2026-12-26: the two translators' line takes about 5.5 s a sentence on

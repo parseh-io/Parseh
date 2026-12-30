@@ -122,20 +122,17 @@ try {
   assert(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
   await shoot(page, 'entry-translated');
 
-  // THE PASSAGES' LANGUAGE IS ASKED, not the headword's: ساختن is explained in English, which the computer translates into
-  // Italian; it has nothing for Persian into Italian, and was not offered
+  // ONLY WHAT IS WRITTEN IN THE LANGUAGE LOOKED UP: ساختن is explained in English, which the computer translates into
+  // Italian; a reader of Italian is offered neither that nor the gloss
   const bp = await dev.newPage('phone');
   await bp.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
   await bp.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent('ساختن'), {timeout: 60000});
   await bp.locator('.dd-hits a.dd-head[href*="bilingual"]').first().click();
   await bp.waitForSelector('.dd-senses', {timeout: 30000});
-  await bp.locator('[data-dd-translate]').click();
-  const bs = bp.locator('[data-dd-send] [data-pc]').first();
-  await bs.waitFor({timeout: 30000});
+  const note = await bp.locator('[data-dd-said]').innerText();
   if (SHOTS) await bp.screenshot({path: SHOTS + '/passages-language.png'});
-  assert(await bs.isEnabled(), 'an English definition into Italian: the computer that translates it is offered: ' + (await bp.locator('[data-dd-send]').innerText()).replace(/\s+/g, ' '));
-  await bs.click();
-  await bp.waitForFunction(f => [...document.querySelectorAll('[data-dd-mt]')].some(x => x.textContent.includes(f)), FIXED, {timeout: 90000, polling: 200});
+  assert(/^Written in English: Translate and Gloss with Parseh are for what is written in Persian\.$/.test(note) &&
+         await bp.locator('[data-dd-translate],[data-dd-gloss],[data-dd-send]').count() === 0, 'an English definition of a Persian word: the note, and nothing to press: ' + note);
   await bp.close();
 
   // AN ONLINE ENTRY READ BY THE APP SAYS SO: the app's object is a stand-in answering the tests' made-up capture

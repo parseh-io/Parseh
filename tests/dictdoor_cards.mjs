@@ -12,6 +12,8 @@
 //     Persian example) a stub translator records what the page sends -- a reader of English: the Persian example
 //     alone, from Persian; a reader of Italian: the Persian first, then the English definitions from English; the
 //     definition's words lead to the English search
+//   - ONLY THE LANGUAGE LOOKED UP (the owner, 2026-12-30): a reader of Italian is offered nothing on English definitions, on
+//     the card or the page; what was kept of them before is still shown
 //   - THE REVIEW BY AN AI ASSISTANT at the door (a second server, casa's gloss seeded with one doubtful chunk,
 //     DD_SEED_REVIEW): Have an AI assistant review the glosses… on the entry's page, the folder prepared, a canned answers.jsonl taken
 //     in, the change shown on the page, and taken back
@@ -179,6 +181,50 @@ try {
       const said = await p.locator('[data-dd-said]').innerText();
       checked('a reader of en: the English definitions are not offered for translation', !/T:to become/.test(await p.locator('ol.dd-senses').innerText()), said);
     }
+    await ctx.close();
+  }
+  {
+    // ONLY WHAT IS WRITTEN IN THE LANGUAGE LOOKED UP (the owner, 2026-12-30), for a reader of a third one: شدن has English
+    // definitions and a Persian example, ساختن English alone
+    const ctx = await b.newContext({viewport: {width: 1280, height: 900}});
+    await ctx.route(u => !/^(127\.0\.0\.1|localhost)$/.test(new URL(u).hostname), r => { off.push(r.request().url()); r.abort(); });
+    await ctx.route(/\/lib\/mt\.js$/, r => r.fulfill({contentType: 'application/javascript', body:
+      'window.__asked = []; window.ParsehMT = {has: function () { return Promise.resolve({id: "stub"}); },' +
+      ' reading: function (f, t, xs) { window.__asked.push([f, t, xs]); return Promise.resolve({text: xs.map(function (x) { return "T:" + x; }), by: {name: "stub"}}); }};'}));
+    await ctx.addInitScript(() => localStorage.setItem('parseh_dict_to_fa', 'it'));
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    const idOf = async q => (await api('search', {lang: 'fa', q})).groups.find(g => g.source === 'fa.bilingual').entries[0].id;
+    const both = await idOf('شدن'), english = await idOf('ساختن');
+    const NOTE = 'Written in English: Translate and Gloss with Parseh are for what is written in Persian.';
+    const buttons = l => l.locator('[data-dd-card-act], [data-dd-translate], [data-dd-gloss], [data-pc]').count();
+    const page = async id => { await p.goto(`${base}/dictionary/fa/e/${encodeURIComponent(id)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); };
+    const cardOf = async q => { await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent(q)}`); await p.locator('[data-dd-dict="fa.bilingual"] [data-dd-card]').first().waitFor({timeout: 60000});
+                                await atRest(p, 'the result page at rest'); return p.locator('[data-dd-dict="fa.bilingual"] li').first(); };
+    const saidOn = l => l.locator('[data-dd-said]').first().innerText().catch(() => '');
+    // English alone: a note and no button, on the card and on the page
+    let c = await cardOf('ساختن');
+    checked('another language: a card with English alone has the note and no button', await saidOn(c) === NOTE && await buttons(c) === 0, JSON.stringify([await saidOn(c), await buttons(c)]));
+    await page(english);
+    checked('another language: an entry with English alone has the note and no button', await saidOn(p) === NOTE && await buttons(p) === 0, JSON.stringify([await saidOn(p), await buttons(p)]));
+    // both kinds: the Persian example is counted, timed and translated, the English never
+    await page(both);
+    const n = await saidOn(p), est = await api('gloss-estimate', {lang: 'fa', id: both, to: 'it'});
+    checked('another language: one passage is counted, and one sentence timed for the gloss', n === '1 passage' && est.sentences === 1 && est.left === 0, JSON.stringify([n, est]));
+    c = await cardOf('شدن');
+    await c.locator('[data-dd-card-act="translate"]').click();
+    const drawn = await whenPage(p, () => /T:/.test(document.body.innerText), null, 'the translation drawn', {ms: 30000}).then(() => '', e => e.message);
+    const asked = JSON.stringify(await p.evaluate(() => window.__asked));
+    checked('another language: the card asks for the Persian example alone, and is then done', asked === JSON.stringify([['fa', 'it', ['خسته شدم.']]]) &&
+      (await c.locator('[data-dd-translate]').innerText()) === 'Translated', [asked, drawn].join(' '));
+    // what an older Parseh kept of the English is still shown, with nothing offered on it
+    const e = await api('entry', {lang: 'fa', id: both, to: 'it'}), en = e.sentences.find(s => s.key === 's0');
+    await post('keep', {lang: 'fa', id: both, to: 'it', kind: 'translation', items: [{hash: en.hash, text: 'KEPT FROM BEFORE', by: {name: 'a test'}}]});
+    await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json();
+      x.kept.gloss[en.hash] = {chunks: [{fa: 'to become', en: 'GLOSSED BEFORE'}], alone: true, better: ['the translator']}; return r.fulfill({json: x}); });
+    await page(both);
+    const all = await p.locator('ol.dd-senses').innerText();
+    checked('another language: a translation and a gloss kept from before are shown, and no "Gloss again" with them', all.includes('KEPT FROM BEFORE') && all.includes('GLOSSED BEFORE') &&
+      await p.locator('[data-dd-again-gloss], [data-dd-pair-needs]').count() === 0, all);
     await ctx.close();
   }
   {
