@@ -61,7 +61,9 @@ page('list: its order and its filters', at('list'), async t => {
   await t.choose('select[data-wl-stage]', '');
   await t.choose('select[data-wl-topic]', 'noun.food');
   const food = new Set((await list(t, '&topic=noun.food')).rows.map(r => r.key));
-  t.all(await rows(t), k => food.has(k), 'Topic, food: only the words of food');
+  const drawn = await rows(t);
+  t.all(drawn, k => food.has(k), 'Topic, food: only the words of food');
+  t.eq(drawn.length, Math.min(50, (await list(t, '&topic=noun.food&limit=1000')).rows.length), 'and all of them, or the first fifty');
   await t.choose('select[data-wl-topic]', '');
   await t.press('[data-wl-sort=due]');
   await t.see(s => document.querySelector(s).focus(), SEARCH);
@@ -260,6 +262,12 @@ for (const form of ['phone', 'phone-sideways', 'tablet', 'tablet-sideways']) {
     await t.see(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
     await t.settle();
     await clear(t, 'Add a word, over an exercise');
+    if (form !== 'phone') return;                                 // a browser gives the bar's height its own way
+    await t.cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: INSET}});
+    await t.see(() => document.documentElement.style.setProperty('--app-inset-bottom', '0px'));
+    await t.see(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
+    await t.settle();
+    await clear(t, 'Add a word, the height said by the browser');
   });
 }
 
@@ -290,6 +298,7 @@ page('list: a set made, filled and studied', at('pair, for sets'), async t => {
   t.ok(await t.see(() => { const b = document.querySelector('[data-wl-sets]').getBoundingClientRect(), h = [...document.querySelectorAll('h2')].find(x => x.getBoundingClientRect().top > b.top + 10); return !h || h.getBoundingClientRect().top - b.bottom >= 12; }), 'the sets stand apart from the next heading');
   await t.press('[data-wl-set-remove]');
   t.eq(await t.count('[data-wl-in-set]'), 0, 'Remove takes it out');
+  await toast(t, 'aken out of “Colours”', 'and it is said');
   await t.press('[data-wl-set-open]');
   await t.press('[data-wl-set-add]');
 
@@ -308,6 +317,7 @@ page('list: a set made, filled and studied', at('pair, for sets'), async t => {
   await t.press('[data-add-look]');
   await t.fill('.wd-cand [data-own]', 'orange');
   await t.press('.wd-cand [data-add-go]');
+  await toast(t, 'arancione', 'put in, and it is said');
   const row = (await list(t, '&q=arancione')).rows.find(r => r.key === 'arancione');
   t.eq([row.kind, row.sets], ['set', ['Colours']], 'a word of your own, typed with its meaning, waits in the set');
   await t.open('/words/it-en/');
@@ -351,10 +361,12 @@ page('list: a set of a name there is already', {...at('a set'), expect: [/400/]}
 });
 page('list: a set renamed and deleted', at('a set'), async t => {
   await t.press('[data-wl-set-more]');
+  t.eq(await t.texts('[data-wl-set-more-sheet] .wd-sheet-acts button'), ['Rename…', 'Delete…', 'Cancel'], 'More… has these three');
   await t.press('[data-wl-set-more-sheet] [data-wl-set-rename]');
   await t.fill('[data-wl-set-rename-name]', 'Colori');
   await t.press('[data-wl-set-rename-go]');
   t.eq(await t.text(SET + ' .wl-set-name'), 'Colori', 'More…, Rename…: it has its new name');
+  await toast(t, 'Colori', 'and it is said');
   const before = JSON.stringify((await list(t, '&limit=200')).rows.map(r => [r.key, r.stage, r.due]));
   await t.press('[data-wl-set-more]');
   await t.press('[data-wl-set-more-sheet] [data-wl-set-delete]');
@@ -362,10 +374,12 @@ page('list: a set renamed and deleted', at('a set'), async t => {
   t.eq(await t.texts('[data-wl-set-delete-sheet] .wd-sheet-acts button'), ['Delete the set', 'Cancel'], 'with no other device there is one way to do it');
   await t.press('[data-wl-where]');
   t.eq(await t.count(SET), 0, 'deleted, the card has no set');
+  await toast(t, /The set “?Colori”? is deleted/, 'and it is said');
   t.eq(JSON.stringify((await list(t, '&limit=200')).rows.map(r => [r.key, r.stage, r.due])), before, 'and every word is as it was');
 });
 for (const form of ['mobile', 'phone'])
   page('list: a set on a phone, ' + form, at(form === 'phone' ? 'app/a set' : 'a set', form), async t => {
+    t.ok((await t.box('[data-wl-open]')).h >= 47.5, form + ': Your words is as high as a finger', await t.box('[data-wl-open]'));
     t.eq(await t.sideways(), 0, form + ': the set\'s row fits the screen');
     t.eq(await t.see(() => { const h = [...document.querySelectorAll('[data-wl-set] .wd-btn')].map(b => b.getBoundingClientRect().height); return h.length > 0 && Math.min(...h) >= 40; }), true, form + ': its buttons can be pressed by a finger');
     const [a] = t.notes.words, w = (await list(t, '&stage=mature')).rows[0];

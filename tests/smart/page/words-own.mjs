@@ -3,6 +3,7 @@
    then studied; the list, and what the sentence model proposes when it answers late.  How each language is cut and what is
    kept: tests/test_words_own_sentences.py. */
 import { page } from '../stage.mjs';
+import { faint, theme } from '../../lib/words_read.mjs';
 import { current } from '../../lib/words_answer.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words-own/' + scene, form, open: true});
@@ -21,8 +22,9 @@ const list = t => t.get('/words/api/own-list?code=it&gloss=en');
 const path = t => t.see(() => location.pathname);
 // the browser's own question before a page with a change is left: counted, and answered
 const asks = t => { const d = {n: 0, yes: false}; t.page.on('dialog', x => { d.n++; return d.yes ? x.accept() : x.dismiss(); }); return d; };
-// a button that is not a finger's height, or a field under 44 px
-const low = (t, s) => t.see(s => [...document.querySelectorAll(s + ' button,' + s + ' a.wd-btn,' + s + ' input:not([type=checkbox]):not([type=radio])')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < (e.tagName === 'INPUT' ? 43.5 : 47.5)).map(e => (e.textContent || e.className) + ' ' + Math.round(e.getBoundingClientRect().height)), s);
+// a button or a field that is not a finger's height
+const low = (t, s) => t.see(s => [...document.querySelectorAll(s + ' button,' + s + ' a.wd-btn,' + s + ' input:not([type=checkbox]):not([type=radio])')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 47.5).map(e => (e.textContent || e.className) + ' ' + Math.round(e.getBoundingClientRect().height)), s);
+const dark = async (t, n) => { await theme(t, 'dark'); t.ok((await t.see(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number))).every(x => x < 100), n + ': the page can be dark'); t.eq([await faint(t, '[data-ws-src-row]'), await t.sideways()], [[], 0], n + ': its words read well there'); await theme(t, 'light'); };
 const wider = t => t.see(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > W + 1).map(e => e.tagName + '.' + e.className).slice(0, 5); });
 
 page('own: a sentence added on a computer', at('list'), async t => {
@@ -34,6 +36,8 @@ page('own: a sentence added on a computer', at('list'), async t => {
   t.eq(await words(t), ['Il', 'cane', 'dorme', 'sulla', 'banca', 'del', 'parco'], 'the sentence is cut into its words');
   t.eq(await t.see(() => [...document.querySelectorAll('[data-ws-src-row] .ws-pack')].map(b => b.firstChild.textContent)), ['cane', 'banca'], 'the words the pack teaches are marked');
   t.eq([await on(t), await t.count('svg.ws-ties line')], [['cane', 'banca'], 2], 'and ticked, each tied by a line to its word of the translation');
+  t.eq(await t.see(() => [...document.querySelectorAll('[data-ws-src-row] [data-ws-w]')].map(b => (b.getAttribute('aria-pressed') === 'true') === b.classList.contains('ws-on')).includes(false)), false, 'which is said to who cannot see it');
+  await dark(t, 'on a computer');
   t.has(await t.text('[data-ws-sum]'), 'Counts for 2 words: cane (dog), banca (bench)', 'what will be saved is said');
   await t.press(w(2));
   t.has(await t.text('[data-ws-panel-wide]'), 'does not teach this word', 'dorme: its panel says that the pack does not teach it');
@@ -85,6 +89,7 @@ for (const [form, scene, px] of [['mobile', 'new'], ['mobile', 'new', 320], ['ph
     t.eq(await t.attr('#ws-root', 'data-ws-layout'), 'narrow', n + ': the narrow layout');
     await read(t, CAT);
     t.eq(await on(t), ['gatto', 'pane'], n + ': gatto and pane are proposed');
+    await dark(t, n);
     await t.press(w(2));
     const b = await t.box(S + ' .wd-sheet');
     t.ok(b.left >= 0 && b.right <= b.W + 1 && b.bottom >= b.H - 2, n + ': a word opens a sheet from the foot, inside the screen', b);
@@ -162,6 +167,7 @@ for (const [form, scene] of [['desk', 'the model'], ['phone', 'app/the model']])
     t.eq(await t.see(() => { const e = document.activeElement; return [e.matches('[data-ws-other]'), e.value, e.selectionStart]; }), [true, 'to et', 4], form + ': the keyboard stays in the field, and the cursor where it was');
     await t.type(null, 'a');
     t.eq(await t.see(s => document.querySelector(s).value, box), 'to eat', form + ': the typing goes on');
+    t.eq(await t.see(() => document.querySelector('[data-ws-dst-row]:not(.ws-in-panel) [data-ws-t="0"]').classList.contains('ws-tied')), true, form + ': the tie of another word is drawn');
     t.eq((await ties(t)).Il, 'The', form + ': another word, ticked and tied by nobody, is tied meanwhile');
     await t.press(tie(form, 2));
     t.eq(await pressed(t, tie(form, 2)), 'true', form + ': the word being decided was left alone: a tap ties it');
@@ -185,10 +191,11 @@ page('own: which words the model\'s answer is for', at('the model'), async t => 
   const second = t.holdAnswer(/own-align/);
   await t.fill(SRC, 'Oggi il gatto mangia il pane.');
   await t.press(READ);
-  await eat(2);
+  await eat(3);
   await h.go();
-  t.eq((await ties(t)).gatto === 'eats', false, 'an answer about the words read before ties nothing in the words read since');
+  t.eq((await ties(t)).mangia, '', 'an answer about the words read before ties nothing in the words read since');
   await second.go();
+  t.eq((await ties(t)).mangia, 'eats', 'the answer about these words does');
 });
 
 page('own: Persian and Japanese', at('Persian', 'mobile'), async t => {

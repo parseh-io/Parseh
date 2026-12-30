@@ -25,11 +25,14 @@ page('shelf: every one is used until it is left out', at('pair'), async t => {
   t.eq(await t.texts('[data-wd-shelf-videos="off"]'), ['Books only: leave out every video now', 'Books only: leave out every video at the next build'], 'Books only says when it counts');
   const got = await t.later('the bad video');
   t.eq([got.length >= 3, from(got, 'vbad') === got.length, holds(got, BAD_TEXT) === got.length], [true, true, true], 'the badly glossed video is asked from');
+  await t.open('/words/it-en/study?topic=video%3Avbad&only=1');
+  t.ok(holds([['', '', await t.text('#study-stage')]], BAD_TEXT) === 1, 'and the study page shows its sentence', await t.text('#study-stage'));
 });
 page('shelf: books only, now', at('pair'), async t => {
   await open(t);
   await t.press(videos('study', 'off'));
   t.eq((await rows(t, 'study')).map(r => r.slice(0, 3)), [[BOOK, true, false], [GOOD, false, true], [BAD, false, true]], 'every video is unticked, and held so');
+  t.eq(Object.values(await ticks(t, 'build')), [true, true, true], 'the next build keeps its own choice');
   t.eq([await t.text('[data-wd-shelf-gone="study"]'), await t.shown(LATE('study'))], ['1 word has no sentence left: it is asked without one where this pair allows the word alone, else not at all.', true], 'a word that had no other sentence is counted; a video glossed later is spoken of');
   const got = await t.later('every exercise');
   t.eq([words(got), from(got, 'v'), holds(got, [...BAD_TEXT, ...GOOD_TEXT])], [[], 0, 0], 'the words are asked, and nothing of any video');
@@ -46,6 +49,7 @@ page('shelf: one video, now', at('pair'), async t => {
   const got = await t.later('every exercise');
   t.eq([words(got), from(got, 'vgood'), holds(got, GOOD_TEXT), from(await t.later('the good video'), 'vgood')], [[], 0, 0, 0], 'the words are asked, and nothing of it, not even by its topic');
   await t.press(box('study', GOOD));
+  t.eq(Object.values(await ticks(t, 'study')), [true, true, true], 'ticked again, all three are ticked');
   t.ok(from(await t.later('the good video'), 'vgood') >= 2, 'ticked again, its sentences come back');
   t.eq(await t.later("the pack's file"), file, 'the pack was not built again for it');
 });
@@ -82,4 +86,12 @@ page('shelf: books only at the build, and a video glossed later', at('a video gl
 page('shelf: on a narrow screen', at('pair', 'mobile'), async t => {
   await open(t);
   t.eq([await t.sideways(), (await rows(t, 'study')).length], [0, 3], 'the card fits');
+});
+page('shelf: books only, at the next build', at('pair'), async t => {
+  await open(t);
+  await t.press(videos('build', 'off'));
+  t.eq([await ticks(t, 'build'), await t.shown(LATE('build'))], [{[BOOK]: true, [GOOD]: false, [BAD]: false}, true], 'every video is unticked for the next build, and one glossed later is spoken of');
+  await t.reload();
+  if (!await t.shown('[data-wd-shelf-part]')) await open(t);
+  t.eq([await ticks(t, 'build'), Object.values(await ticks(t, 'study'))], [{[BOOK]: true, [GOOD]: false, [BAD]: false}, [true, true, true]], 'the choice is kept, and now nothing changes');
 });

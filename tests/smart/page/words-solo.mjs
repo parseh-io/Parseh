@@ -10,6 +10,7 @@ const S = '#study-stage ', SHEET = '.wd-sheet', flat = x => (x || '').replace(/\
 page('solo: the pair\'s page says what they are for', at('Italian'), async t => {
   t.has(await t.text('[data-pack-state="current"]'), /sentences with no translation, shown with the dictionary[’']s meaning \(2 words had too few translated ones\)/, 'the pack has some, for the words with too few translated ones');
   const o = await t.see(() => { const s = document.querySelector('.wd-settings [data-setting="lowest_source"] select'); return [s.value, [...s.options].map(o => [o.value, o.textContent])]; });
+  t.eq(o[1][0][1], 'Only sentences a person translated directly', 'the first of them is every direct translation by a person, not Tatoeba\'s alone');
   t.eq([o[0], o[1].map(x => x[0]), /no translation/.test(o[1][3][1]), /everything/i.test(o[1][4][1])], ['6', ['1', '2', '4', '5', '6'], true, true], 'which sentences may be used is a choice of five, everything unless one says otherwise');
 });
 page('solo: the pack the builder made says it too', at('Spanish'), async t => t.has(await t.text('[data-pack-state="current"]'), 'sentences with no translation', 'Spanish: the pack has some'));
@@ -90,7 +91,8 @@ page('solo: the page drawn again under the open sheet', at('Italian'), async t =
   await t.move(12000);
   t.eq(await t.count(OLD), 0, 'pressed in the sheet opened before, the offer goes all the same');
 });
-for (const [what, scene, get, go, door] of [['a list of sounds', 'sounds to get', '[data-wd-sounds-get]', '[data-wd-sounds-go]', 'sounds'], ['a translator', 'a translator to get', '[data-wd-mach-get]', '[data-wd-mach-go]', 'models']])
+for (const [what, scene, get, go, door] of [['a list of sounds', 'sounds to get', '[data-wd-sounds-get]', '[data-wd-sounds-go]', 'sounds'], ['a translator', 'a translator to get', '[data-wd-mach-get]', '[data-wd-mach-go]', 'models'],
+  ['a frequency list', 'a frequency list to get', '[data-wd-freq-get]', '[data-wd-freq-go]', 'freq'], ['the dictionary', 'a dictionary to get again', '[data-wd-dict-get]', '[data-wd-dict-go]', 'dicts']])
   page('solo: followed to its end, ' + what, at(scene, 'desk', LOST), async t => {
     t.eq(await t.count(get), 1, what + ' is offered');
     await t.see(s => { for (let d = document.querySelector(s); d; d = d.parentElement.closest('details')) if (d.tagName === 'DETAILS') d.open = true; }, get);

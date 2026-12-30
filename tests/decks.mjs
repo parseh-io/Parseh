@@ -986,7 +986,7 @@ async function suite(browser, mode) {
     await page.reload();
     await page.waitForSelector('.dk-card');
     assert(await page.locator('.dk-card:visible').count() === 4, 'a preference no chip offers reads as all');
-    assert(await page.evaluate(() => localStorage.getItem('parseh_lang')) === 'all', '…and is put right');
+    assert(await page.evaluate(() => localStorage.getItem('parseh_lang')) === 'ja', '…and stays chosen: Japanese may have its words, or its films, elsewhere');
 
     // the ⋯ menu
     const arCard = page.locator('.dk-card[data-lang="ar"]');

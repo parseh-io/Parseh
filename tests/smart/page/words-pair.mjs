@@ -91,5 +91,8 @@ for (const [form, a] of FORMS) {
     t.eq([(await left(t)).length, await t.sideways()], [9, 0], form + ': Escape brings them all back');
     await t.reload();
     t.eq(await t.shown(FIND), true, form + ': left open, it is open again on this device');
+    await t.see(() => localStorage.clear());
+    await t.reload();
+    t.eq(await t.shown('[data-wd-tp-panel]'), false, form + ': and folded on another device, which kept nothing');
   });
 }

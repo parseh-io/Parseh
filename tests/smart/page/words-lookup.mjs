@@ -21,6 +21,7 @@ for (const form of ['desk', 'mobile', 'phone']) for (const ch of ['established',
         const n = `${ch}, ${form}, ${when}, ${w}: `;
         await tap(t, w);
         t.ok((await t.text(CLOUD)).includes(w === 'dorme' ? 'sleep' : 'red'), n + 'its entry opens', await t.text(CLOUD));
+        if (w === 'dorme') t.eq(await t.count(CLOUD + ' [data-wd-dict]') > 0, when === 'after the answer', n + 'the readers\' entries are there after the answer only');
         if (ch === 'both') { t.eq([await t.count(ASK), await t.count(SAME), await t.count(HEAD)], [0, 0, 0], n + 'they agree: nothing is asked, nothing is added'); continue; }
         t.eq([await t.count(ASK), await t.texts(ASK), await t.attr(USED, 'data-lookup-both')], [1, ['What the other lookup finds'], ch], n + 'the answer is the chosen lookup\'s, and the other can be asked, once');
         if (w === 'dorme') for (const th of ['light', 'dark']) { await theme(t, th); t.eq(await faint(t, ASK), [], n + `the button reads well, ${th}`); }
@@ -30,6 +31,8 @@ for (const form of ['desk', 'mobile', 'phone']) for (const ch of ['established',
         if (w === 'dorme') for (const th of ['light', 'dark']) { await theme(t, th); t.eq(await faint(t, SAME), [], n + `the answer reads well, ${th}`); }
         const b = await t.box(CLOUD);
         t.ok(b.left >= 0 && b.right <= b.W, n + 'and the cloud stays in the window', b);
+        const o = await t.box(CLOUD + ' .lkb');
+        t.ok(o.left >= 0 && o.right <= o.W, n + 'the other\'s answer too', o);
       }
     }
   });

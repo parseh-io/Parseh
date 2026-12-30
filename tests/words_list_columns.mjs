@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { chromium, webkit } from 'npm:playwright-core@1.52.0';
+import { webkit } from 'npm:playwright-core@1.52.0';
 import { assert, failed, done } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 import { launch as firefoxLaunch } from './lib/firefox_webdriver.mjs';
-// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_list_columns.mjs
-//      ENGINES=chromium,firefox,webkit  (default: chromium and firefox; webkit too where PLAYWRIGHT_BROWSERS_PATH
+// (In Chromium: tests/smart/page/words-list.mjs.  Here Firefox, and WebKit, which the smart tests do not drive.)
+// Run: PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_list_columns.mjs
+//      ENGINES=firefox,webkit  (default: firefox; webkit too where PLAYWRIGHT_BROWSERS_PATH
 //      holds Playwright's WebKit -- the line says so when it does not)
 //      WORDS_SHOTS=<dir> saves a picture of each engine at 1440 px
 //
@@ -139,14 +140,13 @@ async function firefoxFace() {
 }
 const asked = (Deno.env.get('ENGINES') || '').split(',').filter(Boolean);
 const wk = (() => { try { return [...Deno.readDirSync(Deno.env.get('PLAYWRIGHT_BROWSERS_PATH') || '/nonexistent')].some(e => /^webkit-/.test(e.name)); } catch (_) { return false; } })();
-const engines = asked.length ? asked : ['chromium', 'firefox'].concat(wk ? ['webkit'] : []);
+const engines = asked.length ? asked : ['firefox'].concat(wk ? ['webkit'] : []);
 if (!engines.includes('webkit')) console.log('webkit: not run here (no Playwright WebKit under PLAYWRIGHT_BROWSERS_PATH)');   // listed: tests/notrun.json
 try {
   for (const engine of engines) {
     console.log(`\n== ${engine}`);
     const face = engine === 'firefox' ? await firefoxFace()
-      : engine === 'webkit' ? await playwrightFace(webkit, {headless: true})
-      : await playwrightFace(chromium, {executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+      : await playwrightFace(webkit, {headless: true});
     try { for (const w of WIDTHS) { await face.at(w); await checkWidth(engine, face, w); } }
     finally { await face.close(); }
   }

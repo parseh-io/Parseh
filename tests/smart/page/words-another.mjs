@@ -3,7 +3,7 @@
    anotherOffer, drawEarlier, earlierAfter; lib/words-list.js's card): one word seen in every sentence it has, answered
    once.  Which sentence is drawn: fn/words.py, tests/test_words_another.py. */
 import { page } from '../stage.mjs';
-import { learnt } from '../../lib/words_answer.mjs';
+import { learnt, reach } from '../../lib/words_answer.mjs';
 
 const at = (scene, form = 'desk', open = true) => ({scene: 'words-another/' + scene, form, open});
 const cur = t => t.see(() => ParsehWords.study.current());
@@ -21,13 +21,14 @@ const fits = async (t, name) => {
 };
 const low = t => t.see(s => [...document.querySelectorAll(s + ' button, [data-wd-another]')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 44).map(b => b.textContent.trim()), BOX);
 
-for (const [scene, form, wide] of [['four sentences', 'desk'], ['four sentences', 'mobile'], ['four sentences', 'mobile', 320], ['app/four sentences', 'phone'], ['app/four sentences', 'tablet']]) {
+for (const [scene, form, wide] of [['four sentences', 'desk'], ['four sentences', 'desk', 700], ['four sentences', 'mobile'], ['four sentences', 'mobile', 320], ['app/four sentences', 'phone'], ['app/four sentences', 'tablet']]) {
   const n = form + (wide ? ' ' + wide : '') + ': ', small = form !== 'desk';
   page('another: every sentence of a word, answered once, ' + n.slice(0, -2), at(scene, form), async t => {
     if (wide) await t.resize(wide, 640);
     let r = await cur(t);
     t.eq([r.unit, r.form], ['perro', 5], n + 'perro, its meaning chosen in a sentence');
     t.eq(await offer(t), ['Another sentence · 3 more', false], n + 'Another sentence, three more');
+    if (scene.startsWith('app/')) { await reach(t, ANOTHER); const a = await t.box(ANOTHER), foot = await t.box('.dk-answerbar'); t.ok(a.bottom <= foot.top + .5, n + 'the button is whole above the answer\'s buttons', [a, foot]); }
     t.eq(await told(t), [], n + 'no translation is on the page');
     const shown = [await front(t)];
 
@@ -72,8 +73,9 @@ for (const [scene, form, wide] of [['four sentences', 'desk'], ['four sentences'
 
     await t.press(ITEM + ' [data-wd-earlier-origin]');
     if (scene.startsWith('app/')) {
+      await t.see(() => { window.__same = 1; });
       await t.back();
-      t.eq([await t.count('.wd-sheet'), await t.see(() => location.pathname)], [0, '/words/es-en/study'], n + 'Android\'s back closes the sentence\'s ⓘ, and the page stays');
+      t.eq([await t.count('.wd-sheet'), await t.see(() => [location.pathname, window.__same])], [0, ['/words/es-en/study', 1]], n + 'Android\'s back closes the sentence\'s ⓘ, and the page stays, not loaded again');
       return;
     }
     await t.press('.wd-sheet [data-bad]');
@@ -96,7 +98,7 @@ page('another: a cram writes nothing', at('a cram'), async t => {
   await t.press(RIGHT);
   await t.press('#btn-check');
   t.eq(await t.count(BOX + '.wd-earlier-after'), 1, 'it is answered');
-  t.eq(((await learnt(t, 'es-en', 'perro')) || {history: []}).history, [], 'and no answer is kept');
+  t.eq(await learnt(t, 'es-en', 'perro') === undefined, true, 'and nothing is written of the word');
 });
 
 for (const form of ['desk', 'mobile'])
@@ -108,9 +110,9 @@ for (const form of ['desk', 'mobile'])
 
 /* ---------------- your own sentence among the word's */
 const MINE = 'Mi perro come pan.';
-for (const [scene, form, meaning] of [['own, typed', 'mobile', 'doggy'], ['own, the pack\'s meaning', 'desk', 'dog']])
-  page('another: your own sentence, its meaning ' + meaning, at(scene, form), async t => {
-    if (form === 'mobile') await t.resize(320, 640);
+for (const [scene, form, meaning] of [['own, typed', 'mobile', 'doggy'], ['own, typed', 'desk', 'doggy'], ['own, the pack\'s meaning', 'desk', 'dog'], ['own, the pack\'s meaning', 'mobile', 'dog']])
+  page('another: your own sentence, its meaning ' + meaning + ', ' + form, at(scene, form), async t => {
+    if (form === 'mobile') { await t.resize(320, 640); t.eq(await t.sideways(), 0, meaning + ', 320 px: the card fits the screen'); }
     const n = meaning + ': ', id = 'mine:' + t.notes.mine;
     t.eq(await offer(t), ['Another sentence · 4 more', false], n + 'five sentences, yours among them');
     const drawn = [], asks = [];
@@ -118,6 +120,7 @@ for (const [scene, form, meaning] of [['own, typed', 'mobile', 'doggy'], ['own, 
     t.eq([new Set(drawn).size, drawn.filter(x => x.startsWith(id)).length], [5, 1], n + 'each comes once, and yours is one of them');
     const last = drawn[4].startsWith('mine:');
     if (meaning === 'doggy') t.ok([['doggy', 'dog', 'dog', 'dog', 'dog'], ['dog', 'dog', 'dog', 'dog', 'doggy']].some(x => x.join() === asks.join()), n + 'a meaning you typed is the answer asked for with your sentence, and the pack\'s sentences keep together', asks);
+    else t.eq([...new Set(asks)], ['dog'], n + 'every sentence asks for dog, yours too');
     await t.press(RIGHT);
     await t.press('#btn-check');
     // yours: the card in front, or one of those before

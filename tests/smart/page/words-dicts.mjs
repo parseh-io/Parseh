@@ -67,12 +67,13 @@ for (const [scene, form, line] of [['cane 5', 'desk', 'dog'], ['banca 5', 'mobil
 page('dicts: an older pack shows none', at('an older pack'), async t => {
   await wrong(t);
   t.eq([await t.count('[data-wd-dicts]'), await t.shown('#btn-next')], [0, true], 'an older pack: answered, there is nothing to show');
+  t.eq(t.asked.filter(DOOR).length, 1, 'it was asked for once');
   await t.press(S + '[data-wd-sentence] .wd-w');
   t.eq([await t.count(CLOUD), await t.count(CLOUD + ' [data-wd-dicts]')], [1, 0], 'and a word opens as before');
 });
 
 /* in the cloud of the word */
-for (const [scene, form] of [['cane 5', 'desk'], ['cane 5', 'mobile'], ['app/cane 5', 'phone'], ['app/cane 5', 'tablet'], ['app/cane 5', 'split']])
+for (const [scene, form] of [['cane 5', 'desk'], ['cane 5', 'mobile'], ['app/cane 5', 'phone'], ['app/cane 5', 'phone-sideways'], ['app/cane 5', 'tablet'], ['app/cane 5', 'tablet-sideways'], ['app/cane 5', 'split']])
   page('dicts: in the cloud, ' + form, at(scene, form), async t => {
     await t.press(ASKED);
     t.eq([await t.count(CLOUD + ' [data-wd-cloud-closed]'), await t.count(CLOUD + ' [data-wd-dicts]')], [1, 0], form + ': before the answer the word asked is closed');
@@ -83,7 +84,7 @@ for (const [scene, form] of [['cane 5', 'desk'], ['cane 5', 'mobile'], ['app/can
     await t.press(ASKED);
     t.eq([await t.texts(CLOUD + THIS), await t.text(CLOUD + ' [data-wd-dicts-more] summary'), await t.count(CLOUD + ' [data-wd-entry]')], [['dog'], '4 more entries', 0], form + ': in the cloud the card\'s entry is open, the others folded, the meaning said once');
     const b = await t.box(CLOUD), h = await t.see(() => innerHeight);
-    t.ok(b.h <= h * 0.75, form + ': and it stays a cloud, not a page', [b.h, h]);
+    if (form !== 'phone-sideways') t.ok(b.h <= h * 0.75, form + ': and it stays a cloud, not a page', [b.h, h]);      // held sideways a phone is too low for three entries
   });
 
 /* on the word's page, and in Add a word */
@@ -95,12 +96,14 @@ page('dicts: on the word\'s page', at('banca'), async t => {
 page('dicts: on the word\'s page, an older pack', at('dog, an older pack'), async t => {
   t.eq([await t.count('[data-wd-dicts]'), (await t.texts('h2')).filter(x => x === 'Senses').length], [0, 1], 'an older pack: the list of meanings, as before');
 });
+const DOOR = a => /\/words\/api\/entries/.test(a.path);
 const find = async (t, w) => { await t.fill('[data-add-q]', w); await t.press('[data-add-look]'); };
 const FOLD = '.wd-cand [data-wd-dicts-fold]', ADD = '[data-wd-add-here], [data-wd-add]';
 page('dicts: in Add a word', at('the pair'), async t => {
   await t.press(ADD);
   await find(t, 'banca');
   t.eq([await t.count(FOLD), await t.see(s => document.querySelector(s).open, FOLD), await t.count(FOLD + ' [data-wd-dicts]')], [1, false, 0], 'a word found: its entries are folded');
+  t.eq(t.asked.filter(DOOR).length, 0, 'and not asked for yet');
   await t.press(FOLD + ' summary');
   t.eq(await t.texts(FOLD + ' [data-wd-dl="taught"] .wd-dl-t'), ['bank (financial institution)', 'bench, seat'], 'one press opens them, both meanings marked');
   await find(t, 'pane');
