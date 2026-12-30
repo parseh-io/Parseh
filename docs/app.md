@@ -109,7 +109,7 @@ of `tests/app_device.py`): the hub, the Words door and a pair, Settings and Devi
 while their answers wait, marked so and never saying a sync running or a computer reachable; the fresh answers
 replace them; the LaTeX drawings' cache starts after all of that, with no sync running, and completes; and the
 hub's meter leaves no line of zeros. `tests/test_lastknown.py` holds the store and the wait, and
-`tests/test_appsettings.py` that a summary taken while a sync runs keeps the last whole sync.
+`tests/smart/fn/settings-app.py` that a summary taken while a sync runs keeps the last whole sync.
 `tests/app_launch_measure.mjs` writes the timeline of a launch (`tests/launch_timeline.py`: every piece of the
 start's work, its start, end and CPU, and every request) and a screenshot every 250 ms.
 

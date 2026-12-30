@@ -3,7 +3,7 @@
 
 Standard library only and no logic: lib/getsentmodel.py fetches by these, and docs/words.md ("The sentence model")
 says what was verified about them.  `python3 lib/getsentmodel.py measure <torch> <transformers>` writes the WHEELS
-and MODEL_FILES blocks again for a new version; tests/test_sentmodel.py holds the rest to them.
+and MODEL_FILES blocks again for a new version; tests/smart/fn/words-sentmodel.py holds the rest to them.
 
 THE PROGRAM.  PyTorch's CPU build (download.pytorch.org/whl/cpu; on a Mac, PyPI's, which is the same) and
 Hugging Face `transformers`, with everything they need, for Python 3.12, on four kinds of computer.  Every file by

@@ -38,7 +38,7 @@
      dropVideo   false (default) | true, with keepShare false: stop the share's
                  picture as soon as it is granted, so that the browser does not
                  compose the tab for an hour for nothing; the sound goes on (driven:
-                 tests/youtube_capture.mjs, ten seconds of it -- an hour is not)
+                 tests/smart/journey/videos-tab.mjs, some seconds of it -- an hour is not)
      wakeLock    keep the screen awake while it records (default: with pcm)
      guardUnload ask before the page is left while it records (default: with pcm)
      adGuard     stop when YouTube plays an ad (default: with pcm)
@@ -75,8 +75,8 @@
         round(clock * 20) -- THE VIDEO'S CLOCK, not the recording's, so that a
         video that stops to buffer does not slide what follows -- and the whole is
         divided by its loudest and kept to three decimals.  Bit for bit what
-        player.js did before this file existed (tests/youtube_capture.mjs section
-        l plays the ticks itself and holds it to a checksum).
+        player.js did before this file existed (tests/smart/page/videos-tab-module.mjs
+        plays tones and holds the shape to them).
      2. THE SOUND.  An AudioWorklet in a SECOND AudioContext of 16 kHz, on a
         clone of the audio track, hands blocks of 16-bit samples to the page; they
         are cut into chunks of chunkSeconds and given to onChunk one at a time.  A
@@ -91,12 +91,12 @@
    mark when the sound begins; one whenever the clock has strayed 0.05 s from where
    the last mark says it should be (no oftener than every 0.2 s); one at least
    every 30 s.  Nothing is guessed here: the caller (the server's remap) lays its
-   captions through them.  Measured (tests/youtube_capture.mjs, Chrome 151 on
+   captions through them.  Measured (tests/smart/journey/videos-tab.mjs, Chrome 151 on
    Linux, a video of tones): laid through the marks, a tone is where the video has it
    to within 0.04 s once the video is playing, and to within 0.1 s in the first
    moments, before the clock has told how late it started.
 
-   WHAT IS ALWAYS TRUE (tests/youtube_capture.mjs holds each):
+   WHAT IS ALWAYS TRUE (tests/smart/page/videos-tab-module.mjs holds each):
      . one getDisplayMedia call per share, none if a live share with sound is held
      . a share with no sound fails BEFORE the video plays, in a sentence
      . nothing is ever connected to the speakers, and the microphone is never asked
@@ -141,7 +141,7 @@
   /* -------------------------------------------------------------- words */
   // The first three are lib/cardkit.js tabProblem's, word for word: the player's
   // sheets read that one, this page cannot load the card kit (the add page never
-  // does), and tests/youtube_capture.mjs holds the two to each other.
+  // does), and tests/smart/page/videos-tab-module.mjs and videos-tab.mjs hold each to its words.
   var SAY_SECURE = 'recording this tab needs the page opened at this computer’s address, or at the https address from another device, in Chrome or Edge';
   var SAY_BROWSER = 'only Chrome and Edge, on a computer, can record the sound of a tab';
   var SAY_READER = 'this browser cannot read the sound of a shared tab';

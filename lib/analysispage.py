@@ -295,7 +295,7 @@ SCRIPT = r"""
   }
   var GONE = 'Parseh did not answer. Is it still running on the computer?';
   // only the newest answer is drawn: two choices made in a row ask twice, and the first answer, come late, drew the
-  // older choice over the newer one (the preview of Show gone at once: tests/analysis_door.mjs, a0.8.3's run)
+  // older choice over the newer one (the preview of Show gone at once, in a0.8.3's run)
   var asked = 0;
   function refresh() {
     var n = ++asked;

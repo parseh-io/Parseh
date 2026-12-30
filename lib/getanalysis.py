@@ -223,7 +223,7 @@ def cannot_run():
 # one start and خَيَّمَ (to camp) in the next.  `-I` kept the person's environment out but ignored PYTHONHASHSEED with
 # it (-I is -E -s -P, and -E drops every PYTHON* variable); the program keeps -s (no user site) and -P (no current
 # directory or script folder made unsafe on the path) and is given its own environment: the caller's without any
-# PYTHON* variable, PYTHONHASHSEED=0 added.  tests/test_analyzer_seed.py.
+# PYTHON* variable, PYTHONHASHSEED=0 added.  tests/smart/journey/glosses_programs/analyzer_seed.py.
 WORKER_SEED = "0"
 
 
