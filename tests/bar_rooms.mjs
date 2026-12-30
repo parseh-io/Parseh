@@ -18,7 +18,7 @@
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
 import { heads, measured, watch, wrong } from './lib/barrooms.mjs';
-import { check, done } from './lib/check.mjs';
+import { check, done, sleep } from './lib/check.mjs';
 
 Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', PART = Deno.env.get('BAR_PART') || '', TABLE = !!Deno.env.get('BAR_TABLE');
@@ -174,7 +174,9 @@ async function asked(srv, made) {
 }
 
 /* THE SAME OF A BOOK'S READER (12-30: a phrase flagged, 45 to 52 px at 360, 390 and 412; none flagged, 48 to 52 px of empty
-   room at 345 and 375), the first opening and the second, which knows what the first came to. */
+   room at 345 and 375), the first opening and the second, which knows what the first came to; a phrase flagged on another
+   device, which this one hears of once the book is open (under 360 px, 51 px); and a computer slow to answer, whose
+   «checking…» comes after five seconds and goes (42 px). */
 async function askedBook(srv) {
   const url = '/books/persian/mini-fa/reader/';
   const says = can => async r => { const a = await r.fetch(), j = await a.json(); j.installed.can = can; j.sends = false; await r.fulfill({json: j}); };
@@ -186,7 +188,7 @@ async function askedBook(srv) {
       localStorage.setItem('parseh_mode', 'mobile'); document.cookie = 'parseh_mode=mobile; Path=/';
       const S = window.__at = [];
       (function f() {
-        const t = document.querySelector('.para'), h = document.querySelector('header');
+        const t = document.querySelector('.para .sub'), h = document.querySelector('header');      // its first sentence: a paragraph read no further than its tag has no words, and stands 16 px lower
         if (t && h) S.push([Math.round(t.getBoundingClientRect().top + scrollY), h.offsetHeight, performance.now()]);
         requestAnimationFrame(f);
       })();
@@ -194,23 +196,23 @@ async function askedBook(srv) {
     return ctx;
   };
   // whole: the gear in, the answer had, and text and bar as they are for 1.3 s (a taller bar gets its room after one)
-  const opened = async (page, want) => {
+  const opened = async (page, own, flag) => {
     await page.goto(srv.base + url);
-    await page.waitForFunction(want => {
+    await page.waitForFunction(([own, flag]) => {
       const S = window.__at || [], z = S.at(-1), root = document.documentElement;
-      if (!z || !document.querySelector('header .pg-gear') || !window.ParsehLater || want && !root.classList.contains('m-gloss-own')) return false;
+      if (!z || !document.querySelector('header .pg-gear') || !window.ParsehLater || own && !root.classList.contains('m-gloss-own') || flag && !document.querySelector('header .later-btn:not([hidden])')) return false;
       let i = S.length - 1;
       while (i > 0 && S[i - 1][0] === z[0] && S[i - 1][1] === z[1]) i--;
       return z[2] - S[i][2] > 1300;
-    }, want, {timeout: 50000, polling: 100});
+    }, [own, flag], {timeout: 50000, polling: 100});
     return page.evaluate(() => {
       const z = __at.at(-1), h = document.querySelector('header');
       return {moved: Math.max(...__at.map(x => Math.abs(x[0] - z[0]))), empty: parseFloat(getComputedStyle(document.body).paddingTop) - h.offsetHeight - 6, bar: h.offsetHeight,
               small: [...h.querySelectorAll('a,button')].filter(e => e.getClientRects().length && (e.offsetWidth < 44 || e.offsetHeight < 44)).length, past: h.scrollWidth > h.clientWidth};
     });
   };
-  for (const flagged of [false, true]) {
-    if (flagged) {
+  for (const flagged of ['', 'a phrase flagged', 'a phrase flagged on another device']) {
+    if (flagged === 'a phrase flagged') {              // the computer keeps it for every browser after this one
       const ctx = await phone(430), page = await ctx.newPage();
       await opened(page);
       check(await page.evaluate(async () => { const L = ParsehLater, ref = L.refOf(location.pathname);
@@ -219,11 +221,11 @@ async function askedBook(srv) {
         return L.count({ref}) === 1; }), 'a phrase of the book is flagged');
       await ctx.close();
     }
-    const todo = [320, 345, 359, 360, 374, 375, 390, 400, 412, 430, 480].flatMap(width => Object.keys(ANSWERS).map(what => ({width, what}))), bad = [], cases = todo.length;
+    const heard = flagged === 'a phrase flagged', todo = [320, 345, 359, 360, 374, 375, 390, 400, 412, 430, 480].flatMap(width => Object.keys(ANSWERS).map(what => ({width, what}))), bad = [], cases = todo.length;
     await Promise.all(Array.from({length: AT_ONCE}, async () => {
       for (let c; (c = todo.shift());) {
         const ctx = await phone(c.width), page = await ctx.newPage();
-        if (flagged) {                                // this device has heard of the flag, and learnt no height
+        if (heard) {                                  // this device has heard of the flag, and learnt no height
           await opened(page);
           await page.waitForFunction(() => ParsehLater.count({ref: ParsehLater.refOf(location.pathname)}) === 1);
           await page.goto('about:blank');
@@ -232,13 +234,24 @@ async function askedBook(srv) {
         }
         await page.route(/glossjob\/state/, r => Promise.resolve(ANSWERS[c.what](r)).catch(() => {}));
         for (const time of ['first', 'second']) {
-          const g = await opened(page, c.what === 'can gloss'), lines = c.width < 360 && flagged ? 2 : 1;
-          if (g.moved > 1 || Math.abs(g.empty) > 1 || g.bar > lines * 62 || g.small || g.past) bad.push(`${c.width}, ${c.what}, the ${time} time: ${JSON.stringify(g)}`);
+          const g = await opened(page, c.what === 'can gloss', !!flagged);
+          if (g.moved > 1 || Math.abs(g.empty) > 1 || g.bar > 62 || g.small || g.past) bad.push(`${c.width}, ${c.what}, the ${time} time: ${JSON.stringify(g)}`);
         }
         await ctx.close();
       }
     }));
-    check(!bad.length, `a book on a phone${flagged ? ', a phrase flagged' : ''}: whatever the computer says of glossing, the text keeps its place and no empty room is left, the first time and the second (${cases} cases)`, bad.join(' | '));
+    check(!bad.length, `a book on a phone${flagged && ', ' + flagged}: whatever the computer says of glossing, the text keeps its place and no empty room is left, the first time and the second (${cases} cases)`, bad.join(' | '));
+  }
+  for (const width of [320, 390]) {
+    const ctx = await phone(width), page = await ctx.newPage();
+    await page.route(/__activity/, () => {});
+    await page.goto(srv.base + url);
+    const said = await page.waitForFunction(() => { const w = document.querySelector('header .kp-wait'); return !!w && w.getClientRects().length > 0; }, null, {timeout: 50000, polling: 100}).then(() => true, () => false);
+    await sleep(1600);                                // a bar taller for a second gets its room
+    const g = await page.evaluate(() => { const S = __at, w = document.querySelector('header .kp-wait')?.getBoundingClientRect();
+      return {moved: Math.max(...S.map(x => Math.abs(x[0] - S.at(-1)[0]))), bar: S.at(-1)[1], inside: !!w && w.left >= 0 && w.right <= innerWidth && w.width > 40}; });
+    check(said && g.moved <= 1 && g.bar <= 62 && g.inside, `a book on a phone, ${width} px, the computer slow to answer: «checking…» is on the screen and the text keeps its place`, JSON.stringify({said, ...g}));
+    await ctx.close();
   }
 }
 
