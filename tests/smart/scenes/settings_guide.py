@@ -89,9 +89,8 @@ def broken(s):
     (s.tree / "html-guide" / "markdown" / "broken.md").write_text('---\ntitle: A broken page\n---\n\nSee {{< ref "nowhere.md" >}}.\n', encoding="utf-8")
 
 
-@scene("guide/on the web", shelf="guide")
-def web(s):
-    """A host that is not Parseh: files under /guide/, and nothing else."""
+def hosted(s, under):
+    """A host that is not Parseh: the published files under one folder, and nothing else."""
     import door
     import project
     at(s)
@@ -99,13 +98,25 @@ def web(s):
 
     def files(method, path, data, h):
         rel = path.split("?")[0]
-        p = pages / (rel[len("/guide/"):] or "index.html") if rel.startswith("/guide/") else None
+        p = pages / (rel[len(under):] or "index.html") if rel.startswith(under) else None
         if p is not None and p.is_dir():
             p = p / "index.html"
         ok = p is not None and p.is_file() and method == "GET"
-        body = p.read_bytes() if ok else b"not found"
+        # (the address the scene gave the film's player, in this folder too)
+        body = p.read_bytes().replace(b'src="/guide/assets/favicon.svg?', b'src="%sassets/favicon.svg?' % under.encode()) if ok else b"not found"
         kind = mimetypes.guess_type(str(p))[0] or "application/octet-stream" if ok else "text/plain"
         return door.Answer(("HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n\r\n" % ("200 OK" if ok else "404 Not Found", kind, len(body))).encode() + body, "")
     s.doors.raw = files
     s.note("website", project.WEBSITE_URL)
-    s.opens("/guide/")
+    s.opens(under)
+
+
+@scene("guide/on the web", shelf="guide")
+def web(s):
+    hosted(s, "/guide/")
+
+
+@scene("guide/on the web, another folder", shelf="guide")
+def another_folder(s):
+    """A folder of a name that no page can have been written for."""
+    hosted(s, "/Parseh/")

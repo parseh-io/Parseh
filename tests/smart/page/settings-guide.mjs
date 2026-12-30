@@ -137,3 +137,24 @@ for (const form of ['desk', 'mobile']) for (const dark of [false, true]) page(`o
 page('on the web, from page to page', {scene: 'guide/on the web', form: 'desk', open: true, refusals: [/__status/]}, async t => {
   await mark(t, '#g-nav a', 'The showcase', 'go'); await t.see(() => { for (let d = document.querySelector('[data-go]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }); await t.press('[data-go]'); await t.settle(); t.eq([await t.see(() => location.pathname), await t.count('.exercise') > 5, await t.see(() => getComputedStyle(document.querySelector('.g-article .sheet')).boxShadow !== 'none')], [SHOW, true, true], 'a page opens, dressed, its exercises drawn'); await t.press('a.g-prev'); await t.settle(); t.eq(await t.see(() => location.pathname.startsWith('/guide/') && !location.pathname.endsWith('showcase.html')), true, 'and the one before it');
 });
+
+/* a site of GitHub's own lies under its repository's name: the published pages are opened there and followed, none written for it */
+for (const form of ['desk', 'mobile']) page(`on the web, under a folder named Parseh: ${form}`, {scene: 'guide/on the web, another folder', form, open: true}, async t => {
+  const at = () => t.see(() => location.pathname), dressed = () => t.see(() => getComputedStyle(document.querySelector('.g-article .sheet')).boxShadow !== 'none');
+  await mark(t, '#g-nav a', 'The showcase', 'go');
+  await t.see(() => { for (let d = document.querySelector('[data-go]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+  if (form === 'mobile') { await t.press('[data-guide-side]'); await t.move(600); }
+  await t.press('[data-go]'); await t.settle();
+  t.eq([await at(), await dressed(), await t.count('.exercise') > 5], ['/Parseh/site/showcase.html', true, true], `${form}: a page chosen from the contents opens, dressed, its exercises drawn`);
+  t.ok(await t.count('figure.video iframe') > 0 && !await t.count('a.g-yt'), `${form}: and its film has the player`);
+  await t.press('a.g-prev'); await t.settle();
+  t.eq([/^\/Parseh\/site\//.test(await at()), await at() !== '/Parseh/site/showcase.html', await dressed()], [true, true, true], `${form}: the way back leads to the page before it, in the same folder`);
+  await t.open('/Parseh/site/books/levels.html');
+  t.eq(await t.see(async () => { const own = [...document.querySelectorAll('.g-article img')].filter(i => i.src.startsWith(location.origin)); for (const i of own) i.loading = 'eager'; await Promise.all(own.map(i => i.decode().catch(() => 0))); return [own.length > 1, own.filter(i => !i.naturalWidth).map(i => i.src)]; }), [true, []], `${form}: the pictures of a page are there`);
+  const to = await t.see(() => { const a = [...document.querySelectorAll('.g-article a[href]')].find(a => a.origin === location.origin && a.pathname !== location.pathname && a.getClientRects().length && a.textContent.trim()); a.setAttribute('data-link', ''); return a.pathname; });
+  await t.press('[data-link]'); await t.settle();
+  t.eq([/^\/Parseh\/site\//.test(to), await at(), await t.count('h1')], [true, to, 1], `${form}: a link in the text leads to its page`);
+  if (form === 'mobile') { await t.press('[data-guide-side]'); await t.move(600); }          // (it waits with the contents)
+  await t.type('[data-guide-search]', 'nested fences'); await t.key('Enter'); await t.settle();
+  t.eq(await at(), '/Parseh/site/writing-this-guide/code-blocks.html', `${form}: and what the search finds to its own`);
+});
