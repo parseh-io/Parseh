@@ -32,12 +32,12 @@ def dictionaries(tree):
         c.close()
 
 
-def blank_book(tree):
-    """The fixture book with every gloss blanked -> its folder."""
+def blank_book(tree, folder="persian", slug="mini-fa"):
+    """A fixture book with every gloss blanked -> its folder."""
     import glossjob_harness
     import texwrite
-    b = tree / "root" / "books" / "persian" / "mini-fa"
-    shutil.copytree(str(glossjob_harness.FA_BOOK), str(b), ignore=shutil.ignore_patterns("reader", ".reader-key", "*.pdf", "glossing.json"))
+    b = tree / "root" / "books" / folder / slug
+    shutil.copytree(str(glossjob_harness.REPO / "tests" / "fixtures" / "books" / folder / slug), str(b), ignore=shutil.ignore_patterns("reader", ".reader-key", "*.pdf", "glossing.json"))
     tex = str(b / "ch1.tex")
     for k, r in enumerate(texwrite.read_chunks(tex)):
         if r["macro"] != "chp":
@@ -83,6 +83,7 @@ def opened(name, path, app=False, but=(), shelf="dictionary-readers", fill=None)
         s.door(fill, app=app)
         no_analyzer(but)
         s.opens(path)
+        s.note("path", path)
 
 
 for where, app in (("", False), (", the app", True)):

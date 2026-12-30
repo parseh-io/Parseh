@@ -1,0 +1,1014 @@
+[
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "fa, desk: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "fa, desk: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "fa, desk: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "fa, desk: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "fa, desk: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "fa, desk: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "fa, desk: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "fa, desk: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "fa, desk: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "fa, desk: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "fa, desk, dark: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "fa, desk, dark: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "fa, desk, dark: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "fa, desk, dark: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "fa, desk, dark: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "fa, desk, dark: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "fa, desk, dark: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#555}.pw-written .pw-e{",
+  "reddens": [
+   "fa, desk, dark: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#555;",
+  "reddens": [
+   "fa, desk, dark: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, desk, dark",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#555;font-size:",
+  "reddens": [
+   "fa, desk, dark: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "fa, phone: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "fa, phone: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "fa, phone: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "fa, phone: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "fa, phone: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "fa, phone: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "fa, phone: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "fa, phone: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "fa, phone: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "fa, phone: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "fa, phone, dark: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "fa, phone, dark: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "fa, phone, dark: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "fa, phone, dark: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "fa, phone, dark: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "fa, phone, dark: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "fa, phone, dark: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#555}.pw-written .pw-e{",
+  "reddens": [
+   "fa, phone, dark: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#555;",
+  "reddens": [
+   "fa, phone, dark: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, fa, phone, dark",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#555;font-size:",
+  "reddens": [
+   "fa, phone, dark: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "ar, desk: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "ar, desk: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "ar, desk: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "ar, desk: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "ar, desk: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "ar, desk: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "ar, desk: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "ar, desk: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "ar, desk: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ar, desk",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "ar, desk: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "ja, desk: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "ja, desk: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "ja, desk: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "ja, desk: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "ja, desk: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "ja, desk: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "ja, desk: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "ja, desk: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "ja, desk: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, desk",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "ja, desk: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "ja, phone: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "ja, phone: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "ja, phone: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "ja, phone: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "ja, phone: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "ja, phone: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "ja, phone: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "ja, phone: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "ja, phone: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book, ja, phone",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "ja, phone: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "a0.8.6's book, desk: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "a0.8.6's book, desk: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "a0.8.6's book, desk: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "a0.8.6's book, desk: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "a0.8.6's book, desk: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "a0.8.6's book, desk: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "a0.8.6's book, desk: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "a0.8.6's book, desk: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "a0.8.6's book, desk: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, desk",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "a0.8.6's book, desk: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "    if (box.querySelector('[data-written]')) return null;\n    return block(box, j, lang);",
+  "to": "    block(box, j, lang);\n    return block(box, j, lang);",
+  "reddens": [
+   "a0.8.6's book, mobile: the written entries are there, once"
+  ],
+  "why": "twice"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "    box.appendChild(b);\n    return b;",
+  "to": "    box.insertBefore(b, box.firstChild);\n    return b;",
+  "reddens": [
+   "a0.8.6's book, mobile: after all that the dictionary says"
+  ],
+  "why": "before the dictionary's answer"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "nameOf(src) + ' — not a published dictionary'",
+  "to": "'More entries'",
+  "reddens": [
+   "a0.8.6's book, mobile: they are called what they are"
+  ],
+  "why": "as if a dictionary had them"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "' — ' + (e.meaning || '')",
+  "to": "' — '",
+  "reddens": [
+   "a0.8.6's book, mobile: each has its meaning"
+  ],
+  "why": "an entry with no meaning"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "src.short ? src.short + (src.home ? ' · ' : '')",
+  "to": "src.short ? (src.home ? ' · ' : '')",
+  "reddens": [
+   "a0.8.6's book, mobile: who wrote them, in one line"
+  ],
+  "why": "who wrote them, not said"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": ".pw-written{margin:.35em 0 .2em;",
+  "to": ".pw-written{min-width:3000px;margin:.35em 0 .2em;",
+  "reddens": [
+   "a0.8.6's book, mobile: the panel stays in the window"
+  ],
+  "why": "wider than any panel"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": "a.href = src.home;",
+  "to": "",
+  "reddens": [
+   "a0.8.6's book, mobile: scrolled to its end, the way to the licences can be taken"
+  ],
+  "why": "a link to nowhere"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-e{",
+  "to": ".pw-written .pw-m{color:#999}.pw-written .pw-e{",
+  "reddens": [
+   "a0.8.6's book, mobile: a meaning can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": ".pw-written .pw-head{",
+  "to": ".pw-written .pw-head{color:#999;",
+  "reddens": [
+   "a0.8.6's book, mobile: their label can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries in a book built by a0.8.6, mobile",
+  "file": "lib/written.js",
+  "from": ".pw-credit{font-size:",
+  "to": ".pw-credit{color:#999;font-size:",
+  "reddens": [
+   "a0.8.6's book, mobile: their credit can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries at the Dictionary, in the app",
+  "file": "lib/dictdoor.py",
+  "from": "DOOR_SOURCES = {\"bilingual\": True, \"written\": True}",
+  "to": "DOOR_SOURCES = {\"bilingual\": True, \"written\": False}",
+  "reddens": [
+   "they have a section of their own, and its name"
+  ],
+  "why": "the door leaves them out"
+ },
+ {
+  "in": "page/dictionary-written.mjs",
+  "test": "dictionary: the written entries at the Dictionary, in the app",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:900px;",
+  "reddens": [
+   "nothing is wider than the window"
+  ],
+  "why": "wider than a phone"
+ }
+]

@@ -4,25 +4,13 @@
    book's panel, the app's edit sheet, a book whose reader is older than all this.  What each lookup answers:
    fn/dictionary-both.py.  The dictionaries, small and made: scenes/dictionary-both.py. */
 import { page } from '../stage.mjs';
+import { READER, choose, contrast, point, theme } from './dictionary-kit.mjs';
 
-const SILENT = {refusals: [/timings\.json/]};           // the book has no recording
 const DIFFER = 'نِمی سوزانَند.', AGREE = 'هَنوز چِشمَم';
 const THEMES = [['light', {}], ['dark', {dark: true, storage: {parseh_theme: 'dark'}}]];
 const PLACES = [['desk', '', {form: 'desk'}], ['phone', ', the app', {form: 'phone'}]];
 
-const choose = (t, code, v) => t.post('/__prefs', {settings: {['dict_lookup:' + code]: {v}}, by: 'test'});
 const kept = async (t, code) => (((await t.get('/__prefs')).settings || {})['dict_lookup:' + code] || {}).v || '';
-/* the theme is a synced setting, and the app has one of its own: put where the page reads it, before it is opened */
-const theme = (t, v) => t.post('/__prefs', {settings: {parseh_theme: {v}}, by: 'test'});
-/* the ink of the first element of `sel` on the ground under it, as a ratio of contrast */
-const contrast = (t, sel) => t.see(sel => {
-  const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length); if (!e) return 0;
-  const rgb = c => c.match(/[\d.]+/g).map(Number), clear = c => { const v = rgb(c); return v.length > 3 && v[3] === 0; };
-  let g = e; while (g && clear(getComputedStyle(g).backgroundColor)) g = g.parentElement;
-  const lum = c => { const v = rgb(c).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
-  const a = lum(getComputedStyle(e).color), b = g ? lum(getComputedStyle(g).backgroundColor) : 1;
-  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-}, sel);
 const readable = async (t, sel, name) => { const r = await contrast(t, sel); t.ok(r >= 4.5, name, r); };
 /* in the window, and in the panel that holds it with nothing to push sideways for */
 const inside = async (t, sel, name) => { const b = await t.box(sel), over = await t.see(s => { let n = 0; for (let e = document.querySelector(s); e; e = e.parentElement) if (getComputedStyle(e).overflowX !== 'visible') n = Math.max(n, e.scrollWidth - e.clientWidth); return n; }, sel);
@@ -155,37 +143,23 @@ for (const [form, app, opts] of PLACES)
   });
 
 /* a book's panel: the phrase pointed at with the mouse, or tapped */
-const phrase = {
-  book: async (t, text) => {
-    await t.see(() => { setHover(true); if (!DICT.on) dictSwitch(DICT, dictBtn, 'dict', true); });       // eslint-disable-line no-undef
-    await t.settle();
-    const n = await t.see(x => SRC.findIndex(s => s && s[1] === x), text);                                 // eslint-disable-line no-undef
-    return `.p1 [data-c="${n}"]`;
-  },
-};
 const PANEL = ':is(#cloud:not([hidden]), .m-dsheet) .ddict';
-const point = (t, kind) => async which => {
-  await t.open(t.notes.path || t.notes.open);
-  const sel = await phrase[kind](t, which === 'differ' ? DIFFER : AGREE);
-  if (t.size.mouse) await t.over(sel); else await t.press(sel);
-  if (!await t.count(PANEL)) await t.press(':is(#cloud:not([hidden]), .m-dsheet) .mkdict');               // the gloss first: the dictionary is a button of it
-};
-for (const [kind, path] of [['book', '/books/persian/mini-fa/reader/']]) for (const [form, app, opts] of PLACES) for (const [name, more] of THEMES)
-  page(`dictionary: the other lookup in a ${kind}, ${form}, ${name}`, {scene: `dictionary-both/${kind}${app}`, ...SILENT, ...opts, ...more}, async t => {
-    const is = `${kind}, ${form}, ${name}: `, show = point(t, kind);
-    t.notes.path = path;
+const show = t => which => point(t, which === 'differ' ? DIFFER : AGREE, PANEL);
+for (const [form, app, opts] of PLACES) for (const [name, more] of THEMES)
+  page(`dictionary: the other lookup in a book, ${form}, ${name}`, {scene: `dictionary-both/book${app}`, ...READER, ...opts, ...more}, async t => {
+    const is = `book, ${form}, ${name}: `;
     await theme(t, name);
-    t.has(await under(t, is, PANEL, 'established', show), 'written together', `${is}what it finds is drawn: the two words are one`);
+    t.has(await under(t, is, PANEL, 'established', show(t)), 'written together', `${is}what it finds is drawn: the two words are one`);
     if (name === 'dark') return;
     await choose(t, 'fa', 'new');
-    t.has(await under(t, `${is}the new one chosen: `, PANEL, 'new', show), /damp(?!.*together).*burning/s, `${is}the new one chosen: what it finds is drawn: a word each`);
+    t.has(await under(t, `${is}the new one chosen: `, PANEL, 'new', show(t)), /damp(?!.*together).*burning/s, `${is}the new one chosen: what it finds is drawn: a word each`);
     await choose(t, 'fa', 'both');
-    await beside(t, is, PANEL, 'established', show);
+    await beside(t, is, PANEL, 'established', show(t));
   });
 
 /* the app's edit sheet: a phrase's sheet, More…, Look it up… */
 for (const [name, more] of THEMES)
-  page(`dictionary: the other lookup in the app's edit sheet, ${name}`, {scene: 'dictionary-both/book, the app', form: 'phone', ...SILENT, ...more}, async t => {
+  page(`dictionary: the other lookup in the app's edit sheet, ${name}`, {scene: 'dictionary-both/book, the app', form: 'phone', ...READER, ...more}, async t => {
     const at = '.am-lookup.dk-in', is = `edit sheet, ${name}: `;
     const named = label => t.see(l => { const s = [...document.querySelectorAll('.dk-sheet.dk-in')].pop(), b = [...s.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(l)); b.setAttribute('data-named', l); return `[data-named="${l}"]`; }, label);
     const show = async which => {
@@ -209,8 +183,7 @@ for (const [name, more] of THEMES)
 
 /* a book built before this: nothing in its own page draws the button; Parseh's layer adds it when the book is read */
 for (const form of ['desk', 'mobile'])
-  page(`dictionary: the other lookup in a book built by a0.8.6, ${form}`, {scene: 'dictionary-both/a reader of a0.8.6', form, ...SILENT}, async t => {
-    t.notes.path = '/books/persian/mini-fa/reader/';
-    const text = await under(t, `a0.8.6's book, ${form}: `, PANEL, 'established', point(t, 'book'));
+  page(`dictionary: the other lookup in a book built by a0.8.6, ${form}`, {scene: 'dictionary-both/a reader of a0.8.6', form, ...READER}, async t => {
+    const text = await under(t, `a0.8.6's book, ${form}: `, PANEL, 'established', show(t));
     t.has(text, 'written together', `a0.8.6's book, ${form}: what it finds is drawn`);
   });
