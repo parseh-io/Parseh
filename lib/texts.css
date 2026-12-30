@@ -63,4 +63,6 @@ html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8
 .tx-sh-acts{display:flex;flex-wrap:wrap;gap:.4rem}
 .tx-main a.tx-btn{display:inline-flex;align-items:center;font:inherit;padding:.35rem .7rem;border-radius:.4rem;
   border:1px solid var(--rule,#999);color:inherit;text-decoration:none;min-height:2.4rem;box-sizing:border-box}
+/* in the app every button and list is the finger's 48 px (a0.8.8, docs/app-ui.md decision 7) */
+html[data-app] .tx-main :is(select,button,a.tx-btn){min-height:48px}
 @media (max-width:600px){.tx-main{padding:.6rem .7rem 4rem}.tx-fa{font-size:1.2rem}}

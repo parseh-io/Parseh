@@ -102,6 +102,7 @@ html[data-app][data-theme="sepia"], body[data-theme="sepia"] {
   --graytx:#6f6653;
   --chrome-bg:#ece5d4; --chrome-panel:#f8f3e6; --chrome-fg:#3c3425;
   --chrome-line:#d8cfba; --chrome-mut:#7a7057;
+  --link:#b42f50;                      /* a link in a line of text, 4.8:1 on this page (lib/parseh.css; a0.8.8) */
 }
 /* Dark: the same hue lifted, not inverted.  The accent becomes a pale
    pink because a 5.5:1 magenta on near-black would be far too dark to
