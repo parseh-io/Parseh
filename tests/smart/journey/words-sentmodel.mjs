@@ -9,6 +9,6 @@ journey('words: the sentence model installed by pip, and its program asked', {ru
 });
 
 journey('words: without the sentence model a pack is what a0.8.4 built', {run: ['tests/smart/journey/words-sentmodel_before.py', '{tree}']}, async t => {
+  if (!t.said.length) return t.notRun(t.printed.trim());      // a checkout without the tag: said, never green for it
   for (const c of t.said) t.ok(c.ok, c.name, c.seen);
-  console.log(t.printed.trim());
 });
