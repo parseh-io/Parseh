@@ -161,7 +161,6 @@ def cards(tree):
             ann["segments"][2]["chunks"][1]["words"] = "天気(てんき) が"
         (d / "video.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         (d / "annotations.json").write_text(json.dumps(ann, ensure_ascii=False), encoding="utf-8")
-    (tree / "root/youtube/lib").symlink_to(FIX.parents[1] / "youtube/lib")
     os.chdir(was)
 
 

@@ -27,7 +27,6 @@ def made(tree):
 
 def hub(s, ffmpeg=True):
     s.door()
-    (s.tree / "root/youtube/lib").symlink_to(Path(__file__).parents[3] / "youtube/lib")
     import audiofile
     import clips
     import filmkind
