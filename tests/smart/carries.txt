@@ -46,8 +46,8 @@ video_language
 vocline_video
 where_pages
 words_ipad real
-words_list_columns real
+words_list_columns
 words_pair_topics
-words_ui_review real
+words_ui_review
 youtube_subtitles
 youtube_tab_door
