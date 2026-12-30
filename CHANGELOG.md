@@ -19,7 +19,7 @@
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
 - Adding a book: the small notes beside each choice are dark enough to read
-- Adding two books at the same moment: a good book is no longer refused with no reason
+- Adding two books at the same moment: each is judged by its own check; a good one was sometimes refused with no reason, and a wrong one could pass
 - On a phone: a tap on a phrase nobody has glossed always opens its cloud
 - On a phone: a finger held on a word never opens the word's cloud under its menu
 - A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
@@ -27,6 +27,11 @@
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Two computers: of two edits of the same thing, the one made last stays, also when the other computer hears of the earlier one later
+- Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
+- Two computers: an alignment lost to an edit of the book made meanwhile says so, with Align it again; it said «aligned»
+- Two computers: a correction made here while a lent alignment is finishing there is no longer undone
+- Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
 - Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits

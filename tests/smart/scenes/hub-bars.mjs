@@ -30,19 +30,20 @@ function never() {
 let n = 0;
 export const watched = async t => { await t.page.addInitScript(never); await t.page.addInitScript(watch); };
 /* opened at `c` with its late scripts held (all but `waits`, the ones the browser waits for before it draws), then let go -> what tests/lib/barrooms.mjs
-   `measured` says of it.  c.again: by the browser that opened it last, with what it keeps.  then: what is done before it is measured */
+   `measured` says of it.  c.again: by the browser that opened it last, with what it keeps.  c.app: the app's
+   WebView, which holds the app's key and is as large as the device is held (t.turn).  then: what is done before it is measured */
 export async function opened(t, url, waits, c, then) {
-  const mode = c.mobile ? 'mobile' : c.touch ? 'none' : 'browser', ctx = t.page.context();
+  const mode = c.mobile ? 'mobile' : c.touch || c.app ? 'none' : 'browser', ctx = t.page.context();
   if (!c.again) {
-    await ctx.clearCookies();
-    await ctx.addCookies([...(c.touch ? [] : [['parseh_mode', mode]]), ['bars_case', `${++n}.${mode}.${c.zoom || 0}`]].map(([name, value]) => ({name, value, url: 'http://127.0.0.1:8000'})));
+    if (!c.app) await ctx.clearCookies();
+    await ctx.addCookies([...(c.touch || c.app ? [] : [['parseh_mode', mode]]), ['bars_case', `${++n}.${mode}.${c.zoom || 0}`]].map(([name, value]) => ({name, value, url: 'http://127.0.0.1:8000'})));
   }
-  await t.page.setViewportSize({width: c.width, height: 860});
+  if (!c.app) await t.page.setViewportSize({width: c.width, height: 860});
   const late = {test: said => { const m = /^GET ([^?]+\.js)(\?|$)/.exec(said); return !!m && !waits.includes(m[1]); }}, h = t.holdAnswer(late);
   await t.page.goto('http://127.0.0.1:8000' + url, {waitUntil: 'commit'});
   // the page as it is drawn while they are away (its parser is still reading when the first of them is asked for)
   let drew = false;
-  for (let k = 0; k < 300 && !drew; k++) { await t.drawn(); drew = await t.see(() => { __sample(); return __S.some(x => x[0] && x[2]); }); }
+  for (let k = 0; k < 300 && !drew; k++) { await t.drawn(); drew = await t.see(app => { __sample(); return app ? __S.length > 0 : __S.some(x => x[0] && x[2]); }, !!c.app); }      // (the app's bar comes with the last of them)
   await h.go();
   await t.move(1500);                                      // (a bar taller for a second gets its room)
   if (then) await then();

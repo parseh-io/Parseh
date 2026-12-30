@@ -192,3 +192,33 @@ export function namespace({shared, studio}) {
   }
   return {out, of: kit.length};
 }
+
+/* THE PAGES OF THE APP MODE, by what they are: a test takes one group */
+export const shownIn = (t, sel, i = 0) => t.see(([s, i]) => document.querySelectorAll(s)[i].click(), [sel, i]).then(() => t.settle());
+/* a page with something open on it: its address, and what is pressed there */
+export const OPENED = {
+  'the exercise form': ['a deck', async t => { await shownIn(t, '#ad-add'); await shownIn(t, '.exa-tile[data-type="flashcard:vocab"]'); }],
+  'the deck\'s options': ['a deck', async t => { await shownIn(t, '#ad-deckmore'); await shownIn(t, '#ad-options'); }],
+  'the reader, editing': ['a reader (en)', t => shownIn(t, '#am-edit')],
+  'the reader, its contents': ['a reader (en)', t => shownIn(t, '#ab-toc')],
+  'the player, editing': ['the player', t => shownIn(t, '#am-edit')],
+};
+export const GROUPS = {
+  'the shelves': ['the hub', 'the books', 'the videos', 'a channel', 'the decks', 'the documents'],
+  'the words': ['the words', 'the words, every language', 'a pair of words', 'a word', 'studying words', 'Your words'],
+  'the settings': ['Settings', 'Settings · devices', 'Settings · jobs', 'Settings · holds', 'Settings · backups'],
+  'the settings, the rest': ['Settings · reading', 'Settings · languages', 'Settings · prompts', 'Settings · about'],
+  'the readers': ['a reader (fa)', 'a reader (en)', 'a reader (ja)', 'a reader (ar)', 'the reader, editing', 'the reader, its contents'],
+  'the documents': ['a Persian document', 'a document', 'the Persian editor', 'the editor', 'a note\'s edit'],
+  'a deck': ['a deck', 'studying', 'studying Persian', 'cramming', 'the exercise form', 'the deck\'s options'],
+  'the adds': ['add a book', 'add a recording', 'add a video', 'add a document', 'add exercises', 'the prompt page'],
+  'the rest': ['the player', 'the player, editing', 'Review later', 'the licences'],
+};
+/* the bad things found, by rule, each with where; a look at nothing is a finding too */
+export function book() {
+  const by = {};
+  return {add(rule, where, list, of = 1) { by[rule] = by[rule] || []; by[rule].push(...(of ? list : ['nothing to look at']).map(x => `${where}: ${x}`)); },
+    is(rule, where, ok, seen) { this.add(rule, where, ok ? [] : [typeof seen === 'string' ? seen : JSON.stringify(seen)]); },
+    say(t) { for (const [rule, bad] of Object.entries(by)) t.eq(bad, [], rule); }};
+}
+export async function goTo(t, name) { const [at, then] = OPENED[name] || [name]; await t.open(t.notes.at[at]); if (then) await then(t); }

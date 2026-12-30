@@ -252,7 +252,7 @@ export async function startDevice(opts = {}) {
     dev.partnerPost = c.post;
   }
   const partnerPost = (route, body = {}) => dev.partnerPost(route, body);
-  /* ANOTHER COMPUTER, a second partner (tests/devices_sync_outcome.mjs: computer B beside A):
+  /* ANOTHER COMPUTER, a second partner (computer B beside A):
        const b = await dev.addComputer('computer-b', {env})   b.port, b.base, b.tree, await b.post(route, body)
        b.away() / b.back()   SIGSTOP / SIGCONT        await b.stop()   (dev.close() stops it too)
      Not paired with anything: the suite pairs it, as a person would. */

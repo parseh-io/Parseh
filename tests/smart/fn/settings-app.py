@@ -202,8 +202,27 @@ def _(t):
     with mock.patch.object(A, "reminder", lambda *a, **k: {"warn": True, "said": "Last backup 23 days ago"}):
         door = A.hub_door()
     t.eq(['href="/m/settings/"' in door, "app-warn" in door, "Last backup 23 days ago" in door], [True, True, True], "the hub's door says the reminder")
-    for path in ("/m/settings/", "/m/settings/devices/", "/m/settings/api/summary", "/lib/appsettings.js", "/lib/appsettings.css"):
+    for path in ("/m/settings/", "/m/settings/devices/", "/m/settings/backups/", "/m/settings/api/summary", "/lib/appsettings.js", "/lib/appsettings.css"):
         t.eq(d.get(path).status, 200, "the app is given " + path)
+    t.eq(d.get("/m/settings/nowhere/").status, 404, "and nothing at an address there is not")
+    page = d.get("/m/settings/").text
+    t.eq([x in page for x in ('data-go="devices"><span class="as-rname">Your computers</span>', 'data-go="jobs"><span class="as-rname">Work sent to a computer</span>', ">Devices<", ">Jobs<")],
+         [True, True, False, False], "its parts are called by what they are to a person")
+    s = d.get("/m/settings/api/summary").json
+    t.eq([s["ok"], "warn" in s["backup"], "free" in s, d.get("/m/settings/api/free").json["free"] > 0], [True, True, False, True], "the room left is said by one answer, and not by two")
+    r = d.ask("POST", "/m/settings/api/backup-look", b"no zip", headers={"Content-Type": "application/zip"})
+    t.eq([r.status, r.json["ok"]], [400, False], "what is no backup is refused at the door")
+
+
+@test("the theme goes to the paired computer")
+def _(t):
+    import prefs
+    s = t.stand()
+    s.door(app=True)
+    desk = s.partner("Desk")
+    prefs.set_settings({"parseh_theme": {"v": "dark", "at": int(time.time())}}, "Phone")
+    s.sync()
+    t.eq(desk.get("/__prefs").json["settings"].get("parseh_theme", {}).get("v"), "dark", "what was chosen on the device is the computer's too, after a sync")
 
 
 @test("the first colours")
@@ -214,6 +233,11 @@ def _(t):
         os.unlink(prefs.STORE)
     t.eq([prefs.app_theme(), os.path.exists(prefs.STORE)], [("sepia", 0), False], "a new device is sepia, and drawing a page writes nothing")
     t.ok(any("parseh_app_palette=sepia:0" in c for c in d.get("/").cookies), "the first page is told so before it is drawn")
+    prefs.all_of(seed_app_theme=True)
+    with open(prefs.STORE, encoding="utf-8") as f:
+        first = json.load(f)["settings"]["parseh_theme"]
+    t.eq([first["v"], first["at"]], ["sepia", 0], "after it the colours are kept, as the oldest choice there is")
+    os.unlink(prefs.STORE)
     prefs.set_settings({"parseh_theme": {"v": "auto", "at": 0}}, "From the computer")
     got = prefs.all_of(seed_app_theme=True)["settings"]["parseh_theme"]
     t.eq([got["v"], got["at"], got["by"], prefs.app_theme()], ["auto", 0, "From the computer", ("auto", 0)], "a choice made elsewhere, however old, is not written over")

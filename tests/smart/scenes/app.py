@@ -92,6 +92,7 @@ def everywhere(s):
     for name, d in zip(("Persian ", ""), m["docs"]):
         at["a %sdocument" % name] = "/studio/doc/" + d["id"]
         at["the %seditor" % name] = "/studio/doc/%s/edit" % d["id"]
+    at.update({"the dictionary": "/dictionary/", "the texts": "/texts/", "the names of a video": "/names/video/%s/" % m["video"]})
     at["a note"] = note(s, m["readers"]["en"])
     at["a note's edit"] = at["a note"] + "/edit"
     [f] = s.tree.glob("root/youtube/videos/*/%s/video.json" % m["video"])
@@ -352,3 +353,35 @@ def counted(s):
     if s.sent:
         s.sent.update(state="done", result={"words": 12})
     s.at = ""
+
+
+for _theme in ("dark", "auto"):
+    @scene("app/%s chosen" % _theme, shelf="device")
+    def chosen(s, theme=_theme):
+        """The person's choice is kept by Parseh; the WebView is a new one and knows nothing of it."""
+        phone(s)
+        import prefs
+        prefs.set_settings({"parseh_theme": {"v": theme, "at": 5}}, "Phone")
+        s.opens("/")
+
+
+@scene("app/a computer")
+def computer(s):
+    s.door()
+    s.opens("/")
+
+
+@scene("app/every bar", shelf="device")
+def bars(s):
+    """Every page of the app, and of each the scripts a browser waits for before it draws (hub-bars.py)."""
+    phone(s)
+    from urllib.parse import urljoin, urlsplit
+    written = ["/lib/%s.js" % n for n in ("parseh", "pagezoom", "explain", "guidelink", "devkit", "appbar")]       # written into the page where the parser is
+    waits, at = {}, everywhere(s)
+    for name, url in at.items():
+        html = s.doors.get(url).text
+        head = re.findall(r'<script([^>]*)src="([^"]+)"([^>]*)>', html[:html.lower().index("</head>")])
+        waits[name] = written + [urlsplit(urljoin("http://x" + url, src)).path for a, src, b in head if not re.search(r"\b(defer|async)\b", a + b)]
+    s.note("at", at)
+    s.note("waits", waits)
+    s.opens("/")

@@ -3664,12 +3664,28 @@ def books_page_write(why=""):
                      if r.returncode else ""}
 
 
-def shelf_stamp_of(kind):
+SHELF_KINDS = ("books", "videos", "decks", "docs", "texts", "names", "words")
+
+
+def shelf_stamp_of(kind, of=lambda name: ""):
     """The stamp of one shelf as this install has it now (/api/shelf-stamp): the books' from make_index.shelf_stamp,
-    the videos' and the decks' from make_index.dir_stamp over sync's own shelves (the folders the pages draw)."""
+    the videos', the decks' and the studio documents' from make_index.dir_stamp over sync's own shelves (the folders
+    the pages draw); the Texts', one book's or video's names and one pair of Words from make_index.files_stamp, `of`
+    naming which (the query's own words) -> the stamp, or None: no such thing."""
     import syncunits
+    if kind == "texts":
+        return make_index.files_stamp(str(syncunits.SHELVES["texts"]))
+    if kind == "words":
+        pair = "%s-%s" % (of("code"), of("gloss"))
+        return make_index.files_stamp(os.path.join(str(syncunits.SHELVES["words"]), pair)) if syncunits.word_pair_ok(pair) else None
+    if kind == "names":
+        import namespage
+        found = namespage._where({"book": of("book") or None, "video": of("video") or None}, book_dir, video_dir)
+        return make_index.files_stamp(found[1], deep=False) if found else None
     if kind == "books":
         return make_index.shelf_stamp(booklib.BOOKS_DIR)
+    if kind == "docs":
+        return make_index.dir_stamp(str(syncunits.SHELVES["library"]), "meta.json")
     root = syncunits.SHELVES.get("videos" if kind == "videos" else "exercises")
     if not root:
         root = ytpages.VIDEOS if kind == "videos" else str(sys.modules["decks"].DIR) if "decks" in sys.modules else ""
@@ -5301,15 +5317,17 @@ class Handler(SimpleHTTPRequestHandler):
         # here and puts the counts on its cards.  Two numbers a book, from the reader's head (make_index.stats)
         # A SHELF'S STAMP (a0.8.5): an open page of the videos or the decks -- the mobile shelves and the computer's
         # pages alike -- asks it when it is shown again and draws itself again when it moved (sync took a thing away
-        # or brought one while the tab was hidden).  ?kind=books | videos | decks; the books' is the Books page's.
+        # or brought one while the tab was hidden).  ?kind= one of SHELF_KINDS; the books' is the Books page's;
+        # names is of one book or video (&book= or &video=), words of one pair (&code=&gloss=).
         if path == "/api/shelf-stamp":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
             kind = (self.query.get("kind") or [""])[0]
-            return self.send_json({"ok": True, "kind": kind, "stamp": shelf_stamp_of(kind)}
-                                  if kind in ("books", "videos", "decks")
-                                  else {"ok": False, "error": "kind is books, videos or decks"},
-                                  200 if kind in ("books", "videos", "decks") else 400)
+            if kind not in SHELF_KINDS:
+                return self.send_json({"ok": False, "error": "kind is one of " + ", ".join(SHELF_KINDS)}, 400)
+            stamp = shelf_stamp_of(kind, lambda name: (self.query.get(name) or [""])[0])
+            return self.send_json({"ok": True, "kind": kind, "stamp": stamp} if stamp else {"ok": False, "error": "no such thing"},
+                                  200 if stamp else 404)
         if path == "/books/__glossing":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
@@ -9548,12 +9566,12 @@ class Handler(SimpleHTTPRequestHandler):
             cmd += ["--narration", want]
         if opts.get("force"):
             cmd.append("--force")
-        self._step_status = 0
+        self._step_failed = None
         ok, log, err = self._run_steps(
             [("estimate", cmd, b.dir),
              ("reader", [os.path.join(LIB, "tex2html.py")], b.dir),
              ("library page", [os.path.join(LIB, "make_index.py")], ROOT)])
-        if not ok and self._step_status == tstamp.REAL_TIMES:
+        if not ok and self._step_failed == ("estimate", tstamp.REAL_TIMES):
             # nothing was written.  `real_times` is what the page offers its box on; the tool's own sentence names
             # an option of the terminal, so the page is told in words of its own.
             m = re.search(r"covers (\d+) subparagraphs? already timed for real \(([^)]*)\)", log or "")
@@ -9688,8 +9706,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return False, "\n".join(log), "%s did not run" % what
             log.append((r.stdout + r.stderr).strip())
             if r.returncode:
-                self._step_status = r.returncode
+                self._step_failed = (what, r.returncode)
                 return False, "\n".join(log), "%s failed (%s)" % (what, os.path.basename(c[0]))
+            if c[0].endswith("timestamp.py"):
+                pathlock.synctouch.touch(cwd)       # a program wrote the times in the book: it tells the change log nothing
         return True, "\n".join(log), ""
 
     def _rebuild(self, b):

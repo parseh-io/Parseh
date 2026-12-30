@@ -11,31 +11,36 @@ const flat = async (t, s) => (await t.text(s)).replace(/\s+/g, ' ').trim();
 const SHEET = '.wd-sheet';
 const fold = (t, s) => t.see(s => { const d = document.querySelector(s); d.open = true; }, s).then(() => t.settle());
 
-/* ---------------- every page and every sheet inside the screen */
+/* ---------------- every page and every sheet inside the screen (a page with nothing on it is inside any screen: HOLDS is what
+   each has to show) */
+const HOLDS = {'the door': '[data-words-page=door] .wd-card, [data-words-page=door] main a', 'the pair': '[data-wd-levels-card]', 'Your words': '[data-wl-row]',
+  'a word': '[data-wl-sets] .wd-btn', 'the study page': '#study-stage .exercise'};
 const PAGES = [
   ['the door', () => '/words/?all', []],
   ['the pair', () => PAIR, [['the reset', '[data-wd-reset]', 'details.wd-settings'], ['a new set', '[data-wl-set-new]'], ['More… of a set', '[data-wl-set-more]'], ['Add a word', '[data-wd-add-here]']]],
   ['Your words', () => LIST, [['the filters', '[data-wl-filter-open]'], ['Forget all words…', '[data-wl-forget-all]']]],
   ['a word', WORD, [['Forget this word', '[data-wl-forget]:not([data-unit])'], ['Add to a set…', '[data-wl-set-open]']]],
   ['the study page', () => PAIR + 'study', [['Add a word', '[data-wd-add]']]]];
-const inside = async (t, at_) => {
+// (a phone's sheet has the whole width; a computer's floats in the middle, however narrow its window)
+const inside = async (t, at_, floats = false) => {
   for (const [name, path, sheets] of PAGES) {
     await t.open(path(t));
-    t.eq(await t.sideways(), 0, `${at_}: ${name} is no wider than the screen`);
+    t.eq([await t.shown(HOLDS[name]), await t.sideways()], [true, 0], `${at_}: ${name} is there, and no wider than the screen`);
     for (const [what, button, under] of sheets) {
       if (under) await fold(t, under);
       if (!await t.shown(button)) { t.eq(what, 'the filters', `${at_}: only the filters can stand in the page itself`); continue; }
       await t.press(await reach(t, button));
-      const b = await t.box(SHEET), one = b.W <= 600;
+      const b = await t.box(SHEET), one = b.W <= 600 && !floats;
       t.eq([b.left >= -.5, b.right <= b.W + .5, await t.sideways(), one ? b.w >= b.W - 2 : b.w <= 580 && Math.abs(b.left - (b.W - b.right)) <= 2], [true, true, 0, true], `${at_}: ${name}, ${what}: the sheet ${one ? 'has the whole width' : 'is a column in the middle'}`);
       await t.key('Escape');
     }
   }
 };
-for (const w of [320, 360, 390, 412])
-  page(`look: every page and sheet at ${w} px`, at('door', 'mobile'), async t => {
+// a phone's browser, and a computer's window made as narrow: the buttons of a finger and those of a mouse are not of one size
+for (const [form, whose] of [['mobile', ''], ['desk', ', a computer\'s window']]) for (const w of [320, 360, 390, 412])
+  page(`look: every page and sheet at ${w} px${whose}`, at('door', form), async t => {
     await t.resize(w, 844);
-    await inside(t, w + ' px');
+    await inside(t, w + ' px' + whose, form === 'desk');
     const bar = () => t.see(() => { const b = [...document.querySelectorAll('header.topbar,header.m-topbar,.parseh-bar')].find(e => e.getClientRects().length), k = [...b.querySelectorAll('a,button,.brand,.m-where,.where')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => e.getBoundingClientRect()), m = k.map(r => r.top + r.height / 2);
       return {h: b.getBoundingClientRect().height, spread: Math.max(...m) - Math.min(...m), right: Math.max(...k.map(r => r.right))}; });
     const study = await bar();
@@ -48,8 +53,9 @@ for (const form of APP)
   page('look: every page and sheet in the app, ' + form, at('app/door', form), t => inside(t, form));
 
 /* ---------------- a sheet that asks where: on every device, or on this one */
-for (const form of ['desk', 'mobile'])
-  page('look: a sheet with two choices, ' + form, at('pair', form), async t => {
+for (const [form, w] of [['desk', 0], ['mobile', 0], ['desk', 390]])
+  page('look: a sheet with two choices, ' + form + (w ? `, ${w} px` : ''), at('pair', form), async t => {
+    if (w) await t.resize(w, 844);
     await t.later('1 other devices');
     await t.open(WORD(t));
     await t.press('[data-wl-forget]');

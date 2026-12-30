@@ -92,3 +92,19 @@ def _(t):
     with mock.patch.object(door._Wire, "setsockopt", lambda self, *a: told.append(a)):
         d.get("/__work")
     t.eq([serve.Handler.disable_nagle_algorithm, [a[-1] for a in told]], [True, [True]], "the connection is told not to wait")
+
+
+# every page and question whose module is loaded at its first use
+LATE = ("/", "/__ready", "/__hub/counts", "/studio/", "/studio/api/library", "/exercises/", "/settings/latex/", "/settings/skills/", "/settings/prompts/", "/settings/speech/",
+        "/settings/backups/", "/settings/devices/", "/settings/languages/", "/settings/reading-help/", "/settings/lm-likelihood/", "/settings/arasaac/", "/settings/about/",
+        "/settings/analysis/", "/licences/", "/later/", "/lookup/", "/books/add/", "/m/books/", "/m/videos/", "/youtube/", "/youtube/add/", "/clips/", "/anki/sync/", "/__shell",
+        "/__prompt/options", "/__work", "/m/settings")
+
+
+@test("what loads at its first use is there for whoever asks")
+def _(t):
+    import latexdraw
+    for app in (True, False):
+        d = A.door(t, app=app)
+        latexdraw.compiler = lambda *_a, **_k: None     # (what this computer has installed is not asked)
+        t.eq([(p, s) for p, s in ((p, d.get(p).status) for p in LATE) if s >= 500], [], "%s: every page and question answers" % ("the app" if app else "a computer"))
