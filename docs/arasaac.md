@@ -103,7 +103,7 @@ piece's *Start again* were three names for one press); `JOB` stays what the page
 
 **A fault found on the way and mended for everything**: an embed put in with the cursor still at the top of a page that nobody had clicked in (a figure, a recording, a video, an exercise) went in **above the front matter**, and the page stopped being its language (the preview falls back to the first the toolbox has). `insertStandaloneLine` now puts it below.
 
-**Proved** by `tests/test_arasaacsearch.py` (folding, ranking, the flags, pages, a request not well made, changes on the disk), `tests/test_pictogram_picker.py` (the routes of the toolbox and the studio, the gate, the files, the pages) and `tests/pictogram_picker.mjs` (a real browser, both the toolbox's server and the studio's own, on an installed set of pictograms written by `tests/pictogram_world.py`: the door, the words, the keys, the editor, the exercise form, a deck, nothing installed and part of it, the three themes, a phone).
+**Proved** by `tests/test_arasaacsearch.py` (folding, ranking, the flags, pages, a request not well made, changes on the disk), `tests/smart/fn/studio-pictograms.py` (the routes of the toolbox and the studio, the gate, the files, the pages) and `tests/smart/page/studio-pictograms.mjs` (a real browser, on an installed set of pictograms written by `tests/pictogram_world.py`: the door, the words, the keys, the editor, the exercise form, a deck, nothing installed and part of it, the three themes, a phone).
 
 ## 5. The design of B and C
 

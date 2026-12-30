@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The server's part of the editor's preview in a tab of its own (a0.5.1): the reading page opened with
 `?live=1`, and the preview route asked for the finished page (`page`).  The two tabs talking, the
-double-click that lands on the text and the window given to the source are tests/studio_live.mjs.
+double-click that lands on the text and the window given to the source are tests/smart/page/studio-live.mjs.
 
     python3 -m unittest discover -s tests -p test_studio_live.py
 

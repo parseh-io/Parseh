@@ -20,8 +20,8 @@ import { taking, takes } from './taking.mjs';
 
 export const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 export const BASE = 'http://127.0.0.1:8000';                  // an address nobody listens on: every request ends here
-const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs', START = '2026-01-15T09:00:00Z', STOP = 30000;
-const real = {timeout: globalThis.setTimeout, clear: globalThis.clearTimeout};
+const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs', START = '2026-01-15T09:00:00Z', STOP = 30000, STILL = 90000;
+const real = {timeout: globalThis.setTimeout, clear: globalThis.clearTimeout, every: globalThis.setInterval, unevery: globalThis.clearInterval};
 const UA = (m, d) => `Mozilla/5.0 (Linux; Android 14; ${d}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/151.0.7922.34${m ? ' Mobile' : ''} Safari/537.36`;
 const PHONE = UA(true, 'Pixel 8 Build/AP2A.240805.005'), TABLET = UA(false, 'SM-X710 Build/UP1A.231005.007');
 /* THE FORMS: the launcher's seven (tests/lib/applaunch.mjs, the same sizes), a computer, a phone's browser.  kb: the share
@@ -134,7 +134,22 @@ export function inPage() {
   if (window.MediaRecorder) { const stop = MediaRecorder.prototype.stop; MediaRecorder.prototype.stop = function () { if (this.state !== 'inactive') heard(this, 'stop', 'error'); return stop.apply(this, arguments); }; }
   for (const n of ['readAsArrayBuffer', 'readAsDataURL', 'readAsText']) { const f = FileReader.prototype[n]; FileReader.prototype[n] = function () { heard(this, 'loadend'); return f.apply(this, arguments); }; }
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
-  S.drawn = async () => { await turn(); await new Promise(go => raf(go)); await turn(); };
+  // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
+  //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
+  let dot = null, fade = null;
+  const frame = () => new Promise(go => {
+    if (!dot || !dot.isConnected) {
+      dot = fade = null;
+      if (document.documentElement && document.body) {
+        dot = document.documentElement.appendChild(Object.assign(document.createElement('i'), {ariaHidden: 'true'}));
+        dot.style.cssText = 'position:fixed!important;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0';
+        fade = dot.animate([{opacity: 0}, {opacity: .001}], {duration: 1e9});
+      }
+    }
+    if (fade) fade.play();
+    raf(() => { if (fade) fade.pause(); go(); });
+  });
+  S.drawn = async () => { await turn(); await frame(); await turn(); };
   S.look = async () => {
     const one = await S.once(), out = S.out;
     if (one.busy) return one;
@@ -146,8 +161,9 @@ export function inPage() {
     await S.drawn();
     let ended = 0;
     for (const a of document.getAnimations()) {
-      if (a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
+      if (a === fade || a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
       if (Number.isFinite(a.effect.getComputedTiming().endTime)) { try { a.finish(); ended++; } catch (_) { /* taken away meanwhile */ } }
+      else if (a.playState === 'running') a.pause();          // one without an end goes by the computer's time: it stands
     }
     if (ended) await S.drawn();
     const imgs = [...document.images].filter(i => !i.complete && i.loading !== 'lazy').length + [...document.querySelectorAll('audio,video')].filter(m => m.networkState === 2 && m.readyState < 1).length;
@@ -168,7 +184,7 @@ function drawn(v) {
 let browser = null;
 export async function openBrowser() {
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true,
-    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
+    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
   return browser;
 }
 export const closeBrowser = () => browser && browser.close();
@@ -178,12 +194,15 @@ const hang = (p, what, ms) => { let t; return Promise.race([p, new Promise((_, n
 /* ---------------- one test */
 /* `faults` and `cover`: prove.py's.  cover -> out.cover = {file: [[from, to], ...]}, what of each script and style was used */
 export async function play(test, ...more) {
-  const out = await played(test, ...more);
+  // a test that stands still is a red, with the last thing it asked: its browser, or the process behind its page, says no more
+  const life = {at: performance.now(), doing: 'the scene is set', test}; let watch;
+  const still = new Promise(go => { watch = real.every(() => { if (performance.now() - life.at > STILL) go([{name: 'the test ran to its end', ok: false, seen: `it stood still for ${STILL / 1000} s, after: ${life.doing}`}]); }, 2000); });
+  const out = await Promise.race([played(life, test, ...more), still]).finally(() => real.unevery(watch));
   // the stage's own tests (page/tools.mjs): the checks that must be red there
   for (const name of test.opts.reddens || []) { const c = out.find(c => c.name === name); if (c) Object.assign(c, {ok: !c.ok, seen: c.ok ? 'it was green' : null}); else out.push({name, ok: false, seen: 'said nothing'}); }
   return out;
 }
-async function played(test, where, faults = [], cover = false) {
+async function played(life, test, where, faults = [], cover = false) {
   const out = [], HANG = faults.length ? 6000 : STOP, o = test.opts, f = FORMS[o.form || 'desk'];
   if (!f) throw Error(`no such form: ${o.form}`);
   const line = await Line.open(where), sc = await line.say({do: 'start', scene: o.scene, faults: faults.filter(f => f.file.endsWith('.py')), cover});
@@ -211,6 +230,7 @@ async function played(test, where, faults = [], cover = false) {
     const youtube = o.youtube && tube(t, o.youtube);
     const gone = e => { if (!/closed|already handled|navigat|aborted|Invalid InterceptionId/i.test(e.message)) errors.push('the stage could not answer: ' + e.message); };
     const ask = async (method, path, headers, body) => {
+      life.at = performance.now(); life.doing = `the process behind the page, asked ${method} ${path}`;
       const mine = `${app ? 'app' : mobile ? 'mobile' : ''} ${path}`;
       if (method === 'GET' && SHARED.test(path) && shared.has(mine)) return broken(faults, path, shared.get(mine));
       const r = await line.say({do: 'ask', method, path, headers: {...headers, host: '127.0.0.1:8000', connection: 'close', ...(body ? {'content-length': String(body.length)} : {})}, at: passed}, body);
@@ -218,6 +238,7 @@ async function played(test, where, faults = [], cover = false) {
       if (method === 'GET' && SHARED.test(path) && !r.waiting) { shared.set(mine, r); return broken(faults, path, r); }
       return r;
     };
+    t.fetched = path => ask('GET', path, {cookie: `parseh_app_key=${KEY}`}, null);
     const give = async (route, r) => {
       answered.add(route.request());
       const headers = Object.fromEntries(r.headers.filter(([k]) => !/^(content-length|connection|cache-control|transfer-encoding|content-encoding-x)$/.test(k)));
@@ -280,7 +301,7 @@ async function played(test, where, faults = [], cover = false) {
     ctx.on('response', r => { if (r.status() >= 400 && !(o.refusals || []).some(x => x.test(r.url()))) errors.push(`${r.status()} ${r.request().method()} ${r.url().slice(BASE.length)}`); });
 
     /* TIME: move the page's clock, and the server's with it, and let what fell due be answered and drawn */
-    const lookAt = q => hang(q.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (q.isClosed()) return null; if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
+    const lookAt = q => (life.at = performance.now(), life.doing = 'a look at ' + q.url(), hang)(q.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (q.isClosed()) return null; if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
                             () => 'the page drew what it was told', HANG);
     // (a page nobody has opened anything in yet is no page of Parseh's)
     const look = async () => { const all = (await Promise.all(pages.filter(q => q.url() !== 'about:blank').map(lookAt))).filter(Boolean), some = k => all.some(l => l[k]);
@@ -444,7 +465,7 @@ async function played(test, where, faults = [], cover = false) {
 /* THE APP'S BRIDGE: tests/app_bridge.js, the launcher's own stand-in, answered here (t.app: what the test sets) */
 async function bridge(ctx, t) {
   const app = t.app = {calls: [], files: [], free: 16 * 1024 ** 3, network: 'wifi', sync: 'open-only', saved: []};
-  await ctx.exposeBinding('__parsehLauncher', (_src, method, args) => {
+  await ctx.exposeBinding('__parsehLauncher', async (_src, method, args) => {
     app.calls.push({method, args: args.map(a => typeof a === 'string' && a.length > 200 ? a.length + ' characters' : a)});
     switch (method) {
       case 'deviceId': return 'smart-device';
@@ -457,6 +478,9 @@ async function bridge(ctx, t) {
       case 'network': return app.network;
       case 'scanCode': return app.scan || null;
       case 'save': case 'share': app.saved.push({name: args[0], type: args[1], bytes: atob(args[2] || '').length}); return {saved: true, shared: true, path: '/downloads/' + args[0]};
+      // the server's own file: the app asks for it itself, with the key, and the page never has its bytes
+      case 'saveUrl': { const r = await t.fetched(args[0]), name = args[1] || (/filename="?([^";]+)/i.exec((r.headers.find(([k]) => k === 'content-disposition') || [])[1] || '') || [])[1] || args[0].split('?')[0].split('/').pop();
+        if (r.status !== 200) return {saved: false, name}; app.saved.push({name, type: (r.headers.find(([k]) => k === 'content-type') || [])[1] || '', bytes: r.body.length}); return {saved: true, path: '/downloads/' + name, name}; }
       case 'pickFile': return app.files.length ? {queued: true, files: app.files.splice(0)} : {queued: false};
       default: throw Error('the bridge has no ' + method);
     }

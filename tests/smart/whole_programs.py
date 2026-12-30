@@ -3,7 +3,7 @@
 computer has one.  Started by journey/core-programs.mjs, one part a process, in a folder of its own; the rest of the sections are
 fn/core-whole-….  Internal: under tests/, which no release carries.
 
-    python3 tests/smart/whole_programs.py PART FOLDER     PART: scripts lua languages books studio build dictionary
+    python3 tests/smart/whole_programs.py PART FOLDER     PART: scripts lua languages books studio build dictionary certificates
     -> its last line: {"checks": [{"name", "ok", "seen"}], "skipped": [...]}, or for `scripts` {name: the script}
 """
 import glob
@@ -163,11 +163,20 @@ def dictionary():
         f(T)
 
 
+def certificates():
+    """The authority of this computer's own and what it signs: serve.py with the real openssl."""
+    if not shutil.which("openssl"):
+        return skip("no openssl: no certificate is made")
+    import cases
+    import certificates as C
+    cases.cases(T, C.CertificateTests)
+
+
 if __name__ == "__main__":
     part, where = sys.argv[1:]
     T = fn.Checks()
     T.tmp = Path(where)
     if part not in ("dictionary", "scripts"):
         W.use(T)
-    got = {"scripts": scripts, "lua": lua, "languages": languages, "books": books, "build": build, "studio": studio, "dictionary": dictionary}[part]()
+    got = {"scripts": scripts, "lua": lua, "languages": languages, "books": books, "build": build, "studio": studio, "dictionary": dictionary, "certificates": certificates}[part]()
     print("\n" + json.dumps(got if part == "scripts" else {"checks": T.out, "skipped": W.SKIPPED}, ensure_ascii=False))

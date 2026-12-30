@@ -48,6 +48,5 @@ the same priority as the browser. a0.5.7 moved all of it out:
 - The page answers at the click ("Starting…", before the POST returns), asks for the status once a second (0.7 s where there is no activity list)
   and draws its own `<progress>` only there.
 - Tests: `tests/test_latex_batch.py` (the helper's work with the TeX left out; the server's side with a stand-in process; the routes; the books; and the
-  REAL helper: nice 19 for it and its TeX, killed with its parent) and `tests/latex_batch.mjs` (63 drawings made for real, the pill, the hub's
-  panel, Stop, a failure, a reload, a studio with no hub, and a library of 120 more documents: the answer in a moment, the hub quick meanwhile,
-  pages opened to and fro with no failed request). `studio_harness.py --latex-slow=SECONDS` gives the bar time to be looked at.
+  REAL helper: nice 19 for it and its TeX, killed with its parent) and `tests/smart/page/studio-latex-batch.mjs` with
+  `page/studio-home.mjs` (the button, the pill, the hub's panel, Stop, a failure, a reload).

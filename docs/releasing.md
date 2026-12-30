@@ -141,7 +141,7 @@ release updated to this one (step 5).
 While a version is being built, by the owner or by agents working side by side, suites run through one script on this
 computer, `~/.cache/parseh-tests-tmp/suite-run.sh <command>`. It gives **four parallel slots** (the owner, 2026-12-05;
 two since a0.7.5): up to four suites at once, **each in its own worktree**. A worktree never runs two at once:
-`tests/decks.mjs` checks that the real `exercises/` and `markdown/library/` are untouched, and a unit run beside it
+some checks ask that the checkout is as it was, and a unit run beside it
 rewrites `books/index.html`.
 
 ```bash
@@ -240,7 +240,7 @@ alone has a cause nobody has found yet; a red in step 1 is breakage to be explai
 **Finding the cause.** `tests/repeat.py` runs one suite again and again and says how often it was red, and why:
 
 ```bash
-python3 tests/repeat.py studio_audio -n 20
+python3 tests/repeat.py reach -n 20
 ```
 
 Most of the flaky checks failed rarely on a quiet computer and often on a loaded one, which is the computer they
@@ -249,7 +249,7 @@ cores at a load of a dozen or so, twice or three times what it was when they wer
 temporary folders and ports:
 
 ```bash
-for i in 1 2 3 4; do python3 tests/repeat.py studio_audio -n 3 & done; wait
+for i in 1 2 3 4; do python3 tests/repeat.py reach -n 3 & done; wait
 ```
 
 `--stress K` pins the suite to K cores that K busy loops also use. It slows everything evenly, so it found few of

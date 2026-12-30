@@ -408,3 +408,61 @@ def _(t):
     names = [x["name"] for x in run.told([run.HERE / "fn" / "tools.py"])[str(run.HERE / "fn" / "tools.py")]]
     t.eq([n for n in names if n.startswith("made in a loop")], ["made in a loop: uno", "made in a loop: due"], "both are there")
     t.eq(len(names), len({*names}), "each once")
+
+
+@test("a program that only speaks: its lines by the test's clock, its end, and one that never ends until it is stopped")
+def _(t):
+    import subprocess
+    import time
+    t.stand()
+    ran = t.models.runs("ffmpeg", says=["frame=1", "frame=2"], takes=3, code=1)
+    t0 = time.time()
+    r = subprocess.run(["ffmpeg", "-i", "a.mp3"], capture_output=True, text=True, env={"A": "1"}, cwd="/")
+    t.eq((r.stdout, r.returncode, round(time.time() - t0)), ("frame=1\nframe=2\n", 1, 6), "what it said, how it ended, six seconds later")
+    t.eq((ran[0].words, ran[0].env, ran[0].cwd, ran[0].stopped), (["ffmpeg", "-i", "a.mp3"], {"A": "1"}, "/", False), "how it was started")
+    ran = t.models.runs("latexmk", ends=False)
+    p = subprocess.Popen(["latexmk", "x.tex"], stdout=subprocess.DEVNULL)
+    t.eq(p.poll(), None, "it runs")
+    p.terminate()
+    t.eq((ran[0].returncode, ran[0].stopped), (-15, True), "and it was stopped")
+
+
+@test("a site that is asked the whole question, and a fault that reaches the studio's own server")
+def _(t):
+    import urllib.request
+    import broken
+    import serve
+    import web
+
+    class Site:
+        def asked(self, req):
+            return web.Answer(req.full_url, req.get_header("X-a").encode())
+    web.answers((r"^https://x\.org/", Site()))
+    t.eq(urllib.request.urlopen(urllib.request.Request("https://x.org/1", headers={"X-a": "whole"})).read(), b"whole", "its headers too")
+    t.door()
+    line = [x for x in (broken.ROOT / "markdown/app/server.py").read_text(encoding="utf-8").split("\n") if x.startswith("def set_base(")][0]
+    broken.put([{"file": "markdown/app/server.py", "from": line, "to": "FAULTY = 88\n\n\n" + line}])
+    t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
+
+
+@test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
+def _(t):
+    import rows
+    at = t.tmp / "tests"
+    for d in ("lib", "baseline"):
+        (at / d).mkdir(parents=True)
+    (at / "here.mjs").write_text("", encoding="utf-8")
+    (at / "tiers_table.py").write_text("TABLE = {\n    'test_gone.py': ('gate', 'x'),\n    'test_never.py': ('gate', 'x'),\n}\n", encoding="utf-8")
+    (at / "lib" / "tiers.json").write_text('{"gate": ["gone", "here"],\n "slow": {"here": 2, "gone": 3}}\n', encoding="utf-8")
+    (at / "baseline" / "b.json").write_text(json.dumps({"items": [{"name": "tests/gone.mjs"}, {"name": "tests/here.mjs"}]}, indent=1), encoding="utf-8")
+    drops, lane = at / "DROPPED-a0.8.8.tsv", t.tmp / "1.tsv"
+    drops.write_text("suite\tcheck\twhy\tnow\na\tb\tc\td\n", encoding="utf-8")
+    lane.write_text("suite\tcheck\twhy\tnow\na\tb\tother\twords\nx\ty\tz\tw\n", encoding="utf-8")
+    said = []
+    for _k in range(2):
+        rows.rows(t.tmp, [lane], {"gone", "test_gone"}, said.append)
+    t.eq((at / "tiers_table.py").read_text(encoding="utf-8"), "TABLE = {\n    'test_never.py': ('gate', 'x'),\n}\n", "the table: a name nobody ever had is left alone")
+    t.eq((at / "lib" / "tiers.json").read_text(encoding="utf-8"), '{"gate": ["here"],\n "slow": {"here": 2}}\n', "the tiers, their lines as they were")
+    t.eq([x["name"] for x in json.loads((at / "baseline" / "b.json").read_text(encoding="utf-8"))["items"]], ["tests/here.mjs"], "the record")
+    t.eq(drops.read_text(encoding="utf-8"), "suite\tcheck\twhy\tnow\na\tb\tc\td\nx\ty\tz\tw\n", "the dropped checks")
+    t.eq(said[-1], "nothing to take out or put in", "and a second time there is nothing to do")

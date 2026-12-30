@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The server tests/decks.mjs drives: the real routes on a TEMPORARY studio
+"""A server for journeys and suites of the decks: the real routes on a TEMPORARY studio
 library and a TEMPORARY exercises/ store, seeded with a few decks.
 
     python3 tests/decks_harness.py studio   markdown/app/server.py's handler:

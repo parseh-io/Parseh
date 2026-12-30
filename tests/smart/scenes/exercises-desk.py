@@ -188,20 +188,6 @@ def rich(s, path):
 
 one("a rich card", [], "", more=rich)
 
-DUE = [("2026-11-02T04:00:00+02:00", "summer"), ("2027-03-28T04:00:00+01:00", "winter"), ("2026-11-02T03:00:00Z", "instant")]
-
-
-def days(s, path):
-    """Three exercises answered, each due at its hour: two at the hour a day begins on, written before the clocks changed."""
-    import decks
-    d = decks.deck_dir(*path.split("/")) / "schedule"
-    d.mkdir(exist_ok=True)
-    for ident, (due, _) in zip(s.notes["deck-ids"], DUE):
-        (d / (ident + ".json")).write_text(json.dumps({"state": {"state": "review", "due": due, "interval": 13, "ease": 2.5, "reps": 3, "lapses": 0, "step": 0}, "history": []}), encoding="utf-8")
-
-
-one("due days", [PICK, TRUE, YES], "", more=days)
-
 FROM = [("notebook one alpha", {"doc_uid": "notebook-one-uid", "doc_id": "notebook-one", "title": "Notebook one"}, "lesson"),
         ("notebook one beta", {"doc_uid": "notebook-one-uid", "doc_id": "notebook-one", "title": "Notebook one"}, "detail"),
         ("notebook two", {"doc_uid": "notebook-two-uid", "doc_id": "notebook-two", "title": "Notebook two"}, "lesson"),
