@@ -18,7 +18,7 @@ journey('print: on the paper, by the real programs', {install: {args: ['{port}']
       try { got = JSON.parse(text(r.stdout).trim().split('\n').at(-1)); } catch { /* said below */ }
       t.ok(r.code === 0 && got.checks.length + got.skipped.length > 0, `it ran: ${f.join(' ')}`, text(r.stderr).slice(-900));
       for (const c of got.checks) t.ok(c.ok, `${f[0]}, ${c.name}`, c.seen);
-      for (const s of got.skipped) console.log(`   not asked here: ${f[0]}: ${s}`);
+      for (const s of got.skipped) t.notRun(`${f[0]}: ${s}`);
       if (Deno.env.get('PRINT_TIMES')) console.log(`   ${f.join(' ')}: ${((Date.now() - at) / 1000).toFixed(1)} s`);
     }
   };

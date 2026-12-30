@@ -6,6 +6,9 @@
     python3 tests/smart/run.py words kit             the files whose name has one of these words
     python3 tests/smart/run.py --only "the pair"     the tests whose name has it
     python3 tests/smart/run.py --journeys            the journeys too (kind C: a real server and a real browser)
+    python3 tests/smart/run.py --old                 the old suites of carries.txt too (riding.py)
+    python3 tests/smart/run.py --modules             the plain Python modules too, tests/test_*.py (modules.py)
+    python3 tests/smart/run.py --all                 THE WHOLE CHECK: all of these, and one summary at its end
     python3 tests/smart/run.py --prove words         each fault of faults/ put in: its checks must go red (prove.py)
     python3 tests/smart/run.py --prove words --find 8    and a fault looked for, for each check that has none
     -v names every check; --at-once N; --record FILE
@@ -13,14 +16,17 @@
 WHAT IT DOES.  Parseh's modules are read once, with the clock already standing still; each file of function tests runs
 in a fork of that process, behind the guard (fn.py).  Then one deno and one Chromium play the page tests, each page with
 a fork of its own behind it that answers what it asks (scene.py).  Exit 0: every check green.  1: a red, named with what was seen.  Nothing is run twice
-and nothing is skipped.
+and nothing is skipped: what could not be asked on this computer (no translator, no dictionary) is said at the end, NOT RUN
+HERE, with why.  A run takes the processors that are free when it starts, and ends with all it started, however it is ended.
 """
 import argparse
+import contextlib
 import json
 import os
 import pickle
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -32,7 +38,103 @@ sys.path.insert(0, str(HERE))
 import clock  # noqa: E402
 
 RUN = [None]
-REAL = clock.REAL["perf_counter"]
+REAL, REAL_SLEEP = clock.REAL["perf_counter"], clock.REAL["sleep"]
+
+
+KEEPER = [None]                         # the end of a pipe: while it is held this run is alive (keeper)
+
+
+def end(pid):
+    """This program of the run's and all it started, also what has a session of its own."""
+    kids, tree = {}, [pid]
+    for p in filter(str.isdigit, os.listdir("/proc") if os.path.isdir("/proc") else ()):
+        try:
+            with open("/proc/%s/stat" % p) as f:
+                kids.setdefault(int(f.read().rsplit(")", 1)[1].split()[1]), []).append(int(p))
+        except (OSError, IndexError, ValueError):
+            pass
+    for p in tree:                                    # (it grows as it is read)
+        tree += kids.get(p, [])
+    for kill, p in ((os.killpg, pid), *((os.kill, p) for p in tree)):
+        try:
+            kill(p, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def keeper(folder):
+    """A process beside the run that waits for its end, also one it does not know of (kill -9): then it ends what the run
+    started and has not ended, and takes its folder away."""
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid:
+        os.close(r)
+        KEEPER[0] = w
+        return pid
+    code = 1
+    try:
+        os.close(w)
+        os.setsid()
+        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(s, signal.SIG_IGN)
+        live = set()
+        with os.fdopen(r) as f:
+            for line in f:
+                (live.add if line[0] == "+" else live.discard)(int(line[1:]))
+        for g in live:
+            end(g)
+        REAL_SLEEP(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
+        code = 0
+    finally:
+        os._exit(code)
+
+
+@contextlib.contextmanager
+def started(p):
+    """A program of the run's, the first of a group of its own: it and all it started end with this block, and with the run."""
+    os.write(KEEPER[0], b"+%d\n" % p.pid) if KEEPER[0] is not None else None
+    try:
+        yield p
+    finally:
+        end(p.pid)
+        p.wait()
+        os.write(KEEPER[0], b"-%d\n" % p.pid) if KEEPER[0] is not None else None
+
+
+def with_us():
+    """Called in a fork of the run's: it ends when the run ends."""
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, signal.SIG_DFL)
+    if KEEPER[0] is not None:
+        os.close(KEEPER[0])
+        KEEPER[0] = None
+    if PRCTL:
+        PRCTL(1, signal.SIGKILL, 0, 0, 0)         # PR_SET_PDEATHSIG
+
+
+try:
+    import ctypes
+    PRCTL = ctypes.CDLL(None).prctl
+except (ImportError, OSError, AttributeError):    # (not Linux: it ends when it has done what it was given)
+    PRCTL = None
+
+
+def idle():
+    """(what the processors had nothing to do for, all they had) since the computer was started, in its own ticks."""
+    try:
+        with open("/proc/stat") as f:
+            n = [int(x) for x in f.readline().split()[1:9]]
+        return n[3] + n[4], sum(n)
+    except OSError:
+        return None
+
+
+def share(before):
+    """How many tests at once: half the processors that had nothing to do since `before`, and at least 2, at most 8."""
+    cpus, now = os.cpu_count() or 4, idle()
+    free = cpus if not (before and now) or now[1] == before[1] else cpus * (now[0] - before[0]) / (now[1] - before[1])
+    return max(2, min(8, round(free / 2)))
 
 
 def memory():
@@ -93,6 +195,7 @@ def fork(jobs, run, many):
             pid = os.fork()
             if pid == 0:
                 code = 0
+                with_us()
                 try:
                     os.makedirs(keep)
                     tempfile.tempdir = keep
@@ -159,7 +262,6 @@ def play_file(path, only, out, faults, cover, folder):
 
 
 def make_shelf(name, out, _folder):
-    import contextlib
     import io
     import scene
     tree = os.path.join(out, "shelf-" + name)
@@ -186,7 +288,9 @@ def attended(shares, run, folder, many=0):
                 os.unlink(old)
     end, theirs = os.pipe()                           # read to its end when the last process of theirs has ended
     with open(said, "wb") as out:
-        ps = [subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs]) for args in shares]
+        ps = [subprocess.Popen(DENO + ["play", path, *map(str, args)], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, pass_fds=[theirs], start_new_session=True) for args in shares]
+    for p in ps:
+        os.write(KEEPER[0], b"+%d\n" % p.pid) if KEEPER[0] is not None else None
     os.close(theirs)
     kids, notes, told, written = set(), [], REAL(), None
 
@@ -211,6 +315,7 @@ def attended(shares, run, folder, many=0):
             pid = os.fork()
             if pid == 0:
                 code = 1
+                with_us()
                 try:
                     door.close()
                     keep = tempfile.mkdtemp(prefix="page-", dir=run)
@@ -233,6 +338,7 @@ def attended(shares, run, folder, many=0):
             break
     for p in ps:
         p.wait()
+        os.write(KEEPER[0], b"-%d\n" % p.pid) if KEEPER[0] is not None else None
     t0 = REAL()
     while kids:
         kids -= {pid for pid in kids if os.waitpid(pid, os.WNOHANG)[0]}
@@ -261,9 +367,24 @@ MADE = set()                            # the shelves this run has
 def scenes():
     import scene
     for f in sorted(HERE.glob("scenes/*.py")):
-        if f.stem not in scene.LOADED:
-            scene.LOADED[f.stem] = load(f)
+        name = "scenes/" + f.name
+        if f.stem not in scene.LOADED and name not in scene.BROKEN:
+            had = dict(scene.SCENES), dict(scene.SHELVES)
+            try:
+                scene.LOADED[f.stem] = load(f)
+            except Exception:                         # noqa: BLE001 -- a red of its own (unread) and of who names it: the others go on
+                import traceback
+                scene.BROKEN[name] = traceback.format_exc()[-1500:]
+                for d, was in zip((scene.SCENES, scene.SHELVES), had):       # nothing of half a file
+                    d.clear()
+                    d.update(was)
     return scene
+
+
+def unread(words):
+    """The files of scenes/ that could not be read, a red each, in a run of everything and in one that asks for them."""
+    return [{"file": f, "test": "the file", "kind": "A", "ms": 0, "checks": [{"name": "it can be read", "ok": False, "seen": why}]}
+            for f, why in scenes().BROKEN.items() if f.endswith(".py") and (not words or any(w in Path(f).stem for w in words))]
 
 
 def told(files):
@@ -274,6 +395,7 @@ def told(files):
     pid = os.fork()
     if not pid:
         code = 1
+        with_us()
         try:
             os.close(r)
             import fn
@@ -298,6 +420,19 @@ def told(files):
     if os.waitpid(pid, 0)[1]:
         raise SystemExit("the function tests could not be read (above: why)")
     return pickle.loads(said)
+
+
+def named(journeys, old, plain):
+    """The names a word on the command line may be a part of."""
+    yield from (f.stem for d in ("fn", "page", "scenes") for f in HERE.glob(d + "/*"))
+    if journeys:
+        yield from (f.stem for f in HERE.glob("journey/*.mjs"))
+    if old:
+        import riding
+        yield from (x["suite"] for x in riding.listed())
+    if plain:
+        import modules
+        yield from modules.names()
 
 
 def tests_of(words, only):
@@ -333,7 +468,7 @@ def shelves_for(tests, run, many):
     jobs = [(make_shelf, (n, folder)) for n in sorted(want - {None} - MADE)]
     for (_, args), (r, _s) in zip(jobs, fork(jobs, run, many)):
         if isinstance(r, Exception):
-            raise SystemExit("the shelf %s could not be made: %s" % (args[0], r))
+            scene.BROKEN["the shelf " + args[0]] = str(r)[-1500:]          # a red of each test that asks for it
         MADE.add(args[0])
     return folder
 
@@ -359,7 +494,7 @@ def play(jobs, run, many, say=print):
     js = [k for k, j in enumerate(jobs) if not j["test"].get("python")]
     if js:
         # two browsers: what drives a page is one thread, and it is what the pages wait for (they are not waits for a time)
-        n = min(BROWSERS, len(js))
+        n = min(BROWSERS, len(js), max(1, many // 2))
         shares = [(os.path.join(run, "jobs-%d.json" % i), os.path.join(run, "said-%d.json" % i)) for i in range(n)]
         for i, (what, _out) in enumerate(shares):
             mine = js[i::n]
@@ -378,18 +513,27 @@ def play(jobs, run, many, say=print):
     return said
 
 
+@contextlib.contextmanager
+def folder():
+    """A folder for a part of the run, and who sees to its end."""
+    run = memory()
+    pid = keeper(run)
+    try:
+        yield run
+    finally:
+        shutil.rmtree(run, ignore_errors=True)
+        MADE.clear()
+        os.close(KEEPER[0])
+        KEEPER[0] = None
+        os.waitpid(pid, 0)
+
+
 def everything(words=(), only=(), many=8, run=None):
     """-> the record: {"said": [...], "seconds": {...}}"""
-    t0, own = REAL(), run is None
-    run = run or memory()
-    try:
-        tests = tests_of(words, only)
-        said = play([{"test": t} for t in tests], run, many)
+    t0 = REAL()
+    with contextlib.nullcontext(run) if run else folder() as run:
+        said = play([{"test": t} for t in tests_of(words, only)], run, many) + unread(words)
         return {"said": said, "seconds": {"all": round(REAL() - t0, 2)}}
-    finally:
-        if own:
-            shutil.rmtree(run, ignore_errors=True)
-            MADE.clear()
 
 
 def tell(rec, verbose=False, say=print):
@@ -404,8 +548,12 @@ def tell(rec, verbose=False, say=print):
                 say("   RED  %s\n        %s" % (c["name"], str(c["seen"]).replace("\n", "\n        ")))
             elif verbose:
                 say("   ok   %s" % c["name"])
-    n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "AB"}
-    say("%s: %d checks (%d of functions, %d of pages), %d red; %s" % ("RED" if red else "green", sum(n.values()), n["A"], n["B"], red,
+    for x in rec["said"]:
+        for why in x.get("notRun") or []:
+            say("NOT RUN HERE: %s · %s: %s" % (x["file"], x["test"], why))
+    n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "ABCDE"}
+    of = [(n[k], what) for k, what in zip("ABCDE", ("functions", "pages", "journeys", "old suites", "plain modules")) if k in "AB" or any(x["kind"] == k for x in rec["said"])]
+    say("%s: %d checks (%s), %d red; %s" % ("RED" if red else "green", sum(n.values()), ", ".join("%d of %s" % x for x in of), red,
         ", ".join("%s %.1f s" % kv for kv in rec["seconds"].items())))
     return red
 
@@ -414,14 +562,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("words", nargs="*")
     ap.add_argument("--only", action="append", default=[])
-    ap.add_argument("--at-once", type=int, default=max(2, min(8, (os.cpu_count() or 4) // 2)))
+    ap.add_argument("--at-once", type=int, help="tests at once (by itself: half the processors that are free, 2 to 8)")
     ap.add_argument("--journeys", action="store_true")
+    ap.add_argument("--old", action="store_true")
+    ap.add_argument("--modules", action="store_true")
+    ap.add_argument("--all", action="store_true")
     ap.add_argument("--prove", action="store_true")
     ap.add_argument("--find", type=int, default=0, metavar="ROUNDS")
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--record")
     ap.add_argument("--rows", action="store_true", help="take the rows of deleted files out of the lists; the words are lanes' drops.tsv")
     a = ap.parse_args()
+    a.journeys, a.old, a.modules = a.journeys or a.all, a.old or a.all, a.modules or a.all
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))       # (its end is an end like the others: what it started goes with it)
+    before = idle()
     if a.rows:
         import rows
         rows.rows(ROOT, a.words)
@@ -432,22 +586,40 @@ def main():
         print("LINT", f)
     if found:
         return 1
+    lost = [w for w in a.words if not any(w in x for x in named(a.journeys, a.old, a.modules))]
+    if lost:
+        print("no test has %s in its name: %s%s" % ("this" if len(lost) == 1 else "these", " ".join(lost), "" if a.journeys and a.old and a.modules else " (the journeys are asked with --journeys, the old suites with --old, tests/test_*.py with --modules)"))
+        return 1
+    if a.old:
+        import riding
+        riding.listed()                               # a line that names no suite is said now, not after all the rest
     t0 = REAL()
     first_start()
     warm()
+    a.at_once = a.at_once or share(before)
     if a.prove:
         import prove
         return prove.main(sys.modules[__name__], a.words, a.only, a.at_once, a.find)
     first = REAL() - t0
     rec = everything(a.words, a.only, a.at_once)
     rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
-    if not rec["said"] and not a.journeys:
-        print("no test has that name")
-        return 1
+    if a.modules:
+        import modules
+        with folder() as run:
+            c = modules.everything(a.words, run, a.at_once, REAL, started)
+        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
+    if a.old:                                         # (first those on the clock and the real ones; the journeys want the computer to themselves)
+        with folder() as run:
+            c = riding.everything(a.words, run, a.at_once // 2, REAL, started)
+        rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
     if a.journeys:
         import journeys
-        c = journeys.everything(a.words, REAL)
+        with folder():
+            c = journeys.everything(a.words, REAL, started)
         rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
+    if not rec["said"]:
+        print("no test has that name")
+        return 1
     red = tell(rec, a.v)
     if a.record:
         Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -120,11 +120,9 @@ export function stands() {
       else { if (e.type === 'pauseAt') this._innerPause(); this._innerSetTime(e.param); }
     }
   };
-  // (what <noscript> holds is read as elements where no script runs)
-  const own = document.createElement('div'), take = c._takeFirstTimer;
-  own.innerHTML = '<noscript><i></i></noscript>';
+  const take = c._takeFirstTimer;
   c.fired = 0;                                               // how many timers have run (inPage: S.did)
-  if (own.querySelector('i')) { c._takeFirstTimer = () => null; return; }
+  if (matchMedia('(scripting: none)').matches) { c._takeFirstTimer = () => null; return; }
   c._takeFirstTimer = function () { const t = take.apply(this, arguments); if (t) this.fired++; return t; };
   // between two timers the page has a turn of its own: a word to itself, where a timeout of 0 would be made 4 ms by the browser
   const post = new MessageChannel(), turns = [], timeout = c._embedder.setTimeout;
@@ -173,6 +171,8 @@ export function inPage() {
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
   // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
   //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
+  // (the page, and a suite, count its own movements: this one is not among them)
+  for (const o of [Document.prototype, Element.prototype]) o.getAnimations = new Proxy(o.getAnimations, {apply: (f, me, args) => Reflect.apply(f, me, args).filter(a => a !== fade)});
   let dot = null, fade = null, blind = false; const after = window.setTimeout.bind(window);
   const frame = () => new Promise(go => {
     if (!dot || !dot.isConnected) {
@@ -215,7 +215,7 @@ export function inPage() {
     await S.drawn();
     let ended = 0;
     for (const a of document.getAnimations()) {
-      if (a === fade || a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
+      if (a.playState === 'idle' || a.playState === 'finished' || !a.effect) continue;
       if (Number.isFinite(a.effect.getComputedTiming().endTime)) { try { a.finish(); ended++; } catch (_) { /* taken away meanwhile */ } }
       else if (a.playState === 'running') a.pause();          // one without an end goes by the computer's time: it stands
     }

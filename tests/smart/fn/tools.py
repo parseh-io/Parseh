@@ -501,6 +501,52 @@ def _(t):
     t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
 
 
+@test("a file of scenes/ that cannot be read, and a shelf that cannot be made, stop only who asks for them")
+def _(t):
+    import scene
+    R = sys.modules["__main__"]
+    at = t.tmp
+    (at / "scenes").mkdir()
+    (at / "scenes" / "zz-half.py").write_text("from scene import scene, shelf\n@shelf('zz')\ndef _(t): pass\n@scene('zz')\ndef _(s): pass\nraise ValueError('no yeast')\n")
+    (at / "scenes" / "zz-whole.py").write_text("from scene import scene\n@scene('zz/whole')\ndef _(s): pass\n")
+    was, R.HERE = R.HERE, at
+    try:
+        R.scenes()
+        t.has(scene.BROKEN["scenes/zz-half.py"], "ValueError: no yeast", "why it could not be read is kept")
+        t.eq(("zz" in scene.SCENES, "zz" in scene.SHELVES, "zz/whole" in scene.SCENES), (False, False, True), "nothing of half a file, and the next one is read")
+        t.eq([[x["file"] for x in R.unread(w)] for w in ([], ["zz-ha"], ["settings"])], [["scenes/zz-half.py"], ["scenes/zz-half.py"], []],
+             "a red in the whole run and in one that asks for it, not in another's")
+    finally:
+        R.HERE = was
+    scene.BROKEN["the shelf zz"] = "no flour"
+    t.eq(raised(RuntimeError, lambda: scene.copied("zz", str(at), str(at / "x"))), "the shelf zz could not be made: no flour", "who asks for the shelf is told")
+
+
+@test("an old suite: its line of the list, and what it says")
+def _(t):
+    import riding
+    t.eq(riding.listed("# all of them\n\napp_settings   # why\nmobile_pages real MOBILE_PARTS=background,app\n"),
+         [{"suite": "app_settings", "real": False, "env": {}, "never": None}, {"suite": "mobile_pages", "real": True, "env": {"MOBILE_PARTS": "background,app"}, "never": None}], "a name, and what it needs")
+    t.ok(riding.listed(), "the list there is can be read")
+    for line, why in (("no_such_suite", "there is no tests/no_such_suite.mjs"), ("app_settings alone", "alone is not a word of its lines"), ("app_settings never", "never (with no reason) is not")):
+        t.has(raised(SystemExit, lambda: riding.listed(line)) or "", why, "refused, with why: " + line)     # noqa: B023 -- called at once
+    # those that put the extension into a real Firefox: named, and nothing of them started (no copy of the checkout, no program)
+    was, riding.first = riding.first, None
+    try:
+        got = riding.everything(["parseh_link"], None, 2, None, None)
+    finally:
+        riding.first = was
+    t.eq([(x["test"], x["checks"], "real Firefox" in x["notRun"][0]) for x in got["said"]], [("parseh_link", [], True), ("parseh_link_dict", [], True)], "one that no run may start is said, not started")
+    out = "  ok the first\n  ok   the second\nSKIP: no dictionary here\n"
+    t.eq(riding.read(out, 0, ""), ([{"name": "the first", "ok": True, "seen": None}, {"name": "the second", "ok": True, "seen": None}], ["no dictionary here"]), "its checks, and what it could not ask")
+    red, _none = riding.read(out + "  FAIL the third: 3, not 4\nmore\n", 1, "")
+    t.eq([c["ok"] for c in red], [True, True, False], "ended red, it is red")
+    t.has(red[-1]["seen"], "FAIL the third: 3, not 4", "with the line that says why")
+    t.eq(riding.read(out, 77, "")[0][-1]["ok"], True, "77 is not a red: it asked what it could")
+    t.eq(riding.read("", 0, ""), ([], ["it asked nothing, and did not say why"]), "one that asks nothing is not green")
+    t.eq(riding.read(out, 0, " M books/index.html\n")[0][-1], {"name": "the checkout is as it was", "ok": False, "seen": " M books/index.html\n"}, "what it changed in its checkout is a red")
+
+
 @test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
 def _(t):
     import rows

@@ -39,7 +39,7 @@ journey('core: the translator that runs in the page', {install: {program, args: 
     const d = from === to ? null : await t.page.evaluate(([a, b]) => ParsehMT.which(a, b), [from, to]);
     if (d && d.runs === 'page' && !d.needs) here.push([from, to]);
   }
-  if (!here.length) { console.log('   not asked here: no translator of the page is installed (PARSEH_TEST_MT)'); t.ok(!MODELS, 'and none was named', MODELS); return; }
+  if (!here.length) { if (MODELS) t.ok(false, 'the translators named are found', MODELS); else t.notRun('no translator of the page is installed (PARSEH_TEST_MT)'); return; }
   t.eq(await t.page.evaluate(async () => (await fetch('/mt/engine/bergamot-translator-worker.wasm', {method: 'HEAD'})).headers.get('content-type')), 'application/wasm', 'the engine is served as what a browser starts it from');
   for (const [from, to] of here) {
     const said = await t.page.evaluate(async ([a, b, text]) => { try { return await ParsehMT.translate(a, b, text); } catch (e) { return 'ERROR: ' + (e && e.message); } }, [from, to, SAMPLE[from]]);
