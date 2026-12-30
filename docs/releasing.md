@@ -68,7 +68,7 @@ A step a machine enforces is a step nobody can forget. These are enforced:
 | the release workflow (`.github/workflows/release.yml`) | building over a release that is already published: a published release is never replaced. An earlier **draft** of the same tag is replaced. It marks a rehearsal's draft **pre-release** and a version's draft not. **When a release is published**, a version's own tag published as a pre-release has the mark taken off and is made the latest (a guard for step 10's one box ticked by hand); marking a release pre-release later, to withdraw it, is left alone. It runs **no test suite**. |
 | `tests/smart/fn/install-guide-site.py` | a guide page *What changed, version by version* whose `## ` headings are not the changelog's versions, in its order, with its days. |
 | `tests/smart/fn/install-version.py` | a `VERSION` that is not one line holding a version (never a rehearsal's name); a version written by hand anywhere in the code; a `README.md` that names a version (it links to the newest release instead, so it never goes stale); a kind of file Parseh keeps without a data-format number in `lib/version.py`. |
-| `tests/test_release.py` | an `export-ignore` list in `.gitattributes`, a `/dist/` rule in `.gitignore`, or a release workflow that drifted from what this page relies on (its steps and their order — check, guide, build, notes, pre-release or not, the draft — and no test suite in it) — and the builder's own refusals, each driven in a scratch repository. |
+| `tests/smart/fn/install-release.py` | an `export-ignore` list in `.gitattributes`, a `/dist/` rule in `.gitignore`, or a release workflow that drifted from what this page relies on (its steps and their order — check, guide, build, notes, pre-release or not, the draft — and no test suite in it) — and the builder's own refusals, each driven in a scratch repository. |
 
 **Not enforced — this page is the only guard:** that the suites were run
 at all (GitHub runs none: they need a browser and the whole toolchain, which
@@ -613,7 +613,7 @@ steps after it keep theirs.
 
 What nobody looks at before publishing, since then: a real install of
 `<previous>` taken to this version and back through its pages, and what it
-holds used afterwards. `tests/test_updater.py` holds the updater's rules on
+holds used afterwards. `tests/smart/fn/install-update.py` holds the updater's rules on
 small made-up releases; the first real install to take the version is
 Parseh-mine, once it is published (step 11).
 

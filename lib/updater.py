@@ -153,7 +153,7 @@ file is replaced.
 
 A TEST HOOK, AND ONLY ONE: PARSEH_UPDATE_TEST_DELAY, seconds to wait after
 each file written, makes the window in which a test kills the helper half
-way (tests/test_updater.py).  Unset, it costs nothing.
+way (tests/smart/journey/install-programs.mjs).  Unset, it costs nothing.
 """
 import errno
 import hashlib

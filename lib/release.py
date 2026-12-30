@@ -87,7 +87,7 @@ writes no zip.
 
 WHAT A BUILD REFUSES: the traps that have bitten somebody, checked on the
 archive itself, so that a careless edit of .gitattributes fails here and not
-in somebody's install (audit() below; tests/test_release.py holds
+in somebody's install (audit() below; tests/smart/fn/install-release.py holds
 .gitattributes' own list):
   - a folder Parseh writes into, missing -- git archive keeps no empty
     folder, and clips/README.md, exercises/README.md and the .gitkeeps are
