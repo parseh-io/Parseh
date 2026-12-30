@@ -17,13 +17,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[2]
 import syncbuilds  # noqa: E402
 import syncunits  # noqa: E402
 import texwrite  # noqa: E402
-from test_sync_end_to_end import ask  # noqa: E402
-from test_sync_jobs_end_to_end import switches, until  # noqa: E402
-from test_sync_pairing import Install  # noqa: E402
+from two.exchange import ask  # noqa: E402
+from two.jobs import switches, until  # noqa: E402
+from two.pairing import Install  # noqa: E402
 
 PARSEH_TIER = "full"
 BOOK = "/books/italian/mini-it"
@@ -207,7 +207,3 @@ class Results(unittest.TestCase):
         made, now = self.made()
         self.assertEqual(made["reader"], now)
         self.assertNotEqual(made["pdf"], now, "no PDF was made of it")
-
-
-if __name__ == "__main__":
-    unittest.main()

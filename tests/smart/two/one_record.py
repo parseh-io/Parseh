@@ -24,9 +24,9 @@ import threading
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-from test_sync_end_to_end import ask, sources, until  # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two.exchange import ask, sources, until  # noqa: E402
 import work_record  # noqa: E402
 
 
@@ -181,7 +181,3 @@ class OneRecord(unittest.TestCase):
         self.assertIn("recovering", [w["phase"] for x in b_lines if "error" not in x for w in x["work"]],
                       "and B hears it")
         self.assertFalse(os.path.exists(os.path.join(self.A.tree, "config", "sync", "applying.json")))
-
-
-if __name__ == "__main__":
-    unittest.main()

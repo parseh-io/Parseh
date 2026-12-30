@@ -26,7 +26,7 @@ import tempfile
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
 
 from synctree import SyncTree                   # noqa: E402
 import prefs                                    # noqa: E402
@@ -36,7 +36,7 @@ import syncpeer                                 # noqa: E402
 import syncroutes                               # noqa: E402
 from wait import until                          # noqa: E402  the shared wait (tests/wait.py)
 import heldport         # noqa: E402
-from test_sync_pairing import Install, _die_with_parent  # noqa: E402
+from two.pairing import Install, _die_with_parent  # noqa: E402
 
 
 def fake_partner(pid, name, **more):
@@ -225,7 +225,7 @@ class Installs(unittest.TestCase):
         i.tree, i.port = tree, held.port
         i.log = open(os.path.join(self.base, name + ".log"), "w")
         i.proc = held.popen(
-            [sys.executable, os.path.join(HERE, "sync_harness.py"), "serve", tree, str(held.port)],
+            [sys.executable, os.path.join(HERE, "smart", "two", "install.py"), "serve", tree, str(held.port)],
             stdout=i.log, stderr=subprocess.STDOUT, env=dict(os.environ, **env),
             preexec_fn=_die_with_parent if sys.platform.startswith("linux") else None)   # never left behind
         return i
@@ -320,7 +320,3 @@ class Installs(unittest.TestCase):
             self.assertEqual(self.A.dev("state")[1]["partners"], [])
         finally:
             os.kill(self.C.proc.pid, 18)        # SIGCONT
-
-
-if __name__ == "__main__":
-    unittest.main()

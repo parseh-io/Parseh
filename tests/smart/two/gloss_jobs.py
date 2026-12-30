@@ -24,10 +24,10 @@ import time
 import unittest
 from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-from test_sync_end_to_end import ask  # noqa: E402
-from test_sync_jobs_end_to_end import until, switches  # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two.exchange import ask  # noqa: E402
+from two.jobs import until, switches  # noqa: E402
 import texwrite as X  # noqa: E402
 
 READER = "/books/persian/mini-fa/reader/"
@@ -163,7 +163,3 @@ class GlossJob(unittest.TestCase):
             return len(words) > 1 and all(w in page for w in words) and \
                 ("glossa-qui" in page) == ("glossa-qui" in words) and words
         until("the page of the text here", same, wait=60)
-
-
-if __name__ == "__main__":
-    unittest.main()

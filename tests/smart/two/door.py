@@ -33,14 +33,14 @@ import time
 import unittest
 import heldport  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
 LIB = os.path.join(os.path.dirname(HERE), "lib")
 
 import network          # noqa: E402
 import prefs            # noqa: E402
 import synclog          # noqa: E402
 import syncpeer         # noqa: E402
-from test_sync_pairing import Install   # noqa: E402
+from two.pairing import Install   # noqa: E402
 
 
 def own_address():
@@ -173,7 +173,7 @@ class PairedDoor(unittest.TestCase):
         out = self.save_network({"paired": False})
         self.assertTrue(out["moving"], out)
         self.until(lambda: knock(IP, port), False)
-        self.assertTrue(knock("127.0.0.1", port), "this computer still reaches A")
+        self.until(lambda: knock("127.0.0.1", port), True)       # this computer still reaches A: the socket moves, and for a moment nobody listens
         st = A.dev("state")[1]
         self.assertFalse(st["door"])
         self.assertEqual(len(st["partners"]), 1, "the partner is kept, only shut out")
@@ -207,7 +207,3 @@ class PairedDoor(unittest.TestCase):
         page = A.post_get("/settings/devices/")
         i = page.index("data-door-shut")
         self.assertIn("hidden", page[page.rindex("<", 0, i):page.index(">", i)])
-
-
-if __name__ == "__main__":
-    unittest.main()

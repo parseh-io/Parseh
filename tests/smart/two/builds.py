@@ -29,9 +29,9 @@ import tempfile
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-from test_sync_pairing import Install  # noqa: E402
-from test_sync_end_to_end import ask, until, rules  # noqa: E402
+HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "tests")
+from two.pairing import Install  # noqa: E402
+from two.exchange import ask, until, rules  # noqa: E402
 
 BOOK = "books/english/three"
 UID = "book:english/three"
@@ -190,7 +190,3 @@ class BuildsEndToEnd(unittest.TestCase):
         st, svg = get(self.B, "/latex/%s.svg" % key)
         self.assertEqual(st, 200)
         self.assertIn(b"<svg", svg)
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)

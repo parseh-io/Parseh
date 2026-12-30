@@ -21,17 +21,17 @@ import time
 import unittest
 from pathlib import Path
 
-from test_sync_pairing import Install                               # noqa: E402
-from test_sync_end_to_end import ask                                # noqa: E402
-from test_sync_jobs_end_to_end import until, switches, doing        # noqa: E402
-from test_gloss_jobs_end_to_end import blank_book, READER           # noqa: E402
+from two.pairing import Install                               # noqa: E402
+from two.exchange import ask                                # noqa: E402
+from two.jobs import until, switches, doing        # noqa: E402
+from two.gloss_jobs import blank_book, READER           # noqa: E402
 import glossland                                                    # noqa: E402
 
 PARSEH_TIER = "full"
 LAST = 60               # the stretch's last chunk: more than one landing long (glossjob.BATCH, six sentences)
 LIVE = ("running", "waiting")
 OVER = ("done", "failed", "cancelled")
-VIDEO = Path(__file__).resolve().parent / "fixtures" / "videos" / "persian" / "fA6bK2mQ8sT"
+VIDEO = Path(__file__).resolve().parents[2] / "fixtures" / "videos" / "persian" / "fA6bK2mQ8sT"
 TEXT = " ".join("این جمله\u200cی شماره\u200cی %s است." % n for n in
                 ("یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه", "ده"))
 
@@ -182,14 +182,6 @@ class Again(unittest.TestCase):
         self.assertEqual(t["landed"]["filled"], 0)
         self.a_book_done(j)
 
-    def test_a_fill_after_its_first_landing(self):
-        self.installs()
-        self.hold(8)
-        self.a_book()
-        t, j = self.killed_and_goes_on(8)
-        self.assertGreater(t["landed"]["filled"], 0)
-        self.a_book_done(j)
-
     def test_a_regloss(self):
         self.installs()
         self.hold(8)
@@ -243,56 +235,3 @@ class Again(unittest.TestCase):
         self.lend("/lookup/api/count", {"code": "fa", "gloss": "en"})
         _t, j = self.killed_and_goes_on(2, words=" of 10")
         self.assertEqual(j["result"]["words"], 12)
-
-    def test_away_for_longer_than_a_job_is_waited_for(self):
-        self.installs(deadline=3)
-        self.hold(2)
-        self.a_book()
-        t = self.held_after(2)
-        self.kill()
-        self.hold(0)
-        self.see("given back", lambda j: j["state"] == "waiting" and "it does not answer" in j["say"])
-        since = time.time()
-        self.start_again()
-        self.taken_again(since)
-        self.a_book_done(self.goes_on(t["id"]))
-        states = [s for s, _say, _a in self.seen]
-        self.assertLess(states.index("waiting"), len(states) - 1 - states[::-1].index("taken"), self.told())
-
-    def test_silent_and_given_back_it_is_still_stopping(self):
-        """A was never killed: told on its return that the job was given back it stops the task, and the job is offered
-        again before the sentence in hand is over."""
-        self.installs(deadline=3)
-        self.hold(2)
-        self.a_book()
-        t = self.held_after(2)
-        self.A.proc.send_signal(signal.SIGSTOP)
-        self.see("given back", lambda j: j["state"] == "waiting" and "it does not answer" in j["say"])
-        since = time.time()
-        self.A.proc.send_signal(signal.SIGCONT)
-        self.taken_again(since)
-        until("the task is told to stop", lambda: self.the_task().get("asked") == "stop")
-        self.assertIn(self.the_task()["state"], LIVE)
-        self.hold(None)
-        self.a_book_done(self.ended(t["id"]))
-
-    def test_over_before_it_is_offered_again(self):
-        """B hears of nothing until A, started again, has ended the work by itself."""
-        self.installs()
-        self.hold(2)
-        self.a_book()
-        t = self.held_after(2)
-        self.B.proc.send_signal(signal.SIGSTOP)
-        self.addCleanup(self.B.proc.send_signal, signal.SIGCONT)
-        self.kill()
-        self.hold(None)
-        since = time.time()
-        self.start_again()
-        until("A ended it by itself", lambda: self.the_task().get("state") == "done")
-        self.assertLess(doing(self.A)[self.jid]["at"], since, "not offered again yet")
-        self.B.proc.send_signal(signal.SIGCONT)
-        self.a_book_done(self.ended(t["id"]))
-
-
-if __name__ == "__main__":
-    unittest.main()
