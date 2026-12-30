@@ -526,10 +526,17 @@ def _(t):
 def _(t):
     import riding
     t.eq(riding.listed("# all of them\n\napp_settings   # why\nmobile_pages real MOBILE_PARTS=background,app\n"),
-         [{"suite": "app_settings", "real": False, "env": {}}, {"suite": "mobile_pages", "real": True, "env": {"MOBILE_PARTS": "background,app"}}], "a name, and what it needs")
+         [{"suite": "app_settings", "real": False, "env": {}, "never": None}, {"suite": "mobile_pages", "real": True, "env": {"MOBILE_PARTS": "background,app"}, "never": None}], "a name, and what it needs")
     t.ok(riding.listed(), "the list there is can be read")
-    for line, why in (("no_such_suite", "there is no tests/no_such_suite.mjs"), ("app_settings alone", "alone is not a word of its lines")):
+    for line, why in (("no_such_suite", "there is no tests/no_such_suite.mjs"), ("app_settings alone", "alone is not a word of its lines"), ("app_settings never", "never (with no reason) is not")):
         t.has(raised(SystemExit, lambda: riding.listed(line)) or "", why, "refused, with why: " + line)     # noqa: B023 -- called at once
+    # those that put the extension into a real Firefox: named, and nothing of them started (no copy of the checkout, no program)
+    was, riding.first = riding.first, None
+    try:
+        got = riding.everything(["parseh_link"], None, 2, None, None)
+    finally:
+        riding.first = was
+    t.eq([(x["test"], x["checks"], "real Firefox" in x["notRun"][0]) for x in got["said"]], [("parseh_link", [], True), ("parseh_link_dict", [], True)], "one that no run may start is said, not started")
     out = "  ok the first\n  ok   the second\nSKIP: no dictionary here\n"
     t.eq(riding.read(out, 0, ""), ([{"name": "the first", "ok": True, "seen": None}, {"name": "the second", "ok": True, "seen": None}], ["no dictionary here"]), "its checks, and what it could not ask")
     red, _none = riding.read(out + "  FAIL the third: 3, not 4\nmore\n", 1, "")

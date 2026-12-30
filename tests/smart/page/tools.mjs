@@ -367,3 +367,15 @@ page('shared: the person thought better of it', {...at(), share: 'cancelled'}, a
   await t.press('#go');
   t.eq(await t.see(() => said), ['AbortError'], 'the page is told');
 });
+page('a frame that lets nobody write innerHTML (YouTube\'s) has the clock too', at(), async t => {
+  await t.see(() => new Promise(done => {
+    window.ticked = 0;
+    const f = document.createElement('iframe');                 // (the inner one has the outer's rule from its first moment)
+    f.srcdoc = '<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for \'script\'">' +
+      '<iframe srcdoc="<script>setTimeout(() => { top.ticked++; }, 1000)</' + 'script>"></iframe>';
+    f.onload = done; document.body.appendChild(f);
+  }));
+  t.eq(await t.see(() => window.ticked), 0, 'its second has not come');
+  await t.move(1000);
+  t.eq(await t.see(() => window.ticked), 1, 'and comes with the page\'s');
+});

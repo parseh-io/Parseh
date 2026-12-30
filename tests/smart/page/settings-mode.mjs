@@ -2,6 +2,7 @@
 /* THE TWO INTERFACES (docs/mobile.md; lib/parseh.js Parseh.mode): the browser's and the mobile one, chosen at the top of the
    first page, kept on the device and told to the server in a cookie; and that first page in both. */
 import { page } from '../stage.mjs';
+import { faint } from './app-looks.mjs';
 
 const MOBILE = '.m-bar [data-parseh-mode=mobile], .parseh-bar:not(.m-bar) [data-parseh-mode=mobile]', BROWSER = '.m-bar [data-parseh-mode=browser], .parseh-bar:not(.m-bar) [data-parseh-mode=browser]';
 /* a browser that was never here */
@@ -108,4 +109,47 @@ page('the name is set in its own face', {scene: 'device/every door', form: 'desk
     const high = () => t.see(q => Math.round(document.querySelector(q).getBoundingClientRect().height), bar), h = await high();
     await t.page.addStyleTag({content: `${bar} .home{font:600 ${was}px/1.5 system-ui,sans-serif!important}`}); t.eq(await high(), h, `${mode}: and the bar is no higher for it`);
   }
+});
+/* ================================================================ what a person sees while it opens, scrolls and changes */
+page('the interface is known before the page is drawn', {scene: 'device/every door', form: 'mobile', open: true}, async t => {
+  await t.page.addInitScript(() => { new MutationObserver((_, o) => { if (!document.body) return; window.__first = document.documentElement.getAttribute('data-mode'); o.disconnect(); }).observe(document, {childList: true, subtree: true}); });
+  await forget(t); t.eq(await t.see(() => window.__first), 'browser', 'nothing chosen: the browser’s, when <body> is first there');
+  await t.press(MOBILE); await t.reload(); t.eq(await t.see(() => window.__first), 'mobile', 'the mobile one chosen: it');
+  await t.see(() => localStorage.removeItem('parseh_mode')); await t.reload(); t.eq(await t.see(() => window.__first), 'mobile', 'and from the cookie alone');
+});
+page('the bar goes as the first page is read, and comes back', {scene: 'device/every door', form: 'mobile', open: true}, async t => {
+  await t.resize(390, 520);
+  for (const [mode, bar] of [['browser', '.parseh-bar:not(.m-bar)'], ['mobile', '.m-bar']]) {
+    await t.see(m => { Parseh.mode.set(m); scrollTo(0, 0); }, mode); await t.settle(); await t.move(500);
+    const low = () => t.see(q => Math.round(document.querySelector(q).getBoundingClientRect().bottom), bar);
+    t.eq(await t.see(() => document.documentElement.scrollHeight > innerHeight + 120), true, `${mode}: there is more of it than the screen`);
+    await t.page.mouse.move(195, 300);
+    for (let i = 0; i < 6; i++) { await t.page.mouse.wheel(0, 60); await t.move(60); }
+    await t.move(600); await t.settle(); t.ok(await low() <= 0, `${mode}: scrolled down, the bar is off the screen`, await low());
+    await t.page.mouse.wheel(0, -40); await t.move(600); await t.settle(); t.ok(await low() > 40, `${mode}: the smallest move up brings it back`, await low());
+  }
+});
+page('the mobile first page can be read in every theme', {scene: 'device/every door', form: 'mobile', open: true, mobile: true}, async t => {
+  await t.see(() => Parseh.mode.set('mobile')); await t.settle();
+  for (const theme of ['light', 'dark', 'sepia']) {
+    const f = await faint(t, theme, '.hub-mobile .m-dname, .hub-mobile .m-dwhat, .hub-mobile .m-dfa, .hub-mobile .tag, .hub-mobile .chip, .m-brand .fa, .m-brand .lat, .m-tagline, .m-bar .home, .m-bar button, .hub-mobile .m-by a');
+    t.eq(f.out, [], theme); t.ok(f.of > 20, `${theme}: its words were read`, f.of);
+  }
+});
+page('a page with a new mobile version, and one that is not mobile', {scene: 'device/every door', form: 'desk', open: true}, async t => {
+  const door = '.hub-mobile a.m-door[href="/youtube/"]', known = () => t.see(() => Parseh.mode.pages.unshift({match: /^\/youtube\/$/, to: '/clips/'}));
+  const places = () => t.see(() => [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, r.left, r.top, r.width, r.height, getComputedStyle(e).color].join(' '); }));
+  const was = await places();
+  await t.press(MOBILE); await known();
+  t.eq(await t.see(() => ['/youtube/?q=1#t', location.origin + '/youtube/', 'https://example.org/youtube/'].map(Parseh.mode.route)), ['/clips/?q=1#t', '/clips/', 'https://example.org/youtube/'], 'its links go there, question and place kept; another site’s do not');
+  // (what the browser is about to open: the stage gives no page to a tab opened so)
+  await t.see(() => addEventListener('click', e => { window.told = [e.ctrlKey, e.target.closest('a').getAttribute('href'), e.defaultPrevented]; e.preventDefault(); }, {once: true}));
+  await t.page.locator(door).click({modifiers: ['Control']}); await t.settle();
+  t.eq(await t.see(() => told), [true, '/clips/', false], 'with Ctrl the browser is left to open it in a new tab');
+  t.eq(await t.see(() => document.querySelector('.hub-mobile a[href="/clips/"]').getAttribute('data-parseh-href')), '/youtube/', 'the door keeps its own address beside it');
+  await t.press(BROWSER); await t.page.mouse.move(1, 1); await t.see(() => { scrollTo(0, 0); document.activeElement.blur(); }); await t.settle();
+  t.eq(await places(), was, 'and in the browser’s interface everything stands where it stood');
+  await t.press(MOBILE); await t.press('.hub-mobile a.m-door:is([href="/youtube/"], [href="/clips/"])'); t.eq(new URL(t.page.url()).pathname, '/clips/', 'pressed, the door leads there');
+  t.eq(await t.see(() => { const a = Object.assign(document.createElement('a'), {href: '/books/'}), stop = e => e.preventDefault(); document.body.append(a); addEventListener('click', stop); a.click(); removeEventListener('click', stop); return [Parseh.mode.get(), a.getAttribute('href'), ...['/books/'].map(Parseh.mode.route)]; }),
+    ['mobile', '/books/', '/m/books/'], 'a page that is not a mobile one changes none of its links');
 });

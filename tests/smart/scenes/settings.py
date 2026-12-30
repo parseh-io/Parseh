@@ -38,9 +38,11 @@ class Hosts:
     def words(self, url, _data):
         self.asked.append("list")
         loc = url.rsplit("/", 1)[-1]
-        return json.dumps([{"_id": p, "keywords": [{"keyword": "%s-word-%d" % (loc, p), "type": 2, "plural": "", "meaning": "", "hasLocution": False}],
+        return json.dumps([self.record(loc, p) for p in sorted(self.dates)]).encode()
+
+    def record(self, loc, p):
+        return {"_id": p, "keywords": [{"keyword": "%s-word-%d" % (loc, p), "type": 2, "plural": "", "meaning": "", "hasLocution": False}],
                             "categories": ["a category"], "synsets": ["%08d-n" % p], "tags": ["a tag"], "lastUpdated": self.dates[p]}
-                           for p in sorted(self.dates)]).encode()
 
     def session(self, *_a, **_k):
         self.asked.append("connection")
@@ -50,6 +52,10 @@ class Hosts:
         pass
 
     def get(self, path, extra=None):
+        one = re.fullmatch(r"(?:/v1)?/pictograms/([a-z]+)/(\d+)", path)
+        if one:                                                     # a record by itself, for the pictures of a Words pack
+            self.asked.append("record")
+            return 200, Answer({}), json.dumps(self.record(one[1], int(one[2]))).encode()
         self.asked.append("picture")
         time.sleep(self.each)
         pid, size = (int(x) for x in re.fullmatch(r"/\d+/(\d+)_(\d+)\.png", path).groups())

@@ -166,3 +166,72 @@ for (const [form, scene] of [['desk', 'here'], ['mobile', 'here, let in']])
     t.has(await say(t, '.band .who'), 'let in over the Wi-Fi. You may get, update, stop and remove anything on this page.', 'mobile: it says where you are and that you may');
     t.eq(await t.see(() => [...document.querySelectorAll('#ar button, #ar .pickline, #ar .size label')].map(e => [e.textContent.trim().slice(0, 24), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] && x[1] < 44)), [], 'mobile: every button and every box’s line is a finger tall');
   });
+
+at('Stop keeps what came, and Start again fetches the rest', 'a slow host', {}, async t => {
+  await t.press('#ar [data-get]'); await later(t, 6);
+  await t.press('[data-stop]'); await later(t, 16);              // (the piece looks every 15 s while nothing it knows of runs)
+  const piece = await say(t, '#ar-left [data-task-state="stopped"]'), here = +(/Stopped: (\d+) of 60 are here and are kept/.exec(piece) || [0, 0])[1];
+  t.ok(here > 0 && here < 60, 'it says how many are here and kept', piece);
+  t.lacks(piece, 'The last try stopped', 'it is not called a failure');
+  t.eq(await say(t, '#ar-left .ptask-name'), 'The ARASAAC pictograms', 'the piece is named');
+  t.eq(await t.see(() => [...document.querySelectorAll('#ar-left button')].map(b => b.textContent)), ['Start again', 'Close'], 'Start again, or Close');
+  t.eq(await t.count('#ar-left progress.ptask-bar'), 1, 'with its bar');
+  const body = await say(t, '#ar');
+  t.has(await say(t, '[data-row="whole"]'), 'Part of it is here', 'the page says part of it is here');
+  t.has(await say(t, '[data-row="whole"]'), here + ' of 60 pictures', 'and counts what the piece counts');
+  t.has(await say(t, '.plan'), here + ' pictures are here already', 'and so does what it costs');
+  t.lacks(body, 'You stopped it', 'it is said in one place');
+  t.eq(await t.count('#ar [data-get]'), 0, 'with one Start again');
+  await t.later('what was asked');
+  await t.press('#ar-left [data-task-do="go-on"]'); await later(t, 60);
+  t.has(await say(t, '[data-row="whole"]'), 'Installed', 'Start again finishes it');
+  t.eq((await t.later('what was asked')).picture, 60 - here, 'fetching only the pictures that were not here');
+  t.eq(await t.count('#ar-left [data-task]'), 0, 'and the piece is empty');
+});
+
+at('a host that fails', 'none', {}, async t => {
+  await t.later('the hosts fail');
+  await t.press('#ar [data-get]'); await later(t, 90);
+  const why = await say(t, '#ar-left [data-task-state="failed"]');
+  t.ok(/the pictures' host said it was busy \(500\), after \d+ tries/.test(why), 'a sentence says what happened', why);
+  t.lacks(why, 'Traceback', 'and nothing of the program\'s');
+  t.has(why, 'Start again goes on from there', 'and what to do');
+  t.lacks(await say(t, '#ar'), 'The last try stopped', 'said once');
+  t.eq((await t.texts('#ar [data-get]')).filter(x => /Start again/.test(x)), [], 'with one Start again');
+  await t.later('the hosts answer again');
+  await t.press('#ar-left [data-task-do="go-on"]'); await later(t, 60);
+  t.has(await say(t, '[data-row="whole"]'), 'Installed', 'and Start again finishes it');
+});
+
+at('the pictures of a Words pack only', 'a Words pack', {}, async t => {
+  t.has(await say(t, '#ar [data-words]'), 'Pictures for Words only · 3 pictures', 'a button of its own says how many');
+  t.eq(await t.count('#ar [data-get]'), 1, 'beside Get it');
+  await t.press('#ar [data-words]'); await later(t, 20);
+  const whole = await say(t, '[data-row="whole"]');
+  t.has(whole, 'pictures for Words only: 3 of 3 pictograms', 'the three come, said as what they are');
+  t.lacks(whole, 'Part of it is here', 'and are never called a part');
+  t.has((await t.texts('#ar [data-get]')).join(), 'Get every pictogram', 'getting them all is a button of its own');
+  const asked = await t.later('what was asked');
+  t.eq([asked.list, asked.picture], [0, 3], 'no whole word list was asked for');
+  await t.later('a Words pack');
+  await t.press('[data-words-update]'); await later(t, 20);
+  t.has(await say(t, '[data-row="whole"]'), '4 of 4 pictograms', 'Update fetches the one a pack added');
+  await t.open('/settings/');
+  t.has(await say(t, 'a.door[href="/settings/arasaac/"]'), 'pictures for Words only: 4', 'and Settings says it the same way');
+});
+
+at('what Settings and the licences page say of them', 'here', {}, async t => {
+  await t.open('/settings/');
+  const card = await say(t, 'a.door[href="/settings/arasaac/"]');
+  t.has(card, '20 pictograms', 'Settings says how many are here');
+  t.eq(await t.see(() => [...document.querySelectorAll('a.door[href="/settings/arasaac/"] *')].filter(e => !e.children.length).map(e => e.textContent.trim()).filter(x => /^[a-z]{2}$/.test(x))), ['en', 'fr'], 'and in which languages');
+  await t.open('/licences/');
+  t.has(await say(t, 'main.notices'), 'The pictographic symbols used are the property of the Government of Aragón', 'the licences page has the credit');
+  t.eq(await t.see(() => ['https://creativecommons.org/licenses/by-nc-sa/4.0/', '/settings/arasaac/'].map(h => !!document.querySelector(`main.notices a[href="${h}"]`))), [true, true], 'with the licence and the door linked');
+});
+
+at('what Settings says of them before', 'none', {}, async t => {
+  await t.open('/settings/');
+  const card = await say(t, 'a.door[href="/settings/arasaac/"]');
+  for (const [said, what] of [['Pictograms (ARASAAC)', 'a card for them'], ['any device let in', 'which says who may'], ['not installed', 'and that there are none']]) t.has(card, said, what);
+});

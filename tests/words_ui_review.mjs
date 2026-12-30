@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { webkit } from 'npm:playwright-core@1.52.0';
-import { launch as firefoxLaunch } from './lib/firefox_webdriver.mjs';
-import { checks, still } from './lib/check.mjs';
+import { launch as firefoxLaunch, noFirefox } from './lib/firefox_webdriver.mjs';
+import { checks, skip, still } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_ui_review.mjs
 //      ENGINES=firefox,webkit (default: firefox, and webkit where PLAYWRIGHT_BROWSERS_PATH holds Playwright's WebKit --
@@ -15,6 +15,11 @@ import { startServer } from './lib/server.mjs';
 //   B1  a choice sheet: one column of same-width choices, each with its note inside; Cancel apart, its normal height
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
+const asked = (Deno.env.get('ENGINES') || '').split(',').filter(Boolean);
+const wk = (() => { try { return [...Deno.readDirSync(Deno.env.get('PLAYWRIGHT_BROWSERS_PATH') || '/nonexistent')].some(e => /^webkit-/.test(e.name)); } catch (_) { return false; } })();
+const engines = asked.length ? asked : (noFirefox() ? [] : ['firefox']).concat(wk ? ['webkit'] : []);
+if (!engines.length) skip(noFirefox() + '; and no Playwright WebKit');
+
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 let TMP = '';   // the launcher's tree, once built
@@ -270,9 +275,6 @@ async function firefoxFace() {
   };
 }
 
-const asked = (Deno.env.get('ENGINES') || '').split(',').filter(Boolean);
-const wk = (() => { try { return [...Deno.readDirSync(Deno.env.get('PLAYWRIGHT_BROWSERS_PATH') || '/nonexistent')].some(e => /^webkit-/.test(e.name)); } catch (_) { return false; } })();
-const engines = asked.length ? asked : ['firefox'].concat(wk ? ['webkit'] : []);
 if (!engines.includes('webkit')) console.log('webkit: not run here (no Playwright WebKit under PLAYWRIGHT_BROWSERS_PATH)');   // listed: tests/notrun.json
 try {
   for (const engine of engines) {

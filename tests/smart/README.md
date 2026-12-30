@@ -77,9 +77,13 @@ command only, in a commit of their own.
 
     python3 tests/smart/run.py --all
 
-The lint, the functions, the pages, the old suites that are still there, the journeys, and one summary at the end: how many
-checks of each kind, what was red, how long, and a line `NOT RUN HERE: which: why` for what this computer could not be asked (no
-translator, no dictionary, no WebKit). A word chooses among all of them by name, as ever. `--old` and `--journeys` are the parts.
+The lint, the functions, the pages, the plain Python modules, the old suites that are still there, the journeys, and one
+summary at the end: how many checks of each kind, what was red, how long, and a line `NOT RUN HERE: which: why` for what this
+computer could not be asked (no translator, no dictionary, no WebKit). A word chooses among all of them by name, as ever, and one
+that names nothing ends the run red before it starts. `--modules`, `--old` and `--journeys` are the parts.
+
+The plain modules, `tests/test_*.py`, are run as they are by their own runner (`tests/run.py`), and its record is read
+(`modules.py`): those of its tiers gate, full and installed at once, those that ask for a time after them, one at a time.
 
 A run takes half the processors that are free when it starts (2 to 8 tests at once; `--at-once N` says otherwise). Ended in
 any way, also by `kill -9`, it takes all it started with it.
@@ -95,8 +99,9 @@ clock cost. Not on this clock: a program that Parseh starts and that sleeps by i
 One that stands still for a minute (no step, nobody at work) says who is waited for, and is red.
 
 **`carries.txt`** is the list of those that belong to the check, a line for each: the suite's name; `real` where it must run in real
-time (it runs alone then); `NAME=value` for what it finds in its environment, so that a suite can be there in two parts. A
-suite enters on the clock when it is green on it word for word and no slower than without. Each runs in a copy of the
+time (it runs alone then); `NAME=value` for what it finds in its environment, so that a suite can be there in two parts; `never` and why, where no run may
+start it (one that installs an extension into a real Firefox): it is a line NOT RUN HERE. A
+suite enters on the clock when it is green on it word for word and at most 15 s slower than without, or a tenth, the two started together. Each runs in a copy of the
 checkout of its own (`riding.py`): what it writes there is nobody else's, and a change it leaves behind is a red.
 
 ## Writing one
@@ -164,7 +169,8 @@ of the test's in place of a model or a long build. Not for a part of Parseh anot
 `t.press(sel)`, `t.until('what is waited for', () => …)`; `journey/words.mjs` is the shortest example.
 It stands on a scene, as a page test does (`scene: 'words/door'`), with a whole server behind it (`house.py`): `await t.off()`,
 `t.silent()`, `t.on()` for a computer that goes away and comes back, `await t.worker()` where the page's service worker is what is
-tried (`journey/away.mjs`). `engine: 'firefox'` is the same journey in the computer's own Firefox, for what an engine does its own way.
+tried (`journey/away.mjs`). `engine: 'firefox'` is the same journey in the Firefox Playwright keeps; without one it is
+NOT RUN HERE, unless `PARSEH_TEST_SYSTEM_FIREFOX=1` lets the tests start the computer's own, for what an engine does its own way.
 
 ## The files
 
