@@ -74,6 +74,9 @@ computer's pages and start are as they were):
   on the activity list, and is noted beside the book (`.reader-tried.json`): it is tried again by the next version or
   when the book's text changes. A build in which the app ended three times counts as failed. One sync is asked for
   when the pass is over. A book opened before its turn opens at once, with the reader it has.
+- **What an ended add had unpacked is cleared at the next start** (a0.8.8, `lib/scratch.py` `sweep_stages`):
+  `.parseh-install-*` and `.staging-*` beside its place, as large as the film. The old copy that a replacing had moved
+  away is put back first. A computer waits a day, since another program may be installing there.
 - **A reader is replaced only when it is whole** (a0.8.7, `lib/readerfiles.py`, on a computer too): every file is
   written into a hidden folder beside `reader/`, then moved. A move that was cut short is finished at the next start,
   before the first page.

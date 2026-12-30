@@ -11761,6 +11761,14 @@ def _readers_wait():
     return ""
 
 
+def _sweep_adds():
+    # what an add ended with Parseh had unpacked.  On a device no other program installs: whatever is not this one's own goes
+    try:
+        scratch.sweep_stages(ROOT, **({"age": 0} if appmode.on() else {}))
+    except OSError as e:
+        print("!! could not clear what an earlier add left: %s" % e, flush=True)
+
+
 def readers_up_to_date():
     """The books whose reader an older Parseh built, built again (a0.8.7, lib/readerpass.py): a device's only."""
     def build(book):
@@ -11836,6 +11844,7 @@ def _sweep_scratch():
 # first page?)  They run one after another in one thread, AFTER_BIND's "start-steps" entry below.
 START_AFTER_BIND = [
     ("Clearing what an earlier start left half done", _sweep_scratch, False),
+    ("Clearing what an earlier add left half done", _sweep_adds, False),
     ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
     ("Clearing files no fetch will go on with", _sweep_heavy_parts, False),
     ("Getting the studio ready", lambda: studio_started(), True),

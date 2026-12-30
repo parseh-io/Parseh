@@ -19,12 +19,16 @@ before they serve, and a test sets it to its temporary tree.  When nobody did, t
 or a script, and the answer follows serve.ROOT where a harness moved it (the way every harness points the shelves at
 its tree); failing that, a folder of this process's own in the system temp folder, removed when the process ends --
 never the checkout, which a test must not write into, and never anything a real backup goes through.
+
+A BOOK OR A VIDEO BEING ADDED is staged beside its place instead, so that the move there is a rename: staging(), unstage()
+and, at a start, sweep_stages().
 """
 import atexit
 import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 
 NAME = ".tmp"
@@ -90,3 +94,67 @@ def sweep(at=None, age=AGE, now=None):
         except OSError:
             continue
     return gone
+
+
+# ------------------------------------------------------------------------------------- staged beside their place
+STAGE = ".parseh-install-"      # a bundle unpacked (lib/bundle.py)
+VIDEO = ".staging-"             # a video from the add page (youtube/lib/ytpages.py)
+HOLD = ".parseh-replaced-"      # the one that was there, while the new one takes its place (lib/bundle.py)
+_at_work = set()
+_lock = threading.Lock()
+
+
+def staging(parent, prefix):
+    """A new hidden folder in `parent`, known as one at work until unstage(it)."""
+    with _lock:
+        stage = tempfile.mkdtemp(prefix=prefix, dir=parent)
+        _at_work.add(os.path.realpath(stage))
+    return stage
+
+
+def unstage(stage):
+    shutil.rmtree(stage, ignore_errors=True)
+    with _lock:
+        _at_work.discard(os.path.realpath(stage))
+
+
+def sweep_stages(at=None, age=AGE, now=None):
+    """Remove the staging folders a killed Parseh left (a0.8.8: Android stops an app whenever it likes, and each add it
+    stopped left all it had unpacked) -> their names.  Never one this process is working in, and none that anything was
+    written in for less than `age` seconds: on a computer another program may be installing (0: the time is not asked, and a
+    clock put back keeps nothing).
+
+    A book or a video that the stop left moved out of its place, with nothing in it yet, is put back first.  What else a
+    HOLD folder has is never touched: it may be the one copy of a recording."""
+    base = str(at) if at else root()
+    videos = os.path.join(base, "youtube", "videos")
+    parents = [videos] + [os.path.join(top, n) for top in (os.path.join(base, "books"), videos) if os.path.isdir(top)
+                          for n in sorted(os.listdir(top)) if not n.startswith(".")]
+    gone, now = [], now if now is not None else time.time()
+    for parent in parents:
+        if not os.path.isdir(parent) or os.path.islink(parent):
+            continue
+        names = sorted(os.listdir(parent))
+        for name in [n for n in names if n.startswith(HOLD)] + [n for n in names if n.startswith((STAGE, VIDEO))]:
+            path = os.path.join(parent, name)
+            with _lock:
+                try:
+                    if os.path.realpath(path) in _at_work or os.path.islink(path) or age and now - _touched(path) < age:
+                        continue
+                    if name.startswith(HOLD):
+                        for own in os.listdir(path):
+                            if not os.path.lexists(os.path.join(parent, own)):
+                                os.rename(os.path.join(path, own), os.path.join(parent, own))
+                        if not os.listdir(path):
+                            os.rmdir(path)
+                    else:
+                        shutil.rmtree(path)
+                        gone.append(name)
+                except OSError:
+                    continue
+    return gone
+
+
+def _touched(path):
+    """When anything in the folder was last written."""
+    return max([os.lstat(path).st_mtime] + [os.lstat(os.path.join(d, n)).st_mtime for d, ds, fs in os.walk(path) for n in ds + fs])

@@ -32,7 +32,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import unicodedata
@@ -75,6 +74,7 @@ CA = lazymod.module("check_annotations") # noqa: E402  the transcript parser and
 import inproc       # noqa: E402  a Python tool run without a second Python in the app mode (a0.7.1)
 import tidy as tidier          # noqa: E402  an automatic transcript, cut into sentences
 import synctouch     # noqa: E402  the change log's hint (docs/sync.md)
+import scratch       # noqa: E402  the folder a video is staged in
 import pathlock      # noqa: E402  one writer at a time per video, a temporary name of each write's own
 texwrite = lazymod.module("texwrite")   # noqa: E402  NOT_TEXT and Refused -- edit_meta reuses both rather
                      # than restating them (its own docstring says why)
@@ -2646,7 +2646,7 @@ def api_add(h):
     waveform = None              # what the door says of the sound's shape, if it was asked
     times = None
     film_got = None              # what became of the film or the sound, if there is one
-    stage = tempfile.mkdtemp(prefix=".staging-", dir=VIDEOS)
+    stage = scratch.staging(VIDEOS, scratch.VIDEO)
     sdir = os.path.join(stage, vid)
     os.makedirs(os.path.join(sdir, "parts"))
     with open(os.path.join(sdir, "transcript.txt"), "w", encoding="utf-8") as f:
@@ -2698,7 +2698,7 @@ def api_add(h):
             if times and times["kept"]:
                 wordtimes.drop(data["wordtimes"])
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        scratch.unstage(stage)
     # the tools were shown the staging path; the reader is told the real one
     out1, out2 = out1.replace(srel, rel), out2.replace(srel, rel)
     answer = {"ok": rc1 == 0 and rc2 == 0, "id": vid,

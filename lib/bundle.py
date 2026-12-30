@@ -193,7 +193,6 @@ import re
 import shutil
 import stat
 import sys
-import tempfile
 import time
 import traceback
 import zipfile
@@ -213,6 +212,7 @@ import audiofile           # noqa: E402  what a recording may be called
 import inproc              # noqa: E402  what one of our own programs prints, this thread's alone
 import version             # noqa: E402  which Parseh this is: VERSION, read once
 import background          # noqa: E402  long work gives way to the pages (a0.7.5 P2)
+import scratch             # noqa: E402  the staging folders
 
 # check_annotations is the video door's checker and lives under youtube/lib.
 # The server has that directory on sys.path already; run as a script from
@@ -343,8 +343,8 @@ NARR_FIELDS = ("audio", "transcript", "narrations")
 # books/, while a staged tree sits three deep (books/<folder>/.parseh-install-
 # xxxx/<slug>/) -- which is why the tree is nested under the staging directory
 # rather than being it.
-STAGE = ".parseh-install-"
-HOLD = ".parseh-replaced-"
+STAGE = scratch.STAGE               # (lib/scratch.py: made there, and cleared at a start after a stop)
+HOLD = scratch.HOLD
 
 # The two kinds, and what each is made of.  ONE table, read in both
 # directions: pack_* walks it to decide what goes in, install lets nothing
@@ -1861,7 +1861,7 @@ def _put(tree, dest, kind, mode):
     parent = os.path.dirname(dest)
     hold = old = None
     if os.path.exists(dest):
-        hold = tempfile.mkdtemp(prefix=HOLD, dir=parent)
+        hold = scratch.staging(parent, HOLD)
         old = os.path.join(hold, os.path.basename(dest))
         os.rename(dest, old)
     try:
@@ -1869,7 +1869,7 @@ def _put(tree, dest, kind, mode):
     except OSError as e:
         if old:
             os.rename(old, dest)             # put back exactly what was there
-            shutil.rmtree(hold, ignore_errors=True)
+            scratch.unstage(hold)
         raise BundleError("the tree could not be moved into place (%s); nothing was "
                           "changed" % e)
     if not hold:
@@ -1938,7 +1938,7 @@ def _put(tree, dest, kind, mode):
                      % (", ".join(dropped),
                         "it was" if len(dropped) == 1 else "they were"))
     if not stuck:
-        shutil.rmtree(hold, ignore_errors=True)
+        scratch.unstage(hold)
     return kept, notes
 
 
@@ -2053,7 +2053,7 @@ def install(data, replace=False, root=ROOT, as_name=None):
     parent = os.path.dirname(dest)
     made_folder = not os.path.isdir(parent)     # the first book of its language
     os.makedirs(parent, exist_ok=True)
-    stage = tempfile.mkdtemp(prefix=STAGE, dir=parent)
+    stage = scratch.staging(parent, STAGE)
     tree = os.path.join(stage, name)
     try:
         with _open(data) as z:
@@ -2079,7 +2079,7 @@ def install(data, replace=False, root=ROOT, as_name=None):
         # toolbox exactly as it was, which is the whole point of unpacking
         # beside the destination rather than into it -- down to the language
         # folder this install had to make and no longer needs
-        shutil.rmtree(stage, ignore_errors=True)
+        scratch.unstage(stage)
         if made_folder and not os.path.exists(dest):
             try:
                 os.rmdir(parent)
