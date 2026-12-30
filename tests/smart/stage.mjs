@@ -539,6 +539,12 @@ async function played(life, test, where, faults = [], cover = false) {
   c.eq(errors.filter(e => !(o.expect || []).some(x => x.test(e))), [], 'the page threw and logged no error');
   over = life.over = true;
   life.at = performance.now(); life.doing = 'all its checks were made; the browser was told to close its pages';
+  /* A page told to close while it is on its way to another address forgets it, and does not hear it said again (Chromium 1234; all
+     that hung were on their way, all that had arrived were gone in 12 ms, 2026-12-30): it arrives, loads and lives on, and the browser
+     never says that the context is gone.  So it is taken to an empty page first, where no script begins another trip.  Where the
+     other trip ends first, Playwright gives this one up, and the browser does not: its arrival is waited for.  (A page that asks
+     whether to leave stays, and is not on its way.) */
+  await Promise.all(ctx.pages().map(q => q.goto('about:blank').catch(e => /interrupted by another navigation/.test(e.message) && q.waitForURL('about:blank')).catch(() => {})));
   await ctx.close().catch(() => {});
   await line.turn.catch(() => {});
   line.close();

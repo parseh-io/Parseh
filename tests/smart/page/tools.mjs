@@ -422,3 +422,7 @@ page('a question that asks another computer is answered, also when that one says
   await t.later('back');
   t.eq(await ask(), [true], 'and there again');
 });
+page('stage: a page still on its way to a file when its test ends is closed all the same', at(), async t => {
+  await t.see(() => { const a = document.body.appendChild(document.createElement('a')); a.href = URL.createObjectURL(new Blob(['<p>a file'.repeat(4e5)], {type: 'text/html'})); setTimeout(() => a.click(), 0); });
+  t.ok(true, 'the test has said all it had to, and the page goes elsewhere');
+});
