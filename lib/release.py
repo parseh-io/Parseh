@@ -87,7 +87,7 @@ writes no zip.
 
 WHAT A BUILD REFUSES: the traps that have bitten somebody, checked on the
 archive itself, so that a careless edit of .gitattributes fails here and not
-in somebody's install (audit() below; tests/test_release.py holds
+in somebody's install (audit() below; tests/smart/fn/install-release.py holds
 .gitattributes' own list):
   - a folder Parseh writes into, missing -- git archive keeps no empty
     folder, and clips/README.md, exercises/README.md and the .gitkeeps are
@@ -864,7 +864,7 @@ def _sha256_of(path):
 
 # ------------------------------------------------------------------ links: what every address answers, asked live
 # THE OLD PLACE, written here and ONLY here, and in halves: a test keeps the old
-# account's name out of the whole tree (tests/test_project.py), and this command
+# account's name out of the whole tree (tests/smart/fn/install-project.py), and this command
 # alone has to ask the old addresses what they answer now -- `--old`, the proof
 # that GitHub's redirect after the transfer works and that the old Pages
 # address is dead.  Never write it whole.

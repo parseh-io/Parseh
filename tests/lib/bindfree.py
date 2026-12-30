@@ -124,6 +124,10 @@ def run(harness, args):
 
 
 def main():
+    if os.environ.get("PARSEH_TEST_CLOCK"):     # the suite runs on the test's clock (tests/smart/under.mjs), and so does its server
+        sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "smart"))
+        import under
+        under.attach()
     import drawday                          # tests/lib/drawday.py: the Words door draws as on one day, in every suite
     drawday.install()
     portfile, harness, args = sys.argv[1], sys.argv[2], sys.argv[3:]

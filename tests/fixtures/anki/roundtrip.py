@@ -46,9 +46,6 @@ What is checked, in order:
     takes): the deck is created under a language folder and the cards
     carry the language and the kana they went in with; notetypes.snapshot
     on the built collection reports every note type;
-  * finally the Persian models are compared to what the exporter in git
-    HEAD writes, when git can show it: those two note types may never
-    change shape (anki/README.md).
 
 Nothing here counts languages by hand: the expected note types are
 whatever the registry declares (docs/languages.md section 10 -- add a
@@ -66,7 +63,6 @@ import json
 import os
 import shutil
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -522,37 +518,6 @@ def main():
         check(len(desc) == N and all(d["matches_code"] for d in desc),
               "notetypes.describe: all %d match the code" % N)
 
-    # ---- the Persian models against git HEAD --------------------------
-    try:
-        old_src = subprocess.run(
-            ["git", "-C", ROOT, "show", "HEAD:youtube/lib/anki_export.py"],
-            capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        print("skip the HEAD comparison (git could not show the old exporter)")
-        return
-    if "def model_json(now" not in old_src:
-        print("skip the HEAD comparison (HEAD already has the generalised exporter)")
-        return
-    import importlib.util
-    path = os.path.join(tempfile.gettempdir(), "old_anki_export_%d.py" % os.getpid())
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(old_src)
-    try:
-        spec = importlib.util.spec_from_file_location("old_anki_export", path)
-        old = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(old)
-    finally:
-        os.unlink(path)
-    now = 1700000000
-    check(old.model_json(now, {}) == ax.model_json(FA_V, now, {}),
-          "Persian vocab model JSON identical to HEAD's")
-    check(old.opp_model_json(now, {}) == ax.model_json(FA_O, now, {}),
-          "Persian opposites model JSON identical to HEAD's")
-    check(old.CSS == ax.CSS, "Persian CSS identical to HEAD's")
-    fa = fixture["fa-vocab"]
-    check(old.note_fields(fa) == ax.note_fields(fa)
-          and old.note_fields(fixture["fa-opp"]) == ax.note_fields(fixture["fa-opp"]),
-          "Persian note fields identical to HEAD's")
     print("all good")
 
 

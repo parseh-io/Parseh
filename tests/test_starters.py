@@ -11,7 +11,7 @@ a thing only some languages show is one their users alone meet -- so each
 of these is asked of every starter, from the markdown it is written in to
 the page htmlgen draws of it.  (smoke.py asks the rest: that each starter
 declares its language, marks its runs as its script asks, and numbers them
-as the store does; test_starter_media.py that every file one names ships.)
+as the store does; tests/smart/fn/studio-starters.py that every file one names ships.)
 """
 import re
 import sys

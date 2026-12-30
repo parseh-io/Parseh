@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE STAGE'S OWN TESTS (stage.mjs, scene.py).  `reddens`: the checks that must be red in a test, which are then green. */
-import { page } from '../stage.mjs';
+import { page, filesOf, ROOT } from '../stage.mjs';
 
 const at = more => ({scene: 'tools', form: 'phone', open: true, ...more});
 const put = (t, html, css = '') => t.see(([h, c]) => { document.body.innerHTML = `<style>${c}</style>` + h; }, [html, css]);
@@ -79,8 +79,8 @@ page('stage: a page that asks another computer', at({reddens: ['the page asked n
   await t.settle();
 });
 page('stage: a scene that cannot be set', {scene: 'tools/cannot be set', reddens: ['the scene was set']}, async t => { t.ok(false, 'the test is not begun'); });
-for (const [scene, app] of [['tools', 'android'], ['tools/computer', null], ['tools', 'android'], ['tools/computer', null]])   // twice each, side by side with the others
-  page(`stage: the app's pages and a computer's in one browser, ${scene}, ${Math.max(0, app ? 1 : 2)}`, {scene, form: app ? 'phone' : 'desk', open: true}, async t => {
+for (const [scene, app, n] of [['tools', 'android', 1], ['tools/computer', null, 1], ['tools', 'android', 2], ['tools/computer', null, 2]])   // twice each, side by side with the others
+  page(`stage: the app's pages and a computer's in one browser, ${scene}, ${n}`, {scene, form: app ? 'phone' : 'desk', open: true}, async t => {
     t.eq(await t.attr('html', 'data-app'), app, `${scene}: what one page is given is not another's`);
   });
 page('stage: reloaded, what the page keeps is kept', at({storage: {mine: 'before'}}), async t => {
@@ -96,3 +96,247 @@ for (const form of ['phone', 'desk'])
     await put(t, `<div style="width:${t.size.w + 40}px;height:9px"></div>`);
     t.ok(await t.sideways() >= 32, form + ': forty pixels too many are seen, though a phone draws the page smaller', await t.sideways());
   });
+
+/* ---------------- sound and film in the page's time (playing.mjs) */
+// (over the page and not in its place: the page's own script goes on, and looks for what is its own)
+const over = t => t.see(() => { window.over = h => { const was = document.querySelector('#over'); if (was) was.remove(); document.body.insertAdjacentHTML('beforeend', `<div id="over" style="position:fixed;inset:0;z-index:99999;background:#fff"><style>#go{display:block;width:120px;height:60px}</style>${h}</div>`); }; });
+const wav = (t, secs, more = '') => over(t).then(() => t.see(([secs, more]) => {
+  const n = 8000 * secs, b = new DataView(new ArrayBuffer(44 + n)), s = (at, w) => [...w].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); b.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true);
+  s(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  over(`<button id="go">go</button><audio id="a" ${more}></audio>`);
+  const a = document.querySelector('#a');
+  window.said = [];
+  for (const w of ['play', 'playing', 'pause', 'ended', 'seeking', 'seeked', 'timeupdate', 'waiting']) a.addEventListener(w, () => said.push(w));
+  document.querySelector('#go').onclick = () => a.play().then(() => said.push('it plays'), e => said.push(e.name));
+  a.src = URL.createObjectURL(new Blob([b.buffer], {type: 'audio/wav'}));
+}, [secs, more])).then(() => t.settle());
+const said = (t, all) => t.see(all => { const x = said.filter(w => all || w !== 'timeupdate'); said.length = 0; return x; }, all);
+page('player: what plays, plays in the page\'s time', at(), async t => {
+  await wav(t, 4);
+  t.eq((await t.player()).length, 4, 'how long it is is read from the file');
+  await t.press('#go');
+  t.eq(await said(t), ['play', 'playing', 'it plays'], 'pressed: play, then playing, then the page is told');
+  t.eq((await t.player()).at, 0.3, 'a press gives it 300 ms, and it waits there');
+  await t.settle();
+  t.eq((await t.player()).at, 0.6, 'and another settling 300 more: it is not played away');
+  await t.move(1000);
+  t.eq(await t.player(), {at: 1.6, paused: false, ended: false, rate: 1, length: 4}, 'moved by a second, it is a second further');
+  t.eq(await said(t, true), Array(5).fill('timeupdate'), 'timeupdate comes four times a second');
+  await t.move(5000);
+  t.eq(await t.player(), {at: 4, paused: true, ended: true, rate: 1, length: 4}, 'at its end it stands');
+  t.eq((await said(t)), ['pause', 'ended'], 'and says so: pause, ended');
+  await t.press('#go');
+  t.eq((await t.player()).at, 0.3, 'played again, it begins at its start');
+  t.eq((await t.heard()).map(x => [x[1], x[2]]), [[0, 4], [0, 0.3]], 'what was heard is written down');
+});
+page('player: paused, moved, faster, over and over', at(), async t => {
+  await wav(t, 4);
+  await t.press('#go');
+  await t.see(() => { document.querySelector('#a').currentTime = 2; });
+  await t.move(500);
+  t.eq((await t.player()).at, 2.5, 'moved while it plays, it plays on from there');
+  t.eq((await said(t)).slice(3), ['seeking', 'seeked'], 'seeking, then seeked');
+  await t.see(() => { document.querySelector('#a').playbackRate = 2; });
+  await t.move(500);
+  t.eq((await t.player()).at, 3.5, 'at twice the speed, half a second is a second of it');
+  await t.see(() => document.querySelector('#a').pause());
+  await t.move(3000);
+  t.eq([(await t.player()).at, (await said(t))], [3.5, ['pause']], 'paused, it stands');
+  t.eq((await t.heard()).map(x => [x[1], x[2]]), [[0, 0.3], [2, 3.5]], 'heard: each stretch apart');
+  await t.see(() => { const a = document.querySelector('#a'); a.loop = true; a.playbackRate = 1; });
+  await t.press('#go');
+  await t.move(1000);
+  t.near((await t.player()).at, 0.8, 0.001, 'over and over: past its end it is at its start again');
+  t.lacks((await said(t)).join(' '), 'ended', 'and it never says that it ended');
+});
+page('player: a page that stops it at a second', at(), async t => {
+  await wav(t, 4);
+  await t.see(() => { const a = document.querySelector('#a'); a.addEventListener('play', () => { const look = setInterval(() => { if (a.currentTime >= 1.5) { a.pause(); clearInterval(look); } }, 40); }); });
+  await t.press('#go');
+  await t.move(3000);
+  t.near((await t.heard())[0][2], 1.5, 0.04, 'it stopped within one look of the page\'s, on any computer');
+});
+page('player: what the browser refuses', at({refusals: [/no\/such/], expect: [/no\/such/]}), async t => {
+  await wav(t, 4);
+  await t.see(() => document.querySelector('#a').play().catch(e => said.push(e.name)));
+  t.eq(await said(t), ['NotAllowedError'], 'no sound before the person has touched the page');
+  await t.see(() => { const a = document.querySelector('#a'); a.muted = true; return a.play().then(() => said.push('muted')); });
+  t.eq((await said(t)).pop(), 'muted', 'muted, it may');
+  await t.see(() => { const a = document.querySelector('#a'); a.pause(); a.muted = false; });
+  await t.press('#go');
+  await said(t);
+  await t.see(() => { const a = document.querySelector('#a'); a.src = '/no/such/sound.mp3'; });
+  await t.settle();
+  t.eq([(await t.player()).paused, (await t.player()).at], [true, 0], 'another file: it stands at its start');
+  await t.press('#go');
+  t.eq(await said(t), ['NotSupportedError'], 'a file that is not there does not play, and the page is told');
+});
+page('player: asked to play before it is read', at(), async t => {
+  await wav(t, 4);
+  await t.see(() => { const a = document.querySelector('#a'), go = document.querySelector('#go').onclick; document.querySelector('#go').onclick = () => { a.src = a.src; go(); }; });
+  await t.press('#go');
+  t.eq(await said(t), ['play', 'waiting', 'playing', 'it plays'], 'it waits, is read, and plays');
+  t.eq((await t.heard()).length, 1, 'once');
+  await wav(t, 4, 'autoplay');
+  t.ok((await t.player()).at > 0, 'autoplay: it plays by itself');
+});
+
+/* ---------------- YouTube's player (youtube.mjs) */
+const film = t => over(t).then(() => t.see(() => {
+  over('<button id="go">go</button><div id="yt"></div>');
+  window.said = [];
+  window.onYouTubeIframeAPIReady = () => { const w = n => e => said.push(e.data === null ? n : [n, e.data]); window.pl = new YT.Player('yt', {videoId: 'aaaaaaaaaaa', events: {onReady: w('ready'), onStateChange: w('state'), onError: w('error'), onPlaybackRateChange: w('rate')}}); };
+  document.querySelector('#go').onclick = () => pl.playVideo();
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => said.push('not reached'); document.body.appendChild(s);
+})).then(() => t.settle());
+const told = t => t.see(() => said.splice(0));
+page('YouTube: played, jumped, paused, ended', at({youtube: {aaaaaaaaaaa: {length: 10}}}), async t => {
+  await film(t);
+  t.eq(await told(t), ['ready'], 'it says when it is ready, and plays nothing by itself');
+  t.eq(await t.tube.state(), {at: 0, state: 5, rate: 1, muted: false, id: 'aaaaaaaaaaa'}, 'the video is there, not begun');
+  await t.press('#go');
+  t.eq(await told(t), [['state', 3], ['state', 1]], 'played: it buffers, then it plays');
+  await t.move(1000);
+  t.near((await t.tube.state()).at, 1.27, 0.001, 'in the page\'s time, from when the command has reached it');
+  t.eq(await t.see(() => { pl.seekTo(5, true); return pl.getCurrentTime() < 2; }), true, 'told to jump, it answers with the old place until the command lands');
+  await t.move(30);
+  t.eq((await t.tube.state()).at, 5, 'and then it is there');
+  await t.see(() => pl.pauseVideo());
+  await t.move(1000);
+  t.eq([(await t.tube.state()).state, (await t.tube.state()).at], [2, 5.03], 'paused, it stands');
+  t.eq(await t.tube.calls(), [['playVideo'], ['seekTo', 5, true], ['pauseVideo']], 'what the page told it is written down');
+  await told(t);
+  await t.tube.person('play');
+  await t.see(() => pl.setPlaybackRate(2));
+  await t.move(5000);
+  t.eq(await told(t), [['state', 1], ['rate', 2], ['state', 0]], 'a person plays it at its own controls; faster; and it ends');
+  t.eq((await t.heard()).map(x => x[0]), ['aaaaaaaaaaa', 'aaaaaaaaaaa', 'aaaaaaaaaaa'], 'what was heard of it is written down');
+});
+page('YouTube: a refusal, and a script that does not come', at({youtube: {aaaaaaaaaaa: {error: 150}}}), async t => {
+  await film(t);
+  await t.press('#go');
+  t.eq(await told(t), ['ready', ['error', 150]], 'a video that may not be shown says its number and does not play');
+});
+page('YouTube: not reached', at({youtube: {script: 'away'}}), async t => { await film(t); t.eq(await told(t), ['not reached'], 'the page is told'); });
+page('YouTube: late', at({youtube: {script: 'waits'}}), async t => {
+  await film(t);
+  t.eq([await told(t), await t.tube.state() ?? null], [[], null], 'its script has not come');
+  await t.tube.arrives();
+  t.eq(await told(t), ['ready'], 'and now it has');
+});
+page('YouTube: asked by a page that did not say so', at({reddens: ['the page asked no other computer']}), async t => { await film(t); });
+
+/* ---------------- two pages of one browser */
+page('two tabs: one storage, one channel, one clock', at(), async t => {
+  const b = await t.second('/m/__kit/');
+  for (const x of [t, b]) await x.see(() => { window.said = []; addEventListener('storage', e => said.push(e.key + '=' + e.newValue)); window.ch = new BroadcastChannel('tools'); ch.onmessage = e => said.push(e.data); });
+  await t.see(() => { localStorage.setItem('tools', '1'); ch.postMessage('from the first'); });
+  await t.settle();
+  t.eq([await t.see(() => said), (await b.see(() => said)).sort()], [[], ['from the first', 'tools=1']], 'what one keeps and says comes to the other, and not to itself');
+  await b.see(() => setTimeout(() => said.push('b, a second later'), 1000));
+  await t.move(1000);
+  t.eq((await b.see(() => said)).at(-1), 'b, a second later', 'moved in one, the hour is the same in both');
+  await over(t);
+  await t.see(() => over('<a id="n" href="/m/__kit/?new" target="_blank" style="display:block;width:200px;height:60px">new</a>'));
+  await t.press('#n');
+  const c = await t.opened();
+  t.has(await c.see(() => location.href), '/m/__kit/?new', 'a tab the page opened is there to be used');
+  await c.close();
+  t.eq(await t.see(() => location.search), '', 'and closed, the first is where it was');
+});
+page('two tabs: what the second one throws is said', at({reddens: ['the page threw and logged no error']}), async t => {
+  const b = await t.second('/m/__kit/');
+  await b.see(() => setTimeout(() => { throw Error('of the second'); }, 10));
+  await b.settle();
+});
+
+/* ---------------- chance */
+const three = t => t.see(() => [Math.random(), Math.random(), Math.random()]);
+page('chance: given by the test', at({chance: [0.1, 0.9]}), async t => {
+  t.eq(await three(t), [0.1, 0.9, 0.1], 'a list, one after another and over again');
+  await t.chance(0.5);
+  t.eq(await three(t), [0.5, 0.5, 0.5], 'and changed in the open page');
+});
+page('chance: the same at every run where the test says nothing', at(), async t => {
+  await t.chance(null);
+  const a = await three(t);
+  await t.chance(null);
+  t.eq(await three(t), a, 'begun again, the same numbers');
+  t.ok(new Set(a).size === 3 && a.every(x => x >= 0 && x < 1), 'which differ from each other', a);
+});
+
+/* ---------------- which files an address is made of (faults and coverage go by it) */
+page('an address answers with the files the stage says', at(), async t => {
+  // (its beginning and its end: Parseh writes a word or two into some as it gives them)
+  for (const u of ['/studio/static/app.css', '/studio/static/app.js', '/lib/devkit.css', '/youtube/lib/player.js']) {
+    const got = await t.see(u => fetch(u).then(r => r.text()), u), files = filesOf(u).map(f => Deno.readTextFileSync(ROOT + '/' + f));
+    t.eq([files.every(f => got.includes(f.slice(0, 300)) && got.includes(f.slice(-300))), Math.abs(files.join('').length - got.length) < 300], [true, true], u);
+  }
+});
+
+/* ---------------- what a page gives to take away (taking.mjs) */
+const giver = t => over(t).then(() => t.see(() => over('<button id="go">go</button><textarea id="w">some words</textarea>'))).then(() => t.settle());
+const does = (t, fn) => t.see(f => { window.said = []; document.querySelector('#go').onclick = () => Promise.resolve((0, eval)('(' + f + ')')()).then(x => said.push(x === undefined ? 'done' : x), e => said.push(e.name)); }, String(fn));
+page('copied: by every way a page has', at(), async t => {
+  await giver(t);
+  await does(t, () => navigator.clipboard.writeText('one'));
+  await t.press('#go');
+  t.eq([await t.copied(), await t.see(() => said)], ['one', ['done']], 'the clipboard given words');
+  await does(t, () => { document.querySelector('#w').select(); return document.execCommand('copy'); });
+  await t.press('#go');
+  t.eq([await t.copied(), await t.see(() => said)], ['some words', [true]], 'the older way');
+  await t.see(() => { const w = document.querySelector('#w'); w.focus(); w.setSelectionRange(0, 4); });
+  await t.key('Control+c');
+  t.eq(await t.copied(), 'some', 'the keys');
+  await t.clipboard('from elsewhere');
+  await does(t, () => navigator.clipboard.readText());
+  await t.press('#go');
+  t.eq(await t.see(() => said), ['from elsewhere'], 'and read, what another program left there');
+  await does(t, () => new Promise(go => setTimeout(go, 6000)).then(() => navigator.clipboard.writeText('late')));
+  await t.press('#go');
+  await t.move(6000);
+  t.eq([await t.see(() => said), await t.copied()], [['NotAllowedError'], 'from elsewhere'], 'copied six seconds after the press: refused, as Firefox and Safari do');
+});
+page('copied: a browser that refuses, and one that has the older way only', {...at(), clipboard: 'refused'}, async t => {
+  await giver(t);
+  await does(t, () => navigator.clipboard.writeText('one').catch(() => { document.querySelector('#w').select(); return document.execCommand('copy'); }));
+  await t.press('#go');
+  t.eq([await t.see(() => said), await t.copied()], [[false], null], 'nothing is copied, and the page is told');
+});
+page('copied: no clipboard but the older one', {...at(), clipboard: 'plain'}, async t => {
+  await giver(t);
+  await does(t, () => { document.querySelector('#w').select(); return [typeof navigator.clipboard, document.execCommand('copy')]; });
+  await t.press('#go');
+  t.eq([await t.see(() => said), await t.copied()], [[['undefined', true]], 'some words'], 'the older way works');
+});
+page('pasted: words, and a file', at(), async t => {
+  await giver(t);
+  await t.see(() => { const w = document.querySelector('#w'); w.value = ''; w.focus(); w.addEventListener('paste', e => { window.got = [...e.clipboardData.files].map(f => [f.name, f.type, f.size]); if (got.length) e.preventDefault(); }); });
+  await t.paste('سلام');
+  t.eq(await t.see(() => document.querySelector('#w').value), 'سلام', 'the words are where the focus is');
+  await t.paste({name: 'a.png', type: 'image/png', data: 'AAEC'});
+  t.eq(await t.see(() => got), [['a.png', 'image/png', 3]], 'a file is offered to the page');
+});
+page('a file handed over: made by the page, or an address of Parseh', at({scene: 'tools/computer'}), async t => {
+  await giver(t);
+  await does(t, () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['two\n'], {type: 'text/plain'})); a.download = 'è.txt'; a.click(); URL.revokeObjectURL(a.href); });
+  await t.press('#go');
+  t.eq((await t.gave()).map(f => [f.name, f.type, f.text]), [['è.txt', 'text/plain', 'two\n']], 'its name, its type, its words');
+  await t.see(() => over('<a id="go" download="look.css" href="/lib/parseh.css">x</a>'));
+  await t.press('#go');
+  const f = (await t.gave())[1];
+  t.eq([f.name, f.status, f.text.length > 1000], ['look.css', 200, true], 'and one the server has');
+});
+page('shared: taken by the other program', {...at(), share: 'taken'}, async t => {
+  await giver(t);
+  await does(t, () => navigator.share({text: 'hello', files: [new File(['x'], 'a.md', {type: 'text/plain'})]}));
+  await t.press('#go');
+  t.eq([await t.see(() => said), await t.shared()], [['done'], [{text: 'hello', files: [{name: 'a.md', type: 'text/plain', text: 'x'}]}]], 'with its words and its file');
+});
+page('shared: the person thought better of it', {...at(), share: 'cancelled'}, async t => {
+  await giver(t);
+  await does(t, () => navigator.share({text: 'hello'}));
+  await t.press('#go');
+  t.eq(await t.see(() => said), ['AbortError'], 'the page is told');
+});

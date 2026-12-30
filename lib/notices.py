@@ -13,7 +13,7 @@ WHAT IT LISTS IS NAMED ONCE.  The licences of what the reading help
 downloads are read from the downloaders themselves (getdict, getcorpus,
 the translators of lib/translators.py, getsyn, and decomposition's PACKS), which also write them into the
 file each builds -- so this page cannot say one thing while the file says
-another.  The fonts are FONTS below, which tests/test_licences.py holds to
+another.  The fonts are FONTS below, which tests/smart/fn/install-licences.py holds to
 what lib/fonts/ holds, to its README and to OFL.txt.
 """
 import html
@@ -89,7 +89,7 @@ FONT_LICENCE_FILES = ("OFL.txt", "GUST-FONT-LICENSE.txt")
 
 # Where each licence can be read.  A local copy where the toolbox has one; the
 # licence's own page otherwise.  A downloader that starts naming a licence
-# not here fails tests/test_licences.py, rather than drawing it with no link.
+# not here fails tests/smart/fn/install-licences.py, rather than drawing it with no link.
 LICENCE_URLS = {
     "GPL-3.0-or-later": "/licences/LICENSE",
     "OFL-1.1": "/lib/fonts/OFL.txt",

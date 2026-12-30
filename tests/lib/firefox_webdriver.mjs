@@ -22,7 +22,8 @@ export function firefoxPaths() {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function launch({prefs = {}, work} = {}) {
+// bidi: true gives ff.bidi, the address of the session's WebDriver BiDi socket (its events: what the page asks for, its console)
+export async function launch({prefs = {}, work, bidi = false} = {}) {
   const {bin, gd} = firefoxPaths();
   const profRoot = work || await Deno.makeTempDir({prefix: 'parseh-ff-'});
   const drv = new Deno.Command(gd, {args: ['--port', '0', '--allow-system-access', '--profile-root', profRoot],
@@ -47,7 +48,7 @@ export async function launch({prefs = {}, work} = {}) {
     return j.value;
   }
   const s = await call('POST', '/session', {capabilities: {alwaysMatch: {
-    browserName: 'firefox', acceptInsecureCerts: true,
+    browserName: 'firefox', acceptInsecureCerts: true, ...(bidi ? {webSocketUrl: true} : {}),
     'moz:firefoxOptions': {binary: bin, args: ['-headless'], prefs: Object.assign({
       'network.dns.localDomains': 'www.youtube.com,parseh.example',
       'network.trr.mode': 5,
@@ -60,7 +61,7 @@ export async function launch({prefs = {}, work} = {}) {
   const sid = s.sessionId;
   const S = p => `/session/${sid}${p}`;
   const ff = {
-    log,
+    log, bidi: s.capabilities.webSocketUrl,
     call: (m, p, b) => call(m, S(p), b),
     async install(path) { return await call('POST', S('/moz/addon/install'), {path, temporary: true}); },
     async go(url) { await call('POST', S('/url'), {url}); },

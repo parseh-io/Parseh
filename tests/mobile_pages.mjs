@@ -3544,7 +3544,7 @@ async function partDecks() {
     if (tag === 'desktop') {
       // the browser layout fills a blank from its cloud too (a0.3.1), and as
       // it always has: a word, then its blank -- which then opens no cloud
-      // (tests/blank_cloud.mjs has every way, the drag among them)
+      // (tests/smart/page/exercises-clouds.mjs has every way, the drag among them)
       const fill = (await (await fetch(B + `/exercises/api/decks/${EN.folder}/${EN.slug}`)).json())
         .items.find(it => it.subtype === 'fill-blanks');
       await page.evaluate(([k, id]) => sessionStorage.setItem(k, JSON.stringify([id])),

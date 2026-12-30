@@ -85,7 +85,7 @@ JSON object a line on standard output, and nothing else:
 - `--dry-run` walks the same steps as `skipped` and touches nothing: the way
   to try a window out.
 
-`tests/test_runtime.py` holds the protocol to this page.
+`tests/smart/fn/install-runtime.py` holds the protocol to this page.
 
 ## Toward an installer without a terminal
 

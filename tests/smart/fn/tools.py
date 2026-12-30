@@ -199,3 +199,247 @@ def _(t):
     t.eq(kinds("x.css", ".a{margin:4px}"), {"gone", "number", "rule"}, "a rule of a style taken away or changed")
     t.eq(kinds("x.py", "    # if a and b:"), set(), "a comment cannot")
     t.ok(all(json.dumps(x) for x in prove.changes("x.py", "    x = f(1)")) and sys.monitoring, "and a fault can be written down")
+
+
+@test("a wait for a thread that a plain lock holds is ended, and says which")
+def _(t):
+    held = threading.Lock()
+    held.acquire()
+    x = threading.Thread(target=held.acquire, name="the held one", daemon=True)
+    x.start()
+    was, clock.STOP = clock.STOP, 0.2
+    try:
+        said = raised(RuntimeError, lambda: x.join(2))
+    finally:
+        clock.STOP = was
+        held.release()
+        x.join()
+    t.has(said or "", "the held one", "never at rest, and its name")
+
+
+@test("a test that waits for ever is ended")
+def _(t):
+    import signal
+    held = threading.Lock()
+    held.acquire()
+    signal.setitimer(signal.ITIMER_REAL, 0.1)
+    t.has(raised(TimeoutError, held.acquire) or "", "for ever", "it is red, and the next one is played")
+
+
+# ---------------------------------------------------------------- two computers (partner.py)
+def _doc(text):
+    import store
+    store.create("# %s\n\nbuongiorno\n" % text)
+
+
+def _docs(s):
+    return sorted(json.loads(p.read_text(encoding="utf-8"))["title"] for p in (s.tree / "library").glob("**/meta.json"))
+
+
+@test("two computers: paired, synced, and each with its own")
+def _(t):
+    import partner
+    import syncid
+    s = t.stand()
+    _doc("One")
+    desk = s.partner("Desk")
+    t.eq([syncid.name(), desk.do(lambda s: __import__("syncid").name())], ["Here", "Desk"], "each is itself")
+    t.eq(s.doors.post("/settings/api/devices/state", {}).json["partners"][0]["name"], "Desk", "paired: this one knows the other")
+    t.eq(desk.post("/settings/api/devices/state", {}).json["partners"][0]["name"], "Here", "and the other this one")
+    t.eq(desk.do(_docs), [], "nothing has gone over by itself")
+    desk.sync()
+    t.eq(desk.do(_docs), ["One"], "synced from there, the document is there")
+    t.ok(("Desk", "Here", "sync.have") in partner.said() or partner.SAID == [], "what was asked is written down", partner.SAID)
+    desk.do(lambda s: _doc("Two"))
+    s.sync()
+    t.eq(_docs(s), ["One", "Two"], "synced from here, theirs is here")
+
+
+@test("two computers: one gone, one silent, an answer lost")
+def _(t):
+    import partner
+    import syncpeer
+    s = t.stand()
+    desk = s.partner("Desk")
+    pid = syncpeer.partners()[0]["id"]
+
+    def asked():
+        t0 = t.clock.now()
+        try:
+            syncpeer.call(pid, "sync.alive", {"session": "x"}, timeout=10)
+            return "answered", round(t.clock.now() - t0)
+        except (syncpeer.Unreachable, syncpeer.Refused) as e:
+            return type(e).__name__, round(t.clock.now() - t0)
+    t.eq(asked(), ("answered", 0), "there, it answers")
+    desk.gone()
+    t.eq(asked(), ("Unreachable", 0), "gone, it refuses at once")
+    desk.silent()
+    t.eq(asked(), ("Unreachable", 3), "silent, it costs what one address is given")
+    desk.back()
+    desk.loses("sync.alive", after=True)
+    partner.said()
+    t.eq(asked()[0], "Unreachable", "its answer lost: the caller has none")
+    t.eq(partner.said(), [("Here", "Desk", "sync.alive")], "though it was asked")
+    t.eq(asked(), ("answered", 0), "once, and then it answers again")
+
+
+@test("two computers: who is not paired is refused, and a third is reached")
+def _(t):
+    import syncpeer
+    s = t.stand()
+    s.partner("Desk")
+    other = s.partner("Other", paired=False)
+    t.eq(len(syncpeer.partners()), 1, "one is paired")
+
+    def pair_the_two(s, code, at):
+        return s.doors.post("/settings/api/devices/pair-enter", {"code": code, "address": at}).json
+    code = s.doors.post("/settings/api/devices/pair-start").json
+    no = other.do(pair_the_two, "WRONGONE", code["addresses"][0])
+    t.ok(not no.get("ok") and no.get("error"), "a wrong code pairs nobody, and says so", no)
+    t.ok(other.do(pair_the_two, code["code"], code["addresses"][0]).get("ok"), "the right one does")
+    t.eq(sorted(p["name"] for p in syncpeer.partners()), ["Desk", "Other"], "and both are partners")
+    other.do(lambda s: [__import__("syncpeer").remove(p["id"]) for p in __import__("syncpeer").partners()])
+    pid = next(p["id"] for p in syncpeer.partners() if p["name"] == "Other")
+    try:
+        syncpeer.call(pid, "sync.alive", {}, timeout=5)
+        said = "answered"
+    except syncpeer.Refused as e:
+        said = str(e)
+    except syncpeer.Unreachable as e:
+        said = "unreachable: %s" % e
+    t.ok(said != "answered", "one that has forgotten this computer does not answer it", said)
+
+
+@test("two computers: a device calls and is never called")
+def _(t):
+    import syncpeer
+    s = t.stand()
+    _doc("One")
+    phone = s.partner("Phone", app=True)
+    try:
+        syncpeer.call(syncpeer.partners()[0]["id"], "sync.alive", {}, timeout=5)
+        said = "answered"
+    except syncpeer.Unreachable as e:
+        said = type(e).__name__
+    t.eq(said, "Away", "called, it is away")
+    phone.sync()
+    t.eq(phone.do(lambda s: __import__("syncpeer").partners()[0]["name"]), "Here", "and it calls")
+
+
+# ---------------------------------------------------------------- the models (models.py)
+@test("a program that is a function: asked, answered, stopped")
+def _(t):
+    t.models.program("a-worker.py", lambda q: {"twice": q["n"] * 2})
+    p = subprocess.Popen(["python", "a-worker.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    p.stdin.write(b'{"n": 4}\n')
+    p.stdin.flush()
+    t.eq(json.loads(p.stdout.readline()), {"twice": 8}, "a line in, a line out")
+    t.models.stops("a-worker.py")
+    p.stdin.write(b'{"n": 5}\n')
+    t.eq((p.stdout.readline(), p.poll()), (b"", -11), "it stops with no word, and its code says so")
+    t.eq([q for _n, q in t.models.asked], [{"n": 4}, {"n": 5}], "what it was asked is written down")
+    q = subprocess.Popen(["a-worker.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    t.eq(q.communicate('{"n": 1}\n{"n": 2}\n')[0], '{"twice": 2}\n{"twice": 4}\n', "and asked all at once")
+    said = raised(AssertionError, lambda: subprocess.Popen(["another.py"]))
+    t.has(said or "", "another.py", "a program the test gives nothing for is a red that names it")
+
+
+@test("the analyzers: what the test says they know, by Parseh's own road")
+def _(t):
+    import getanalysis
+    t.models.analyzer({"gatti": ("gatto", "NOUN", {"Number": "Plur"})})
+    udpipe = next(b for b in getanalysis.backends() if b.name == "udpipe")
+    t.eq(udpipe.status("it")["usable"], True, "installed, as Parseh itself finds it")
+    got = udpipe.analyze("it", "I gatti!")
+    t.eq([(x.surface, x.words[0].lemma) for x in got.tokens], [("I", None), ("gatti", "gatto"), ("!", None)], "each word, known or not")
+    t.eq(dict(got.tokens[1].words[0].feats), {"Number": "Plur"}, "with what it says of it")
+    t.models.stops("analyzerworker.py")
+    t.ok(raised(Exception, lambda: udpipe.analyze("it", "gatti")), "stopped, Parseh is told")
+    t.eq(udpipe.analyze("it", "gatti").tokens[0].words[0].lemma, "gatto", "and starts it again")
+
+
+@test("a translator: chosen, asked sentence by sentence or whole, and failing")
+def _(t):
+    import translators
+    t.models.translator(lambda a, b, x: "<%s>" % x, pairs=[("it", "en")])
+    t.eq(translators.can("it", "en") and translators.describe("it", "en")["provider"], "a-test", "it serves the pair")
+    t.eq(translators.translate("a-test", "it", "en", ["ciao", "sì"]), ["<ciao>", "<sì>"], "and says what the test says")
+    t.models.stops("a-test")
+    t.ok(raised(Exception, lambda: translators.translate("a-test", "it", "en", ["ciao"])), "stopped, it fails")
+
+
+@test("the writing model: weighs and writes")
+def _(t):
+    import glossmodel
+    t.models.glossing(score=lambda _p, option: 0.0 if "cat" in option else -9.0, write=lambda _p: "the cats")
+    t.eq(sorted(glossmodel.earned_jobs("it", "en")), ["divide", "order", "pick", "smooth", "write", "write_alone"], "installed, and it has earned its jobs")
+    t.eq(glossmodel.pick("it", "en", "I gatti", [2, 7], [{"equivalent": "the dogs"}, {"equivalent": "the cats"}]), 1, "it chooses the likelier")
+    ops = [q["op"] for n, q in t.models.asked]
+    t.eq(ops, ["load", "score"], "its program loaded once, asked once")
+
+
+@test("speech to text: a film, heard")
+def _(t):
+    import getstt
+    import sttjobs
+    t.models.speech([(0.0, 2.0, " uno due"), (2.5, 4.0, " tre")])
+    t.eq(getstt.runtime_ready() and getstt.model_ready(getstt.DEFAULT_MODEL), True, "installed, as Parseh itself finds it")
+    film = t.tmp / "film.mp4"
+    film.write_bytes(b"\0" * 1000)
+    job = sttjobs.start({"kind": "film", "path": str(film)}, "it", getstt.DEFAULT_MODEL, "cpu", exact=False)["job"]
+    t.clock.move(1.5)
+    t.eq(sttjobs.status(job)["state"], "transcribing", "a second and a half later it is at it")
+    t.clock.move(10)
+    got = sttjobs.status(job)
+    t.eq(got["state"], "done", "and then it is done")
+    t.has(sttjobs.result(job)["text"], "uno due", "with what was heard")
+
+
+# ---------------------------------------------------------------- what there is to run (run.py)
+for _word in ("uno", "due"):
+    @test("made in a loop: %s" % _word)
+    def _(t, word=_word):
+        t.ok(True, word)
+
+
+@test("a test made in a loop is one of those that are run")
+def _(t):
+    run = sys.modules["__main__"]
+    names = [x["name"] for x in run.told([run.HERE / "fn" / "tools.py"])[str(run.HERE / "fn" / "tools.py")]]
+    t.eq([n for n in names if n.startswith("made in a loop")], ["made in a loop: uno", "made in a loop: due"], "both are there")
+    t.eq(len(names), len({*names}), "each once")
+
+
+@test("a program that only speaks: its lines by the test's clock, its end, and one that never ends until it is stopped")
+def _(t):
+    import subprocess
+    import time
+    t.stand()
+    ran = t.models.runs("ffmpeg", says=["frame=1", "frame=2"], takes=3, code=1)
+    t0 = time.time()
+    r = subprocess.run(["ffmpeg", "-i", "a.mp3"], capture_output=True, text=True, env={"A": "1"}, cwd="/")
+    t.eq((r.stdout, r.returncode, round(time.time() - t0)), ("frame=1\nframe=2\n", 1, 6), "what it said, how it ended, six seconds later")
+    t.eq((ran[0].words, ran[0].env, ran[0].cwd, ran[0].stopped), (["ffmpeg", "-i", "a.mp3"], {"A": "1"}, "/", False), "how it was started")
+    ran = t.models.runs("latexmk", ends=False)
+    p = subprocess.Popen(["latexmk", "x.tex"], stdout=subprocess.DEVNULL)
+    t.eq(p.poll(), None, "it runs")
+    p.terminate()
+    t.eq((ran[0].returncode, ran[0].stopped), (-15, True), "and it was stopped")
+
+
+@test("a site that is asked the whole question, and a fault that reaches the studio's own server")
+def _(t):
+    import urllib.request
+    import broken
+    import serve
+    import web
+
+    class Site:
+        def asked(self, req):
+            return web.Answer(req.full_url, req.get_header("X-a").encode())
+    web.answers((r"^https://x\.org/", Site()))
+    t.eq(urllib.request.urlopen(urllib.request.Request("https://x.org/1", headers={"X-a": "whole"})).read(), b"whole", "its headers too")
+    t.door()
+    line = [x for x in (broken.ROOT / "markdown/app/server.py").read_text(encoding="utf-8").split("\n") if x.startswith("def set_base(")][0]
+    broken.put([{"file": "markdown/app/server.py", "from": line, "to": "FAULTY = 88\n\n\n" + line}])
+    t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
