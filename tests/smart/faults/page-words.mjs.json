@@ -35,6 +35,17 @@
  },
  {
   "in": "page/words.mjs",
+  "test": "words: + Add a word",
+  "file": "lib/words.js",
+  "from": "    i.setAttribute('spellcheck', 'false');\n",
+  "to": "",
+  "why": "the browser checks the spelling of a word being learned",
+  "reddens": [
+   "the typed field turns autocorrect, capitals, suggestions and spelling off"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
   "test": "words: a pack behind its shelf",
   "file": "lib/wordjobs.py",
   "from": "            return \"your books and videos changed after the pack was built (%s)\" % \", \".join(",
@@ -73,6 +84,50 @@
   "reddens": [
    "and its one button says so, with the size",
    "the one button"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "      var needs = !DEV && p.action !== 'sync' && p.action !== 'maker' && !s.corpus.installed;",
+  "to": "      var needs = !DEV && p.action !== 'sync' && p.action !== 'maker' && s.corpus.installed;",
+  "why": "the card asks for sentences only where they are here",
+  "reddens": [
+   "and does not say to build what cannot be built"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "    } else if (s.corpus.installed) {\n      if (offerFirst) h += offersHtml;",
+  "to": "    } else if (s.corpus.installed || ok) {\n      if (offerFirst) h += offersHtml;",
+  "why": "a build is offered with no sentences to build from",
+  "reddens": [
+   "no Build button that could not build"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pack behind, its sentences not here",
+  "file": "lib/words.js",
+  "from": "offers = s.offers || [];",
+  "to": "offers = (s.offers || []).concat([{id: 'x', name: 'Another', size: 1}]);",
+  "why": "a pack is offered from a computer that is not paired",
+  "reddens": [
+   "a pack built here, no partner: nothing to fetch from another computer"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair in the app",
+  "file": "lib/words.css",
+  "from": ".wd-card{background:var(--card,#fff);",
+  "to": ".wd-card{width:120rem;background:var(--card,#fff);",
+  "why": "a card is far wider than the page",
+  "reddens": [
+   "the pair's page in the app: nothing sideways"
   ]
  },
  {
@@ -125,6 +180,18 @@
   "to": "html[data-mode=mobile] .wd-sheet{display:none!important;max-width:none;border-radius:14px 14px 0 0;max-height:92%;box-sizing:border-box;",
   "reddens": [
    "the sheet comes up from the foot of the screen"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a pair on a phone",
+  "file": "lib/words.js",
+  "from": "    c.open = key in FOLD ? FOLD[key] : !(PHONE || closed);",
+  "to": "    c.open = key in FOLD ? FOLD[key] : true;",
+  "why": "every card comes open on a phone",
+  "reddens": [
+   "a phone: \"Where the levels come from\" folded",
+   "and \"A machine's reading\""
   ]
  },
  {
@@ -278,6 +345,17 @@
   "to": "            o[\"place\"] = \"line %d, chunq %d\" % (si + 1, ci + 1)",
   "reddens": [
    "a chunk of the learner's says which video, and where"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: a word with a chunk of the learner's, desk",
+  "file": "lib/words.css",
+  "from": ".wd-sent{border-top:",
+  "to": ".wd-sent{width:100vw;border-top:",
+  "why": "a sentence is as wide as the window, inside the margins",
+  "reddens": [
+   "the word's page: nothing sideways"
   ]
  },
  {
@@ -497,10 +575,32 @@
   "in": "page/words.mjs",
   "test": "words: getting the sentences",
   "file": "lib/words.js",
+  "from": "    postJ('/lookup/api/plan', {kind: 'corpus', key: key}).then(function (p) {",
+  "to": "    postJ('/lookup/api/getcorpus', {code: s.code, gloss: s.gloss});\n    postJ('/lookup/api/plan', {kind: 'corpus', key: key}).then(function (p) {",
+  "why": "the download starts as the sheet opens, before Get",
+  "reddens": [
+   "and nothing has started"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/words.js",
   "from": "    return free != null ? '<p class=\"wd-dim\" data-room>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
   "to": "    return free != null ? '<p class=\"wd-dim\" data-rooq>' + HERE[0].toUpperCase() + HERE.slice(1) + ' has ' + size(free) + ' free.</p>' : '';",
   "reddens": [
    "and the room there is"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: getting the sentences",
+  "file": "lib/wordspage.py",
+  "from": "    return {\"offers\": syncpacks.offers(code, gloss), \"free\": free,",
+  "to": "    return {\"offers\": syncpacks.offers(code, gloss) or [{\"id\": \"\", \"name\": \"a paired computer\", \"size\": 0}], \"free\": free,",
+  "why": "a pack is offered from a computer that is not paired",
+  "reddens": [
+   "no \"Build it on another computer\", no fetch from one"
   ]
  },
  {
@@ -667,6 +767,28 @@
   "in": "page/words.mjs",
   "test": "words: the sentences fetched again",
   "file": "lib/words.js",
+  "from": "        q('span', line).textContent = b.line || 'Building';",
+  "to": "        q('span', line).textContent = 'Building';",
+  "why": "a running build never says what it does",
+  "reddens": [
+   "the pair's page draws its progress"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "        root.appendChild(levelsCard(s));\n",
+  "to": "",
+  "why": "the levels' card is not put on the page",
+  "reddens": [
+   "the page draws the pack current again, nothing pressed, its levels there"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
   "from": "      '<p data-core-said>' + n(k.covered) + ' of the ' + n(k.concepts) + ' everyday meanings of a basic list (water, dog, ' +",
   "to": "      '<p data-core-said>' + n(k.covered) + ' of the ' + n(k.concepts) + ' everyday meaningq of a basic list (water, dog, ' +",
   "reddens": [
@@ -697,6 +819,17 @@
   "in": "page/words.mjs",
   "test": "words: the sentences fetched again",
   "file": "lib/words.js",
+  "from": "    c.innerHTML = h;\n    // DESTRUCTIVE LAST",
+  "to": "    c.innerHTML = h;\n    if (coreBox(s)) c.appendChild(coreBox(s));\n    // DESTRUCTIVE LAST",
+  "why": "the builder's check stands on the pack's card too",
+  "reddens": [
+   "the pack's card says nothing of the basic-concept check"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
   "from": "    return '<span class=\"wd-nowrap\" data-day=\"' + m[0] + '\">' + (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] + '</span>';",
   "to": "    return '<span class=\"wd-nowrap\" data-daq=\"' + m[0] + '\">' + (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] + '</span>';",
   "reddens": [
@@ -716,11 +849,67 @@
  {
   "in": "page/words.mjs",
   "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "' and fetched here') : 'built ' + (bt || 'on ' + HERE)) + '.' +",
+  "to": "' and fetched here') : 'made ' + (bt || 'on ' + HERE)) + '.' +",
+  "why": "the card says made, not built",
+  "reddens": [
+   "ready, built, not \"made\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "' more ' + (k.seeded === 1 ? 'is' : 'are')",
+  "to": "' more ' + (k.seeded !== 1 ? 'is' : 'are')",
+  "why": "one word is said with are",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: 1 more is taught as a word card",
+   "in plain words: no \"Basic concepts\", no \"1 more are\""
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "'<p class=\"wd-dim\">From ' + esc(k.list || '') + ', ' + esc(k.source || '') + ' (' + esc(k.licence || '') +",
+  "to": "'<p class=\"wd-dim\">(' + esc(k.licence || '') +",
+  "why": "the list of meanings is not named",
+  "reddens": [
+   "in plain words, which everyday meanings levels 1-2 have no word for: Swadesh"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/words.js",
+  "from": "<details class=\"wd-core\" data-core>",
+  "to": "<details class=\"wd-core\" data-core open>",
+  "why": "the basic-concept check comes open",
+  "reddens": [
+   "closed at first"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
   "file": "lib/wordspage.py",
   "from": "    out = {k: core.get(k) for k in (\"list\", \"source\", \"licence\", \"levels\", \"concepts\", \"covered\", \"seeded\",",
   "to": "    out = {k: core.get(k) for k in (\"list\", \"source\", \"licence\", \"levelq\", \"concepts\", \"covered\", \"seeded\",",
   "reddens": [
    "in plain words, which everyday meanings levels 1-2 have no word for: have a word in levels 1 to 2."
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the sentences fetched again",
+  "file": "lib/wordspage.py",
+  "from": "    out = {k: t.get(k) for k in (\"id\", \"state\", \"line\", \"done\", \"total\", \"error\", \"at\", \"get_from\")}",
+  "to": "    out = {k: t.get(k) for k in (\"id\", \"line\", \"done\", \"total\", \"error\", \"at\", \"get_from\")}",
+  "why": "the page is not told that the build runs",
+  "reddens": [
+   "once the corpus is fetched, the pack's build follows as a task"
   ]
  },
  {
@@ -786,6 +975,17 @@
   "to": "  var ORDER_SENT = 'Sentenceq from your own books and videos come first; the others follow, each a little less often.';",
   "reddens": [
    "Your books and videos says how sentences come"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
+  "test": "words: the settings of a pair",
+  "file": "lib/words.js",
+  "from": "data-wd-sounds-acts hidden></p></details>'), 'sources', true);",
+  "to": "data-wd-sounds-acts hidden></p></details>'), 'sources');",
+  "why": "where the levels come from stands open on a computer",
+  "reddens": [
+   "on a computer too \"Where the levels come from\" is folded"
   ]
  },
  {

@@ -183,6 +183,8 @@ def beside(test, names):
 def candidates(test, cover, common, names):
     """The changes to try in what `test` runs for the checks called `names`, the likeliest first."""
     near = beside(test, names)
+    if test["file"].startswith("fn/") and not cover:         # a page's script read with no page: nobody says what ran in it
+        cover = {f: [[0, len(Code(f).text)]] for f in re.findall(r"script\('([^']+)'\)", (HERE / test["file"]).read_text(encoding="utf-8"))}
     words, out = tokens(test) | near, []
     for file, ran in cover.items():
         if file.endswith((".js", ".css", ".py")) and (ROOT / file).is_file():
@@ -317,6 +319,9 @@ def keep(good, checks, tests):
     for file in sorted({t["file"] for t in tests}):
         mine = [{"in": file, "test": f["test"], "file": f["file"], "from": f["from"], "to": f["to"], **({"why": f["why"]} if f.get("why") else {}), "reddens": sorted(checks[k] for k in got)}
                 for f, got in chosen if f["in"] == file]
+        now = {t["name"] for t in tests}
+        if store(file).is_file():                     # those of the tests not asked for this time stay as they are
+            mine += [f for f in json.loads(store(file).read_text(encoding="utf-8")) if f["test"] not in now]
         if mine:
             store(file).write_text(json.dumps(sorted(mine, key=lambda f: (f["test"], f["file"], f["from"])), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return proven

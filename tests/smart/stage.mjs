@@ -266,8 +266,10 @@ async function played(test, where, faults = [], cover = false) {
     t.count = sel => p.evaluate(s => document.querySelectorAll(s).length, sel);
     t.attr = (sel, a) => p.evaluate(([s, a]) => { const e = document.querySelector(s); return e && e.getAttribute(a); }, [sel, a]);
     t.shown = sel => p.evaluate(s => [...document.querySelectorAll(s)].some(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'), sel);
-    t.box = sel => p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, W: innerWidth, H: innerHeight}; }, sel);
-    t.sideways = () => p.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
+    t.box = sel => p.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, W: Math.min(innerWidth, document.documentElement.clientWidth || innerWidth), H: innerHeight}; }, sel);
+    /* (what goes past the page as it is laid out: a phone's browser draws a page that is too wide smaller, and its innerWidth
+       is then the too wide page's own) */
+    t.sideways = () => p.evaluate(() => document.scrollingElement.scrollWidth - document.documentElement.clientWidth);
     /* what a finger cannot take: each control in sight under 48 px (a link in running text aside) */
     t.small = (scope = 'body', but = '') => p.evaluate(([scope, but]) => [...document.querySelectorAll(scope)].flatMap(root => [...root.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[tabindex]:not([tabindex="-1"])')])
       .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !(but && e.closest(but)) &&

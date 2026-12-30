@@ -1,0 +1,58 @@
+[
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: a deck",
+  "file": "markdown/app/static/appdeck.js",
+  "from": "      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') && !$1('.dk-sheet[data-dkit]')) { e.preventDefault(); q.focus(); }",
+  "to": "      if (!(e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') && !$1('.dk-sheet[data-dkit]'))) { e.preventDefault(); q.focus(); }",
+  "reddens": [
+   "real keys: / on a deck goes to its filter",
+   "real keys: / typed in the filter is a /"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: studying",
+  "file": "markdown/app/static/decks.js",
+  "from": "    $(\"#study-counts\").replaceChildren(studyCounts(next.counts, next.item ? queueOf(next.item) : \"\"));",
+  "to": "    $(\"#study-countq\").replaceChildren(studyCounts(next.counts, next.item ? queueOf(next.item) : \"\"));",
+  "reddens": [
+   "real keys: studying, 3 grades it (the next card, the counts moved)",
+   "real keys: studying, Space shows the answer (decision 6)"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "real keys: the editor",
+  "file": "markdown/app/static/app.js",
+  "from": "async function send(path, opts) {\n  const init = Object.assign({}, opts);\n  if (init.json !== undefined) {\n    init.body = JSON.stringify(init.json);",
+  "to": "async function send(path, opts) {\n  const init = Object.assign({}, opts);\n  if (init.json !== undefined) {\n    ;",
+  "reddens": [
+   "real keys: the editor, Ctrl+S saves what is typed"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "vertical text, phone",
+  "file": "lib/devkit.css",
+  "from": ".dk-keybar{position:fixed;left:0;right:0;top:0;z-index:1100;box-sizing:border-box;display:flex;gap:var(--dk-gap);",
+  "to": ".dk-keybaq{position:fixed;left:0;right:0;top:0;z-index:1100;box-sizing:border-box;display:flex;gap:var(--dk-gap);",
+  "reddens": [
+   "vertical phone: (the body vertical) the keyboard bar is a row across the foot",
+   "vertical phone: the keyboard bar is a row across the foot"
+  ]
+ },
+ {
+  "in": "page/keys.mjs",
+  "test": "vertical text, phone",
+  "file": "lib/devkit.css",
+  "from": "html[data-form=narrow] .dk-sheet:where([data-dkit]){left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;",
+  "to": "html[data-form=narrow] .dk-sheet:where([data-dkit]){display:none!important;left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;",
+  "reddens": [
+   "vertical phone: (the body vertical) the sheet is drawn across (horizontal-tb), its title a line",
+   "vertical phone: (the body vertical) the sheet where it belongs (bottom on a phone, right on a tablet), inside the screen",
+   "vertical phone: the sheet is drawn across (horizontal-tb), its title a line",
+   "vertical phone: the sheet where it belongs (bottom on a phone, right on a tablet), inside the screen"
+  ]
+ }
+]

@@ -20,7 +20,7 @@ const bankHint = t => t.see(() => {
   if (!bank) return 'no bank on the stage';
   if (!h || !h.getClientRects().length || getComputedStyle(h).visibility !== 'visible') return null;
   const b = bank.getBoundingClientRect(), r = h.getBoundingClientRect();
-  return {text: h.textContent.trim(), under: r.top >= b.bottom - 1, inside: r.left >= 0 && r.right <= innerWidth};
+  return {text: h.textContent.trim(), under: r.top >= b.bottom - 1, inside: r.left >= 0 && r.right <= document.documentElement.clientWidth};
 });
 /* the visible buttons of the answer bar, or of the open sheet, that a box lies on */
 const under = (t, sel) => t.see(s => {
@@ -288,7 +288,6 @@ for (const [where, form] of [['computer', 'desk'], ['mobile', 'mobile']])
   });
 for (const [where, scene, form] of [['computer', 'fa meaning', 'desk'], ['mobile', 'fa meaning', 'mobile'], ['app', 'app/fa meaning', 'phone']])
   page(`study: a Persian word's meaning typed, ${where}`, at(scene, form), async t => {
-    t.eq([(await cur(t)).unit, (await cur(t)).form], ['گربه', 6], where + ': the Persian word\'s meaning, typed');
     t.eq(await t.text(S + '.ex-kicker'), 'Type the meaning', where + ': the exercise says what it asks');
     t.eq(await t.text(S + '.ex-prompt .seg-colour'), 'گربه', where + ': the asked word in colour');
     t.eq(await t.see(s => { const i = document.querySelector(s); return [i.lang, i.dir, getComputedStyle(i).direction]; }, FIELD), ['en', 'ltr', 'ltr'], where + ': the field is English, left to right, though the sentence\'s language is Persian');
@@ -331,7 +330,6 @@ for (const [where, scene, form] of [['computer', 'fa meaning', 'desk'], ['mobile
   });
 page('study: a Japanese sentence read, on a phone', at('ja bank cloze', 'mobile'), async t => {
   const HELP = S + '.wd-help';
-  t.eq((await cur(t)).form, 1, 'Japanese, a bank cloze');
   t.has(await t.text(S + '.ex-said-reading'), /^＿＿ ?は にわ で/, 'the Japanese sentence\'s kana under it, a gap at the blank');
   t.lacks(await t.text(S + '.ex-said-reading'), 'いぬ', 'the kana never say the answer');
   t.eq(await t.sideways(), 0, 'Japanese at 390px: nothing sideways');

@@ -106,11 +106,11 @@ def _(t):
         r = W.nxt(s, "it-en")
         got = answer(s, "it-en", r, result=result, override=override, hinted=hinted)
         t.eq(got["rating"], rating, "%s%s%s is %s" % (result, ", \"I was right\"" if override else "", ", after a hint" if hinted else "", rating))
-    before = W.word(s, "it-en", "cane")["units"][0]["answers"]
+    rows = lambda: W.word(s, "it-en", "cane")["units"][0]["answers"]
     W.put(s, "it-en", "cane", W.learning("cane", 3))
-    r = W.nxt(s, "it-en")
+    before, r = rows(), W.nxt(s, "it-en")
     answer(s, "it-en", r, result="right")
-    t.eq(W.word(s, "it-en", "cane")["units"][0]["answers"], before, "one answer is one row of the word's history")
+    t.eq(rows(), before + 1, "one answer is one row of the word's history")
     again = answer(s, "it-en", r, result="right")
     t.ok(not again.get("rating"), "the same exercise answered a second time is not counted twice", again)
 
@@ -173,7 +173,7 @@ def dictionary(s, code):
 @test("a dictionary fetched again")
 def _(t):
     s = stand(t)
-    t.eq(dictionary(s, "it"), "no examples", "the Italian dictionary here has no examples (made before a0.8.0)")
+    assert dictionary(s, "it") == "no examples"              # as the shelf is made: fetched before a0.8.0
     s.doors.post("/lookup/api/getdict", {"code": "it"})
     t.clock.move(30)
     t.eq(dictionary(s, "it"), 1, "the job ran: the dictionary here now keeps its example")
@@ -185,7 +185,7 @@ def _(t):
 @test("a thin pair's pack: its dictionary first")
 def _(t):
     s = stand(t)
-    t.eq(dictionary(s, "ca"), None, "no Catalan dictionary before")
+    assert dictionary(s, "ca") is None
     s.doors.post("/words/api/build", W.pair("ca-en"))
     t.clock.move(60)
     t.eq(dictionary(s, "ca"), 1, "the dictionary came before the pack")

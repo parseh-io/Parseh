@@ -89,3 +89,10 @@ page('stage: reloaded, what the page keeps is kept', at({storage: {mine: 'before
   await t.reload();
   t.eq(await t.see(() => localStorage.getItem('mine')), 'after', 'and what the page made of it');
 });
+for (const form of ['phone', 'desk'])
+  page(`stage: a page too wide is seen to be, ${form}`, at({form}), async t => {
+    await put(t, '<p>narrow</p>');
+    t.ok(await t.sideways() <= 0, form + ': nothing sideways', await t.sideways());
+    await put(t, `<div style="width:${t.size.w + 40}px;height:9px"></div>`);
+    t.ok(await t.sideways() >= 32, form + ': forty pixels too many are seen, though a phone draws the page smaller', await t.sideways());
+  });
