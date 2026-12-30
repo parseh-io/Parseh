@@ -352,3 +352,19 @@ def counted(s):
     if s.sent:
         s.sent.update(state="done", result={"words": 12})
     s.at = ""
+
+
+for _theme in ("dark", "auto"):
+    @scene("app/%s chosen" % _theme, shelf="device")
+    def chosen(s, theme=_theme):
+        """The person's choice is kept by Parseh; the WebView is a new one and knows nothing of it."""
+        phone(s)
+        import prefs
+        prefs.set_settings({"parseh_theme": {"v": theme, "at": 5}}, "Phone")
+        s.opens("/")
+
+
+@scene("app/a computer")
+def computer(s):
+    s.door()
+    s.opens("/")
