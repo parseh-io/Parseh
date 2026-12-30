@@ -12,7 +12,7 @@
      appedit.js); with the mode off the server writes nothing here -->
 {{APP_EDIT_HEAD}}
 <!-- a link to the guide's page for this one in the bar (lib/guidelink.js, TO-DO §15.10) -->
-<script src="/lib/guidelink.js" defer></script>
+<script src="/lib/guidelink.js" onerror="var s=document.createElement('script');s.src=this.src+'?again';document.head.appendChild(s)"></script>
 <title>Edit: {{TITLE}} — Parseh studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='48'%20fill='%23be3455'/%3E%3Ctext%20x='50'%20y='70'%20font-size='52'%20text-anchor='middle'%20fill='white'%3E%D9%81%3C/text%3E%3C/svg%3E">
 <!-- THE STUDIO'S OWN ADDRESS for the studio's own files (templates/doc.html
@@ -26,6 +26,7 @@
      (static/gear.js says what is in it, after editor.js).  The toolkit is in
      the head so that its sheet is on its way while the page draws; lib/prefs.js
      lets the theme follow a person to their other devices. -->
+<link rel="stylesheet" href="/lib/pagesettings.css" data-pg-style>
 <script src="/lib/pagesettings.js"></script>
 <script src="/lib/prefs.js"></script>
 </head>
@@ -67,7 +68,7 @@
         </details>
       </span>
       <button class="btn ghost" id="ins-tl" title="Target-language block: wraps the selected text in [ … ]{tl} (multiline form when the selection spans lines) — one unit in the target language's direction and font, punctuation, emoji and Latin words kept inside it; for a Latin-script target this is also how a single run is marked">tl</button>
-      <button class="btn ghost" id="ins-kana" hidden title="Reading mark: [text]{kana:…} — the kana reading of the selected text (the transliteration can share the braces: {kana:… translit:…})">kana</button>
+      <button class="btn ghost" id="ins-kana" {{KANA_HIDDEN}} title="Reading mark: [text]{kana:…} — the kana reading of the selected text (the transliteration can share the braces: {kana:… translit:…})">kana</button>
       <button class="btn ghost" id="ins-la" title="Latin block: wraps the selected paragraph in [ … ]{la} — click it in the reading view to set alignment, background, width and sideways shift (the image knobs)">block</button>
       <button class="btn ghost" id="ins-math" title="Mathematics in the line: wraps the selection in [ … ]{math} — LaTeX notation, drawn where it is read. Neither $ nor \[ is a marker here; a brace word after a bracketed text is what every mark in this dialect looks like">math</button>
       <button class="btn ghost" id="ins-br" title="Forced line break — source newlines are ignored; ⏎ keeps one">⏎</button>
@@ -81,7 +82,7 @@
     <button class="btn" id="btn-audios" title="Play, re-insert or delete this document's recordings, and add the clips cut from books and videos">Recordings…</button>
     <button class="btn" id="btn-video" title="Embed a YouTube video — clip times and layout are set by clicking ⚙ on the embedded player">Video</button>
     <button class="btn" id="btn-doclink" title="Link to another document in the library, by its name. Renaming that document rewrites the link, so it keeps working; leave the shown text empty and its current title is displayed.">Doc link…</button>
-    <button class="btn" id="btn-tl-editor" title="Open a text box in the target language's direction and font; the result is inserted as a [ … ]{tl} block. Hovering a block in the preview offers ✎ to reopen it here."><span id="btn-tl-editor-label">✎ Text</span></button>
+    <button class="btn" id="btn-tl-editor" title="Open a text box in the target language's direction and font; the result is inserted as a [ … ]{tl} block. Hovering a block in the preview offers ✎ to reopen it here."><span id="btn-tl-editor-label">✎ {{TARGET_NAME}}</span></button>
     <button class="btn" id="btn-latex-editor" title="A drawing made by LaTeX itself, with a theme's packages -- chemistry, TikZ, units -- inserted as a ::::latex block. Hovering a drawing in the preview offers ✎ to reopen it here.">LaTeX drawing</button>
     <button class="btn" id="btn-math-editor" title="Write a formula with its picture beside it, in the line or on its own; the result is inserted as [ … ]{math} or a :::math block. Hovering a formula in the preview offers ✎ to reopen it here.">∑ Maths</button>
     <details class="dropdown">
@@ -98,6 +99,7 @@
     <!-- ◐ AND ⚙, the last two (the gear is put after ◐ by static/gear.js) -->
     <span class="bar-tail">
       <button type="button" class="btn ghost bar-theme" data-parseh-theme title="theme: light / dark / sepia">◐</button>
+      <button type="button" class="pg-gear" data-early style="visibility:hidden"><span class="pg-gear-glyph">⚙</span><span class="pg-gear-word">page</span></button>
     </span>
   </div>
 </header>

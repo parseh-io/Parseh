@@ -31,6 +31,15 @@ html.ab-player[data-mode=mobile] body > header > .dk-bar:is(.dk-bar,#ab-weight){
 html.ab:is(.ab-reader,.ab-player)[data-mode=mobile] body > header{padding:0 4px;row-gap:0}
 html.ab:is(.ab-reader,.ab-player) body > header > .dk-bar{min-height:56px}
 html.ab:is(.ab-reader,.ab-player)[data-form=short] body > header > .dk-bar{min-height:48px}
+/* THE BAR'S ROOM UNTIL THE BAR IS IN IT (a0.8.8): the bar says the page's title, so it comes once the page is read, and
+   every page moved down by its height as it came.  57px and 49px are lib/devkit.css's .dk-bar: a 48px button, its
+   padding and its line */
+html:is(.ab:not(.ab-reader,.ab-player),.ab-room) body:not(:has(> .dk-bar))::before{content:"";display:block;flex:none;
+  height:calc(57px + var(--dk-safe-t,0px))}
+html[data-form=short]:is(.ab:not(.ab-reader,.ab-player),.ab-room) body:not(:has(> .dk-bar))::before{height:calc(49px + var(--dk-safe-t,0px))}
+/* and the header is that tall, with its 1px line, before the bar is in it: lib/appbar.js comes after the page's text (a0.8.8) */
+html.ab:is(.ab-reader,.ab-player) body > header{box-sizing:border-box;min-height:57px}
+html.ab:is(.ab-reader,.ab-player)[data-form=short] body > header{min-height:49px}
 /* studying and cramming: the way back and the gear were the head row's; its counts stay there */
 html.ab-study .dk-bar{position:relative}
 html.ab-study .dk-studyhead > :is(.dk-back,.pg-gear){display:none!important}
@@ -49,6 +58,7 @@ html.ab .pg-gear{display:none!important}
 
 /* ---------------- what sticks under the bar sticks under it, not under the window's top */
 html.ab-doc #typobar{top:var(--dk-bar-h,56px)}
+html.ab-doc[data-form=short] #typobar{top:var(--dk-bar-h,48px)}
 
 /* ---------------- THE DOCUMENT'S ONE ROW (B4): Contents · Glosses (when it has them) · ⋯.  Linked from goes into ⋯
    (when anything links here), Aa is the ⚙ sheet's Text, Print and the hints are a computer's */

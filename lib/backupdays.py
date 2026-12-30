@@ -94,6 +94,12 @@ def said(at, now=None):
     return time.strftime("%d %B %Y", then).lstrip("0")
 
 
+def words(shelf, now=None):
+    """The line beside a shelf's Backup button, as lib/backupday.js writes it."""
+    at = days().get(shelf)
+    return "last backup: " + said(at, now) if at else "never backed up"
+
+
 def view(now=None):
     """What a page shows: {shelf: {"at": seconds or None, "said": words}}."""
     return {s: {"at": at, "said": said(at, now)} for s, at in days().items()}

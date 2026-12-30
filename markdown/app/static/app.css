@@ -57,11 +57,13 @@
   color: var(--chrome-mut); padding: .28rem .55rem .28rem .3rem;
   font-family: "TeX Gyre Chorus", "Apple Chancery", cursive; font-size: 1.2rem; line-height: 1;
   border-radius: 6px; border: 1px solid transparent; white-space: nowrap;
+  /* glyph, gap, padding, border and the name in its own face, from the first frame (lib/parseh.css, .home .word) */
+  box-sizing: border-box; width: calc(1.45rem + .4rem + .85rem + 2px + 2.36em);
 }
 .hublink:hover { color: var(--accent); border-color: var(--chrome-line); }
 .hublink .glyph {
   font-family: "Parseh Nastaliq Words", var(--fa-font); background: var(--accent); color: var(--accent-fg);
-  width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
+  flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
   display: inline-flex; align-items: center; justify-content: center; padding-bottom: .3rem;
 }
 .doc-title {

@@ -282,6 +282,7 @@ def _studio_ready():
     mod.htmlgen.set_latex(latexdraw.draw, latexdraw.draw_all, settings="/settings/latex/", peek=latexdraw.peek)
     # the studio alone has no books or videos: only this server can say
     mod.deckroutes.set_notes_resolver(notes_library)
+    mod.deckroutes.set_backup_said(lambda: backupdays.words("decks"))
     # the decks page and list as last given, drawn at the next launch before the studio is loaded (app mode only)
     mod.deckroutes.set_last_known(lastknown.remember, lastknown.tag)
     if STUDIO_SERVER.get("instance") is not None:
@@ -3953,11 +3954,20 @@ class Handler(SimpleHTTPRequestHandler):
             super().send_header("Set-Cookie", "parseh_app_palette=%s:%s; Path=/; SameSite=Strict" % (theme, stamp))
         if key.lower() == "content-type" and value.startswith("text/html") and self._code == 200:
             # where a build runs, as the page opens with it (a0.8.8, lib/jobplace.py): drawn later, it pushed the text
-            for c in self._where_cookies():
+            for c in self._where_cookies() + self._help_cookie():
                 super().send_header("Set-Cookie", c)
         if key.lower() == "cache-control":
             self._cc = True
         super().send_header(key, value)
+
+    def _help_cookie(self):
+        try:            # with a book's reader, a file: whether its «dictionary» will be drawn (lib/parseh.js barRoom)
+            path = re.match(r"/books/[^?#]+/reader/", self.path).group(0)
+            b = booklib.Book(self._book_dir())
+            said = "%d%s" % (bool(self._help_here(b.lang.code, b.gloss_lang.code, b.variety)), path)     # one cookie, of the book opened last
+            return [] if self._cookie("parseh_help") == said else ["parseh_help=%s; Path=/; SameSite=Strict" % said]
+        except Exception:                               # noqa: BLE001 -- not a reader, or served without it
+            return []
 
     def _where_cookies(self):
         try:
@@ -5938,6 +5948,21 @@ class Handler(SimpleHTTPRequestHandler):
             lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
                               lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel))
 
+    def _help_here(self, code, gloss, variety):
+        """Whether a reader draws «dictionary»: something to look up, or a translator this page can run (lib/mt.js has)."""
+        d = translators.describe(code, gloss) or {}
+        return any(x and not x.get("needs") for x in [d] + (d.get("fallbacks") or [])) or self._lookup_one(code, {}, gloss, variety)["help"]
+
+    def _video_help(self, vid):
+        """Whether «dictionary» has anything behind it in this video's player, as its /api/lookup will say."""
+        d = self._video_dir(vid)
+        try:
+            with io.open(os.path.join(d, "video.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            return self._help_here(meta.get("language") or "", meta.get("gloss") or "en", meta.get("variety") or None)
+        except (TypeError, OSError, ValueError, KeyError):
+            return False
+
     def _lookup_one(self, code, body, gloss="en", variety=None):
         def _has_written(c):
             try:
@@ -6858,7 +6883,7 @@ class Handler(SimpleHTTPRequestHandler):
         m = re.match(r"^/v/([^/]+)/?$", sub)
         if m:
             vid = m.group(1)
-            page = None if ".." in vid else ytpages.player_page(vid)
+            page = None if ".." in vid else ytpages.player_page(vid, self._video_help(vid))
             if page is None:
                 return self.send_html(ytpages.not_found_page(
                     "no such video: no youtube/videos/<language>/%s/video.json" % vid,

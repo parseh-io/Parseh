@@ -322,7 +322,9 @@ class RegistryTests(unittest.TestCase):
         self.assertIn("base + 'mobile.css'", loader)
         self.assertIn("base + 'mobilereader.js'", loader)
         self.assertIn("classList.add('m-reader')", loader)
-        self.assertIn("setAttribute('blocking', 'render')", loader)
+        # its sheet is written where the parser is (phoneSheet): the text waits for it, drawn or measured
+        self.assertIn("phoneSheet(me, base + 'mobile.css')", loader)
+        self.assertRegex(js, r"function phoneSheet[^}]+setAttribute\('blocking', 'render'\)[^}]+document\.write\(l\.outerHTML\)")
 
     def test_the_layer_is_on_the_web(self):
         import serve

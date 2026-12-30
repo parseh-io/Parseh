@@ -50,6 +50,7 @@ _NOTES = {"fn": None}
 # WHAT THE LAST LAUNCH KNEW (a0.8.0; serve.py's lib/lastknown.py, app mode only): `remember(key, answer)` and
 # `tag(*keys)`, registered by serve.py; the studio run alone has neither and its decks page is as it was
 _LAST_KNOWN = {"remember": None, "tag": None}
+_BACKUP_SAID = {"fn": None}
 
 # a client that goes away mid-answer is ordinary traffic: the server above
 # decides what to do with it, never a 500 here
@@ -70,6 +71,12 @@ def set_shutdown(fn):
     """The callable POST /api/shutdown runs with the handler (the studio's
     own api_shutdown, which stops whichever server is running)."""
     _SHUTDOWN["fn"] = fn
+
+
+def set_backup_said(fn):
+    """serve.py's lib/backupdays.py: the words of the decks' last backup, written into the page's bar, which
+    lib/backupday.js would otherwise lengthen a moment after the page is drawn (a0.8.8)."""
+    _BACKUP_SAID["fn"] = fn
 
 
 def set_last_known(remember, tag):
@@ -226,6 +233,7 @@ def _not_found_page(h):
 
 def _page_mapping(title, counts=None):
     return {"TITLE": htmlgen.esc(title),
+            "BACKUP_SAID": htmlgen.esc(_BACKUP_SAID["fn"]() if _BACKUP_SAID["fn"] else ""),
             "LANGS_JSON": json_for_script(languages.chips(counts))}
 
 

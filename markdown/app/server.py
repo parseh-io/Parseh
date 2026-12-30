@@ -599,6 +599,7 @@ def _lang_mapping(code):
         "TARGET": L.code,
         "TARGET_NAME": htmlgen.esc(L.name),
         "TARGET_DIR": L.dir,
+        "KANA_HIDDEN": "" if L.as_json().get("reading") else "hidden",      # as static/editor.js applyLangUi says it
         "LANG_JSON": json_for_script(L.as_json()),
         "LANGS_JSON": json_for_script(languages.chips()),
     }

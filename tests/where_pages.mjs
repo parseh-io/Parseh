@@ -398,22 +398,23 @@ const tl = async () => flat(await page.locator('.tl-stat').textContent());
    THE TEXT IN IT: only the 20 before the answer were, and a slow computer, whose first frame came after it, showed what the
    others hid -- each control that a script of its own puts in the bar pushed the text down too (lib/parseh.js barRoom).
    So those scripts are held until the text has been drawn, and the answer until they are in: no delay is guessed. */
-const LATE = /\/lib\/(jobs|pagesettings|gear-reader|later|later-cards|later-reader|vocab|vocab-reader|names-reader|written|mobilereader|explain)\.js/;
-const LATE_DOC = /\/(static\/gear|lib\/(guidelink|jobs))\.js/;
-async function firstOpening(url, host, bar, text, what, {phone = true, late = LATE, whole = ['.pg-gear', '.later-btn', '.vocab-btn', '.px-guide', '#nmdoor', '#dictmode:not([hidden])'], least = 6} = {}) {
+const LATE = /\/lib\/(jobs|pagesettings|gear-reader|later|later-cards|later-reader|vocab|vocab-reader|names-reader|written|mobilereader|narrctl)\.js/;
+const LATE_DOC = /\/(static\/gear|lib\/jobs)\.js/;      // the guide link and the "?" are asked for before the page is drawn (lib/guidelink.js, lib/explain.js)
+async function firstOpening(url, host, bar, text, what, {phone = true, late = LATE, whole = ['.pg-gear', '.later-btn', '.vocab-btn', '.px-guide', '#nmdoor', '#dictmode:not([hidden])'], more = [], least = 6, zoom = 0, only = null} = {}) {
   for (const t = Date.now(); Date.now() - t < 60000 && !await Deno.stat(mac.tree + '/config/sync/jobs-before.json').catch(() => null); await sleep(200));
   const forms = [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
                  ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]];
-  for (const [form, opts] of forms.slice(0, phone ? 3 : 2)) for (const theme of ['light', 'dark']) {
+  for (const [form, opts] of only || forms.slice(0, phone ? 3 : 2)) for (const theme of only ? ['light'] : ['light', 'dark']) {
     const ctx = await browser.newContext({...opts, colorScheme: theme}), p = await ctx.newPage(), tag = `${what}, ${form}, ${theme}, a browser's first time`;
-    await p.addInitScript(([host, bar, text]) => {
+    await p.addInitScript(([host, bar, text, zoom]) => {
+      if (zoom) localStorage.setItem('parseh_zoom', String(zoom));
       const S = window.__bar = [];
       (function f() {
         const h = document.querySelector(bar), t = document.querySelector(text), w = document.querySelector(host);
         if (h && t && t.getClientRects().length) S.push([Math.round(h.getBoundingClientRect().height), Math.round(t.getBoundingClientRect().top + scrollY), !!(w && w.querySelector('select:not([disabled])'))]);
         requestAnimationFrame(f);
       })();
-    }, [host, bar, text]);
+    }, [host, bar, text, zoom]);
     let drawn, ready, held = 0;
     const isDrawn = new Promise(r => { drawn = r; }), isReady = new Promise(r => { ready = r; });
     await p.route(late, async r => { held++; await isDrawn; await r.continue().catch(() => {}); });
@@ -424,19 +425,43 @@ async function firstOpening(url, host, bar, text, what, {phone = true, late = LA
     drawn();
     await p.waitForLoadState('load');
     // the choice too, as it was the last time: it is drawn while the answer is still held
-    await seen(() => p.evaluate(([bar, all]) => all.every(x => document.querySelector(bar + ' ' + x)), [bar, [...whole, host + ' select']]), `${tag}: the bar's own controls are in it`);
+    await seen(() => p.evaluate(([bar, all]) => all.every(x => document.querySelector(bar + ' ' + x)), [bar, [...whole, ...more, host + ' select']]), `${tag}: the bar's own controls are in it`);
     const early = await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(__bar.at(-1))))));
     ready();
     await seen(() => p.evaluate(h => [...document.querySelectorAll(h + ' option')].map(o => o.textContent).join().includes('Linux box'), host), `${what}, ${form}: the choice is there`);
     await seen(() => p.evaluate(() => __bar.some(x => x[2])), `${what}, ${form}: and to be used`);
     await sleep(300);
     const got = await p.evaluate(() => { const S = __bar, z = S.at(-1); return {first: S[0], last: z, frames: S.length, text: Math.max(...S.map(x => Math.abs(x[1] - z[1])))}; });
-    check(held >= least && !first[2] && (!phone || first[0] < got.last[0]), `${tag}: the text was drawn before the bar was whole (${held} scripts held; the bar ${first[0]}px, then ${got.last[0]}px)`);
+    check(held >= least && !first[2] && (phone ? first[0] < got.last[0] : first[0] === got.last[0]), `${tag}: the text was drawn before the bar's scripts had come${phone ? '' : ', and the bar as tall as with them'} (${held} scripts held; the bar ${first[0]}px, then ${got.last[0]}px)`);
     check(!early[2] && Math.abs(early[0] - got.last[0]) <= 1, `${tag}: the bar keeps its height when the answer comes`, JSON.stringify([early, got.last]));
     check(got.text <= 1, `${tag}: the text keeps its place from the first frame it is in (${got.text}px; ${JSON.stringify(got)})`);
     if (SHOTS) await p.screenshot({path: `${SHOTS}/first-${phone ? '' : 'doc-'}${form.replace(/ /g, '-')}-${theme}.png`});
     await ctx.close();
   }
+}
+
+/* THE PHONE'S SHEET, OR THE GEAR'S, SLOWER THAN THE TEXT (12-29: a slow run, the second opening, 190 px): the bar was measured without it,
+   as the browser's.  The sheet is held until nothing else has come for a while; no worker, which would answer
+   the second time by itself. */
+async function slowSheet(url, opts, sheet) {
+  const ctx = await browser.newContext({...opts, serviceWorkers: 'block'}), p = await ctx.newPage();
+  let held = 0, last = 0;
+  for (const e of ['request', 'requestfinished', 'requestfailed']) p.on(e, () => { last = Date.now(); });
+  await ctx.route('**/' + sheet, async r => { held++; while (Date.now() - last < 1500) await sleep(50); await r.continue().catch(() => {}); });
+  await p.addInitScript(() => {
+    localStorage.setItem('parseh_mode', 'mobile');
+    const S = window.__at = [];
+    (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })();
+  });
+  for (const time of ['first', 'second']) {
+    held = 0;
+    await p.goto(mac.base + url);
+    await seen(() => p.evaluate(() => !!document.querySelector('header .pg-gear') && !!document.querySelector('link[data-pg-style]')?.sheet), 'the bar is whole, and the gear\'s sheet in');
+    await sleep(300);
+    const got = await p.evaluate(() => ({moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), bar: document.querySelector('header').offsetHeight, room: parseFloat(getComputedStyle(document.body).paddingTop)}));
+    check(held === 1 && got.moved <= 1 && got.room === got.bar + 6, `the reader, the mobile pages, ${sheet} slower than the text, the ${time} time: the text keeps its place and no room is left empty`, JSON.stringify([held, got]));
+  }
+  await ctx.close();
 }
 
 /* THE ROOM OF THE BAR AFTER THE FIRST TIME (lib/parseh.js barRoom): the height it had here is the one it opens with, bars
@@ -458,8 +483,8 @@ async function openingAgain(url) {
     };
     const one = await open(), two = await open(), kept = await p.evaluate(() => localStorage.getItem('bk_barroom'));
     check(one.moved <= 1 && two.moved <= 1, `the reader, ${form}: the text keeps its place, the first time and the second`, JSON.stringify([one, two]));
-    check(two.room === two.bar + 6 && Object.values(JSON.parse(kept || '{}'))[0] === two.bar, `the reader, ${form}: the room is the bar's own height, kept for the next time`, JSON.stringify([two, kept]));
-    if (mobile) { await ctx.close(); continue; }
+    check(two.room === two.bar + 6 && !Object.keys(JSON.parse(kept || '{}')).length, `the reader, ${form}: the room is the bar's own height, measured right and so with nothing kept`, JSON.stringify([two, kept]));
+    if (mobile) { await ctx.close(); for (const s of ['mobile.css', 'pagesettings.css']) await slowSheet(url, opts, s); continue; }
     await p.click('#bars');
     await sleep(200);
     eq(await p.evaluate(() => getComputedStyle(document.body).paddingTop), '6px', 'the reader: the bars put away, their room goes with them');
@@ -478,9 +503,50 @@ async function openingAgain(url) {
   }
 }
 
+/* OTHER BOOKS, AND A ZOOM.  A Japanese book's bar has a button more, and an English one here has no dictionary, which the
+   server says with the page.  Then the same page told the opposite, as by something no page can know beforehand: the
+   first time there is a row too much, the next there is not, and what was learnt is not worn when the bar is another --
+   here, at another zoom. */
+const OTHERS = String.raw`
+import sys, shutil
+sys.path[:0] = ['lib', 'youtube/lib', 'tests']
+import mobile_harness
+from pathlib import Path
+for f in ('english/mini-en', 'japanese/mini-ja'):
+    d = Path(sys.argv[1]) / 'root/books' / f
+    shutil.copytree('tests/fixtures/books/' + f, d, ignore=shutil.ignore_patterns('reader', '.reader-key', '*.pdf', '*.aux', '*.log'))
+    mobile_harness.built_reader(d)
+`;
+async function otherBooks() {
+  await py('-c', OTHERS, mac.tree);
+  await firstOpening('/books/japanese/mini-ja/reader/', '#buildwhere', 'header', '.para', 'a Japanese book', {more: ['.cd-toggle'],
+    only: [['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 360, height: 860}}]]});
+  for (const [zoom, width] of [[70, 1280], [125, 700], [200, 1280], [200, 1000]])
+    await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', `the reader at ${zoom} %`, {zoom, only: [[width + ' px', {viewport: {width, height: 860}}]]});
+  const ctx = await browser.newContext({viewport: {width: 600, height: 860}}), p = await ctx.newPage();
+  await p.addInitScript(() => { const S = window.__at = []; (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })(); });
+  const open = async () => {
+    await p.goto(mac.base + '/books/english/mini-en/reader/');
+    await seen(() => p.evaluate(() => !!document.querySelector('header .pg-gear') && !!document.querySelector('header #nmdoor') && !!document.querySelector('#buildwhere select:not([disabled])')), 'the English book: the bar is whole');
+    await sleep(300);
+    return await p.evaluate(() => ({gap: parseFloat(getComputedStyle(document.body).paddingTop) - 6 - document.querySelector('header').offsetHeight, moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), kept: Object.values(JSON.parse(localStorage.getItem('bk_barroom') || '{}'))}));
+  };
+  const said = await open();
+  check(said.moved <= 1 && said.gap === 0 && !said.kept.length, 'a book with no dictionary, the first time: no room is kept for its button', JSON.stringify(said));
+  await p.route('**/mini-en/reader/', async r => { const a = await r.fetch(), h = a.headers(); h['set-cookie'] = 'parseh_help=1/books/english/mini-en/reader/; Path=/'; await r.fulfill({response: a, headers: h}); });
+  const one = await open(), two = await open();
+  check(one.moved <= 1 && one.gap > 0 && one.gap <= 45, 'told it has one, the first time: a row too much under the bar, and the text still', JSON.stringify(one));
+  check(two.moved <= 1 && two.gap === 0 && two.kept.length === 1, 'and the second time none: the height it came to is kept for this book', JSON.stringify(two));
+  await p.evaluate(() => localStorage.setItem('parseh_zoom', '80'));
+  const three = await open();
+  check(three.moved <= 1 && three.gap === 0, 'at another zoom the height kept is not worn', JSON.stringify(three));
+  await ctx.close();
+}
+
 async function buildsPart() {
   await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', 'the reader');
   await openingAgain('/books/persian/mini-fa/reader/');
+  await otherBooks();
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await compact('#buildwhere', 'Linux box');
   await shoot(page, 'build-before');
@@ -512,7 +578,7 @@ async function studioPart() {
   const ex = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page with an exercise\nlanguage: english\n---\n\n# A page\n\n:::exercise single-choice\nprompt: Which one is a shop?\n- [x] a bookshop\n- [ ] a cloud\n:::\n'});
   // a phone's layout has no such bar
   for (const [doc, what, more] of [[id, 'a studio document', []], [ex.j.id || (ex.j.meta || {}).id, 'a studio document with an exercise', ['#btn-add-all:not([hidden])']]])
-    await firstOpening(`/studio/doc/${doc}`, '#build-where', 'header.topbar', '.metabar', what, {phone: false, late: LATE_DOC, whole: ['.pg-gear', '.px-guide', ...more], least: 3});
+    await firstOpening(`/studio/doc/${doc}`, '#build-where', 'header.topbar', '.metabar', what, {phone: false, late: LATE_DOC, whole: ['.pg-gear', '.px-guide', ...more], least: 2});
   await page.goto(`${mac.base}/studio/doc/${id}`);
   await compact('#build-where', 'Linux box');
   await shoot(page, 'studio-before');
@@ -558,6 +624,10 @@ async function narrationPair() {
   extra = null; narrated = false;
 }
 async function narrationPart() {
+  // a book with a recording, a browser's first time: its bar has the recording's buttons, and here, with no time yet, the recording too
+  await firstOpening('/books/persian/mini-fa/reader/', '#buildwhere', 'header', '.para', 'a book with a recording', {more: ['.nc-skip', '.nc-chip', '#scrub:not([hidden])'],
+    only: [['a wide window', {viewport: {width: 1920, height: 860}}], ['a computer', {viewport: {width: 1280, height: 860}}], ['a narrow window', {viewport: {width: 700, height: 860}}],
+           ['a phone', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]});
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await page.click('#narr');
   const row = page.locator('#narrbox .nitem').first();
