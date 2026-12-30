@@ -130,11 +130,12 @@ html[data-mode=mobile] body[data-page=decks] .parseh-langs::-webkit-scrollbar{di
 html[data-mode=mobile] body[data-page=decks] .parseh-langs .chip{flex:none;min-height:48px;
   padding:0 16px;border-radius:24px;font-size:.95rem;display:inline-flex;align-items:center;gap:.45rem}
 html[data-mode=mobile] body[data-page=decks] .parseh-langs .chip .n{opacity:.85}
-/* a deck: one to a line (two, from 600px), what is due in it, and its two
+/* a deck: one to a line (two, from 600px, where each has 15rem: not in a page
+   made larger, or with large letters), what is due in it, and its two
    doors -- study it, open it -- the whole width, a thumb's height.  No ⋯:
    exporting and deleting a deck are the browser layout's. */
 html[data-mode=mobile] .dk-cards{grid-template-columns:minmax(0,1fr);gap:10px}
-@media (min-width:600px){html[data-mode=mobile] .dk-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:600px){html[data-mode=mobile] .dk-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(15rem,50% - 5px)),1fr))}}
 html[data-mode=mobile] .card.dk-card{padding:14px 16px;border-radius:14px}
 html[data-mode=mobile] .card.dk-card h3{font-size:1.15rem;margin:0 0 .3rem}
 /* its name is a link to it too: as tall as a finger, taking the room the
@@ -143,7 +144,7 @@ html[data-mode=mobile] .card.dk-card h3 a{display:flex;align-items:center;min-he
 html[data-mode=mobile] .card.dk-card .dropdown{display:none!important}
 html[data-mode=mobile] .dk-card-study{font-size:.95rem}
 html[data-mode=mobile] .dk-card-actions{gap:8px}
-html[data-mode=mobile] .dk-card-actions .btn{flex:1 1 0;min-height:48px;justify-content:center;
+html[data-mode=mobile] .dk-card-actions .btn{flex:1 1 7rem;min-height:48px;justify-content:center;
   font-size:1rem;padding:0 1rem}
 html[data-mode=mobile] .dk-empty{font-size:.98rem}
 
