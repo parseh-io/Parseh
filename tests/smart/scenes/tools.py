@@ -2,7 +2,7 @@
 """What the stage's own tests stand on (page/tools.mjs)."""
 import time
 
-from scene import scene
+from scene import LOADED, scene
 
 
 @scene("tools")
@@ -28,6 +28,18 @@ def paired(s):
     s.door()
     s.partner("Desk")
     s.opens("/settings/devices/")
+
+
+@scene("tools/app/paired")
+def app_paired(s):
+    LOADED["app"].phone(s)
+    s.desk = s.partner("Desk")
+    s.opens("/m/settings/")
+
+
+app_paired.later("silent")(lambda s: s.desk.silent())
+app_paired.later("gone")(lambda s: s.desk.gone())
+app_paired.later("back")(lambda s: s.desk.back())
 
 
 @scene("tools/cannot be set")

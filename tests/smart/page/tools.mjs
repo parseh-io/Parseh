@@ -411,3 +411,14 @@ page('a step not waited for that fails is a red of its own test', {...at(), redd
   t.press('#there-is-no-such-thing');
   t.ok(true, 'the test says no more');
 });
+
+page('a question that asks another computer is answered, also when that one says nothing', at({scene: 'tools/app/paired'}), async t => {
+  const ask = async () => { await t.page.evaluate(() => { window.said = null; fetch('/words/api/reach?code=it&gloss=en').then(r => r.json()).then(j => { window.said = j.partners.map(p => p.answers); }); }); await t.settle(); return t.page.evaluate(() => window.said); };
+  t.eq(await ask(), [true], 'it is there');
+  await t.later('gone');
+  t.eq(await ask(), [false], 'it is switched off');
+  await t.later('silent');
+  t.eq(await ask(), [false], 'it says nothing: what waited for it has its hour, and is no question for news');
+  await t.later('back');
+  t.eq(await ask(), [true], 'and there again');
+});
