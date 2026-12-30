@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { inPage } from './stage.mjs';
 import { playing } from './playing.mjs';
 
-const FRAME = 17, STEP = 100, LOOKS = 12, HANG = 60000;       // ms of the clock, ms, looks with nothing new, real ms
+const FRAME = 17, STEP = 100, LOOKS = 12, WORDS = 40, HANG = 60000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
 const real = {Date: globalThis.Date, timeout: globalThis.setTimeout, clear: globalThis.clearTimeout, interval: globalThis.setInterval, unevery: globalThis.clearInterval, fetch: globalThis.fetch, now: performance.now.bind(performance)};
 const START = real.Date.now(), BORN = real.now(), own = new AsyncLocalStorage(), pause = ms => new Promise(go => real.timeout(go, ms));
 let gone = 0, version = 0, steps = 0;                         // ms gone by; how often the suite did something
@@ -43,7 +43,7 @@ const work = (o, names) => { for (const n of names) { const f = o[n]; if (typeof
 work(Deno, ['readTextFile', 'readFile', 'writeTextFile', 'writeFile', 'mkdir', 'remove', 'rename', 'copyFile', 'stat', 'lstat', 'realPath', 'makeTempDir', 'makeTempFile', 'symlink', 'utime', 'chmod']);
 work(Deno.Command.prototype, ['output']);
 const asked = new Set();                                      // what the suite fetched by itself, unanswered
-globalThis.fetch = (...a) => { const r = {}; asked.add(r); version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; }; p.then(end, end); return p; };
+globalThis.fetch = (...a) => { const r = {url: () => String(a[0] && a[0].url || a[0])}; asked.add(r); questions++; version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; }; p.then(end, end); return p; };
 
 /* ---------------------------------------------------------------- its servers (under.py): each says who works in it, and the first hour one waits for */
 const servers = new Set(), socket = Deno.makeTempDirSync({prefix: 'pu-'}) + '/clock';
@@ -66,6 +66,11 @@ class Server {
   stands() { try { return /^\d+ \(.*\) [TtZX]/.test(Deno.readTextFileSync(`/proc/${this.pid}/stat`)); } catch (_) { return true; } }
   /* its clock is brought to ours; -> {busy: [who works], next: ms} once it has said so; a server stopped by a signal says nothing */
   async at() {
+    const heard = `${gone} ${questions} ${working}`;
+    if (this.stood === heard && ![...flying, ...asked].some(r => !kept.has(r))) return this.last;
+    const r = await this.ask(); this.stood = r.busy.length ? null : heard; return this.last = r;
+  }
+  async ask() {
     await this.begun;
     if (!servers.has(this)) return {busy: [], next: null};
     if (!this.waits) this.waits = this.conn.write(new TextEncoder().encode(JSON.stringify({now: now()}) + '\n')).then(() => this.line()).catch(() => { servers.delete(this); return {busy: [], next: null}; }).finally(() => { this.waits = null; });
@@ -75,7 +80,8 @@ class Server {
 
 /* ---------------------------------------------------------------- its pages */
 const contexts = new Set(), pages = new Set(), flying = new Set(), kept = new WeakSet(), dialogs = new Set();
-let dialogTold = () => {};
+let dialogTold = () => {}, questions = 0;                     // how many the pages and the suite asked the servers
+const keptFrom = new WeakMap();                                // a page -> what it waits for and nobody brings
 const mine = fn => own.run(true, fn);
 async function takeIn(ctx) {                                  // a context the suite made: its time is ours
   await mine(async () => {
@@ -87,45 +93,55 @@ async function takeIn(ctx) {                                  // a context the s
     q.on('framenavigated', f => { if (f === q.mainFrame()) for (const r of flying) if (whose(r) === q && !r.isNavigationRequest()) flying.delete(r); }); };
   ctx.pages().forEach(page); ctx.on('page', page);
   const done = r => { flying.delete(r); };
-  ctx.on('request', r => { if (whose(r)) flying.add(r); });
+  ctx.on('request', r => { questions++; if (whose(r)) flying.add(r); });
   ctx.on('response', r => { if (/^(fetch|xhr|ping|other|eventsource)$/.test(r.request().resourceType())) done(r.request()); });
   ctx.on('requestfinished', done); ctx.on('requestfailed', done);
   return ctx;
 }
 const whose = r => { try { return r.frame().page(); } catch (_) { return null; } };
 const lookAt = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
-async function look() {
+const cost = {};
+const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
+const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
+async function looked() {
   const told = await Promise.all([...servers].map(s => s.at()));
   let open; const said = new Promise(go => { open = go; dialogTold = () => go(null); });
   if (dialogs.size) open(null);
-  const all = await Promise.race([Promise.all([...pages].map(lookAt)), said]) || [];
+  const ofPage = [...pages], all = await Promise.race([Promise.all(ofPage.map(lookAt)), said]) || [];
   const next = told.map(s => s.next).filter(n => n !== null);
-  return {busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? ['the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
+  // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
+  all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
+  return {hard: working > 0 || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
+    busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? ['the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
     shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing)};
 }
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
-async function rest(was) {
+async function rested(was) {
   for (let t0 = real.now(), calm = 0, shape = null; ;) {
     const l = await look();
     if (was !== undefined && version !== was) return null;
-    if (!l.busy && l.shape === shape) calm++; else calm = 0;
-    shape = l.shape;
+    calm = l.hard || l.shape !== shape ? 0 : calm + 1; shape = l.shape;
+    if (l.busy && !l.hard && calm > LOOKS) { l.busy = false; for (const [q, due] of l.due) if (due) keptFrom.set(q, due); }
     if (!l.busy) {
       const out = [...flying, ...asked].filter(r => !kept.has(r));
-      if (!out.length && (calm || !pages.size)) return l;
+      if (!out.length) return l;                             // (a look of a page is two, with a frame between them)
       // asked, everybody stands, and no answer: it is kept open (a wait for news, an answer the suite holds back)
       if (calm > LOOKS) { out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
-    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rest.told > 2) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
+    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 2) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
 }
-rest.told = 0;
+rested.told = 0;
+
+/* whether anything is still to come: one word of each page, for a call that finds it at rest most of the time */
+const coming = async () => working || [...flying, ...asked].some(r => !kept.has(r)) || servers.size && [...servers].some(s => !s.last) ||
+  (await Promise.all([...pages].map(q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : '')).then(s => s && !/^0,complete$/.test(s) && !(keptFrom.get(q) || '-').startsWith(s.split(',')[0] + ',')).catch(() => true)))).some(Boolean);
 
 /* ---------------------------------------------------------------- the clock goes on */
 let turn = Promise.resolve();
 const alone = fn => { const p = turn.then(fn, fn); turn = p.catch(() => {}); return p; };
-async function tick(ms) {
+async function ticked(ms) {
   gone += ms; steps++;
   if (!dialogs.size) await Promise.all([...contexts].map(c => mine(() => c.clock.runFor(ms)).catch(() => { /* closed, or a page's timer threw: the page says so itself */ })));
   for (;;) {
@@ -146,12 +162,11 @@ async function go() {
   going = true;
   await pause(0);
   while (calls.size || timers.size || asked.size) await alone(async () => {
-    const was = version, l = await rest(was);
-    if (!l) return;
+    const was = version;
     // a press, say, is many words with the browser: it is given looks before it is given time
-    for (let k = 0; [...calls].some(c => !c.waits) && k < LOOKS; k++) { await look(); if (version !== was) return; }
-    if (calls.size) await look();
-    if (version !== was) return;
+    for (let k = 0; [...calls].some(c => !c.waits) && k < WORDS; k++) { await Promise.all([...pages].map(q => mine(() => q.evaluate(() => 1)).catch(() => {}))); if (!pages.size) await pause(1); if (version !== was) return; }
+    const l = await rest(was);
+    if (!l) return;
     const hours = [...[...timers.values()].map(t => t.at), ...(l.next === null ? [] : [l.next]), ...[...calls].map(c => c.end)].map(h => h - now());
     await tick(Math.max(1, Math.min(STEP, ...hours)));
   }).catch(e => { console.error('FAIL: the clock: ' + (e.stack || e)); Deno.exit(1); });
@@ -178,14 +193,14 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   const ask = () => {
     const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`};
     calls.add(c); version++; go();
-    const p = send.call(this, object, method, params, ...more), end = () => { calls.delete(c); version++; };
+    const t = real.now(), p = send.call(this, object, method, params, ...more), end = () => { calls.delete(c); version++; const k = cost[waits ? 'waits' : 'calls'] = cost[waits ? 'waits' : 'calls'] || [0, 0]; k[0]++; k[1] += real.now() - t; };
     p.then(end, end);
     if (!ms) return p;
     let id; const late = new Promise((_, no) => { id = timer(() => { calls.delete(c); no(lateError(ms, method)); }, ms, [], false); });
     return Promise.race([p, late]).finally(() => timers.delete(id));
   };
   if (!pageKind || waits) return ask();
-  return alone(async () => { if (dialogs.size) return; await rest(); await tick(FRAME); await rest(); }).then(ask);
+  return alone(async () => { if (dialogs.size) return; if (await coming()) await rest(); await tick(FRAME); await rest(); }).then(ask);
 };
 proto.dispatch = function (m) {
   if (m.method === '__create__' && m.params.type === 'Dialog') { dialogs.add(m.params.guid); version++; dialogTold(); }
@@ -204,7 +219,7 @@ lib[1].exports.Waiter.prototype.rejectOnTimeout = function (ms, message) {
   this._rejectOn(p, () => timers.delete(id));
 };
 const kind = Object.getPrototypeOf(chromium), launch = kind.launch, persistent = kind.launchPersistentContext;
-const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync']});
+const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw']});
 kind.launch = async function (o) {
   const b = await launch.call(this, this.name() === 'chromium' ? args(o) : o), make = b._innerNewContext;
   b._innerNewContext = async function (...a) { return takeIn(await make.apply(this, a)); };
@@ -212,4 +227,4 @@ kind.launch = async function (o) {
 };
 kind.launchPersistentContext = async function (dir, o) { return takeIn(await persistent.call(this, dir, args(o))); };
 
-if (Deno.env.get('PARSEH_UNDER_TELL')) globalThis.addEventListener('unload', () => console.log(`the clock went ${(gone / 1000).toFixed(1)} s, in ${((real.now() - BORN) / 1000).toFixed(1)} s, ${steps} steps`));
+if (Deno.env.get('PARSEH_UNDER_TELL')) globalThis.addEventListener('unload', () => console.log(`the clock went ${(gone / 1000).toFixed(1)} s, in ${((real.now() - BORN) / 1000).toFixed(1)} s, ${steps} steps; ${Object.entries(cost).map(([k, [n, ms]]) => `${k} ${n} times, ${Math.round(ms)} ms`).join('; ')}`));
