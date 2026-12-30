@@ -109,7 +109,7 @@ MAX_PLACES = 2000        # one per book ever opened; far more than a shelf holds
 # earlier's change; and, worse, both wrote through ONE temporary name, so the
 # second `open` truncated what the first was about to move into place, and
 # the first `os.replace` then failed with FileNotFoundError, answered as a 400
-# (tests/making.mjs measured 379 of 3000 writes lost that way).  An RLock, so
+# (379 of 3000 writes were measured lost that way).  An RLock, so
 # that a function holding it may call another that takes it.
 LOCK = threading.RLock()
 # and a temporary name no other write can share, between threads and between
