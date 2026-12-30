@@ -1,37 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The page's hover editors name what they edit by position, and the store
-finds it in the source by counting the same way
-(markdown/app/htmlgen.py, markdown/app/store.py, markdown/exlex/mdparser.py).
-
-    python3 -m unittest discover -s tests -p test_run_occurrences.py
-
-A run of the target language is named by (text, occurrence): the colour
-palette, the transliteration and the reading all send it, and
-store._run_matches finds the n-th run with that text in the source.  A
-target-language block is named by (kind, content, occurrence), which the
-target-text overlay sends to store.tl_edit_markdown.  Whenever the page and
-the source count differently, an edit lands on the wrong copy of the word.
-
-Every construct below is a place the two used to count differently: a note
-holding a mark, a note's indented lines, a list item going on over a line,
-a run wrapped over a line break, a sentence with blanks in an exercise, the
-order an exercise is drawn in, what an exercise does not draw, a lemma's
-headword in a `{tl}` mark, a front matter's other keys, a dropped `#`
-heading, a formula.  Each is checked the way the palette uses it: every run
-the page offers is coloured through the store, the page drawn again, and
-exactly that run must have come out in the new colour -- in the reading view
-and in the editor's preview, which draws exercises solved."""
+"""WHICH OF TWO EQUAL WORDS A PERSON POINTED AT: the page counts the runs of the language (markdown/app/htmlgen.py) as the store finds them in the source
+(markdown/app/store.py).  Its door: studio-occurrences.py; in the pages: page/studio-occurrences.mjs."""
 import re
-import sys
 import unittest
 from html import unescape
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import htmlgen    # noqa: E402
-import mdparser   # noqa: E402
-import store      # noqa: E402
+import htmlgen
+import mdparser
+import store
 
 MARK = "#ABCDEF"          # a colour no document here uses
 
@@ -326,5 +305,11 @@ class TargetBlockNumberingTests(unittest.TestCase):
         self.assertEqual(["[A Latin block]{la align=center width=50}"], changed(md, new))
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("equal words: counted alike")
+def _(t):
+    cases.cases(t, RunNumberingTests)
+
+
+@test("equal words: in a block of the language")
+def _(t):
+    cases.cases(t, TargetBlockNumberingTests)

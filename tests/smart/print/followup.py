@@ -1,27 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A follow-up on paper (a0.5.4): the REAL build -- server.build_pdf, xelatex -- of a document holding one.
-
-    python3 -m unittest discover -s tests -p test_follow_up_paper.py
-
-The TeX it writes is pinned in tests/test_exercises.py (FollowUpDialectTests); this is the PDF.  It is built in every
-print size and in black and white, left to right and right to left, and read back: every step has its number, in
-order, and is whole on one page (a chain may part between two steps, never inside one); nothing said of a wrong
-result is printed; a card is printed as Front and Back; and a step holding a LaTeX drawing includes the drawing's PDF
-as a page does.  Skipped where xelatex or PyMuPDF is not installed."""
+"""A FOLLOW-UP ON THE PAPER: XeLaTeX makes the PDF at each size and in black and white, and every step is whole on one page, its drawing in it."""
 import re
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
 
-import latexdraw     # noqa: E402
-import latexthemes   # noqa: E402
-import server        # noqa: E402
-import store         # noqa: E402
-import texpackages   # noqa: E402
+import latexdraw
+import latexthemes
+import server
+import store
+import texpackages
 
 try:
     import pymupdf
@@ -165,7 +155,3 @@ class FollowUpPdfTests(unittest.TestCase):
         self.check(pdf)
         self.assertIn("latex/", tex)
         self.assertEqual(5, tex[tex.index("\\begin{document}"):].count("\\expaperstep{"), "all five steps, none lost at the drawing")
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,32 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LaTeX drawings in what a chatbot is taught (a0.5.5): the themes, and a drawing in an exercise or in a step of a follow-up.
-
-    python3 -m unittest tests/test_latex_in_prompts.py
-
-  * A THEME IS SAID BY WHAT ITS PACKAGES ARE FOR, the ones it ticks and the ones its own lines load, so that a model
-    can match a drawing's commands to the theme that has them (a theme called `chess` that loads xskak was said to add
-    nothing at all);
-  * THE PROMPT TEACHES TO CHOOSE THE THEME by what the drawing needs, and the skill says the same words: the exercises'
-    prompt says where a drawing may stand in an exercise and how a step of a follow-up writes one (five colons), only
-    when the LaTeX box is ticked -- and what it shows is the dialect: the example is parsed by the real parser;
-  * A PAGE THAT ALREADY HOLDS A DRAWING IN AN EXERCISE, OR IN A STEP, has the box ticked: the scan reads the steps.
-"""
+"""LATEX DRAWINGS IN WHAT A CHATBOT IS TOLD (markdown/app/promptkit.py, promptboxes.py, lib/skills.py): a theme said by what it is for, a drawing in an
+exercise or in a step of a follow-up, and the box ticked by itself where a page holds one."""
 import os
-import re
 import shutil
-import sys
 import tempfile
 import unittest
 import unittest.mock
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-import languages        # noqa: E402
-import latexthemes      # noqa: E402
-import mdparser         # noqa: E402
-import promptboxes      # noqa: E402
-import promptkit        # noqa: E402
-import skills           # noqa: E402
-import server as studio     # noqa: E402
+import cases
+from fn import ROOT, test
+import languages
+import latexthemes
+import mdparser
+import promptboxes
+import skills
+import server as studio
 
 PAGE = "---\ntitle: T\ntarget: %s\n---\n\nLesson\n"
 CHESS = {"name": "chess", "compiler": "xelatex", "packages": [], "languages": False, "font": "",
@@ -192,5 +180,16 @@ class APageThatHoldsADrawingInAnExercise(WithThemes):
         self.assertIn("A LaTeX drawing in a step is written one colon deeper too", a.text)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("drawings told: the themes")
+def _(t):
+    cases.cases(t, ThemesAreSaidByWhatTheyAreFor)
+
+
+@test("drawings told: in an exercise")
+def _(t):
+    cases.cases(t, ThePromptsTeachThemesAndDrawingsInExercises)
+
+
+@test("drawings told: a page that holds one")
+def _(t):
+    cases.cases(t, APageThatHoldsADrawingInAnExercise)

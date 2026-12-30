@@ -1,17 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Links between documents, by NAME (markdown/exlex/texgen.py for the
-grammar and the resolver, markdown/app/htmlgen.py and notes.py for the three
-ways a link is shown, markdown/app/store.py for the library it resolves in).
-
-    python3 -m unittest discover -s tests -p test_doclinks.py
-
-No socket: the store runs in a temporary library (store.use_library), as in
-tests/test_studio_files.py."""
+"""A LINK FROM A DOCUMENT TO ANOTHER, BY ITS NAME (markdown/exlex/texgen.py, markdown/app/htmlgen.py, notes.py, store.py): how it is written, what
+it finds, how it is shown, and that it follows a document given another name.  In the pages: page/studio-names.mjs."""
 import contextlib
 import io
 import json
 import re
-import sys
 import tempfile
 import time
 import unittest
@@ -19,15 +12,16 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import htmlgen  # noqa: E402
-import languages  # noqa: E402
-import mdparser  # noqa: E402
-import notes    # noqa: E402
-import server   # noqa: E402
-import store    # noqa: E402
-import texgen   # noqa: E402
+import htmlgen
+import languages
+import mdparser
+import notes
+import server
+import store
+import texgen
 
 # names a title can be: spaces, parentheses that pair up and ones that do
 # not, a backslash, other scripts, brackets and braces, and one that happens
@@ -103,7 +97,7 @@ class GrammarTests(unittest.TestCase):
         md = doc("T", "An interval [0, 1) opens here.\n\nSee [the notes](doc:Notes (draft)).\n\n"
                       "And [x^2]{math} closes there.")
         page = htmlgen.render_document(md, docs=INDEX)["html"]
-        self.assertEqual(page.count('href="/doc/notes-222222"'), 1, page)
+        self.assertEqual(page.count('href="/studio/doc/notes-222222"'), 1, page)
         self.assertEqual([l.target for l in texgen.find_doclinks(md, "en")], ["Notes (draft)"])
         self.assertIn("[the notes](doc:Notes 2)",
                       store.rewrite_links(md, lambda label, name: "Notes 2")[0])
@@ -163,9 +157,9 @@ class RenderTests(unittest.TestCase):
 
     def test_the_page_links_what_is_there_and_marks_what_is_not(self):
         html = htmlgen.render_document(self.MD, docs=INDEX)["html"]
-        self.assertIn('<a class="doclink" href="/doc/notes-222222" data-name="notes  (DRAFT)">'
+        self.assertIn('<a class="doclink" href="/studio/doc/notes-222222" data-name="notes  (DRAFT)">'
                       'the notes</a>', html)
-        self.assertEqual(html.count('href="/doc/shape-111111"'), 2,
+        self.assertEqual(html.count('href="/studio/doc/shape-111111"'), 2,
                          "by its name and by its old uid alike")
         self.assertIn('<span class="doclink-dead" data-name="Gone one" title="No document named '
                       '“Gone one” in this library — create or upload one with this name and this '
@@ -200,14 +194,14 @@ class RenderTests(unittest.TestCase):
                       "three [](doc:کتاب [نو]{teal}), four [](doc:See [](doc:Pong)) and کتاب.",
                  target="fa")
         html = htmlgen.render_document(md, docs=idx)["html"]
-        self.assertIn('<a class="doclink" href="/doc/br-1" data-name="[bracket] {brace}">'
+        self.assertIn('<a class="doclink" href="/studio/doc/br-1" data-name="[bracket] {brace}">'
                       '[bracket] {brace}</a>', html)
-        self.assertIn('<a class="doclink" href="/doc/mk-2" data-name="A [x]{teal} word">'
+        self.assertIn('<a class="doclink" href="/studio/doc/mk-2" data-name="A [x]{teal} word">'
                       'A <span class="fac fac-teal" data-color="teal">x</span> word</a>', html,
                       "the title drawn as the page draws a title")
-        self.assertRegex(html, r'<a class="doclink" href="/doc/fa-3" [^>]*><span class="fa"[^>]*>'
+        self.assertRegex(html, r'<a class="doclink" href="/studio/doc/fa-3" [^>]*><span class="fa"[^>]*>'
                                r'کتاب</span> <span class="fac fac-teal"')
-        self.assertIn('href="/doc/p-4"', html)
+        self.assertIn('href="/studio/doc/p-4"', html)
         self.assertEqual(re.findall(r'data-fa="([^"]+)" data-occ="(\d+)"', html), [("کتاب", "0")],
                          "a title's runs are drawn, not counted")
         fm, blocks = mdparser.parse(md)
@@ -237,7 +231,7 @@ class RenderTests(unittest.TestCase):
 
 
 class LibraryCase(unittest.TestCase):
-    """A temporary library of this thread's own, as test_studio_files.py's."""
+    """A temporary library of this thread's own, as fn/studio-files.py's."""
 
     def setUp(self):
         td = tempfile.TemporaryDirectory()
@@ -309,7 +303,7 @@ class NamingTests(LibraryCase):
     def test_a_deleted_document_leaves_its_links_hanging_until_its_name_is_back(self):
         target = self.make("The ezafe")
         linker = self.make("Grammar", "See [the ezafe](doc:The ezafe) and [](doc:the EZAFE).")
-        self.assertEqual(self.page(linker["id"]).count('href="/doc/%s"' % target["id"]), 2)
+        self.assertEqual(self.page(linker["id"]).count('href="/studio/doc/%s"' % target["id"]), 2)
         store.delete(target["id"])
         self.assertIn("[the ezafe](doc:The ezafe) and [](doc:the EZAFE)", self.source(linker["id"]),
                       "the links are left as they were")
@@ -317,7 +311,7 @@ class NamingTests(LibraryCase):
         self.assertEqual(page.count('class="doclink-dead"'), 2)
         again = self.make("the Ezafe", "Written again.")
         page = self.page(linker["id"])
-        self.assertEqual(page.count('href="/doc/%s"' % again["id"]), 2,
+        self.assertEqual(page.count('href="/studio/doc/%s"' % again["id"]), 2,
                          "a document of that name is what they point at again")
         self.assertIn(">the Ezafe</a>", page, "an empty label shows its title as it is now")
 
@@ -370,7 +364,7 @@ class MigrationTests(LibraryCase):
         linker = self.make("L", "[x](doc:aaaaaaaaaaaa) [y](doc:%s)" % other["uid"])
         store.migrate_links()
         self.assertIn("[x](doc:aaaaaaaaaaaa) [y](doc:Other)", self.source(linker["id"]))
-        self.assertIn('href="/doc/%s"' % hexa["id"], self.page(linker["id"]))
+        self.assertIn('href="/studio/doc/%s"' % hexa["id"], self.page(linker["id"]))
 
     def test_a_link_in_the_front_matter_is_not_touched(self):
         target = self.make("T")
@@ -397,7 +391,7 @@ class MigrationTests(LibraryCase):
         self.assertIn('class="doclink-dead"', self.page(linker["id"]))
         store.import_library(backup)
         self.assertIn("[see](doc:Adjectives)", self.source(linker["id"]))
-        self.assertIn('href="/doc/%s"' % gone["id"], self.page(linker["id"]))
+        self.assertIn('href="/studio/doc/%s"' % gone["id"], self.page(linker["id"]))
 
     def test_the_migration_runs_once_per_library_and_process(self):
         self.legacy("Twin")
@@ -468,7 +462,7 @@ class PropagationTests(LibraryCase):
         self.assertEqual(after["updated"], self.before["updated"],
                          "another document's rename is not an edit of this one")
         self.assertTrue(after["build"].get("stale"), "but its PDF no longer says what it says")
-        self.assertEqual(self.page(self.linker["id"]).count('href="/doc/%s"' % self.target["id"]), 3)
+        self.assertEqual(self.page(self.linker["id"]).count('href="/studio/doc/%s"' % self.target["id"]), 3)
 
     def test_a_change_of_case_or_spacing_is_a_rename_too(self):
         self.rename("Verbs of  Motion")
@@ -490,7 +484,7 @@ class PropagationTests(LibraryCase):
         waiting = self.make("W", "[](doc:Motion verbs)")
         self.assertIn('class="doclink-dead"', self.page(waiting["id"]))
         self.rename("Motion verbs")
-        self.assertIn('href="/doc/%s"' % self.target["id"], self.page(waiting["id"]))
+        self.assertIn('href="/studio/doc/%s"' % self.target["id"], self.page(waiting["id"]))
 
     def test_names_swapped_in_one_go_swap_their_links(self):
         a, b = self.make("Alpha"), self.make("Beta")
@@ -689,7 +683,7 @@ class MarkedLabelTests(LibraryCase):
                       self.source(self.persian["id"]))
         for linker in (self.italian, self.persian):
             page = self.page(linker["id"])
-            self.assertEqual(page.count('href="/doc/%s"' % self.target["id"]), 2, page)
+            self.assertEqual(page.count('href="/studio/doc/%s"' % self.target["id"]), 2, page)
             self.assertNotIn("doclink-dead", page)
 
     def test_a_link_in_a_footnote_in_a_label_follows_as_the_link_around_it(self):
@@ -739,7 +733,7 @@ class MarkedLabelTests(LibraryCase):
             out = store.recolor_markdown(md, word, 0, "amber")
             self.assertIn("[[%s]{amber}](doc:Nomi)" % word, out, code)
             page = htmlgen.render_document(out, docs=store.doc_index())["html"]
-            self.assertRegex(page, r'<a class="doclink" href="/doc/%s" data-name="Nomi">'
+            self.assertRegex(page, r'<a class="doclink" href="/studio/doc/%s" data-name="Nomi">'
                                    r'<span class="fac fac-amber"' % self.target["id"], code)
             fm, blocks = mdparser.parse(out)
             self.assertIn(r"\textcolor{linkc}{\textcolor{faamber}{", texgen.generate(
@@ -816,7 +810,7 @@ class ConflictTests(LibraryCase):
         self.assertIn("[to alpha](doc:Beta) [to beta](doc:Alpha)", self.source(self.linker["id"]))
         self.assertIn("Self: [](doc:Beta).", answer["markdown"], "its own link follows it")
         page = self.page(self.linker["id"])
-        self.assertIn('<a class="doclink" href="/doc/%s" data-name="Beta">to alpha</a>'
+        self.assertIn('<a class="doclink" href="/studio/doc/%s" data-name="Beta">to alpha</a>'
                       % self.alpha["id"], page)
 
     def test_the_document_being_saved_may_take_another_name_instead(self):
@@ -876,7 +870,7 @@ class ConflictTests(LibraryCase):
         status, answer = self.save(self.alpha["id"], self.retitled(self.alpha["id"], "Alpha, ham"))
         self.assertEqual(status, 200, answer)
         page = self.page(table["id"])
-        self.assertRegex(page, r'<td class="a-l"><a class="doclink" href="/doc/%s" data-name="Alpha, ham">'
+        self.assertRegex(page, r'<td class="a-l"><a class="doclink" href="/studio/doc/%s" data-name="Alpha, ham">'
                                r'link</a></td>' % self.alpha["id"], "the cell holds its link whole")
 
     def test_the_migration_leaves_a_link_by_uid_to_a_name_holding_a_bar(self):
@@ -887,7 +881,7 @@ class ConflictTests(LibraryCase):
             store.migrate_links()
         self.assertIn("[see](doc:%s)" % old["uid"], self.source(linker["id"]),
                       "the uid reaches it, and splits no cell")
-        self.assertIn('<a class="doclink" href="/doc/%s"' % old["id"], self.page(linker["id"]))
+        self.assertIn('<a class="doclink" href="/studio/doc/%s"' % old["id"], self.page(linker["id"]))
 
     def test_a_new_document_or_a_pasted_one_is_asked_about_too(self):
         h = Fake({"markdown": doc("beta", "About [me](doc:beta).")})
@@ -1284,5 +1278,56 @@ class BacklinksTests(LibraryCase):
         self.assertIn('href="/books/english/b/notes/doc/%s">A note 2</a>' % second["id"], page)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("links: how they are written")
+def _(t):
+    cases.cases(t, GrammarTests)
+
+
+@test("links: which document they find")
+def _(t):
+    cases.cases(t, ResolveTests)
+
+
+@test("links: on the page, in a note, on paper")
+def _(t):
+    cases.cases(t, RenderTests)
+
+
+@test("links: two documents of one name")
+def _(t):
+    cases.cases(t, NamingTests)
+
+
+@test("links: written the old way")
+def _(t):
+    cases.cases(t, MigrationTests)
+
+
+@test("links: a document given another name")
+def _(t):
+    cases.cases(t, PropagationTests)
+
+
+@test("links: a name changed while an editor is open")
+def _(t):
+    cases.cases(t, OpenEditorTests)
+
+
+@test("links: a label with marks")
+def _(t):
+    cases.cases(t, MarkedLabelTests)
+
+
+@test("links: a name that is taken")
+def _(t):
+    cases.cases(t, ConflictTests)
+
+
+@test("links: a long document")
+def _(t):
+    cases.cases(t, LongChapterTests)
+
+
+@test("links: who links here")
+def _(t):
+    cases.cases(t, BacklinksTests)

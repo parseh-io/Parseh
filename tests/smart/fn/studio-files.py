@@ -1,16 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A studio document in and out as files: the header an upload is asked for,
-the zip a document downloads as, and the zip the library takes back
-(markdown/app/store.py, markdown/app/server.py).
-
-    python3 -m unittest discover -s tests -p test_studio_files.py
-
-No socket: the routes are driven through a fake handler, in a temporary
-studio library (store.use_library)."""
+"""A DOCUMENT IN AND OUT AS FILES (markdown/app/store.py, server.py): the head an upload is asked for, the zip it is given as, the zip of the LaTeX,
+the backup, and the zips the library takes back.  In the pages: page/studio-library.mjs, page/studio-pdf-options.mjs."""
 import io
 import json
 import re
-import sys
 import tempfile
 import unittest
 import urllib.parse
@@ -18,10 +11,11 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import server   # noqa: E402
-import store    # noqa: E402
+import server
+import store
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"pixels"
 PNG_B = b"\x89PNG\r\n\x1a\n" + b"other pixels"
@@ -165,7 +159,7 @@ class ZipTests(LibraryCase):
 
     def test_the_download_comes_back_as_it_went(self):
         # into a library where its name is free again: the one it came from
-        # is deleted first (a name is one document's, test_doclinks.py)
+        # is deleted first (a name is one document's, fn/studio-links.py)
         meta = self.cats()
         data, text = store.doc_zip(meta["id"], "cats"), store.get(meta["id"])[1]
         store.delete(meta["id"])
@@ -497,7 +491,7 @@ class RouteTests(LibraryCase):
                          "the title names the file, the slug is the ASCII twin (§8.20)")
         self.assertEqual(sorted(zipfile.ZipFile(io.BytesIO(data)).namelist()), ["cats.md", "images/cat.png"])
         # its name is still the document's it came from: asked about, then
-        # given another (test_doclinks.py covers the dialog's answers)
+        # given another (fn/studio-links.py covers the dialog's answers)
         up = Fake(raw=data)
         server.api_import_zip(up)
         self.assertEqual((up.sent[0], up.sent[1]["name_conflicts"][0]["existing"]["id"]),
@@ -521,5 +515,31 @@ class RouteTests(LibraryCase):
         self.assertEqual(up.sent[0], 400)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("files: the head of a document")
+def _(t):
+    cases.cases(t, HeaderTests)
+
+
+@test("files: a document's zip")
+def _(t):
+    cases.cases(t, ZipTests)
+
+
+@test("files: the zip of the LaTeX")
+def _(t):
+    cases.cases(t, LatexZipTests)
+
+
+@test("files: the backup")
+def _(t):
+    cases.cases(t, BackupTests)
+
+
+@test("files: named by the title")
+def _(t):
+    cases.cases(t, TitleNameTests)
+
+
+@test("files: their doors")
+def _(t):
+    cases.cases(t, RouteTests)

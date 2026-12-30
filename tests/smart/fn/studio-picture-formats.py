@@ -1,18 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""WebP, GIF and HEIC pictures (TO-DO 8.19, a0.6.3): taken wherever a picture
-is added, a HEIC turned into a JPEG as it comes in, a WebP's or a GIF's PNG
-made for the studio's PDF -- and, where Pillow or pillow-heif is missing,
-plain words instead of a crash.
-
-    python3 -m unittest tests.test_picture_formats
-
-The fixtures are made here: a WebP and a two-frame GIF as bytes, a HEIC with
-pillow-heif when this Python has it (skipped otherwise, saying so).  No
-socket: a deck's upload door is driven through a fake handler, in a
-temporary studio library and exercises folder."""
+"""PICTURES OF OTHER KINDS (WebP, GIF, HEIC): taken in a document and in a deck, and made what the paper can hold; or what is said where the
+program for it is missing.  In the pages: page/studio-pictures.mjs."""
 import base64
 import io
-import json
 import sys
 import tempfile
 import unittest
@@ -20,14 +10,15 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import decks       # noqa: E402
-import deckroutes  # noqa: E402
-import envsetup    # noqa: E402
-import mdparser    # noqa: E402
-import store       # noqa: E402
-import texgen      # noqa: E402
+import decks
+import deckroutes
+import envsetup
+import mdparser
+import store
+import texgen
 
 # 4 x 2, red, lossless
 WEBP = base64.b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvA0AAAAdQjyLXo/+BiOh/AAA=")
@@ -269,5 +260,21 @@ class Paper(Library):
         self.assertNotIn("{images/still.webp}", tex)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("pictures: their kinds")
+def _(t):
+    cases.cases(t, Kinds)
+
+
+@test("pictures: put in a document")
+def _(t):
+    cases.cases(t, StudioIntake)
+
+
+@test("pictures: put in a deck")
+def _(t):
+    cases.cases(t, DeckIntake)
+
+
+@test("pictures: on paper")
+def _(t):
+    cases.cases(t, Paper)

@@ -1,15 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Which side a flashcard shows first: forward, reverse, both-random and
-both-repeat.  The parser refuses anything else; HTML marks a random card for
-the page to draw and says in a both-repeat card's head, beside its kicker, that
-a deck will ask both sides (never in a deck nor in an exported page); paper
-prints every value but reverse front first and says nothing."""
+"""WHICH SIDE A FLASHCARD SHOWS FIRST (markdown/exlex/mdparser.py, htmlgen.py, texgen.py, markdown/app/decks.py): forward, reverse, one drawn at
+random, both.  In the pages: page/flashcards-sides.mjs."""
 import re
-import sys
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
 import decks
 import htmlgen
@@ -147,5 +143,6 @@ class FlashcardDirectionTests(unittest.TestCase):
         self.assertEqual(("forward", "reverse", "both-random", "both-repeat"), mdparser.FLASHCARD_DIRECTIONS)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("cards: which side first")
+def _(t):
+    cases.cases(t, FlashcardDirectionTests)

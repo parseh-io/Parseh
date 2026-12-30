@@ -1,28 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What every language's starter shows (markdown/exlex/starters/<code>.md).
-
-    python3 -m unittest discover -s tests -p test_starters.py
-
-A new document opens on its language's starter, and the starter is a tour of
-the whole dialect: each thing a note can do, done once on real examples, so
-that a new user learns it by reading the page and its source side by side.
-A thing the dialect documents and no starter shows is one nobody meets, and
-a thing only some languages show is one their users alone meet -- so each
-of these is asked of every starter, from the markdown it is written in to
-the page htmlgen draws of it.  (smoke.py asks the rest: that each starter
-declares its language, marks its runs as its script asks, and numbers them
-as the store does; tests/smart/fn/studio-starters.py that every file one names ships.)
-"""
+"""WHAT EVERY LANGUAGE'S STARTER SHOWS (markdown/exlex/starters/).  Its door: studio-starters.py; in the pages: page/studio-starters.mjs; its pictures and
+recordings on paper: print/starters.py."""
 import re
-import sys
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import htmlgen    # noqa: E402
-import mdparser   # noqa: E402
-import texgen     # noqa: E402
+import htmlgen
+import mdparser
+import texgen
 
 STARTERS = ROOT / "markdown" / "exlex" / "starters"
 PICTURE = re.compile(r"^images/starter-[a-z-]+\.svg\b")
@@ -127,5 +114,6 @@ class EveryStarter(unittest.TestCase):
                 self.assertEqual(len(chain["steps"]), body.count("\\expaperstep{"))
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("the starters: what each shows")
+def _(t):
+    cases.cases(t, EveryStarter)

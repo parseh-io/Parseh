@@ -1,29 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Where a vocab or opposites card draws its `context`, `notes` and `source`:
-on the side the flip REVEALS, unless `<field>-side: question` puts one on the
-side shown first (mdparser.card_extras, the one rule; htmlgen and texgen read
-it, the page's random draw moves what it marks).
-
-A card turned round (`direction: reverse`) asks its meaning and answers with
-the word, so on it the example, the notes and the source are the word's.  The
-table below is the rule written out, once, as a person reads it; every test
-that follows holds a renderer to it.  The browser half (the draw, the editor's
-toggle, a deck's study page, an export) is tests/flashcard_sides.mjs."""
+"""ON WHICH SIDE OF A FLASHCARD ITS CONTEXT, NOTES AND SOURCE STAND (markdown/exlex/mdparser.py card_extras): the page, the paper and a deck follow
+one table.  In the pages: page/flashcards-sides.mjs."""
 import importlib.util
 import re
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import decks      # noqa: E402
-import htmlgen    # noqa: E402
-import languages  # noqa: E402
-import mdparser   # noqa: E402
-import store      # noqa: E402
-import texgen     # noqa: E402
+import decks
+import htmlgen
+import languages
+import mdparser
+import store
+import texgen
 
 ALL = ("context", "notes", "source")
 Q = "question"
@@ -543,5 +535,46 @@ class ThePromptSaysSo(unittest.TestCase):
         self.assertEqual(("notes", "source"), mdparser.CARD_EXTRAS["opposites"])
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("a card's extras: the rule")
+def _(t):
+    cases.cases(t, TheRuleTable)
+
+
+@test("a card's extras: on the page and on paper")
+def _(t):
+    cases.cases(t, ThePageFollowsTheTable)
+
+
+@test("a card's extras: with a side drawn at random")
+def _(t):
+    cases.cases(t, WhatTheRandomDrawMoves)
+
+
+@test("a card's extras: each once")
+def _(t):
+    cases.cases(t, NothingIsLostOrDrawnTwice)
+
+
+@test("a card's extras: its own fields")
+def _(t):
+    cases.cases(t, TheCardsOwnFields)
+
+
+@test("a card's extras: a side that is none")
+def _(t):
+    cases.cases(t, AValueThatIsNeitherIsTheCardsError)
+
+
+@test("a card's extras: in a deck")
+def _(t):
+    cases.cases(t, InADeck)
+
+
+@test("a card's extras: a word coloured in parts")
+def _(t):
+    cases.cases(t, AFieldMayHoldAWordColouredInParts)
+
+
+@test("a card's extras: what a chatbot is told")
+def _(t):
+    cases.cases(t, ThePromptSaysSo)

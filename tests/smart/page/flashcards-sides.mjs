@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A FLASHCARD'S TWO SIDES: which is shown first (`direction`), and where its example, notes and source are: on the side the
    flip reveals, unless `<field>-side: question` puts one on the side shown first.  The rule itself, over the eleven
-   languages and on paper, is a function's test (tests/test_flashcard_sides.py, tests/test_flashcard_direction.py); here is
+   languages and on paper, is a function's test (fn/exercises-card-sides.py, fn/exercises-card-direction.py); here is
    what the page does with it: the draw, the turn, Enlarge, the editor, a deck, an exported file. */
 import { page } from '../stage.mjs';
 

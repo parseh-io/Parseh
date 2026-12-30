@@ -1,22 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The server's part of the editor's preview in a tab of its own (a0.5.1): the reading page opened with
-`?live=1`, and the preview route asked for the finished page (`page`).  The two tabs talking, the
-double-click that lands on the text and the window given to the source are tests/smart/page/studio-live.mjs.
-
-    python3 -m unittest discover -s tests -p test_studio_live.py
-
-No socket: the routes are driven through a fake handler, in a temporary studio library."""
+"""THE PREVIEW IN A TAB OF ITS OWN: what the server gives it (markdown/app/server.py).  The two tabs talking: page/studio-live.mjs."""
 import re
-import sys
 import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import server  # noqa: E402
-import store   # noqa: E402
+import server
+import store
 
 MARKDOWN = """---
 title: A lesson
@@ -121,5 +115,6 @@ class LiveTests(unittest.TestCase):
         self.assertIn("broken on purpose", answer["error"])
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("the preview in its own tab")
+def _(t):
+    cases.cases(t, LiveTests)

@@ -1,27 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The way the editor writes a document's source by default: the prose
-language of its front matter (`lang:`), which the editor page and every
-preview carry as a record (markdown/app/server.py prose_record).  The
-browser side -- the ⇤ RTL editor button, the choice remembered per
-document, the face, the panes lined up -- is tests/smart/page/studio-editor-dir.mjs.
-
-    python3 -m unittest discover -s tests -p test_studio_editor_dir.py
-
-No socket: the routes are driven through a fake handler, in a temporary
-studio library (store.use_library)."""
+"""WHICH WAY THE EDITOR WRITES A SOURCE: the language of the document's prose, which the page carries (markdown/app/server.py prose_record).  In the
+pages: page/studio-editor-dir.mjs."""
 import json
 import re
-import sys
 import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import languages  # noqa: E402
-import server     # noqa: E402
-import store      # noqa: E402
+import languages
+import server
+import store
 
 
 def doc(lang_line, target="en"):
@@ -112,5 +104,11 @@ class PageTests(unittest.TestCase):
             self.assertEqual(answer["doc"]["prose"]["dir"], want, lang_line)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("the editor's direction: the language of the prose")
+def _(t):
+    cases.cases(t, ProseRecordTests)
+
+
+@test("the editor's direction: what the page carries")
+def _(t):
+    cases.cases(t, PageTests)

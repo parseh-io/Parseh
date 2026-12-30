@@ -6,7 +6,7 @@ import { journey } from '../journey.mjs';
 
 const ROOT = new URL('../../..', import.meta.url).pathname.replace(/\/$/, ''), PY = Deno.env.get('PARSEH_PYTHON') || 'python3', AT_ONCE = 6;
 const program = "import http.server, sys\nhttp.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()";
-const FILES = [['sizes', 'PrintedPdf'], ['words'], ['sizes', 'StartersInLargePrint'], ['glyphs', 'BundledFaces', 'LatinInTheTargetsText'], ['glyphs', 'GlyphFallback', 'DevanagariVerified'], ['starters'], ['batch'],
+const FILES = [['sizes', 'PrintedPdf'], ['words'], ['sizes', 'StartersInLargePrint'], ['glyphs', 'BundledFaces', 'LatinInTheTargetsText'], ['glyphs', 'GlyphFallback', 'DevanagariVerified'], ['starters'], ['followup'], ['batch'],
   ['ipa'], ['colours'], ['specials'], ['sizes', 'BlanksBesidePunctuation', 'ExerciseOnItsPages', 'VisualOrder'], ['inline'], ['connection'], ['recordings']];                    // the longest first
 
 journey('print: on the paper, by the real programs', {install: {args: ['{port}'], ready: '/', program}}, async t => {

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+"""WHEN AN EXERCISE COMES BACK (markdown/app/srs.py): the steps of learning, the days of a review, one forgotten, the queue, the day's end, the
+counts.  In the pages: page/exercises-study.mjs."""
 import copy
 import hashlib
-import sys
 import unittest
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
 import srs
 
@@ -1033,5 +1034,66 @@ class BuryTests(unittest.TestCase):
         self.assertEqual(base, srs.queue(rows, NOW, CFG, {"new": 0, "review": 0}, {"nobody"}))
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("coming back: the settings")
+def _(t):
+    cases.cases(t, SettingsTests)
+
+
+@test("coming back: how a time is said")
+def _(t):
+    cases.cases(t, LabelTests)
+
+
+@test("coming back: which day it is")
+def _(t):
+    cases.cases(t, DayTests)
+
+
+@test("coming back: learning")
+def _(t):
+    cases.cases(t, LearningTests)
+
+
+@test("coming back: reviewing")
+def _(t):
+    cases.cases(t, ReviewTests)
+
+
+@test("coming back: forgotten")
+def _(t):
+    cases.cases(t, RelearningTests)
+
+
+@test("coming back: what each button says")
+def _(t):
+    cases.cases(t, PreviewTests)
+
+
+@test("coming back: the queue")
+def _(t):
+    cases.cases(t, QueueTests)
+
+
+@test("coming back: the day's end")
+def _(t):
+    cases.cases(t, RolloverDueTests)
+
+
+@test("coming back: dates far away")
+def _(t):
+    cases.cases(t, DateRangeTests)
+
+
+@test("coming back: the day's counts")
+def _(t):
+    cases.cases(t, TodayCountsTests)
+
+
+@test("coming back: from new to known")
+def _(t):
+    cases.cases(t, FlowTests)
+
+
+@test("coming back: put off to tomorrow")
+def _(t):
+    cases.cases(t, BuryTests)

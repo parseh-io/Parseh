@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LaTeX drawings (TO-DO §8.39): the ::::latex fence, theme names, a rename's
-rewrite of the text, and the key a drawing is kept under.  No TeX is run:
-what a compile makes is checked by hand (docs/releasing.md).  The themes'
-store is redirected to a temporary folder, so config/ is never written."""
+"""LATEX DRAWINGS (lib/latexdraw.py, latexthemes.py, latexpage.py, markdown/app/latexrename.py): the fence and the mark in a line, the themes and
+their names, what is kept and what is forgotten.  No TeX is run.  In the pages: page/studio-latex*.mjs; by a real TeX: print/inline.py, print/batch.py."""
 import json
 import contextlib
 import os
@@ -14,13 +12,22 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
+import cases
+from fn import ROOT, test
 
-import latexdraw    # noqa: E402
-import latexthemes  # noqa: E402
-import mdparser     # noqa: E402
-import texgen       # noqa: E402
-import htmlgen      # noqa: E402
+import latexdraw
+import latexthemes
+import mdparser
+import texgen
+import htmlgen
+
+
+def setUpModule():
+    """A computer whose TeX is known already: no compiler is asked for its version, and no kpsewhich for a file."""
+    import texpackages
+    latexdraw._TOOLS.update({c: {"path": "/tex/" + c, "version": c + ", as it says", "miktex": False} for c in latexthemes.COMPILERS})
+    texpackages._KIND[:] = ["texlive"]
+    texpackages.installed_many = lambda files: dict.fromkeys(files, True)           # a full TeX Live
 
 
 class Store(unittest.TestCase):
@@ -740,12 +747,12 @@ class ForgetWhatWasDeleted(Store):
     @classmethod
     def setUpClass(cls):
         sys.path.insert(0, str(ROOT))
-        import serve                                          # noqa: E402
-        import deckroutes                                     # noqa: E402
-        import decks                                          # noqa: E402
-        import latexpage                                      # noqa: E402
-        import network                                        # noqa: E402
-        import store                                          # noqa: E402
+        import serve
+        import deckroutes
+        import decks
+        import latexpage
+        import network
+        import store
         cls.serve, cls.studio, cls.deckroutes, cls.decks = serve, serve.studio, deckroutes, decks
         cls.latexpage, cls.network, cls.store = latexpage, network, store
 
@@ -1191,5 +1198,81 @@ class TheDoorAndTheStudioOfferThem(unittest.TestCase):
         self.assertIn("text/plain; charset=utf-8", serve_src)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("drawings: the fence")
+def _(t):
+    cases.cases(t, TheFence, module=globals())
+
+
+@test("drawings: the caption")
+def _(t):
+    cases.cases(t, Caption, module=globals())
+
+
+@test("drawings: the names of themes")
+def _(t):
+    cases.cases(t, Names, module=globals())
+
+
+@test("drawings: a theme given another name")
+def _(t):
+    cases.cases(t, Rename, module=globals())
+
+
+@test("drawings: the themes")
+def _(t):
+    cases.cases(t, Themes, module=globals())
+
+
+@test("drawings: the themes in the sheet")
+def _(t):
+    cases.cases(t, SheetThemes, module=globals())
+
+
+@test("drawings: Parseh's own packages")
+def _(t):
+    cases.cases(t, ParsehsOwnPackages, module=globals())
+
+
+@test("drawings: in a line of text")
+def _(t):
+    cases.cases(t, InlineMark, module=globals())
+
+
+@test("drawings: a page waits for none")
+def _(t):
+    cases.cases(t, APageWaitsForNoDrawing, module=globals())
+
+
+@test("drawings: how many there are to make")
+def _(t):
+    cases.cases(t, WhatIsCountedIsWhatIsDrawn, module=globals())
+
+
+@test("drawings: kept")
+def _(t):
+    cases.cases(t, KeptDrawings, module=globals())
+
+
+@test("drawings: forgotten with what held them")
+def _(t):
+    cases.cases(t, ForgetWhatWasDeleted, module=globals())
+
+
+@test("drawings: the LaTeX and its log are kept")
+def _(t):
+    cases.cases(t, TheDocumentAndTheLogAreKept, module=globals())
+
+
+@test("drawings: why one failed")
+def _(t):
+    cases.cases(t, WhatTheLogOfAFailureSays, module=globals())
+
+
+@test("drawings: the chess set")
+def _(t):
+    cases.cases(t, TheChessSetIsOneRow, module=globals())
+
+
+@test("drawings: offered by the settings and the studio")
+def _(t):
+    cases.cases(t, TheDoorAndTheStudioOfferThem, module=globals())

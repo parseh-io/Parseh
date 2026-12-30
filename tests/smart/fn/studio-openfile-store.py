@@ -1,18 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A file from anywhere on the computer, open in the studio (a0.5.2): openfile.py -- the working copy in a temporary
-folder, what makes it "unsaved", and the one moment the original changes.
-
-    python3 -m unittest discover -s tests -p test_openfile.py
-
-No server and no socket.  The person's own files live in a temporary folder of this test; the studio's library and
-the folder of working copies are temporary too, so nothing here can touch the real ones -- and the tests check that
-the library stays empty."""
+"""A FILE FROM ANYWHERE ON THE COMPUTER, OPEN IN THE STUDIO (markdown/app/openfile.py): the working copy, what makes it unsaved, and the one moment
+the file itself changes.  Its doors: studio-openfile.py; in the pages: page/studio-openfile.mjs."""
 import io
 import json
 import os
 import stat
 import struct
-import sys
 import tempfile
 import time
 import unittest
@@ -20,10 +13,11 @@ import wave
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import openfile  # noqa: E402
-import store     # noqa: E402
+import openfile
+import store
 
 LESSON = "---\ntitle: Lesson\nlang: en\ntarget: fa\n---\n\nHello.\n\n## Part\n\nMore.\n"
 PNG = b"\x89PNG\r\n\x1a\n" + b"cat" * 40
@@ -936,5 +930,31 @@ class FileBrowser(Base):
         self.assertIn("Home", names)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("a file opened: a .md")
+def _(t):
+    cases.cases(t, OpenMarkdown)
+
+
+@test("a file opened: its bytes")
+def _(t):
+    cases.cases(t, FaithfulCopies)
+
+
+@test("a file opened: a .md with a picture")
+def _(t):
+    cases.cases(t, MarkdownCannotHoldMedia)
+
+
+@test("a file opened: a .zip")
+def _(t):
+    cases.cases(t, OpenZip)
+
+
+@test("a file opened: open, saved, closed")
+def _(t):
+    cases.cases(t, Lifecycle)
+
+
+@test("a file opened: the folders")
+def _(t):
+    cases.cases(t, FileBrowser)

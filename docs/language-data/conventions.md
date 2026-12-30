@@ -163,7 +163,7 @@ It works when these pass:
 ```
 python3 lib/newlang.py --check
 python3 -m unittest tests.test_language_examples tests.test_example_per_scheme tests.test_prompts tests.test_prompt_options
-python3 -m unittest tests.test_starters
+python3 tests/smart/run.py studio-starters
 python3 tests/smart/print starters
 ```
 
@@ -184,7 +184,7 @@ repeated in the [verbs' hand table](verbs.md): change both.
 
 **A rule in prose** has no such measure recorded for any language. The least is to ask for the same text with the old and the new file and to compare.
 
-Then run the tests of part 4. For a starter, add whatever a new version of the studio can do, in every language at once; `tests/test_starters.py` asks each for the same things.
+Then run the tests of part 4. For a starter, add whatever a new version of the studio can do, in every language at once; `tests/smart/fn/studio-starters-text.py` asks each for the same things.
 
 ### What is left, language by language
 

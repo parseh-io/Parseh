@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE DIRECTION THE STUDIO'S SOURCE IS WRITTEN IN (editor.js applyEditorDir, "⇤ RTL editor"): the prose language's own till the
    button says otherwise, the face it is drawn in, the two panes lined up, writing from the right.  What the server says of each
-   language: tests/test_studio_editor_dir.py.  Scene: scenes/studio-editor-dir.py. */
+   language: fn/studio-editor-dir.py.  Scene: scenes/studio-editor-dir.py. */
 import { page } from '../stage.mjs';
 
 const S = {scene: 'studio/direction'}, RTL = ['rtl', 'right', 'Vazirmatn', '⇥ LTR editor'], LTR = ['ltr', 'start', 'ui-monospace', '⇤ RTL editor'];

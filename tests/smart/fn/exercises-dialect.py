@@ -1,18 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+"""THE EXERCISES AS THEY ARE WRITTEN (markdown/exlex/mdparser.py), and what the page, the paper and the prompt make of each.  In the pages:
+page/exercises-kinds.mjs; on the paper by a real XeLaTeX: print/sizes.py."""
 import io
 import json
 import re
-import sys
 import tempfile
 import unittest
 import urllib.parse
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+import whole
+from fn import ROOT, test
 
 import htmlgen
+import latexdraw
 import mdparser
 import notes
 import server as studio_server
@@ -1739,5 +1744,80 @@ class TypedAnswerTests(unittest.TestCase):
         self.assertEqual(2, body.count("\\noindent\\rule{\\linewidth}"))
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("exercises: how they are written")
+def _(t):
+    cases.cases(t, ExerciseDialectTests)
+
+
+@test("exercises: a drawing in one")
+def _(t):
+    # no TeX: a drawing waits, and nothing is started for it; the threads that would draw end with the test
+    with whole.no_programs(), ThreadPoolExecutor(1) as latexdraw._POOL:
+        cases.cases(t, DrawingInAnExerciseTests)
+
+
+@test("exercises: the button that adds to a deck")
+def _(t):
+    cases.cases(t, DeckButtonTests)
+
+
+@test("exercises: the file a page gives")
+def _(t):
+    cases.cases(t, DownloadShownTests)
+
+
+@test("exercises: the ring of a footnote")
+def _(t):
+    cases.cases(t, FootnoteRingTests)
+
+
+@test("exercises: the filter of tags")
+def _(t):
+    cases.cases(t, TagFilterTests)
+
+
+@test("exercises: what a chatbot is told")
+def _(t):
+    cases.cases(t, PromptTests)
+
+
+@test("paper: the sizes of print")
+def _(t):
+    cases.cases(t, PrintSizeTests)
+
+
+@test("paper: Latin letters in the text of the language")
+def _(t):
+    cases.cases(t, LatinInTheTargetTex)
+
+
+@test("paper: a block in nastaliq")
+def _(t):
+    cases.cases(t, NastaliqBlockTex)
+
+
+@test("paper: black and white")
+def _(t):
+    cases.cases(t, BlackAndWhiteTests)
+
+
+@test("paper: the door of the build")
+def _(t):
+    cases.cases(t, BuildOptionRouteTests)
+
+
+@test("paper: how an exercise is laid")
+def _(t):
+    cases.cases(t, PaperLayoutTests)
+
+
+@test("exercises: a follow-up")
+def _(t):
+    # no TeX: a drawing waits, and nothing is started for it; the threads that would draw end with the test
+    with whole.no_programs(), ThreadPoolExecutor(1) as latexdraw._POOL:
+        cases.cases(t, FollowUpDialectTests)
+
+
+@test("exercises: an answer that is typed")
+def _(t):
+    cases.cases(t, TypedAnswerTests)
