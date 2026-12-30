@@ -22,8 +22,10 @@
 - Settings: links are dark enough to read on the sepia page, and «Load from backup» in the dark
 - The Dictionary: «Get a dictionary in Italian…» and buttons like it have their words back
 - Licences, Words, the studio and Reading: links are dark enough to read on the sepia page and in the dark
+- The guide: the links of its front page, its search and the page after are dark enough to read on the sepia page
 - App, an editor with the preview above the text: the text stays where it is while the preview arrives
 - App: every button and list of the Texts is large enough for a finger
+- Texts, the studio's shelf, a channel, Settings: the small words and links are dark enough to read in every theme
 - App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
@@ -33,7 +35,13 @@
 - On a phone: a tap on a phrase nobody has glossed always opens its cloud
 - On a phone: a finger held on a word never opens the word's cloud under its menu
 - A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
+- App, a pair of words: the link back to Words, and «Go to Italian» where there is no practice pack yet, are large enough for a finger
+- App, the studio: the cloud over a word has a + and fields large enough for a finger
 - App: the list of names has buttons and links large enough for a finger
+- App, adding a file: Parseh killed while it adds says afterwards how the add stands, added or not finished, with a way to start again; the page was sometimes empty
+- App, adding a file: «Replace it» is kept when Parseh is killed while it adds, or asked again; the one already here was sometimes kept without a word
+- App, adding a book or a deck with «Keep both»: Parseh killed after the copy had landed says it was added, by its own name; it said nothing was, and a third copy came of adding it again
+- App, adding a video from its address or a film: one that was added while Parseh was being killed is no longer said not to have finished
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
