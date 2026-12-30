@@ -12,13 +12,14 @@
        hour somebody waits for, STEP at the most (STRIDE where nothing moves), and all that is looked at again.
      * A LIMIT (waitForSelector's 30 s, until()'s 20 s) is of this clock.  A slow computer runs none down.
      * A CALL TO A PAGE finds it at rest, and costs one frame of its time: a page is never looked at half drawn.
-   PARSEH_UNDER_TELL=1 says at the end how far the clock went, and in how long. */
+   PARSEH_UNDER_TELL=1 says at the end how far the clock went, and in how long, and each question it gave up waiting for. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { inPage } from './stage.mjs';
 import { playing } from './playing.mjs';
 
+const TELL = Deno.env.get('PARSEH_UNDER_TELL');
 const FRAME = 17, STEP = 100, STRIDE = 1000, LOOKS = 12, WORDS = 40, HANG = 10000, FAR = 4000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
 const real = {Date: globalThis.Date, timeout: globalThis.setTimeout, clear: globalThis.clearTimeout, interval: globalThis.setInterval, unevery: globalThis.clearInterval, fetch: globalThis.fetch, now: performance.now.bind(performance)};
 const START = real.Date.now(), BORN = real.now(), own = new AsyncLocalStorage(), pause = ms => new Promise(go => real.timeout(go, ms));
@@ -41,12 +42,29 @@ globalThis.clearInterval = id => { if (!timers.delete(id)) real.unevery(id); };
 let working = 0;                                              // files it reads, programs it runs to their end
 const work = (o, names) => { for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function (...a) { const p = f.apply(this, a); if (!p || typeof p.then !== 'function') return p; working++; const end = () => { working--; version++; }; p.then(end, end); return p; }; } };
 work(Deno, ['readTextFile', 'readFile', 'writeTextFile', 'writeFile', 'mkdir', 'remove', 'rename', 'copyFile', 'stat', 'lstat', 'realPath', 'makeTempDir', 'makeTempFile', 'symlink', 'utime', 'chmod']);
-work(Deno.Command.prototype, ['output']);
+const programs = new Set(), DenoCommand = Deno.Command;
+/* does it wait?  Every thread of it and of what it started sleeps, and none has had the processor since the last look */
+function waits(r) {
+  let spent = 0, still = true;
+  const of = pid => { try { for (const t of Deno.readDirSync(`/proc/${pid}/task`)) {
+    const s = Deno.readTextFileSync(`/proc/${pid}/task/${t.name}/stat`).replace(/^.*\) /s, '').split(' ');
+    spent += +s[11] + +s[12]; if (/[RD]/.test(s[0])) still = false;
+    for (const k of Deno.readTextFileSync(`/proc/${pid}/task/${t.name}/children`).split(' ').filter(Boolean)) of(+k);
+  } } catch (_) { /* it has ended */ still = false; } };
+  of(r.pid); const same = still && spent === r.spent; r.spent = spent; return same;
+}
 const starting = new Set();                                   // servers begun that do not answer to the clock yet: the time stands for them
 const begun = pid => { if (starting.delete(pid)) { working--; version++; } };
 Deno.Command = class extends Deno.Command {
-  constructor(cmd, o) { super(cmd, o); this.serves = (o && o.args || []).some(a => /\/?bindfree\.py$/.test(String(a))); }
+  constructor(cmd, o) { super(cmd, o); this.said = [cmd, o]; this.serves = (o && o.args || []).some(a => /\/?bindfree\.py$/.test(String(a))); }
   spawn() { const p = super.spawn(); if (this.serves) { starting.add(p.pid); working++; p.status.then(() => begun(p.pid), () => begun(p.pid)); } return p; }
+  /* one run to its end holds the time as a file does, but where it asks a server that itself waits for an hour: then it is
+     a question kept open like a page's */
+  async output() {
+    const [cmd, o] = this.said, p = new DenoCommand(cmd, {stdin: 'null', stdout: 'piped', stderr: 'piped', ...o}).spawn(), r = {pid: p.pid, name: [cmd, ...(o && o.args || [])].join(' ').slice(0, 120), spent: -1};
+    programs.add(r); version++; go();
+    try { return await p.output(); } finally { programs.delete(r); version++; }
+  }
 };
 const asked = new Set();                                      // what the suite fetched by itself, unanswered
 globalThis.fetch = (...a) => { const r = {url: () => String(a[0] && a[0].url || a[0])}; asked.add(r); questions++; version++; go(); const p = real.fetch(...a), end = () => { asked.delete(r); version++; }; p.then(end, end); return p; };
@@ -73,9 +91,10 @@ class Server {
   /* its clock is brought to ours; -> {busy: [who works], next: ms} once it has said so; a server stopped by a signal says nothing */
   async at() {
     const heard = `${gone} ${questions} ${working}`;
-    if (this.stood === heard && ![...flying, ...asked].some(r => !kept.has(r))) return this.last;
+    if (this.stood === heard && !programs.size && ![...flying, ...asked].some(r => !kept.has(r))) return this.last;
     const r = await this.ask(); this.stood = r.busy.length ? null : heard; return this.last = r;
   }
+  async stand() { if (this.waits) return []; await this.conn.write(new TextEncoder().encode('{"tell": 1}\n')); return (await this.line()).stand; }
   async ask() {
     await this.begun;
     if (!servers.has(this)) return {busy: [], next: null};
@@ -126,8 +145,10 @@ async function looked() {
   const next = told.map(s => s.next).filter(n => n !== null);
   // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
   all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
-  return {held: told.reduce((n, s) => n + (s.holds || 0), 0) + (fetching ? 0 : routes.size), hard: working > 0 || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
-    busy: working > 0 || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...(working ? [starting.size ? 'a server of the suite, which is starting' : 'the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
+  const holds = told.reduce((n, s) => n + (s.holds || 0), 0), stuck = programs.size && [...programs].map(waits).every(Boolean) && holds >= programs.size;
+  const run = programs.size > 0 && !stuck;
+  return {held: holds - (stuck ? programs.size : 0) + (fetching ? 0 : routes.size), hard: working > 0 || run || told.some(s => s.busy.length), due: all.map((l, i) => [ofPage[i], l && l.busy ? l.due : null]),
+    busy: working > 0 || run || told.some(s => s.busy.length) || all.some(l => l && l.busy), who: [...told.flatMap(s => s.busy.map(b => 'the server: ' + b)), ...[...programs].map(r => 'a program of the suite: ' + r.name), ...(working ? [starting.size ? 'a server of the suite, which is starting' : 'the suite: a file or a program'] : []), ...all.filter(l => l && l.busy).map(l => 'a page: ' + l.shape.slice(0, 120))],
     shape: all.map(l => l && l.shape).join(' || '), next: next.length ? Math.min(...next) : null, playing: all.some(l => l && l.playing)};
 }
 /* All that comes in the computer's time has come -> the last look, or null when the suite did something meanwhile */
@@ -143,7 +164,7 @@ async function rested(was) {
     if (!l.busy) {
       const out = [...flying, ...asked].filter(r => !kept.has(r));
       if (!out.length) return l;                             // (a look of a page is two, with a frame between them)
-      if (owned || late) { out.forEach(r => kept.add(r)); return l; }
+      if (owned || late) { if (TELL && late) { for (const s of servers) console.error((await s.stand()).map(x => '    ' + x).join('\n')); console.error(`given up after ${Math.round(real.now() - t0)} ms of the computer's: ${out.map(r => r.url()).join(', ')}`); } out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
     if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
@@ -185,7 +206,7 @@ async function go() {
   if (going) return;
   going = true;
   await pause(0);
-  while (calls.size || timers.size || asked.size) await alone(async () => {
+  while (calls.size || timers.size || asked.size || programs.size) await alone(async () => {
     const was = version;
     // a press, say, is many words with the browser: it is given looks before it is given time
     for (let k = 0; [...calls].some(c => !c.waits) && k < WORDS; k++) { await Promise.all([...pages].map(q => mine(() => q.evaluate(() => 1)).catch(() => {}))); if (!pages.size) await pause(1); if (version !== was) return; }
@@ -264,4 +285,4 @@ kind.launch = async function (o) {
 };
 kind.launchPersistentContext = async function (dir, o) { return takeIn(await persistent.call(this, dir, args(o))); };
 
-if (Deno.env.get('PARSEH_UNDER_TELL')) globalThis.addEventListener('unload', () => console.log(`the clock went ${(gone / 1000).toFixed(1)} s, in ${((real.now() - BORN) / 1000).toFixed(1)} s, ${steps} steps; ${Object.entries(cost).map(([k, [n, ms]]) => `${k} ${n} times, ${Math.round(ms)} ms`).join('; ')}`));
+if (TELL) globalThis.addEventListener('unload', () => console.log(`the clock went ${(gone / 1000).toFixed(1)} s, in ${((real.now() - BORN) / 1000).toFixed(1)} s, ${steps} steps; ${Object.entries(cost).map(([k, [n, ms]]) => `${k} ${n} times, ${Math.round(ms)} ms`).join('; ')}`));

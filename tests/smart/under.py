@@ -50,7 +50,9 @@ def _children(real):
             with open("/proc/%d/stat" % p) as f:
                 name, rest = f.read().split("(", 1)[1].rsplit(")", 1)
             rest = rest.split()
-            if rest[0] in "Z":
+            if rest[0] in "Z":                      # it has ended: work only while the thread that waits for it has not seen it
+                if p in list(_reaped.values()):
+                    out.append("%s (%d), which has just ended" % (name, p))
                 continue
             spent, was = int(rest[11]) + int(rest[12]), _ran.get(p)
             _ran[p] = spent
@@ -76,6 +78,20 @@ def _where(t):
     return "%s at %s:%d" % (t.name, os.path.basename(f.f_code.co_filename), f.f_lineno) if f else t.name
 
 
+def _stand(clock):
+    """Every thread and the lines it is at, for a person who asks why the clock was moved."""
+    frames, out = sys._current_frames(), []
+    for t in threading.enumerate():
+        f, at = frames.get(t.ident), []
+        while f and t is not ME[0]:
+            at.append("%s:%d" % (os.path.basename(f.f_code.co_filename), f.f_lineno))
+            f = f.f_back
+        if at:
+            r = clock._at_rest.get(t)
+            out.append("%s %s [%s] %s" % (t.name, _state(t.native_id), "" if not r else r[0], " < ".join(at[:9])))
+    return out
+
+
 def _look(clock):
     """-> (who works, the first hour one waits for)."""
     busy, hours = [], []
@@ -95,8 +111,39 @@ def _look(clock):
 
 
 def _holds(clock):
-    """How many questions of a page are kept open here: their threads wait by the clock."""
-    return sum(1 for t in list(clock._at_rest) if "process_request_thread" in t.name)
+    """How many questions are kept open here, when every thread stands: one waits by the clock, or behind a lock of one that
+    does.  (A thread between two questions of a page is in no do_GET or do_POST.)"""
+    frames, n = sys._current_frames(), 0
+    for t in threading.enumerate():
+        f = frames.get(t.ident) if "process_request_thread" in t.name else None
+        while f and not f.f_code.co_name.startswith("do_"):
+            if f.f_code.co_name == "create_connection" or f.f_code.co_filename.endswith("http/client.py"):
+                f = None                        # it asks another server: whoever that is holds it
+                break
+            f = f.f_back
+        n += f is not None
+    return n
+
+
+_reaped = {}                                    # thread -> the program it waits for
+
+
+def _naps(clock):
+    """subprocess waits for a program with a limit by napping between two looks at it.  Those naps are the computer's time,
+    not the test's (the limit itself is the test's): by the test's clock a program that has ended was not seen to have."""
+    import subprocess
+    import time
+    import types
+    real = clock.REAL["sleep"]
+
+    def nap(s):
+        me, who = threading.get_ident(), sys._getframe(1).f_locals.get("self")
+        _reaped[me] = getattr(who, "pid", None)
+        try:
+            real(min(s, .01))
+        finally:
+            _reaped.pop(me, None)
+    subprocess.time = types.SimpleNamespace(**{**vars(time), "sleep": nap})
 
 
 def _listen(line, clock):
@@ -117,7 +164,12 @@ def _listens(line, clock):
     f.write(json.dumps({"pid": os.getpid()}) + "\n")
     f.flush()
     for said in f:
-        end = int(json.loads(said)["now"] * 1000)
+        said = json.loads(said)
+        if said.get("tell"):
+            f.write(json.dumps({"stand": _stand(clock)}) + "\n")
+            f.flush()
+            continue
+        end = int(said["now"] * 1000)
         t0 = clock.REAL["perf_counter"]()
         while True:
             busy, hours = _look(clock)
@@ -149,6 +201,7 @@ def attach(path=None):
     line.connect(path)
     line.set_inheritable(False)
     clock.install()
+    _naps(clock)
     clock._now[0] = int(clock.REAL["time"]() * 1000000)
     clock.mover = lambda: ME[0]                 # no thread of the harness moves the clock by waiting: the suite does
     ME[0] = threading.Thread(target=_listen, args=(line, clock), name="the suite's clock", daemon=True)
