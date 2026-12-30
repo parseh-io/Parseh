@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { inPage } from './stage.mjs';
 import { playing } from './playing.mjs';
 
-const FRAME = 17, STEP = 100, LOOKS = 12, WORDS = 40, HANG = 60000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
+const FRAME = 17, STEP = 100, LOOKS = 12, WORDS = 40, HANG = 10000;       // ms of the clock, ms, looks with nothing new, words with a page, real ms
 const real = {Date: globalThis.Date, timeout: globalThis.setTimeout, clear: globalThis.clearTimeout, interval: globalThis.setInterval, unevery: globalThis.clearInterval, fetch: globalThis.fetch, now: performance.now.bind(performance)};
 const START = real.Date.now(), BORN = real.now(), own = new AsyncLocalStorage(), pause = ms => new Promise(go => real.timeout(go, ms));
 let gone = 0, version = 0, steps = 0;                         // ms gone by; how often the suite did something
@@ -73,7 +73,7 @@ class Server {
   async ask() {
     await this.begun;
     if (!servers.has(this)) return {busy: [], next: null};
-    if (!this.waits) this.waits = this.conn.write(new TextEncoder().encode(JSON.stringify({now: now()}) + '\n')).then(() => this.line()).catch(() => { servers.delete(this); return {busy: [], next: null}; }).finally(() => { this.waits = null; });
+    if (!this.waits) this.waits = this.conn.write(new TextEncoder().encode(JSON.stringify({now: now()}) + '\n')).then(() => this.line()).then(r => { if (r.failed) { console.error("FAIL: the clock in the suite's server: " + r.failed); Deno.exit(1); } return r; }).catch(() => { servers.delete(this); return {busy: [], next: null}; }).finally(() => { this.waits = null; });
     for (;;) { let t; const r = await Promise.race([this.waits, new Promise(go => { t = real.timeout(go, 200); })]); real.clear(t); if (r) return r; if (this.stands()) return {busy: [], next: null}; }
   }
 }
@@ -99,15 +99,19 @@ async function takeIn(ctx) {                                  // a context the s
   return ctx;
 }
 const whose = r => { try { return r.frame().page(); } catch (_) { return null; } };
-const lookAt = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+const lookAt = q => { looking.pages.add(q); return lookOne(q).finally(() => looking.pages.delete(q)); };
+const lookOne = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
 async function looked() {
+  looking = {at: real.now(), servers: true, pages: new Set()};
   const told = await Promise.all([...servers].map(s => s.at()));
+  looking.servers = false;
   let open; const said = new Promise(go => { open = go; dialogTold = () => go(null); });
   if (dialogs.size) open(null);
   const ofPage = [...pages], all = await Promise.race([Promise.all(ofPage.map(lookAt)), said]) || [];
+  looking = null;
   const next = told.map(s => s.next).filter(n => n !== null);
   // (what a page still waits for, when it was found to be kept from it, is not on its way: see rested)
   all.forEach((l, i) => { if (l && l.busy && l.due && keptFrom.get(ofPage[i]) === l.due) l.busy = false; });
@@ -129,10 +133,16 @@ async function rested(was) {
       if (calm > LOOKS) { out.forEach(r => kept.add(r)); return l; }
     }
     if (!pages.size) await pause(1);
-    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 2) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
+    if (real.now() - t0 > HANG) { console.error(`the clock stands: ${l.who.join('; ') || 'nothing says it works'}; asked and not answered: ${[...flying, ...asked].map(r => r.url()).join(', ') || 'nothing'}`); t0 = real.now(); if (++rested.told > 11) { console.error('FAIL: nobody goes on: ' + l.who.join('; ')); Deno.exit(1); } }
   }
 }
 rested.told = 0;
+let looking = null, held = 0;                                 // a look that does not come back: said, and then a red
+Deno.unrefTimer(real.interval(() => {
+  if (!looking || real.now() - looking.at < HANG) return;
+  console.error('the clock stands: no word from ' + (looking.servers ? 'a server of the suite' : [...looking.pages].map(q => q.url()).join(', ') || 'nobody'));
+  if (++held > 5) { console.error('FAIL: nobody goes on'); Deno.exit(1); }
+}, HANG));
 
 /* whether anything is still to come: one word of each page, for a call that finds it at rest most of the time */
 const coming = async () => working || [...flying, ...asked].some(r => !kept.has(r)) || servers.size && [...servers].some(s => !s.last) ||
@@ -188,7 +198,7 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   if (method === 'waitForTimeout') return new Promise(done => timer(() => done({}), params.timeout, [], false));
   const pageKind = OF_PAGE.test(type) && !FREE.test(method), waits = WAITS.test(method);
   let ms = 0;
-  if (OF_PAGE.test(type) && LIMIT.test(method)) { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
+  if (OF_PAGE.test(type) && LIMIT.test(method) || type === 'APIRequestContext' && method === 'fetch') { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
   version++;
   const ask = () => {
     const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`};

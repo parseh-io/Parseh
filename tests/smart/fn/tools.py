@@ -408,3 +408,38 @@ def _(t):
     names = [x["name"] for x in run.told([run.HERE / "fn" / "tools.py"])[str(run.HERE / "fn" / "tools.py")]]
     t.eq([n for n in names if n.startswith("made in a loop")], ["made in a loop: uno", "made in a loop: due"], "both are there")
     t.eq(len(names), len({*names}), "each once")
+
+
+@test("a program that only speaks: its lines by the test's clock, its end, and one that never ends until it is stopped")
+def _(t):
+    import subprocess
+    import time
+    t.stand()
+    ran = t.models.runs("ffmpeg", says=["frame=1", "frame=2"], takes=3, code=1)
+    t0 = time.time()
+    r = subprocess.run(["ffmpeg", "-i", "a.mp3"], capture_output=True, text=True, env={"A": "1"}, cwd="/")
+    t.eq((r.stdout, r.returncode, round(time.time() - t0)), ("frame=1\nframe=2\n", 1, 6), "what it said, how it ended, six seconds later")
+    t.eq((ran[0].words, ran[0].env, ran[0].cwd, ran[0].stopped), (["ffmpeg", "-i", "a.mp3"], {"A": "1"}, "/", False), "how it was started")
+    ran = t.models.runs("latexmk", ends=False)
+    p = subprocess.Popen(["latexmk", "x.tex"], stdout=subprocess.DEVNULL)
+    t.eq(p.poll(), None, "it runs")
+    p.terminate()
+    t.eq((ran[0].returncode, ran[0].stopped), (-15, True), "and it was stopped")
+
+
+@test("a site that is asked the whole question, and a fault that reaches the studio's own server")
+def _(t):
+    import urllib.request
+    import broken
+    import serve
+    import web
+
+    class Site:
+        def asked(self, req):
+            return web.Answer(req.full_url, req.get_header("X-a").encode())
+    web.answers((r"^https://x\.org/", Site()))
+    t.eq(urllib.request.urlopen(urllib.request.Request("https://x.org/1", headers={"X-a": "whole"})).read(), b"whole", "its headers too")
+    t.door()
+    line = [x for x in (broken.ROOT / "markdown/app/server.py").read_text(encoding="utf-8").split("\n") if x.startswith("def set_base(")][0]
+    broken.put([{"file": "markdown/app/server.py", "from": line, "to": "FAULTY = 88\n\n\n" + line}])
+    t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")

@@ -11,6 +11,7 @@ of them runs as it is: what is installed, what is asked, how the answer is read,
     s.models.glossing(score=lambda prefix, option: ..., write=lambda prompt: "...")       the writing model
                                                                     codes=["it"], gloss="en", jobs=[...] it has earned
     s.models.program("xworker.py", lambda q: {...})                 any other: an answer to each line
+    s.models.runs("ffmpeg", says=[...], takes=1, code=0)             a program that only speaks and ends; ends=False: never by itself
     s.models.asked                                                  [(program, what it was asked), ...]
     s.models.stops("analyzerworker.py")                             it ends at its next question, with no word
 
@@ -57,6 +58,7 @@ class Program:
         if self.stdin is None:
             self.lines.close()
         self.said = made(self)
+        PROGRAMS.append(self)
         self.stdout = _Out(self) if stdout == subprocess.PIPE else None
         self.stderr = (io.StringIO() if self.text else io.BytesIO()) if stderr == subprocess.PIPE else None
         self.to = stdout if hasattr(stdout, "write") else None
@@ -90,7 +92,7 @@ class Program:
 
     def end(self, code):
         if self.returncode is None:
-            self.returncode = code
+            self.returncode, self.stopped = code, code < 0
             self.lines.close()
 
     def poll(self):
@@ -132,7 +134,7 @@ class Program:
         self.wait()
 
 
-FELL = []
+FELL, PROGRAMS = [], []
 
 
 class _In:
@@ -247,6 +249,32 @@ class Models:
                     raise Gone(-11)
                 yield answer(q)
         self._program(name, made)
+
+    def runs(self, name, says=(), takes=0, code=0, ends=True, makes=None):
+        """Any program Parseh starts (ffmpeg, latexmk, pip): what it says, a line each `takes` seconds of the test's clock, and
+        how it ends.  ends=False: never, until Parseh stops it.  `says` or `makes` may be a function(command): the lines, or the
+        files it leaves.  -> what was started, in order: .words, .env, .cwd, .returncode (None: it still runs), .stopped."""
+        started = []
+
+        def made(p):
+            import time
+            p.stopped = False
+            started.append(p)
+            self.asked.append((name, p.words))
+            for x in says(p.words) if callable(says) else says:
+                time.sleep(takes)
+                yield x
+            if not ends:
+                with p.lines.word:
+                    while p.returncode is None:
+                        p.lines.word.wait()
+                return
+            if makes:
+                makes(p.words)
+            if code:
+                raise Gone(code)
+        self._program(name, made)
+        return started
 
     def stops(self, name):
         self.ending.add(name)

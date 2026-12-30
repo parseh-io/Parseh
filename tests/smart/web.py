@@ -5,7 +5,8 @@
                 (r"^https://kaikki\\.org/.*Turkish", web.SILENT),       this one takes the question and never answers: Parseh's own limit ends it
                 (r"^https://example\\.org/", web.REFUSED),             this one is not there
                 (r"^https://example\\.net/", web.LOST),                this one hangs up without a word
-                (r"^https://.*api", lambda url, data: b"..."))         and this one answers what it is asked
+                (r"^https://.*api", lambda url, data: b"..."),          and this one answers what it is asked
+                (r"^https://x\\.org/", site))                          site.asked(request): the whole Request, headers and all; what it gives is the answer
 
 What Parseh asks through urllib.request.urlopen is answered here, HEAD and Range too; an address with no answer is a red
 that names it.  Nothing leaves the process.  The seconds are the clock's (clock.py): a page follows a download second by
@@ -60,6 +61,8 @@ def urlopen(req, data=None, timeout=None, **_k):
             raise urllib.error.URLError(TimeoutError("timed out"))
         if body == LOST:
             raise urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))
+        if hasattr(body, "asked"):
+            return body.asked(req)
         if callable(body):
             body = body(url, req.data)
         m = re.match(r"bytes=(\d+)-(\d*)$", req.get_header("Range") or "")
