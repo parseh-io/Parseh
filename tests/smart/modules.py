@@ -89,7 +89,7 @@ def play(cwd, mine, tier, at_once, folder, started, *more):
 
 def laid(folder, stores):
     """This checkout as it stands, in a copy with every part Parseh can install: links, and the kept parts are only read.
-    A pack of words that tests/packs.json does not name stays out, and is said by its name."""
+    No pack of words is in it: a test asks for one by its name (tests/installed.py needs_pack)."""
     if str(ROOT / "tests") not in sys.path:
         sys.path.append(str(ROOT / "tests"))
     import laysetup
@@ -107,7 +107,7 @@ def laid(folder, stores):
             (at / rel).rmdir()
         out += laysetup._put(src, at / rel)
     if out:
-        print("left out of the copy with the installed parts, not named in tests/packs.json: " + ", ".join(out), flush=True)
+        print("left out of the copy with the installed parts, packs of words (a test asks for one by its name): " + ", ".join(out), flush=True)
     return at
 
 

@@ -148,8 +148,8 @@ def problems(name, got):
     if "error" in got:
         return [got["error"]]
     k = got.get("kinds") or {}
-    said = ["corpus/%s is not a pack tests/packs.json names, and no test may have it: lay the copy again (tests/laysetup.py)" % w
-            for w in k.get("corpus") or [] if got.get("folder") and not testparts.may_have(Path(got["folder"]) / "corpus" / w)]
+    said = ["corpus/%s: a set-up has no pack of words, a test asks for one by its name (tests/installed.py needs_pack): lay the copy again (tests/laysetup.py)" % w
+            for w in k.get("corpus") or [] if w.endswith(".words.db")]
     if not k.get("dict"):
         said.append("no dictionary part (dict:<code>): both set-ups have them")
     if name == "bare":

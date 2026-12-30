@@ -2680,7 +2680,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("di", en("zh", "我的书在桌子上。", "it"))
 
     def test_the_noun_making_endings(self):
-        needs_pack(self, "fa", "en")
+        needs_pack(self, "fa", "en", but="with the public pack Parseh says 'scariness' where this test wants 'being frightening': it was written with a pack the tests no longer have")
         needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
         # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
         # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
@@ -2783,7 +2783,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
-        needs_pack(self, "fa", "en")
+        needs_pack(self, "fa", "en", but="with the public pack Parseh says 'played' where this test wants 'struck': it was written with a pack the tests no longer have")
         needs_installed(self, "analysis", "mt", "sentmodel", "glossmodel", "corpus")
         # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
         # second ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en

@@ -12,7 +12,7 @@ once laid without lib/langs.css, and an hour and a half of browser suites was vo
   * the copy: `git worktree add --detach` of the commit;
   * THE INSTALLS, each a LINK to the kept one, never a copy (they are gigabytes): in `bare` the twenty dictionaries of
     setups.BARE_DICTIONARIES; in `full` every dictionary Parseh can install, analysis/, stt/, sentmodel/,
-    glossmodel/, corpus/ (a folder of links: of the packs of words, those of tests/packs.json), mt/ and llm-scoring/runtime;
+    glossmodel/, corpus/ (a folder of links, with no pack of words: a test asks for one by its name, tests/installed.py needs_pack), mt/ and llm-scoring/runtime;
   * THE FILES GIT IGNORES that tests need (tests/lib/copy-ignored.txt: two folders of fonts and lib/langs.css), made in
     the copy by the copy's own code, as Parseh's first start makes them.
 
@@ -121,16 +121,16 @@ def _find(rel, stores):
 def _put(src, at):
     """`src` shown at `at`: a link to where it really is.  A folder of a laid copy that is not a link itself (one that
     holds its own small files beside links: glossmodel/) is copied, its links kept links, since that copy goes away.
-    -> the names of what was left out (a pack of words that tests/packs.json does not name)."""
+    -> the names of what was left out (every pack of words, not opened: a test asks for one by its name)."""
     at.parent.mkdir(parents=True, exist_ok=True)
     if at.name == "corpus" and src.is_dir():        # (a folder of links)
         at.mkdir()
         out = []
         for x in sorted(src.iterdir()):
-            if setups.testparts.may_have(x):
-                (at / x.name).symlink_to(os.path.realpath(x))
-            else:
+            if x.name.endswith(".words.db"):
                 out.append(x.name)
+            else:
+                (at / x.name).symlink_to(os.path.realpath(x))
         return out
     real = Path(os.path.realpath(src))
     inside_a_copy = src.is_dir() and any((p / ".git").exists() for p in [real] + list(real.parents))
@@ -184,7 +184,7 @@ def lay(setup, where, stores, commit="HEAD", root=ROOT, python=sys.executable, s
         raise Lacks("%s\n(the copy was taken away again)" % e) from e
     say("%s: laid %s at %s, %d installs linked, %d ignored files made" % (where, setup, sha[:8], len(found), n))
     if out:
-        say("left out, not named in tests/packs.json: " + ", ".join(out))
+        say("left out, packs of words (a test asks for one by its name): " + ", ".join(out))
     return where
 
 
