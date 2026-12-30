@@ -20,7 +20,8 @@ if (verb === 'list') {
 } else {
   const [line, what, out] = rest, {many, files, jobs} = JSON.parse(await Deno.readTextFile(what)), said = [];
   await read(files);
-  const write = (j, kind, t0, checks) => said.push({job: j.job, file: j.file, test: j.test, kind, checks, cover: checks.cover, ms: performance.now() - t0});
+  // each is written down as it ends: what was played is not lost if this process stops
+  const write = (j, kind, t0, checks) => { said.push({job: j.job, file: j.file, test: j.test, kind, checks, cover: checks.cover, ms: performance.now() - t0}); Deno.writeTextFileSync(out + '.l', JSON.stringify(said.at(-1)) + '\n', {append: true}); };
   // an error of a step that nobody waited for has no test to be told by; it is told all the same, and the others go on
   const now = new Set(), lost = [];
   const orphan = e => { e.preventDefault(); lost.push('one of these tests began something and did not wait for it: ' + [...now].join('; ') + '\n' + String(e.reason && e.reason.stack || e.reason).split('\n').slice(0, 8).join('\n')); };
