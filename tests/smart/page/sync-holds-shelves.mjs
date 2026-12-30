@@ -74,6 +74,29 @@ page('holds: a channel’s page has its own videos of the computer alone', at('/
   t.eq(a, [true, true], 'the way back to all channels is in the page’s colours, a finger’s size');
 });
 
+page('holds: a channel’s name leads to its videos, though they are all on the computer', at('/m/videos/'), async t => {
+  await t.post('/m/holds/api/remove', {owners: [FILM, OTHER], sync: true});
+  await t.reload();
+  const [far, own] = ['/m/videos/another-channel-far-away/', '/m/videos/' + t.notes.channel + '/'];
+  await t.press(`a.tb-sub[href="${far}"]`);
+  t.eq([await t.see(() => location.pathname), await t.text('h1'), await elsewhere(t)], [far, 'Another channel far away', [OTHER]], 'its page has its name, and its video as on the shelf');
+  const card = `.app-else[data-owner="${OTHER}"]`;
+  t.has(await says(t, card), 'On Study desk', 'marked with where it is');
+  await fits(t, 'the channel’s page');
+  await t.later('the computer goes silent');
+  await t.reload();
+  await t.move(6000);
+  t.eq([await t.text('h1'), await elsewhere(t), await t.see(s => document.querySelector(s).classList.contains('ah-away'), card)], ['Another channel far away', [OTHER], true], 'with the computer away the page is the same, and says that it cannot be reached');
+  await t.later('the computer is back');
+  await t.open(own);
+  t.eq([await elsewhere(t), await t.count('.m-book:not(.app-else)') > 0], [[FILM], true], 'a channel with videos here too has both');
+  await t.press('.m-tagline a');
+  t.eq(await t.see(() => location.pathname), '/m/videos/', 'and the way back is the videos’ shelf');
+});
+page('holds: a channel that no computer has', {...at('/m/videos/no-such-channel/'), refusals: [/no-such-channel/, /favicon/]}, async t => {
+  t.has(await says(t, 'body'), 'no such channel', 'is still said not to be there');
+});
+
 page('holds: a deck left on the computer from the decks’ shelf', at('/exercises/'), async t => {
   await pick(t, `article[data-path="${DECK}"] .badges`);
   const b = await says(t, BAR);

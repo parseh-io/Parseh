@@ -1540,13 +1540,23 @@ def _videos_by_channel(chans):
     return _videos_frame("Videos", "", "\n".join(o for o in out if o), "Videos", "/youtube/", chips)
 
 
+def _channel_elsewhere(slug):
+    """The name of a channel whose videos are all on a paired computer, on a device (the videos' shelf links to it all
+    the same, lib/appholds.js), or None."""
+    if not _app():
+        return None
+    import appholds
+    return next((c["channel_name"] for c in appholds.elsewhere()["cards"] if c["channel"] == slug), None)
+
+
 def channel_page(slug):
-    """/m/videos/<channel>/: one channel's videos, of every language it has."""
+    """/m/videos/<channel>/: one channel's videos, of every language it has.  On a device, those on a paired computer
+    are drawn by lib/appholds.js, as on the shelf; the page is there also when it holds none of them itself."""
     import ytpages
     chans = [c for c in ytpages.list_channels() if c["slug"] == slug]
-    if not chans:
+    name = chans[0]["name"] if chans else _channel_elsewhere(slug)
+    if name is None:
         return None
-    name = chans[0]["name"]
     out = []
     for c in chans:
         L = languages.get_or_default(c["lang"])
