@@ -51,6 +51,13 @@ for (const form of ['desk', 'mobile']) for (let k = 0; k < PARTS; k++)
     }
   });
 
+/* the Dictionary's filled buttons are links too: the links' colour once hid their words, magenta on magenta */
+for (const form of ['desk', 'mobile'])
+  page(`${form}: the Dictionary's links and buttons`, {scene: 'device/every door', form, open: '/dictionary/'}, async t => {
+    t.ok((await t.texts('main a.dd-primary')).some(x => /^Get a dictionary in /.test(x)), `${form}: it offers a dictionary that is not here`);
+    for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]'); t.eq([f.of > 5, f.out], [true, []], `${form}: each can be read, ${theme}`); }
+  });
+
 /* the hub has the guide already, on both layouts */
 for (const form of ['desk', 'mobile'])
   page(`${form}: the first page`, {scene: 'device/every door', form, open: true}, async t => {

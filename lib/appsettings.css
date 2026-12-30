@@ -28,6 +28,7 @@ html[data-theme=dark] .as-page{--as-amber:#e8b25e;--as-ok:#6fc98a}
 .as-row[aria-current=true]{background:var(--hl);box-shadow:inset 4px 0 0 var(--accent)}
 .as-rname{font-size:17px;font-weight:600;line-height:1.3}
 .as-rsaid{font-size:14px;color:var(--dim);line-height:1.35;margin-top:2px}
+.as-row[aria-current=true] .as-rsaid:not(.as-warn),.as-row:active .as-rsaid:not(.as-warn){color:var(--ink)}   /* on the open row's own ground --dim is 4.1:1 in sepia (a0.8.8) */
 .as-rsaid:empty{display:none}
 .as-warn{color:var(--as-amber)!important}
 .as-back{margin:6px 0 0 -8px;border:0!important;background:transparent!important;color:var(--accent)!important;font-size:16px}

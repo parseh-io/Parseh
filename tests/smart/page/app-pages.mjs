@@ -28,6 +28,12 @@ const BAD = /\b(the computer|on a computer(?! of yours)|needs the computer|brows
 const KEPT = /^In sentmodel\/models\/, when you ask for it under Sentence model, in Settings, on a computer: /;
 
 
+/* a sheet of Words is there only once it is asked for: its links and its words, in the three themes */
+for (const [where, more] of [['the app', {scene: 'words/app/study', form: 'phone', open: true}], ['a computer', {scene: 'words/typed blank, another waiting', form: 'desk', open: true}]]) page('the ⓘ of a word being studied can be read: ' + where, more, async t => {
+  await t.press('#btn-origin');
+  for (const theme of ['light', 'dark', 'sepia']) { const links = await faint(t, theme, '.wd-sheet a[href]'), all = await faint(t, theme, '.wd-sheet'); t.eq([links.of > 0, links.out, all.out], [true, [], []], `${theme}: its links, and every word of it`); }
+});
+
 for (const [group, names] of Object.entries(GROUPS)) {
   page(`every page: ${group}`, {scene: 'app', form: 'phone', dark: true, cookies: {parseh_mode: 'browser'}, refusals: REFUSED, storage: {parseh_mode: 'browser'}}, async t => {
     const b = book(), links = new Map();
@@ -82,8 +88,8 @@ for (const [group, names] of Object.entries(GROUPS)) {
         const ax = await nameless(t);
         b.add('a screen reader is given a name for every control', at, ax.out, ax.of);
       }
-      for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]');       // (the words beside a link's own, and a channel's way back, are reported)
-        b.add('every link, and every button that is one, can be read (4.5 : 1) in the three themes', `${name}, ${theme}`, f.out.filter(x => /^a /.test(x) && !/all videos/.test(x)), /^(the (words|dictionary|licences|books)|a pair|Settings)/.test(name) ? f.of : 1); }
+      for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]');       // (and the words that stand in it)
+        b.add('every link, and every button that is one, can be read (4.5 : 1) in the three themes', `${name}, ${theme}`, f.out, /^(the (words|dictionary|licences|books)|a pair|Settings)/.test(name) ? f.of : 1); }
       /* a pointer over everything (a tablet's mouse): nothing comes that a finger would not see */
       await t.page.mouse.move(1, t.size.h - 1);
       const was = new Set([...await look(t, 'seen'), ...await look(t, 'seen')]);

@@ -266,7 +266,7 @@ select {
 }
 .card .dates { margin-top: .5rem; font-size: .72rem; color: var(--chrome-mut); opacity: .8; }
 /* the language badge of a card: the language's own name, in its face */
-.card .badge.lang { font-family: var(--fa-font); color: var(--accent);
+.card .badge.lang { font-family: var(--fa-font); color: var(--link, var(--accent));
   border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* the language chip row (the same row every index page of the toolbox

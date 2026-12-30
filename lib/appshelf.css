@@ -78,7 +78,7 @@ html[data-app] body[data-page=index] .card .dates{font-size:13px}
 html[data-app] .m-shelf .m-chead ~ .m-book .m-bby,html[data-app] .app-group .m-chead ~ .m-book .m-bby{display:none}
 
 /* review lane F1 (section I): the channel page's "‹ all channels" in the page's own colours, a 48-px target */
-html[data-app] .m-tagline a{color:var(--dk-accent,#be3455);display:inline-flex;align-items:center;min-height:var(--dk-target,48px);
+html[data-app] .m-tagline a{color:var(--link,var(--dk-accent,#be3455));display:inline-flex;align-items:center;min-height:var(--dk-target,48px);
   text-decoration:underline;text-underline-offset:.2em}
 
 /* review lane F1 (C5): a book that arrived without its reader -- a button opening its sheet; the job's card on it */
