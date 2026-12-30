@@ -8,7 +8,7 @@ import io
 import json
 import shutil
 
-from scene import scene, shelf
+from scene import LOADED, scene, shelf
 
 EN = [{"start": 0, "text": "Good morning, friends.", "plain": True}, {"start": 2, "text": "The market opens early.", "chunks": [["The market", "the place of the stalls", "market: where things are sold"], ["opens early."]]},
       {"start": 4, "text": "Bring a bag today.", "chunks": [["Bring a bag", "come with something to carry", "bag: a soft carrier"], ["today."]]}, {"start": 6, "text": "We buy fresh bread.", "chunks": [["We buy", "we pay for"], ["fresh bread."]]}]
@@ -95,6 +95,14 @@ def tree(tree):
         for k, text in enumerate(chapters):
             (b / ("ch%d.tex" % (k + 1))).write_text(text, encoding="utf-8")
         mobile_harness.built_reader(b)
+    LOADED["reader-shelf"].old_reader(tree)                   # the English book with the reader a0.4.4 built, which nothing builds again
+    readers = LOADED["reader-shelf"]
+    readers.edited(tree, "english", "cloud-en", "mini-en", readers.bare_chunk)      # its first chunk glossed by nobody; and the old one so
+    bare = tree / "root/books/english/old-bare-en"
+    shutil.copytree(bare.parent / "old-en", bare)
+    page = bare / "reader/index.html"
+    text = readers.once(page.read_text(encoding="utf-8"), '<div class="voc"><bdi lang="en" dir="ltr" class="v">old</bdi> <i>oʊld</i> having lived a long time</div>', "")
+    page.write_text(readers.once(text, r'"ðə oʊld mæn","\\dw{old}{oʊld} having lived a long time","the old man"', '"","",""'), encoding="utf-8")
 
 
 def at(name, path):
@@ -106,5 +114,5 @@ def at(name, path):
 
 for _k, (_f, _v, _c) in VIDEOS.items():
     at("video-" + _k, "/youtube/v/%s/" % _v)
-for _k, _p in {"en": "english/mini-en", "fa": "persian/mini-fa", "ar": "arabic/mini-ar", "hi": "hindi/mini-hi", **{s: "persian/" + s for s in BOOKS}}.items():
+for _k, _p in {"en": "english/mini-en", "fa": "persian/mini-fa", "ar": "arabic/mini-ar", "hi": "hindi/mini-hi", "old-en": "english/old-en", "old-bare-en": "english/old-bare-en", "cloud-en": "english/cloud-en", **{s: "persian/" + s for s in BOOKS}}.items():
     at("book-" + _k, "/books/%s/reader/" % _p)

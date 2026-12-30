@@ -185,7 +185,6 @@ video page already does.
 Standard library only: the server imports this.
 """
 import argparse
-import contextlib
 import hashlib
 import io
 import json
@@ -211,6 +210,7 @@ import timestamp           # noqa: E402  AT_RE: the aligner's own `% @par` lines
 import verify_book         # noqa: E402  does the built text still say what the source says
 import wordline            # noqa: E402  can each chunk's word line be set
 import audiofile           # noqa: E402  what a recording may be called
+import inproc              # noqa: E402  what one of our own programs prints, this thread's alone
 import version             # noqa: E402  which Parseh this is: VERSION, read once
 import background          # noqa: E402  long work gives way to the pages (a0.7.5 P2)
 
@@ -1572,12 +1572,14 @@ def _fidelity(book_dir):
     (_owned).  Anything else non-zero is refused with the tool's own words --
     an unrecognised complaint fails closed, never open.
     """
-    out = io.StringIO()
     try:
-        with contextlib.redirect_stdout(out):
+        # this thread's words only: two books may be coming in at once, and one is never judged by the other's
+        with inproc.captured() as (out, err):
             rc = verify_book.main(book_dir)
+        sys.stderr.write(err.getvalue())    # a warning still goes to the log
     except SystemExit as e:                 # find_book, on a book.json it will not read
-        raise BundleError("the book cannot be checked: %s" % e)
+        why = e.code.strip() if isinstance(e.code, str) else ""
+        raise BundleError("the book cannot be checked: %s" % (why or "the check gave no reason"))
     except Exception:
         # The checker raising at all is a fault in this toolbox, not in the
         # zip somebody uploaded, and "AttributeError: 'NoneType' object has no
@@ -1600,7 +1602,10 @@ def _fidelity(book_dir):
     if rc and not bad and not missing:
         # its summary line names the book by the staging path it was handed;
         # everything else it said is the complaint, and that is what to show
-        said = [l for l in lines if l and STAGE not in l]
+        said = [l for l in lines + [l.strip() for l in err.getvalue().splitlines()] if l and STAGE not in l]
+        if not said:
+            raise BundleError("this book's text did not pass the check against its own source paragraphs, and the "
+                              "check gave no reason. Nothing was installed.")
         raise BundleError("verify_book refused this book:\n"
                           + "\n".join("  " + l for l in said[:9]))
     notes = []
