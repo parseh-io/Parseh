@@ -632,10 +632,15 @@ class TheDisk(Base):
     def asked(self, do):
         """-> (what do() answers, [(what was asked, the file's inode, served)], every flush and every file put in place)"""
         import ctypes
+        import concurrent.futures as futures
         seen, real_fsync, real_replace, real_cdll = [], os.fsync, os.replace, ctypes.CDLL
+        self.folders, self.by, self.pools = set(), {}, []         # where files were placed; inode -> the thread that flushed it; how many at a time
 
         def tell(name, fd, got=0):
-            seen.append((name, os.fstat(fd).st_ino if isinstance(fd, int) else None, got == 0))
+            ino = os.fstat(fd).st_ino if isinstance(fd, int) else None
+            seen.append((name, ino, got == 0))
+            if name == "fsync":
+                self.by[ino] = threading.current_thread()
 
         def fsync(fd):
             real_fsync(fd)
@@ -643,16 +648,23 @@ class TheDisk(Base):
 
         def replace(a, b):
             seen.append(("place", os.stat(a).st_ino, os.path.basename(b)))
+            self.folders.add(os.stat(os.path.dirname(b)).st_ino)
             return real_replace(a, b)
-        with mock.patch.object(wordstore, "_SRF", []), mock.patch.object(ctypes, "CDLL", lambda *a, **k: Libc(real_cdll(*a, **k), tell)), \
+
+        class Pool(futures.ThreadPoolExecutor):
+            def __init__(me, n=None, *a, **k):
+                self.pools.append(n)
+                super().__init__(n, *a, **k)
+        with mock.patch.object(futures, "ThreadPoolExecutor", Pool), mock.patch.object(wordstore, "_SRF", []), mock.patch.object(ctypes, "CDLL", lambda *a, **k: Libc(real_cdll(*a, **k), tell)), \
                 mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace), \
                 mock.patch.object(os, "sync", lambda: seen.append(("sync", None, True))):
             return do(), seen
 
     def only_its_own(self, seen):
-        """No flush but of a file this call itself puts in place."""
+        """No flush but of a file this call itself puts in place, and of the folder it is in."""
         mine = {ino for what, ino, _ in seen if what == "place"}
         self.assertTrue(mine)
+        mine |= self.folders
         self.assertEqual([x for x in seen if x[0] not in ("place", "fsync", "sync_file_range")], [],
                          "the whole filesystem was flushed: that waits for every other program's data")
         self.assertEqual([x for x in seen if x[1] not in mine], [], "a file that is not this call's was flushed")
@@ -681,11 +693,19 @@ class TheDisk(Base):
         words = {ino for what, ino, n in seen if what == "place" and n in before}
         self.assertEqual(len(words), 313)
         first = [what for what, _, _ in seen].index("place")
-        self.assertEqual({ino for _, ino, _ in seen[:first]} & words, words, "every word's file is flushed before the first is put in place")
-        fsyncs = [ino for what, ino, _ in seen if what == "fsync" and ino in words]
-        # (where it cannot, each file has its own fsync, eight at a time: Reset's test of that)
-        self.assertEqual(len(fsyncs), 1 if together else 313,
-                         "313 words cost one wait for the disk, not one after another")
+        fsyncs = [ino for what, ino, _ in seen[:first] if what == "fsync" and ino in words]
+        self.assertEqual(sorted(fsyncs), sorted(words), "every word's file has its own fsync before the first is put in place: on btrfs "
+                                                        "the fsync of one says nothing of the others")
+        self.assertNotIn(threading.current_thread(), [self.by[ino] for ino in words], "they are flushed beside one another ...")
+        self.assertTrue(self.pools and min(self.pools) > 1, "... several at a time, not one after another: %r" % self.pools)
+        if together:
+            out = [i for i, x in enumerate(seen) if x[0] == "sync_file_range" and x[1] in words]
+            self.assertEqual({seen[i][1] for i in out}, words, "their data goes out together")
+            self.assertLess(max(out), min(i for i, x in enumerate(seen) if x[0] == "fsync" and x[1] in words), "before the first is waited for")
+        if os.name != "nt":
+            placed = max(i for i, x in enumerate(seen) if x[0] == "place" and x[1] in words)
+            folder = os.stat(os.path.join(self.d(), "schedule")).st_ino
+            self.assertIn(("fsync", folder, True), seen[placed:], "last the folder, which holds their names")
 
 
 class Placement(Base):
