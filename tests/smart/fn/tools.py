@@ -501,6 +501,27 @@ def _(t):
     t.eq(serve.studio.FAULTY, 88, "what is broken in its file is broken in what serve.py asks")
 
 
+@test("a file of scenes/ that cannot be read, and a shelf that cannot be made, stop only who asks for them")
+def _(t):
+    import scene
+    R = sys.modules["__main__"]
+    at = t.tmp
+    (at / "scenes").mkdir()
+    (at / "scenes" / "zz-half.py").write_text("from scene import scene, shelf\n@shelf('zz')\ndef _(t): pass\n@scene('zz')\ndef _(s): pass\nraise ValueError('no yeast')\n")
+    (at / "scenes" / "zz-whole.py").write_text("from scene import scene\n@scene('zz/whole')\ndef _(s): pass\n")
+    was, R.HERE = R.HERE, at
+    try:
+        R.scenes()
+        t.has(scene.BROKEN["scenes/zz-half.py"], "ValueError: no yeast", "why it could not be read is kept")
+        t.eq(("zz" in scene.SCENES, "zz" in scene.SHELVES, "zz/whole" in scene.SCENES), (False, False, True), "nothing of half a file, and the next one is read")
+        t.eq([[x["file"] for x in R.unread(w)] for w in ([], ["zz-ha"], ["settings"])], [["scenes/zz-half.py"], ["scenes/zz-half.py"], []],
+             "a red in the whole run and in one that asks for it, not in another's")
+    finally:
+        R.HERE = was
+    scene.BROKEN["the shelf zz"] = "no flour"
+    t.eq(raised(RuntimeError, lambda: scene.copied("zz", str(at), str(at / "x"))), "the shelf zz could not be made: no flour", "who asks for the shelf is told")
+
+
 @test("an old suite: its line of the list, and what it says")
 def _(t):
     import riding

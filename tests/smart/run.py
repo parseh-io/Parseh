@@ -354,9 +354,24 @@ MADE = set()                            # the shelves this run has
 def scenes():
     import scene
     for f in sorted(HERE.glob("scenes/*.py")):
-        if f.stem not in scene.LOADED:
-            scene.LOADED[f.stem] = load(f)
+        name = "scenes/" + f.name
+        if f.stem not in scene.LOADED and name not in scene.BROKEN:
+            had = dict(scene.SCENES), dict(scene.SHELVES)
+            try:
+                scene.LOADED[f.stem] = load(f)
+            except Exception:                         # noqa: BLE001 -- a red of its own (unread) and of who names it: the others go on
+                import traceback
+                scene.BROKEN[name] = traceback.format_exc()[-1500:]
+                for d, was in zip((scene.SCENES, scene.SHELVES), had):       # nothing of half a file
+                    d.clear()
+                    d.update(was)
     return scene
+
+
+def unread(words):
+    """The files of scenes/ that could not be read, a red each, in a run of everything and in one that asks for them."""
+    return [{"file": f, "test": "the file", "kind": "A", "ms": 0, "checks": [{"name": "it can be read", "ok": False, "seen": why}]}
+            for f, why in scenes().BROKEN.items() if f.endswith(".py") and (not words or any(w in Path(f).stem for w in words))]
 
 
 def told(files):
@@ -427,7 +442,7 @@ def shelves_for(tests, run, many):
     jobs = [(make_shelf, (n, folder)) for n in sorted(want - {None} - MADE)]
     for (_, args), (r, _s) in zip(jobs, fork(jobs, run, many)):
         if isinstance(r, Exception):
-            raise SystemExit("the shelf %s could not be made: %s" % (args[0], r))
+            scene.BROKEN["the shelf " + args[0]] = str(r)[-1500:]          # a red of each test that asks for it
         MADE.add(args[0])
     return folder
 
@@ -491,7 +506,7 @@ def everything(words=(), only=(), many=8, run=None):
     """-> the record: {"said": [...], "seconds": {...}}"""
     t0 = REAL()
     with contextlib.nullcontext(run) if run else folder() as run:
-        said = play([{"test": t} for t in tests_of(words, only)], run, many)
+        said = play([{"test": t} for t in tests_of(words, only)], run, many) + unread(words)
         return {"said": said, "seconds": {"all": round(REAL() - t0, 2)}}
 
 

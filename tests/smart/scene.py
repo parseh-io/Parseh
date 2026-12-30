@@ -37,6 +37,7 @@ from pathlib import Path
 SCENES = {}                             # name -> Scene
 SHELVES = {}                            # name -> function
 FOLDER = [None]                         # where run.py made this run's shelves
+BROKEN = {}                             # a file of scenes/ that could not be read, a shelf that could not be made -> why
 LOADED = {}                             # scenes/<name>.py, read by run.py: what a function test takes its helpers from
 
 
@@ -70,6 +71,8 @@ def shelf(name):
 
 
 def copied(name, folder, tree):
+    if "the shelf " + name in BROKEN:
+        raise RuntimeError("the shelf %s could not be made: %s" % (name, BROKEN["the shelf " + name]))
     shutil.copytree(os.path.join(folder, "shelf-" + name), tree, symlinks=True, dirs_exist_ok=True)
 
 
@@ -156,7 +159,7 @@ def attend(line, shelves, folder):
                 random.seed(88)             # chance, too, is the same at every run
                 sc = SCENES.get(m["scene"])
                 if not sc:
-                    raise KeyError("no scene is called %s" % m["scene"])
+                    raise KeyError("no scene is called %s%s" % (m["scene"], "".join("\n%s could not be read: %s" % x for x in BROKEN.items() if x[0].endswith(".py"))))
                 tree = tempfile.mkdtemp(prefix="scene-", dir=folder)
                 if sc.shelf:
                     copied(sc.shelf, shelves, tree)
