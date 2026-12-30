@@ -265,7 +265,7 @@ def _write_many(items):
 def _flush_all(paths):
     """Put the data of every file in `paths` on the disk: theirs, and never the whole filesystem's.  A flush of the
     filesystem (syncfs, os.sync) waits for every other program's writes left in the page cache -- 4 to 8 s for ONE
-    word brought back here while the disk was busy (tests/test_words_list.py BusyDisk) -- and the pair's lock is held
+    word brought back here while the disk was busy (tests/test_words_list.py TheDisk) -- and the pair's lock is held
     meanwhile.
     Linux: each file written out and waited for (sync_file_range: their data goes to the disk together, the disk's
     queue sorting it), then ONE fsync, of the file written out last, whose journal commit holds every one of them

@@ -41,7 +41,7 @@ class Base(unittest.TestCase):
             old = getattr(mod, name)
             setattr(mod, name, value)
             self.addCleanup(setattr, mod, name, old)
-        self.addCleanup(lambda: [t.join(10) for t in list(wordstore._WARMING.values())])
+        self.addCleanup(lambda: [t.join() for t in list(wordstore._WARMING.values())])
         for cache in (wordstore._SCHED, wordstore._PACKS, wordstore._MEANINGS, wordstore._SOUNDS):
             cache.clear()
         F.italian(wordpack.path_for(*P)).close()
