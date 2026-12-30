@@ -41,6 +41,8 @@ try {
   const cdp = await page.context().newCDPSession(page);
   page.on('framenavigated', f => { if (f === page.mainFrame()) console.log('  (navigated', f.url(), new Date().toISOString().slice(11, 19) + ')'); });
   const card = b => page.evaluate(x => document.querySelectorAll(`.m-book[data-book="${x}"], a.m-book[href^="/books/${x}/"]`).length, b);
+  // a shelf shown again is a new page: one still loading has no card at all, neither the deleted one nor the others
+  const loaded = () => page.evaluate(() => document.readyState === 'complete');
   async function tap(sel) { const l = page.locator(sel).filter({visible: true}).first(); await l.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(200); await l.tap(); }
   async function hold(sel) {
     const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
@@ -59,7 +61,7 @@ try {
   check(await until(() => !exists(D + '/books/' + books[0] + '/book.json'), 'the book.json gone on the device', {ms: 60000}), 'the deletion reached the device (its book.json gone; the build sync does not carry stays)');
   check(await card(books[0]) > 0, 'the open shelf still draws its card');
   await dev.background(); await sleep(300); await dev.resume();
-  check(await until(async () => await card(books[0]) === 0, 'the card gone once shown again', {ms: 15000}), 'shown again: the card is gone (the shelf drawn again)');
+  check(await until(async () => await loaded() && await card(books[0]) === 0, 'the card gone once shown again', {ms: 15000}), 'shown again: the card is gone (the shelf drawn again)');
   check(await card(books[1]) > 0, 'the other book is still there');
 
   console.log('\n== a card still drawn: Delete… on a book already deleted on the computer');
@@ -113,7 +115,7 @@ try {
     check(await until(() => !exists(VD + '/' + vids[0] + '/video.json'), 'the video.json gone on the device', {ms: 60000}), 'the deletion reached the device');
     check(await count(vsel) > 0, 'the open shelf still draws its card');
     await dev.background(); await sleep(300); await dev.resume();
-    check(await until(async () => await count(vsel) === 0, 'the video\'s card gone once shown again', {ms: 15000}), 'shown again (phone): the video\'s card is gone');
+    check(await until(async () => await loaded() && await count(vsel) === 0, 'the video\'s card gone once shown again', {ms: 15000}), 'shown again (phone): the video\'s card is gone');
   }
   await dev.turn('tablet');
   const XD = dev.run + '/device/exercises', XP = dev.run + '/partner/exercises';
@@ -129,7 +131,7 @@ try {
     check(await until(() => !exists(XD + '/' + decks[0] + '/deck.json'), 'the deck.json gone on the device', {ms: 60000}), 'the deletion reached the device');
     check(await count(dsel(decks[0])) > 0, 'the open shelf still draws its card');
     await dev.background(); await sleep(300); await dev.resume();
-    check(await until(async () => await count(dsel(decks[0])) === 0, 'the deck\'s card gone once shown again', {ms: 15000}), 'shown again (tablet): the deck\'s card is gone');
+    check(await until(async () => await loaded() && await count(dsel(decks[0])) === 0, 'the deck\'s card gone once shown again', {ms: 15000}), 'shown again (tablet): the deck\'s card is gone');
     check(await count(dsel(decks[1])) > 0, 'the other deck is still there');
     // a card still drawn, in the tablet form: the "already deleted" notice, light and dark
     check(await partnerDelete('/exercises/api/decks/' + decks[1]) === 200, 'the computer deletes ' + decks[1]);
