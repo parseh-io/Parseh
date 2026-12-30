@@ -1,0 +1,721 @@
+[
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    total = t.record.get(\"total\") or len(todo)",
+  "to": "    total = t.record.get(\"total\") or len(todo) + 1",
+  "reddens": [
+   "it ends done, every sentence counted"
+  ],
+  "why": "one too many is counted"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    left = [u for u in todo if str(u[\"key\"]) not in done_keys]",
+  "to": "    left = [u for u in todo if str(u[\"key\"]) not in done_keys][:-1]",
+  "reddens": [
+   "every chunk is glossed"
+  ],
+  "why": "the last sentence is forgotten"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossing.py",
+  "from": "def landable(",
+  "to": "def landable(*a, **k):\n    out = _landable(*a, **k)\n    for u in out:\n        for c in u[\"chunks\"]:\n            if c.get(\"en\"):\n                c[\"en\"] = \"x\"\n    return out\n\n\ndef _landable(",
+  "reddens": [
+   "what was written stands in the book's own file"
+  ],
+  "why": "another gloss than Parseh's is written"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "        L[k] = L.get(k, 0) + (r.get(k) or 0)",
+  "to": "        L[k] = (r.get(k) or 0)",
+  "reddens": [
+   "the job says how many it filled"
+  ],
+  "why": "only the last landing is counted"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "and surface == \"book\" and REBUILD:",
+  "to": "and surface == \"video\" and REBUILD:",
+  "reddens": [
+   "the reader is built again"
+  ],
+  "why": "the reader stays as it was"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "        batch = left[i:i + BATCH]",
+  "to": "        batch = left[i:i + 1000]",
+  "reddens": [
+   "they land a few sentences at a time, never all at the end"
+  ],
+  "why": "all in one batch"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "        o[\"by\"] = by\n",
+  "to": "        o[\"by\"] = \"\"\n",
+  "reddens": [
+   "the record says Parseh wrote the chapter, and with what"
+  ],
+  "why": "who wrote, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "\"en\": c.get(\"en\", \"\"), \"evidence\": ev,",
+  "to": "\"en\": c.get(\"en\", \"\"), \"evidence\": dict(ev, v=0),",
+  "reddens": [
+   "and each chunk's words and evidence"
+  ],
+  "why": "the evidence, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    out = {k: v for k, v in w.items() if k in WORD_KEPT}",
+  "to": "    out = dict(w)",
+  "reddens": [
+   "a word is kept without what is read anew from the dictionaries"
+  ],
+  "why": "a word kept whole"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    elif st == \"done\":\n        offers = [\"close\"]",
+  "to": "    elif st == \"done\":\n        offers = []",
+  "reddens": [
+   "the page is offered to close it, with no time left said"
+  ],
+  "why": "no way to close it"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a book is glossed",
+  "file": "lib/glossjob.py",
+  "from": "        recs.update(r.get(\"chunks\") or {})",
+  "to": "        pass",
+  "reddens": [
+   "and given what was written, to draw it"
+  ],
+  "why": "the page is not given the chunks"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a sentence Parseh could not finish",
+  "file": "lib/glossjob.py",
+  "from": "        if not short:\n            keep.append(g)\n            continue",
+  "to": "        if True:\n            keep.append(g)\n            continue",
+  "reddens": [
+   "and it is left whole: no chunk of it is written",
+   "the job names it, and says it is left whole"
+  ],
+  "why": "the finished chunks are written, the last is not"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a sentence Parseh could not finish",
+  "file": "lib/glossjob.py",
+  "from": "        if not short:\n            keep.append(g)\n            continue",
+  "to": "        if not short:\n            keep.append(g) if not keep else None\n            continue",
+  "reddens": [
+   "it is the only one left to do"
+  ],
+  "why": "a finished sentence of the same landing is not written"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a sentence is held back for what its language needs",
+  "file": "lib/glossjob.py",
+  "from": "        + [\"en\"]\n    keep, held",
+  "to": "        + []\n    keep, held",
+  "reddens": [
+   "it: a chunk without one of these holds its sentence back",
+   "fr: a chunk without one of these holds its sentence back",
+   "es: a chunk without one of these holds its sentence back",
+   "de: a chunk without one of these holds its sentence back",
+   "ca: a chunk without one of these holds its sentence back",
+   "tr: a chunk without one of these holds its sentence back",
+   "fa: a chunk without one of these holds its sentence back",
+   "ar: a chunk without one of these holds its sentence back",
+   "hi: a chunk without one of these holds its sentence back",
+   "zh: a chunk without one of these holds its sentence back",
+   "ja: a chunk without one of these holds its sentence back"
+  ],
+  "why": "a chunk without its meaning is written"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a sentence is held back for what its language needs",
+  "file": "lib/glossjob.py",
+  "from": "    keep, held = [], []\n    for g in glossed:",
+  "to": "    keep, held = [], []\n    need = [\"kana\", \"tr\", \"en\", \"fa2\"]\n    for g in glossed:\n        g[\"chunks\"][0].setdefault(\"fa2\", \"\")",
+  "reddens": [
+   "it: with them it is written",
+   "fr: with them it is written",
+   "es: with them it is written",
+   "de: with them it is written",
+   "ca: with them it is written",
+   "tr: with them it is written",
+   "fa: with them it is written",
+   "ar: with them it is written",
+   "hi: with them it is written",
+   "zh: with them it is written",
+   "ja: with them it is written"
+  ],
+  "why": "no sentence is ever whole"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "        out[\"timed\"] = len(times)",
+  "to": "        out[\"timed\"] = 0",
+  "reddens": [
+   "the first sentences are timed, for all of them"
+  ],
+  "why": "how many were timed, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "        use = times[1:] if len(times) > 1 else times\n",
+  "to": "        use = times[:1]\n",
+  "reddens": [
+   "the seconds are those of the sentences timed, by their words"
+  ],
+  "why": "the pace of the first sentence, which warms the dictionaries up"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "\" (timed on its first %s%s).\"",
+  "to": "\" (on its first %s%s).\"",
+  "reddens": [
+   "it is said, with where and how it was measured"
+  ],
+  "why": "how it was measured, not said"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "        _pace_keep(sig, {\"s_per_word\": rate, \"at\": time.time()})\n        out[\"timed\"]",
+  "to": "        open(os.path.join(where, RECORD), \"w\").write(\"{}\")\n        _pace_keep(sig, {\"s_per_word\": rate, \"at\": time.time()})\n        out[\"timed\"]",
+  "reddens": [
+   "an estimate writes nothing"
+  ],
+  "why": "an estimate leaves a record in the book"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "    if got and time.time() - got[\"at\"] < PACE_FRESH:",
+  "to": "    if False:",
+  "reddens": [
+   "asked again, nothing is timed again",
+   "and it says so"
+  ],
+  "why": "the last measure is not used"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "        seconds = max(seconds, per * sum(",
+  "to": "        seconds = min(seconds, per * sum(",
+  "reddens": [
+   "with a writing model it is no less than the model's own seconds a chunk"
+  ],
+  "why": "the model's seconds are not counted"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "how long it will take",
+  "file": "lib/glossjob.py",
+  "from": "    if s < 3300:",
+  "to": "    if s < 33000:",
+  "reddens": [
+   "a time is said as a person says it"
+  ],
+  "why": "an hour is said in minutes"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the time left of a job that runs",
+  "file": "lib/glossjob.py",
+  "from": "    if st in tasks.LIVE:\n        offers = [\"stop\"]",
+  "to": "    if st in tasks.LIVE:\n        offers = []",
+  "reddens": [
+   "after the first two sentences it runs still, and can be stopped"
+  ],
+  "why": "a job that runs has no Stop"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the time left of a job that runs",
+  "file": "lib/glossjob.py",
+  "from": "pace_from=\"this job\" if ran_w else",
+  "to": "pace_from=\"earlier\" if ran_w else",
+  "reddens": [
+   "the time left is by this job's own pace"
+  ],
+  "why": "it says another job's pace"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the time left of a job that runs",
+  "file": "lib/glossjob.py",
+  "from": "duration(out[\"left_s\"]) + \" left\"",
+  "to": "duration(out[\"left_s\"])",
+  "reddens": [
+   "and is said"
+  ],
+  "why": "the word left, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the time left of a job that runs",
+  "file": "lib/glossjob.py",
+  "from": "    while i < len(left):\n        if t.cancelled",
+  "to": "    while i < len(left) - 2:\n        if t.cancelled",
+  "reddens": [
+   "it goes on to its end"
+  ],
+  "why": "its last sentences are left"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "nothing to gloss",
+  "file": "lib/glossjob.py",
+  "from": "\"line\": \"Nothing here needs glossing\"",
+  "to": "\"line\": \"Done\"",
+  "reddens": [
+   "it is said"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "nothing to gloss",
+  "file": "lib/glossjob.py",
+  "from": "    todo = [u for u in units if any(c[\"todo\"] for c in u[\"chunks\"])]\n    # Go on",
+  "to": "    todo = list(units)\n    # Go on",
+  "reddens": [
+   "and nothing is glossed or written"
+  ],
+  "why": "sentences with nothing to do are glossed"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a job closed brings back no older one",
+  "file": "lib/glossjob.py",
+  "from": "        if best is None or (t.get(\"at_again\") or t.get(\"at\") or 0) >",
+  "to": "        if best is None or (t.get(\"at_again\") or t.get(\"at\") or 0) <",
+  "reddens": [
+   "the newest is the one shown"
+  ],
+  "why": "the oldest is shown"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a job closed brings back no older one",
+  "file": "lib/glossjob.py",
+  "from": "    if best is None or best.get(\"dismissed\"):",
+  "to": "    if best is None:",
+  "reddens": [
+   "closed, no job is shown"
+  ],
+  "why": "a closed job is still shown"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "stopped in the middle, and gone on with",
+  "file": "lib/glossjob.py",
+  "from": "        tasks.stop(tid)\n        return 200, {\"ok\": True}",
+  "to": "        tasks.stop(tid)\n        return 200, {\"ok\": False}",
+  "reddens": [
+   "Stop is taken"
+  ],
+  "why": "the answer to Stop"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "stopped in the middle, and gone on with",
+  "file": "lib/glossjob.py",
+  "from": "        offers = [\"go-on\", \"close\"]",
+  "to": "        offers = [\"close\"]",
+  "reddens": [
+   "it stops, and can go on or be closed"
+  ],
+  "why": "no Go on"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "stopped in the middle, and gone on with",
+  "file": "lib/glossjob.py",
+  "from": "        finished = [g for g in glossed if g is not None]",
+  "to": "        finished = [g for g in glossed if g is not None] if len(glossed) == len(batch) else []",
+  "reddens": [
+   "the sentence being glossed is finished and written, and no other"
+  ],
+  "why": "what a Stop caught in the middle is thrown away"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "stopped in the middle, and gone on with",
+  "file": "lib/glossjob.py",
+  "from": "    total = t.record.get(\"total\") or len(todo)",
+  "to": "    total = len(todo)",
+  "reddens": [
+   "Go on does the rest, counted as it started"
+  ],
+  "why": "the count starts again"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "stopped in the middle, and gone on with",
+  "file": "lib/glossjob.py",
+  "from": "glossing.landable(glossed), mode=mode,",
+  "to": "[dict(u, chunks=[c if n else {k: v for k, v in c.items() if k == \"fa\"} for n, c in enumerate(u[\"chunks\"])]) for u in glossing.landable(glossed)], mode=mode,",
+  "reddens": [
+   "no sentence is half written"
+  ],
+  "why": "the first chunk of each sentence is not written"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "one job at a time",
+  "file": "lib/glossjob.py",
+  "from": "\"Parseh is already glossing this %s: stop that first\"",
+  "to": "\"No: %s\"",
+  "reddens": [
+   "a second one on the same book is refused, and says why"
+  ],
+  "why": "why, not said"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "one job at a time",
+  "file": "lib/glossjob.py",
+  "from": "        if t.get(\"offer\") != \"confirm\":\n            return 409",
+  "to": "        if t.get(\"offer\") != \"confirm\":\n            return 200",
+  "reddens": [
+   "Replace is refused where nothing waits for it"
+  ],
+  "why": "an answer to nothing is taken"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "glossed again: it asks first",
+  "file": "lib/glossjob.py",
+  "from": "        offers = [\"confirm\", \"close\"]",
+  "to": "        offers = [\"close\"]",
+  "reddens": [
+   "it stops to ask"
+  ],
+  "why": "no button to answer with"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "glossed again: it asks first",
+  "file": "lib/glossjob.py",
+  "from": "\"%d gloss%s already written would be replaced\" % (n,",
+  "to": "\"%d gloss%s already written would be replaced\" % (n + 1,",
+  "reddens": [
+   "and says how many glosses it would replace"
+  ],
+  "why": "a wrong number"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "glossed again: it asks first",
+  "file": "lib/glossjob.py",
+  "from": "raise tasks.Stopped(\"%d gloss%s",
+  "to": "note_landing(surface, where, [(\"ch1:1\", 0)], \"parseh\")\n            raise tasks.Stopped(\"%d gloss%s",
+  "reddens": [
+   "nothing is written before the answer"
+  ],
+  "why": "a record is written before the answer"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "glossed again: it asks first",
+  "file": "lib/glossjob.py",
+  "from": "    kept = _side_read(t.id)\n    done_keys",
+  "to": "    kept = _side_read(t.id) if mode != \"regloss\" else []\n    done_keys",
+  "reddens": [
+   "confirmed, that many are replaced by what was glossed already"
+  ],
+  "why": "everything is glossed again after the answer"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a video is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    if surface == \"book\":\n        recs",
+  "to": "    if True:\n        recs",
+  "reddens": [
+   "the player is given those captions to draw"
+  ],
+  "why": "the player is given nothing"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a video is glossed",
+  "file": "lib/glossjob.py",
+  "from": "and surface == \"book\" and REBUILD:",
+  "to": "and REBUILD:",
+  "reddens": [
+   "there is no reader to build"
+  ],
+  "why": "a reader is built for a video"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a video is glossed",
+  "file": "lib/glossjob.py",
+  "from": "        o[\"by\"] = by\n",
+  "to": "        o[\"by\"] = \"\"\n",
+  "reddens": [
+   "the record says it, caption by caption"
+  ],
+  "why": "who wrote, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a video is glossed",
+  "file": "lib/glossjob.py",
+  "from": "    left = [u for u in todo if str(u[\"key\"]) not in done_keys]",
+  "to": "    left = [u for u in todo if str(u[\"key\"]) not in done_keys][:-1]",
+  "reddens": [
+   "its two blank captions are glossed"
+  ],
+  "why": "the last caption is forgotten"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "an outside AI's gloss over Parseh's",
+  "file": "lib/glossjob.py",
+  "from": "_changed(_snapshot(before), _snapshot(after)), \"llm\")",
+  "to": "_changed(_snapshot(before), _snapshot(after)), \"parseh\")",
+  "reddens": [
+   "the chapter says both wrote in it, the AI last"
+  ],
+  "why": "the AI's gloss is written down as Parseh's"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "an outside AI's gloss over Parseh's",
+  "file": "lib/glossjob.py",
+  "from": "            chunks.pop(addr, None)          # written by another way now",
+  "to": "            pass          # written by another way now",
+  "reddens": [
+   "Parseh's evidence goes with the chunk written over, and stays with the others"
+  ],
+  "why": "Parseh's evidence stays on another's gloss"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the models in words",
+  "file": "lib/glossjob.py",
+  "from": "kind = \"a light sentence model\" if",
+  "to": "kind = \"a sentence model\" if",
+  "reddens": [
+   "a sentence model by its kind and name"
+  ],
+  "why": "the light one is not told apart"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the models in words",
+  "file": "lib/glossjob.py",
+  "from": "    if not jobs:\n        return out + \", which is not asked for %s: it earned none of its questions here\"",
+  "to": "    if not jobs:\n        return out + \"%.0s\"",
+  "reddens": [
+   "a writing model that earned nothing says it is not asked"
+  ],
+  "why": "that it is not asked, not said"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the models in words",
+  "file": "lib/glossjob.py",
+  "from": "    if \"smooth\" in jobs and gloss not in",
+  "to": "    if False and gloss not in",
+  "reddens": [
+   "smoothing is said only for the languages it smooths"
+  ],
+  "why": "smoothing is promised for every language"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "the models in words",
+  "file": "lib/glossjob.py",
+  "from": "    if \"write\" in jobs and \"write_alone\" in jobs:",
+  "to": "    if False:",
+  "reddens": [
+   "writing a chunk is said, with a translation or without"
+  ],
+  "why": "said twice"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a dictionary the measure was made with and that is missing",
+  "file": "lib/glossjob.py",
+  "from": "_join([m[\"name\"] for m in own] + missing)",
+  "to": "_join(missing + [m[\"name\"] for m in own])",
+  "reddens": [
+   "the sentence names it first among what is missing, and says the measure was made with it",
+   "two missing are both named",
+   "a pair never measured names it all the same"
+  ],
+  "why": "it is named last"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a dictionary the measure was made with and that is missing",
+  "file": "lib/glossjob.py",
+  "from": "\"href\": \"/settings/reading-help/#lang-%s\" % c})",
+  "to": "\"href\": \"/settings/reading-help/\"})",
+  "reddens": [
+   "with the door it is fetched at"
+  ],
+  "why": "the link goes to the top of the page"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a dictionary the measure was made with and that is missing",
+  "file": "lib/glossquality.py",
+  "from": "def way(",
+  "to": "def way(*a, **k):\n    return {\"llm\": \"own\", \"own\": \"llm\"}[_way(*a, **k)]\n\n\ndef _way(",
+  "reddens": [
+   "until then no measure is claimed, and an outside AI is offered first",
+   "none missing: nothing is said, and Parseh is offered first"
+  ],
+  "why": "the other one is offered first"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a dictionary the measure was made with and that is missing",
+  "file": "lib/glossjob.py",
+  "from": "\" What was measured was measured with %s.\" % _join([m[\"name\"] for m in own])",
+  "to": "\" What was measured was measured with %s.\" % own[0][\"name\"]",
+  "reddens": [
+   "and both said of the measure"
+  ],
+  "why": "only the first is said"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a dictionary the measure was made with and that is missing",
+  "file": "lib/glossjob.py",
+  "from": "if own and any(\"dictionary\" in r[\"parts\"] for",
+  "to": "if own or any(\"dictionary\" in r[\"parts\"] for",
+  "reddens": [
+   "and says nothing of a measure"
+  ],
+  "why": "a measure that was never made is spoken of"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "where the pace is kept",
+  "file": "lib/glossjob.py",
+  "from": "return os.path.join(os.path.dirname(prefs.STORE), \"glosspace.json\")",
+  "to": "return os.path.join(HERE, \"glosspace.json\")",
+  "reddens": [
+   "beside the settings, wherever they are"
+  ],
+  "why": "in Parseh's own folder"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "where the pace is kept",
+  "file": "lib/glossjob.py",
+  "from": "    if PACE_STORE:\n        return PACE_STORE\n",
+  "to": "",
+  "reddens": [
+   "or where it is told"
+  ],
+  "why": "where it is told is not heard"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a doubt is kept in its stored form",
+  "file": "lib/glossjob.py",
+  "from": "            if callable(stored): ",
+  "to": "            if False: ",
+  "reddens": [
+   "with what a review needs of it, and never its text"
+  ],
+  "why": "the doubt is kept as it is in memory"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a doubt is kept in its stored form",
+  "file": "lib/glossing.py",
+  "from": "    if j == \"whole\":\n        out[\"joint\"] = \"whole\"",
+  "to": "    if j == \"whole\":\n        out[\"joint\"] = \"all\"",
+  "reddens": [
+   "a chunk that took its share of the translation says so"
+  ],
+  "why": "the division is not said to be whole"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a doubt is kept in its stored form",
+  "file": "lib/glossing.py",
+  "from": "        sh[\"unexpressed\"] = bool(prop.get(\"unexpressed\"))",
+  "to": "        sh[\"unexpressed\"] = False",
+  "reddens": [
+   "a chunk the translation does not say went the old way"
+  ],
+  "why": "that the translation does not say it, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a doubt is kept in its stored form",
+  "file": "lib/glossing.py",
+  "from": ".lstrip(\": \").strip() or \"no division\"",
+  "to": "[:0] or \"no division\"",
+  "reddens": [
+   "a division that fell is said to have fallen"
+  ],
+  "why": "why it fell, lost"
+ },
+ {
+  "in": "fn/glosses-job.py",
+  "test": "a doubt is kept in its stored form",
+  "file": "lib/glossing.py",
+  "from": "    if not isinstance(en, dict) or \"doubt\" not in en:\n        return ev",
+  "to": "    if not isinstance(en, dict) or \"doubt\" not in en:\n        return dict(ev, en=dict(en or {}, doubt={}))",
+  "reddens": [
+   "with the division off there is no doubt kept",
+   "and the record is what it was before doubts were kept"
+  ],
+  "why": "an empty doubt is kept where there is none"
+ }
+]

@@ -1,0 +1,55 @@
+[
+ {
+  "in": "fn/glosses-count.py",
+  "test": "every language is counted from its own sentences",
+  "file": "lib/glosscount.py",
+  "from": "return False, (\"There are no sentences people translated for %s → %s on this computer: get them under \"",
+  "to": "return True, (\"There are no sentences people translated for %s → %s on this computer: get them under \"",
+  "reddens": [
+   "fa: with no sentences it is refused, by its name and with the row that fetches them",
+   "ar: with no sentences it is refused, by its name and with the row that fetches them",
+   "tr: with no sentences it is refused, by its name and with the row that fetches them",
+   "it: with no sentences it is refused, by its name and with the row that fetches them",
+   "fr: with no sentences it is refused, by its name and with the row that fetches them",
+   "es: with no sentences it is refused, by its name and with the row that fetches them",
+   "de: with no sentences it is refused, by its name and with the row that fetches them",
+   "ca: with no sentences it is refused, by its name and with the row that fetches them",
+   "hi: with no sentences it is refused, by its name and with the row that fetches them",
+   "zh: with no sentences it is refused, by its name and with the row that fetches them",
+   "ja: with no sentences it is refused, by its name and with the row that fetches them"
+  ],
+  "why": "every pair can be counted"
+ },
+ {
+  "in": "fn/glosses-count.py",
+  "test": "every language is counted from its own sentences",
+  "file": "lib/glosscount.py",
+  "from": "if not os.path.isfile(gc.corpus_path(code, gloss)):\n        return None",
+  "to": "if True:\n        return None",
+  "reddens": [
+   "fa: with its sentences it can be counted",
+   "ar: with its sentences it can be counted",
+   "tr: with its sentences it can be counted",
+   "it: with its sentences it can be counted",
+   "fr: with its sentences it can be counted",
+   "es: with its sentences it can be counted",
+   "de: with its sentences it can be counted",
+   "ca: with its sentences it can be counted",
+   "hi: with its sentences it can be counted",
+   "zh: with its sentences it can be counted",
+   "ja: with its sentences it can be counted"
+  ],
+  "why": "the sentences are not seen"
+ },
+ {
+  "in": "fn/glosses-count.py",
+  "test": "every language is counted from its own sentences",
+  "file": "lib/glosscount.py",
+  "from": "if languages.get_or_default(code).code == languages.gloss_or_default(gloss).code:",
+  "to": "if False:",
+  "reddens": [
+   "English in English has nothing to count"
+  ],
+  "why": "a language in itself is offered"
+ }
+]

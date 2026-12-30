@@ -1,0 +1,1729 @@
+[
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.js",
+  "from": "entries.map(function (e) {\n            var via",
+  "to": "entries.slice(0, 1).map(function (e) {\n            var via",
+  "reddens": [
+   "desk: typed alone, both its words, none marked"
+  ],
+  "why": "the second word is left out"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      if (j.sentence) {\n",
+  "to": "      if (j.sentence && 0) {\n",
+  "reddens": [
+   "desk: the sentence is shown, the word marked in it"
+  ],
+  "why": "the sentence is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.js",
+  "from": "(e.in_sentence ? '<span",
+  "to": "(!code ? '<span",
+  "reddens": [
+   "desk: tu parti: partire first and marked, parte kept",
+   "desk: le parti: parte first"
+  ],
+  "why": "the reading, not marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.js",
+  "from": "': its entries come first, marked.'",
+  "to": "'.'",
+  "reddens": [
+   "desk: and it says so"
+  ],
+  "why": "what the marks mean, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "desk: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.js",
+  "from": "(S.marked === 0 ? ':",
+  "to": "(S.marked === 9 ? ':",
+  "reddens": [
+   "desk: a reading no entry has is said"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, desk",
+  "file": "lib/dictdoor.py",
+  "from": "    fits = lambda e: same(e) and (not want or not e.get(\"pos\") or e[\"pos\"].lower() in want)",
+  "to": "    fits = same",
+  "reddens": [
+   "desk: and nothing is marked or moved for it"
+  ],
+  "why": "marked by the word alone, not by what it is"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, desk",
+  "file": "lib/dictdoor.js",
+  "from": "marks.forEach(function (m) {",
+  "to": "marks.slice(1).forEach(function (m) {",
+  "reddens": [
+   "desk: a word that begins its sentence is marked there",
+   "desk: a compound in two pieces: both marked, the word asked as it is"
+  ],
+  "why": "the first piece is not marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, desk",
+  "file": "lib/dictdoor.js",
+  "from": "BACK = '?back=' + encodeURIComponent(location.pathname + location.search);",
+  "to": "BACK = '?back=' + encodeURIComponent(location.pathname + '?q=' + q);",
+  "reddens": [
+   "desk: an entry leads back to the search with its sentence"
+  ],
+  "why": "the way back forgets the sentence"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, desk",
+  "file": "lib/dictdoor.js",
+  "from": "href=\"' + esc(searchUrl(code, q)) + '\">Without the sentence",
+  "to": "href=\"' + esc(location.href) + '\">Without the sentence",
+  "reddens": [
+   "desk: \"Without the sentence\" leaves the word alone"
+  ],
+  "why": "it stays where it is"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, desk",
+  "file": "lib/dictdoor.py",
+  "from": "        if at < 0:\n            return None",
+  "to": "        if at < 0:\n            at = 0",
+  "reddens": [
+   "desk: a sentence without the word is left out"
+  ],
+  "why": "kept, another word marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, desk",
+  "file": "lib/dictdoor.js",
+  "from": "BACK = '?back=' + encodeURIComponent(location.pathname + location.search);",
+  "to": "BACK = '?back=' + encodeURIComponent((location.pathname + location.search).replace(/&pieces=[^&]*/, ''));",
+  "reddens": [
+   "desk: its pieces are there again after an entry"
+  ],
+  "why": "the way back forgets the pieces"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      if (j.sentence) {\n",
+  "to": "      if (j.sentence && 0) {\n",
+  "reddens": [
+   "desk: it is shown, the word marked, no entry chosen by it"
+  ],
+  "why": "the sentence is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      h += esc(S.why) + (",
+  "to": "      h += (",
+  "reddens": [
+   "desk: that it was not used is said"
+  ],
+  "why": "why, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, desk",
+  "file": "lib/dictdoor.js",
+  "from": "<p class=\"dd-sent-text\" lang=\"' + code + '\" dir=\"' + dir + '\">'",
+  "to": "<p class=\"dd-sent-text\" lang=\"' + code + '\" dir=\"ltr\">'",
+  "reddens": [
+   "desk: it reads from the right"
+  ],
+  "why": "from the left"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, desk",
+  "file": "lib/dictdoor.js",
+  "from": "r.page.replace('{word}', encodeURIComponent(q));\n    var open",
+  "to": "r.page.replace('{word}', '');\n    var open",
+  "reddens": [
+   "desk: the online dictionaries are offered the word"
+  ],
+  "why": "the page of no word"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, desk",
+  "file": "lib/dictdoor.js",
+  "from": "var page = r.page.replace('{word}', encodeURIComponent(q));\n    var open",
+  "to": "var page = r.page.replace('{word}', encodeURIComponent(q)) + location.search;\n    var open",
+  "reddens": [
+   "desk: and nothing else of the sentence"
+  ],
+  "why": "the sentence goes out with the link"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "'<button type=\"button\" class=\"dd-btn dd-small\" data-dd-card-act=\"gloss\">Gloss with Parseh</button>'",
+  "to": "''",
+  "reddens": [
+   "desk: an entry in the word's language can be translated and glossed there"
+  ],
+  "why": "no gloss on a card"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      (senses > 1 ? '<a class=\"dd-small\" data-dd-all",
+  "to": "      (senses > 9 ? '<a class=\"dd-small\" data-dd-all",
+  "reddens": [
+   "desk: a card that shows one of two senses says so"
+  ],
+  "why": "the other senses are not told"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "', the language you read: nothing to translate or gloss.'",
+  "to": "'.'",
+  "reddens": [
+   "desk: an entry in the reader's own language says it is"
+  ],
+  "why": "why, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "var none = TO && langs && langs.length && langs.indexOf(code) < 0;",
+  "to": "var none = 0;",
+  "reddens": [
+   "desk: and offers nothing on itself"
+  ],
+  "why": "the buttons of a card with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "saidHtml('No translator of '",
+  "to": "saidHtml('None of '",
+  "reddens": [
+   "desk: with no translator here it says why, and where to get one"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      saidHtml('No translator of '",
+  "to": "      root.querySelector('[data-dd-gloss]').remove(); saidHtml('No translator of '",
+  "reddens": [
+   "desk: its buttons stay"
+  ],
+  "why": ""
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.py",
+  "from": "    out = []\n    for x in od.sources(code, **DOOR_SOURCES):",
+  "to": "    out = []\n    for x in list(od.sources(code, **DOOR_SOURCES)) + [dict(y, name='Written entries') for y in od.sources(code, **DOOR_SOURCES)][:1]:",
+  "reddens": [
+   "desk: nothing of a written database where the language has none"
+  ],
+  "why": "one that is not there"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "desk: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, desk",
+  "file": "lib/dictdoor.js",
+  "from": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>' + added(d);",
+  "to": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>';",
+  "reddens": [
+   "desk: a translation kept for the entry is on its card",
+   "desk: and on its page"
+  ],
+  "why": "what was made of a definition is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.py",
+  "from": "    out = []\n    for x in od.sources(code, **DOOR_SOURCES):",
+  "to": "    out = []\n    for x in reversed(list(od.sources(code, **DOOR_SOURCES))):",
+  "reddens": [
+   "desk: it comes after the dictionary into English"
+  ],
+  "why": "the other way round"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.js",
+  "from": "function byLine(g) { return g.by ?",
+  "to": "function byLine(g) { return g.by && !/AI model/.test(g.by) ?",
+  "reddens": [
+   "desk: it is named for what it is, with whose it is"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.js",
+  "from": "return langDir((x && x.explained_in) || code);",
+  "to": "return langDir(code);",
+  "reddens": [
+   "desk: its entry has a page, explained in English"
+  ],
+  "why": "said to be in the word's language"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.js",
+  "from": "words(plain(s.definition), d ?",
+  "to": "words(plain(''), d ?",
+  "reddens": [
+   "desk: with its meaning"
+  ],
+  "why": "no meaning"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.js",
+  "from": "return E.trans_by === 'person' ?",
+  "to": "return E.trans_by === 'x' ?",
+  "reddens": [
+   "desk: its example's translation is said to be a person's"
+  ],
+  "why": "said to be the dictionary's"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!n) return '';\n",
+  "to": "      if (n) return '';\n",
+  "reddens": [
+   "desk: what is Persian on it can be translated and glossed"
+  ],
+  "why": "not offered"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.js",
+  "from": "(online.length ? '; online, asked",
+  "to": "(!online ? '; online, asked",
+  "reddens": [
+   "desk: the top line names the online dictionary with the others"
+  ],
+  "why": "not named"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.js",
+  "from": "b.parentNode.querySelectorAll('.dd-chip[hidden]').forEach(function (c) { c.hidden = false; });",
+  "to": "",
+  "reddens": [
+   "desk: 72 longer entries: the first few, all of them on a press",
+   "desk: and all 72"
+  ],
+  "why": "the rest stays hidden"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.py",
+  "from": "        g[\"starting\"] = _one_each([",
+  "to": "        g[\"starting\"] = list([",
+  "reddens": [
+   "desk: a word with four entries is listed once"
+  ],
+  "why": "once an entry"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.js",
+  "from": ".replace(/(^|\\s)__[A-Z]{3,}__\\s*/g, '$1')",
+  "to": "",
+  "reddens": [
+   "desk: no wiki markup in its definition",
+   "desk: nor on its page"
+  ],
+  "why": "the markup is drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.js",
+  "from": "      drawOnline(q, null, rs[0]",
+  "to": "      if (0) drawOnline(q, null, rs[0]",
+  "reddens": [
+   "desk: its page has the online dictionary too"
+  ],
+  "why": "not on the entry's page"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, desk",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "desk: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('translators-' + esc(from) + '-' + esc(TO))",
+  "to": "helpUrl()",
+  "reddens": [
+   "desk: Translate leads to the pair's translators"
+  ],
+  "why": "to no pair"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/dictdoor.py",
+  "from": "so Parseh would gloss word by word from the ",
+  "to": "so Parseh would gloss from the ",
+  "reddens": [
+   "desk: a gloss would be word by word, and it says so first"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/dictdoor.py",
+  "from": "            \"Parseh has not timed glossing %s into %s on this computer yet: %d %s.%s\" % (",
+  "to": "            \"%.0s%.0s%d %s.%s\" % (",
+  "reddens": [
+   "desk: and that its time is not known"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/dictdoor.js",
+  "from": "{ said(''); var b = root.querySelector('[data-dd-gloss]'); if (b) b.disabled = false; }",
+  "to": "{ said(''); }",
+  "reddens": [
+   "desk: \"Not now\": nothing begins, the button is back"
+  ],
+  "why": "the button stays grey"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('glossing-' + (l || code) + '-' + TO)",
+  "to": "helpUrl()",
+  "reddens": [
+   "desk: the way it gives opens the pair's card, with its button"
+  ],
+  "why": "to no pair's"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, desk",
+  "file": "lib/glossladder.js",
+  "from": "if (see.value) { pairs = [see.value]; see.disabled = true;",
+  "to": "if (see.value) { see.disabled = true;",
+  "reddens": [
+   "desk: where no pair was asked for, one can be chosen"
+  ],
+  "why": "the choice is not heard"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/dictdoor.js",
+  "from": "' (online) · <span class=\"dd-by\">'",
+  "to": "' · <span class=\"dd-by\">'",
+  "reddens": [
+   "desk: Persian's is named beside the ones that are here"
+  ],
+  "why": "not said to be online"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/dictdoor.js",
+  "from": "var form = L.installed || (L.online || []).length ?",
+  "to": "var form = L.installed ?",
+  "reddens": [
+   "desk: French has none here and one online: it can be searched"
+  ],
+  "why": "no box"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/dictdoor.js",
+  "from": "'<p class=\"dd-row\"><a class=\"dd-btn dd-primary\" href=\"' + helpUrl('lang-' + L.code) +",
+  "to": "'<p class=\"dd-row\"><a class=\"dd-btn dd-primary\" href=\"' + helpUrl() +",
+  "reddens": [
+   "desk: \"Get a dictionary in French\" leads to French's own card"
+  ],
+  "why": "to no card"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('lang-' + c) + '\">' + (s.bilingual",
+  "to": "helpUrl() + '\">' + (s.bilingual",
+  "reddens": [
+   "desk: each that is not here leads to its language's card"
+  ],
+  "why": "XX"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/dictdoor.js",
+  "from": "if (!none) h += sourcesBlock(j.sources, false);",
+  "to": "h += sourcesBlock(j.sources, false);",
+  "reddens": [
+   "desk: that nothing is installed is said once"
+  ],
+  "why": "said twice"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, desk",
+  "file": "lib/onlinedict.py",
+  "from": "            return json.load(f).get(\"on\") is not False",
+  "to": "            return True",
+  "reddens": [
+   "desk: switched off, none is named, and no box that could find nothing"
+  ],
+  "why": "the switch changes nothing"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "entries.map(function (e) {\n            var via",
+  "to": "entries.slice(0, 1).map(function (e) {\n            var via",
+  "reddens": [
+   "mobile: typed alone, both its words, none marked"
+  ],
+  "why": "the second word is left out"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      if (j.sentence) {\n",
+  "to": "      if (j.sentence && 0) {\n",
+  "reddens": [
+   "mobile: the sentence is shown, the word marked in it"
+  ],
+  "why": "the sentence is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "(e.in_sentence ? '<span",
+  "to": "(!code ? '<span",
+  "reddens": [
+   "mobile: tu parti: partire first and marked, parte kept",
+   "mobile: le parti: parte first"
+  ],
+  "why": "the reading, not marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "': its entries come first, marked.'",
+  "to": "'.'",
+  "reddens": [
+   "mobile: and it says so"
+  ],
+  "why": "what the marks mean, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "mobile: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "(S.marked === 0 ? ':",
+  "to": "(S.marked === 9 ? ':",
+  "reddens": [
+   "mobile: a reading no entry has is said"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a word met in a sentence, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "    fits = lambda e: same(e) and (not want or not e.get(\"pos\") or e[\"pos\"].lower() in want)",
+  "to": "    fits = same",
+  "reddens": [
+   "mobile: and nothing is marked or moved for it"
+  ],
+  "why": "marked by the word alone, not by what it is"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "marks.forEach(function (m) {",
+  "to": "marks.slice(1).forEach(function (m) {",
+  "reddens": [
+   "mobile: a word that begins its sentence is marked there",
+   "mobile: a compound in two pieces: both marked, the word asked as it is"
+  ],
+  "why": "the first piece is not marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "BACK = '?back=' + encodeURIComponent(location.pathname + location.search);",
+  "to": "BACK = '?back=' + encodeURIComponent(location.pathname + '?q=' + q);",
+  "reddens": [
+   "mobile: an entry leads back to the search with its sentence"
+  ],
+  "why": "the way back forgets the sentence"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "href=\"' + esc(searchUrl(code, q)) + '\">Without the sentence",
+  "to": "href=\"' + esc(location.href) + '\">Without the sentence",
+  "reddens": [
+   "mobile: \"Without the sentence\" leaves the word alone"
+  ],
+  "why": "it stays where it is"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "        if at < 0:\n            return None",
+  "to": "        if at < 0:\n            at = 0",
+  "reddens": [
+   "mobile: a sentence without the word is left out"
+  ],
+  "why": "kept, another word marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the sentence kept and left, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "BACK = '?back=' + encodeURIComponent(location.pathname + location.search);",
+  "to": "BACK = '?back=' + encodeURIComponent((location.pathname + location.search).replace(/&pieces=[^&]*/, ''));",
+  "reddens": [
+   "mobile: its pieces are there again after an entry"
+  ],
+  "why": "the way back forgets the pieces"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      if (j.sentence) {\n",
+  "to": "      if (j.sentence && 0) {\n",
+  "reddens": [
+   "mobile: it is shown, the word marked, no entry chosen by it"
+  ],
+  "why": "the sentence is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      h += esc(S.why) + (",
+  "to": "      h += (",
+  "reddens": [
+   "mobile: that it was not used is said"
+  ],
+  "why": "why, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "<p class=\"dd-sent-text\" lang=\"' + code + '\" dir=\"' + dir + '\">'",
+  "to": "<p class=\"dd-sent-text\" lang=\"' + code + '\" dir=\"ltr\">'",
+  "reddens": [
+   "mobile: it reads from the right"
+  ],
+  "why": "from the left"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "r.page.replace('{word}', encodeURIComponent(q));\n    var open",
+  "to": "r.page.replace('{word}', '');\n    var open",
+  "reddens": [
+   "mobile: the online dictionaries are offered the word"
+  ],
+  "why": "the page of no word"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a sentence no analyzer reads, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "var page = r.page.replace('{word}', encodeURIComponent(q));\n    var open",
+  "to": "var page = r.page.replace('{word}', encodeURIComponent(q)) + location.search;\n    var open",
+  "reddens": [
+   "mobile: and nothing else of the sentence"
+  ],
+  "why": "the sentence goes out with the link"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "'<button type=\"button\" class=\"dd-btn dd-small\" data-dd-card-act=\"gloss\">Gloss with Parseh</button>'",
+  "to": "''",
+  "reddens": [
+   "mobile: an entry in the word's language can be translated and glossed there"
+  ],
+  "why": "no gloss on a card"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      (senses > 1 ? '<a class=\"dd-small\" data-dd-all",
+  "to": "      (senses > 9 ? '<a class=\"dd-small\" data-dd-all",
+  "reddens": [
+   "mobile: a card that shows one of two senses says so"
+  ],
+  "why": "the other senses are not told"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "', the language you read: nothing to translate or gloss.'",
+  "to": "'.'",
+  "reddens": [
+   "mobile: an entry in the reader's own language says it is"
+  ],
+  "why": "why, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "var none = TO && langs && langs.length && langs.indexOf(code) < 0;",
+  "to": "var none = 0;",
+  "reddens": [
+   "mobile: and offers nothing on itself"
+  ],
+  "why": "the buttons of a card with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "saidHtml('No translator of '",
+  "to": "saidHtml('None of '",
+  "reddens": [
+   "mobile: with no translator here it says why, and where to get one"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      saidHtml('No translator of '",
+  "to": "      root.querySelector('[data-dd-gloss]').remove(); saidHtml('No translator of '",
+  "reddens": [
+   "mobile: its buttons stay"
+  ],
+  "why": ""
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "    out = []\n    for x in od.sources(code, **DOOR_SOURCES):",
+  "to": "    out = []\n    for x in list(od.sources(code, **DOOR_SOURCES)) + [dict(y, name='Written entries') for y in od.sources(code, **DOOR_SOURCES)][:1]:",
+  "reddens": [
+   "mobile: nothing of a written database where the language has none"
+  ],
+  "why": "one that is not there"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "mobile: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the cards of a search, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>' + added(d);",
+  "to": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>';",
+  "reddens": [
+   "mobile: a translation kept for the entry is on its card",
+   "mobile: and on its page"
+  ],
+  "why": "what was made of a definition is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "    out = []\n    for x in od.sources(code, **DOOR_SOURCES):",
+  "to": "    out = []\n    for x in reversed(list(od.sources(code, **DOOR_SOURCES))):",
+  "reddens": [
+   "mobile: it comes after the dictionary into English"
+  ],
+  "why": "the other way round"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "function byLine(g) { return g.by ?",
+  "to": "function byLine(g) { return g.by && !/AI model/.test(g.by) ?",
+  "reddens": [
+   "mobile: it is named for what it is, with whose it is"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "return langDir((x && x.explained_in) || code);",
+  "to": "return langDir(code);",
+  "reddens": [
+   "mobile: its entry has a page, explained in English"
+  ],
+  "why": "said to be in the word's language"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "words(plain(s.definition), d ?",
+  "to": "words(plain(''), d ?",
+  "reddens": [
+   "mobile: with its meaning"
+  ],
+  "why": "no meaning"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "return E.trans_by === 'person' ?",
+  "to": "return E.trans_by === 'x' ?",
+  "reddens": [
+   "mobile: its example's translation is said to be a person's"
+  ],
+  "why": "said to be the dictionary's"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the written database, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!n) return '';\n",
+  "to": "      if (n) return '';\n",
+  "reddens": [
+   "mobile: what is Persian on it can be translated and glossed"
+  ],
+  "why": "not offered"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "(online.length ? '; online, asked",
+  "to": "(!online ? '; online, asked",
+  "reddens": [
+   "mobile: the top line names the online dictionary with the others"
+  ],
+  "why": "not named"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "b.parentNode.querySelectorAll('.dd-chip[hidden]').forEach(function (c) { c.hidden = false; });",
+  "to": "",
+  "reddens": [
+   "mobile: 72 longer entries: the first few, all of them on a press",
+   "mobile: and all 72"
+  ],
+  "why": "the rest stays hidden"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "        g[\"starting\"] = _one_each([",
+  "to": "        g[\"starting\"] = list([",
+  "reddens": [
+   "mobile: a word with four entries is listed once"
+  ],
+  "why": "once an entry"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.js",
+  "from": ".replace(/(^|\\s)__[A-Z]{3,}__\\s*/g, '$1')",
+  "to": "",
+  "reddens": [
+   "mobile: no wiki markup in its definition",
+   "mobile: nor on its page"
+  ],
+  "why": "the markup is drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "      drawOnline(q, null, rs[0]",
+  "to": "      if (0) drawOnline(q, null, rs[0]",
+  "reddens": [
+   "mobile: its page has the online dictionary too"
+  ],
+  "why": "not on the entry's page"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: many longer entries, mobile",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-main{max-width:780px;",
+  "to": ".dd-main{min-width:1900px;",
+  "reddens": [
+   "mobile: nothing is wider than the page"
+  ],
+  "why": "wider than any window"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('translators-' + esc(from) + '-' + esc(TO))",
+  "to": "helpUrl()",
+  "reddens": [
+   "mobile: Translate leads to the pair's translators"
+  ],
+  "why": "to no pair"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "so Parseh would gloss word by word from the ",
+  "to": "so Parseh would gloss from the ",
+  "reddens": [
+   "mobile: a gloss would be word by word, and it says so first"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/dictdoor.py",
+  "from": "            \"Parseh has not timed glossing %s into %s on this computer yet: %d %s.%s\" % (",
+  "to": "            \"%.0s%.0s%d %s.%s\" % (",
+  "reddens": [
+   "mobile: and that its time is not known"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "{ said(''); var b = root.querySelector('[data-dd-gloss]'); if (b) b.disabled = false; }",
+  "to": "{ said(''); }",
+  "reddens": [
+   "mobile: \"Not now\": nothing begins, the button is back"
+  ],
+  "why": "the button stays grey"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('glossing-' + (l || code) + '-' + TO)",
+  "to": "helpUrl()",
+  "reddens": [
+   "mobile: the way it gives opens the pair's card, with its button"
+  ],
+  "why": "to no pair's"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: no translator for a gloss, mobile",
+  "file": "lib/glossladder.js",
+  "from": "if (see.value) { pairs = [see.value]; see.disabled = true;",
+  "to": "if (see.value) { see.disabled = true;",
+  "reddens": [
+   "mobile: where no pair was asked for, one can be chosen"
+  ],
+  "why": "the choice is not heard"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "' (online) · <span class=\"dd-by\">'",
+  "to": "' · <span class=\"dd-by\">'",
+  "reddens": [
+   "mobile: Persian's is named beside the ones that are here"
+  ],
+  "why": "not said to be online"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "var form = L.installed || (L.online || []).length ?",
+  "to": "var form = L.installed ?",
+  "reddens": [
+   "mobile: French has none here and one online: it can be searched"
+  ],
+  "why": "no box"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "'<p class=\"dd-row\"><a class=\"dd-btn dd-primary\" href=\"' + helpUrl('lang-' + L.code) +",
+  "to": "'<p class=\"dd-row\"><a class=\"dd-btn dd-primary\" href=\"' + helpUrl() +",
+  "reddens": [
+   "mobile: \"Get a dictionary in French\" leads to French's own card"
+  ],
+  "why": "to no card"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "helpUrl('lang-' + c) + '\">' + (s.bilingual",
+  "to": "helpUrl() + '\">' + (s.bilingual",
+  "reddens": [
+   "mobile: each that is not here leads to its language's card"
+  ],
+  "why": "XX"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/dictdoor.js",
+  "from": "if (!none) h += sourcesBlock(j.sources, false);",
+  "to": "h += sourcesBlock(j.sources, false);",
+  "reddens": [
+   "mobile: that nothing is installed is said once"
+  ],
+  "why": "said twice"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: online dictionaries at the door, mobile",
+  "file": "lib/onlinedict.py",
+  "from": "            return json.load(f).get(\"on\") is not False",
+  "to": "            return True",
+  "reddens": [
+   "mobile: switched off, none is named, and no box that could find nothing"
+  ],
+  "why": "the switch changes nothing"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the text's own variety",
+  "file": "lib/dictdoor.py",
+  "from": "variety = variety if variety in keys else None",
+  "to": "variety = variety if variety in keys else (keys[0] if keys else None)",
+  "reddens": [
+   "alone, Arabic comes first"
+  ],
+  "why": "a variety nobody asked for"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the text's own variety",
+  "file": "lib/dictdoor.py",
+  "from": "not (g[\"entries\"] and g[\"source\"] in mine)",
+  "to": "0",
+  "reddens": [
+   "from an Egyptian text, the Egyptian comes first and none is hidden"
+  ],
+  "why": "the variety changes nothing"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the text's own variety",
+  "file": "lib/dictdoor.js",
+  "from": "k.push(['variety', P.get('variety')]);",
+  "to": "0;",
+  "reddens": [
+   "and its entry still knows it"
+  ],
+  "why": "forgotten on the links"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/dictdoor.py",
+  "from": "if (new URLSearchParams(location.search).get('frame') === 'sheet') document",
+  "to": "document",
+  "reddens": [
+   "on its own it keeps its bar"
+  ],
+  "why": "no bar anywhere"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/dictdoor.py",
+  "from": "if (new URLSearchParams(location.search).get('frame') === 'sheet') document",
+  "to": "if (0) document",
+  "reddens": [
+   "in the sheet it draws no bar of its own"
+  ],
+  "why": "two bars"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/dictdoor.js",
+  "from": "if (P.get('frame') === 'sheet') k.push(['frame', 'sheet']);",
+  "to": "",
+  "reddens": [
+   "nor on an entry reached from it"
+  ],
+  "why": "the sheet is forgotten on the links"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/dictdoor.js",
+  "from": "BACK = '?back=' + encodeURIComponent(location.pathname + location.search);",
+  "to": "BACK = '?back=' + encodeURIComponent(location.pathname + '?q=' + q);",
+  "reddens": [
+   "nor on the way back"
+  ],
+  "why": "the way back forgets the sentence"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/appbridge.js",
+  "from": "    } catch (e) { /* another origin */ }\n    return null;",
+  "to": "    } catch (e) { /* another origin */ }\n    return {};",
+  "reddens": [
+   "on its own, a page of the door has no app"
+  ],
+  "why": "an app where there is none"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: in a sheet of the app",
+  "file": "lib/appbridge.js",
+  "from": "      var p = window.parent;",
+  "to": "      var p = window;",
+  "reddens": [
+   "in a frame it finds the app of the page around it"
+  ],
+  "why": "the app around it, not found"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "if (!firefox()) return",
+  "to": "if (0) return",
+  "reddens": [
+   "in another browser: it is for Firefox, with the way to its page in the guide"
+  ],
+  "why": "said to any browser"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "return dd.access === false || h.access === false ? 'noaccess' : 'ext';",
+  "to": "return 'ext';",
+  "reddens": [
+   "a site Firefox does not grant it: said, with where to allow it"
+  ],
+  "why": "as if it could"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "      if (m !== n) return m > n;\n    }\n    return false;",
+  "to": "      if (m !== n) return m > n;\n    }\n    return true;",
+  "reddens": [
+   "the one Parseh ships: nothing to say"
+  ],
+  "why": "the same one offered again"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "      if (m !== n) return m > n;",
+  "to": "      if (m !== n) return false;",
+  "reddens": [
+   "an older one: a line offers the new one"
+  ],
+  "why": "not offered"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "if (!dd || dd.v !== 1 || (dd.sites || []).indexOf(key) < 0) return 'old';",
+  "to": "if (!dd || dd.v !== 1 || (dd.sites || []).indexOf(key) < 0) return 'none';",
+  "reddens": [
+   "one too old to read a dictionary: the new one is needed"
+  ],
+  "why": "taken for none"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "if (LINK_XPI && LINK_XPI.url && LOCAL)",
+  "to": "if (0)",
+  "reddens": [
+   "in Firefox without it: it can be installed from here"
+  ],
+  "why": "not offered"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the Parseh link extension",
+  "file": "lib/dictdoor.js",
+  "from": "'</a>, then reload this page (' + guide",
+  "to": "'</a> (' + guide",
+  "reddens": [
+   "and what to do after is said"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "var l = lang && lang !== code ? ' data-l",
+  "to": "var l = 0 ? ' data-l",
+  "reddens": [
+   "English: a word of an English definition leads to the English dictionary"
+  ],
+  "why": "to the Persian one"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "var bits = [n + (n === 1 ? ' passage' : ' passages')];",
+  "to": "var bits = [shown().length + (n === 1 ? ' passage' : ' passages')];",
+  "reddens": [
+   "English: one passage is in Persian"
+  ],
+  "why": "the English counted too"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "        if (desc) return translateHere(all, from);",
+  "to": "        if (desc) { window.ParsehMT.reading(from, TO, ['x']); return translateHere(all, from); }",
+  "reddens": [
+   "English: it alone is translated, from Persian, once"
+  ],
+  "why": "asked twice"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "(c.trans ? '<span class=\"dd-mt\">' + esc(c.trans) + '<span class=\"dd-by\">' + transBy(c) + '</span></span>' : '') + added(dx)",
+  "to": "(c.trans ? '<span class=\"dd-mt\">' + esc(c.trans) + '<span class=\"dd-by\">' + transBy(c) + '</span></span>' : '')",
+  "reddens": [
+   "English: and drawn"
+  ],
+  "why": "what was made of an example is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "return (s.lang || code) === code && (!s.cite || CITES);",
+  "to": "return !s.cite || CITES;",
+  "reddens": [
+   "English: the English definitions are left as they are"
+  ],
+  "why": "the definitions of another language too"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!left) return done;",
+  "to": "",
+  "reddens": [
+   "English: its card says it is translated"
+  ],
+  "why": "not said to be done"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "var none = TO && langs && langs.length && langs.indexOf(code) < 0;",
+  "to": "var none = 0;",
+  "reddens": [
+   "English: a card with English alone says so and offers nothing"
+  ],
+  "why": "the buttons of a card with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of English",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!n) return '';\n",
+  "to": "",
+  "reddens": [
+   "English: nor does its page"
+  ],
+  "why": "buttons with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "var l = lang && lang !== code ? ' data-l",
+  "to": "var l = 0 ? ' data-l",
+  "reddens": [
+   "Italian: a word of an English definition leads to the English dictionary"
+  ],
+  "why": "to the Persian one"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "var bits = [n + (n === 1 ? ' passage' : ' passages')];",
+  "to": "var bits = [shown().length + (n === 1 ? ' passage' : ' passages')];",
+  "reddens": [
+   "Italian: one passage is in Persian"
+  ],
+  "why": "the English counted too"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "        if (desc) return translateHere(all, from);",
+  "to": "        if (desc) { window.ParsehMT.reading(from, TO, ['x']); return translateHere(all, from); }",
+  "reddens": [
+   "Italian: it alone is translated, from Persian, once"
+  ],
+  "why": "asked twice"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "(c.trans ? '<span class=\"dd-mt\">' + esc(c.trans) + '<span class=\"dd-by\">' + transBy(c) + '</span></span>' : '') + added(dx)",
+  "to": "(c.trans ? '<span class=\"dd-mt\">' + esc(c.trans) + '<span class=\"dd-by\">' + transBy(c) + '</span></span>' : '')",
+  "reddens": [
+   "Italian: and drawn"
+  ],
+  "why": "what was made of an example is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "return (s.lang || code) === code && (!s.cite || CITES);",
+  "to": "return !s.cite || CITES;",
+  "reddens": [
+   "Italian: the English definitions are left as they are"
+  ],
+  "why": "the definitions of another language too"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!left) return done;",
+  "to": "",
+  "reddens": [
+   "Italian: its card says it is translated"
+  ],
+  "why": "not said to be done"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "var none = TO && langs && langs.length && langs.indexOf(code) < 0;",
+  "to": "var none = 0;",
+  "reddens": [
+   "Italian: a card with English alone says so and offers nothing"
+  ],
+  "why": "the buttons of a card with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a translation for a reader of Italian",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!n) return '';\n",
+  "to": "",
+  "reddens": [
+   "Italian: nor does its page"
+  ],
+  "why": "buttons with nothing to do"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.js",
+  "from": "        if (desc) return translateHere(all, from);",
+  "to": "        if (desc) { window.ParsehMT.reading(from, TO, ['x']); return translateHere(all, from); }",
+  "reddens": [
+   "on a card, the Persian example alone is asked"
+  ],
+  "why": "asked twice"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.js",
+  "from": "      if (!left) return done;",
+  "to": "",
+  "reddens": [
+   "and the card is then done"
+  ],
+  "why": "not said to be done"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.py",
+  "from": "if x[\"lang\"] == base_code(code) != to and",
+  "to": "if base_code(code) != to and",
+  "reddens": [
+   "a gloss would be of one sentence"
+  ],
+  "why": "the English counted too"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.js",
+  "from": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>' + added(d);",
+  "to": "dd-def\"' + writtenIn(e) + '>' + words(plain(s.definition), d ? d.lang : (e.explained_in || code)) + '</span>';",
+  "reddens": [
+   "what was kept of a definition is still shown"
+  ],
+  "why": "what was made of a definition is not drawn"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.js",
+  "from": "      var g = (E.kept.gloss || {})[s.hash];\n      if (g && g.chunks) {",
+  "to": "      var g = (E.kept.gloss || {})[s.hash];\n      if (g && g.chunks && s.lang === code) {",
+  "reddens": [
+   "and so is a gloss of it"
+  ],
+  "why": "not shown"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: what an older Parseh translated and glossed of the English",
+  "file": "lib/dictdoor.js",
+  "from": "      if ((s.lang || code) !== code) return made.join(' ');",
+  "to": "",
+  "reddens": [
+   "with nothing offered on it"
+  ],
+  "why": "offered again"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: two glosses made the same way",
+  "file": "lib/dictdoor.js",
+  "from": "MADE_ONCE = ts.length > 1 &&",
+  "to": "MADE_ONCE = ts.length > 9 &&",
+  "reddens": [
+   "how they were made is said once"
+  ],
+  "why": "said under each"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: two glosses made the same way",
+  "file": "lib/dictdoor.css",
+  "from": ".dd-made{direction:ltr;",
+  "to": ".dd-made{direction:rtl;",
+  "reddens": [
+   "and reads from the left"
+  ],
+  "why": "from the right"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a gloss sent to a paired computer",
+  "file": "lib/dictdoor.js",
+  "from": ": cap(v.say || 'sent to a paired computer')) + ': '",
+  "to": ": '') + ': '",
+  "reddens": [
+   "the page says where it is"
+  ],
+  "why": "where, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a gloss sent to a paired computer",
+  "file": "lib/dictdoor.js",
+  "from": "(x) { x.disabled = true; });\n          GTIMER = setTimeout(function () { followGlossJob(id, n); }, 2000);",
+  "to": "(x) { x.disabled = false; });\n          GTIMER = setTimeout(function () { followGlossJob(id, n); }, 2000);",
+  "reddens": [
+   "and it is not sent twice"
+  ],
+  "why": "it can be pressed again"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a gloss made here, and its review offered",
+  "file": "lib/dictdoor.js",
+  "from": "((nG || (e.review && e.review.changes)) && window.ParsehReview ?",
+  "to": "(window.ParsehReview ?",
+  "reddens": [
+   "with no gloss there is nothing to review"
+  ],
+  "why": "offered on nothing"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a gloss made here, and its review offered",
+  "file": "lib/dictdoor.js",
+  "from": "        if (j.task) { followGloss(j.task, j.left); return; }\n",
+  "to": "",
+  "reddens": [
+   "both its texts are glossed"
+  ],
+  "why": "not followed"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: a gloss made here, and its review offered",
+  "file": "lib/dictdoor.js",
+  "from": "((nG || (e.review && e.review.changes)) && window.ParsehReview ?",
+  "to": "(0 && window.ParsehReview ?",
+  "reddens": [
+   "and their review is offered at once"
+  ],
+  "why": "not offered"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/dictdoor.js",
+  "from": "var doubt = (c.unsure || []).length;",
+  "to": "var doubt = 1;",
+  "reddens": [
+   "the chunk Parseh was not sure of is marked, and no other"
+  ],
+  "why": "all of them marked"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/dictdoor.js",
+  "from": "esc(c.unsure.join('; '))",
+  "to": "''",
+  "reddens": [
+   "with the reason"
+  ],
+  "why": "no reason"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/dictdoor.js",
+  "from": "line.textContent = d.title + '.';",
+  "to": "line.textContent = '';",
+  "reddens": [
+   "a press writes it out"
+  ],
+  "why": "nothing written"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/dictdoor.js",
+  "from": "if (open) line.remove();",
+  "to": "if (open) line.focus();",
+  "reddens": [
+   "the next puts it away"
+  ],
+  "why": "it stays"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/dictdoor.js",
+  "from": "Have an AI assistant review the glosses…</button>",
+  "to": "Review</button>",
+  "reddens": [
+   "the review is offered"
+  ],
+  "why": "another name"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.js",
+  "from": "'Parseh was unsure of ' + (st.marked || 'none')",
+  "to": "'Parseh was unsure of ' + (st.chunks + 1 || 'none')",
+  "reddens": [
+   "it counts what the page marks, and says what each choice would send"
+  ],
+  "why": "another number"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.js",
+  "from": ".pr-one{display:inline-flex;gap:8px;align-items:center;",
+  "to": ".pr-one{display:inline-flex;gap:8px;flex-direction:column;",
+  "reddens": [
+   "at a phone's width each choice's button stands on the line of its words"
+  ],
+  "why": "the button above its words"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.py",
+  "from": "    with open(os.path.join(d, \"skill\", \"SKILL.md\"), \"w\"",
+  "to": "    with open(os.path.join(d, \"skill\", \"READ.md\"), \"w\"",
+  "reddens": [
+   "the folder holds the doubtful passage and how to answer"
+  ],
+  "why": "how to answer is not in it"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.js",
+  "from": "said(main, 'Taken in: ' + j.line + '.');",
+  "to": "said(main, 'Taken in.');",
+  "reddens": [
+   "the answer is taken in"
+  ],
+  "why": "how many, not said"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.js",
+  "from": "if (changed && cfg.after) cfg.after();",
+  "to": "",
+  "reddens": [
+   "and is on the page"
+  ],
+  "why": "the page is not drawn again"
+ },
+ {
+  "in": "page/dictionary-door.mjs",
+  "test": "dictionary: the glosses reviewed by an AI assistant",
+  "file": "lib/glossreview.py",
+  "from": "            _back_text(surface, where, u, c, x)",
+  "to": "            pass",
+  "reddens": [
+   "taken back, the gloss is as it was",
+   "and the answer is gone"
+  ],
+  "why": "nothing is written back"
+ }
+]

@@ -1,0 +1,2312 @@
+[
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "<label>Dictionary lookup for ' + esc(L.name) + ': '",
+  "to": "<label>Dictionary lookup: '",
+  "reddens": [
+   "the line says what is chosen, and for which language"
+  ],
+  "why": "for which language, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "      o('both', 'both') + ",
+  "to": "      ",
+  "reddens": [
+   "three to choose from"
+  ],
+  "why": "only two"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "'the new one (still being improved: finds more inflected and variant forms, and sometimes the wrong entry)'",
+  "to": "'the new one'",
+  "reddens": [
+   "the unfinished one says that it is still being improved"
+  ],
+  "why": "that it is unfinished, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "nothing chosen: Persian stands on its default",
+   "French stands on its own, the new one"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "is not finished yet: the established one is the default.",
+  "to": "is there too.",
+  "reddens": [
+   "and says that its new lookup is not finished"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "; for a word you tap in a book or a video, the established one answers unless",
+  "to": "; the established one answers unless",
+  "reddens": [
+   "French says that its new lookup is complete, and that the panels keep the other"
+  ],
+  "why": "where the other answers, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "if (!L.own || !L.own.length) return '';",
+  "to": "",
+  "reddens": [
+   "English, with one lookup only, has nothing to choose"
+  ],
+  "why": "a choice of one"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "{v: lk.value, at",
+  "to": "{v: lk.value === 'both' ? 'x' : lk.value, at",
+  "reddens": [
+   "\"both\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "ch['dict_lookup:' + lk.getAttribute('data-lookup')] = {v: lk.value",
+  "to": "ch['dict_lookup:fr'] = ch['dict_lookup:' + lk.getAttribute('data-lookup')] = {v: lk.value",
+  "reddens": [
+   "\"both\" is kept for Persian alone",
+   "\"new\" is kept for Persian alone",
+   "\"established\" is kept for Persian alone"
+  ],
+  "why": "another language's choice moves too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'both' ? 'new' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "\"both\" is shown as chosen when the page is opened again"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "are given where they differ, the default one first. A gloss",
+  "to": "are given. A gloss",
+  "reddens": [
+   "\"both\" is said in a sentence"
+  ],
+  "why": "which comes first, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "{v: lk.value, at",
+  "to": "{v: lk.value === 'new' ? 'x' : lk.value, at",
+  "reddens": [
+   "\"new\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'new' ? 'both' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "\"new\" is shown as chosen when the page is opened again"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "(now === 'new' ? 'the new one' : 'the established one')",
+  "to": "(now === 'new' ? 'the established one' : 'the new one')",
+  "reddens": [
+   "\"new\" is said in a sentence",
+   "\"established\" is said in a sentence"
+  ],
+  "why": "the wrong one is named"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "{v: lk.value, at",
+  "to": "{v: lk.value === 'established' ? 'x' : lk.value, at",
+  "reddens": [
+   "\"established\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen on the computer",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'established' ? 'both' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "\"established\" is shown as chosen when the page is opened again"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "['new', 'The new one (still being improved)'], ",
+  "to": "",
+  "reddens": [
+   "app: three to choose from"
+  ],
+  "why": "only two"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "app: nothing chosen, Persian stands on its default"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "is not finished yet: the established one is the default.",
+  "to": "is there too.",
+  "reddens": [
+   "app: and says that its new lookup is not finished"
+  ],
+  "why": "not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "; for a word you tap in a book or a video, the established one answers unless",
+  "to": "; the established one answers unless",
+  "reddens": [
+   "app: French says that its new lookup is complete, and that the panels keep the other"
+  ],
+  "why": "where the other answers, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "{v: t[0], at",
+  "to": "{v: t[0] === 'both' ? 'x' : t[0], at",
+  "reddens": [
+   "app: \"both\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'both' ? 'new' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "app: \"both\" is shown as chosen"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "are given where they differ, the default one first. A gloss",
+  "to": "are given. A gloss",
+  "reddens": [
+   "app: \"both\" is said in a sentence"
+  ],
+  "why": "which comes first, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-said=\"",
+  "to": "<p style=\"position:relative;left:300px\" class=\"as-why\" data-lookup-said=\"",
+  "reddens": [
+   "app: the sentence is inside the window"
+  ],
+  "why": "past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "{v: t[0], at",
+  "to": "{v: t[0] === 'new' ? 'x' : t[0], at",
+  "reddens": [
+   "app: \"new\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'new' ? 'both' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "app: \"new\" is shown as chosen"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "(now === 'new' ? 'the new one' : 'the established one')",
+  "to": "(now === 'new' ? 'the established one' : 'the new one')",
+  "reddens": [
+   "app: \"new\" is said in a sentence",
+   "app: \"established\" is said in a sentence"
+  ],
+  "why": "the wrong one is named"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "{v: t[0], at",
+  "to": "{v: t[0] === 'established' ? 'x' : t[0], at",
+  "reddens": [
+   "app: \"established\" is kept"
+  ],
+  "why": "that value is not kept"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: which lookup, chosen in the app",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice === 'established' ? 'both' : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "app: \"established\" is shown as chosen"
+  ],
+  "why": "another is shown as chosen"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "' uses the new lookup where ' +\n      'its word analyzer is installed. '",
+  "to": "' uses the new lookup. '",
+  "reddens": [
+   "desk, not installed: the rule is said"
+  ],
+  "why": "when, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "'It is not installed on this computer: <a",
+  "to": "'Then <a",
+  "reddens": [
+   "desk, not installed: and whether the analyzer is here"
+  ],
+  "why": "that it is missing, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "href=\"/settings/analysis/\">Settings → Linguistic analysis",
+  "to": "href=\"/settings/\">Settings → Linguistic analysis",
+  "reddens": [
+   "desk, not installed: the way to fetch it, only where it is missing"
+  ],
+  "why": "the way leads elsewhere"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "desk, not installed: the default shown follows"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "if (r.rule !== 'with analyzer') return '';",
+  "to": "",
+  "reddens": [
+   "desk, not installed: no other language says it"
+  ],
+  "why": "every language says it"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-rule=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;position:relative;left:900px\" data-lookup-rule=\"",
+  "reddens": [
+   "desk, not installed: the line is inside the window"
+  ],
+  "why": "past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.code === 'tr' ? L.lookup_rule['default'] : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "desk, not installed: a person's own choice wins"
+  ],
+  "why": "the default is shown over the choice"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, not installed",
+  "file": "lib/lookuppage.py",
+  "from": "if (r.rule !== 'with analyzer') return '';",
+  "to": "if (r.rule !== 'with analyzer' || L.lookup_choice) return '';",
+  "reddens": [
+   "desk, not installed: and the rule is still said"
+  ],
+  "why": "the rule goes once a choice is made"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "' uses the new lookup where ' +\n      'its word analyzer is installed. '",
+  "to": "' uses the new lookup. '",
+  "reddens": [
+   "desk, installed: the rule is said"
+  ],
+  "why": "when, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "'It is installed on this computer.'",
+  "to": "'It works.'",
+  "reddens": [
+   "desk, installed: and whether the analyzer is here"
+  ],
+  "why": "that it is here, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "'It is installed on this computer.'",
+  "to": "'It is installed on this computer: <a href=\"/settings/analysis/\">it</a>.'",
+  "reddens": [
+   "desk, installed: the way to fetch it, only where it is missing"
+  ],
+  "why": "the way to fetch what is here"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "desk, installed: the default shown follows"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "if (r.rule !== 'with analyzer') return '';",
+  "to": "",
+  "reddens": [
+   "desk, installed: no other language says it"
+  ],
+  "why": "every language says it"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-rule=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;position:relative;left:900px\" data-lookup-rule=\"",
+  "reddens": [
+   "desk, installed: the line is inside the window"
+  ],
+  "why": "past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.code === 'tr' ? L.lookup_rule['default'] : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "desk, installed: a person's own choice wins"
+  ],
+  "why": "the default is shown over the choice"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, desk, installed",
+  "file": "lib/lookuppage.py",
+  "from": "if (r.rule !== 'with analyzer') return '';",
+  "to": "if (r.rule !== 'with analyzer' || L.lookup_choice) return '';",
+  "reddens": [
+   "desk, installed: and the rule is still said"
+  ],
+  "why": "the rule goes once a choice is made"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "uses the new lookup where its word analyzer is installed. '",
+  "to": "uses the new lookup. '",
+  "reddens": [
+   "phone, not installed: the rule is said"
+  ],
+  "why": "when, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "'It is not in this version of the app, so the default",
+  "to": "'So the default",
+  "reddens": [
+   "phone, not installed: and whether the analyzer is here"
+  ],
+  "why": "that it is missing, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "phone, not installed: the default shown follows"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "if (r.rule === 'with analyzer')\n",
+  "to": "if (r.rule)\n",
+  "reddens": [
+   "phone, not installed: no other language says it"
+  ],
+  "why": "every language says it"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-rule=\"",
+  "to": "<p style=\"position:relative;left:300px\" class=\"as-why\" data-lookup-rule=\"",
+  "reddens": [
+   "phone, not installed: the line is inside the window"
+  ],
+  "why": "past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.code === 'tr' ? L.lookup_rule['default'] : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "phone, not installed: a person's own choice wins"
+  ],
+  "why": "the default is shown over the choice"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, not installed",
+  "file": "lib/appsettings.js",
+  "from": "if (r.rule === 'with analyzer')\n",
+  "to": "if (r.rule === 'with analyzer' && !L.lookup_choice)\n",
+  "reddens": [
+   "phone, not installed: and the rule is still said"
+  ],
+  "why": "the rule goes once a choice is made"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "uses the new lookup where its word analyzer is installed. '",
+  "to": "uses the new lookup. '",
+  "reddens": [
+   "phone, installed: the rule is said"
+  ],
+  "why": "when, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "It is installed on this device.",
+  "to": "It works.",
+  "reddens": [
+   "phone, installed: and whether the analyzer is here"
+  ],
+  "why": "that it is here, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.lookup_choice || (L.lookup === 'new' ? 'established' : 'new');",
+  "reddens": [
+   "phone, installed: the default shown follows"
+  ],
+  "why": "the wrong default is shown"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "if (r.rule === 'with analyzer')\n",
+  "to": "if (r.rule)\n",
+  "reddens": [
+   "phone, installed: no other language says it"
+  ],
+  "why": "every language says it"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-rule=\"",
+  "to": "<p style=\"position:relative;left:300px\" class=\"as-why\" data-lookup-rule=\"",
+  "reddens": [
+   "phone, installed: the line is inside the window"
+  ],
+  "why": "past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "var now = L.lookup_choice || L.lookup;",
+  "to": "var now = L.code === 'tr' ? L.lookup_rule['default'] : L.lookup_choice || L.lookup;",
+  "reddens": [
+   "phone, installed: a person's own choice wins"
+  ],
+  "why": "the default is shown over the choice"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the lookup that goes with a word analyzer, phone, installed",
+  "file": "lib/appsettings.js",
+  "from": "if (r.rule === 'with analyzer')\n",
+  "to": "if (r.rule === 'with analyzer' && !L.lookup_choice)\n",
+  "reddens": [
+   "phone, installed: and the rule is still said"
+  ],
+  "why": "the rule goes once a choice is made"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, light",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-said=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;color:#999\" data-lookup-said=\"",
+  "reddens": [
+   "desk, light: what is chosen can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, light",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-rule=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;color:#999\" data-lookup-rule=\"",
+  "reddens": [
+   "desk, light: the rule can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, light",
+  "file": "lib/lookuppage.py",
+  "from": "<a style=\"color:var(--accent)\" href=\"/settings/analysis/\"",
+  "to": "<a style=\"color:#999\" href=\"/settings/analysis/\"",
+  "reddens": [
+   "desk, light: its link can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, phone, light",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-said=\"",
+  "to": "<p style=\"color:#999\" class=\"as-why\" data-lookup-said=\"",
+  "reddens": [
+   "phone, light: what is chosen can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, phone, light",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-rule=\"",
+  "to": "<p style=\"color:#999\" class=\"as-why\" data-lookup-rule=\"",
+  "reddens": [
+   "phone, light: the rule can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, dark",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-said=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;color:#555\" data-lookup-said=\"",
+  "reddens": [
+   "desk, dark: what is chosen can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, dark",
+  "file": "lib/lookuppage.py",
+  "from": "<p class=\"note\" style=\"margin:4px 0 0\" data-lookup-rule=\"",
+  "to": "<p class=\"note\" style=\"margin:4px 0 0;color:#555\" data-lookup-rule=\"",
+  "reddens": [
+   "desk, dark: the rule can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, desk, dark",
+  "file": "lib/lookuppage.py",
+  "from": "<a style=\"color:var(--accent)\" href=\"/settings/analysis/\"",
+  "to": "<a style=\"color:#555\" href=\"/settings/analysis/\"",
+  "reddens": [
+   "desk, dark: its link can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, phone, dark",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-said=\"",
+  "to": "<p style=\"color:#555\" class=\"as-why\" data-lookup-said=\"",
+  "reddens": [
+   "phone, dark: what is chosen can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the choice of a lookup is read, phone, dark",
+  "file": "lib/appsettings.js",
+  "from": "<p class=\"as-why\" data-lookup-rule=\"",
+  "to": "<p style=\"color:#555\" class=\"as-why\" data-lookup-rule=\"",
+  "reddens": [
+   "phone, dark: the rule can be read"
+  ],
+  "why": "too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "dark: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "dark: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "dark: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#555;",
+  "reddens": [
+   "dark: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "dark: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#555;",
+  "reddens": [
+   "dark: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "dark: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "dark: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary is read in the dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#555;",
+  "reddens": [
+   "dark: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "desk, fa: the answer is the established lookup's",
+   "desk, fr: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "desk, fa: the other lookup is one press away",
+   "desk, fr: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "desk, fa: and says nothing before it",
+   "desk, fr: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#999;",
+  "reddens": [
+   "desk, fa: the button can be read",
+   "desk, fr: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "desk, fa: pressed, it says whose answer comes",
+   "desk, fr: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "desk, fa: the heading can be read",
+   "desk, fr: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "desk, fa: the answer is inside the window",
+   "desk, fr: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "desk, fa: where the two agree, it says so",
+   "desk, fr: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "desk, fa: and that can be read",
+   "desk, fr: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "        if (!g.entries.length) { n++;",
+  "to": "        g = {name: g.name, entries: j.groups[0].entries, source: g.source};\n        if (!g.entries.length) { n++;",
+  "reddens": [
+   "desk, fa: what it finds is drawn, and only that",
+   "desk, fr: what it finds is drawn, the entry the other lacked"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "      wrap.setAttribute('data-lookup-also', j.also.lookup);",
+  "to": "      wrap.setAttribute('data-lookup-also', L.used);",
+  "reddens": [
+   "desk, fa: \"both\": the default's answer, and the other's under it",
+   "desk, fr: \"both\": the default's answer, and the other's under it"
+  ],
+  "why": "the default's name on both"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var head = el('p', 'lkb-head', cap(name) + ' finds:');",
+  "to": "var head = el('p', 'lkb-head', 'Also:');",
+  "reddens": [
+   "desk, fa: \"both\": under its own name",
+   "desk, fr: \"both\": under its own name"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "      place(box, wrap);\n      return wrap;\n    }\n    if (!o.ask)",
+  "to": "      place(box, wrap);\n    }\n    if (!o.ask)",
+  "reddens": [
+   "desk, fa: \"both\": nothing left to press",
+   "desk, fr: \"both\": nothing left to press"
+  ],
+  "why": "the button is drawn too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "if (j.also.same) return null; ",
+  "to": "",
+  "reddens": [
+   "desk, fa: \"both\": where they agree, one answer and nothing more",
+   "desk, fr: \"both\": where they agree, one answer and nothing more"
+  ],
+  "why": "that they agree is said unasked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, desk",
+  "file": "lib/lookupboth.js",
+  "from": "if (!box || !j || !j.lookups || !j.lookups.has || j.lookups.reads === false) return null;",
+  "to": "if (!box || !j || !j.lookups) return null;",
+  "reddens": [
+   "desk: English, with one lookup only, offers no other"
+  ],
+  "why": "a button that has nothing to ask"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "phone, fa: the answer is the established lookup's",
+   "phone, fr: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "phone, fa: the other lookup is one press away",
+   "phone, fr: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "phone, fa: and says nothing before it",
+   "phone, fr: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{min-height:48px;padding:2px 14px}",
+  "to": ".lkb-ask{min-height:32px;padding:2px 14px}",
+  "reddens": [
+   "phone, fa: the button is a finger's size",
+   "phone, fr: the button is a finger's size"
+  ],
+  "why": "the computer's height under a finger"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#999;",
+  "reddens": [
+   "phone, fa: the button can be read",
+   "phone, fr: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "phone, fa: pressed, it says whose answer comes",
+   "phone, fr: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "phone, fa: the heading can be read",
+   "phone, fr: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "phone, fa: the answer is inside the window",
+   "phone, fr: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "phone, fa: where the two agree, it says so",
+   "phone, fr: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "phone, fa: and that can be read",
+   "phone, fr: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "        if (!g.entries.length) { n++;",
+  "to": "        g = {name: g.name, entries: j.groups[0].entries, source: g.source};\n        if (!g.entries.length) { n++;",
+  "reddens": [
+   "phone, fa: what it finds is drawn, and only that",
+   "phone, fr: what it finds is drawn, the entry the other lacked"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "      wrap.setAttribute('data-lookup-also', j.also.lookup);",
+  "to": "      wrap.setAttribute('data-lookup-also', L.used);",
+  "reddens": [
+   "phone, fa: \"both\": the default's answer, and the other's under it",
+   "phone, fr: \"both\": the default's answer, and the other's under it"
+  ],
+  "why": "the default's name on both"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "var head = el('p', 'lkb-head', cap(name) + ' finds:');",
+  "to": "var head = el('p', 'lkb-head', 'Also:');",
+  "reddens": [
+   "phone, fa: \"both\": under its own name",
+   "phone, fr: \"both\": under its own name"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "      place(box, wrap);\n      return wrap;\n    }\n    if (!o.ask)",
+  "to": "      place(box, wrap);\n    }\n    if (!o.ask)",
+  "reddens": [
+   "phone, fa: \"both\": nothing left to press",
+   "phone, fr: \"both\": nothing left to press"
+  ],
+  "why": "the button is drawn too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "if (j.also.same) return null; ",
+  "to": "",
+  "reddens": [
+   "phone, fa: \"both\": where they agree, one answer and nothing more",
+   "phone, fr: \"both\": where they agree, one answer and nothing more"
+  ],
+  "why": "that they agree is said unasked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup at the Dictionary, phone",
+  "file": "lib/lookupboth.js",
+  "from": "if (!box || !j || !j.lookups || !j.lookups.has || j.lookups.reads === false) return null;",
+  "to": "if (!box || !j || !j.lookups) return null;",
+  "reddens": [
+   "phone: English, with one lookup only, offers no other"
+  ],
+  "why": "a button that has nothing to ask"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "book, desk, light: the answer is the established lookup's",
+   "book, desk, light: the new one chosen: the answer is the new lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "book, desk, light: the other lookup is one press away",
+   "book, desk, light: the new one chosen: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "book, desk, light: and says nothing before it",
+   "book, desk, light: the new one chosen: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#999;",
+  "reddens": [
+   "book, desk, light: the button can be read",
+   "book, desk, light: the new one chosen: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "book, desk, light: pressed, it says whose answer comes",
+   "book, desk, light: the new one chosen: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "book, desk, light: the heading can be read",
+   "book, desk, light: the new one chosen: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "book, desk, light: the answer is inside the window",
+   "book, desk, light: the new one chosen: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "book, desk, light: where the two agree, it says so",
+   "book, desk, light: the new one chosen: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "book, desk, light: and that can be read",
+   "book, desk, light: the new one chosen: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "book, desk, light: what it finds is drawn: the two words are one",
+   "book, desk, light: the new one chosen: what it finds is drawn: a word each"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "      wrap.setAttribute('data-lookup-also', j.also.lookup);",
+  "to": "      wrap.setAttribute('data-lookup-also', L.used);",
+  "reddens": [
+   "book, desk, light: \"both\": the default's answer, and the other's under it"
+  ],
+  "why": "the default's name on both"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "var head = el('p', 'lkb-head', cap(name) + ' finds:');",
+  "to": "var head = el('p', 'lkb-head', 'Also:');",
+  "reddens": [
+   "book, desk, light: \"both\": under its own name"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "      place(box, wrap);\n      return wrap;\n    }\n    if (!o.ask)",
+  "to": "      place(box, wrap);\n    }\n    if (!o.ask)",
+  "reddens": [
+   "book, desk, light: \"both\": nothing left to press"
+  ],
+  "why": "the button is drawn too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (j.also.same) return null; ",
+  "to": "",
+  "reddens": [
+   "book, desk, light: \"both\": where they agree, one answer and nothing more"
+  ],
+  "why": "that they agree is said unasked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "book, desk, dark: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "book, desk, dark: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "book, desk, dark: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#555;",
+  "reddens": [
+   "book, desk, dark: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "book, desk, dark: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#555;",
+  "reddens": [
+   "book, desk, dark: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "book, desk, dark: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "book, desk, dark: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#555;",
+  "reddens": [
+   "book, desk, dark: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, desk, dark",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "book, desk, dark: what it finds is drawn: the two words are one"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "book, phone, light: the answer is the established lookup's",
+   "book, phone, light: the new one chosen: the answer is the new lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "book, phone, light: the other lookup is one press away",
+   "book, phone, light: the new one chosen: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "book, phone, light: and says nothing before it",
+   "book, phone, light: the new one chosen: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;max-height:32px;min-height:0!important;",
+  "reddens": [
+   "book, phone, light: the button is a finger's size",
+   "book, phone, light: the new one chosen: the button is a finger's size"
+  ],
+  "why": "under a finger's size"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;color:#999!important;",
+  "reddens": [
+   "book, phone, light: the button can be read",
+   "book, phone, light: the new one chosen: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "book, phone, light: pressed, it says whose answer comes",
+   "book, phone, light: the new one chosen: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "book, phone, light: the heading can be read",
+   "book, phone, light: the new one chosen: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "book, phone, light: the answer is inside the window",
+   "book, phone, light: the new one chosen: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "book, phone, light: where the two agree, it says so",
+   "book, phone, light: the new one chosen: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "book, phone, light: and that can be read",
+   "book, phone, light: the new one chosen: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "book, phone, light: what it finds is drawn: the two words are one",
+   "book, phone, light: the new one chosen: what it finds is drawn: a word each"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "      wrap.setAttribute('data-lookup-also', j.also.lookup);",
+  "to": "      wrap.setAttribute('data-lookup-also', L.used);",
+  "reddens": [
+   "book, phone, light: \"both\": the default's answer, and the other's under it"
+  ],
+  "why": "the default's name on both"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "var head = el('p', 'lkb-head', cap(name) + ' finds:');",
+  "to": "var head = el('p', 'lkb-head', 'Also:');",
+  "reddens": [
+   "book, phone, light: \"both\": under its own name"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "      place(box, wrap);\n      return wrap;\n    }\n    if (!o.ask)",
+  "to": "      place(box, wrap);\n    }\n    if (!o.ask)",
+  "reddens": [
+   "book, phone, light: \"both\": nothing left to press"
+  ],
+  "why": "the button is drawn too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (j.also.same) return null; ",
+  "to": "",
+  "reddens": [
+   "book, phone, light: \"both\": where they agree, one answer and nothing more"
+  ],
+  "why": "that they agree is said unasked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "book, phone, dark: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "book, phone, dark: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "book, phone, dark: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;max-height:32px;min-height:0!important;",
+  "reddens": [
+   "book, phone, dark: the button is a finger's size"
+  ],
+  "why": "under a finger's size"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;color:#555!important;",
+  "reddens": [
+   "book, phone, dark: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "book, phone, dark: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#555;",
+  "reddens": [
+   "book, phone, dark: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "book, phone, dark: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "book, phone, dark: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#555;",
+  "reddens": [
+   "book, phone, dark: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book, phone, dark",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "book, phone, dark: what it finds is drawn: the two words are one"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "edit sheet, light: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "edit sheet, light: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "edit sheet, light: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{min-height:48px;padding:2px 14px}",
+  "to": ".lkb-ask{min-height:32px;padding:2px 14px}",
+  "reddens": [
+   "edit sheet, light: the button is a finger's size"
+  ],
+  "why": "the computer's height under a finger"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#999;",
+  "reddens": [
+   "edit sheet, light: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "edit sheet, light: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "edit sheet, light: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "edit sheet, light: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "edit sheet, light: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "edit sheet, light: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "var d = el('div', '', ''); d.setAttribute('dir', 'ltr');\n      var b",
+  "to": "var d = el('div', '', ''); d.setAttribute('dir', 'rtl');\n      var b",
+  "reddens": [
+   "edit sheet, light: its lines are read from the left, the Persian word in its own direction"
+  ],
+  "why": "the word turns its line round"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "      wrap.setAttribute('data-lookup-also', j.also.lookup);",
+  "to": "      wrap.setAttribute('data-lookup-also', L.used);",
+  "reddens": [
+   "edit sheet, light: \"both\": the default's answer, and the other's under it"
+  ],
+  "why": "the default's name on both"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "var head = el('p', 'lkb-head', cap(name) + ' finds:');",
+  "to": "var head = el('p', 'lkb-head', 'Also:');",
+  "reddens": [
+   "edit sheet, light: \"both\": under its own name"
+  ],
+  "why": "whose it is, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "      place(box, wrap);\n      return wrap;\n    }\n    if (!o.ask)",
+  "to": "      place(box, wrap);\n    }\n    if (!o.ask)",
+  "reddens": [
+   "edit sheet, light: \"both\": nothing left to press"
+  ],
+  "why": "the button is drawn too"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, light",
+  "file": "lib/lookupboth.js",
+  "from": "if (j.also.same) return null; ",
+  "to": "",
+  "reddens": [
+   "edit sheet, light: \"both\": where they agree, one answer and nothing more"
+  ],
+  "why": "that they agree is said unasked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "edit sheet, dark: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "edit sheet, dark: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "edit sheet, dark: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{min-height:48px;padding:2px 14px}",
+  "to": ".lkb-ask{min-height:32px;padding:2px 14px}",
+  "reddens": [
+   "edit sheet, dark: the button is a finger's size"
+  ],
+  "why": "the computer's height under a finger"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#555;",
+  "reddens": [
+   "edit sheet, dark: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "edit sheet, dark: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#555;",
+  "reddens": [
+   "edit sheet, dark: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "edit sheet, dark: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "edit sheet, dark: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in the app's edit sheet, dark",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#555;",
+  "reddens": [
+   "edit sheet, dark: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "a0.8.6's book, desk: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "a0.8.6's book, desk: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "a0.8.6's book, desk: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": ".lkb-ask{font:inherit;font-size:.92em;color:inherit;",
+  "to": ".lkb-ask{font:inherit;font-size:.92em;color:#999;",
+  "reddens": [
+   "a0.8.6's book, desk: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "a0.8.6's book, desk: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "a0.8.6's book, desk: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "a0.8.6's book, desk: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "a0.8.6's book, desk: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "a0.8.6's book, desk: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, desk",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "a0.8.6's book, desk: what it finds is drawn"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "wrap.setAttribute('data-lookup-both', L.used);",
+  "to": "wrap.setAttribute('data-lookup-both', L.other);",
+  "reddens": [
+   "a0.8.6's book, mobile: the answer is the established lookup's"
+  ],
+  "why": "the other's name on the answer"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "var b = el('button', 'lkb-ask', 'What the other lookup finds');",
+  "to": "var b = el('button', 'lkb-ask', 'Ask');",
+  "reddens": [
+   "a0.8.6's book, mobile: the other lookup is one press away"
+  ],
+  "why": "the button does not say what it does"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "    wrap.appendChild(b);\n    place",
+  "to": "    wrap.appendChild(b); wrap.appendChild(el('p', 'lkb-head', 'The new lookup finds:'));\n    place",
+  "reddens": [
+   "a0.8.6's book, mobile: and says nothing before it"
+  ],
+  "why": "a heading before anything was asked"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;max-height:32px;min-height:0!important;",
+  "reddens": [
+   "a0.8.6's book, mobile: the button is a finger's size"
+  ],
+  "why": "under a finger's size"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/mobile.css",
+  "from": ".m-dsheet .dict button{font:inherit;font-size:14px;",
+  "to": ".m-dsheet .dict button{font:inherit;font-size:14px;color:#999!important;",
+  "reddens": [
+   "a0.8.6's book, mobile: the button can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "var name = also.name || 'the other lookup';",
+  "to": "var name = 'the other lookup';",
+  "reddens": [
+   "a0.8.6's book, mobile: pressed, it says whose answer comes"
+  ],
+  "why": "which of the two, not said"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-head{font-weight:600;",
+  "to": "'.lkb-head{font-weight:600;color:#999;",
+  "reddens": [
+   "a0.8.6's book, mobile: the heading can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "var CSS = '.lkb{",
+  "to": "var CSS = '.lkb{position:relative;left:1300px;",
+  "reddens": [
+   "a0.8.6's book, mobile: the answer is inside the window"
+  ],
+  "why": "drawn past the edge"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "if (also.same) { into.appendChild(el('p', 'lkb-same', cap(name) + ' finds the same.')); return; }",
+  "to": "if (also.same) return;",
+  "reddens": [
+   "a0.8.6's book, mobile: where the two agree, it says so"
+  ],
+  "why": "nothing is said where they agree"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "'.lkb-same{",
+  "to": "'.lkb-same{color:#999;",
+  "reddens": [
+   "a0.8.6's book, mobile: and that can be read"
+  ],
+  "why": "a grey that is too near its ground"
+ },
+ {
+  "in": "page/dictionary-both.mjs",
+  "test": "dictionary: the other lookup in a book built by a0.8.6, mobile",
+  "file": "lib/lookupboth.js",
+  "from": "rowsThatDiffer(j.words, also.words).forEach(function (w) {",
+  "to": "rowsThatDiffer(also.words, j.words).forEach(function (w) {",
+  "reddens": [
+   "a0.8.6's book, mobile: what it finds is drawn"
+  ],
+  "why": "the first answer drawn again in place of the other's"
+ }
+]
