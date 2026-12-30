@@ -151,10 +151,11 @@ page('speech to text: a computer with no build of it', at('no build of it'), asy
 page('speech to text: the graphics card', at('card not ready'), async t => {
   const g = await said(t, row('gpu'));
   for (const words of ['Found, not ready', 'NVIDIA GeForce GTX 1650', 'NVIDIA GPU found, but speech-to-text acceleration is not ready.', 'CPU transcription will still work.',
-    'Missing: cuBLAS for CUDA 12 (libcublas.so.12 was not found)', 'an NVIDIA graphics driver that runs CUDA 12 programs', 'cuDNN is not needed with this version of the speech program.'])
+    'Missing: cuBLAS for CUDA 12 (libcublas.so.12 was not found)', 'For GPU acceleration this installation needs:', 'an NVIDIA graphics driver that runs CUDA 12 programs', 'cuBLAS for CUDA 12', 'How to enable GPU acceleration', 'cuDNN is not needed with this version of the speech program.'])
     t.has(g, words, `found and not ready: ${words}`);
   t.lacks(g.replace('cuDNN is not needed', ''), 'cuDNN', 'and asks for nothing it does not need');
   t.has(await t.attr(row('gpu') + ' a.plain', 'href'), '/lookup-and-languages/speech-to-text.html#how-to-enable-gpu-acceleration', 'the guide is linked at its place');
+  t.eq(await t.text('[data-check]'), 'Check again', 'with a button to look again');
   t.has(await said(t, row('cpu')), 'CPU · ready', 'the processor is ready all the same');
   await t.press(row('gpu') + ' details.tech summary');
   const tech = await said(t, row('gpu') + ' details.tech');
@@ -175,8 +176,9 @@ for (const form of ['desk', 'mobile']) for (const theme of ['light', 'dark', 'se
   await t.see(name => { Parseh.theme.set(name); for (const d of document.querySelectorAll('#sp details.tech')) d.open = true; }, theme);
   await t.settle();
   t.ok(await t.sideways() <= 0, 'nothing is wider than the screen', await t.sideways());
+  t.eq(await t.see(() => [...document.querySelectorAll('#sp .it, #sp .lang-chip, #sp button, #sp a.plain, .band, .lang-chip .nat')].filter(e => e.offsetParent).filter(e => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > document.documentElement.clientWidth + 1; }).map(e => e.textContent.trim().slice(0, 40))), [], 'nor cut off at its edge');
   t.eq(await t.see(least => [...document.querySelectorAll('#sp button, #sp a.plain, #sp a.go')].filter(e => e.offsetParent && e.getBoundingClientRect().height < least).map(e => e.textContent), form === 'desk' ? 30 : 40), [], 'every button is large enough');
-  t.eq(await faint(t, '.it-name, .it-for, .it-facts, .whomay span:not(.gate), .lang-chip span:not(.nat), details.tech dt, details.tech dd', 4.5), [], 'every word is readable on its ground');
+  t.eq(await faint(t, '.it-name, .it-for, .it-facts, .whomay span, .lang-chip span:not(.nat), details.tech dt, details.tech dd', 4.5), [], 'every word is readable on its ground');
   t.eq(await faint(t, '#sp .st', 3), [], 'and every mark of a state');
 });
 
@@ -189,6 +191,11 @@ page('speech to text: a poll that is lost', at('nothing'), async t => {
   const then = await bar(t, TURBO);
   await t.move(10000);
   t.ok(lost.seen > 0 && await bar(t, TURBO) > then + 5, 'the bar goes on after it', [lost.seen, then, await bar(t, TURBO)]);
+  // and one that a proxy answers for the computer: a 502, with a page for a body
+  await t.see(() => { const real = window.fetch; window.proxied = 0; window.fetch = (...a) => /api\/speech$/.test(String(a[0].url || a[0])) && !window.proxied++ ? Promise.resolve(new Response('<html><body>Bad gateway</body></html>', {status: 502, headers: {'Content-Type': 'text/html'}})) : real(...a); });
+  const later = await bar(t, TURBO);
+  await t.move(10000);
+  t.ok(await t.see(() => window.proxied) > 1 && await bar(t, TURBO) > later + 5, 'nor does a 502 end it', [later, await bar(t, TURBO)]);
   await t.press(stop(TURBO));
   await t.move(3000);
   t.has(await said(t, row(TURBO)), 'You stopped it', 'and «Stop» still stops');

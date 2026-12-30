@@ -19,7 +19,7 @@
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
 - A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
 - Adding a book: the small notes beside each choice are dark enough to read
-- Adding two books at the same moment: a good book is no longer refused with no reason
+- Adding two books at the same moment: each is judged by its own check; a good one was sometimes refused with no reason, and a wrong one could pass
 - On a phone: a tap on a phrase nobody has glossed always opens its cloud
 - On a phone: a finger held on a word never opens the word's cloud under its menu
 - A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted

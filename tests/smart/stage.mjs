@@ -120,11 +120,9 @@ export function stands() {
       else { if (e.type === 'pauseAt') this._innerPause(); this._innerSetTime(e.param); }
     }
   };
-  // (what <noscript> holds is read as elements where no script runs)
-  const own = document.createElement('div'), take = c._takeFirstTimer;
-  own.innerHTML = '<noscript><i></i></noscript>';
+  const take = c._takeFirstTimer;
   c.fired = 0;                                               // how many timers have run (inPage: S.did)
-  if (own.querySelector('i')) { c._takeFirstTimer = () => null; return; }
+  if (matchMedia('(scripting: none)').matches) { c._takeFirstTimer = () => null; return; }
   c._takeFirstTimer = function () { const t = take.apply(this, arguments); if (t) this.fired++; return t; };
   // between two timers the page has a turn of its own: a word to itself, where a timeout of 0 would be made 4 ms by the browser
   const post = new MessageChannel(), turns = [], timeout = c._embedder.setTimeout;

@@ -303,6 +303,26 @@ page('a card made in a book or in a video', at('made elsewhere'), async t => {
   t.eq((await link(none[0]))[1], 'https://www.youtube.com/watch?v=abc_DEF-123', 'with no second kept, its own address');
 });
 
+/* ---------------- the day an exercise is due, when the clocks change */
+page('due days when the clocks change', at('due around a change of the clocks', {zone: 'Europe/Rome'}), async t => {
+  // (the page's hour alone goes on, at once and only forward: what is due is counted in the page, from what the deck keeps)
+  for (const [now, ...rows] of [
+    ['2026-11-01T15:00:00+01:00', ['summer', 'due tomorrow', 0, 'answered in summer time for 2 November: tomorrow, the afternoon before']],
+    ['2026-11-02T03:30:00+01:00', ['summer', 'due in 30m', 0, 'half an hour before its day begins'],
+                                  ['instant', 'due in 30m', 0, 'a due that is an instant is read as one']],
+    ['2026-11-02T04:30:00+01:00', ['summer', 'due now', 1, 'and due once its day has begun']],
+    ['2027-03-27T10:00:00+01:00', ['winter', 'due tomorrow', 0, 'the day before the clocks go forward, that day is still tomorrow']],
+    ['2027-03-28T04:30:00+02:00', ['winter', 'due now', 1, 'and on it, due once it has begun']]]) {
+    await t.page.clock.pauseAt(new Date(now));
+    for (const [what, says, listed, words] of rows) {
+      await t.reload();
+      const row = `.dk-row[data-id="${t.notes[what]}"]`, said = await t.text(row + ' .dk-when');
+      await t.choose('#browse-state', 'due');
+      t.eq([said, await t.count(row)], [says, listed], words);
+    }
+  }
+});
+
 /* ---------------- the door of Parseh's start page */
 page('the exercises\' door on the start page', at('the start page'), async t => {
   const door = '.hub .doors > a.door[href="/exercises/"] ', tags = () => t.texts(door + '.tag');

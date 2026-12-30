@@ -2,7 +2,7 @@
 /* THE TEXT KEEPS ITS PLACE UNDER A BAR WHOSE CONTROLS COME LATE (a0.8.8).  Every page that wears a bar is opened as a new browser opens it,
    with every script but the head's own held back until the page is drawn, and then let go: from the first frame to the last the first
    thing under the bar does not move, and once the bar is whole it holds no empty room.  scenes/hub-bars.json IS THE WHOLE LIST: the pages Parseh links to
-   are followed from the hub, and one that is not named here is red.  The app's forms: tests/app_bar_rooms.mjs; a kept book: journey/hub-bars.mjs. */
+   are followed from the hub, and one that is not named here is red.  The app's forms: app-bars.mjs; a kept book: journey/hub-bars.mjs. */
 import { page } from '../stage.mjs';
 import { opened, watched, wrong } from '../scenes/hub-bars.mjs';
 import { NO_SOUND } from '../scenes/reader-hands.mjs';

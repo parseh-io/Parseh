@@ -241,3 +241,36 @@ page('why a gloss is doubtful, by a tap', {scene: 'app/a computer that glosses',
   t.has(await t.text('.row[data-c="0"] .pz-doubtline'), 'two dictionaries disagree', 'and says the reason');
   t.eq(await t.see(s => { const g = document.querySelector(s).parentElement.getBoundingClientRect(); return [Math.round(g.left), Math.round(g.right)]; }, why), r.gloss, 'the gloss stays beside its chunk');
 });
+
+page('Back over a video, and what has a handler of its own', {scene: 'app', form: 'phone', dark: true}, async t => {
+  await t.open(t.notes.at[WHERE.video]);
+  await t.press('.dk-bar-gear');
+  t.eq(await gear(t), true, 'the ⚙ sheet is open');
+  await t.back();
+  t.eq(await gear(t), false, 'Back closes it');
+  await stays(t, 'video', 'and the video stays');
+  await dict(t);
+  await t.see(() => { window.over = 1; ParsehPage.pushBack(() => { window.over = 0; }); });
+  await t.back();
+  t.eq([await t.see(() => window.over), await sheets(t)], [0, 1], 'what was opened over a sheet closes first');
+  await t.back();
+  t.eq(await sheets(t), 0, 'then the sheet');
+});
+
+page('"Gloss a stretch" of a video on a tablet, and the pill', {scene: 'app/a computer that glosses', form: 'tablet'}, async t => {
+  await t.open(t.notes.at[WHERE.video]);
+  await t.see(() => document.getElementById('rgn').click());
+  await t.settle();
+  const top = async () => Math.round((await t.box('#rgpanel')).top), was = await top();
+  await t.see(() => { window.act = Parseh.working('Glossing'); });
+  await t.settle();
+  t.eq([await t.shown('#parseh-activity .pa-pill'), await top()], [true, was], 'the pill come, the panel stays where it was, off the captions');
+});
+
+page('the video on the whole screen, held upright', {scene: 'app', form: 'phone'}, async t => {
+  await t.open(t.notes.at[WHERE.video]);
+  // the caption as lib/mobile.js writes it, over the film
+  t.eq(await t.see(() => { const box = document.querySelector('#vid'), s = document.createElement('div'); s.className = 'm-subs'; s.innerHTML = '<div class="m-subline"><p class="fa">one two three four five six seven eight nine ten</p></div>';
+    document.documentElement.classList.add('m-vfullon'); box.appendChild(s); const l = s.firstChild.getBoundingClientRect(), d = [...document.querySelectorAll('.nc-dock button')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect());
+    return [l.width > innerWidth * .7, d.length > 0, d.every(b => b.top >= l.bottom || b.left >= l.right || b.right <= l.left)]; }), [true, true, true], 'the caption takes the width, clear of the dock\'s buttons');
+});
