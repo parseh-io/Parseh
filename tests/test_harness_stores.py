@@ -107,7 +107,6 @@ HARNESSES = {
     "languages_harness.py": "redirects",
     "no_terminal_harness.py": "redirects",
     "prompts_harness.py": "redirects",
-    "speech_harness.py": "redirects",
     "studio_harness.py": "redirects",
     "mobile_harness.py": "cardkit_harness.py",
     # a0.7.3: the shelves with sixty videos the find bar is driven on (tests/smart/page/hub-shelves.mjs)
