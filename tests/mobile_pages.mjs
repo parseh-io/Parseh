@@ -4772,7 +4772,11 @@ async function partUpdate() {
       assert(neu.pjs && neu.mpj && neu.pjs !== old.pjs && neu.mpj !== old.mpj,
              'and its digests for the two changed scripts have moved');
 
-      // ---- d) THE APP REACHES THE COMPUTER: a new worker, and one line
+      // ---- d) THE APP REACHES THE COMPUTER: a new worker, and one line --
+      // the changed script four seconds on its way, so that the new worker is
+      // there before it: the old one, ended with the copy not yet written,
+      // left the phone the old release's (12-30, one run in some forty)
+      await Deno.writeTextFile(WORK + '/script-delay', '4');
       await page.goto(B + BOOK);
       // WITHIN A MINUTE OR SO: the page asks for the new worker as soon as it
       // finds the computer (lib/keep.js, releaseCheck), and Chromium holds an
@@ -4817,6 +4821,7 @@ async function partUpdate() {
         const r = await (await caches.open('parseh-shared')).match(url, {ignoreVary: true});
         return r && (await r.clone().text()).includes(mark) ? true : null;
       }, [PJS, MARK], 60000);
+      await Deno.remove(WORK + '/script-delay');
       const pjsNow = await copy(page, PJS);
       eq([mended, pjsNow.sum, pjsNow.kept], [true, neu.pjs, neu.pjs],
          'the reader\'s visit brought the new parseh.js into parseh-shared, its digest written on it');
