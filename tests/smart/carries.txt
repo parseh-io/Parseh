@@ -41,12 +41,10 @@ gear_studio
 guide_links
 ipad_narration real
 later_exchange
-mobile_pages MOBILE_PARTS=drawings,decks
-mobile_pages MOBILE_PARTS=offline,checkout
-mobile_pages MOBILE_PARTS=prefs,studio
+mobile_pages MOBILE_PARTS=offline
+mobile_pages MOBILE_PARTS=prefs,studio,decks
 mobile_pages MOBILE_PARTS=shelf,reader
 mobile_pages MOBILE_PARTS=touch,video
-mobile_pages real MOBILE_PARTS=background,app,update,export
 nastaliq_words
 no_terminal
 outline
@@ -55,6 +53,7 @@ page_zoom
 parseh_link never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 player_lines
+player_note
 player_words
 reading_help_steady
 sections

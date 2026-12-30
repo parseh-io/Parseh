@@ -47,6 +47,23 @@ def read(rec):
     return said
 
 
+def as_they_were(stores):
+    """Every file of the kept installs: its size and the last time it was written."""
+    out, been = {}, set()
+    for store in stores:
+        for d, dirs, files in os.walk(store, followlinks=True):
+            dirs[:] = [x for x in dirs if os.path.realpath(os.path.join(d, x)) not in been]       # (a link may lead back to where it is)
+            been.update(os.path.realpath(os.path.join(d, x)) for x in dirs)
+            for f in files:
+                p = os.path.join(d, f)
+                try:
+                    x = os.stat(p)
+                except OSError:
+                    continue
+                out[p] = (x.st_size, x.st_mtime_ns)
+    return out
+
+
 def play(cwd, mine, tier, at_once, folder, started, *more):
     """Their own runner, on these of them -> what they said."""
     record, out = os.path.join(folder, "record.json"), os.path.join(folder, "said.txt")
@@ -70,8 +87,21 @@ def play(cwd, mine, tier, at_once, folder, started, *more):
     return got
 
 
+def of_a_shelf(path):
+    """Whether this pack of words was built with sentences of somebody's own books or videos: its own record says so."""
+    if not str(path).endswith(".words.db"):
+        return False
+    import sqlite3
+    c = sqlite3.connect("file:%s?mode=ro&immutable=1" % os.path.realpath(path), uri=True)
+    try:
+        return any(json.loads(v or "{}") for k, v in c.execute("select * from meta") if k in ("shelf", "shelf_kept"))
+    finally:
+        c.close()
+
+
 def laid(folder, stores):
-    """This checkout as it stands, in a copy with every part Parseh can install: links, and the kept parts are only read."""
+    """This checkout as it stands, in a copy with every part Parseh can install: links, and the kept parts are only read.
+    A pack with sentences of a person's own books stays out: no test asks for one, and none may."""
     if str(ROOT / "tests") not in sys.path:
         sys.path.append(str(ROOT / "tests"))
     import laysetup
@@ -86,7 +116,12 @@ def laid(folder, stores):
             for x in (at / rel).iterdir():
                 x.unlink()
             (at / rel).rmdir()
-        laysetup._put(src, at / rel)
+        if rel == "corpus":
+            for x in sorted(src.iterdir()):
+                if not of_a_shelf(x):
+                    laysetup._put(x, at / rel / x.name)
+        else:
+            laysetup._put(src, at / rel)
     return at
 
 

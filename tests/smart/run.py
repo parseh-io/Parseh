@@ -670,6 +670,9 @@ def main():
     for name, rel in (("PARSEH_TEST_DICT", "dict"), ("PARSEH_TEST_MT", "mt"), ("PARSEH_MT_FROM", "mt"), ("SOUND_LIST_DB", "dict/fa.sounds.kaamel.db")) if store else ():
         if os.path.exists(os.path.join(store, rel)):      # (the one name says it to all: README.md)
             os.environ.setdefault(name, os.path.join(os.path.abspath(store), rel))
+    if store:
+        import modules
+        kept = modules.as_they_were([store])
     os.environ.pop(LINES, None)
     if a.record:
         os.environ[LINES] = os.path.abspath(a.record) + ".lines"
@@ -715,6 +718,14 @@ def main():
         if len(parts) > 1 and c["said"]:
             tell(c, part=name)
             sys.stdout.flush()
+    if store:                                         # (they are read through links: whoever writes there writes into what is kept)
+        now = modules.as_they_were([store])
+        odd = sorted(p for p in kept.keys() | now.keys() if kept.get(p) != now.get(p))
+        rec["said"].append({"file": "run.py", "test": "the kept installs", "kind": "E", "ms": 0, "checks": [
+            {"name": "the kept installs are as they were (%d files)" % len(kept), "ok": not odd, "seen": "\n".join(odd)[:2000] or None}]})
+        wrote(rec["said"][-1])
+        if a.record:
+            Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
     if len(parts) > 1:
         print("\nTHE WHOLE RUN")
     if not rec["said"]:

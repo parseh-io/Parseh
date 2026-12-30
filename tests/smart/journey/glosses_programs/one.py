@@ -53,6 +53,10 @@ def main(module, folder):
     door.paths()
     os.environ["TMPDIR"] = tempfile.tempdir = folder
     os.chdir(ROOT)
+    store = os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep)[0]
+    if store:                                               # (the kept analyzers, where run.py was told of them)
+        import getanalysis
+        getanalysis.FOLDER = os.path.join(store, "analysis")
     got = Said()
     unittest.defaultTestLoader.loadTestsFromModule(importlib.import_module(module)).run(got)
     print("\n" + json.dumps({"checks": got.checks, "skipped": ["%s: %s" % (name(t), why) for t, why in got.skipped]}), flush=True)
