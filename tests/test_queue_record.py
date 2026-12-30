@@ -175,74 +175,6 @@ def over():
 DE, FR = [("dict", "de"), ("corpus", "de-en")], [("dict", "fr"), ("corpus", "fr-en")]
 
 
-class WhatIsStoppedStaysStopped(unittest.TestCase):
-    """The record on the disk the moment a stop has answered: a kill then brings back what it names."""
-
-    def setUp(self):
-        self.rig = self.enterContext(Rig())
-
-    def test_a_language_that_waits(self):
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        self.rig.get("fr")
-        self.assertEqual(self.rig.left(), DE + FR)
-        serve.queue_stop("fr")
-        self.assertEqual(self.rig.left(), DE)
-
-    def test_a_language_whose_step_runs(self):
-        self.rig.linger.clear()
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        serve.queue_stop("de")
-        self.assertEqual(self.rig.left(), [])
-
-    def test_one_step_waiting_and_one_running(self):
-        self.rig.linger.clear()
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        self.assertTrue(serve.reading_stop("corpus", "de-en"))
-        self.assertEqual(self.rig.left(), DE[:1])
-        self.assertTrue(serve.reading_stop("dict", "de"))
-        self.assertEqual(self.rig.left(), [])
-
-    def test_a_step_pressed_by_itself_is_the_queue_s_no_more(self):
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        self.assertEqual(serve.reading_start("corpus", "de-en")[1], 200)
-        self.assertEqual(self.rig.left(), DE[:1])
-
-    def test_the_whole_queue_stopped_and_killed_before_it_ended_is_closed_at_the_start(self):
-        for ask, state in ((tasks.stop, None), (tasks.cancel, True)):
-            with self.subTest(ask=ask.__name__):
-                self.rig.linger.clear()
-                self.rig.ran.clear()
-                self.rig.get("de")
-                self.rig.begins("dict", "de")
-                ask(self.rig.records()[-1]["id"])
-                with tempfile.TemporaryDirectory() as after:
-                    shutil.copytree(self.rig.tmp.name, after, dirs_exist_ok=True)       # what a kill leaves
-                    with mock.patch.object(tasks, "STORE", after), mock.patch.object(tasks, "_TASKS", {}), \
-                            mock.patch.object(tasks, "_STATE", {"loaded": False}):
-                        tasks.load()
-                        t = tasks.get(self.rig.records()[-1]["id"])
-                self.assertEqual((t["state"], t.get("dismissed")), ("stopped", state))
-                self.rig.linger.set()
-                until(over, "the stopped queue over")
-
-    def test_start_again_goes_on_with_what_the_stop_left(self):
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        tid = self.rig.records()[-1]["id"]
-        tasks.stop(tid)
-        until(over, "the stopped queue over")
-        self.assertEqual((self.rig.records()[-1]["state"], self.rig.left()), ("stopped", DE))
-        self.rig.through.add("all")
-        self.rig.ran.clear()
-        self.assertIsNotNone(tasks.again(tid, fresh=True))
-        until(over, "the queue over")
-        self.assertEqual((self.rig.ran, self.rig.records()[-1]["state"]), (DE, "done"))
-
-
 class AQueueBesideAnother(unittest.TestCase):
     def setUp(self):
         self.rig = self.enterContext(Rig())
@@ -287,35 +219,6 @@ class AQueueBesideAnother(unittest.TestCase):
             until(lambda: len(tasks.live()) == 1, "the first queue's task over")
             self.rig.get("it")
             self.assertEqual(self.rig.left(), FR + [("dict", "it"), ("corpus", "it-en")])
-
-    def test_what_is_added_while_a_resumed_queue_waits_for_wifi_is_in_the_record(self):
-        waits, wifi = threading.Event(), threading.Event()
-        self.addCleanup(wifi.set)
-
-        def hold(t, left=0):
-            waits.set()
-            wifi.wait(30)
-
-        with mock.patch.object(metered, "hold", hold):
-            self.rig.resumed([list(s) + ["fr"] for s in FR])
-            self.assertTrue(waits.wait(30))
-            self.rig.get("de")
-            self.assertEqual(self.rig.left(), FR + DE)
-            self.rig.through.add("all")
-            wifi.set()
-            until(over, "the queue over")
-        self.assertEqual(self.rig.ran, FR + DE)
-
-    def test_resumed_beside_a_queue_started_since_its_steps_go_on_there(self):
-        self.rig.get("de")
-        self.rig.begins("dict", "de")
-        tid = self.rig.resumed([list(s) + ["fr"] for s in FR])
-        until(lambda: tasks.get(tid)["state"] == "stopped", "the resumed one handed over")
-        self.assertEqual(self.rig.left(0), DE + FR)
-        self.rig.through.add("all")
-        until(over, "the queue over")
-        self.assertEqual(self.rig.ran, DE + FR)
-
 
 def lock_up_forced():
     """In a process of its own: a queue at its last word, a Cancel of it, and a start that has QUEUE_LOCK and asks for

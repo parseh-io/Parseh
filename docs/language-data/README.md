@@ -105,9 +105,9 @@ the mark and the program together, so a new kind must say which it is.
 
 ## The checks
 
-- `python3 -m unittest tests.test_language_data_docs`: every file of language data has a kind and a page, every key of a
-  file is explained, every table is what is on disk, and a made-up language is read from each file with no code
-  changed. A new file without a page fails here.
+- `python3 tests/smart/run.py languages-docs`: every file of language data has a kind and a page, every key of a file is
+  explained, and every table is what is on disk. A new file without a page fails here.
+- `python3 -m unittest tests.test_language_data_docs`: a made-up language is read from each file with no code changed.
 - `python3 tools/langdata/tables.py` writes the tables again after a file was added.
 - `python3 lib/newlang.py --check`: every language's row and needed files are in order, and no data file has a fault (one that is no JSON, a row that cannot be used).
 - the kind's own tests, named on its page.

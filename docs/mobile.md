@@ -481,7 +481,7 @@ mobile mode:
 
   To shut it again, set `DEVICE_BROWSER_STRETCH = False` in `lib/glossjob.py`.
   The tests of both states stand side by side: `tests/smart/page/glosses-pages.mjs`
-  part h) and `tests/test_glossjob_routes.py` `DeviceBrowser`. The app mode
+  part h) and `tests/smart/fn/glosses-job-routes.py`. The app mode
   is not this exception: there a device has its own Parseh, glosses nothing,
   and sends the work to a computer.
 * **The gestures that write are refused**, in the capture phase before the
