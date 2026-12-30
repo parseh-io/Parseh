@@ -360,7 +360,7 @@ def test_corpus():
     # the box it was meant to fill below the fold.  Now they are a column
     # beside the fields, first in the row, and opening them widens the
     # sheet instead of covering it; on a narrow screen they stack under the
-    # fields.  (tests/mtcheck.py --panels measures the rectangles; this is
+    # fields.  (page/core-sources.mjs measures the rectangles; this is
     # that the shape is there to measure.)
     style = io.open(os.path.join(YT_LIB, "style.css"), encoding="utf-8").read()
     import tex2html
