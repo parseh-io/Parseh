@@ -8,6 +8,7 @@ import io
 import json
 import shutil
 import tempfile
+import threading
 import types
 import zipfile
 from pathlib import Path
@@ -351,3 +352,31 @@ def _(t):
     put(step, film[step:2 * step])
     r = put(2 * step, film[2 * step:])
     t.eq([r["done"], Path(r["path"]).read_bytes() == film, str(t.tmp) in r["path"]], [True, True, True], "and it is whole")
+
+
+@test("the shell's first word of its network is waited for from the moment Parseh listens")
+def _(t):
+    A.door(t, app=True)
+    import metered
+
+    def waits(after):
+        """What was on its way goes on now, and the shell says its network `after` s later -> how long it was waited for."""
+        th = threading.Thread(target=lambda: (time.sleep(after), metered.report(True)))
+        th.start()
+        was = t.clock.now()
+        metered._grace()
+        out = t.clock.now() - was
+        th.join()
+        return out
+    fresh()
+    t.clock.move(60)                                    # a slow device: long between Parseh's first line and its listening
+    metered.bound()
+    t.near(waits(1), 1, .3, "it waits until the shell says it")
+    t.eq(metered.is_metered(), True, "and it is heard")
+    fresh()
+    metered.bound()
+    t.clock.move(metered.REPORT_GRACE - 1)
+    metered.bound()                                     # (said again, it begins nothing anew)
+    t.near(waits(3), 1, .3, "four seconds from the listening are the most")
+    t.near(waits(0), 0, .1, "and then it is waited for no more")
+    fresh()

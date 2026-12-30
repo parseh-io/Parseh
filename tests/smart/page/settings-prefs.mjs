@@ -3,6 +3,7 @@
    sent, and only what the server would keep.  The server's side: fn/settings-prefs.py. */
 import { page } from '../stage.mjs';
 
+const BOOK = '/books/persian/mini-fa/reader/';
 const wide = '\u{1D4D0}', MANY = 'x'.repeat(13);
 const hear = t => t.page.addInitScript(() => { window.__heard = []; document.addEventListener('parseh:pref', e => window.__heard.push([e.detail.key, e.detail.value])); });
 const heard = t => t.see(() => window.__heard.splice(0)), kept = (t, keys) => t.see(keys => keys.map(k => localStorage.getItem(k)), keys);
@@ -16,6 +17,17 @@ page('what the server brings', {scene: 'settings/prefs', form: 'desk', storage: 
   t.eq(await t.see(() => document.getElementById('cont').classList.contains('on')), false, 'the page wears it: "keep going" is off');
   t.eq((await heard(t)).filter(e => /^bk_(lvl|cont|rate)/.test(e[0])).sort(), [['bk_cont', '0'], ['bk_lvl:fa:vocal', 'Mine'], ['bk_rate', '1.5']], 'and each is announced to the page once');
   t.eq((await sent(t))['bk_lvl:de:vocal'], 'Mein', 'the name the server has not is sent to it');
+});
+page('what the page says already', {scene: 'settings/prefs', form: 'desk', storage: {bk_cont: '0', ['bk_pos:' + BOOK]: JSON.stringify({i: 4})}, refusals: [/timings\.json/]}, async t => {
+  await t.open(t.notes.reader); await t.move(2000);
+  t.eq(await t.see(() => document.getElementById('cont').classList.contains('on')), false, 'off here and off at the server: the button is let be');
+  const places = () => t.wrote(/__prefs/).map(a => (typeof a.body === 'string' ? JSON.parse(a.body) : a.body || {}).place).filter(Boolean);
+  await t.move(5000); const told = places();
+  t.eq(told.map(p => [p.path, p.i]), [[BOOK, 4]], 'the place this device read to, which the server has not, is told to it, once');
+  await t.see(() => localStorage.setItem('bk_lvl:fa:chunks', 'Pieces')); await t.move(5000);
+  t.eq(places().length, told.length, 'a level’s name written on a reader is no place in the book');
+  await hear(t); await t.open('/'); await t.move(2000);
+  t.ok((await heard(t)).some(e => e[0] === 'bk_cont') || (await kept(t, ['bk_cont']))[0] === '0', 'a page with no such button keeps it for one that has');
 });
 page('what the page writes', {scene: 'settings/prefs, none', form: 'desk', storage: {'bk_lvl:fr:vocal': 'Avant', 'bk_lvl:fr:chunks': MANY, bk_nogloss: '1'}, refusals: [/timings\.json/]}, async t => {
   await hear(t); await t.open(t.notes.reader); await t.move(2000);

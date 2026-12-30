@@ -146,6 +146,14 @@ def _(t):
     t.lacks(json.dumps(d.get("/__prefs").json), '"dark"', "and the write refused wrote nothing")
 
 
+@test("what the app's pages are made of")
+def _(t):
+    d = A.door(t, app=True)
+    t.has(d.get("/m/__kit/").text, "/lib/devkit.js", "the page of samples is there, with the kit")
+    for path in ("/lib/devkit.js", "/lib/devkit.css", "/lib/appbar.js", "/lib/appbar.css", "/lib/appsettings.js", "/lib/appsettings.css", "/lib/appshelf.js", "/lib/appshelf.css"):
+        t.eq(d.get(path).status, 200, "the app is given " + path)
+
+
 @test("with the key every answer says it is the app's")
 def _(t):
     d = A.door(t, app=True)
@@ -230,3 +238,15 @@ def _(t):
     t.eq([syncjobs.switches()["accept"], syncjobs.capabilities()["accepts"]], [False, False], "turned on it does not hear, and the others are told so")
     env()
     t.eq(syncjobs.switches()["accept"], True, "the stored choice was left alone")
+
+
+@test("a video's answer, merged and checked in this one process")
+def _(t):
+    d = A.door(t, app=True)
+    v = fn.ROOT / "tests/fixtures/videos/english/eN5wX7zA9bC"
+    parts = json.loads((v / "parts" / "01.json").read_text(encoding="utf-8"))
+    answer = "```json\n%s\n```" % json.dumps({"video": {"level": "beginner"}, "captions": [{"i": i, "start": p["start"], "chunks": p["chunks"]} for i, p in enumerate(parts)]}, ensure_ascii=False)
+    with mock.patch.dict(os.environ, {"PARSEH_TOOLS": "here"}):     # (the guard refuses a second Python: this test's red)
+        r = d.post("/youtube/api/add", {"url": v.name, "lang": "en", "gloss": "en", "transcript": (v / "transcript.txt").read_text(encoding="utf-8"), "answer": answer})
+    made = t.tmp / "root" / "youtube" / "videos" / "english" / v.name
+    t.eq([r.status, r.json.get("ok"), (made / "annotations.json").is_file(), (made / "parts").exists()], [200, True, True, False], "the video is there, whole")
