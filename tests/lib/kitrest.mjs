@@ -22,7 +22,7 @@
                                 side before the call has gone through it (every sync looks at both trees first)
      await syncOver(dev)        no sync of the device with its computer under way
      await frames(page)         two frames: what was just asked of the page has been drawn */
-import { onPage, tap, until, watch } from './check.mjs';
+import { onPage, sleep, tap, until, watch } from './check.mjs';
 
 export const frames = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))
   .catch(() => false);                                 // the page is being left: there is nothing of it to be drawn
@@ -122,6 +122,7 @@ export async function syncNow(dev, {ms = 240000} = {}) {          // `ms` for th
   const end = Date.now() + ms;
   await syncOver(dev, {ms});
   const t0 = Date.now() / 1000;
+  await sleep(20);                               // begun after t0, on a clock that stands while everybody works too
   await dev.devicePost('/settings/api/devices/sync-now', {});
-  return syncUntil(dev, s => s.state === 'idle' && s.started > t0 && s.sent && s.sent.at > s.started, 'the sync asked now to end', end - Date.now());
+  return syncUntil(dev, s => s.state === 'idle' && s.started > t0 && s.sent && s.sent.at >= s.started, 'the sync asked now to end', end - Date.now());
 }
