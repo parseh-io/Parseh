@@ -29,7 +29,7 @@ WHAT IT DOES NOT DO.  It does not see a store whose path a function works
 out from a root it is handed (lib/updater.py): there is no
 constant to point elsewhere.  And it cannot tell that a harness runs before
 the server does.  What watches those are the guard around the unit suite
-(tests/test_config_untouched.py), the one smoke.py has, and the one release
+(tests/test_config_untouched.py), and the one release
 step 1 puts around the loop of browser suites (tests/configguard.py save and
 check): a look at what changed, where this is a look at what was written.
 """
@@ -123,7 +123,6 @@ HARNESSES = {
     "making_agent.py": "scratch copy",
     # a0.7.1: the app launcher's device (mobile_harness) and its partner (sync_harness), each in its own tree
     "app_device.py": "mobile_harness.py",
-    "startup_bench.py": "app_device.py",
 }
 
 

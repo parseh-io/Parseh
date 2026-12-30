@@ -127,6 +127,62 @@ def _(t):
     t.eq(len(said), 4, "forty times over: each of four has run when the clock says all rest")
 
 
+@test("the clock: who has just been woken, or given work, is not at rest")
+def _(t):
+    from concurrent.futures import ThreadPoolExecutor
+    for k in range(60):
+        said, a, b = [], threading.Event(), threading.Event()
+        first = threading.Thread(target=lambda: (a.wait(), said.append("woken")))       # noqa: B023 -- joined in this turn
+        second = threading.Thread(target=lambda: (time.sleep(1), a.set(), b.wait()))    # noqa: B023
+        late = threading.Timer(300, lambda: said.append("late"))
+        for x in (first, second, late):
+            x.start()
+        clock.move(1)
+        late.cancel()
+        clock.rest()
+        if said != ["woken"] or late.is_alive() or first.is_alive():
+            break
+        b.set()
+        second.join()
+    t.eq([said, late.is_alive(), first.is_alive()], [["woken"], False, False], "sixty times over: woken by one that waits itself by then, and told to end")
+    with ThreadPoolExecutor(2) as pool:
+        got = [pool.submit(lambda k: (time.sleep(1), k)[1], k).result() for k in range(200)]
+    t.eq(got, list(range(200)), "and two hundred pieces of work waited for, none taken for a wait that nobody ends")
+
+
+@test("what another thread prints while a request is answered is its own")
+def _(t):
+    import contextlib
+    import io
+    import sys
+    door, inside, out, heard = t.door(), threading.Event(), threading.Event(), io.StringIO()
+    handler = door.serve.Handler
+
+    class Slow(handler):
+        def do_GET(self):
+            print("the request's")
+            inside.set()
+            out.wait()
+            print("the request's too")
+            handler.do_GET(self)
+
+    def beside():
+        inside.wait()
+        print("the tool's")
+        out.set()
+    door.serve.Handler = Slow
+    try:
+        x = threading.Thread(target=beside)
+        with contextlib.redirect_stdout(heard):
+            x.start()
+            got = door.get("/__ping")
+            x.join()
+            t.ok(sys.stdout is heard, "what was there before the request is there after it")
+    finally:
+        door.serve.Handler = handler
+    t.eq([heard.getvalue(), "the request's\nthe request's too" in got.printed, "tool" in got.printed], ["the tool's\n", True, False], "each where it belongs")
+
+
 @test("the clock: waits, their limits, and one that nobody can end")
 def _(t):
     e, t0 = threading.Event(), time.time()
