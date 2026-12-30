@@ -35,10 +35,6 @@ def two(s):
 @scene("shelves/a device and its computer", shelf="device")
 def device(s):
     paired(s, app=True)
-    # (the pair's page asks each computer whether it answers, from threads of its own, and this server, which has one, would never
-    # be told that they did.  The question and its line: fn/words-routes.py)
-    import wordspage
-    wordspage.reach = lambda code, gloss: {"partners": []}
 
 
 @two.later("a document made there")
