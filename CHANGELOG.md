@@ -27,6 +27,7 @@
 - App: a job's notice never lies over the Close of what is open
 - Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Two computers: of two edits of the same thing, the one made last stays, also when the other computer hears of the earlier one later
 - Two computers: a correction made here while a lent alignment is finishing there is no longer undone
 - Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»

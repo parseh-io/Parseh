@@ -855,7 +855,8 @@ def describe(uid):
     row = synclog.get(uid)
     if row is None:
         return {"ok": False, "error": "not here"}
-    out = {"ok": True, "unit": uid, "hash": row["hash"], "vv": row["vv"], "deleted": row["deleted"]}
+    out = {"ok": True, "unit": uid, "hash": row["hash"], "vv": row["vv"], "deleted": row["deleted"],
+           "at": row["at"]}                         # a0.8.8: when it was made, kept by whoever takes it
     if row["deleted"]:
         return out
     if u.key is not None:
@@ -1461,6 +1462,11 @@ class Pull:
             self.infos[uid] = got
         return self.infos[uid]
 
+    def made(self, uid, info):
+        """When the partner's version was made; an older partner says it in its rows alone (a0.8.0), or not at all."""
+        at = info.get("at", (self.rows.get(uid) or {}).get("at"))
+        return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+
     # -- many at once (a0.8.0)
     def _batched(self, op, payload):
         """One batched call -> its answer, or None when the partner cannot answer it (an older Parseh: from then
@@ -1637,6 +1643,7 @@ class Pull:
         """Write the partner's version of uid here -> "taken", "waiting"
         (an editor holds it), "moved" (it changed here meanwhile) or "same"."""
         info = self.info(uid)
+        info = dict(info, at=self.made(uid, info))
         u = syncunits.locate(uid)
         mine = synclog.get(uid)
         if not force and mine is not None and synclog.compare(mine["vv"], info["vv"]) != "behind":
@@ -1769,7 +1776,8 @@ class Pull:
             elif what == "adopt":
                 with contextlib.suppress(synclock.Busy), synclock.sync_write(uid):
                     synclog.adopt(uid, t["hash"], t["vv"], deleted=t["deleted"], by=self.partner,
-                                  place=(m or {}).get("place"), files=(m or {}).get("files"))
+                                  place=(m or {}).get("place"), files=(m or {}).get("files"),
+                                  made=max((m or {}).get("at") or 0, t.get("at") or 0) or None)
                     self.out["adopted"].append(uid)
                 clear_pending(uid, self.partner)
             elif what == "take":
@@ -2132,7 +2140,7 @@ def _apply(u, info, staged, partner, absent=None):
     if (snap["hash"] if snap else None) != (None if gone else info["hash"]):
         raise Failed("%s: written, but it does not match the partner's version" % u.id)
     synclog.adopt(u.id, info["hash"], info["vv"], files=None if gone else files,
-                  deleted=gone, by=partner, place=u.where)
+                  deleted=gone, by=partner, place=u.where, made=info.get("at"))
 
 
 def _shelf_of(u):

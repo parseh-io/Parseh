@@ -11,9 +11,11 @@ side" from "changed on both":
     mine {A: 3, B: 1}   theirs {A: 2, B: 2}    -> both changed: the rules ask
 
 Each change made HERE adds one to this install's own counter.  Nothing in that
-reasoning reads a clock: wall-clock time is kept beside each record only to be
-shown, and the one rule that asks for "the most recent" (exercise progress)
-reads the answers' own times, inside the schedule.
+reasoning reads a clock.  A row's `at` is when its version was MADE, which decides
+only between two versions changed on both sides ("the newest change wins",
+lib/syncrules.py): the time its files were written (`_made`), wherever it is now
+-- a version taken from a partner keeps the partner's.  A change's own `at` in the
+list below is when this log HEARD of it.
 
 A deletion leaves the row with no hash, `deleted` set and its counter moved on:
 a TOMBSTONE.  It stays until the rules (lane C) have asked about it and every
@@ -215,8 +217,35 @@ def _unit(row):
     return syncunits.unit(row["unit"], row["place"], key)
 
 
-def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=None, key=None):
+def _made(conn, u, snap, row):
+    """When what a unit is now was made (a0.8.8): the later of each file's own two times (written; put there), the newest
+    of the files that are not as `row` has them -- so an edit this log hears of hours later (a program's, a hand's, one
+    made while Parseh was closed) is as old as it is.  Never before the log last heard of the unit, when it was still
+    the version before: a file may be new and carry an old date where the disk keeps no other (Windows, a FAT stick).
+    Never after now.  A deletion, a file taken away and a store of many settings in one file say no time: now."""
+    now = time.time()
+    if snap is None or u.key is not None:
+        return now
+    was = (row["files"] or {}) if row is not None and not row["deleted"] else {}
+    if any(inner not in snap["files"] for inner in was):
+        return now
+    newest = 0.0
+    for inner, sha in snap["files"].items():
+        if was.get(inner) != sha:
+            try:
+                st = os.stat(syncunits.path_of(u, inner))
+            except (OSError, KeyError):
+                return now
+            newest = max(newest, st.st_mtime, st.st_ctime)
+    if row is not None:
+        heard = conn.execute("SELECT at FROM changes WHERE seq=?", (row["seq"],)).fetchone()
+        newest = max(newest, heard[0] if heard else row["at"])
+    return min(now, newest)
+
+
+def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=None, key=None, made=None):
     at = time.time()
+    made = at if made is None else min(at, made)
     cur = conn.execute("INSERT INTO changes (unit, op, hash, added, install, vv, at) "
                        "VALUES (?,?,?,?,?,?,?)",
                        (uid, op, hsh, json.dumps(added, ensure_ascii=False, sort_keys=True)
@@ -226,7 +255,7 @@ def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=N
         conn.execute("DELETE FROM moves WHERE unit=?", (uid,))
     conn.execute("INSERT OR REPLACE INTO units (%s) VALUES (?,?,?,?,?,?,?,?,?,?)" % _COLS,
                  (uid, kind, place, hsh, json.dumps(files, sort_keys=True) if files is not None else None,
-                  json.dumps(vv, sort_keys=True), 1 if deleted else 0, at, seq,
+                  json.dumps(vv, sort_keys=True), 1 if deleted else 0, made, seq,
                   json.dumps(list(key), ensure_ascii=False) if key else None))
     return {"seq": seq, "unit": uid, "op": op, "hash": hsh, "install": install, "vv": vv, "at": at,
             "added": added}
@@ -253,7 +282,7 @@ def _record(conn, u, snap, me, expected=None):
         added = ({"value": syncunits.comparable(u, snap["value"])} if "value" in snap
                  else {"files": snap["files"]})
     return _write(conn, u.id, u.kind, u.where, op, snap["hash"], snap.get("files"),
-                  bump(row["vv"] if row else {}, me), False, me, added, key=u.key)
+                  bump(row["vv"] if row else {}, me), False, me, added, key=u.key, made=_made(conn, u, snap, row))
 
 
 def _writing(uid):
@@ -545,11 +574,12 @@ def last_seq():
         return r[0] or 0
 
 
-def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to=None):
+def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to=None, made=None):
     """A partner's version has just been written here (or its deletion carried
     out), by the exchange, inside synclock.sync_write(uid): the row takes its
     hash and the MERGED vector, with no count of this install's -- it is not a
-    change made here, and the partner must not see it come back as one."""
+    change made here, and the partner must not see it come back as one.  `made`:
+    when the partner says it was made, never the moment it is written here."""
     with _LOCK:
         conn = _db()
         row = _row(conn, uid)
@@ -568,7 +598,7 @@ def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to
                 key = None
         out = _write(conn, uid, kind, place or (row or {}).get("place"), "adopt",
                      None if deleted else hsh, None if deleted else files, merged, deleted,
-                     by or "?", key=key)
+                     by or "?", key=key, made=made)
         if deleted and moved_to:          # a partner's move: said on to the next partner too
             conn.execute("INSERT OR REPLACE INTO moves VALUES (?,?,?)", (uid, moved_to, time.time()))
         return out
@@ -577,7 +607,8 @@ def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to
 def chosen(uid, other_vv):
     """The person chose THIS computer's version over a partner's (or a rule
     did): the vector becomes both merged plus one of this install's, so it
-    is ahead of either side and travels without a second question."""
+    is ahead of either side and travels without a second question.  It is as
+    old as it was."""
     with _LOCK:
         conn = _db()
         row = _row(conn, uid)
@@ -585,7 +616,7 @@ def chosen(uid, other_vv):
             raise KeyError(uid)
         me = _me()
         return _write(conn, uid, row["kind"], row["place"], "choose", row["hash"], row["files"],
-                      bump(merge(row["vv"], other_vv), me), row["deleted"], me, key=row["key"])
+                      bump(merge(row["vv"], other_vv), me), row["deleted"], me, key=row["key"], made=row["at"])
 
 
 def forget(uid):
@@ -630,7 +661,7 @@ def _first_of_life(conn, uid):
     return (first[0], first[1]) if first else (None, None)
 
 
-def _carry_life(conn, old, new_unit, snap, vv, install):
+def _carry_life(conn, old, new_unit, snap, vv, install, made=None):
     """The new id's row: the old one's content, its life's origin kept (made_here() of the new id answers as the
     old one did) -- a move is not a new thing made here."""
     op, by = _first_of_life(conn, old)
@@ -639,7 +670,7 @@ def _carry_life(conn, old, new_unit, snap, vv, install):
     else:
         op, by = "adopt", by or install or ""
     return _write(conn, new_unit.id, new_unit.kind, new_unit.where, op, snap["hash"], snap.get("files"),
-                  vv, False, by, key=new_unit.key)
+                  vv, False, by, key=new_unit.key, made=made)
 
 
 def moved(pairs):
@@ -696,8 +727,9 @@ def moved_in(old, new_unit, theirs_vv=None, by=None):
         conn.execute("BEGIN")
         try:
             # what was written here and not yet recorded travels as this install's own change
-            vv = row["vv"] if snap["hash"] == row["hash"] else bump(row["vv"], _me())
-            got = _carry_life(conn, old, new_unit, snap, vv, by)
+            same = snap["hash"] == row["hash"]
+            vv = row["vv"] if same else bump(row["vv"], _me())
+            got = _carry_life(conn, old, new_unit, snap, vv, by, row["at"] if same else _made(conn, new_unit, snap, row))
             _write(conn, old, row["kind"], row["place"], "adopt", None, None, merge(row["vv"], theirs_vv),
                    True, by or "?", key=row["key"])
             conn.execute("INSERT OR REPLACE INTO moves VALUES (?,?,?)", (old, new_unit.id, time.time()))
