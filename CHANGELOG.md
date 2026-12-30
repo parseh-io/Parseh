@@ -3,90 +3,22 @@
 - Heavy work: choose which paired computer does it before pressing; the page says where it runs and where it was made
 - An AI assistant's review of Parseh's glosses: three levels of how much it reads, and on the Dictionary page too
 ### Changed
-- Dictionary: Translate and Gloss with Parseh act only on what is written in the word's language, not on English definitions of it
-- The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
+- Dictionary: Translate and Gloss with Parseh act only on what is written in the word's language
+- The writing model installs in one press with the program it runs in, from Reading help or Models
+- Small grey words, links and what an empty field says are dark enough to read on every page, in every theme
 ### Fixed
-- Reader, estimate times: where real times are already there, the page says so in plain words, with a box to lay the guess over them
-- Words, Persian: a sentence is no longer filed under a word it does not hold, from a guess at its spoken form (Rebuild)
-- Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
-- Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
-- Get everything: Start again after Stop goes on with what was left
-- Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
-- Words: a right answer says so at once, not only when a busy disk has it; one that is not saved says that, with Save again
-- A language that has only words stays chosen on the hub and on every shelf, and has its chip there
-- App, a video's dictionary: nothing moves when the computer's answer lands
-- App, studying: with Android's letters at their largest the card, the counts and every button fit the screen, held either way
-- App, Settings: the buttons under the pictograms and under «Choose what this device holds» keep their spacing in every form
-- App, the editor: no computer's toolbar with «Stop server» while it opens, and the text stays in its place, a Persian one written its own way at once
-- App: the Texts, a text and the lists of names have the app's bar, with the way back and ⚙
-- Settings: links are dark enough to read on the sepia page, and «Load from backup» in the dark
-- The Dictionary: «Get a dictionary in Italian…» and buttons like it have their words back
-- Licences, Words, the studio and Reading: links are dark enough to read on the sepia page and in the dark
-- The guide: every link, small grey word, comment and line number is dark enough to read in every theme
-- The studio: a document's subtitle and links, and the small grey words around it, are dark enough to read in every theme, in an exported page too
-- App, an editor with the preview above the text: the text stays where it is while the preview arrives
-- App: every button and list of the Texts is large enough for a finger
-- Texts, the studio's shelf, a channel, Settings: the small words and links are dark enough to read in every theme
-- Everywhere: small grey words, and what an empty field says, are dark enough to read in every theme
-- Everywhere: links, buttons and the words that say done, careful or failed can be read on a highlight and in every theme; in the app a phrase opened for editing can be read in the dark
-- App, the Dictionary: every button, field and link is large enough for a finger
-- Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
-- A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
-- A book an agent is making: the text no longer moves down as it opens, when «being made» arrives in the bar
-- Adding a book: the small notes beside each choice are dark enough to read
-- Adding two books at the same moment: each is judged by its own check; a good one was sometimes refused with no reason, and a wrong one could pass
-- On a phone: a tap on a phrase nobody has glossed always opens its cloud
-- On a phone: a finger held on a word never opens the word's cloud under its menu
-- A finger held on a word: the lines of its menu (copy, Review later, a card) answer a tap; the menu was gone before the finger lifted
-- App, a pair of words: the link back to Words, and «Go to Italian» where there is no practice pack yet, are large enough for a finger
-- App, the studio: the cloud over a word has a + and fields large enough for a finger
-- App: the list of names has buttons and links large enough for a finger
-- App, adding a file: Parseh killed while it adds says afterwards how the add stands, added or not finished, with a way to start again; the page was sometimes empty
-- App, adding a file: «Replace it» is kept when Parseh is killed while it adds, or asked again; the one already here was sometimes kept without a word
-- App, adding a book or a deck with «Keep both»: Parseh killed after the copy had landed says it was added, by its own name; it said nothing was, and a third copy came of adding it again
-- App, adding a video from its address or a film: one that was added while Parseh was being killed is no longer said not to have finished
-- App: a job's notice never lies over the Close of what is open
-- Exercises: with large letters or the page made larger, the decks and their buttons stay inside the screen
-- App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
-- Two computers: of two edits of the same thing, the one made last stays, also when the other computer hears of the earlier one later
-- Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
-- Two computers: an alignment, a glossing or a review lost to an edit made meanwhile says so, and what to do again; it said done
-- Two computers: a correction made here while a lent alignment is finishing there is no longer undone
-- Two computers: a sync no longer stands still while another program writes a lot to the same disk
-- Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
-- On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
-- On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here
-- Zoom on a small screen: a page wider than the screen no longer allows a larger size than fits
-- Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
-- Videos: the text stays in its place when YouTube cannot play the video, and while Firefox waits for the Parseh link extension
-- Videos on a phone: the bar no longer covers the top of the video while a slow computer is checked for
-- Videos: the page no longer slides to the line being played while a phrase's cloud is open
-- Videos on a phone's whole screen: the line over the film, and its cloud, stay while a phrase of it is open
-- Books: the page no longer goes after the narration while a phrase's cloud is open
-- On a phone: after an update, what is kept there takes the new files on the first visit, on a slow connection too
-- Parseh stopped while it records a video, builds or aligns leaves no program running behind it
-- A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
-- Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
-- Books: a book brought in over the one here never gets the old text's reader back from a build that was stopped
-- Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
-- Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
-- Books and videos: a glossing just started stays on the page, though an answer of before the press comes after it
-- How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
-- How common each meaning is: a count never stands still for ever; now and then it did while its page was open
-- How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
-- The sentence models, the word analyzers and the writing model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
-- The sentence model and the word analyzers: an install started again right after Stop goes on; it could fail with "No such file or directory"
-- Settings: Stop is heard however slowly it is pressed while something is fetched, and in Reading help the keyboard stays on its button
-- LM likelihood: Install pressed right after one that failed or was stopped goes on; it could stay at "installing" until Parseh was restarted
-- Books and videos: Gloss with Parseh says why it did not start when another tab is glossing there, and waits for a chapter still loading
-- On a slow disk the dictionary and every page's settings no longer wait for a setting to be saved
-- A first start on a slow disk: the list of what Parseh is doing no longer waits for the computer's key to be written
-- Pictograms: after Look again, Try again, Include them or the last Show more, Escape still closes the frame
-- On a phone: closing the settings of a page after reading on no longer throws the page back
-- On a phone: the bars of a document take one row less of a small screen
-- On a phone: the LaTeX drawings page no longer goes sideways while a theme is edited
-- Books: a build that keeps the PDF no longer names an option of the terminal
-- Adding a YouTube video: the page opened in a second tab no longer stops the recording going on in the first
+- Dictionaries in a language's own words keep the words their pages write as templates (Rebuild)
+- Words, Persian: a sentence is no longer filed under a word it does not hold (Rebuild)
+- Two computers: the edit made last stays; a lent job lost to a newer edit says so; a sync no longer waits for other programs' writing
+- Pages left open follow a sync when you come back to them: Texts, names, Your words, the studio's documents
+- App: adding a file says how the add stands after Parseh was killed, and keeps «Replace it» and «Keep both»
+- App: buttons, fields and links large enough for a finger; the study card fits with Android's largest letters
+- App and phone: the text no longer moves as a page, an editor or a video opens; a tap or a held finger on a phrase always answers
+- Books and videos: the page no longer goes after the narration or the played line while a phrase's cloud is open
+- Get everything, installs, counts and downloads go on after a stop, a kill or a lost answer, and say where they stand
+- Books: an edit saved during a build stays; two books added at the same moment are each judged by their own check
+- Adding a YouTube video: a second tab no longer stops the recording going on in the first
+- Persian: a past tense the dictionary does not list opens its verb first (پوسیدم: پوسیدن)
 
 ## [a0.8.7] - 2026-12-27
 ### Added
