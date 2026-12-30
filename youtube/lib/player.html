@@ -173,16 +173,7 @@
   // a phone's header has «⚑ later» once a chunk is flagged (player.js laterDoor)
   later.hidden = mobile && !(LT && LT.count({ref: LT.refOf(location.pathname)}));
   if (window.ParsehVocab) ParsehVocab.fit(head, head.querySelector('.vocab-btn'), mobile);
-  // and «gloss a stretch» once the computer says it can (player.js keeps the last answer; a first visit takes a yes)
-  window.ytHead = function () {
-    var own = root.getAttribute('data-mode') === 'mobile' && !root.classList.contains('m-gloss-own'), h;
-    try { own = own && localStorage.getItem('yt_gloss_own') !== '0'; } catch (e) {}
-    if (own) root.classList.add('m-gloss-own');
-    h = head.offsetHeight;
-    if (own) root.classList.remove('m-gloss-own');
-    return h;
-  };
-  root.style.setProperty('--headh', ytHead() + 'px');
+  root.style.setProperty('--headh', head.offsetHeight + 'px');      // as tall with «gloss a stretch» on a phone as without (lib/mobile.css)
 })();
 </script>
 

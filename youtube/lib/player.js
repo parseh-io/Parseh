@@ -476,9 +476,8 @@
   /* the header wraps on a phone; measure it, and the pinned video, so the
      followed caption can stop short of both (same trick as the reader) */
   function measure() {
-    // until the computer has said whether a phone's header has «gloss a stretch»: as player.html takes it to be
     document.documentElement.style.setProperty('--headh',
-      (window.ytHead ? ytHead() : document.querySelector('header').offsetHeight) + 'px');
+      document.querySelector('header').offsetHeight + 'px');
     document.documentElement.style.setProperty('--vidh',
       (opts.pin && !sideOn() ? $('#playerwrap').offsetHeight : 0) + 'px');
   }
@@ -7517,7 +7516,7 @@
   function ownLoad() {
     var n = ++OWN.n;
     return ownAsk('state').then(function (j) {
-      setTimeout(function () { window.ytHead = null; measure(); });      // after the class below
+      setTimeout(measure);      // after the class below
       // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is
       // offered nothing of Parseh's, the LLM's way alone, as before part A
       if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
@@ -7535,7 +7534,6 @@
       // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only
       // where Parseh can gloss the pair, here or by sending it
       document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
-      try { localStorage.setItem('yt_gloss_own', j.mobile_stretch && OWN.can ? '1' : '0'); } catch (e) {}      // player.html, the header's first frame
       // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
       if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
       if (OWN.sends && $('#rgownnote'))
@@ -8314,9 +8312,8 @@
   } else {
     // the notice under the embedded player: built with the frame's place and not with YouTube's answer, so that it is
     // there whether or not YouTube's script ever arrives
-    // a0.8.3: not where the video may play in a YouTube tab beside this page -- there the line comes with the
-    // embedded player, if that is what start() decides (yt-firefox-link, below)
-    if (!(LINK && LINK.possible())) ytNoticeBuild();
+    // (where the video goes to a YouTube tab beside this page, start() decides so and the line is taken off again: below)
+    if (!(LINK && LINK.likely())) ytNoticeBuild();
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
@@ -8518,7 +8515,12 @@
     // a0.8.3: Firefox on this computer, with the Parseh link extension, plays the video in a YouTube tab, and
     // then YouTube's player is not loaded here at all (youtube/lib/ytlink.js decides, once)
     if (LINK && LINK.possible()) {
-      LINK.start({embed: function () { ytNoticeBuild(); measure(); loadApi(); }, tab: window.onYouTubeIframeAPIReady});
+      // the notice is there while it decides (0.4 s, or 1.5): added after, it moved the text 24 px down (a0.8.8)
+      LINK.start({embed: function () { ytNoticeBuild(); measure(); loadApi(); }, tab: function () {
+        if (ytNote && ytNote.el) ytNote.el.remove();
+        ytNote = null;
+        window.onYouTubeIframeAPIReady();
+      }});
     }
     else loadApi();
   }

@@ -24,6 +24,7 @@
    tab is left where it was and is never recorded.
 
      ParsehYtLink.possible()           this page could play its video in a YouTube tab (all but the hello)
+     ParsehYtLink.likely()             ...and the last video did, so the panel is drawn before the hello
      ParsehYtLink.start({embed, tab})  decides, once: calls tab() (and draws the panel) or embed()
      ParsehYtLink.on()                 the video plays in a YouTube tab
      ParsehYtLink.Player               YT.Player's constructor, backed by the extension
@@ -38,6 +39,7 @@
   var html = document.documentElement;
   var KEY = 'yt_play_in';          // 'tab' | 'here'
   var SEEN = 'yt_link_seen';       // the extension has said hello on this browser before: wait longer for it
+  var LAST = 'yt_link_tab';        // '1': the last video here went to a YouTube tab, so the next is drawn so at once
   var LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
   var PROTOCOL = 1;
 
@@ -104,6 +106,7 @@
     return e;
   }
   function build(node) {
+    if (box) return paint();       // drawn before the extension answered (start)
     box = node || document.getElementById('yt');
     if (!box) return;
     box.classList.add('ytl');
@@ -210,6 +213,9 @@
     c.ready();
   }) : null;
 
+  // THE PANEL FROM THE FIRST FRAME (a0.8.8), where the last video went to a YouTube tab: drawn at the extension's
+  // answer it took the picture's place, and the text jumped up.  No answer, and the picture is back and this forgotten
+  function likely() { return store(LAST) === '1' && !!Player && choice() === 'tab' && possible(); }
   function start(go) {
     var decided = false;
     function decide() {
@@ -217,15 +223,20 @@
       decided = true;
       if (hello && hello.access && Player && choice() === 'tab' && possible()) {
         mode = 'tab';
+        store(LAST, '1');
         html.classList.add('ytl-tab');
         go.tab();
       } else {
         mode = 'here';
+        store(LAST, '');
+        html.classList.remove('ytl-tab');
+        if (box) { box.replaceWith(Object.assign(el('div'), {id: 'yt'})); box = null; }
         go.embed();
       }
     }
     if (!possible()) return decide();
     if (hello) return decide();
+    if (likely()) { html.classList.add('ytl-tab'); build(); }
     helloFns.push(decide);
     // not here, or not yet: a browser it has spoken in before is given longer than one it never has
     setTimeout(decide, store(SEEN) ? 1500 : 400);
@@ -324,7 +335,7 @@
   }
 
   window.ParsehYtLink = {
-    possible: possible, start: start, Player: Player,
+    possible: possible, likely: likely, start: start, Player: Player,
     on: function () { return mode === 'tab'; },
     lend: lend, offer: offer, gearRows: gearRows,
     // fn() at every hello, however late: what was offered while the extension had not spoken can be taken back
