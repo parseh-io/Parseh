@@ -100,7 +100,12 @@ async function takeIn(ctx) {                                  // a context the s
 }
 const whose = r => { try { return r.frame().page(); } catch (_) { return null; } };
 const lookAt = q => { looking.pages.add(q); return lookOne(q).finally(() => looking.pages.delete(q)); };
-const lookOne = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
+/* the page the suite is at is looked at whole; one it left open behind it says in a word whether anything of it is to come */
+let front = null;
+const pageOf = o => { for (let x = o; x; x = x._parent) { if (x._type === 'Page') return x; if (x._page) return x._page; } return null; };
+const lookOne = q => q === front || pages.size === 1 ? lookWhole(q) : word(q).then(s => !s || /^0,(complete|interactive)$/.test(s) ? {busy: false, shape: ''} : lookWhole(q), () => lookWhole(q));
+const word = q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : ''));
+const lookWhole = q => mine(() => q.evaluate(() => window.__stage ? window.__stage.look() : {busy: false, shape: document.readyState})).catch(e => q.isClosed() ? null : {busy: /navigat|destroyed/i.test(e.message), shape: ''});
 const cost = {};
 const timed = (name, fn) => async (...a) => { const t = real.now(); try { return await fn(...a); } finally { const c = cost[name] = cost[name] || [0, 0]; c[0]++; c[1] += real.now() - t; } };
 const look = timed('look', looked), rest = timed('rest', rested), tick = timed('tick', ticked);
@@ -146,7 +151,7 @@ Deno.unrefTimer(real.interval(() => {
 
 /* whether anything is still to come: one word of each page, for a call that finds it at rest most of the time */
 const coming = async () => working || [...flying, ...asked].some(r => !kept.has(r)) || servers.size && [...servers].some(s => !s.last) ||
-  (await Promise.all([...pages].map(q => mine(() => q.evaluate(() => window.__stage ? [__stage.out, document.readyState].join() : '')).then(s => s && !/^0,complete$/.test(s) && !(keptFrom.get(q) || '-').startsWith(s.split(',')[0] + ',')).catch(() => true)))).some(Boolean);
+  (await Promise.all([...pages].map(q => word(q).then(s => s && !/^0,complete$/.test(s) && !(keptFrom.get(q) || '-').startsWith(s.split(',')[0] + ',')).catch(() => true)))).some(Boolean);
 
 /* ---------------------------------------------------------------- the clock goes on */
 let turn = Promise.resolve();
@@ -200,6 +205,7 @@ proto.sendMessageToServer = function (object, method, params, ...more) {
   let ms = 0;
   if (OF_PAGE.test(type) && LIMIT.test(method) || type === 'APIRequestContext' && method === 'fetch') { ms = params.timeout === undefined ? limit : params.timeout; params = {...params, timeout: 0}; }
   version++;
+  if (OF_PAGE.test(type)) front = pageOf(object) || front;
   const ask = () => {
     const c = {waits, end: ms ? now() + ms : Infinity, method: `${type}.${method}`};
     calls.add(c); version++; go();
@@ -229,7 +235,7 @@ lib[1].exports.Waiter.prototype.rejectOnTimeout = function (ms, message) {
   this._rejectOn(p, () => timers.delete(id));
 };
 const kind = Object.getPrototypeOf(chromium), launch = kind.launch, persistent = kind.launchPersistentContext;
-const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw']});
+const args = o => ({...o, args: [...(o && o.args || []), '--disable-frame-rate-limit', '--disable-gpu-vsync']});
 kind.launch = async function (o) {
   const b = await launch.call(this, this.name() === 'chromium' ? args(o) : o), make = b._innerNewContext;
   b._innerNewContext = async function (...a) { return takeIn(await make.apply(this, a)); };

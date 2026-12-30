@@ -134,7 +134,15 @@ export function inPage() {
   if (window.MediaRecorder) { const stop = MediaRecorder.prototype.stop; MediaRecorder.prototype.stop = function () { if (this.state !== 'inactive') heard(this, 'stop', 'error'); return stop.apply(this, arguments); }; }
   for (const n of ['readAsArrayBuffer', 'readAsDataURL', 'readAsText']) { const f = FileReader.prototype[n]; FileReader.prototype[n] = function () { heard(this, 'loadend'); return f.apply(this, arguments); }; }
   // a frame really drawn: the scroll events before it, the styles, the layout and the observers in it, what they set going after it
-  S.drawn = async () => { await turn(); await new Promise(go => raf(go)); await turn(); };
+  // (a page where nothing changes is given a frame 60 times a second, whatever the browser is told: one where something begins to
+  //  fade has its next one at once.  A dot nobody sees, after the body and not in it, fades from nothing to next to nothing)
+  let dot = null;
+  const frame = () => new Promise(go => {
+    if (!dot || !dot.isConnected) { dot = document.documentElement && document.body ? document.documentElement.appendChild(Object.assign(document.createElement('i'), {ariaHidden: 'true'})) : null; if (dot) dot.style.cssText = 'position:fixed!important;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0'; }
+    const fade = dot && dot.animate([{opacity: 0}, {opacity: .001}], {duration: 1e6});
+    raf(() => { if (fade) fade.cancel(); go(); });
+  });
+  S.drawn = async () => { await turn(); await frame(); await turn(); };
   S.look = async () => {
     const one = await S.once(), out = S.out;
     if (one.busy) return one;
@@ -169,7 +177,7 @@ function drawn(v) {
 let browser = null;
 export async function openBrowser() {
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true,
-    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--run-all-compositor-stages-before-draw', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
+    args: ['--use-fake-device-for-media-stream', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']});
   return browser;
 }
 export const closeBrowser = () => browser && browser.close();

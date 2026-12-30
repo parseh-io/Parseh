@@ -112,12 +112,10 @@ def _listens(line, clock):
     for said in f:
         end = int(json.loads(said)["now"] * 1000)
         t0 = clock.REAL["perf_counter"]()
-        calm = 0
         while True:
             busy, hours = _look(clock)
             programs = [] if busy else _children()
             if busy or programs:
-                calm = 0
                 if clock.REAL["perf_counter"]() - t0 > 2:           # said, and asked again: the suite counts how long
                     break
                 real(0.0003 if busy else 0.003)
@@ -126,11 +124,8 @@ def _listens(line, clock):
             if clock._now[0] < end:             # each at ITS hour, and what it does done before the next one's
                 clock._now[0] = max(clock._now[0], min(due) if due else end)
                 clock._tell()
-                calm = 0
                 continue
-            calm += 1
-            if calm > 1:
-                break
+            break
         f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None}) + "\n")
         f.flush()
 
