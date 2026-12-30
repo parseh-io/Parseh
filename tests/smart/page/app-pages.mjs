@@ -9,17 +9,19 @@ import { look, nameless, insets, notch, letters, kitNames, namespace, controls, 
 const KIT = kitNames();
 // what is asked for and may not be there: the timings of a book with no sound, the draft of no book yet
 const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/];
-const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian', 'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words'};
+const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian', 'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words', 'the dictionary': 'Dictionary'};
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
-const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences'];
-/* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, and a + that only
-   a pointer brings.  Each is named here by its page, so that no other passes. */
-const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
+const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences', 'the dictionary', 'the texts'];
+/* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, a + that only
+   a pointer brings, and what is pressed on the Texts shelf and on a text, 38 px high.  Each is named here by its page, so that no other passes. */
+const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/],
+  ['the texts', /^(select\.tx-(lang|gloss)|button\.tx-go) «.*» \d+x38$/], ['a text', /^button(\.tx-\w+)? «.*» \d+x38$/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
 /* words a page of the app never says: there is no mouse, and the far end has a name.  The Licences page says once, of the
    optional sentence model, that it is fetched on a computer (the owner, 2026-12-24) */
-const BAD = /\b(the computer|on a computer|needs the computer|browser interface|click(?:ed|ing|s)?|hover(?:ing|s)?|mouse|press [A-Z]|anki|\.?apkg)\b/i;
+const BAD = /\b(the computer|on a computer(?! of yours)|needs the computer|browser interface|click(?:ed|ing|s)?|hover(?:ing|s)?|mouse|press [A-Z]|anki|\.?apkg)\b/i;
+// («a computer of yours» is Parseh's own word where the person picks which one a moment later: the glosses, the counts, the Texts)
 // (and a Words pack is made on a computer: with none paired there is no name to say)
 const KEPT = /^In sentmodel\/models\/, when you ask for it under Sentence model, in Settings, on a computer: /;
 
@@ -62,7 +64,7 @@ for (const [group, names] of Object.entries(GROUPS)) {
           b.add('the bar\'s title is not said again by a heading beside it', at, m.twice);
           b.add('no other bar, no theme button and no second way back beside the app\'s bar', at, [...m.own, ...m.backs]);
           b.is('the player\'s ⛶ is in the bar\'s row, not in a strip under it', at, !m.strip, m);
-          b.is(TITLES[name] ? `the bar says the page's title, "${TITLES[name]}"` : 'the bar\'s ⚙ is there where the page has settings', at, TITLES[name] ? m.title === TITLES[name] && m.titleShown && m.gear : m.gear || !/^(the (hub|books|videos|decks|documents|licences)|a channel|Review later)$/.test(name) || name === 'the hub', m);
+          b.is(TITLES[name] ? `the bar says the page's title, "${TITLES[name]}"` : 'the bar\'s ⚙ is there where the page has settings', at, TITLES[name] ? m.title === TITLES[name] && m.titleShown && m.gear : m.gear || !/^(the (hub|books|videos|decks|documents|licences|texts|names of a (book|video))|a text|a channel|Review later)$/.test(name) || name === 'the hub', m);
           const toHub = name === 'the hub' || m.back === 'Back to the hub';
           if (HOME.includes(name)) b.is('← goes to the hub', at, toHub, m);
           b.is(toHub ? 'no ⌂ where ← is the way home' : '⌂ in the bar: 48 px, its name, nothing over it, to the hub', at,

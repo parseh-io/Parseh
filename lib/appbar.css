@@ -21,6 +21,8 @@ html.ab-dictionary main.dd-main > h1.idx{display:none}
    did.  Not in the sheet over a text, where the bar is put away.  And the page begins under the bar, not 7vh below it */
 html:is(.ab-dictlang,.ab-dictentry):not([data-dd-framed]) main.dd-main > h1.idx{display:none}
 html:is(.ab-dictionary,.ab-dictlang,.ab-dictentry) body main.dd-main{padding-top:12px}
+/* a text's and a list of names' own link back: the bar's ← leads there (a0.8.8) */
+html.ab-text .tx-back,html.ab-names .nm-backlink{display:none}
 /* the reader's and the player's header stays (it slides away on the way down, and the listening line is drawn in it):
    its first line is the bar's now -- the two homes, Aa, the page's own gear and "?", the player's title */
 html.ab-reader body > header > .hrow > :is(a.home,#toc,#typo,[data-parseh-theme],.pg-gear,.later-btn),

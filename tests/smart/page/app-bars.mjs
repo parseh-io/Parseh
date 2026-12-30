@@ -6,7 +6,7 @@ import { page, APP_FORMS } from '../stage.mjs';
 import { opened, watched, wrong } from '../scenes/hub-bars.mjs';
 import { GROUPS, OPENED } from './app-looks.mjs';
 
-for (const [group, all] of Object.entries({...GROUPS, 'the looking up': ['the dictionary', 'the texts', 'the names of a video']})) for (const half of [0, 1])
+for (const [group, all] of Object.entries(GROUPS)) for (const half of [0, 1])
   page(`under the app's bar: ${group}, ${half ? 'held sideways and beside another app' : 'held upright'}`, {scene: 'app/every bar', form: 'phone', refusals: [/\/timings\.json$/, /__add\/book\?book=$/, /waveform\.json$/]}, async t => {
     await watched(t);
     for (const name of all.filter(n => !OPENED[n])) {

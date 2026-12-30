@@ -212,6 +212,7 @@ export const GROUPS = {
   'the documents': ['a Persian document', 'a document', 'the Persian editor', 'the editor', 'a note\'s edit'],
   'a deck': ['a deck', 'studying', 'studying Persian', 'cramming', 'the exercise form', 'the deck\'s options'],
   'the adds': ['add a book', 'add a recording', 'add a video', 'add a document', 'add exercises', 'the prompt page'],
+  'the looking up': ['the dictionary', 'a language\'s dictionary', 'the texts', 'a text', 'the names of a video', 'the names of a book'],
   'the rest': ['the player', 'the player, editing', 'Review later', 'the licences'],
 };
 /* the bad things found, by rule, each with where; a look at nothing is a finding too */

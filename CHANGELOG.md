@@ -18,6 +18,7 @@
 - App, studying: with Android's letters at their largest the card, the counts and every button fit the screen, held either way
 - App, Settings: the buttons under the pictograms and under «Choose what this device holds» keep their spacing in every form
 - App, the editor: no computer's toolbar with «Stop server» while it opens, and the text stays in its place, a Persian one written its own way at once
+- App: the Texts, a text and the lists of names have the app's bar, with the way back and ⚙
 - App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
