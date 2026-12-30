@@ -2507,7 +2507,7 @@ As built (lane D):
     `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
     line of the first such card: "Arabic is written without its short vowels, so a verb may be another person. Italics are guesses; tap one for its other readings." Under the
     line, not beside its controls or Another sentence; hidden with the line (words.js `lineNote`, words.css
-    `.wd-line-note`). Tests: tests/words_arabic_line_page.mjs, tests/app_words_arabic_line.mjs.
+    `.wd-line-note`). Tests: tests/smart/page/languages-arabic-line.mjs, tests/app_words_arabic_line.mjs.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
@@ -2547,7 +2547,7 @@ As built (lane D):
     in kana: in the line's face the kana of row two of the probe barely slant; no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
     row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
     words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
-    than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
+    than the row still wraps inside its box. Tests: tests/smart/page/languages-arabic-line.mjs (at 320 px),
     tests/words_otherlines_page.mjs, tests/app_words_otherlines.mjs (Hindi, Chinese and Japanese on the page and in
     the app). **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
     share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
