@@ -6,7 +6,7 @@
 
 What the block DOES in a browser -- the pickers, a film transcribed, the
 locks, the confirmations, a YouTube video recorded -- is driven in real Chrome
-by tests/add_stt.mjs and tests/youtube_capture.mjs (section n).  What is held
+by tests/smart/page/speech-adding.mjs and tests/youtube_capture.mjs (section n).  What is held
 here is what only the files and the server's doors can say:
 
   * THE PAGE IS USABLE WITHOUT SPEECH TO TEXT (brief test 4): the page a
