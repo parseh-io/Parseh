@@ -49,16 +49,38 @@ is not asked in one.
 
 ## Each check can fail
 
-```bash
-python3 tests/smart/run.py --prove words
-```
+A check is written so that it can fail: it names what a person would meet. No lane writes a fault for each check, and
+`--prove` and `--find` are asked of nobody: they are for whoever puts the lanes together, over the merged files.
 
-puts each fault of `faults/*words*.json` into Parseh, one at a time, and the checks it names must go red. The files on the
-disk are not touched. A new check has no fault yet: `--prove words --find 5` looks for one in the lines that run in its
-test, and keeps what it finds; where it finds none, either the check cannot fail and should go, or its fault is
-written by hand, with a `why`. A fault that makes the page or the server fall down is not counted.
+    python3 tests/smart/run.py --prove words            each fault of faults/*words*.json put into Parseh: its checks must go red
+    python3 tests/smart/run.py --prove words --find 5   and one looked for, for each check that has none
 
-Not part of the ordinary run: it is for whoever writes or changes a test.
+The files on the disk are not touched. A fault that makes the page or the server fall down is not counted.
+
+## Several at once
+
+**There is no lock.** Any number of lanes run what they like when they like. A run uses two browsers, up to eight pages, and
+one process for each page and each file of functions, all of which end with it: few enough for eight runs on one computer.
+Each is slower for the others. The only limits of the wall's are stops for what never comes (30 s for one word of the browser,
+30 s for a thread that never rests), not waits for something to be done in time. A run says every half a minute how far it is. A test that
+stands still for a minute and a half, with nothing asked and nothing answered, is red and says what it asked last.
+
+What a run must have for itself is its checkout: a file changed while it runs is a red of a journey's, and an old suite that
+builds readers writes `books/index.html`.
+
+**Shared lists.** A lane that takes a suite away leaves `tiers_table.py`, `lib/tiers.json` and `baseline/` alone, and keeps
+its own list of dropped checks. Whoever puts the lanes together runs `python3 tests/smart/run.py --rows <lane's list> ...`. A lane
+may change lines outside `tests/` that only name a deleted file (a comment in `lib/`, a line of `docs/`): the name and the
+command only, in a commit of their own.
+
+## An old suite on this clock
+
+    deno run -A --preload tests/smart/under.mjs tests/words_sets.mjs
+
+Not a line of the suite changes. Its own `Date` and `setTimeout`, its pages and the server it starts read one clock, which
+goes on only when all of them wait (`under.mjs` says how, `under.py` is the half in the server). So a limit in it is of this
+clock, and a slow computer runs none down. Servers, ports and folders are the real ones. `PARSEH_UNDER_TELL=1` says what the
+clock cost. Not on this clock: a program that Parseh starts and that sleeps by itself, a service worker's own timers.
 
 ## Writing one
 
