@@ -183,7 +183,7 @@ speech (خستم, I am tired; نگند, they don't say; سهست, it is three): 
 python3 -m unittest tests.test_fa_colloquial
 python3 tests/test_fa_colloquial.py --report
 python3 -m unittest tests.test_words_transliteration tests.test_words_line_spoken_a087
-node tests/fa_colloquial_panel.mjs
+python3 tests/smart/run.py dictionary-spoken
 ```
 
 The first one also checks the shape of the tables: no row twice, no row that changes nothing, a known `src`. It asks the real dictionary too when `dict/fa.db` is

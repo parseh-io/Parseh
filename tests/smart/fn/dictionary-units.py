@@ -353,7 +353,7 @@ def _(t):
 
 
 # A word read as a spoken form (Persian's colloquial readings, lib/spoken.py) on a page that does not say it is
-#     speech: the panel draws that reading as a small closed row after the entry (tests/fa_colloquial_panel.mjs,
+#     speech: the panel draws that reading as a small closed row after the entry (tests/smart/page/dictionary-spoken.mjs,
 #     small-row), so B's lemma reorder never puts it first.  خون از زخم جاری شد: خون is blood, not خواندن.
 
 
