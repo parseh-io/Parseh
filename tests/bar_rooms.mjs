@@ -171,6 +171,20 @@ async function asked(srv, made) {
     }));
     check(!bad.length, `the player on a phone${flagged ? ', a phrase flagged' : ''}: whatever the computer says of glossing, the video keeps its place under one line (${cases} openings)`, bad.join(' | '));
   }
+  // a computer slow to answer: «checking…» comes after five seconds (on a line of its own the bar was 121 px and lay on the top of the video)
+  for (const width of [320, 390]) {
+    const ctx = await phone(width);
+    await ctx.addInitScript(watch);
+    const page = await ctx.newPage();
+    await page.route(/__activity/, () => {});
+    await page.goto(srv.base + url);
+    const said = await page.waitForFunction(() => { const w = document.querySelector('header .kp-wait'); return !!w && w.getClientRects().length > 0; }, null, {timeout: 50000, polling: 100}).then(() => true, () => false);
+    await sleep(1600);
+    const g = await page.evaluate(() => { const S = __S.map(x => [x[0], x[1].playerwrap]).filter(x => x[1] != null), z = S.at(-1), e = document.querySelector('header .kp-wait'), w = e?.getBoundingClientRect();
+      return {frames: S.length, moved: Math.max(...S.map(x => Math.abs(x[1] - z[1]))), bar: z[0], inside: !!w && w.left >= 0 && w.right <= innerWidth && w.width > 40, seen: !!w && document.elementFromPoint(w.left + w.width / 2, w.top + w.height / 2) === e}; });
+    check(said && g.frames > 3 && g.moved <= 1 && g.bar <= 62 && g.inside && g.seen, `the player on a phone, ${width} px, the computer slow to answer: «checking…» is on the screen and the video keeps its place, the bar one line above it`, JSON.stringify({said, ...g}));
+    await ctx.close();
+  }
 }
 
 /* THE SAME OF A BOOK'S READER (12-30: a phrase flagged, 45 to 52 px at 360, 390 and 412; none flagged, 48 to 52 px of empty
