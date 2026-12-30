@@ -19,7 +19,7 @@ journey('sync: two computers together', {install: {args: ['{port}'], ready: '/',
       try { got = JSON.parse(text(r.stdout).trim().split('\n').at(-1)); } catch { /* said below */ }
       t.ok(r.code === 0 && got.checks.length + got.skipped.length > 0, 'it ran: ' + f.join(' '), text(r.stderr).slice(-900));
       for (const c of got.checks) t.ok(c.ok, c.name, c.seen);
-      for (const s of got.skipped) console.log('   not asked here: ' + s);
+      for (const s of got.skipped) t.notRun(s);
     }
   };
   await Promise.all(Array.from({length: AT_ONCE}, one));
