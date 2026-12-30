@@ -1014,7 +1014,7 @@ class AppTests(unittest.TestCase):
     """The mobile interface installed as an app: what the server says about
     it.  That Chromium finds the pages installable, that the worker takes
     them over and answers for a server that has gone, is driven by
-    tests/mobile_pages.mjs (its part "app")."""
+    tests/smart/journey/offline-install.mjs."""
 
     def test_the_manifest_describes_the_mobile_interface(self):
         import mobile
@@ -1667,7 +1667,7 @@ class AppTests(unittest.TestCase):
         that was not.  Now the press is written down for the page that comes
         back, which says when it tried -- and GO BACK is a button of its own,
         for a page the person came from.  Driven end to end in
-        tests/mobile_pages.mjs (partExport); this holds the parts that must
+        tests/smart/journey/offline-made.mjs; this holds the parts that must
         not drift apart from it."""
         import mobile
         html = mobile.offline_page()
