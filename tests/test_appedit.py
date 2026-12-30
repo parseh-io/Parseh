@@ -7,7 +7,7 @@
   * in the app mode it carries the mode's head (<html data-app>, the kit) and the device layout's two files, once each;
   * the address is a page of the app: a document's editor and a note's beside a book or a video (lib/appframe.py),
     and /studio/new is not (a document is made first on a device).
-(The page itself, driven by touch in the five forms: tests/app_editor.mjs.)
+(The page itself, driven by touch in the five forms: tests/smart/page/studio-app-editor.mjs.)
 """
 import os
 import sys

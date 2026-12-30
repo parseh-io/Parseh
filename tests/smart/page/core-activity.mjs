@@ -125,6 +125,8 @@ page('activity: a recording sent from a note over the reader', at('reader'), asy
   await t.settle();
   const up = t.holdAnswer(/POST .*audio/), note = await (await t.page.$('#ntframe')).contentFrame();
   await note.setInputFiles('#audio-upload', {name: 'big.wav', mimeType: 'audio/wav', buffer: wav(5e6)});
+  for (let i = 0; i < 2000 && !up.seen; i++) await t.drawn();          // the browser reads 5 MB of a file in its own time, not the clock's
+  t.ok(up.seen, 'the recording is on its way');
   await t.move(1000);
   const p = await drawn(t, PILL);
   t.has(p.text, 'Working: Uploading big.wav', 'the page under it says so');
