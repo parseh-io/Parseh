@@ -13,7 +13,7 @@ async function run(cwd, cmd, env = {}) {
 
 journey('install: a release of this checkout', {install: {args: ['{port}'], ready: '/', program: "import http.server, sys\nhttp.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()\n"}}, async t => {
   const w = t.srv.tree + '/clone', py = Deno.env.get('PYTHON') || 'python3', release = (...a) => run(w, [py, 'lib/release.py', ...a]), git = (...a) => run(w, ['git', ...a]);
-  t.eq((await run(t.srv.tree, ['git', 'clone', '-q', '--shared', ROOT, w])).all, '', 'the checkout cloned');
+  t.eq((await run(t.srv.tree, ['git', '-c', 'advice.detachedHead=false', 'clone', '-q', '--shared', ROOT, w])).all, '', 'the checkout cloned');
   for (const kv of [['core.autocrlf', 'true'], ['core.eol', 'crlf'], ['tar.umask', '0077']]) await git('config', ...kv);
   await run(w, [py, 'html-guide/build.py', '-q']);
   await git('add', '-A', 'html-guide/site'); await git('commit', '-q', '--allow-empty', '-m', 'the guide compiled');

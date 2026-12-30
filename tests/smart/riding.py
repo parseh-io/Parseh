@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -107,7 +108,22 @@ def one(line, model, folder, k, clock, started):
             "checks": checks, "notRun": skipped}
 
 
-def everything(words, folder, many, clock, started, say=print, wrote=lambda *_said: None):
+# the longest first (a minute and a half and more, 2026-12-30): one that starts last is waited for by itself
+LONG = ("where_pages", "app_add", "app_settings", "gear_reader", "page_zoom", "app_takebar", "app_back_home", "app_frame", "app_android_findings", "video_language", "mobile_pages")
+
+
+def beside(jobs, play, room, nap):
+    """Each of these played, the next begun when there is room for it beside those that run -> what they said, in their order."""
+    with ThreadPoolExecutor(max(1, len(jobs))) as pool:
+        going = []
+        for j in jobs:
+            while not room(sum(not f.done() for f in going)):
+                nap(1)
+            going.append(pool.submit(play, j))
+        return [f.result() for f in going]
+
+
+def everything(words, folder, room, clock, started, say=print, wrote=lambda *_said: None):
     lines = [x for x in listed() if not words or any(w in x["suite"] for w in words)]
     apart = [{"file": "tests/%s.mjs" % x["suite"], "test": x["suite"], "kind": "D", "ms": 0, "checks": [], "notRun": [x["never"]]} for x in lines if x["never"]]
     lines = [x for x in lines if not x["never"]]
@@ -120,8 +136,8 @@ def everything(words, folder, many, clock, started, say=print, wrote=lambda *_sa
         wrote(r)
         say("%s %s (%.1f s)" % ("RED  " if any(not c["ok"] for c in r["checks"]) else "green" if r["checks"] else "NOT RUN", r["test"], r["ms"] / 1000))
         return r
-    with ThreadPoolExecutor(max(1, many)) as pool:
-        said = list(pool.map(play, [k for k, x in enumerate(lines) if not x["real"]]))
+    said = beside(sorted((k for k, x in enumerate(lines) if not x["real"]), key=lambda k: LONG.index(lines[k]["suite"]) if lines[k]["suite"] in LONG else len(LONG)),
+                  play, room, time.sleep)
     said += [play(k) for k, x in enumerate(lines) if x["real"]]
     shutil.rmtree(model, ignore_errors=True)
     return {"said": said + apart, "seconds": {"old suites": round(clock() - t0, 2)}}

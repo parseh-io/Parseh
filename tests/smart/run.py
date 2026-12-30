@@ -131,11 +131,15 @@ def idle():
         return None
 
 
+def free(before):
+    """How many processors had nothing to do since `before`."""
+    cpus, now = os.cpu_count() or 4, idle()
+    return cpus if not (before and now) or now[1] == before[1] else cpus * (now[0] - before[0]) / (now[1] - before[1])
+
+
 def share(before):
     """How many tests at once: half the processors that had nothing to do since `before`, and at least 2, at most 8."""
-    cpus, now = os.cpu_count() or 4, idle()
-    free = cpus if not (before and now) or now[1] == before[1] else cpus * (now[0] - before[0]) / (now[1] - before[1])
-    return max(2, min(8, round(free / 2)))
+    return max(2, min(8, round(free(before) / 2)))
 
 
 def memory():
@@ -688,10 +692,21 @@ def main():
         with folder() as run:
             return modules.everything(a.words, run, many(), REAL, started, wrote)
 
+    def room(running):
+        """Whether one more old suite may begin: asked before each, since what else the computer does changes in ten minutes.
+        (They wait more than they work: three are always let be; more of them while a quarter of the processors has nothing to do.)"""
+        if a.at_once:
+            return running < max(1, a.at_once // 2)
+        if running < 3:
+            return True
+        was = idle()
+        REAL_SLEEP(2)
+        return running < 8 and free(was) >= (os.cpu_count() or 4) / 4
+
     def old():                                        # (those on the clock first, then the real ones; the journeys want the computer to themselves)
         import riding
         with folder() as run:
-            return riding.everything(a.words, run, many() // 2, REAL, started, wrote=wrote)
+            return riding.everything(a.words, run, room, REAL, started, wrote=wrote)
 
     def journeys():
         import journeys

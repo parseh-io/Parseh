@@ -533,7 +533,7 @@ def _(t):
     # those that put the extension into a real Firefox: named, and nothing of them started (no copy of the checkout, no program)
     was, riding.first = riding.first, None
     try:
-        got = riding.everything(["parseh_link"], None, 2, None, None)
+        got = riding.everything(["parseh_link"], None, None, None, None)
     finally:
         riding.first = was
     t.eq([(x["test"], x["checks"], "real Firefox" in x["notRun"][0]) for x in got["said"]], [("parseh_link", [], True), ("parseh_link_dict", [], True)], "one that no run may start is said, not started")
@@ -545,6 +545,36 @@ def _(t):
     t.eq(riding.read(out, 77, "")[0][-1]["ok"], True, "77 is not a red: it asked what it could")
     t.eq(riding.read("", 0, ""), ([], ["it asked nothing, and did not say why"]), "one that asks nothing is not green")
     t.eq(riding.read(out, 0, " M books/index.html\n")[0][-1], {"name": "the checkout is as it was", "ok": False, "seen": " M books/index.html\n"}, "what it changed in its checkout is a red")
+
+
+@test("old suites beside each other: the next begins when there is room, asked each time, and what they say comes in order")
+def _(t):
+    import threading
+
+    import clock
+    import fn
+    import riding
+    doors, begun, asked = [threading.Event() for _ in range(4)], [], []
+
+    def play(k):
+        begun.append(k)
+        doors[k].wait(10)
+        return "said %d" % k
+
+    def room(running):
+        asked.append(running)
+        return running < 2
+
+    def nap(_s):                                    # (no room: one of those that run ends)
+        for d in doors:
+            if not d.is_set():
+                d.set()
+                break
+        clock.REAL["sleep"](.002)
+    doors[3].set()
+    t.eq(riding.beside([0, 1, 2, 3], play, room, nap), ["said 0", "said 1", "said 2", "said 3"], "in the order they were given")
+    t.ok(max(asked) == 2 and sorted(begun) == [0, 1, 2, 3], "never a third beside two", asked)
+    t.ok(all((fn.ROOT / "tests" / (x + ".mjs")).is_file() for x in riding.LONG), "the long ones that go first are there", riding.LONG)
 
 
 @test("the rows of a suite that is gone are taken out, those of one that is there stay, and a lane's list goes in once")
