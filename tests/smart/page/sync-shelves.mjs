@@ -14,6 +14,7 @@ const notice = t => t.see(() => { const g = document.querySelector('[data-sync-g
 const bin = async (t, sel) => { await t.bring(sel); await t.see(s => document.querySelector(s).click(), sel); await t.move(1000); return notice(t); };
 /* a tab come back to: the browser says so with this event */
 const again = async t => { await t.see(() => { document.dispatchEvent(new Event('visibilitychange')); }); await t.move(2000); };
+const typed = (t, sel) => t.see(s => document.querySelector(s).value, sel);
 const toasts = t => t.see(() => [...document.querySelectorAll('#parseh-toast, .toast, #toast, #dk-toast, [role=status]')].map(e => e.textContent).join(' '));
 
 async function gone(t, kind, id, sel) {
@@ -93,3 +94,91 @@ page('shelves: a set of words', {scene: 'shelves/two computers', form: 'desk', o
   t.eq([made, still], [true, false], 'made on the other computer it is here, and deleted there it is gone from here');
   t.lacks(JSON.stringify(again), /Traceback/, 'and who deletes it again here is answered');
 });
+
+/* THE PAGES THAT DRAW A LIST OF THEIR OWN (a0.8.8).  A page left open does not move under the reader; shown again, it is of what is here now;
+   and while something is typed or picked there it is left as it is. */
+for (const [scene, form] of [['shelves/two computers', 'desk'], ['shelves/a device and its computer', 'phone']]) {
+  const at = {scene, form};
+  page(`shelves: the Texts, and one text, ${form}`, at, async t => {
+    const has = async () => (await t.texts('.tx-card-title')).includes('Kept over there');
+    await t.open('/texts/');
+    await t.move(1500);
+    await t.type('.tx-paste', 'Una frase a mano');
+    await t.later('a text kept there');
+    t.eq(await has(), false, 'a sync brings a text: the list that is open has it not yet');
+    await again(t);
+    t.eq([await has(), await typed(t, '.tx-paste')], [true, 'Una frase a mano'], 'shown again, it has; and what is being typed above stays');
+    await t.later('a sentence glossed there');
+    await again(t);
+    t.has((await t.texts('.tx-card-meta')).join(' '), '1 of 2 sentences glossed', 'one of its sentences glossed there: its card says so');
+    await t.later('the text deleted there');
+    await again(t);
+    t.eq([await has(), await typed(t, '.tx-paste')], [false, 'Una frase a mano'], 'deleted there: it goes from the list');
+  });
+  page(`shelves: a text left open, ${form}`, {...at, refusals: [/api\/text\?/]}, async t => {
+    const url = await t.later('a text kept there'), glossed = () => t.count('.tx-c');
+    await t.open(url);
+    await t.move(1500);
+    t.eq(await glossed(), 0, 'a text with no gloss');
+    await t.later('a sentence glossed there');
+    await t.press('.tx-delete button');
+    await again(t);
+    t.eq([await glossed(), await t.count('.tx-delete .tx-danger')], [0, 1], 'shown again while it asks whether to delete it: left as it is');
+    await t.see(() => { [...document.querySelectorAll('.tx-delete button')].pop().click(); });
+    await t.move(1000);
+    await again(t);
+    t.eq(await glossed(), 2, 'then its glosses are there');
+    await t.later('the text deleted there');
+    await again(t);
+    t.has(await t.text('body'), 'This text is not here', 'deleted there: the page says so');
+  });
+  for (const kind of ['books', 'videos']) page(`shelves: the names of the ${kind}, ${form}`, at, async t => {
+    const what = t.notes.on[kind][0], has = () => t.count('#nm-list [data-name="Zenobia"]'), off = () => t.count('#nm-offlist [data-name="Zenobia"]');
+    await t.open(kind === 'books' ? '/names/book/' + what + '/' : '/names/video/' + what.split('/')[1] + '/');
+    await t.move(1500);
+    t.eq(await t.later(`names of the ${kind}: add`), true, '(a name is added there)');
+    t.eq(await has(), 0, 'a sync brings a name: the page has it not yet');
+    await t.type('#nm-add-name', 'Aur');
+    await again(t);
+    t.eq([await has(), await typed(t, '#nm-add-name')], [0, 'Aur'], 'shown again while one is being typed: left as it is');
+    await t.see(() => { document.activeElement.blur(); });
+    await again(t);
+    t.eq([await has(), await typed(t, '#nm-add-name')], [1, 'Aur'], 'and then it is there, what was typed kept');
+    t.eq(await t.later(`names of the ${kind}: off`), true, '(and taken off there)');
+    await again(t);
+    t.eq([await has(), await off()], [0, 1], 'taken off there: it is among those taken off');
+  });
+  page(`shelves: Your words, ${form}`, at, async t => {
+    const words = () => t.count('[data-wl-row]');
+    await t.open('/words/it-en/list');
+    await t.move(2000);
+    t.eq([await words(), await t.later('a word added there'), await words()], [0, 1, 0], 'no word; one is added there, and with a sync it is here: the page has it not yet');
+    await t.press('[data-wl-q]');
+    await again(t);
+    t.eq(await words(), 0, 'shown again while the search is being written in: left as it is');
+    await t.see(() => { document.activeElement.blur(); });
+    await again(t);
+    t.eq(await words(), 1, 'and then it has it');
+    t.eq(await t.later('the word forgotten there'), 200, '(it is forgotten there)');
+    await again(t);
+    t.eq(await words(), 0, 'and it goes');
+  });
+  page(`shelves: the front page of a pair of Words, ${form}`, at, async t => {
+    const now = async () => [await t.text('[data-wl-open]'), await t.texts('.wl-set-name')];
+    await t.open('/words/it-en/');
+    await t.move(2000);
+    await t.later('a word added there');
+    await t.later('a set made there');
+    t.eq(await now(), ['Your words (0)', []], 'a word and a set are made there, and with a sync are here: the page has them not yet');
+    await t.press('[data-wl-set-new]');
+    await again(t);
+    t.eq([await t.count('.wd-sheet-back'), ...await now()], [1, 'Your words (0)', []], 'shown again while a set is being named: left as it is');
+    await t.key('Escape');
+    await t.move(500);
+    await again(t);
+    t.eq(await now(), ['Your words (1)', ['Kitchen things']], 'and then it has both, and the count is right');
+    t.eq([await t.later('the word forgotten there'), await t.later('the set deleted there')], [200, 200], '(both are taken away there)');
+    await again(t);
+    t.eq(await now(), ['Your words (0)', []], 'and they go');
+  });
+}

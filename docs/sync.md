@@ -1766,13 +1766,21 @@ the page, which asks it when it opens and when its tab is shown again, is drawn
 again when the stamp is not its own (once a stamp, never in a loop). Every
 other shelf a person can have open does the same when it is shown again (the
 tab, or the app brought back), from one door, `/api/shelf-stamp?kind=books |
-videos | decks | docs` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
+videos | decks | docs | texts | names | words` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
 videos', the decks' and the studio documents' folders): the phone's `/m/books/`, `/m/videos/` and a
 channel's page, and the computer's `/youtube/` and a channel's page
 (lib/parseh.js `shelfWatch`, which reloads them), and the decks' page, on the
 computer and in the app (`decks.js`, which draws its list again), and the studio's
 library, on both (`app.js`, likewise); never while
-cards are being picked. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
+cards are being picked. Since a0.8.8 the pages that draw a list of their own ask
+too, through `Parseh.follow` (lib/parseh.js; the stamp is
+`make_index.files_stamp`, each file's name, time and size): the Texts and an open
+text (`texts`), the names of a book or a video (`names&book=` or `names&video=`),
+and Your words and a pair's front page with Your sets (`words&code=&gloss=`).
+They draw the list again in place, and only when nothing is being typed or
+picked there: a sheet, a question or a field in use leaves the page as it is
+until it is next shown. A study session is never drawn again under the learner;
+what it writes is merged as ever. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
 the server passes), in one rename. A build made here asks for a
 sync with every partner (`syncexchange.request`), so a rebuild travels without
 waiting for an edit.
