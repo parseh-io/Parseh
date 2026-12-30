@@ -3,7 +3,7 @@
    instead (youtube/lib/addfilm.js).  The page's own tokens throughout, so the three
    themes are one set of rules. */
 .addvid .filmsay{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--dim)}
-.addvid .filmsay.warn{color:var(--warn)}
+.addvid .filmsay.warn{color:var(--warn-ink,var(--warn))}
 .addvid .filmsay[hidden]{display:none}
 .addvid .filmsend{margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule)}
 .addvid .filmsend .fieldnote{display:block}

@@ -62,12 +62,12 @@ PANEL_CSS = """
 <style>
 .take{border:1px dashed var(--rule);border-radius:12px;background:var(--card);
   padding:18px 20px;margin-top:26px}
-.take h2{font-size:16px;font-weight:400;line-height:1.3;margin:0 0 6px;color:var(--accent)}
+.take h2{font-size:16px;font-weight:400;line-height:1.3;margin:0 0 6px;color:var(--link,var(--accent))}
 .take p.lede{color:var(--dim);font-size:13.5px;line-height:1.6;margin:0 0 12px}
 .take .zone{border:1.5px dashed var(--rule);border-radius:10px;padding:22px 14px;
   text-align:center;cursor:pointer;transition:border-color .12s,background .12s}
 .take .zone:hover,.take .zone.over,.take .zone:focus{border-color:var(--accent);
-  background:color-mix(in srgb,var(--accent) 6%,transparent);outline:none}
+  background:color-mix(in srgb,var(--accent) 6%,transparent);--link:var(--on-hl);outline:none}
 /* off the disk there is no server to post to: the zone stops pretending to
    be a button rather than failing on the click */
 .take .zone.dead,.take .zone.dead:hover{cursor:default;border-color:var(--rule);
@@ -90,7 +90,7 @@ PANEL_CSS = """
 .take .btn{font:inherit;font-size:13px;padding:7px 13px;border:1px solid var(--rule);
   border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer;
   text-decoration:none;white-space:nowrap}
-.take .btn:hover{border-color:var(--accentlt);color:var(--accent)}
+.take .btn:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .take .btn.go{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .take .btn.go:hover{color:var(--accent-fg);filter:brightness(1.12)}
 .take .btn[disabled]{opacity:.6;cursor:wait}

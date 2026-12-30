@@ -12,36 +12,40 @@
   --card:#ffffff;      /* its panels and sheet */
   --ink:#241e21;       /* text */
   --dim:#635358;       /* secondary text, glosses */
-  --faint:#a2949a;     /* hints, labels, the lines not in play */
+  --faint:#78696e;     /* hints, labels, the lines not in play: words too, so 4.5 : 1 or more on --bg, --card and --boxbg (a0.8.8;
+                         a comment that says it is 2.3 to 3.1 : 1 speaks of the grey before that) */
   --rule:#e3d9dd;      /* borders */
   --accent:#be3455;    /* Viva Magenta, PANTONE 18-1750 */
   --link:var(--accent); /* a link in a line of text: the accent, and darker where the paper is (sepia, below) */
   --accentlt:#ce5b78;  /* its lighter partner: hovers, links */
   --accent-fg:#ffffff; /* text on an accent background */
   --hl:#f7dde5;        /* the line being spoken / played */
+  --on-hl:color-mix(in srgb,var(--link) 80%,var(--ink));   /* the accent as words laid on --hl.  A ground of --hl that
+     holds links or hints says so beside its background: --link:var(--on-hl);--faint:var(--dim) (a0.8.8) */
   --boxbg:#faf4f6;
   /* Danger is a deeper, browner red than it was: beside a magenta accent an
      ordinary alarm red reads as another shade of the same thing, and the
      stop button has to say STOP at a glance.  Green and amber are untouched
      -- both sit far enough from the accent's hue to speak for themselves. */
-  --danger:#9b3327; --ok:#2e7d4f; --warn:#a8760a;
+  --danger:#9b3327; --ok:#266c45; --warn:#a8760a;
+  --warn-ink:#80590a;   /* --warn as WORDS, 4.5 : 1 or more on every ground of the light theme and of sepia (a0.8.8) */
   --danger-fg:#ffffff;  /* text laid ON --danger: white over the light
      theme's deep red, but near-black over the dark theme's pale salmon */
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]):not([data-theme=sepia]){
-    --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#6e6065;
+    --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#998a8f;
     --rule:#382c31; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
     --hl:#3d222a; --boxbg:#2a2024;
-    --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653;
+    --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
     --danger-fg:#171214;
   }
 }
 :root[data-theme=dark]{
-  --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#6e6065;
+  --bg:#171214; --card:#211a1d; --ink:#e6dade; --dim:#ac9ba1; --faint:#998a8f;
   --rule:#382c31; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
   --hl:#3d222a; --boxbg:#2a2024;
-  --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653;
+  --danger:#e79b84; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
   --danger-fg:#171214;
 }
 /* Sepia is a paper, not a palette.  It restates only the warm ground, the
@@ -54,8 +58,8 @@
   --bg:#ece5d4;        /* the studio's --chrome-bg */
   --card:#f8f3e6;      /* its --chrome-panel: the sheet */
   --ink:#3c3425;
-  --dim:#6f6653;
-  --faint:#9d9078;
+  --dim:#655c4a;       /* the studio's --chrome-mut: 4.5 : 1 or more on --hl too (a0.8.8) */
+  --faint:#6f6653;
   --rule:#d8cfba;
   --hl:#efd6d0;        /* the accent at 15% over the cream, as --hl is over white */
   --link:#b42f50;      /* 4.8 : 1 on this page, where the accent is 4.39 : 1 (a0.8.8) */
@@ -103,6 +107,15 @@ body{margin:0;background:var(--bg);color:var(--ink);
    page built before languages, the brand) the fallback inside var() is
    the Persian look the toolbox was born with, so nothing old changes. */
 
+/* a link no rule colours is Parseh's: the browser's own blue is 1.5 to 1.8 : 1 in the dark.  :where() weighs nothing, so any
+   other rule wins (a0.8.8) */
+:where(a[href]){color:var(--link)}
+/* the dotted line under a word that has a gloss: the page's own faint grey, also where --faint is drawn in the dim tone
+   (a line being played), so that a glossed word's darker line still differs from its neighbours' */
+html{--gl-line:var(--faint)}
+/* and so is what an empty field says: the browser's grey is 3.7 to 4.2 : 1 */
+:where(input,textarea)::placeholder{color:var(--faint);opacity:1}
+
 /* ---------------- the brand strip ----------------
    A slim bar at the top of the hub-level pages: the way home, where you
    are, the theme, the stop button.  The readers keep their own headers and
@@ -133,7 +146,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   font-size:16px;line-height:1;width:28px;height:28px;border-radius:50%;
   background:var(--accent);color:var(--accent-fg);
   display:inline-flex;align-items:center;justify-content:center;padding-bottom:6px}
-.parseh-bar .home:hover{color:var(--accent)}
+.parseh-bar .home:hover{color:var(--link,var(--accent))}
 /* the پ of a reader's and the player's header (header a.home.glyph): the same face, here so that a reader
    built before a0.7.3, whose own rule names Nastaliq, has it without a rebuild (one element more: it wins) */
 html header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif}
@@ -151,7 +164,7 @@ html[data-app][data-lang=fa] .p4,html[data-app] [data-lang=fa] .p4,
 html[data-app][data-lang=fa] [data-toggle=no4]{display:none!important}
 .parseh-bar .where{color:var(--faint);font-size:13px}
 .parseh-bar .where a{color:var(--dim);text-decoration:none}
-.parseh-bar .where a:hover{color:var(--accent)}
+.parseh-bar .where a:hover{color:var(--link,var(--accent))}
 .parseh-bar .sp{flex:1}
 /* on a phone the bar gets out of the way as the page moves down and comes
    back on the smallest move up: parseh.js (bars()) toggles body.barhidden,
@@ -164,7 +177,7 @@ html[data-app][data-lang=fa] [data-toggle=no4]{display:none!important}
 .parseh-bar button,.parseh-btn{font:inherit;font-size:13px;padding:5px 10px;
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
   border-radius:6px;cursor:pointer;white-space:nowrap;text-decoration:none}
-.parseh-bar button:hover,.parseh-btn:hover{border-color:var(--accentlt);color:var(--accent)}
+.parseh-bar button:hover,.parseh-btn:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .parseh-bar button.stop:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-fg)}
 /* The switch between the browser and the mobile interface (Parseh.mode):
    two halves of one control, the one in force filled with the accent.  The
@@ -180,7 +193,7 @@ html[data-app][data-lang=fa] [data-toggle=no4]{display:none!important}
 .parseh-mode button:first-child{border-start-start-radius:5px;border-end-start-radius:5px}
 .parseh-mode button:last-child{border-start-end-radius:5px;border-end-end-radius:5px}
 .parseh-mode button+button{border-inline-start:1px solid var(--rule)}
-.parseh-mode button:hover{color:var(--accent);border-color:var(--rule)}
+.parseh-mode button:hover{color:var(--link,var(--accent));border-color:var(--rule)}
 html:not([data-mode=mobile]) .parseh-mode [data-parseh-mode=browser],
 html[data-mode=mobile] .parseh-mode [data-parseh-mode=mobile]{
   background:var(--accent);color:var(--accent-fg);cursor:default}
@@ -254,15 +267,15 @@ p.sub code,footer code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
   border:1px solid var(--rule);border-radius:20px;background:var(--card);
   color:var(--dim);cursor:pointer;display:inline-flex;align-items:baseline;gap:6px;
   white-space:nowrap}
-.parseh-langs .chip:hover{border-color:var(--accentlt);color:var(--accent)}
-.parseh-langs .chip.on{color:var(--accent);border-color:var(--accent);
-  background:var(--hl)}
+.parseh-langs .chip:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
+.parseh-langs .chip.on{color:var(--link,var(--accent));border-color:var(--accent);
+  background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 /* the native name in the language's own face (the chip carries data-lang,
    so langs.css hands it the token); the count and "all" stay in the UI's */
 .parseh-langs .chip .native{font-family:var(--tl-font,inherit)}
 .parseh-langs .chip .n{font-size:11px;color:var(--faint);
   font-variant-numeric:tabular-nums;font-feature-settings:'locl' 0}
-.parseh-langs .chip.on .n{color:var(--accent)}
+.parseh-langs .chip.on .n{color:var(--on-hl)}
 
 a.book{display:block;text-decoration:none;color:inherit;background:var(--card);
   border:1px solid var(--rule);border-radius:12px;padding:18px 20px;
@@ -287,7 +300,7 @@ a.book .card-build{position:absolute;top:8px;inset-inline-end:40px;z-index:2;
   padding:3px 8px;border:1px solid var(--rule);border-radius:8px;
   background:var(--card);color:var(--dim);cursor:pointer}
 a.book:hover .card-build,a.book .card-build:focus,a.book.pending .card-build{opacity:1}
-a.book .card-build:hover{border-color:var(--accent);color:var(--accent)}
+a.book .card-build:hover{border-color:var(--accent);color:var(--link,var(--accent))}
 a.book .card-build[disabled]{opacity:.5;cursor:progress}
 a.book.pending{cursor:pointer}
 /* A SCREEN WITH NO MOUSE has no hover to bring them out, and on a tablet in
@@ -319,18 +332,18 @@ a.book .tags{margin-top:11px;display:flex;gap:6px;flex-wrap:wrap;align-items:fle
 .tags,.m-tags{align-items:flex-start;align-content:flex-start}
 .tag{font-size:11px;color:var(--dim);border:1px solid var(--rule);
   border-radius:20px;padding:2px 9px;font-variant-numeric:tabular-nums}
-.tag.on{color:var(--accent);border-color:var(--accent)}
+.tag.on{color:var(--link,var(--accent));border-color:var(--accent)}
 .tag.no{color:var(--faint)}
-a.book.pending{opacity:.6}
+a.book.pending{border-style:dashed}
 a.book.pending:hover{transform:none;border-color:var(--rule)}
 a.book.chan{padding:20px 22px}
 a.book.chan .chname{font-family:var(--tl-font,Vazirmatn,serif);direction:ltr;
   font-size:19px;color:var(--ink)}
 a.book.sync{margin-top:26px;border-style:dashed}
-a.book.sync .chname{font-family:inherit;font-size:16px;color:var(--accent)}
+a.book.sync .chname{font-family:inherit;font-size:16px;color:var(--link,var(--accent))}
 a.book.sync .blurb{margin-top:5px}
 a.crumb{color:var(--dim);text-decoration:none;font-size:14px}
-a.crumb:hover{color:var(--accent)}
+a.crumb:hover{color:var(--link,var(--accent))}
 footer.idx{color:var(--faint);font-size:12.5px;margin-top:34px;line-height:1.7}
 footer.idx a{color:var(--dim)}
 .stopbtn{font:inherit;font-size:12.5px;color:var(--dim);background:var(--card);
@@ -346,7 +359,7 @@ footer.idx a{color:var(--dim)}
 /* the brand (پارسه) and the door glyphs are written in the hub with
    data-lang="fa": the toolbox's name is Persian whatever is being learned */
 .hub .brand .fa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:44px;
-  line-height:1.6;direction:var(--tl-dir,rtl);color:var(--accent)}
+  line-height:1.6;direction:var(--tl-dir,rtl);color:var(--link,var(--accent))}
 /* the Latin name, in TeX Gyre Chorus as on the website's front page; one weight,
    so 400 and not the 600 the sans had (a browser would fake the bold).  The
    face is small for its size, hence 38px where the sans had 30; and 1.33 is the
@@ -366,7 +379,7 @@ a.door{display:block;text-decoration:none;color:inherit;background:var(--card);
   transition:border-color .12s, transform .12s;min-height:170px}
 a.door:hover{border-color:var(--accentlt);transform:translateY(-2px)}
 a.door .dfa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:28px;
-  line-height:1.9;direction:var(--tl-dir,rtl);text-align:start;color:var(--accent)}
+  line-height:1.9;direction:var(--tl-dir,rtl);text-align:start;color:var(--link,var(--accent))}
 a.door .dname{font-size:19px;font-weight:600;margin-top:2px}
 a.door .dwhat{color:var(--dim);font-size:13.5px;margin-top:6px;line-height:1.5}
 a.door .tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;align-content:flex-start}
@@ -422,7 +435,7 @@ a.door.wide .tags{margin:0}
   color:var(--ink);font-family:ui-monospace,Menlo,monospace;font-feature-settings:'locl' 0}
 .parseh-typo button{font:inherit;font-size:12px;padding:3px 9px;border:1px solid var(--rule);
   background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer;line-height:1.3}
-.parseh-typo button:hover{border-color:var(--accentlt);color:var(--accent)}
+.parseh-typo button:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .parseh-typo .tfoot{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;
   border-top:1px solid var(--rule)}
 .parseh-typo .hint{color:var(--faint);font-size:11.5px}
@@ -442,7 +455,7 @@ a.door.wide .tags{margin:0}
 body.shiftdown .w,body.shiftdown .seg .fa,body.shiftdown .sub .pass,
 body.shiftdown .seg .en-line{cursor:copy}
 body.shiftdown .w:hover{outline:2px solid var(--accentlt);outline-offset:2px;
-  border-radius:4px;background:var(--hl)}
+  border-radius:4px;background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 /* the copy button that sits beside "+ anki card" in a gloss cloud */
 #cloud .mkrow{display:flex;gap:6px;flex-wrap:wrap}
 
@@ -459,7 +472,7 @@ html[data-lang="ja"] :is(.p1,.seg .fa) ruby.reading-known rt{visibility:hidden}
 .reading-controls{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 #cloud .reading-controls button{font:inherit;font-size:11.5px;padding:3px 7px;
   background:var(--bg);color:var(--dim);border:1px solid var(--rule);border-radius:5px;cursor:pointer}
-#cloud .reading-controls button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+#cloud .reading-controls button[aria-pressed="true"]{color:var(--link,var(--accent));border-color:var(--accent)}
 .reading-controls small{flex-basis:100%;font-size:11px;color:var(--faint)}
 /* A chunk drawn from its word line hides a known word's reading the same
    way, in either language: Chinese hangs its pinyin over its words too.
@@ -500,19 +513,19 @@ html[data-lang="zh"] :is(.p1,.seg .fa) .wd[data-w] rt{
    edge; the negative margins give its width back, so no character moves */
 .ws-cut{position:relative;z-index:1;top:-13px;display:inline-block;vertical-align:top;
   width:14px;height:14px;margin:0 -7px;padding:0;border:0;border-radius:50%;
-  background:var(--card);color:var(--accent);font:10px/14px sans-serif;
+  background:var(--card);color:var(--link,var(--accent));font:10px/14px sans-serif;
   cursor:pointer;visibility:hidden}
 .ws-cut::before{content:'\2702'}
 .ws-chip:hover .ws-cut,.ws-chip:focus-within .ws-cut{visibility:visible}
 .ws-cut:hover{background:var(--accent);color:var(--accent-fg)}
 .ws-join{font:inherit;font-size:13px;line-height:1;padding:3px 2px;margin:0 1px;border:0;
   background:none;color:var(--faint);cursor:pointer}
-.ws-join:hover,.ws-join:focus-visible{color:var(--accent)}
+.ws-join:hover,.ws-join:focus-visible{color:var(--link,var(--accent))}
 .ws-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ws-sp{flex:1}
 .ws-bar button{font:inherit;font-size:12px;line-height:1.3;padding:3px 9px;
   border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
-.ws-bar button:hover,.ws-bar button.on{border-color:var(--accent);color:var(--accent)}
+.ws-bar button:hover,.ws-bar button.on{border-color:var(--accent);color:var(--link,var(--accent))}
 .ws-bar button[disabled]{opacity:.5;cursor:default}
 .ws-say{color:var(--faint);font-size:11.5px}
 .ws-say.err{color:var(--danger)}
@@ -526,7 +539,7 @@ html[data-lang="zh"] :is(.p1,.seg .fa) .wd[data-w] rt{
 .ws-note .ws-warn+.ws-warn,.ws-note .ws-err+.ws-warn{margin-top:2px}
 .ws-note .ws-empty{color:var(--faint)}
 .ws-why{margin-top:6px;font-size:12px;line-height:1.45;color:var(--dim)}
-mark.pair-match{background:transparent;color:var(--accent);font-weight:600}
+mark.pair-match{background:transparent;color:var(--link,var(--accent));font-weight:600}
 .parseh-typo{max-height:calc(100vh - 90px);overflow-y:auto}
 html:not([data-mode=mobile]) .parseh-typo .trow:has(#st-sub){display:none}
 
@@ -540,11 +553,11 @@ html:not([data-mode=mobile]) .parseh-typo .trow:has(#st-sub){display:none}
 .nc-skip{font:inherit;font-size:13px;line-height:1;padding:6px 9px;
   border:1px solid var(--rule);border-radius:8px;background:var(--card);
   color:var(--dim);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nc-skip:hover{border-color:var(--accentlt);color:var(--accent)}
+.nc-skip:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 .nc-chip{font:inherit;font-size:13px;line-height:1;padding:6px 10px;
   border:1px solid var(--rule);border-radius:20px;background:var(--card);
   color:var(--dim);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nc-chip:hover,.nc-chip[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.nc-chip:hover,.nc-chip[aria-expanded=true]{border-color:var(--accent);color:var(--link,var(--accent))}
 /* the menu the chip stands in for: kept on the page, since it is what the
    reader's own script listens to and saves */
 select.nc-was{display:none!important}
@@ -559,8 +572,8 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .nc-popb{font:inherit;font-size:14px;line-height:1;padding:10px 10px;min-width:44px;
   border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);
   cursor:pointer;font-variant-numeric:tabular-nums}
-.nc-popb:hover{background:var(--hl);color:var(--accent)}
-.nc-popb.on{border-color:var(--accent);color:var(--accent);background:var(--hl)}
+.nc-popb:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent))}
+.nc-popb.on{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .nc-popb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 /* ---------------- kept on this phone ----------------
    lib/keep.js: the two buttons under ⋯ -- Keep on this phone, which becomes
@@ -571,7 +584,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .kp-keep,.kp-drop{font:inherit;font-size:15px;min-height:48px;padding:6px 12px;
   border:1px solid var(--rule);border-radius:10px;background:var(--card);color:var(--ink);
   cursor:pointer}
-.kp-keep.kp-have{border-color:var(--accent);color:var(--accent);background:var(--hl)}
+.kp-keep.kp-have{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .kp-keep[disabled],.kp-drop[disabled]{opacity:.6;cursor:progress}
 /* the computer is away and the list of recordings is the computer's: the
    button is not a button just now, and its label says why */
@@ -608,7 +621,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 /* what the buttons say when the page has no toast of its own (the studio's):
    a line of its own under the pair, never squeezed in beside it */
 .kp-said{flex:1 0 100%;margin:6px 0 0;font-size:13.5px;line-height:1.4;color:var(--dim)}
-.kp-said.kp-bad{color:var(--warn)}
+.kp-said.kp-bad{color:var(--warn-ink,var(--warn))}
 /* THE SHEET IS WRITTEN IN ENGLISH, IN EVERY BOOK.  Its own direction is said
    here because it is opened from inside a Persian or an Arabic reader, whose
    page is right to left: left is where the owner asked for the rows and the
@@ -665,10 +678,10 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
    so in its own row, rather than losing its tick overnight and leaving him to
    wonder which of them he had unticked himself. */
 .kp-row.kp-torn{border-color:var(--warn)}
-.kp-whytorn{color:var(--warn)}
+.kp-whytorn{color:var(--warn-ink,var(--warn))}
 /* the line that says the check is running, and then what it found */
 .kp-check{margin:0 0 10px;font-size:13.5px;line-height:1.45;color:var(--dim)}
-.kp-check.kp-bad{color:var(--warn)}
+.kp-check.kp-bad{color:var(--warn-ink,var(--warn))}
 /* The one line under the notes' rows (TO-DO §0, the notes kept with their
    book).  What a note opens ON -- the studio's sheet, its thirteen faces,
    MathJax where there is a formula -- is four megabytes kept ONCE for the
@@ -690,7 +703,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 /* A BOOK THAT CAME WHILE NO PAGE WAS OPEN (lib/keep.js, `foot`): its line,
    said once where the out-of-date bar stands, one line to a book, until OK. */
 .kp-news .kp-newsline{flex:1 1 100%}
-.kp-news .kp-newsline.kp-bad{color:var(--warn)}
+.kp-news .kp-newsline.kp-bad{color:var(--warn-ink,var(--warn))}
 .kp-news .kp-no{margin-left:auto}
 .kp-off{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:20px;
   background:var(--warn);color:#171214;font-size:13px;text-decoration:none;white-space:nowrap}
@@ -702,7 +715,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
    (lib/keep.js, AWAY_BOOT), so it is the way back once the computer is. */
 .kp-again{display:inline-flex;align-items:center;justify-content:center;min-height:36px;
   min-width:36px;padding:0 10px;margin-inline-start:6px;border:1px solid var(--warn);
-  border-radius:20px;background:none;color:var(--warn);font:inherit;font-size:17px;line-height:1;
+  border-radius:20px;background:none;color:var(--warn-ink,var(--warn));font:inherit;font-size:17px;line-height:1;
   cursor:pointer}
 .kp-again:hover{background:var(--warn);color:#171214}
 /* "CHECKING…": the computer has not answered yet.  Slow is online, so it is
@@ -740,7 +753,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
   border-radius:10px;background:var(--bg);color:var(--dim);cursor:pointer}
 .m-keptoff:hover{border-color:var(--danger);color:var(--danger)}
 /* why one of them would not go: a deck that is still out on this phone */
-.m-keptwhy{margin:0;font-size:13.5px;line-height:1.45;color:var(--warn)}
+.m-keptwhy{margin:0;font-size:13.5px;line-height:1.45;color:var(--warn-ink,var(--warn))}
 
 /* ---------------- where the other device stopped ----------------
    lib/prefs.js: a book opens where THIS device left it, and says, in a line
@@ -753,8 +766,8 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
   box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:14.5px;line-height:1.4;color:var(--ink)}
 .pf-bar button{font:inherit;font-size:14px;min-height:44px;padding:6px 14px;
   border:1px solid var(--rule);border-radius:9px;background:var(--bg);color:var(--ink);cursor:pointer}
-.pf-bar .pf-go{border-color:var(--accent);color:var(--accent);background:var(--hl)}
-.pf-bar button:hover{border-color:var(--accentlt);color:var(--accent)}
+.pf-bar .pf-go{border-color:var(--accent);color:var(--link,var(--accent));background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+.pf-bar button:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 /* on a phone the dock is in that corner: the line sits above it */
 html.m-reader[data-mode=mobile] .pf-bar{bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 /* AND IT GIVES WAY TO A SHEET OPENED OVER THE PAGE.  The card panel, a
@@ -780,7 +793,7 @@ body:has(.tl-root) .pf-bar{display:none}
 .wt-menu button{font:inherit;font-size:15px;line-height:1.3;text-align:start;
   min-height:48px;padding:8px 12px;border:0;border-radius:8px;background:transparent;
   color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wt-menu button:hover,.wt-menu button:focus-visible{background:var(--hl);color:var(--accent);outline:none}
+.wt-menu button:hover,.wt-menu button:focus-visible{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent));outline:none}
 
 /* on a screen a finger works, every choice is a finger's size -- a phone in
    the mobile mode, and a tablet in the browser mode alike */
@@ -813,7 +826,7 @@ html.pg-sheet :is(.pf-bar,.kp-bar){display:none!important}
    its part of speech in this sentence, and the entry that fits.  In the sans of the page whatever the word's own font is,
    apart from the direction of the word beside it, and never by colour alone: each says what it is in words. */
 .dposhere{display:inline-block;margin-inline-start:.5em;padding:1px 8px;border-radius:20px;border:1px solid var(--accent);
-  color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);font:600 12px/1.45 system-ui,sans-serif;
+  color:var(--link,var(--accent));background:color-mix(in srgb,var(--accent) 9%,transparent);--link:var(--on-hl);font:600 12px/1.45 system-ui,sans-serif;
   vertical-align:middle;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .dfits{display:inline-block;margin-inline-start:.5em;padding:0 7px;border-radius:20px;background:var(--accent);color:var(--accent-fg,#fff);
   font:600 11px/1.5 system-ui,sans-serif;font-style:normal;vertical-align:middle;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
@@ -906,14 +919,14 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 .awaiting-glosses a.book [data-glossed]{visibility:hidden}
 
 /* WHAT THE LAST LAUNCH KNEW (a0.8.0, lib/lastknown.py): drawn at once, a little faded, until this launch's answer
-   replaces it in the same place.  Faded no further than it still reads (UX lane U4, tests/app_launch.mjs): at .85 the
-   ink keeps 4.5 : 1 and the dim lines 3 : 1 in light, dark and sepia; at .6 sepia's dim lines were 2.3 : 1, and at
-   .8 the kit's 7.2 : 1 grey fell to 4.45 : 1 on the light paper */
-[data-last-known] { opacity: .85; transition: opacity .2s; }
+   replaces it in the same place.  Faded no further than it still reads: at .92 the ink and
+   the dim lines keep 4.5 : 1 in light, dark and sepia (at .85 sepia's dim lines were 4.3 : 1), and the small grey words
+   are drawn in the dim tone there (a0.8.8) */
+[data-last-known] { opacity: .92; --faint: var(--dim); transition: opacity .2s; }
 
 /* «names», the door to a book's or a video's list of names (lib/names-reader.js), in the reader's and the player's header:
    7px at its sides, not 9: at 1280 the reader's second row holds that much and no more, and two pixels over sent
    "hide bars" to a third */
 header a#nmdoor{font:inherit;font-size:13px;line-height:1.4;padding:5px 7px;border:1px solid var(--rule);
   background:var(--bg);color:var(--ink);border-radius:6px;text-decoration:none;white-space:nowrap}
-header a#nmdoor:hover{border-color:var(--accent);color:var(--accent)}
+header a#nmdoor:hover{border-color:var(--accent);color:var(--link,var(--accent))}

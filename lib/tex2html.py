@@ -854,9 +854,9 @@ body.chrome-off header{display:none}
 #buildwhere:empty{display:none}
 .bars-show{
   position:fixed;top:.35rem;right:.5rem;z-index:51;
-  padding:.1rem .5rem;font-size:.78rem;line-height:1.6;
-  opacity:.42;transition:opacity .15s ease}
-.bars-show:hover,.bars-show:focus-visible{opacity:1}
+  padding:.1rem .5rem;font:inherit;font-size:.78rem;line-height:1.6;cursor:pointer;
+  color:var(--dim);background:var(--card);border:1px solid var(--rule);border-radius:8px}
+.bars-show:hover,.bars-show:focus-visible{color:var(--ink)}
 .hrow .grp{display:flex;align-items:center;gap:4px;
   padding-inline-end:8px;margin-inline-end:2px;border-inline-end:1px solid var(--rule)}
 /* .dl is the download.  On a book with no narration it is a link, straight to
@@ -868,16 +868,16 @@ header button,header select,header a.dl{font:inherit;font-size:13px;padding:5px 
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
   border-radius:6px;cursor:pointer;white-space:nowrap}
 header a.dl{text-decoration:none;line-height:1.4}
-header a.dl:hover{border-color:var(--accent);color:var(--accent)}
+header a.dl:hover{border-color:var(--accent);color:var(--link,var(--accent))}
 header button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 header button:disabled{opacity:.45;cursor:default}
 header a.home{color:var(--dim);text-decoration:none;font-size:15px;line-height:1.3;
   padding:4px 8px;border:1px solid var(--rule);border-radius:6px}
-header a.home:hover{color:var(--accent);border-color:var(--accent)}
+header a.home:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* the hub's glyph is the toolbox's own mark (پ, Parseh), not the book's
    language: the same two faces parseh.css gives the hub's brand */
 header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;
-  color:var(--accent);padding:2px 9px 6px}
+  color:var(--link,var(--accent));padding:2px 9px 6px}
 header .sp{flex:1}
 #pos{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
 /* the Aa panel in the header sets --rd-fa (the text), --rd-gl (the
@@ -925,7 +925,7 @@ section.chapter[data-part]{min-height:70vh}
    is a row of pills and wants the seam's look, not this one */
 .foldbar > button{font:inherit;font-size:12px;color:var(--dim);background:var(--card);
   border:1px dashed var(--rule);border-radius:999px;padding:4px 14px;cursor:pointer}
-.foldbar > button:hover{color:var(--accent);border-color:var(--accentlt)}
+.foldbar > button:hover{color:var(--link,var(--accent));border-color:var(--accentlt)}
 /* WHAT THE FOLD WOULD OTHERWISE SWALLOW.  A note lives in the seam above a
    line, a seam is drawn inside the paragraph it belongs to, and a folded
    paragraph is display:none -- so folding a run took its notes off the page
@@ -939,13 +939,13 @@ section.chapter[data-part]{min-height:70vh}
 .foldbar .fmore{font:inherit;font-size:11.5px;line-height:1.3;padding:2px 9px;
   border:1px dashed var(--rule);border-radius:10px;background:none;
   color:var(--faint);cursor:pointer}
-.foldbar .fmore:hover{color:var(--accent);border-color:var(--accent)}
+.foldbar .fmore:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 .sub{margin:0 0 22px}
 /* the label sits where the text starts: at the right of an RTL book, the
    left of an LTR one -- inline-start, never a bare right */
 .lab{float:inline-start;font-size:12px;color:var(--faint);background:none;border:none;
   cursor:pointer;padding:2px 4px;font-variant-numeric:tabular-nums}
-.lab:hover{color:var(--accent)}
+.lab:hover{color:var(--link,var(--accent))}
 /* Anything showing a number must use a Latin font and must not inherit the
    book's locale, or `locl` turns 1.1 into ۱.۱ on machines with Persian
    fonts installed. */
@@ -953,7 +953,7 @@ section.chapter[data-part]{min-height:70vh}
   font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
   font-feature-settings:'locl' 0;font-variant-numeric:tabular-nums}
 .lab{direction:ltr;unicode-bidi:isolate}
-.edit .who{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+.edit .who{color:var(--link,var(--accent));font-weight:600;font-variant-numeric:tabular-nums}
 .pass{clear:both}
 .p1,.p3,.p5{font-family:var(--tl-font,serif);font-size:var(--rd-fa,20px);
   line-height:calc(2.0 * var(--rd-lead,1));margin:4px 0 12px}
@@ -982,7 +982,7 @@ html[data-lang=zh] .row .wd[data-w] rt{
    paper and go muddy on a dark ground. */
 .hl-red{color:#8e1b1b}
 .hl-blue{color:#1f4e79}
-.hl-orange{color:#bf5b04}
+.hl-orange{color:#9a4903}
 .hl-green{color:#22643a}
 @media (prefers-color-scheme:dark){
   html:not([data-theme=light]):not([data-theme=sepia]) .hl-red{color:#e0736b}
@@ -1043,7 +1043,7 @@ html[data-mode=mobile] .row.pz-doubt .pz-doubtwhy{display:inline-block;position:
 html[data-mode=mobile] .row .pz-doubtwhy::after{content:"";position:absolute;inset:-11px -6px}   /* a finger's 44px */
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
-.sub.on-air{background:var(--hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
+.sub.on-air{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
 .sub{cursor:pointer;border-radius:6px}
 .sub:hover{box-shadow:0 0 0 6px var(--rule)}
 /* A subparagraph without a time reads exactly like the rest: the text is the
@@ -1112,7 +1112,7 @@ body.hovermode:not(.no5) .p5{display:block}
 /* the affordance the video player uses: a quiet dotted underline, the card
    colour lifting the chunk while the pointer is on it */
 body.hovermode .p1 .w{cursor:default;
-  text-decoration:underline dotted var(--faint) 1px;
+  text-decoration:underline dotted var(--gl-line,var(--faint)) 1px;
   text-decoration-skip-ink:none;text-underline-offset:7px}
 body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
   box-shadow:0 0 0 3px var(--card),0 2px 8px rgba(0,0,0,.14);
@@ -1152,7 +1152,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    glancing at the cloud must never have to work out which of the two they
    are reading. */
 #cloud .dict{margin:6px -12px 0;padding:6px 12px 2px;
-  border-top:1px solid var(--rule);background:var(--hl);
+  border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   border-inline-start:3px solid var(--rule)}
 /* THREE BLOCKS, AND WHERE ONE ENDS HAS TO BE SEEN.  The dictionary, the
    machine's reading and the sentences somebody translated were told apart by
@@ -1198,7 +1198,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #cloud .dict .ddef .dlabel{color:var(--faint);font-style:italic}
 #cloud .dict .ddef .dtr{color:var(--dim);margin-inline-start:10px}
 #cloud .dict .ddef .dtr.dwaiting{color:var(--faint)}
-#cloud .dict .ddefmore{font:inherit;font-size:11.5px;color:var(--accent);background:none;
+#cloud .dict .ddefmore{font:inherit;font-size:11.5px;color:var(--link,var(--accent));background:none;
   border:none;padding:0;margin:1px 0 2px 10px;cursor:pointer}
 #cloud .dict .ddefmore:hover{text-decoration:underline}
 #defmode:disabled,#defmt:disabled{opacity:.5;cursor:default}
@@ -1216,7 +1216,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    not move when the column opens or when a lookup lands in it. */
 #chside{flex:1 1 0;min-width:260px;max-width:480px;overflow-y:auto;
   -webkit-overflow-scrolling:touch;contain:size;
-  border:1px solid var(--rule);border-radius:9px;background:var(--hl);
+  border:1px solid var(--rule);border-radius:9px;background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
   padding:10px 12px;margin:0}
 #chside .anote{margin:0 0 8px}
 /* the source tools are ruled off like the panel's blocks */
@@ -1250,7 +1250,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    alone is 2.3 in all three. */
 #chside .svb{color:var(--dim);font-size:12px;margin-top:1px}
 #chside .svb .snote{color:color-mix(in srgb,var(--dim) 60%,var(--faint))}
-#chside .svb .smiss{color:var(--warn);display:flex;gap:4px}
+#chside .svb .smiss{color:var(--warn-ink,var(--warn));display:flex;gap:4px}
 #chside .svb .smiss .sml{flex:0 0 auto}
 #chside .svb .smis{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 #chside .svb .smis>span{display:block}
@@ -1258,13 +1258,13 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #chside .sput button{font:inherit;font-size:11px;color:var(--dim);
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;
   padding:2px 7px;cursor:pointer}
-#chside .sput button:hover{color:var(--accent);border-color:var(--accent)}
+#chside .sput button:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 #chside .sput button.sgap{border-style:dashed}
 #chside .snone{color:var(--faint);font-style:italic;font-size:12.5px}
 /* a machine's reading that failed: the translator's own reason, then where to act on it (a0.8.4) */
 .mtfail .mtnext{display:block;margin-top:4px}
-.mtfail a[data-mt-settings]{color:var(--accent,inherit);text-decoration:underline;font-style:normal}
-#chside .shere{color:var(--accent);font-weight:600}
+.mtfail a[data-mt-settings]{color:var(--link,var(--accent,inherit));text-decoration:underline;font-style:normal}
+#chside .shere{color:var(--link,var(--accent));font-weight:600}
 #chside .sllmctl{display:grid;gap:6px}
 #chside .sllmctl textarea{box-sizing:border-box;width:100%;min-height:64px;resize:vertical;
   font:inherit;font-size:13px;line-height:1.45;color:var(--ink);background:var(--bg);
@@ -1273,7 +1273,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #chside .sllmactions button{font:inherit;font-size:11.5px;color:var(--dim);
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;
   padding:3px 8px;cursor:pointer}
-#chside .sllmactions button:first-child{color:var(--accent);border-color:var(--accent)}
+#chside .sllmactions button:first-child{color:var(--link,var(--accent));border-color:var(--accent)}
 #chside .sllmactions button:hover{filter:brightness(1.08)}
 #chside .sllmactions button:disabled{opacity:.55;cursor:wait}
 #chside .sllmstat{font-size:11.5px;color:var(--faint)}
@@ -1282,15 +1282,15 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 /* the row that copies the prompt (lib/llmrow.js): a small button in the accent,
    like the ones it stood among, with its size and its reminder under it */
 #chside .llmrow{margin:0;font-size:11.5px}
-#chside .llmrow-bar button{font:inherit;font-size:11.5px;color:var(--accent);
+#chside .llmrow-bar button{font:inherit;font-size:11.5px;color:var(--link,var(--accent));
   background:var(--bg);border:1px solid var(--accent);border-radius:5px;
   padding:3px 8px;cursor:pointer}
 #chside .llmrow-bar button:hover{filter:brightness(1.08)}
 #chside .llmrow-bar button:disabled{opacity:.55;cursor:wait}
 #chside .llmrow-hand textarea{font-size:11px}
-#chsrc.on{color:var(--accent)}
+#chsrc.on{color:var(--link,var(--accent))}
 #cloud .dict .mtout{color:var(--ink)}
-#cloud .dict .mtout .mthere{color:var(--accent);font-weight:600}
+#cloud .dict .mtout .mthere{color:var(--link,var(--accent));font-weight:600}
 #cloud .dict .mtout .mthere.mtmaybe{font-weight:400;text-decoration:underline;
   text-decoration-style:dotted;color:var(--ink)}
 #cloud .dict .dpair{margin:0 0 6px}
@@ -1305,7 +1305,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #cloud .dict .dmore{display:block;margin:7px auto 0;font:inherit;font-size:11.5px;
   color:var(--dim);background:var(--bg);border:1px solid var(--rule);
   border-radius:5px;padding:3px 10px;cursor:pointer}
-#cloud .dict .dmore:hover{color:var(--accent);border-color:var(--accent)}
+#cloud .dict .dmore:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 #cloud .dict .dmore:disabled{cursor:wait;opacity:.65}
 /* A dictionary entry for a common word runs long, and two panels in one
    cloud can outgrow the screen -- at which point the buttons under them are
@@ -1318,7 +1318,7 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 header #lookupset{font:inherit;font-size:12.5px;color:var(--dim);
   text-decoration:none;border:1px dashed var(--rule);border-radius:7px;
   padding:4px 9px;white-space:nowrap}
-header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
+header #lookupset:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* THE PANEL GROWS TO THE WINDOW, THEN SCROLLS (a0.8.7, the browser-tests lane's mt_choice): a fixed 44vh held the panel short of the room it had, so whatever a0.8.7 added above the machine's reading pushed the reading and its credit past the panel's scroll edge at 1280x900.  The placing (placeCloud) cuts the panel to the room on its side; this is only the backstop for a cloud not placed yet. */
 #cloud .dict{max-height:calc(100vh - 32px);overflow-y:auto}
 #cloud .dwait{color:var(--faint);font-style:italic}
@@ -1327,7 +1327,7 @@ header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
   background:var(--bg);border:1px solid var(--rule);border-radius:5px;
   padding:3px 8px;cursor:pointer}
 #cloud .mkcard:hover,#cloud .mkcopy:hover,#cloud .mkedit:hover{
-  color:var(--accent);border-color:var(--accent)}
+  color:var(--link,var(--accent));border-color:var(--accent)}
 
 /* while a modifier key is held, the word under the cursor shows it is the
    card-sized unit (alt-click / ctrl-click opens the dashboard) */
@@ -1339,7 +1339,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
 .adir{display:flex;gap:6px;flex-wrap:wrap}
 #anki .dbtn,.dbtn{font:inherit;font-size:12.5px;color:var(--dim);background:transparent;
   border:1px solid var(--rule);border-radius:16px;padding:4px 11px;cursor:pointer}
-#anki .dbtn:hover,.dbtn:hover{border-color:var(--accent);color:var(--accent)}
+#anki .dbtn:hover,.dbtn:hover{border-color:var(--accent);color:var(--link,var(--accent))}
 #anki .dbtn.on,.dbtn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 #anki #aopptr{margin-top:6px}
 /* ---- the anki card dashboard -------------------------------------------- */
@@ -1355,7 +1355,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
 .ahead{display:flex;align-items:center;gap:10px;color:var(--dim);
   font-size:12px;letter-spacing:.12em;text-transform:uppercase;
   margin-bottom:12px}
-.ahead #aref{color:var(--accent);
+.ahead #aref{color:var(--link,var(--accent));
   font-family:ui-monospace,Menlo,monospace;font-feature-settings:'locl' 0;
   letter-spacing:0}
 .ahead .sp{flex:1}
@@ -1389,8 +1389,8 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
    all read as the plain buttons beside them. */
 #anki #asave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #anki #asave:hover{filter:brightness(1.08)}
-#asave .kbd,#chsave .kbd{opacity:.7;font-size:11px}
-#astat{color:var(--accent);font-size:12.5px}
+#asave .kbd,#chsave .kbd{font-size:11px}
+#astat{color:var(--link,var(--accent));font-size:12.5px}
 #apvframe{width:100%;height:430px;border:1px solid var(--rule);
   border-radius:10px;background:var(--bg)}
 #apvrow[hidden]{display:none}
@@ -1433,7 +1433,7 @@ body.altdown .wd:hover{background:var(--hl);border-radius:3px;
    three-state pill colours are --ok / --warn / --danger, which every theme
    restates.  color-mix() carries the three pill borders, as it already
    carries the kana contrast, the dirty-edit ring and the source note.     */
-header #narr.cta{border-color:var(--accent);color:var(--accent)}
+header #narr.cta{border-color:var(--accent);color:var(--link,var(--accent))}
 #narrback{position:fixed;inset:0;z-index:88;background:rgba(0,0,0,.32)}
 #narrback[hidden]{display:none}
 /* Wider than the 700px it was, because a row now has an action column beside
@@ -1454,7 +1454,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 #narrbox>.ahead{flex:0 0 auto}
 #narrbox .nmain{flex:1 1 auto;min-height:0;overflow-y:auto;
   -webkit-overflow-scrolling:touch;padding:0 2px}
-#narrbox .ahead #nref{color:var(--accent);letter-spacing:0;text-transform:none}
+#narrbox .ahead #nref{color:var(--link,var(--accent));letter-spacing:0;text-transform:none}
 /* close stays in reach while the list scrolls under it: the same sticky foot
    the chunk sheet uses, with nothing under the button (see the comment there:
    a padding below it drew a sliver of the row beneath at some window heights) */
@@ -1471,7 +1471,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
   font:inherit;font-size:13px;line-height:1.2;padding:6px 11px;
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
   border-radius:6px;cursor:pointer;white-space:nowrap;text-decoration:none}
-#narrbox button:hover,#narrbox .nbtn:hover{border-color:var(--accentlt);color:var(--accent)}
+#narrbox button:hover,#narrbox .nbtn:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 #narrbox button.primary,#narrbox .nbtn.primary{background:var(--accent);
   color:var(--accent-fg);border-color:var(--accent)}
 #narrbox button.primary:hover,#narrbox .nbtn.primary:hover{filter:brightness(1.08);
@@ -1501,8 +1501,8 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 #narrbox .nmenu a,#narrbox .nmenu .nimport{display:block;padding:6px 9px;
   border-radius:5px;color:var(--ink);text-decoration:none;cursor:pointer;
   font-size:12.5px;white-space:nowrap}
-#narrbox .nmenu a:hover,#narrbox .nmenu .nimport:hover{background:var(--hl);
-  color:var(--accent)}
+#narrbox .nmenu a:hover,#narrbox .nmenu .nimport:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);
+  color:var(--link,var(--accent))}
 #narrbox .nmenu a[hidden]{display:none}
 /* the panel had no select rule at all, so two 147-option pickers stood in a
    themed sheet as raw browser widgets; this is the fold sheet's rule */
@@ -1552,7 +1552,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 /* the page on screen is from before */
 #narrbox .nredo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   margin-bottom:10px;padding:8px 12px;border-radius:8px;font-size:12.5px;
-  color:var(--ink);background:var(--hl);border:1px solid var(--accentlt)}
+  color:var(--ink);background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border:1px solid var(--accentlt)}
 #narrbox .nredo[hidden]{display:none}
 
 /* the sections that open from the head */
@@ -1600,7 +1600,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 #narrbox .ntog{grid-column:1;display:flex;flex-direction:column;
   align-items:flex-start;gap:3px;min-width:0;padding:0;border:0;background:none;
   color:var(--ink);font:inherit;text-align:start;cursor:pointer}
-#narrbox .ntog:hover{border-color:transparent;color:var(--accent)}
+#narrbox .ntog:hover{border-color:transparent;color:var(--link,var(--accent))}
 #narrbox .ntog:focus-visible{outline:2px solid var(--accentlt);outline-offset:3px;
   border-radius:4px}
 #narrbox .nkick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1630,7 +1630,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
    a guess, red for gone */
 #narrbox .tag{font-size:11px;white-space:nowrap;border-radius:5px;padding:1px 6px}
 #narrbox .tag.good{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
-#narrbox .tag.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+#narrbox .tag.warn{color:var(--warn-ink,var(--warn));border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 #narrbox .tag.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
 #narrbox .tag.id{font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
 
@@ -1674,7 +1674,7 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 #naskbox .naskrow{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 #naskbox button{font:inherit;font-size:13px;padding:6px 11px;border:1px solid var(--rule);
   background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
-#naskbox button:hover{border-color:var(--accentlt);color:var(--accent)}
+#naskbox button:hover{border-color:var(--accentlt);color:var(--link,var(--accent))}
 #naskbox button:disabled{opacity:.45;cursor:not-allowed}
 #naskbox button.primary{background:var(--accent);color:var(--accent-fg);
   border-color:var(--accent)}
@@ -1731,13 +1731,13 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 #fdbox #fdlist{flex-direction:column;align-items:flex-start;gap:6px}
 /* the only thing the sheet ever says back, and a refusal has to look like one:
    every sibling gives its status line a size, a colour and a .bad */
-#fdbox #fdstat{font-size:12.5px;color:var(--accent)}
+#fdbox #fdstat{font-size:12.5px;color:var(--link,var(--accent))}
 #fdbox #fdstat.bad{color:var(--danger)}
 #fdbox .fdrun{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #fdbox .fdrun .fdsee{border:0;background:none;padding:2px 0;color:var(--ink);
   text-align:start;white-space:normal;text-decoration:underline dotted;
   text-underline-offset:3px}
-#fdbox .fdrun .fdsee:hover{color:var(--accent)}
+#fdbox .fdrun .fdsee:hover{color:var(--link,var(--accent))}
 
 /* ---- the outline a stretch of the book is picked from (outlinePicker) ----
    The same control in the fold sheet, the sections sheet and the narration
@@ -1763,13 +1763,13 @@ header #narr.cta{border-color:var(--accent);color:var(--accent)}
 .olr:hover{box-shadow:inset 0 0 0 1px var(--rule);background:var(--card)}
 .oltw{flex:0 0 22px;height:26px;display:inline-flex;align-items:center;
   justify-content:center;border-radius:5px;color:var(--faint);font-size:11px}
-.oltw:hover{background:var(--hl);color:var(--accent)}
+.oltw:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);color:var(--link,var(--accent))}
 li[aria-expanded] > .olr > .oltw::before{content:"\25B8";transition:transform .12s}
 li[aria-expanded="true"] > .olr > .oltw::before{transform:rotate(90deg)}
 .olk{flex:0 0 auto;color:var(--dim);font-size:12px;white-space:nowrap;
   font-variant-numeric:tabular-nums}
 li.ol-ch > .olr > .olk{color:var(--ink);font-weight:600}
-li.ol-sec > .olr > .olk{color:var(--accent)}
+li.ol-sec > .olr > .olk{color:var(--link,var(--accent))}
 .olt{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
   font-family:var(--tl-font,serif);font-size:15px;line-height:1.8;color:var(--ink)}
 li.ol-ch > .olr > .olt,li.ol-sec > .olr > .olt{font-size:14px}
@@ -1781,8 +1781,8 @@ li.ol-ch > .olr > .olt,li.ol-sec > .olr > .olt{font-size:14px}
 .oltag.olend{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .oltag.olfold{border-style:dashed}
 .oltag.olrec{font-family:ui-monospace,Menlo,monospace}
-li.in > .olr{background:var(--hl)}
-li.in > .olr:hover{background:var(--hl)}
+li.in > .olr{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+li.in > .olr:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 li.part > .olr{box-shadow:inset 3px 0 0 var(--accent)}
 li[aria-disabled="true"] > .olr{cursor:default}
 li[aria-disabled="true"] > .olr > .olk,li[aria-disabled="true"] > .olr > .olt{opacity:.5}
@@ -1825,7 +1825,7 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #secbox button.primary{background:var(--accent);color:var(--accent-fg);
   border-color:var(--accent)}
 #secbox #secpick{margin:0 0 6px}
-#secbox #secstat{font-size:12.5px;color:var(--accent)}
+#secbox #secstat{font-size:12.5px;color:var(--link,var(--accent))}
 #secbox #secstat.bad{color:var(--danger)}
 /* ---- the region sheet: a stretch of the book glossed by an LLM.  The fold
    sheet's box and backdrop, restated for this id for the reason the sections
@@ -1879,7 +1879,7 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 /* the sheet's help and labels are read, not only seen: --faint is 2.9:1 on the light ground */
 #rgbox .anote,#rgbox .olhint,#rgbox .alab{color:var(--dim)}
 #rgbox .anote#rgownsay,#rgbox .anote#rgownest{color:var(--ink)}
-#rgbox #rgownsay a{color:var(--accent)}
+#rgbox #rgownsay a{color:var(--link,var(--accent))}
 #rgbox #rgownbar{width:100%;height:8px;margin:6px 0 2px;accent-color:var(--accent)}
 #rgbox #rgownbar[hidden],#rgbox #rgownline:empty{display:none}
 #rgbox #rgownline{white-space:pre-line}
@@ -1889,7 +1889,7 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #rgbox .nrow button[hidden]{display:none}
 /* the count sits on the button's corner, outside the row's width: inside, it sent the header to a third row and the
    page down with it, at every job's start and end */
-#rgn .rgnjob{font-size:11px;color:var(--accent);margin-inline-start:4px}
+#rgn .rgnjob{font-size:11px;color:var(--link,var(--accent));margin-inline-start:4px}
 html:not([data-mode=mobile]) header #rgn{position:relative}
 html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;margin:0;line-height:1.3;padding:0 5px;
   border-radius:8px;background:var(--accent);color:var(--accent-fg);pointer-events:none}
@@ -1900,10 +1900,10 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 #rgbox #rgreport{font-size:12.5px;line-height:1.5;color:var(--ink)}
 #rgbox #rgreport .rgsaid{white-space:pre-line}
 #rgbox #rgreport .rgsaid.bad{color:var(--danger)}
-#rgbox #rgreport b{color:var(--accent)}
+#rgbox #rgreport b{color:var(--link,var(--accent))}
 #rgbox #rgreport details{margin-top:6px;border-top:1px solid var(--rule);padding-top:4px}
 #rgbox #rgreport summary{cursor:pointer;color:var(--dim)}
-#rgbox #rgreport summary:hover{color:var(--accent)}
+#rgbox #rgreport summary:hover{color:var(--link,var(--accent))}
 #rgbox #rgreport ul{margin:4px 0 0;padding-inline-start:18px;max-height:200px;
   overflow:auto;overscroll-behavior:contain}
 #rgbox #rgreport li{margin:2px 0;overflow-wrap:anywhere}
@@ -1932,7 +1932,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 #bmbox button:hover{border-color:var(--accent)}
 #bmbox #bmsave{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #bmbox #bmsave:hover{filter:brightness(1.08)}
-#bmstat{font-size:12.5px;color:var(--accent)}
+#bmstat{font-size:12.5px;color:var(--link,var(--accent))}
 #bmstat.bad{color:var(--danger)}
 /* ---- writing a chunk ----------------------------------------------------
    Always on, as it is in the video player: there is no mode to turn on first,
@@ -1945,7 +1945,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   padding:3px 6px;border:1px solid var(--rule);border-radius:6px;
   background:var(--card);color:var(--dim);cursor:pointer;
   box-shadow:0 2px 6px rgba(0,0,0,.14)}
-#chpen:hover{color:var(--accent);border-color:var(--accent)}
+#chpen:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 #chpen[hidden]{display:none}
 #chback{position:fixed;inset:0;z-index:88;background:rgba(0,0,0,.32)}
 #chback[hidden]{display:none}
@@ -2002,7 +2002,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   #chside{order:2;flex:0 0 auto;min-width:0;max-width:none;contain:none;
     overflow:visible}
 }
-#chbox .ahead #chref{color:var(--accent);letter-spacing:0;text-transform:none;
+#chbox .ahead #chref{color:var(--link,var(--accent));letter-spacing:0;text-transform:none;
   font-family:ui-monospace,Menlo,monospace;font-feature-settings:'locl' 0}
 /* "transliteration" and "pronunciation" are the labels here, not "front" */
 #chbox .alab{flex:0 0 92px}
@@ -2055,11 +2055,11 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 .gap{display:flex;align-items:center;gap:6px;min-height:16px;
   margin:-16px 0 2px;flex-wrap:wrap}
 .gap.last{margin:8px 0 30px}
-.gap .plus{opacity:.5;transition:opacity .12s;font-size:12px;line-height:1;
+.gap .plus{font-size:12px;line-height:1;
   padding:1px 7px;border:1px dashed var(--rule);border-radius:10px;
   background:none;color:var(--faint);cursor:pointer}
-.gap:hover .plus,.gap .plus:focus{opacity:1}
-.gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.gap:hover .plus,.gap .plus:focus{color:var(--dim)}
+.gap .plus:hover{border-style:solid;border-color:var(--accent);color:var(--link,var(--accent))}
 /* the same pill in the seam and on a fold bar: one note looks like one note
    wherever the page has had to put it */
 .gap .mark,.fnotes .mark{font:inherit;font-size:11.5px;line-height:1.3;
@@ -2067,8 +2067,8 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   border:1px solid var(--rule);border-radius:10px;background:var(--card);
   color:var(--dim);max-width:min(52ch,80%);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
-.gap .mark:hover,.fnotes .mark:hover{border-color:var(--accent);color:var(--accent)}
-.gap .mark::before,.fnotes .mark::before{content:'\270e\00a0';color:var(--accent)}
+.gap .mark:hover,.fnotes .mark:hover{border-color:var(--accent);color:var(--link,var(--accent))}
+.gap .mark::before,.fnotes .mark::before{content:'\270e\00a0';color:var(--link,var(--accent))}
 .gap .mark.adrift,.fnotes .mark.adrift{border-style:dashed}
 /* A LOOK AT A NOTE BEFORE IT IS OPENED.  The mark is a pill cut to one line
    with an ellipsis, and opening it covers the whole page with the studio: a
@@ -2082,7 +2082,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   overflow:hidden;background:var(--card);border:1px solid var(--rule);
   border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:8px 12px;
   font-size:12.5px;line-height:1.5;color:var(--ink);text-align:start}
-#ntpeek .pkt{color:var(--accent);font-weight:600;font-size:13px;
+#ntpeek .pkt{color:var(--link,var(--accent));font-weight:600;font-size:13px;
   unicode-bidi:plaintext;overflow-wrap:anywhere}
 #ntpeek .pkx{margin-top:3px;white-space:pre-line;unicode-bidi:plaintext;
   overflow-wrap:anywhere}
@@ -2098,7 +2098,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 #ntbox .ahead{flex:0 0 auto;padding:10px 14px;border-bottom:1px solid var(--rule);
   display:flex;align-items:center;gap:8px;font-size:12px;color:var(--faint);
   letter-spacing:.06em;text-transform:uppercase}
-#ntbox #nttitle{color:var(--accent);letter-spacing:0;text-transform:none;
+#ntbox #nttitle{color:var(--link,var(--accent));letter-spacing:0;text-transform:none;
   font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ntbox button{font:inherit;font-size:13px;padding:4px 10px;
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
@@ -2193,11 +2193,11 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
    in the monospace the rest of the toolbox gives a file name and a quoted
    character -- got: and want: are meant to be read one under the other. */
 #chstat{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
-  font-size:12px;color:var(--accent);white-space:pre-wrap;
+  font-size:12px;color:var(--link,var(--accent));white-space:pre-wrap;
   overflow-x:auto;max-width:100%;line-height:1.55}
 #chstat.bad{color:var(--danger)}
 #chstat .fid{color:var(--dim)}
-#chstat .warn{color:var(--warn)}
+#chstat .warn{color:var(--warn-ink,var(--warn))}
 /* the build stamp says which reader this is; beside it, when an edit has just
    made the PDF older than the text, what to run to catch it up */
 #pdfstale{font-size:11px;color:var(--danger);cursor:help}
@@ -2237,7 +2237,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
   font-size:11px;cursor:pointer;color:var(--dim);background:var(--bg);
   border:1px solid var(--rule);border-radius:6px;padding:0;
   transition:transform .12s ease}
-.tocfold:hover{color:var(--accent);border-color:var(--accent)}
+.tocfold:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 .tocgrp.closed > .tocch > .tocfold,.tocsgrp.closed > .tocsec > .tocfold{
   transform:rotate(-90deg)}
 .tocchl{flex:0 0 auto}
@@ -2247,7 +2247,7 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 .tocedit{flex:0 0 auto;font:inherit;font-size:11px;padding:3px 7px;cursor:pointer;
   color:var(--dim);background:var(--bg);border:1px solid var(--rule);
   border-radius:6px}
-.tocedit:hover{color:var(--accent);border-color:var(--accent)}
+.tocedit:hover{color:var(--link,var(--accent));border-color:var(--accent)}
 /* a section's own row, and its paragraphs stepped in under it so the depth
    is visible without a guide line */
 .tocsec{position:sticky;top:31px;z-index:1;display:flex;align-items:center;
@@ -2262,17 +2262,17 @@ html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;
 .tocbar2 button{font:inherit;font-size:12px;padding:4px 10px;cursor:pointer;
   border:1px solid var(--rule);border-radius:6px;
   background:var(--bg);color:var(--ink)}
-.tocbar2 button:hover{border-color:var(--accent);color:var(--accent)}
+.tocbar2 button:hover{border-color:var(--accent);color:var(--link,var(--accent))}
 .tocch{position:sticky;top:0;z-index:2;background:var(--card);color:var(--dim);
   font-size:12px;letter-spacing:.05em;padding:7px 12px;
   display:flex;align-items:center;gap:8px;
   border-bottom:1px solid var(--rule)}
 a.toce{display:flex;gap:10px;align-items:baseline;text-decoration:none;
   color:var(--ink);padding:10px 12px;border-bottom:1px solid var(--rule)}
-a.toce:hover{background:var(--hl)}
-a.toce:focus{background:var(--hl);outline:2px solid var(--accent);outline-offset:-2px}
+a.toce:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+a.toce:focus{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);outline:2px solid var(--accent);outline-offset:-2px}
 a.toce .tocn{flex:0 0 auto;font-family:var(--tl-font,serif);font-size:14px;
-  color:var(--accent)}
+  color:var(--link,var(--accent))}
 a.toce .toci{flex:1;font-family:var(--tl-font,serif);font-size:16px;line-height:1.8;
   text-align:start;overflow-wrap:anywhere}
 #toclist a.toce[hidden],#toclist .tocch[hidden]{display:none}
@@ -2308,9 +2308,9 @@ a.toce .toci{flex:1;font-family:var(--tl-font,serif);font-size:16px;line-height:
 a.dlopt{display:block;text-decoration:none;color:var(--ink);
   padding:11px 14px;border-bottom:1px solid var(--rule)}
 a.dlopt:last-child{border-bottom:none}
-a.dlopt:hover{background:var(--hl)}
-a.dlopt:focus{background:var(--hl);outline:2px solid var(--accent);outline-offset:-2px}
-a.dlopt b{display:block;font-size:14px;font-weight:600;color:var(--accent)}
+a.dlopt:hover{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
+a.dlopt:focus{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);outline:2px solid var(--accent);outline-offset:-2px}
+a.dlopt b{display:block;font-size:14px;font-weight:600;color:var(--link,var(--accent))}
 a.dlopt span{display:block;font-size:12.5px;line-height:1.55;color:var(--dim);
   margin-top:3px}
 /* the one number a browser will not warn anybody about */

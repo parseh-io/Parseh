@@ -30,7 +30,7 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
   padding-left:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));padding-right:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px))}
 .ad-listbar input{flex:1 1 auto;min-width:0}
 .ad-listbar .dk-btn{flex:none}
-.ad-listbar #ad-select[aria-pressed=true]{background:var(--accent,#be3455);color:#fff;border-color:var(--accent,#be3455)}
+.ad-listbar #ad-select[aria-pressed=true]{background:var(--accent,#be3455);color:var(--accent-fg,#fff);border-color:var(--accent,#be3455)}
 .ad-chips{display:flex;flex-wrap:wrap;gap:6px}
 .ad-chips:empty{display:none}
 .ad-chip{display:inline-flex;align-items:center;gap:4px;padding-left:12px;border:1px solid var(--dk-rule);border-radius:24px;font-size:14px;background:var(--dk-bg)}
@@ -60,7 +60,7 @@ html[data-form=short] body.ad-selecting #ad-panes>.dk-panes-row>[data-pane=a]{pa
 .ad-pv{border:1px solid var(--dk-rule);border-radius:12px;padding:12px;overflow-x:auto}
 .ad-facts{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .ad-facts a{display:inline-flex;align-items:center;min-height:48px}
-.ad-err{color:#b3261e}
+.ad-err{color:var(--danger,#b3261e)}
 .ad-oneacts{display:flex;gap:8px}
 .ad-oneacts .dk-btn{flex:1 1 0}
 #ad-panes.dk-two>.dk-panes-row>[data-pane=a]{padding-right:12px}
@@ -138,7 +138,7 @@ html[data-form=wide] .exa-tiles{grid-template-columns:1fr 1fr 1fr}
 .exa-tile span{font-size:13px;color:var(--dk-dim)}
 .exa-tile.exa-paste{border-style:dashed;border-width:2px;border-color:var(--dk-accent)}
 .exa-pastebox textarea{min-height:40vh;font-family:ui-monospace,monospace;font-size:14px}
-.exa-said{color:#b3261e;margin:6px 0 0}
+.exa-said{color:var(--danger,#b3261e);margin:6px 0 0}
 .exa-said:empty{display:none}
 .exa-hint{color:var(--dk-dim);font-size:14px;margin:0 0 8px}
 /* the form's own toasts and nested sheets sit above the big sheet */

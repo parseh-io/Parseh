@@ -12,7 +12,7 @@
 .addvid .stt-title b{font-weight:600}
 .addvid .stt-opt{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .addvid .stt .fieldnote{margin-top:6px;overflow-wrap:anywhere;color:var(--dim)}
-.addvid .stt .fieldnote.warn{color:var(--warn)}
+.addvid .stt .fieldnote.warn{color:var(--warn-ink,var(--warn))}
 .addvid .stt p.fieldnote{margin:6px 0 0}
 .addvid .stt .row{margin-top:10px}
 .addvid .stt label.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;
@@ -108,11 +108,11 @@
   border:1px solid var(--rule);border-radius:10px;background:var(--boxbg);padding:8px}
 .stt-caption{padding:8px 6px;border-bottom:1px solid var(--rule);border-inline-start:3px solid transparent}
 .stt-caption:last-of-type{border-bottom:0}
-.stt-caption.asr-playing{border-left-color:var(--accent);background:var(--hl)}
+.stt-caption.asr-playing{border-left-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .stt-caption>p{margin:4px 0 0;font-size:16px;line-height:1.9;white-space:pre-wrap}
 .stt-review-clock{font:inherit;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--dim);direction:ltr;unicode-bidi:isolate;
   background:transparent;border:0;padding:2px 4px;border-radius:4px;cursor:pointer}
-.stt-review-clock:hover{color:var(--accent)}
+.stt-review-clock:hover{color:var(--link,var(--accent))}
 .stt-review-word{font:inherit;color:inherit;background:transparent;padding:1px 2px;border:1px solid transparent;border-radius:4px;cursor:pointer}
 .stt-review-word:hover{background:var(--hl)}
 .stt-review-word.asr-low{border:1px dashed var(--warn,currentColor)}
@@ -195,7 +195,7 @@
 .stt-walk{margin-block:8px 12px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--boxbg)}
 .stt-walk h4{margin:0 0 8px;font-size:13px}
 .stt-walk-summary{margin:0 0 8px;font-size:13px;line-height:2}
-.stt-walk-chip[aria-pressed=true]{background:var(--hl);border-color:var(--accent)}
+.stt-walk-chip[aria-pressed=true]{background:var(--hl);--link:var(--on-hl);--faint:var(--dim);border-color:var(--accent)}
 .stt-walk-chip:disabled{opacity:.5}
 .stt-walk-bulk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:8px}
 .stt-walk-bulk label{display:flex;align-items:center;gap:5px;margin:0;font-size:13px}
@@ -210,7 +210,7 @@
 .stt-walk-card progress{width:100%;height:6px;margin-bottom:8px}
 .stt-walk-head{margin:0 0 8px;font-size:15px}
 .stt-walk-agree{color:var(--ok)}
-.stt-walk-unsure,.stt-walk-none{color:var(--warn)}
+.stt-walk-unsure,.stt-walk-none{color:var(--warn-ink,var(--warn))}
 .stt-walk-caption{margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--boxbg);font-size:17px;line-height:1.9;white-space:pre-wrap}
 .stt-walk-caption mark{background:var(--hl);color:inherit;padding:0 2px;border-radius:3px;outline:1px solid var(--accent)}
 .stt-walk-heard{margin:6px 0;font-size:13px;color:var(--dim)}
@@ -242,7 +242,7 @@
 .stt-review-word.asr-noanswer{border:1px dotted var(--danger,currentColor)}
 .stt-review-word.asr-noanswer::after{content:'✗';font-size:11px;margin-inline-start:3px}
 /* the model's answer for the word was read loosely (asrwalk.js loose()): a mark of its own, in front, so that it sits beside any outcome mark */
-.stt-review-word.asr-loose::before{content:'≈';font-size:11px;margin-inline-end:3px;color:var(--warn,currentColor)}
+.stt-review-word.asr-loose::before{content:'≈';font-size:11px;margin-inline-end:3px;color:var(--warn-ink,var(--warn,currentColor))}
 .stt-review-word.asr-accepted::after{content:'✓'}
 .stt-review-word.asr-walking{background:var(--hl)}
 /* where you are in the external chatbot review: five steps, the ones done ticked, the one you are on marked */

@@ -73,7 +73,7 @@ if(document.readyState==='loading')document.write('<link rel="stylesheet" href="
   border: 1px solid var(--chrome-line); border-radius: 6px;
   padding: .18rem .55rem; background: transparent;
 }
-.nfull:hover { color: var(--accent); border-color: var(--accent); }
+.nfull:hover { color: var(--link,var(--accent)); border-color: var(--accent); }
 /* printed, the header is chrome and the sheet is the page */
 @media print {
   .nhead { display: none; }

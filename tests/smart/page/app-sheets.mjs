@@ -3,9 +3,9 @@
    The sheet is opened by a finger in each of the device's seven forms; a check is a rule over the pages of its group and the
    forms, as in app-pages.mjs. */
 import { page, APP_FORMS } from '../stage.mjs';
-import { look, nameless, insets, notch, GROUPS, OPENED, book, goTo } from './app-looks.mjs';
+import { look, nameless, insets, notch, GROUPS, ABSENT, OPENED, book, goTo } from './app-looks.mjs';
 
-const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/];
+const REFUSED = [/\/timings\.json$/, /__add\/book\?book=$/, ABSENT];
 const GEAR = '.dk-bar-gear';
 const open = t => t.see(() => [...document.querySelectorAll('.pg-panel')].some(e => !e.hidden && e.getClientRects().length));
 /* a kit sheet covers the bar: the ⚙ is asked for on the pages as they are, and while one edits */

@@ -1633,8 +1633,8 @@ def _card_style(fields, key):
         size = default_size
     shade = (fields.get(key + "-shade") or ("subdued" if secondary else "primary")).lower()
     colours = {"primary": "var(--ink)", "subdued": "var(--graytx)",
-               "muted": "color-mix(in srgb,var(--graytx) 72%,transparent)",
-               "accent": "var(--accent)"}
+               "muted": "color-mix(in srgb,var(--graytx) 89%,transparent)",      # (4.6 : 1 or more in every theme)
+               "accent": "var(--link)"}
     colour = colours.get(shade, shade if re.fullmatch(r"#[0-9a-f]{6}", shade) else colours["primary"])
     return ' style="font-size:%d%%;color:%s"' % (size, esc(colour))
 

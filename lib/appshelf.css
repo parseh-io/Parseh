@@ -10,9 +10,7 @@ html[data-app][data-form=wide] .m-doors{grid-template-columns:repeat(var(--hub-w
 html[data-app][data-form=wide] .m-more-doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 html[data-app][data-form=short] .m-more-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 html[data-app] a.m-door.app-settings-door{border-style:solid;background:var(--card)}
-html[data-app] .m-tags .tag.app-warn{border-color:#b7791f;color:#8a5a12}
-html[data-app][data-theme=dark] .m-tags .tag.app-warn{color:#e8b25e}
-@media (prefers-color-scheme:dark){html[data-app]:not([data-theme]) .m-tags .tag.app-warn{color:#e8b25e}}
+html[data-app] .m-tags .tag.app-warn{border-color:#b7791f;color:var(--warn-ink,#8a5a12)}
 
 /* Add (decision 4; review lane F2, D3): the kit's shelf head draws it (Devkit.shelfHead: "+ Add a book" beside the
    title on a tablet, one floating "+ Add" on a phone, lib/devkit.css); here only the empty shelf's door */
@@ -55,14 +53,12 @@ html[data-app] body[data-page=index] .card .dates{font-size:13px}
    four shelves (docs/app-ui.md "What a device holds (4A)": the shelves) */
 .app-else{border:2px dashed var(--dk-rule,#d9cdd2)!important;background:transparent!important;box-shadow:none!important;
   cursor:pointer;display:flex;flex-direction:column;gap:4px}
-.app-else .m-btitle,.app-else .m-blat{opacity:.72}
 .app-else .ah-where{font-size:14px;color:var(--dk-ink,inherit)}
 .app-else .ah-cardrow{display:flex;gap:8px;justify-content:flex-end;margin-top:auto;padding-top:6px}
 .app-else .ah-cardrow[hidden]{display:none}
 .app-else .ah-state{font-size:14px;color:var(--dk-dim,#635358)}
 .app-else .ah-state:empty{display:none}
-.app-else .ah-fail{display:block;color:#8a5a12}
-.app-else.ah-away{opacity:.8}
+.app-else .ah-fail{display:block;color:var(--warn-ink,#8a5a12)}
 .ah-elsewhere{display:contents}
 
 /* review lane F1 (D2, the owner's decision 3): the videos' shelf shows the videos, each channel a heading over its own

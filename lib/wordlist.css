@@ -65,7 +65,7 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wd-btn.wd-small{font-size:13px;padding:3px 10px;min-height:30px}
 /* ONE COLOURED THING IN A ROW (a0.8.5, the UI review H5): how far a word is is said in words, in the row's own
    colour; only a word due now has its time in the accent */
-.wl-is-due .wl-due{color:var(--accent,#be3455);font-weight:600}
+.wl-is-due .wl-due{color:var(--link,var(--accent,#be3455));font-weight:600}
 .wl-danger{color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
 .wl-danger:disabled{color:var(--dim,#6b5f65);border-color:var(--rule,#e3d9dd)}
 
@@ -96,7 +96,7 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 /* forgotten recently: a line under the counts (B2) and How far → Forgotten recently, which shows it alone */
 .wl-forgotten{margin-top:22px}
 .wl-forgotten-line{margin:-4px 0 8px;color:var(--dim,#6b5f65)}
-.wl-link{font:inherit;color:var(--accent,#be3455);background:none;border:0;padding:6px 2px;cursor:pointer;text-decoration:underline}
+.wl-link{font:inherit;color:var(--link,var(--accent,#be3455));background:none;border:0;padding:6px 2px;cursor:pointer;text-decoration:underline}
 .wl-only-forgotten .wl-forgotten{margin-top:8px}
 .wl-only-forgotten .wl-forget-all-line{display:none}
 .wl-forgot{padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
