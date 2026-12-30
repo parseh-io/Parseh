@@ -38,8 +38,9 @@ page('the search', {...at, open: SHOW}, async t => {
 page('the contents over the text, on a telephone', {...at, form: 'mobile', open: SHOW}, async t => {
   t.eq((await side(t)).right <= 0, true, 'they wait outside'); await t.press('[data-guide-side]'); await t.move(600); const s = await side(t); t.eq([s.left >= 0, s.right <= 390, await free(t, '.g-side')], [true, true, true], '☰ slides them over the page'); await t.tapAt(Math.round((s.right + 390) / 2), 400); await t.move(600); t.eq((await side(t)).right <= 0, true, 'a tap beside them puts them away'); t.eq(await t.see(() => !!document.elementFromPoint(20, 20).closest('.g-top')), true, 'and the bar is on top');
 });
-page('no page is wider than a telephone', {...at, form: 'mobile', open: true}, async t => {
-  const all = await t.see(() => [...document.querySelectorAll('#g-nav a')].map(a => a.pathname)), wide = []; for (const p of all) { await t.open(p); if (await t.sideways() > 0) wide.push(p + ' ' + await t.sideways()); } t.eq([all.length > 60, wide], [true, []], 'every page of it');
+const WALKS = 8;                                               // (one page test alone held the whole run up: 188 pages, one after another)
+for (let part = 0; part < WALKS; part++) page(`no page is wider than a telephone, part ${part + 1} of ${WALKS}`, {...at, form: 'mobile', open: true}, async t => {
+  const all = await t.see(() => [...document.querySelectorAll('#g-nav a')].map(a => a.pathname)), wide = []; for (const p of all.filter((_, i) => i % WALKS === part)) { await t.open(p); if (await t.sideways() > 0) wide.push(p + ' ' + await t.sideways()); } t.eq([all.length > 60, wide], [true, []], 'every page of this part');
 });
 
 /* ================================================================ what a page shows */
