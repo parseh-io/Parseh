@@ -9,7 +9,7 @@ under a lock, and found ready by every module after the first.  Without it (a pl
 process's own, removed when it ends.  The build is lib/bookbuild.py's own (html_only, no shelf page), in a second
 Python carrying this process's environment -- under the runner, its sandbox.
 
-Before this, a test that wanted built readers (test_mobile_pages, test_author) found them only where a person or
+Before this, a test that wanted built readers (test_mobile_pages) found them only where a person or
 tests/smoke.py had built them into tests/fixtures/ -- a write into the checkout.
 """
 import atexit
