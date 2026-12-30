@@ -596,8 +596,8 @@ def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to
         # A UNIT FIRST HEARD OF FROM A PARTNER has no row here to say its key: a config unit
         # (a setting, a place, a Review later flag) would be kept as a file-made unit at the
         # config file's path -- which refresh() then rebuilt as one, found no files in, and
-        # recorded as DELETED, handing a deletion on to the next partner (a0.7.1, found by
-        # tests/test_later_receive.py's three installs).  Its key is where it lives here.
+        # recorded as DELETED, handing a deletion on to the next partner (a0.7.1, found with
+        # three installs; tests/smart/fn/reader-later.py).  Its key is where it lives here.
         key = (row or {}).get("key")
         if key is None:
             try:

@@ -48,9 +48,9 @@ html.dk-keybar-on .dk-notice[data-dkit] a span { white-space: nowrap; overflow: 
    .dk-sheet:where([data-dkit]) -- :where() adds nothing to the specificity, so
    the pages' own rules over the kit's win as before.  A kit piece written by
    hand with one of those names carries the mark too: <div class="dk-row"
-   data-dkit>.  tests/kitmark.mjs holds the list: it reads the studio's own
-   files for the names, fails a rule here that names one without the mark, and
-   (in tests/app_rules.mjs) walks the pages for an
+   data-dkit>.  tests/smart/page/app-looks.mjs holds the list: it reads the studio's
+   own files for the names; app-theme.mjs beside it fails a rule here that names one
+   without the mark, and app-pages.mjs walks the pages for an
    element of the studio's that a kit rule styles. */
 
 :root{
@@ -92,7 +92,7 @@ body{
   --dk-page:var(--bg,var(--chrome-bg,#f3eff1));
   --dk-hl:var(--hl,color-mix(in srgb,var(--dk-accent) 16%,var(--dk-bg)));
 }
-/* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; found by tests/app_rules.mjs): the hub's and the shelves' bar,
+/* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; held by tests/smart/page/app-pages.mjs): the hub's and the shelves' bar,
    the studio's, the reader's and the player's header keep out of the notch.  A transparent border of the inset's
    height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
    app mode only, so a browser page is untouched. */

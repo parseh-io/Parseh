@@ -501,7 +501,7 @@ def _edits1(a, b):
 # THE MARKER'S BOUND (a0.8.3, after the second measurement of the Words fixes): what one request to the doors that mark
 # an exercise carries -- /words/api/judge's `accept` and `near` together, and recall's `forms` (/words/api/found).  The
 # doors refuse more (lib/wordspage.py, through judge_fits); make() never puts more in an exercise (judge_bound).  That
-# is the one invariant, tested in tests/test_wordgen_a083.py (JudgeBound) and tests/test_wordspage.py.  It was 50
+# is the one invariant, tested in tests/test_wordgen_a083.py (JudgeBound) and tests/smart/fn/words-routes.py.  It was 50
 # accepted and 200 near at the door, which rule (A) of fixes.md 12 outgrew (a typed word card takes every form and
 # synonym).  Sized from the a0.8.3 packs of the fifteen measured pairs: the longest lists were Turkish word cards
 # (1,362 answers with a synonym's forms, 27.8 KB) and a Turkish verb's own 941 forms -- the bound is about twice the

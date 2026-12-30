@@ -266,7 +266,7 @@ def _words(units):
 # PACE_STORE is assigned.  063bcbb4 made it a constant of the tree's root because a unit module that glosses in
 # process (test_glossdoubt) points no prefs.STORE and so wrote the checkout's config/: those modules assign PACE_STORE,
 # and an assigned PACE_STORE still wins.  The constant alone let a harness that points prefs.STORE and not PACE_STORE
-# (the ones inside tests/gloss_llm_book.mjs and analysis_drive.mjs) write the checkout's config/glosspace.json.  The estimate still measures afresh past
+# (two of the browser suites' own did) write the checkout's config/glosspace.json.  The estimate still measures afresh past
 # PACE_FRESH; Settings shows the kept measure, however old, with its date.
 PACE_MAX = 200                  # signatures kept: the newest
 PACE_FORMAT = 1                 # config/glosspace.json's number (lib/version.py, parseh-glosspace)

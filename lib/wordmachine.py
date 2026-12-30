@@ -57,7 +57,7 @@ TABLE_SQL = "CREATE TABLE IF NOT EXISTS machine (src_h INTEGER PRIMARY KEY, text
 META = "machine"
 TASK_KIND = "wordmachine"           # the resume kind (lib/tasks.py) and the pair's page's piece (lib/tasklist.js)
 # sentences asked at once: a Stop is heard within one batch (NLLB: about 4 s).  PARSEH_WORDMACHINE_BATCH sets it for a
-# suite that stops the work between two sentences (tests/words_machine_pack.mjs)
+# suite that stops the work between two sentences (tests/smart/journey/words-away.mjs)
 BATCH = max(1, int(os.environ.get("PARSEH_WORDMACHINE_BATCH") or 8))
 # THE TRANSLATOR'S FIELDS KEPT WITH THE READINGS (translators.credit): who made them, under which licence, and what it
 # says of its own reliability -- shown on a device that may not have this translator at all
