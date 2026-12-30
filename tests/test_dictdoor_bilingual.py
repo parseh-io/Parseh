@@ -130,7 +130,7 @@ class BilingualSection(unittest.TestCase):
         self.assertEqual(got["it.wiktionary"][0][0], "it")
         self.assertEqual(r["to"], "en")
 
-    def test_each_text_is_translated_and_glossed_in_the_language_it_is_written_in(self):
+    def test_only_the_texts_in_the_words_language_are_translated_and_glossed_from_it(self):
         # the coordinator's reader, 12-26: a bilingual entry's definitions are English, its examples the headword's
         # language; the English definitions went to a Persian->English translator and were glossed as Persian
         import texts
@@ -151,17 +151,17 @@ class BilingualSection(unittest.TestCase):
             self.assertNotIn(("fa", "en", "to become"), read, "an English text is never read as Persian")
             dictdoor.send("fa", eid, "en", "translate", "pc")
             self.assertEqual(asked, [("fa", "en", "خسته شدم.")])
-            # a reader of Italian: the Persian example first, then the English definitions, as English
+            # a reader of Italian: the Persian example alone too (the owner, 2026-12-30), whatever is named by its key
             del glossed[:], asked[:]
             got = dictdoor.gloss("fa", eid, "it")
             self.assertEqual(glossed, [("fa", "it", ["خسته شدم."])])
-            self.assertEqual(got["left"], 2)
+            self.assertEqual(got["left"], 0)
             del glossed[:]
             dictdoor.gloss("fa", eid, "it", ["s0", "s1"])
-            self.assertEqual(glossed, [("en", "it", ["to become", "to happen"])])
+            self.assertEqual(glossed, [])
             dictdoor.send("fa", eid, "it", "translate", "pc")
-            self.assertEqual(sorted(asked), [("en", "it", "to become"), ("en", "it", "to happen"), ("fa", "it", "خسته شدم.")])
-            self.assertIn(("en", "it", "to become"), read)
+            self.assertEqual(asked, [("fa", "it", "خسته شدم.")])
+            self.assertIn(("en", "it", "to become"), read, "what was kept of an English text is still looked for, as English")
 
     def test_only_what_is_written_in_the_language_looked_up_and_what_was_kept_is_still_shown(self):
         # the owner, 2026-12-30: English definitions of a Persian word are not translated or glossed, for anyone

@@ -10,7 +10,7 @@
 //     the entry's page
 //   - EACH TEXT IN ITS OWN LANGUAGE (the coordinator's reader, 12-26): on the bilingual شدن (English definitions, a
 //     Persian example) a stub translator records what the page sends -- a reader of English: the Persian example
-//     alone, from Persian; a reader of Italian: the Persian first, then the English definitions from English; the
+//     alone, from Persian; a reader of Italian: the same, and the English definitions never (the owner, 12-30); the
 //     definition's words lead to the English search
 //   - ONLY THE LANGUAGE LOOKED UP (the owner, 2026-12-30): a reader of Italian is offered nothing on English definitions, on
 //     the card or the page; what was kept of them before is still shown
@@ -161,21 +161,14 @@ try {
     // (each timeout here is the check's red: the check below says what was asked)
     const one = await whenPage(p, () => (window.__asked || []).length >= 1, null, `a reader of ${to}: the translator asked`, {ms: 30000})
       .then(() => '', e => e.message);
-    let two = '';
-    if (to === 'en') {
-      await sleep(1500);  // the thing held: one press asks one language -- no second ask in the 1.5 s after the first
-    } else {
-      // the first language's answer drawn (the stub's "T:"), then the second press, for the English definitions
-      two = await whenPage(p, () => /T:/.test(document.body.innerText), null, `a reader of ${to}: the first answer drawn`, {ms: 30000})
-        .then(() => '', e => e.message);
-      await p.locator('[data-dd-translate]').click().catch(() => {});
-      two = two || await whenPage(p, () => (window.__asked || []).length >= 2, null, `a reader of ${to}: the translator asked again`, {ms: 30000})
-        .then(() => '', e => e.message);
-    }
+    // the answer drawn (the stub's "T:"), then a second press where the button still takes one: nothing is left for it
+    const two = await whenPage(p, () => /T:/.test(document.body.innerText), null, `a reader of ${to}: the first answer drawn`, {ms: 30000})
+      .then(() => '', e => e.message);
+    if (await p.locator('[data-dd-translate]').isEnabled()) await p.locator('[data-dd-translate]').click();
+    await sleep(1500);  // the thing held: one press asks once, and nothing is left -- no second ask in the 1.5 s after the first
     const asked = await p.evaluate(() => window.__asked || []);
-    const want = to === 'en' ? [['fa', 'en', ['خسته شدم.']]]
-      : [['fa', 'it', ['خسته شدم.']], ['en', 'it', ['to become', 'to happen']]];
-    checked(`a reader of ${to}: each text is translated from the language it is written in`,
+    const want = [['fa', to, ['خسته شدم.']]];
+    checked(`a reader of ${to}: only the text written in the word's language is translated, from it`,
       JSON.stringify(asked) === JSON.stringify(want), [JSON.stringify(asked), one, two].filter(Boolean).join('; '));
     if (to === 'en') {
       const said = await p.locator('[data-dd-said]').innerText();
