@@ -96,6 +96,16 @@ for (const [name, ad] of [['its length changes', () => { __p.getDuration = () =>
     t.eq([(await got(t)).error, (await got(t)).ended], [['YouTube played an ad, so the recording was stopped — an ad’s sound would end up in the transcript', 'ad'], ['ad']], 'it stops, and says so');
     t.eq([await held(t), (await player(t)).on], [gone(1), false], 'all is let go, and the video is paused');
   }, {video: 42});
+/* the player says at once that it is at 0, or, until it has gone there, where it was: either way it is the recorder's own way back */
+for (const at of [1.5, 6]) for (const quick of [false, true])
+  rec(`a video that stood at ${at} s, whose player says ${quick ? 'at once' : 'late'} that it is at 0`, {}, async t => {
+    await t.see(at => __p.seekTo(at, true), at); await t.move(100); await t.see(() => __p.pauseVideo()); await t.move(100);
+    if (quick) await t.see(() => { const go = __p.seekTo; __p.seekTo = (s, a) => { __p._.track.go(s); go(s, a); }; });
+    await start(t); await t.move(4000);
+    t.eq([await how(t), await t.see(() => __rec.state)], [[null, null, []], 'listening'], 'it records');
+    await t.see(() => { const g = __p.getCurrentTime; __p.getCurrentTime = () => g() - 2; }); await t.move(200);
+    t.eq([(await got(t)).ended, (await player(t)).on], [['ad'], false], 'and a way back that is not its own still stops it, as an ad');
+  }, {video: 42});
 rec('cancelled on its way, and begun again', {}, async t => {
   const leaving = () => t.see(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; });
   await t.see(() => __p.setPlaybackRate(1.25)); await t.move(100);
@@ -108,7 +118,7 @@ rec('cancelled on its way, and begun again', {}, async t => {
   const p = await player(t); t.eq([await held(t), p.on, p.rate], [gone(1), false, 1.25], 'all is let go, the video paused at its own speed');
   await t.move(1500);
   t.eq(await t.see(() => [__got.chunks.length, __tab.mic]), [n, 0], 'nothing comes after');
-  await t.see(() => __p.seekTo(0, true)); await t.move(100); await start(t); await t.move(14000);
+  await start(t); await t.move(14000);
   t.eq([await how(t), await held(t), await t.see(() => __tab.asked.length)], [[null, 'ended', ['ended']], gone(2), 2], 'begun again it asks again, and goes to the end');
 });
 rec('the picture alone, cancelled', {}, async t => {
@@ -124,7 +134,7 @@ rec('a video that stands still, and a share that is stopped', {}, async t => {
   const {result: r} = await got(t);
   t.eq(await how(t), [null, 'stalled', ['stalled']], 'ten seconds of standing still end it, once, as that');
   t.eq([r.reached > 4.2 && r.reached < 6, r.samples > 13 * 16000, await held(t)], [true, true, gone(1)], 'it says how far it came, and lets all go');
-  await t.see(() => __p.seekTo(0, true)); await t.move(100); await start(t, {}, 600); await t.see(() => __tab.stop()); await t.move(200);
+  await start(t, {}, 600); await t.see(() => __tab.stop()); await t.move(200);
   t.eq([(await got(t)).error, (await got(t)).ended, await held(t)], [['the tab stopped being shared while its sound was being recorded', 'share-ended'], ['share-ended'], gone(2)], 'a share stopped by the person ends it too, in words');
 });
 

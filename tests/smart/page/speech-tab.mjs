@@ -5,7 +5,7 @@
 import { page } from '../stage.mjs';
 import { NO_WAVE } from '../scenes/books-hands.mjs';
 import { said } from '../scenes/speech-hands.mjs';
-import { tabsound } from '../tabsound.mjs';
+import { misdrawn, tabsound } from '../tabsound.mjs';
 
 const ID = 'zA1bC2dE3fG', OTHER = 'zD1eF2gH3iJ', BOX = '0:01\nCiao a tutti\n0:05\nA presto\n', OWN = 'my own words', WORDS = ['Buongiorno a tutti', 'oggi andiamo al mercato', 'compriamo la frutta'];
 const tab = (name, conf, fn, {scene = 'a tab', lang = 'it', text = '', youtube = {[ID]: {length: 12}, [OTHER]: {length: 12}}, ...o} = {}) => page('a tab transcribed: ' + name, {scene: 'speech-adding/' + scene, youtube, refusals: [NO_WAVE, /transcribe\/(start|status|audio|marks|wave)/], ...o}, async t => {
@@ -113,6 +113,15 @@ tab('cancelled while it records', {}, async t => {
   t.eq([sent(t).includes('cancel'), sent(t).filter(c => /^wave|last=1/.test(c))], [true, []], 'the computer was told, and sent neither a picture nor a last piece');
   await ready(t); await t.press('#stt_cancel'); await comes(t, 'idle');
 }, {text: OWN});
+for (const [how, at, ends] of [['a little', 1500, false], ['for five seconds', 5000, false], ['to its end', 13000, true]])
+  tab('a video the person played first, ' + how, {}, async t => {
+    await ready(t); await t.tube.person('play'); await t.move(at); if (!ends) await t.tube.person('pause'); await t.move(100);
+    await record(t);
+    t.eq([await state(t), await note(t)], ['recording', ''], 'it goes back to the beginning and records: its own way back is no ad');
+    await comes(t, 'review');
+    const [heard] = await t.later('what the transcriber was given'), [wave] = await t.later('the picture held');
+    t.eq([heard.samples >= 192000 && heard.samples <= 200000, misdrawn(wave.peaks, [1, 3, 5, 7, 9, 10])], [true, []], 'the whole of it, from its beginning, each sound at its own second');
+  });
 tab('a second one meanwhile, from another browser', {}, async t => {
   await ready(t); await record(t, 1000);
   await t.see(() => { localStorage.removeItem('yt_add_stt_state'); });                    // (what this browser remembers of it: another one, or another device, has none)
