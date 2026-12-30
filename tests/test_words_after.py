@@ -15,6 +15,7 @@ docs/sync.md "A sentence read by a linked computer").
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from test_sync_jobs import Jobs                 # noqa: E402  (two installs, the fake transport)
@@ -110,6 +111,17 @@ class Translate(Base):
         v = self.state(self.B, jid)
         self.assertEqual(v["state"], "failed")
         self.assertIn("A has no translator for Italian into English", v["reason"])
+
+    def test_a_job_with_no_sentence_is_refused_and_no_translator_is_asked(self):
+        import translators
+        for args in ({"from": "it", "to": "en"}, {"from": "it", "to": "en", "text": " \n"}):
+            self.assertIsNotNone(J._translate_args(args), "where the pair can be translated is asked without one")
+            with mock.patch.object(translators, "translate", side_effect=AssertionError("asked")) as asked:
+                with self.on(self.B):
+                    jid = J.ask("translate", args, "Translate a sentence", prefer=self.A.id)["id"]
+                self.step(self.B, 2)
+                v = self.state(self.B, jid)
+            self.assertEqual((v["state"], v["reason"], asked.called), ("failed", "no sentence to translate was sent", False), v)
 
     def test_a_button_is_never_busy_never_listed_never_announced_and_its_sentence_goes_once_read(self):
         jid = self.ask()

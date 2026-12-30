@@ -80,9 +80,9 @@ class WrittenSection(unittest.TestCase):
         self.assertEqual((e["explained_in"], e["trans_by"], e["source"]["id"]), ("en", "person", "fa.written-en"))
         self.assertEqual(e["source"]["by"], writtensource.credit()["by"])
         self.assertEqual([(s["key"], s["lang"]) for s in e["sentences"]], [("s0", "en"), ("s0.e0", "fa")])
-        # a reader of English: only the Persian example is to translate and gloss; a reader of Italian: both
+        # only the Persian example is to translate and gloss, for a reader of English and of Italian alike (the owner, 12-30)
         self.assertEqual([s["key"] for s in dictdoor._work(e, "fa", "en")], ["s0.e0"])
-        self.assertEqual(sorted(s["key"] for s in dictdoor._work(e, "fa", "it")), ["s0", "s0.e0"])
+        self.assertEqual([s["key"] for s in dictdoor._work(e, "fa", "it")], ["s0.e0"])
         page = dictdoor.entry_page("fa", eid)
         self.assertIn(eid, page if isinstance(page, str) else page.decode("utf-8"))
 

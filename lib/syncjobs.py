@@ -1116,7 +1116,9 @@ def _run_translate(rec, say):
     where it fails, as the page's seam does (lib/mt.js) -> {"text", "by": that translator's credit and its own caution
     sentence}.  Nothing of it is kept here: the record goes when the asker drops it."""
     import translators
-    a, b, text = _translate_args(rec.get("args") or {}) or (None, None, None)
+    a, b, text = _translate_args(rec.get("args") or {}) or (None, None, "")
+    if not text.strip():                       # the question where a pair can be translated has none; a job has
+        raise JobFailed("no sentence to translate was sent")
     ps = _server_translators(a, b) if a else []
     if not ps:
         raise JobFailed("%s has no translator for %s into %s any more" % (syncid.name(), _lang_name(a), _lang_name(b)))

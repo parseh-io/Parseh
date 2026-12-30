@@ -730,8 +730,8 @@ def missing(code):
 def _sentences(e, code=None):
     """Every text of the entry that can be translated or glossed, in the page's order, each with the language it is
     written in (`lang`): a definition in the one its dictionary explains in (explained_in: English for a bilingual
-    dictionary's), an example in the headword's.  Translate, Gloss with Parseh, the word links and the review act
-    on each text in its own language; a text in the reader's language needs neither (_work)."""
+    dictionary's), an example in the headword's.  Translate, Gloss with Parseh and the review act
+    only on those in the headword's (_work); the word links on each in its own."""
     code = base_code(code or e.get("lang") or _src_of(e).split(".")[0])
     defs = explained_in(e) or code
     out = []
@@ -749,12 +749,11 @@ def _sentences(e, code=None):
 
 
 def _work(e, code, to, keys=None, cites=False):
-    """The texts a Translate or a Gloss with Parseh acts on: those not written in the reader's language, the
-    headword's language first (then the others, in the page's order), only `keys` where given; a sense's citations
-    after its opening run only on request (`cites`, or named in `keys`)."""
-    got = [x for x in _sentences(e, code) if x["lang"] != to and (not keys or x["key"] in keys)
-           and (not x.get("cite") or cites or (keys and x["key"] in keys))]
-    return [x for x in got if x["lang"] == base_code(code)] + [x for x in got if x["lang"] != base_code(code)]
+    """The texts a Translate or a Gloss with Parseh acts on: those written in the headword's language, never another's
+    (a bilingual dictionary's English definitions; the owner, 2026-12-30), only `keys` where given; a sense's
+    citations after its opening run only on request (`cites`, or named in `keys`)."""
+    return [x for x in _sentences(e, code) if x["lang"] == base_code(code) != to and (not keys or x["key"] in keys)
+            and (not x.get("cite") or cites or (keys and x["key"] in keys))]
 
 
 def entry(code, eid, to=""):
@@ -984,8 +983,10 @@ def store_gloss(code, to, e):
     names = {}
     now = {}
     joint = {}
-    for s in _work(e, code, to, cites=True):        # each text in the store of its own language
+    for s in _sentences(e, code):       # each in the store of its own language: one kept before a0.8.8 is still shown
         lang = s["lang"]
+        if lang == to:
+            continue
         c = texts.code_of(lang)
         recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
         if recs and all(r and r.get("chunks") for r in recs):
@@ -997,11 +998,11 @@ def store_gloss(code, to, e):
             if lang not in now:
                 now[lang] = texts.here(lang, to)    # asked once per language for the entry's records
             better = []
-            for r in recs:
+            for r in recs if lang == base_code(code) else ():       # another language's is not glossed again (_work)
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
-            if not measured and now[lang][2] and not on_device():
+            if lang == base_code(code) and not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
@@ -1098,19 +1099,15 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
 
 
 def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
-    """What a press of Gloss with Parseh glosses -> (lang, sentences, texts left for the next press).  ONE LANGUAGE A
-    PRESS (one task of the store, followed by the page): the headword's first; the texts in another language (a
-    bilingual dictionary's English definitions, for a reader of Italian) at the next press; `cap` texts at most."""
+    """What a press of Gloss with Parseh glosses -> (lang, sentences, texts left for the next press).  One
+    task of the store, followed by the page; `cap` texts at most."""
     have, _ = store_gloss(code, to, e)
     if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
         todo = [s for s in _work(e, code, to, keys, cites) if (have.get(s["hash"]) or {}).get("better")]
     else:
         todo = [s for s in _work(e, code, to, keys, cites) if s["hash"] not in have]
-    lang = todo[0]["lang"] if todo else code
-    first = [s for s in todo if s["lang"] == lang]
-    if cap:
-        first = first[:cap]
-    return lang, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
+    first = todo[:cap] if cap else todo
+    return code, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
 
 
 def _already(e, code, to, keys, again, cites, lang):
