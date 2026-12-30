@@ -9,6 +9,7 @@ import scene
 import shutil
 import sqlite3
 import srs
+import stat
 import sys
 from unittest import mock
 import wordpack
@@ -227,8 +228,8 @@ def _(t, me):
 @test("store: many files at once are on the disk before any is in place")
 @on(OnTheDisk)
 def _(t, me):
-    # where sync_file_range serves (Linux) every file is written out and one fsync, the last's, flushes them all;
-    # where it does not, each has its own (tests/test_words_list.py drives that one through "bring back")
+    # each has its own fsync, whether their data was written out together first (Linux) or not; which file each fsync is
+    # of, and on which thread, is asked by tests/test_words_list.py TheDisk through "bring back"
     items = [(os.path.join(me.tmp, "many", "%d.json" % i), {"n": i}) for i in range(5)]
     done, real_out, real_fsync, real_replace = [], wordstore._write_out, os.fsync, os.replace
 
@@ -239,7 +240,7 @@ def _(t, me):
 
     def fsync(fd):
         real_fsync(fd)
-        done.append(("fsync", os.fstat(fd).st_size))
+        done.append(("folder" if stat.S_ISDIR(os.fstat(fd).st_mode) else "fsync", os.fstat(fd).st_size))
 
     def replace(a, b):
         done.append(("place", os.path.basename(b)))
@@ -248,11 +249,11 @@ def _(t, me):
             mock.patch.object(os, "replace", replace):
         wordstore._write_many(items)
     first = [k for k, _ in done].index("place")
-    me.look.eq([k for k, _ in done[first:]], ["place"] * 5)
+    me.look.eq([k for k, _ in done[first:]], ["place"] * 5 + (["folder"] if os.name != "nt" else []))
     out = [n for k, n in done[:first] if k == "out"]
     fsyncs = [n for k, n in done[:first] if k == "fsync"]
     me.look.eq(len(out), 1)
-    me.look.eq(len(fsyncs), 1 if out == [5] else 5)
+    me.look.eq(len(fsyncs), 5)
     t.all(fsyncs, bool, "the disk is never asked while a file is still empty")
 
 
