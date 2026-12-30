@@ -549,3 +549,11 @@ page('kit: the recorder refused', {...KIT, form: 'phone'}, async t => {
   t.has(await t.text('.dk-rec-line'), /Android.s settings/, 'recorder: refused, it says how to allow it');
   t.ok(await t.shown('[data-dk=recfile]'), 'recorder: refused, it offers Choose a file');
 });
+
+/* ---------------- the kit loaded where it should be, and nowhere else */
+for (const [scene, there] of [['device/shelf', true], ['device/decks', true], ['device/shelf, no app', false], ['device/decks, no app', false]])
+  page('kit: loaded on ' + scene, {scene, open: true, form: there ? 'tablet' : 'desk'}, async t => {
+    const got = await t.see(() => [!!window.Devkit, document.documentElement.getAttribute('data-form'), document.documentElement.getAttribute('data-app')]);
+    if (there) t.eq(got, [true, 'medium', 'android'], `${scene}: the kit is loaded in the app mode and the form is set`);
+    else t.eq(got.slice(0, 1).concat(got[2]), [false, null], `${scene}: outside the app the page has no kit`);
+  });

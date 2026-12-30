@@ -9,7 +9,8 @@
    script(file, {document, ...}) runs the file with a window that has what is given and nothing else: a script that
    needs a real document when it is only being read belongs in a page test (kind B).  Its Date and its timers are this
    module's clock: t.move(ms).  The checks are the page tests' own (stage.mjs checker). */
-import { checker, faults, ROOT } from './stage.mjs';
+import { checker, put, ROOT } from './stage.mjs';
+export const broken = {faults: []};                            // prove.py's, for the reading of the file that follows
 export const FNS = [];
 export const current = {file: ''};
 export function fn(name, f) { FNS.push({name, fn: f, file: current.file}); }
@@ -24,16 +25,18 @@ const later = (f, ms, every) => { clock.due.push({f, at: clock.now + Math.max(0,
 const RealDate = Date;
 class SmartDate extends RealDate { constructor(...a) { a.length ? super(...a) : super(clock.now); } static now() { return clock.now; } }
 
-const bare = () => ({addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
-  documentElement: {getAttribute: () => null, setAttribute() {}, hasAttribute: () => false, classList: {contains: () => false, add() {}, remove() {}, toggle() {}}, style: {}}, cookie: '', readyState: 'loading', body: null, head: null});
+/* a page with nothing on it: enough for a script to be read.  An element that is not there takes any word said to it and
+   answers with nothing: a function that needs more of a page than this belongs in a page test. */
+const nothing = () => new Proxy(function () {}, {get: (_o, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' || k === 'clientWidth' || k === 'clientHeight' ? 0 : k === 'contains' || k === 'hasAttribute' || k === 'matches' ? () => false : k === 'getAttribute' || k === 'closest' || k === 'querySelector' ? () => null : k === 'getPropertyValue' ? () => '' : nothing(), set: () => true, apply: () => undefined, construct: () => nothing()});
+const bare = () => ({addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, createElement: nothing, createTextNode: nothing,
+  documentElement: nothing(), body: null, head: nothing(), cookie: '', readyState: 'loading', activeElement: null, hidden: false});
 export function script(file, has = {}) {
-  let text = Deno.readTextFileSync(`${ROOT}/${file}`);
-  for (const f of faults.filter(f => f.file === file)) { if (!text.includes(f.from)) throw Error(`the fault's text is not in ${file}: ${f.from}`); text = text.replace(f.from, () => f.to); }
+  const text = put(broken.faults, file, Deno.readTextFileSync(`${ROOT}/${file}`));
   const kept = new Map();
   const w = {document: bare(), location: {pathname: '/', search: '', hash: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1'}, navigator: {userAgent: '', language: 'en'},
     localStorage: {getItem: k => kept.has(k) ? kept.get(k) : null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); }},
     Date: SmartDate, setTimeout: (f, ms) => later(f, ms), setInterval: (f, ms) => later(f, ms, true), clearTimeout: id => { clock.due = clock.due.filter(d => d.id !== id); }, clearInterval: id => { clock.due = clock.due.filter(d => d.id !== id); },
-    fetch: () => { throw Error('a function test has no server: give script() a fetch'); }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, matchMedia: () => ({matches: false, addEventListener() {}, addListener() {}}), innerWidth: 1280, innerHeight: 800, ...has};
+    fetch: () => { throw Error('a function test has no server: give script() a fetch'); }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, matchMedia: () => ({matches: false, addEventListener() {}, addListener() {}}), innerWidth: 1280, innerHeight: 800, screen: {width: 1280, height: 800}, getComputedStyle: () => ({getPropertyValue: () => ''}), requestAnimationFrame: f => later(f, 16), ...has};
   w.window = w.self = w.globalThis = w;
   const names = Object.keys(w).filter(k => /^[A-Za-z_$][\w$]*$/.test(k));
   new Function(...names, text + `\n//# sourceURL=${file}`).apply(w, names.map(k => w[k]));

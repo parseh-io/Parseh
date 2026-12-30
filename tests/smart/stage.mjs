@@ -16,7 +16,7 @@ import { Buffer } from 'node:buffer';
 
 export const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 export const BASE = 'http://127.0.0.1:8000';                  // an address nobody listens on: every request ends here
-const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs', START = '2026-01-15T09:00:00Z', HANG = 30000;
+const KEY = 'smart-test-key-0123456789abcdefghijklmnopqrs', START = '2026-01-15T09:00:00Z', STOP = 30000;
 const real = {timeout: globalThis.setTimeout, clear: globalThis.clearTimeout};
 const UA = (m, d) => `Mozilla/5.0 (Linux; Android 14; ${d}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/151.0.7922.34${m ? ' Mobile' : ''} Safari/537.36`;
 const PHONE = UA(true, 'Pixel 8 Build/AP2A.240805.005'), TABLET = UA(false, 'SM-X710 Build/UP1A.231005.007');
@@ -79,17 +79,18 @@ class Line {
   }
   close() { try { this.conn.close(); } catch (_) { /* closed already */ } }
 }
-/* the scripts, styles and pictures every page shares: the handler's own answer, asked once a run */
+/* the scripts, styles and pictures every page shares: the handler's own answer, asked once a run -- and once for the app
+   mode, where Parseh writes some of them otherwise */
 const SHARED = /^\/(lib|studio\/static|youtube\/lib)\//, shared = new Map();
 const HERE = {'/lib/': 'lib/', '/studio/static/': 'markdown/app/static/', '/youtube/lib/': 'youtube/lib/'};
-export const faults = [];                                     // prove.py's: [{file, from, to}], put in as the file is sent
 export const TYPES = {png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', webm: 'audio/webm'};
-function broken(path, body) {
-  const at = Object.keys(HERE).find(u => path.startsWith(u)), mine = at ? faults.filter(f => f.file === HERE[at] + path.slice(at.length)) : [];
-  if (!mine.length) return body;
-  let text = new TextDecoder().decode(body);
-  for (const f of mine) { if (!text.includes(f.from)) throw Error(`the fault's text is not in ${f.file}: ${f.from}`); text = text.replace(f.from, () => f.to); }
-  return new TextEncoder().encode(text);
+export function put(faults, file, text) {                      // prove.py's faults ({file, from, to}), put in as the file is read
+  for (const f of faults.filter(f => f.file === file)) { if (text.split(f.from).length !== 2) throw Error(`the fault's text is not once in ${file}: ${f.from}`); text = text.replace(f.from, () => f.to); }
+  return text;
+}
+function broken(faults, path, r) {
+  const at = faults.length && Object.keys(HERE).find(u => path.startsWith(u)), file = at && HERE[at] + path.slice(at.length).split('?')[0];
+  return at && faults.some(f => f.file === file) ? {...r, body: new TextEncoder().encode(put(faults, file, new TextDecoder().decode(r.body)))} : r;
 }
 
 /* ---------------- before the page's own scripts */
@@ -105,7 +106,7 @@ function inPage() {
   XMLHttpRequest.prototype.send = function () { S.out++; S.asked++; this.addEventListener('loadend', () => { S.out--; }); return send.apply(this, arguments); };
   // a glide arrives: what is tested is where it goes
   for (const [o, names] of [[Element.prototype, ['scrollIntoView', 'scrollTo', 'scrollBy', 'scroll']], [window, ['scrollTo', 'scrollBy', 'scroll']]])
-    for (const n of names) { const f = o[n]; o[n] = function (a, b) { return f.call(this, a && typeof a === 'object' ? Object.assign({}, a, {behavior: 'instant'}) : a, b); }; }
+    for (const n of names) { const f = o[n]; o[n] = function (a) { return a && typeof a === 'object' ? f.call(this, Object.assign({}, a, {behavior: 'instant'})) : f.apply(this, arguments); }; }
   // what the browser does on its own and says when it has done: waited for by that word, never by a time
   const kept = p => { S.out++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
   const does = (o, ...names) => { if (o) for (const n of names) { const f = o[n]; if (typeof f === 'function') o[n] = function () { return kept(f.apply(this, arguments)); }; } };
@@ -147,13 +148,14 @@ export async function openBrowser() {
 }
 export const closeBrowser = () => browser && browser.close();
 
-const hang = (p, what) => { let t; return Promise.race([p, new Promise((_, no) => { t = real.timeout(() => no(Error(`never: ${what()}`)), HANG); })]).finally(() => real.clear(t)); };
+const hang = (p, what, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = real.timeout(() => no(Error(`never: ${what()}`)), ms); })]).finally(() => real.clear(t)); };
 
 /* ---------------- one test */
-export async function play(test, where) {
-  const out = [], o = test.opts, f = FORMS[o.form || 'desk'];
+/* `faults` and `cover`: prove.py's.  cover -> out.cover = {file: [[from, to], ...]}, what of each script and style was used */
+export async function play(test, where, faults = [], cover = false) {
+  const out = [], HANG = faults.length ? 6000 : STOP, o = test.opts, f = FORMS[o.form || 'desk'];
   if (!f) throw Error(`no such form: ${o.form}`);
-  const line = await Line.open(where), sc = await line.say({do: 'start', scene: o.scene});
+  const line = await Line.open(where), sc = await line.say({do: 'start', scene: o.scene, faults: faults.filter(f => f.file.endsWith('.py')), cover});
   if (sc.failed) { line.close(); out.push({name: 'the scene was set', ok: false, seen: sc.failed}); return out; }
   const app = sc.app, mobile = app || o.form === 'mobile' || !!o.mobile;
   const ctx = await browser.newContext({viewport: {width: f.w, height: f.h}, deviceScaleFactor: f.dsf, isMobile: !f.mouse, hasTouch: !f.mouse,
@@ -174,10 +176,11 @@ export async function play(test, where) {
     if (app) await bridge(ctx, t);
     const gone = e => { if (!/closed|already handled|navigat|aborted|Invalid InterceptionId/i.test(e.message)) errors.push('the stage could not answer: ' + e.message); };
     const ask = async (method, path, headers, body) => {
-      if (method === 'GET' && SHARED.test(path) && shared.has(path)) return shared.get(path);
+      const mine = `${app ? 'app' : mobile ? 'mobile' : ''} ${path}`;
+      if (method === 'GET' && SHARED.test(path) && shared.has(mine)) return broken(faults, path, shared.get(mine));
       const r = await line.say({do: 'ask', method, path, headers: {...headers, host: '127.0.0.1:8000', connection: 'close', ...(body ? {'content-length': String(body.length)} : {})}, at: passed}, body);
       if (r.failed) { errors.push(`the server's own error, asked ${method} ${path}: ${r.failed}`); return {status: 500, headers: [], cookies: [], body: new Uint8Array(0)}; }
-      if (method === 'GET' && SHARED.test(path) && !r.waiting) { r.body = broken(path, r.body); shared.set(path, r); }
+      if (method === 'GET' && SHARED.test(path) && !r.waiting) { shared.set(mine, r); return broken(faults, path, r); }
       return r;
     };
     const give = async (route, r) => {
@@ -221,7 +224,7 @@ export async function play(test, where) {
 
     /* TIME: move the page's clock, and the server's with it, and let what fell due be answered and drawn */
     const look = () => hang(p.evaluate(() => window.__stage ? window.__stage.look() : {busy: true, shape: ''}).catch(e => { if (/navigat|destroyed|closed/i.test(e.message)) return {busy: true, shape: 'leaving'}; throw e; }),
-                            () => 'the page drew what it was told');
+                            () => 'the page drew what it was told', HANG);
     async function quietNet() { const t0 = performance.now(); for (;;) { const l = await look(); if (!l.busy || holding.some(h => h.open && h.seen)) return l; if (performance.now() - t0 > HANG) throw Error('never: every request of the page answered, its fonts and pictures in'); } }
     const tick = async ms => { passed += ms; await p.clock.runFor(ms); };
     t.move = async ms => { while (ms > 0) { const step = Math.min(ms, 1000); await tick(step); ms -= step; await again(); await quietNet(); } };
@@ -237,6 +240,14 @@ export async function play(test, where) {
     };
     t.drawn = quietNet;                                      // the requests answered and the page drawn, its clock left where it is
     t.later = async label => { const r = await line.say({do: 'later', label, at: passed}); if (r.failed) throw Error(r.failed); await again(); await t.settle(); return r.said; };
+    /* the server asked by the test itself, not by the page: what is kept now, or what another page did meanwhile */
+    const own = async (method, path, body) => { const b = body === undefined ? null : new TextEncoder().encode(JSON.stringify(body));
+      const r = await line.say({do: 'ask', method, path, headers: {host: '127.0.0.1:8000', ...(app ? {cookie: `parseh_app_key=${KEY}`} : {}), ...(b ? {'content-type': 'application/json', 'content-length': String(b.length), origin: BASE, 'sec-fetch-site': 'same-origin'} : {})}, at: passed}, b);
+      if (r.failed || r.waiting) throw Error(`the server, asked ${method} ${path}: ${r.failed || 'waits'}`);
+      if (b) await again();
+      return JSON.parse(new TextDecoder().decode(r.body)); };
+    t.get = path => own('GET', path);
+    t.post = (path, body) => own('POST', path, body);
     t.open = async path => { await p.goto(BASE + path, {waitUntil: 'commit'}); await t.settle(); };
     t.reload = async () => { await p.reload({waitUntil: 'commit'}); await t.settle(); };
 
@@ -299,10 +310,22 @@ export async function play(test, where) {
     t.holdAnswer = (re, {early = false, lose = ''} = {}) => { let open; const h = {re, seen: 0, open: true, lose, early: early || lose === 'after', gate: new Promise(g => { open = g; })}; holding.push(h);
       h.go = async () => { h.open = false; open(); await t.settle(); }; return h; };
 
+    if (cover) await Promise.all([p.coverage.startJSCoverage({resetOnNavigation: false}), p.coverage.startCSSCoverage({resetOnNavigation: false})]);
     if (o.open) await t.open(o.open === true ? sc.open : o.open);
     await test.fn(t);
   } catch (e) { out.push({name: 'the test ran to its end', ok: false, seen: String(e.stack || e).split('\n').slice(0, 6).join('\n')}); }
   for (const h of [...holding]) if (h.open) await h.go().catch(() => {});
+  if (cover) {
+    out.cover = (await line.say({do: 'covered'})).lines || {};
+    const file = u => { const at = Object.keys(HERE).find(k => u.startsWith(BASE + k)); return at && HERE[at] + u.slice(BASE.length + at.length).split('?')[0]; };
+    for (const e of await t.page.coverage.stopCSSCoverage()) if (file(e.url)) out.cover[file(e.url)] = e.ranges.map(r => [r.start, r.end]);
+    for (const e of await t.page.coverage.stopJSCoverage()) if (file(e.url)) {
+      const ran = new Uint8Array(e.source.length), rs = e.functions.flatMap(f => f.ranges).sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset), all = [];
+      for (const r of rs) ran.fill(r.count ? 1 : 0, r.startOffset, r.endOffset);
+      for (let i = 0; i < ran.length;) { if (!ran[i]) { i++; continue; } let j = i; while (ran[j]) j++; all.push([i, j]); i = j; }
+      out.cover[file(e.url)] = all;
+    }
+  }
   const c = checker(out);
   c.eq(away, [], 'the page asked no other computer');
   c.eq(errors.filter(e => !(o.expect || []).some(x => x.test(e))), [], 'the page threw and logged no error');

@@ -11,12 +11,14 @@ time.time, time.monotonic, time.perf_counter, time.localtime, datetime.now and d
 imported the module and for code that imported the name.  Two reads in a row differ by a microsecond, as a real clock's
 do, so what is ordered by its stamp keeps its order; nothing else moves it.
 
-THREADS.  A thread of Parseh's own that sleeps wakes when the clock is moved past its hour.  The test's thread waiting
-for another (join, an Event, a Condition, a queue) moves the clock by itself when every other thread sleeps, to the hour
+THREADS.  A thread of Parseh's own that sleeps wakes at its hour when the clock is moved past it, and rest() is till every
+one of them waits: so a job beside a request is always as far as its hour says, on any computer.  The test's thread waiting
+for another (join, an Event, a Condition, a queue) moves the clock by itself when every other thread waits, to the hour
 the first of them wakes at; a wait with a limit runs out when the CLOCK reaches it, never because a computer is slow.  A
 wait that nobody is there to end, asked by a page, is a question kept open (scene.py).
 """
 import datetime as _dt
+import sys
 import threading as _th
 import time as _t
 
@@ -38,18 +40,73 @@ def set(iso=START):                             # noqa: A001 -- clock.set() is h
 
 
 def move(seconds):
+    """Later, at once.  Every thread that sleeps until an hour in between wakes AT that hour and is let run till it sleeps
+    or ends, before the clock goes on: what a job does second by second it does second by second here."""
     if seconds < 0:
         raise ValueError("a clock goes forward: set() puts it anywhere")
-    _now[0] += int(seconds * 1000000)
-    if _asleep:
-        with _moved:
-            _moved.notify_all()
+    end = _now[0] + int(seconds * 1000000)
+    if _th.current_thread() is _th.main_thread() and others():
+        while True:
+            rest()
+            hours = [h for h in (r[0] for r in list(_at_rest.values())) if h is not None and h <= end]
+            if not hours:
+                break
+            _now[0] = max(_now[0], min(hours))
+            _tell()
+    _now[0] = max(_now[0], end)
+    _tell()
+    if _th.current_thread() is _th.main_thread() and others():
+        rest()
 
 
+def _tell():
+    with _moved:
+        _moved.notify_all()
+
+
+STOP = 30                                       # real seconds after which a thread that never rests is a red
 _moved = _th.Condition()
-_WAIT, _JOIN = _th.Condition.wait, _th.Thread.join
-_asleep = {}                                    # thread -> the hour it wakes at
+_WAIT, _JOIN, _NOTIFY = _th.Condition.wait, _th.Thread.join, _th.Condition.notify
+_at_rest = {}                                   # thread -> (the hour it wakes at or None, what says it still waits)
 nobody = [None]                                 # what to raise for a wait nobody can end (scene.py), or None
+
+
+def _waits(t):
+    """Whether this thread waits: for an hour, for another, or, a pool's worker, for work."""
+    if t.ident is None:
+        return False
+    r = _at_rest.get(t)
+    if r:
+        return r[1]() and (r[0] is None or _now[0] < r[0])
+    f = sys._current_frames().get(t.ident)
+    return bool(f and f.f_code.co_name == "_worker" and f.f_code.co_filename.endswith("concurrent/futures/thread.py") and
+                f.f_lineno in _get_lines(f.f_code))
+
+
+def _get_lines(code, _known={}):                # noqa: B006 -- kept on purpose
+    """The lines of the pool's worker where it waits for work (work_queue.get)."""
+    if code not in _known:
+        import inspect
+        text, first = inspect.getsourcelines(code)
+        _known[code] = {first + i for i, x in enumerate(text) if "work_queue.get(" in x}
+    return _known[code]
+
+
+def others():
+    me = _th.current_thread()
+    return [t for t in _th.enumerate() if t is not me]          # one that is being started counts: it is not at rest
+
+
+def rest():
+    """Till every other thread waits: what runs beside a request has run as far as it goes at this hour."""
+    t0 = REAL["perf_counter"]()
+    while True:
+        busy = [t for t in others() if not _waits(t)]
+        if not busy:
+            return
+        REAL["sleep"](0.0005)
+        if REAL["perf_counter"]() - t0 > STOP:
+            raise RuntimeError("never at rest: %s" % [t.name for t in busy])
 
 
 def _sleep(seconds):
@@ -57,29 +114,26 @@ def _sleep(seconds):
     if me is _th.main_thread():
         return move(max(0, seconds))
     until = _now[0] + int(max(0, seconds) * 1000000)
-    with _moved:
-        _asleep[me] = until
-        try:
+    _at_rest[me] = (until, lambda: True)
+    try:
+        with _moved:
             while _now[0] < until:
-                _WAIT(_moved)
-        finally:
-            del _asleep[me]
-
-
-def _others():
-    me = _th.current_thread()
-    return [t for t in _th.enumerate() if t is not me and t.is_alive()]
+                _WAIT(_moved, 0.5)
+    finally:
+        _at_rest.pop(me, None)
 
 
 def _until(done, limit):
     """The main thread waits: `done()` really waits a moment and says whether it is over."""
     end = None if limit is None else _now[0] + int(limit * 1000000)
     while not done():
-        others = _others()
-        if not others or all(t in _asleep for t in others):
-            if not others and nobody[0]:
+        rest_of = others()
+        if all(_waits(t) for t in rest_of):
+            if done():
+                return True
+            if nobody[0]:                       # a page's question: its answer is not in this moment (scene.py)
                 raise nobody[0]()
-            hours = [h for h in ([_asleep.get(t) for t in others] + [end]) if h is not None]
+            hours = [h for h in ([_at_rest.get(t, (None,))[0] for t in rest_of] + [end]) if h is not None]
             if not hours:
                 raise RuntimeError("a wait that nobody can end")
             move(max(0, min(hours) - _now[0]) / 1000000)
@@ -91,18 +145,48 @@ def _until(done, limit):
 
 
 def _wait(self, timeout=None):
-    if _th.current_thread() is not _th.main_thread():
+    me = _th.current_thread()
+    if self is _moved or timeout is not None and timeout <= 0:
         return _WAIT(self, timeout)
-    if timeout is not None and timeout <= 0:
-        return _WAIT(self, 0)
-    return _until(lambda: _WAIT(self, 0.002), timeout)
+    if me is _th.main_thread():
+        return _until(lambda: _WAIT(self, 0.002), timeout)
+    # a thread of Parseh's own: it waits for a word or for an hour of THIS clock
+    told = [False]
+    until = None if timeout is None else _now[0] + int(timeout * 1000000)
+    n = self.__dict__.setdefault("_smart", [])
+    n.append(told)
+    _at_rest[me] = (until, lambda: not told[0])
+    try:
+        while not told[0]:
+            if until is not None and _now[0] >= until:
+                return False
+            if _WAIT(self, 0.002):
+                return True
+        return True
+    finally:
+        _at_rest.pop(me, None)
+        n.remove(told)
+
+
+def _notify(self, n=1):
+    for told in [x for x in self.__dict__.get("_smart", []) if not x[0]][:n]:
+        told[0] = True                          # it is about to run: nobody takes it for waiting
+    return _NOTIFY(self, n)
 
 
 def _join(self, timeout=None):
-    if _th.current_thread() is not _th.main_thread():
-        return _JOIN(self, timeout)
+    me = _th.current_thread()
     if timeout is not None and timeout <= 0:
         return _JOIN(self, 0)
+    if me is not _th.main_thread():
+        until = None if timeout is None else _now[0] + int(timeout * 1000000)
+        _at_rest[me] = (until, self.is_alive)
+        try:
+            while self.is_alive() and not (until is not None and _now[0] >= until):
+                _JOIN(self, 0.002)
+            return None
+        finally:
+            _at_rest.pop(me, None)
 
     def done():
         _JOIN(self, 0.002)
@@ -158,7 +242,7 @@ def install():
     _t.time = _t.monotonic = _t.perf_counter = now
     _t.time_ns = _t.monotonic_ns = _t.perf_counter_ns = lambda: int(now() * 1000000) * 1000
     _t.sleep = _sleep
-    _th.Condition.wait, _th.Thread.join = _wait, _join
+    _th.Condition.wait, _th.Condition.notify, _th.Thread.join = _wait, _notify, _join
     _t.localtime = lambda s=None: REAL["localtime"](now() if s is None else s)
     _t.gmtime = lambda s=None: REAL["gmtime"](now() if s is None else s)
     _t.strftime = lambda f, t=None: REAL["strftime"](f, _t.localtime() if t is None else t)

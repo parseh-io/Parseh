@@ -35,6 +35,7 @@ from pathlib import Path
 
 SCENES = {}                             # name -> Scene
 SHELVES = {}                            # name -> function
+LOADED = {}                             # scenes/<name>.py, read by run.py: what a function test takes its helpers from
 
 
 class Scene:
@@ -90,6 +91,11 @@ class Stand:
     def opens(self, path):
         self.path = path
 
+    def web(self, *sites):
+        """What the network answers in this scene: web.py, in place of every address Parseh would ask."""
+        import web
+        web.answers(*sites)
+
     def note(self, name, value):
         self.notes[name] = value
         return value
@@ -110,6 +116,7 @@ def attend(line, shelves, folder):
         f.flush()
     s = sc = None
     start = clock.now()
+    clock.nobody[0] = None
     while True:
         head = f.readline()
         if not head:
@@ -118,30 +125,42 @@ def attend(line, shelves, folder):
         body = f.read(m["n"]) if m.get("n") else None
         try:
             if m["do"] == "start":
+                import broken
+                broken.put(m.get("faults") or [])
+                if m.get("cover"):
+                    broken.cover()
                 sc = SCENES.get(m["scene"])
                 if not sc:
                     raise KeyError("no scene is called %s" % m["scene"])
                 tree = tempfile.mkdtemp(prefix="scene-", dir=folder)
                 if sc.shelf:
                     copied(sc.shelf, shelves, tree)
-                clock.nobody[0] = StillOpen
                 s = Stand(tree)
                 sc.fn(s)
                 start = clock.now()
                 say({"notes": s.notes, "app": bool(s.doors and s.doors.app), "open": s.path, "now": start * 1000})
                 continue
+            if m["do"] == "covered":
+                import broken
+                say({"lines": broken.covered()})
+                continue
             if m.get("at") is not None and start + m["at"] / 1000 > clock.now():
                 clock.move(start + m["at"] / 1000 - clock.now())
+            clock.rest()                        # the server's own threads are as far as this hour takes them
             if m["do"] == "later":
                 if m["label"] not in sc.steps:
                     raise KeyError("the scene %s has no later %r" % (sc.name, m["label"]))
                 say({"said": sc.steps[m["label"]](s)})
             elif m["do"] == "ask":
+                clock.nobody[0] = StillOpen if m["method"] == "GET" else None
                 try:
                     r = s.doors.raw(m["method"], m["path"], body, m["headers"])
                 except StillOpen:
                     say({"waiting": True})
                     continue
+                finally:
+                    clock.nobody[0] = None
+                    clock.rest()
                 say({"status": r.status, "headers": list(r.headers.items()), "cookies": r.cookies}, r.body)
         except BaseException as e:              # noqa: BLE001 -- said to the test, whose red it is
             import traceback

@@ -30,7 +30,6 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import clock  # noqa: E402
 
-LOADED = {}
 RUN = [None]
 REAL = clock.REAL["perf_counter"]
 
@@ -46,8 +45,12 @@ def warm():
     os.environ["TZ"] = "UTC"
     clock.REAL_TZSET()
     clock.install()
+    import compileall
     import door
     door.paths()
+    for d in ("lib", "markdown/app", "markdown/exlex", "youtube/lib", "tests"):
+        compileall.compile_dir(ROOT / d, maxlevels=1, quiet=2)      # what a fork reads later is compiled already
+    sys.dont_write_bytecode = True
     import serve                                      # noqa: F401
     import cardkit_harness                            # noqa: F401
     import stores
@@ -87,22 +90,23 @@ def fork(jobs, run, many):
                     os.environ["TMPDIR"] = keep
                     t0 = REAL()
                     got = fn(*args, keep)
-                    with open(keep + ".out", "wb") as f:
+                    with open(keep + "/=out", "wb") as f:
                         pickle.dump((got, REAL() - t0), f)
                 except BaseException:                 # noqa: BLE001
                     import traceback
-                    with open(keep + ".err", "w") as f:
-                        traceback.print_exc(file=f)
                     code = 1
-                os._exit(code)
+                    with open(keep + "/=err", "w") as f:
+                        traceback.print_exc(file=f)
+                finally:
+                    os._exit(code)
             live[pid] = (k, keep)
         pid, status = os.wait()
         k, keep = live.pop(pid)
-        if os.path.exists(keep + ".out"):
-            with open(keep + ".out", "rb") as f:
+        if os.path.exists(keep + "/=out"):
+            with open(keep + "/=out", "rb") as f:
                 out[k] = pickle.load(f)
         else:
-            why = open(keep + ".err").read() if os.path.exists(keep + ".err") else "it died (status %d)" % status
+            why = open(keep + "/=err").read() if os.path.exists(keep + "/=err") else "it died (status %d)" % status
             out[k] = (Exception(why), 0)
         shutil.rmtree(keep, ignore_errors=True)
     return [out[k] for k in range(len(jobs))]
@@ -116,13 +120,20 @@ def load(path):
     return m
 
 
-def play_file(path, only, out, folder):
+def play_file(path, only, out, faults, cover, folder):
+    import broken
     import fn
     fn.guard(folder)
+    broken.put(faults or [])
+    if cover:
+        broken.cover()
     fn.SHELVES = out
     fn.TESTS.clear()
     load(path)
-    return fn.play([(n, f) for n, f in fn.TESTS if not only or any(x in n for x in only)], folder)
+    said = fn.play([(n, f) for n, f in fn.TESTS if only is None or n in only], folder)
+    if cover:
+        said[0]["cover"] = broken.covered()
+    return said
 
 
 def make_shelf(name, out, _folder):
@@ -188,63 +199,93 @@ def attended(args, run, folder):
 DENO = ["deno", "run", "--allow-all", "--no-lock", str(HERE / "run.mjs")]
 
 
-def everything(words=(), only=(), many=8, faults=None, say=print, run=None):
-    """-> the record: {"checks": [...], "seconds": {...}}"""
-    t0, spent, own = REAL(), {}, run is None
+TESTS = {}                              # what there is to run: file -> [{"file", "name", "kind", "scene"}]
+MADE = set()                            # the shelves this run has
+
+
+def tests_of(words, only):
+    """Every test of the files whose name has one of `words`: what each file says it has, asked once a run."""
+    files = sorted(f for f in [*HERE.glob("fn/*"), *HERE.glob("page/*.mjs")] if f.suffix in (".py", ".mjs") and (not words or any(w in f.stem for w in words)))
+    js = [f for f in files if f.suffix == ".mjs" and f not in TESTS]
+    if js:
+        got = subprocess.run(DENO + ["list", *[str(f.relative_to(HERE)) for f in js]], cwd=ROOT, capture_output=True, text=True)
+        line = [x for x in got.stdout.splitlines() if x.startswith("TESTS ")]
+        if not line:
+            raise SystemExit("the page tests could not be read:\n" + got.stderr[-3000:])
+        for f in js:
+            TESTS[f] = [t for t in json.loads(line[0][6:]) if t["file"] == str(f.relative_to(HERE))]
+    for f in files:
+        if f.suffix == ".py":
+            TESTS[f] = [{"file": str(f.relative_to(HERE)), "name": n, "kind": "A", "python": True}
+                        for n in re.findall(r'(?m)^@test\("((?:[^"\\]|\\.)*)"\)', f.read_text(encoding="utf-8"))]
+    return [t for f in files for t in TESTS[f] if not only or any(x in t["name"] for x in only)]
+
+
+def shelves_for(tests, run, many):
+    import scene
+    for f in sorted(HERE.glob("scenes/*.py")):
+        if f.stem not in scene.LOADED:
+            scene.LOADED[f.stem] = load(f)
+    folder = os.path.join(run, "scenes")
+    os.makedirs(folder, exist_ok=True)
+    want = {scene.SCENES[t["scene"]].shelf for t in tests if t.get("scene") in scene.SCENES}
+    for f in {t["file"] for t in tests if t.get("python")}:
+        want |= set(re.findall(r't\.shelf\("([\w-]+)"', (HERE / f).read_text(encoding="utf-8")))
+    jobs = [(make_shelf, (n, folder)) for n in sorted(want - {None} - MADE)]
+    for (_, args), (r, _s) in zip(jobs, fork(jobs, run, many)):
+        if isinstance(r, Exception):
+            raise SystemExit("the shelf %s could not be made: %s" % (args[0], r))
+        MADE.add(args[0])
+    return folder
+
+
+def play(jobs, run, many, say=print):
+    """Each job {"test": one of tests_of(), "faults": [...], "cover": bool} played -> what each said, in the jobs' order:
+    {"file", "test", "kind", "checks", "ms"}.  Python files with no fault are played whole, in one fork each."""
+    folder = shelves_for([j["test"] for j in jobs], run, many)
+    said = [None] * len(jobs)
+    py, whole = [], {}
+    for k, j in enumerate(jobs):
+        if j["test"].get("python"):
+            if j.get("faults") or j.get("cover"):
+                py.append(((play_file, (HERE / j["test"]["file"], [j["test"]["name"]], folder, j.get("faults"), j.get("cover"))), [k]))
+            else:
+                whole.setdefault(j["test"]["file"], []).append(k)
+    py += [((play_file, (HERE / f, [jobs[k]["test"]["name"] for k in ks], folder, None, False)), ks) for f, ks in whole.items()]
+    for (_, ks), (r, s) in zip(py, fork([p for p, _ in py], run, many)):
+        for i, k in enumerate(ks):
+            t = jobs[k]["test"]
+            x = r[i] if not isinstance(r, Exception) and i < len(r) else {"checks": [{"name": "the test ran to its end", "ok": False, "seen": str(r)[-2500:]}]}
+            said[k] = {"file": t["file"], "test": t["name"], "kind": "A", "ms": s * 1000 / len(ks), "checks": x["checks"], "cover": x.get("cover")}
+    js = [k for k, j in enumerate(jobs) if not j["test"].get("python")]
+    if js:
+        what, out = os.path.join(run, "jobs.json"), os.path.join(run, "said.json")
+        Path(what).write_text(json.dumps({"many": many, "files": sorted({jobs[k]["test"]["file"] for k in js}),
+                                          "jobs": [{"job": k, "file": jobs[k]["test"]["file"], "test": jobs[k]["test"]["name"],
+                                                    "faults": jobs[k].get("faults") or None, "cover": bool(jobs[k].get("cover"))} for k in js]}), encoding="utf-8")
+        text = attended([what, out], run, folder)
+        if not os.path.exists(out):
+            raise SystemExit("the page tests stopped:\n" + text[-3000:])
+        for x in json.loads(Path(out).read_text(encoding="utf-8")):
+            said[x.pop("job")] = x
+        os.unlink(out)
+        if text.strip():
+            say(text.rstrip())                        # what a test printed, while it is being written
+    return said
+
+
+def everything(words=(), only=(), many=8, run=None):
+    """-> the record: {"said": [...], "seconds": {...}}"""
+    t0, own = REAL(), run is None
     run = run or memory()
     try:
-        pick = lambda fs: sorted(f for f in fs if not words or any(w in f.stem for w in words))
-        py, js = pick(HERE.glob("fn/*.py")), pick([*HERE.glob("fn/*.mjs"), *HERE.glob("page/*.mjs")])
-        tests, reds = [], []
-        if js:
-            got = subprocess.run(DENO + ["list", *[str(f.relative_to(HERE)) for f in js]], cwd=ROOT, capture_output=True, text=True)
-            line = [x for x in got.stdout.splitlines() if x.startswith("TESTS ")]
-            if not line:
-                raise SystemExit("the page tests could not be read:\n" + got.stderr[-3000:])
-            tests = [t for t in json.loads(line[0][6:]) if not only or any(x in t["name"] for x in only)]
-        wanted = sorted({t["scene"] for t in tests if t["kind"] == "B"})
-        folder = os.path.join(run, "scenes")
-        os.makedirs(folder, exist_ok=True)
-        spent["read"] = REAL() - t0
-        t1 = REAL()
-        import scene
-        for f in sorted(HERE.glob("scenes/*.py")):
-            if f.stem not in LOADED:
-                LOADED[f.stem] = load(f)
-        shelves = {scene.SCENES[n].shelf for n in wanted if n in scene.SCENES} | {w for f in py for w in re.findall(r't\.shelf\("([\w-]+)"', f.read_text(encoding="utf-8"))}
-        said = []
-        jobs = [(make_shelf, (n, folder)) for n in sorted(shelves - {None})]
-        for (_, args), (r, _s) in zip(jobs, fork(jobs, run, many)):
-            if isinstance(r, Exception):
-                raise SystemExit("the shelf %s could not be made: %s" % (args[0], r))
-        jobs = [(play_file, (f, only, folder)) for f in py]
-        got = fork(jobs, run, many)
-        for (fn_, args), (r, s) in zip(jobs, got):
-            what = str(args[0].relative_to(HERE))
-            if isinstance(r, Exception):
-                reds.append({"file": str(what), "test": "file", "kind": "A", "ms": s * 1000,
-                             "checks": [{"name": "it could be read", "ok": False, "seen": str(r)[-2500:]}]})
-            else:
-                said += [{"file": str(what), "kind": "A", "ms": 0, **x} for x in r]
-        spent["functions"] = REAL() - t1
-        t2 = REAL()
-        if tests:
-            out, ff = os.path.join(run, "pages.json"), "-"
-            if faults:
-                ff = os.path.join(run, "faults.json")
-                Path(ff).write_text(json.dumps(faults), encoding="utf-8")
-            text = attended([out, many, ff, json.dumps([t["name"] for t in tests]), *[f.relative_to(HERE) for f in js]], run, folder)
-            if not os.path.exists(out):
-                raise SystemExit("the page tests stopped:\n" + text[-3000:])
-            said += json.loads(Path(out).read_text(encoding="utf-8"))
-            if text.strip():
-                say(text.rstrip())                    # what a test printed, while it is being written
-        spent["pages"] = REAL() - t2
-        spent["all"] = REAL() - t0
-        return {"said": said + reds, "seconds": {k: round(v, 2) for k, v in spent.items()}}
+        tests = tests_of(words, only)
+        said = play([{"test": t} for t in tests], run, many)
+        return {"said": said, "seconds": {"all": round(REAL() - t0, 2)}}
     finally:
         if own:
             shutil.rmtree(run, ignore_errors=True)
+            MADE.clear()
 
 
 def tell(rec, verbose=False, say=print):
@@ -289,6 +330,9 @@ def main():
     first = REAL() - t0
     rec = everything(a.words, a.only, a.at_once)
     rec["seconds"] = {"Parseh read": round(first, 2), **rec["seconds"]}
+    if not rec["said"]:
+        print("no test has that name")
+        return 1
     red = tell(rec, a.v)
     if a.record:
         Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
