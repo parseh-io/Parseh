@@ -18,8 +18,11 @@ def bare():
 
 
 def shelf_is(tree):
-    """Every "all the books" means this tree's (lib/books.py takes the checkout's where no folder is given)."""
+    """Every "all the books" means this tree's (lib/books.py takes the checkout's where no folder is given), and the books are
+    under Parseh's own folder, as they always are: a page makes a book's address from that (lib/newbook.py)."""
     import books
+    import newbook
+    newbook.ROOT = str(tree / "root")
     whole = getattr(books.all_books, "whole", books.all_books)
 
     def all_books(root=None, language=None):
