@@ -107,7 +107,7 @@ the mark and the program together, so a new kind must say which it is.
 
 - `python3 tests/smart/run.py languages-docs`: every file of language data has a kind and a page, every key of a file is
   explained, and every table is what is on disk. A new file without a page fails here.
-- `python3 -m unittest tests.test_language_data_docs`: a made-up language is read from each file with no code changed.
+- `python3 tests/smart/run.py --journeys glosses-programs`: a made-up language is read from each file with no code changed.
 - `python3 tools/langdata/tables.py` writes the tables again after a file was added.
 - `python3 lib/newlang.py --check`: every language's row and needed files are in order, and no data file has a fault (one that is no JSON, a row that cannot be used).
 - the kind's own tests, named on its page.
@@ -116,7 +116,7 @@ the mark and the program together, so a new kind must say which it is.
 
 Give it an entry in `docs/language-data/kinds.json` (its files, its readers, whether a file alone is enough, what a
 language without it gets, and in `compiled` those of its files a word of the glosses is compiled from, or `[]`), write its page with the six parts, add a probe for it in
-`tests/test_language_data_docs.py` (the answer with no file, the answer with a made-up one), and run
+`tests/smart/journey/glosses_programs/language_made_up.py` (the answer with no file, the answer with a made-up one), and run
 `tools/langdata/tables.py`. Read the file by the language's code (`"%s.<kind>.json" % code`), answer
 "nothing" where it is not there, and keep no list of languages in the code.
 

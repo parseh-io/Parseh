@@ -173,7 +173,7 @@ What another type of language needs:
 
 Checks:
 
-- `python3 -m unittest tests.test_phrase_cut tests.test_language_data_docs`, and `python3 tests/smart/run.py core-whole`, whose section "chunker" asserts that the chunks put together are the sentence again. Add a few sentences of the language to the two.
+- `python3 -m unittest tests.test_phrase_cut`, `python3 tests/smart/run.py --journeys glosses-programs`, and `python3 tests/smart/run.py core-whole`, whose section "chunker" asserts that the chunks put together are the sentence again. Add a few sentences of the language to the two.
 - For a dialect of Arabic also `tests.test_arabic_variety_words`.
 - Settings → Languages, the language's row: "Chunking rules" says it is there.
 - Add a book with a short pasted text and "sense groups". A preposition stands with its noun, a conjunction opens its chunk, and nothing is one word a chunk.

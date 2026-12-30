@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE LANGUAGES A PERSON ADDS LIVE IN config/, BESIDE PARSEH'S OWN.
 
-    python3 -m unittest tests/test_languages_store.py
-
 lib/languages.json ships with Parseh and an update replaces it, so a row
 lib/newlang.py spliced into it was a language the next update took away.
 The registry now has two halves: Parseh's own table, and
@@ -38,7 +36,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 LIB = os.path.join(ROOT, "lib")
 import languages                                               # noqa: E402
 import newlang                                                 # noqa: E402
@@ -152,7 +150,3 @@ class Preamble(Tree):
         self.assertTrue(got[0].startswith("LOG frank: ../../../config/languages.json is not "
                                           "JSON"), got)
         self.assertEqual(got[1:], ["", "", "Italian", "Noto Naskh Arabic"])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE LINGUISTIC ANALYZERS (docs/analyzers.md): Settings → Linguistic analysis (lib/analysispage.py), from this computer and
    from another device; and what they change in a book: how a new text is cut, the word's part of speech and the entry that
-   fits it, what a prompt carries.  What an analyzer says is read right: tests/test_analyzer.py.  Scenes: scenes/dictionary-analysis.py. */
+   fits it, what a prompt carries.  What an analyzer says is read right: tests/smart/fn/dictionary-analyzer.py.  Scenes: scenes/dictionary-analysis.py. */
 import { page } from '../stage.mjs';
 import { READER } from './dictionary-kit.mjs';
 import { clip, copied, rowTest, setClip } from './glosses-kit.mjs';

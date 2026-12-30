@@ -123,8 +123,9 @@ It works when:
 
 ```
 python3 lib/newlang.py --check
-python3 -m unittest tests.test_languages_easier tests.test_languages_store tests.test_wordbook_tex
+python3 -m unittest tests.test_languages_easier tests.test_wordbook_tex
 python3 tests/smart/run.py core-whole-registry languages-store
+python3 tests/smart/run.py --journeys glosses-programs
 ```
 
 pass, and `build.sh` makes a PDF of one short book. Look at the PDF: the direction, a line broken inside a word, the marks over the letters,

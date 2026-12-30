@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The optional analyzers, from the common records to what uses them (a0.6.0).
 
-    python3 -m unittest discover -s tests -p test_analyzer.py
-
 Standard library only, under any Python: the backends here are fakes, and the three
 real adapters are held to saved output or to fakes of the two calls they make.  What
 the real programs answer is tests/analyzer_real.py's business, in their environment.
@@ -17,7 +15,7 @@ import threading
 import unittest
 from unittest import mock
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 import analysisconfig      # noqa: E402
 import analysispins        # noqa: E402
 import analyzer as A       # noqa: E402
@@ -199,7 +197,3 @@ class GoOnAtOnce(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         goonatonce.check(self, getanalysis, "_run_pip", lambda: getanalysis.start(["farahidi"]), td.name)
-
-
-if __name__ == "__main__":
-    unittest.main()

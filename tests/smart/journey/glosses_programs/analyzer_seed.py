@@ -94,7 +94,3 @@ class AcrossStarts(unittest.TestCase):
             seen.append(self.choices())
         print("\n  " + " / ".join("%s %s %s" % c for c in seen[0]))
         self.assertEqual([s for s in seen if s != seen[0]], [], seen)
-
-
-if __name__ == "__main__":
-    unittest.main()

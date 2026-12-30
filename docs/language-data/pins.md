@@ -124,7 +124,7 @@ Always pin a commit and a hash that you computed on the file, never a branch or 
 |---|---|---|
 | an analyzer | `python3 tests/smart/run.py dictionary-analyzer`, and `tests/analyzer_real.py` with the model installed | Settings → Linguistic analysis: get it and use *Try it* on a sentence |
 | an aligner | `python3 -m unittest tests.test_getstt tests.test_ctcalign` | Settings → Speech to text; then transcribe a video and look at the words' times |
-| a translator | `python3 tests/smart/run.py glosses-providers glosses-ct2`, then `python3 -m unittest tests.test_ct2translators tests.test_opusmt` | Settings → Reading help: the pair lists it |
+| a translator | `python3 tests/smart/run.py glosses-providers glosses-ct2`, then `python3 -m unittest tests.test_opusmt` and `python3 tests/smart/run.py --journeys glosses-programs` | Settings → Reading help: the pair lists it |
 | the sentence model | `python3 -m unittest tests.test_sentmodel` | Settings → Sentence model |
 
 The two languages without spaces, Japanese and Chinese, have no UDPipe model: `lib/analyzer_native.py` gives what the word line already knows. For such a language an aligner times characters. A right-to-left language needs nothing different.

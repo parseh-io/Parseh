@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """EVERY KIND OF PER-LANGUAGE DATA HAS A PAGE THAT STAYS TRUE (a0.8.7, docs/language-data/).
 
-    python3 -m unittest tests.test_language_data_docs
-
 The kinds are declared in docs/language-data/kinds.json; tools/langdata/tables.py counts what each language has.
 
 1. Every file of language data belongs to exactly one kind, and every kind has a page: a new file without one fails.
@@ -23,7 +21,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 DOCS = os.path.join(REPO, "docs", "language-data")
 sys.path.insert(0, os.path.join(REPO, "tools", "langdata"))
 import tables                            # noqa: E402
@@ -155,7 +153,3 @@ class MadeUpLanguage(unittest.TestCase):
     def test_every_kind_that_promises_it_is_tried(self):
         want = {k["key"] for k in tables.manifest()["kinds"] if k["alone"]}
         self.assertEqual(sorted(want - set(PROBES)), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

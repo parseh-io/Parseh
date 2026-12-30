@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE RECORD OF "GET EVERYTHING" NAMES THE STEP THAT RUNS (a0.8.8; serve.py queue_start, _queue_work).
 
-    python3 -m unittest tests.test_queue_record
-
 Two threads save that record at a start: the request that starts the queue, and the queue's worker as it takes the
 first step.  A record without the step that runs is a dictionary not gone on with after a kill.  It happened in 37 of
 1,440 real starts, sixty at once on a busy computer, and tests/test_restart_resume.py saw it once.  Here the request
@@ -20,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 
 import serve                                                   # noqa: E402
 import lookuppage                                              # noqa: E402
@@ -300,9 +298,9 @@ class NoLockUp(unittest.TestCase):
     def alone(self, name):
         run = subprocess.run([sys.executable, "-c", "import faulthandler, sys\n"
                               "faulthandler.dump_traceback_later(%d, exit=True)\n"
-                              "sys.path[:0] = [%r, %r, %r]\n"
-                              "import test_queue_record as t\nt.%s()\nprint('through')"
-                              % (self.DEADLINE, str(ROOT), str(ROOT / "lib"), str(ROOT / "tests"), name)],
+                              "sys.path[:0] = [%r, %r, %r, %r]\n"
+                              "import queue_ends as t\nt.%s()\nprint('through')"
+                              % (self.DEADLINE, str(ROOT), str(ROOT / "lib"), str(ROOT / "tests"), str(Path(__file__).parent), name)],
                              cwd=str(ROOT), capture_output=True, text=True, timeout=self.DEADLINE + 60)
         self.assertEqual((run.returncode, run.stdout.split()[-1:]), (0, ["through"]), run.stderr[-6000:])
 
@@ -311,7 +309,3 @@ class NoLockUp(unittest.TestCase):
 
     def test_many_times_at_chance_moments(self):
         self.alone("lock_up_many")
-
-
-if __name__ == "__main__":
-    unittest.main()
