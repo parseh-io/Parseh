@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What the function tests of the Dictionary, the glosses and the languages share (scene.LOADED["dictionary-fn"])."""
+import contextlib
 import copy
+import re
 
 WAS = {}
 
@@ -20,6 +22,28 @@ def back(*modules):
                     now.extend(v) if isinstance(v, list) else now.update(v)
             else:
                 setattr(m, k, v)
+
+
+class Raised:
+    raised = None
+
+    def __str__(self):
+        return str(self.raised)
+
+    def __getattr__(self, name):
+        return getattr(self.raised, name)
+
+
+def patched(thing, name, value=None, **how):
+    """unittest.mock's patch for the rest of the test: the runner puts every module back after it."""
+    from unittest import mock
+    setattr(thing, name, mock.Mock(**how) if how else value)
+
+
+def patched_dict(d, new, clear=False):
+    if clear:
+        d.clear()
+    d.update(new)
 
 
 class Look:
@@ -46,6 +70,18 @@ class Look:
 
     def lacks(self, part, whole):
         self.eq({"has": part, "in": whole} if part in whole else "", "")
+
+    @contextlib.contextmanager
+    def raises(self, kind, words=None):
+        """As refused(), for several lines at once: what was raised is read of what this gives."""
+        held = Raised()
+        try:
+            yield held
+        except kind as e:
+            held.raised = e
+        self.eq("raised" if held.raised is not None else "nothing was refused", "raised")
+        if words is not None:
+            self.eq(str(held) if not re.search(words, str(held)) else words, words)
 
     def refused(self, kind, fn, *a, **k):
         try:

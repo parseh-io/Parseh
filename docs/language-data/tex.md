@@ -124,6 +124,7 @@ It works when:
 ```
 python3 lib/newlang.py --check
 python3 -m unittest tests.test_languages_easier tests.test_languages_store tests.test_wordbook_tex
+python3 tests/smart/run.py languages-store
 python3 tests/smoke.py --only registry,compile
 ```
 

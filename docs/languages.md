@@ -102,7 +102,7 @@ table does; a missing `config/languages.json` adds nothing to either key, so
 no existing book's key moved when the second half was introduced.
 
 **`_shipped`** at the top of `lib/languages.json` names the rows that are
-Parseh's, in order, and a unit test (`tests/test_languages_store.py`) holds it
+Parseh's, in order, and a unit test (`tests/smart/fn/languages-store.py`) holds it
 to the table. It is how a row that is **not** Parseh's is told apart when it
 turns up in Parseh's file anyway — an older `newlang.py` spliced every new
 language there, and a hand may still. **`languages.migrate()` moves such a
