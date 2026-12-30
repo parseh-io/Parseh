@@ -2500,7 +2500,7 @@ As built (lane D):
     words' Sound column (`wordstore._SOUND_FROM`), a card's reading (`reading_of`'s `from`, the exercise's
     `sound_from`), a Persian infinitive's `\vb` sound (`verbs/fa._listed_inf`, a note), and the prompt's context
     (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
-    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/sound_list_pages.mjs,
+    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/smart/page/dictionary-sounds.mjs,
     tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
   - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
     nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
