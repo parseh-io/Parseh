@@ -1660,5 +1660,24 @@ class Boundaries(unittest.TestCase):
         self.assertTrue(release)
 
 
+class GoOnAtOnce(unittest.TestCase):
+    """Start again pressed the moment the page says "stopped", an analyzer being installed (a0.8.8;
+    tests/goonatonce.py).  pip runs for real on a list of nothing: no network is asked."""
+
+    def test_the_folder_of_the_stopped_one_is_gone_before_it_says_stopped(self):
+        import goonatonce
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        nothing = os.path.join(td.name, "nothing.txt")
+        open(nothing, "w").close()
+        pip = getanalysis._run_pip
+        for p in (mock.patch.object(getanalysis, "FOLDER", os.path.join(td.name, "analysis")),
+                  mock.patch.object(getanalysis, "_run_pip", lambda args, say: pip(args + ["--no-index"], say)),
+                  mock.patch.object(getanalysis, "_requirements", lambda name: nothing)):
+            p.start()
+            self.addCleanup(p.stop)
+        goonatonce.check(self, getanalysis, "_run_pip", lambda: getanalysis.start(["farahidi"]), td.name)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, helper, skipped, still, until } from './lib/check.mjs';
+import { assert, check, done, helper, skipped, still, until } from './lib/check.mjs';
 import { frames } from './lib/kitrest.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|app|device (vocab: the list, after a run of book) runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|app|device|late (vocab: the list, after a run of book) runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -781,6 +781,30 @@ import mobile_harness
 from pathlib import Path
 mobile_harness.built_reader(Path(sys.argv[1]))
 `, BOOK_DIR], {cwd: root});
+// the same late answer (part i) where the job is SENT: the paired computer is the test's word (nothing is sent), and so
+// is its taking the job; the line that says it is sent stays
+async function lateSent(page, tag, pick) {
+  const job = {id: 'late1', kind: 'gloss', state: 'waiting', say: 'waiting for Study computer'};
+  let give = null, told = 0;
+  const held = new Promise(r => { give = r; });
+  const state = async r => { if (told++) return r.fallback(); const a = await r.fetch(); await held; await r.fulfill({response: a}); };
+  await page.route(/glossjob\/state$/, state);
+  await page.route(/glossjob\/start$/, r => r.fulfill({json: {ok: true, lent: true, job}}));
+  await page.route(/__jobs\/state\?id=late1/, r => r.fulfill({json: job}));
+  const late = page.waitForResponse(r => /glossjob\/state$/.test(r.url()), {timeout: 120000});
+  await page.evaluate(() => document.querySelector('#rgn').click());       // in the app its door is a row of the ⚙
+  await until(() => told > 0, tag + ': the state asked as the sheet opens');
+  await pick();
+  await until(async () => !(await page.isDisabled('#rgowngo')), tag + ': a stretch picked');
+  await page.tap('#rgowngo');
+  const line = () => page.textContent('#rgownline');
+  const sent = await until(async () => { const l = await line(); return l && !/^Sending/.test(l) && l; }, tag + ': said to be sent');
+  give();
+  await (await late).finished();
+  const after = await still(line, tag + ': its line');
+  check(after === sent, `${tag}: sent to a paired computer, the line stays through an answer of before the press: ${JSON.stringify([sent, after])}`);
+  for (const u of [/glossjob\/state$/, /glossjob\/start$/, /__jobs\/state\?id=late1/]) await page.unroute(u);
+}
 async function appPart() {
   if (URL0) { skipped('the app mode', 'driven on the stand-in only, not at GLOSSJOB_URL'); return; }
   let withDict = false;
@@ -819,10 +843,14 @@ async function appPart() {
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
       else await settled(told, readerWay, 'the reader, told what the paired computer can do');   // nothing may appear after that
       const w = await readerWay();
-      if (which === 'able')
+      if (which === 'able') {
         assert(!w.hidden && w.on && w.sends && /^gloss on /.test(w.go) && w.way === 'own' && w.own,
                'the reader, a paired computer that can gloss the pair: Parseh\'s way offered as "gloss on <the computer>" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
-      else
+        await lateSent(page, 'the app\'s reader', async () => {
+          const ss = (await openOutline(page)).locator('li.ol-s');
+          await ss.nth(0).locator(':scope > .olr').click();
+        });
+      } else
         assert(w.hidden && !w.on && !w.sends && !w.own && !w.job,
                `the reader, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses", no job count: ` + JSON.stringify(w));
     }
@@ -870,10 +898,11 @@ X.edit_chunk(p, k, {'voc': '\\dw{کتاب}{} book'})
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
       else await settled(told, playerWay, 'the player, told what the paired computer can do');   // nothing may appear after that
       const w = await playerWay();
-      if (which === 'able')
+      if (which === 'able') {
         assert(!w.hidden && /^gloss on /.test(w.go) && !w.llm && w.own,
                'the player, a paired computer that can gloss the pair: Parseh\'s way offered as "gloss on <the computer>" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
-      else
+        await lateSent(page, 'the app\'s player', async () => { await pickCaption(page, 0); });
+      } else
         assert(w.hidden && !w.own,
                `the player, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses": ` + JSON.stringify(w));
     }
@@ -926,6 +955,63 @@ async function devicePage(width, dark, shut) {
     if (window.ParsehPrefs) ParsehPrefs.themeChanged(t); if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) { /* */ } },
     dark ? 'dark' : 'light').catch(() => {}));
   return {page, ctx, sent};
+}
+/* ---------------- i) the state asked as the sheet opens, answered after the press ----------------
+   A fault of a0.8.7's (found 2026-12-29): that answer, of before the press, took the place of the job just started. The
+   page showed the old job or none, followed the new one no more, and offered the press again.  Forced: the answer is
+   held until the start's own is on the page.  The reader and the player, on the computer and in a device's browser. */
+async function lateStatePart() {
+  for (const kind of ['reader', 'player']) for (const width of [1280, 390]) {
+    const tag = `${kind}-${width}`, book = kind === 'reader';
+    const at = BASE + (book ? BOOK + '/reader/' : '/youtube/v/' + VIDEO + '/');
+    const door = async (what, body) => (await (await fetch(book ? at + '__glossjob/' + what : BASE + '/youtube/api/glossjob/' + what,
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO, layer: 'browser', ...body})})).json()).job;
+    const was = await door('state', {});
+    if (was) {
+      if (was.state === 'running') await door('act', {task: was.id, do: 'stop'});
+      await until(async () => { const j = await door('state', {}); return !j || j.state !== 'running'; }, tag + ': the job before it over', {ms: 60000});
+      await door('act', {task: was.id, do: 'close'});
+    }
+    let page, ctx;
+    if (width === 390) ({page, ctx} = await devicePage(390, false, false));
+    else { page = book ? await newPage(1280, false) : await playerPage(1280, false); ctx = page.context(); }
+    if (book || width === 390) await page.goto(at);
+    await page.waitForFunction(own => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
+      (!own || document.documentElement.classList.contains('m-gloss-own')); }, width === 390, {timeout: 20000});
+    // the next state, which opening the sheet asks, is answered by the server at once and reaches the page at the end
+    let give = null, told = 0;
+    const held = new Promise(r => { give = r; });
+    await page.route(/glossjob\/state$/, async r => {
+      if (told++) return r.fallback();
+      const a = await r.fetch(); await held; await r.fulfill({response: a});
+    });
+    const late = page.waitForResponse(r => /glossjob\/state$/.test(r.url()), {timeout: 120000});
+    await page.click('#rgn');
+    await until(() => told > 0, tag + ': the state asked as the sheet opens');
+    if (width !== 390) await page.click('#rgwayown');
+    if (await page.isVisible('#rgregloss')) await page.check('#rgregloss');
+    if (book) {
+      const ss = (await openOutline(page)).locator('li.ol-s');
+      await ss.nth(0).locator(':scope > .olr').click();
+      await ss.nth(3).locator(':scope > .olr').click({modifiers: ['Shift']});
+    } else { await pickCaption(page, 0); await pickCaption(page, 3); }
+    await jobUntil(page, async () => !(await page.isDisabled('#rgowngo')), tag + ': a stretch picked');
+    const started = page.waitForResponse(r => /glossjob\/start$/.test(r.url()), {timeout: 60000});
+    await page.click('#rgowngo');
+    const id = (await (await started).json()).job.id;
+    const line = () => page.textContent('#rgownline');
+    await jobUntil(page, async () => /Starting|Glossing/.test(await line()), tag + ': the job on the page');
+    give();
+    await (await late).finished();
+    // every look the page has had since: the job's line never goes away, and is followed to the end
+    const seen = [];
+    await jobUntil(page, async () => { seen.push((await line()).split('\n')[0]); return !seen.at(-1) || /^(Done|Stopped)|nothing has been written/.test(seen.at(-1)) ||
+      await page.isVisible('#rgownconfirm'); }, tag + ': the job followed');
+    check(seen.every(x => x), `${tag}: an answer of before the press, come after it, leaves the job just started on the page: ${JSON.stringify([...new Set(seen)])}`);
+    const end = await door('state', {});
+    check(end.id === id && end.state !== 'running' && end.done === end.total, `${tag}: and the page follows it to its end: ${end.state}, ${end.done} of ${end.total}`);
+    await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
+  }
 }
 async function deviceBrowserPart() {
   for (const dark of [false, true]) {
@@ -1059,6 +1145,10 @@ try {
   if (!ONLY || ONLY === 'device') {
     console.log("h) a device's browser");
     await deviceBrowserPart();
+  }
+  if (!ONLY || ONLY === 'late') {
+    console.log('i) a state asked before the press, answered after it');
+    await lateStatePart();
   }
   const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
   assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));
