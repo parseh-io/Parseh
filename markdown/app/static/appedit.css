@@ -65,14 +65,15 @@ body.ae .split.dk-two .preview-head,body.ae .split.dk-stacked .preview-head{disp
 body.ae .preview-scroll{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0}
 body.ae .preview-scroll .sheet{margin:0 auto;padding:12px 16px 96px;max-width:720px;box-shadow:none;box-sizing:border-box}
 /* stacked: the preview above the text, a third of the height, folded to its head while typing (the kit's rule) */
-body.ae .split.dk-stacked .dk-panes-row > .preview-pane{max-height:33vh;max-height:33dvh}
+body.ae .split.dk-stacked .dk-panes-row > .preview-pane{height:33vh;height:33dvh;max-height:33vh;max-height:33dvh}   /* a third from the first, so the text does not go down as the preview fills (a0.8.8) */
 html[data-keyboard=up] body.ae .split.dk-stacked .dk-panes-row > .preview-pane:not(.dk-unfold){max-height:var(--dk-target,48px)}
-/* UNTIL THE KIT HAS THE PANES (a0.8.8): the text where it will be -- alone, or beside the preview where the two stand side
-   by side (lib/appbar.js says which, from the form and the person's choice) */
+/* UNTIL THE KIT HAS THE PANES (a0.8.8): the text where it will be -- alone, beside the preview where the two stand side
+   by side, or under it (lib/appbar.js says which, from the form and the person's choice) */
 body.ae .split:not(:has(> .dk-panes-row)) > .editor-pane{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;padding:0;border:none}
 body.ae .split:not(:has(> .dk-panes-row)) > .preview-pane{display:none}
 html[data-ae-first=two] body.ae .split:not(:has(> .dk-panes-row)){flex-direction:row}
 html[data-ae-first=two] body.ae .split:not(:has(> .dk-panes-row)) > .preview-pane{display:block;flex:1 1 0;min-width:0;padding:0;background:var(--dk-page)}
+html[data-ae-first=stacked] body.ae .split:not(:has(> .dk-panes-row)) > .preview-pane{display:block;order:-1;flex:none;height:33vh;height:33dvh;padding:0;overflow:hidden;background:var(--dk-page)}
 /* side by side on a phone (the person's choice, decision 2): the divider's buttons stay 48 px, the panes share the rest */
 body.ae .split.dk-two .dk-divider{width:auto}
 /* a phone sideways with the keyboard up: only the text and the insert row, whatever the layout (decision 2) */

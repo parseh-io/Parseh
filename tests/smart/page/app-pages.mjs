@@ -4,7 +4,7 @@
    sideways; the device is then turned through its seven forms under it, as a hand turns it.  A check is a rule, over the
    pages of its group and the forms: a red names the page and the form.  The looks: app-looks.mjs. */
 import { page, APP_FORMS } from '../stage.mjs';
-import { look, nameless, insets, notch, letters, kitNames, namespace, controls, OPENED, GROUPS, book, goTo } from './app-looks.mjs';
+import { faint, look, nameless, insets, notch, letters, kitNames, namespace, controls, OPENED, GROUPS, book, goTo } from './app-looks.mjs';
 
 const KIT = kitNames();
 // what is asked for and may not be there: the timings of a book with no sound, the draft of no book yet
@@ -13,9 +13,8 @@ const TITLES = {'the words': 'Words', 'the words, every language': 'Words', 'a p
 // the pages one step from the hub: their ← goes to it, and a ⌂ beside it would say the same twice
 const HOME = ['the hub', 'the books', 'the videos', 'the decks', 'the documents', 'Settings', 'Review later', 'the words', 'the words, every language', 'the licences', 'the dictionary', 'the texts'];
 /* FOUND BY THIS WALK AND REPORTED (2026-12-30), nobody having said yet whether Parseh is to change: two tap areas under 48 px, a + that only
-   a pointer brings, and what is pressed on the Texts shelf and on a text, 38 px high.  Each is named here by its page, so that no other passes. */
-const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/],
-  ['the texts', /^(select\.tx-(lang|gloss)|button\.tx-go) «.*» \d+x38$/], ['a text', /^button(\.tx-\w+)? «.*» \d+x38$/]];
+   a pointer brings.  Each is named here by its page, so that no other passes. */
+const REPORTED = [['a pair of words', /^a\.wd-up «Words»/], ['studying words', /^a\.btn\.primary «Go to Italian»/], ['a Persian document', /^button\.tr-add «\+»/], ['the Persian editor', /^button\.tr-add «\+»/]];
 const known = name => x => !REPORTED.some(([n, re]) => n === name && re.test(x));
 
 /* OWED: "Not on this device", the app's answer to an address that is another device's (lib/appframe.py absent_page), is not walked: Parseh gives
@@ -83,6 +82,8 @@ for (const [group, names] of Object.entries(GROUPS)) {
         const ax = await nameless(t);
         b.add('a screen reader is given a name for every control', at, ax.out, ax.of);
       }
+      for (const theme of ['light', 'dark', 'sepia']) { const f = await faint(t, theme, 'main a[href]');       // (the words beside a link's own, and a channel's way back, are reported)
+        b.add('every link, and every button that is one, can be read (4.5 : 1) in the three themes', `${name}, ${theme}`, f.out.filter(x => /^a /.test(x) && !/all videos/.test(x)), /^(the (words|dictionary|licences|books)|a pair|Settings)/.test(name) ? f.of : 1); }
       /* a pointer over everything (a tablet's mouse): nothing comes that a finger would not see */
       await t.page.mouse.move(1, t.size.h - 1);
       const was = new Set([...await look(t, 'seen'), ...await look(t, 'seen')]);

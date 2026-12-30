@@ -25,7 +25,7 @@ page('an editor whose scripts are late', {scene: 'app/every bar', form: 'phone'}
   await t.page.addInitScript(() => { const S = window.__stop = []; new MutationObserver(() => { const b = document.querySelector('#btn-stop'); if (b && b.getClientRects().length) S.push(document.readyState); }).observe(document, {childList: true, subtree: true, attributes: true}); });
   await t.open('/licences/');
   const where = () => t.see(() => { const r = document.querySelector('#src').getBoundingClientRect(), c = getComputedStyle(document.querySelector('#src')); return [Math.round(r.left + parseFloat(c.paddingLeft)), Math.round(r.top + parseFloat(c.paddingTop)), Math.round(r.width), c.fontSize, c.direction]; });
-  for (const name of ['the editor', 'the Persian editor', "a note's edit"]) for (const [form, layout] of [['phone', ''], ['phone-sideways', ''], ['tablet', ''], ['tablet-sideways', ''], ['tablet-sideways', 'one'], ['tablet', 'two']]) {
+  for (const name of ['the editor', 'the Persian editor', "a note's edit"]) for (const [form, layout] of [['phone', ''], ['phone-sideways', ''], ['tablet', ''], ['tablet-sideways', ''], ['tablet-sideways', 'one'], ['tablet', 'two'], ['phone', 'stacked'], ['phone-sideways', 'stacked'], ['tablet', 'stacked']]) {
     const at = `${name}, ${form}${layout && ', the layout chosen: ' + layout}`;
     await t.turn(form);
     await t.see(l => { for (const k of ['narrow', 'short', 'medium', 'wide']) if (l) localStorage.setItem('parseh_editor_layout:' + k, l); else localStorage.removeItem('parseh_editor_layout:' + k); }, layout);

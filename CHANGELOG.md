@@ -20,6 +20,10 @@
 - App, the editor: no computer's toolbar with «Stop server» while it opens, and the text stays in its place, a Persian one written its own way at once
 - App: the Texts, a text and the lists of names have the app's bar, with the way back and ⚙
 - Settings: links are dark enough to read on the sepia page, and «Load from backup» in the dark
+- The Dictionary: «Get a dictionary in Italian…» and buttons like it have their words back
+- Licences, Words, the studio and Reading: links are dark enough to read on the sepia page and in the dark
+- App, an editor with the preview above the text: the text stays where it is while the preview arrives
+- App: every button and list of the Texts is large enough for a finger
 - App, the Dictionary: every button, field and link is large enough for a finger
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - A book an agent is making: Save, Delete, Divide and Join are hidden in a chunk from the start, not only after its panel was opened
@@ -37,6 +41,7 @@
 - Texts, a list of names, Your words and a pair's front page left open follow a sync when their tab is shown again
 - Two computers: an alignment, a glossing or a review lost to an edit made meanwhile says so, and what to do again; it said done
 - Two computers: a correction made here while a lent alignment is finishing there is no longer undone
+- Two computers: a sync no longer stands still while another program writes a lot to the same disk
 - Studio: the list of documents left open follows a sync when you come back to it, as the books, videos and decks do
 - On this device: a channel's name opens its page also when all its videos are on the computer only; it said «no such channel»
 - On this device: a recording that was stopped, had no room or is gone from the computer is no longer listed as here

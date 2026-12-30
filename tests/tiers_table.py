@@ -212,7 +212,7 @@ TABLE = {
     'test_words_line_names.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_line_spoken_a087.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_line_vowels_a087.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
-    'test_words_list.py': ('timing', '3 assertions on elapsed time'),
+    'test_words_list.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_machine.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_meanings.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_no_dictionary_shelf.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
