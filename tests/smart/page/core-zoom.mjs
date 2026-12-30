@@ -24,6 +24,9 @@ page('zoom: a step, and back', HUB, async t => {
   t.has(await made(t, 'width: 50vw'), /^width: calc\(50vw \/ var\(--z, 1\)\);?$/, 'a length of the window is divided by the zoom');
   t.has(await made(t, 'width: calc(100vh - 3rem)'), /100vh \/ var\(--z, 1\)/, 'inside a sum too');
   t.eq(await made(t, '--said: "a 5vh"'), '--said: "a 5vh";', 'and never inside a name');
+  t.eq([await made(t, '--said: url(a100vw.png) 10vh'), await made(t, 'width: calc(82vw / var(--z, 1))')], ['--said: url(a100vw.png) calc(10vh / var(--z, 1));', 'width: calc(82vw / var(--z, 1));'], 'nor inside an address, nor twice');
+  t.eq(await t.see(() => { const all = [...document.styleSheets, ...document.adoptedStyleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).filter(r => r.media && r.media.mediaText === 'print').flatMap(r => [...r.cssRules]).filter(r => r.selectorText === ':root' && r.style.zoom);
+    return all.map(r => [r.style.zoom, r.style.getPropertyPriority('zoom'), r.style.getPropertyValue('--z').trim()]); }), [['1', 'important', '1']], 'on paper it is at its own size');
   t.eq(await t.see(() => ParsehZoom.reset()), true, 'back');
   await t.settle();
   t.eq(await t.see(() => [document.documentElement.getAttribute('data-zoom'), document.documentElement.style.zoom, /native code/.test(Element.prototype.getBoundingClientRect), innerWidth, localStorage.getItem('parseh_zoom')]),
