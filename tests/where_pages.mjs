@@ -930,9 +930,9 @@ async function lostPart() {
   await one('the Dictionary translating on the Linux box', {
     open: () => word('This computer'),
     press: async () => {
-      const b = page.locator('[data-dd-send] button', {hasText: 'Send to Linux box'});
-      await seen(async () => { if (!await b.count()) await page.locator('[data-dd-translate]').click(); return await b.count(); }, 'Translate offers the Linux box', {ms: 25000, every: 1500});
-      await b.click();
+      await seen(async () => await option('Linux box').count() === 1, 'Translate offers the Linux box', {ms: 25000});
+      await page.locator('[data-dd-where-tr] select').selectOption({label: 'Linux box'});
+      await page.locator('[data-dd-translate]').click();
     },
     url: '**/dictionary/api/follow**', ended: async () => /\(en\) Ne ho/.test(await body()), line: () => says('[data-dd-send]')});
 
