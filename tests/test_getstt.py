@@ -29,7 +29,7 @@ probe is a faked answer, and nothing is downloaded.  What is held:
   * git ignores what speech to text puts under stt/ (test 26).
 
 The fetching and the pip step, with a fake pip command and fake downloads, are
-in tests/test_download.py (GetsttTests), beside its siblings'.
+in tests/smart/fn/install-downloaders.py and journey/install-programs.mjs, beside its siblings'.
 """
 import ast
 import contextlib
