@@ -4241,6 +4241,6 @@ list is read from what the page holds, so it opens in a book or a video the devi
 
 **No door on the app's bar, on a tablet either.** The bar is the review's decision 1 (2026-11-27): ← · title · at
 most two page actions · ⚙, and the reader's two are ☰ and ✎. A third would undo that decision, so the door is the
-sheet's row in every form. Held by `tests/app_vocab_door.mjs`: phone, phone sideways, tablet, tablet sideways, split
+sheet's row in every form. Held by `tests/smart/page/reader-vocab.mjs`: phone, phone sideways, tablet, tablet sideways, split
 screen, light and dark, by a finger.
 
