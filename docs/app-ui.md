@@ -3321,7 +3321,7 @@ channel pattern took `/m/videos/add/` for a channel).
   is asked of a computer, so an a0.7.0 computer serves a device as it is (only its cards lack the sizes).
 
 **Tests**: `tests/test_sync_holding.py` (22 of the design's 24 cases plus the stream, the door and the predicate;
-18 and 19 are open below) and `tests/app_holds.mjs` (the launcher's device paired with a real partner, by touch;
+18 and 19 are open below) and `tests/smart/page/sync-holds-*.mjs` with `tests/smart/journey/sync-film.mjs` (a device and its computer, by touch;
 the gallery is `.claude/a071-build/built-4a/`).
 
 **Still open**
@@ -3971,7 +3971,7 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
 the contents as a sheet; exercises-app-deck (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
 the ⚙ and chunk sheets at once, computer); `tests/smart/page/kit.mjs` (side sheet, rows, band order); app_add and app_jobs (E1–E3);
-studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
+studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); sync-holds-shelves (C5, D1, D2, I); unit tests
 `test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
 
 **Found in the integration, mended.** The ⚙ sheet's margin (lane D) and a kit side sheet's padding (lane E) added up
