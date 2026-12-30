@@ -3539,29 +3539,28 @@ if (window.IntersectionObserver && lazyChapters()) {
    dictionary's sheet is the cloud's), while a finger is down on a chunk or has its menu up, or for a moment after a
    mouse moved over one.  Let go of, it catches up, unless the page was moved by hand meanwhile. */
 const POINTED = 2500, GRACE = 350;
-let pointedAt = 0, fingerOn = false, movedByHand = 0, behindT = null;
+let pointedAt = 0, fingerOn = false, behindT = null;
 const onChunk = e => !!(e.target && e.target.closest && e.target.closest('.p1 .w, .row'));
 const atPhrase = () => !!cloudFor || fingerOn || Date.now() - pointedAt < POINTED || !!document.querySelector('.wt-menu');
 document.addEventListener('mousemove', e => {
-  if (hoverPointer() && document.body.classList.contains('hovermode') && onChunk(e)) pointedAt = Date.now();
+  if (hoverPointer()) pointedAt = document.body.classList.contains('hovermode') && onChunk(e) ? Date.now() : 0;
 }, {passive: true});
 document.addEventListener('touchstart', e => { fingerOn = onChunk(e); }, {passive: true});
 for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => { fingerOn = false; }, {passive: true});
-for (const ev of ['wheel', 'touchmove']) window.addEventListener(ev, () => { movedByHand = Date.now(); }, {passive: true});
 function intoView(el) {
   const r = el.getBoundingClientRect();
   if (r.bottom < 60 || r.top > innerHeight - 60)
     el.scrollIntoView({block: 'center', behavior: 'smooth'});
 }
 function catchUp(i) {
-  const since = Date.now();
-  let till = since;
+  const from = scrollY;
+  let till = Date.now();
   behindT = setInterval(() => {
     if (atPhrase()) { till = Date.now(); return; }
     if (Date.now() - till < GRACE) return;
     clearInterval(behindT); behindT = null;
     const el = document.querySelector('.sub.on-air[data-s="' + i + '"]');
-    if (el && movedByHand <= since) intoView(el);
+    if (el && Math.abs(scrollY - from) <= 1) intoView(el);      // (moved meanwhile, it is where the person wants it)
   }, 100);
 }
 function clearHL() { $$('.on-air').forEach(e => e.classList.remove('on-air')); }

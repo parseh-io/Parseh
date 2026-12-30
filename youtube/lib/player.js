@@ -4986,14 +4986,15 @@
      closed.  A mouse left lying on the text does not hold the page for ever; the cloud it has open does.  Let go of, the
      page catches up, after a moment (GRACE): from one phrase to the next the cloud closes and opens again. */
   var POINTED = 2500, GRACE = 350;
-  var pointedAt = 0, fingerOn = false, atPhraseTill = 0, behind = 0;     // behind: since when there is a line to go to
+  var pointedAt = 0, fingerOn = false, atPhraseTill = 0;
+  var behind = null;                 // where the page stood when there was a line to go to; null: there is none
   function onPhrase(e) { return !!(e.target && e.target.closest && e.target.closest('.seg .w')); }
   function atPhrase() {
     return !!cloudFor || fingerOn || Date.now() - pointedAt < POINTED || !!document.querySelector('.wt-menu') ||
            (rf.on && !RF.pop.hidden);        // the card of the move-text mode is set by the word the click was on
   }
   document.addEventListener('mousemove', function (e) {
-    if (hoverPointer() && onPhrase(e)) pointedAt = Date.now();
+    if (hoverPointer()) pointedAt = onPhrase(e) ? Date.now() : 0;      // off the phrase, it is pointed at no more
   }, { passive: true });
   document.addEventListener('touchstart', function (e) { fingerOn = onPhrase(e); }, { passive: true });
   ['touchend', 'touchcancel'].forEach(function (ev) {
@@ -5023,15 +5024,15 @@
         // the neighbours stay readable: a sentence often carries over
         if (active > 0) els[active - 1].classList.add('near');
         if (active + 1 < els.length) els[active + 1].classList.add('near');
-        behind = opts.follow && Date.now() - lastUserScroll > 2500 ? Date.now() : 0;
-      } else behind = 0;
+        behind = opts.follow && Date.now() - lastUserScroll > 2500 ? window.scrollY : null;
+      } else behind = null;
     }
     if (atPhrase()) { atPhraseTill = Date.now(); return; }
-    if (!behind || Date.now() - atPhraseTill < GRACE) return;
-    // THE FIRST TIME, as the film becomes ready: at once, not in a slide.  (Moved by hand meanwhile, the page is where
-    // the person wants it.)
-    if (opts.follow && lastUserScroll <= behind) show(active, opening);
-    behind = 0;
+    if (behind === null || Date.now() - atPhraseTill < GRACE) return;
+    // THE FIRST TIME, as the film becomes ready: at once, not in a slide.  (Moved meanwhile -- a wheel, a finger, a key,
+    // the scroll bar -- the page is where the person wants it.)
+    if (opts.follow && Math.abs(window.scrollY - behind) <= 1) show(active, opening);
+    behind = null;
   }
   /* A FILM NOTHING HAS BEEN LOADED OF (a0.8.1).  An iPad loads nothing of a film
      before a gesture, whatever `preload` says, so a film of this machine is not

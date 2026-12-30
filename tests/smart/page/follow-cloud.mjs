@@ -72,3 +72,9 @@ for (const form of ['desk', 'mobile']) for (const by of form === 'desk' ? ['list
   await reaches(t, by === 'listened to' ? 4.2 : 3.6); await t.move(1500); let h = await read(); t.eq([h.marked, h.at, h.cloud], [1, was.at, true], of + 'the next one is said, far down the page, and the phrase and its cloud stay');
   if (desk) await away(t); else await t.press(w(0), {scroll: false}); await t.move(2500); h = await read(); t.eq([h.marked, h.cloud, h.seen], [1, false, true], of + 'the cloud closed, the page catches up');
 });
+video('a mouse that has left the phrase', SMALL, async t => {
+  await over(t, seg(1)); await away(t); await t.move(500); await goes(t, FAR); t.eq((await how(t)).seen, true, 'holds the page no more: it goes to the line at once');
+});
+for (const [what, move] of [['the scroll bar', t => t.see(() => scrollBy(0, 60))], ['a key', t => t.page.keyboard.press('PageDown')]]) video(`a cloud open, and the page moved with ${what}`, SMALL, async t => {
+  await over(t, seg(1)); await goes(t); await move(t); await t.move(600); const was = await how(t); await away(t); await t.move(4000); t.eq((await how(t)).at, was.at, `it stays where ${what} has put it`);
+});
