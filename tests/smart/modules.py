@@ -46,7 +46,7 @@ def read(rec):
     return said
 
 
-def everything(words, folder, many, clock, started):
+def everything(words, folder, many, clock, started, wrote=lambda *_said: None):
     mine = [n for n in names() if not words or any(w in n for w in words)]
     said, t0 = [], clock()
     own = os.path.join(folder, "t")                 # (their sandboxes, in the run's folder: whoever takes that away takes them)
@@ -66,6 +66,7 @@ def everything(words, folder, many, clock, started):
             got.append({"file": "tests/run.py", "test": "the modules", "kind": "E", "ms": 0, "checks": [
                 {"name": "their runner ended well", "ok": False, "seen": "exit %s\n%s" % (code, Path(out).read_text(encoding="utf-8", errors="replace")[-3000:])}]})
         said += got
+        wrote(*got)
         print("the plain modules, %s: %d tests of %d, %d red (%.0f s)" % (tier, sum(len(x["checks"]) for x in got), len(got),
               sum(not c["ok"] for x in got for c in x["checks"]), clock() - t0), flush=True)
     return {"said": said, "seconds": {"plain modules": round(clock() - t0, 2)}}

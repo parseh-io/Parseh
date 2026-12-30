@@ -6,7 +6,7 @@
 import * as stage from './stage.mjs';
 import * as fns from './fn.mjs';
 
-const [verb, ...rest] = Deno.args;
+const [verb, ...rest] = Deno.args, LINES = Deno.env.get('PARSEH_SMART_LINES');       // (run.py wrote())
 async function read(files) {
   for (const f of files) {
     stage.current.file = fns.current.file = f;
@@ -21,7 +21,7 @@ if (verb === 'list') {
   const [line, what, out] = rest, {many, files, jobs} = JSON.parse(await Deno.readTextFile(what)), said = [];
   await read(files);
   // each is written down as it ends: what was played is not lost if this process stops
-  const write = (j, kind, t0, checks) => { said.push({job: j.job, file: j.file, test: j.test, kind, checks, cover: checks.cover, ms: performance.now() - t0}); Deno.writeTextFileSync(out + '.l', JSON.stringify(said.at(-1)) + '\n', {append: true}); };
+  const write = (j, kind, t0, checks) => { said.push({job: j.job, file: j.file, test: j.test, kind, checks, cover: checks.cover, ms: performance.now() - t0}); Deno.writeTextFileSync(out + '.l', JSON.stringify(said.at(-1)) + '\n', {append: true}); if (LINES) { const {cover: _, job: __, ...x} = said.at(-1); Deno.writeTextFileSync(LINES, JSON.stringify(x) + '\n', {append: true}); } };
   // an error of a step that nobody waited for has no test to be told by; it is told all the same, and the others go on
   const now = new Set(), lost = [];
   const orphan = e => { e.preventDefault(); lost.push('one of these tests began something and did not wait for it: ' + [...now].join('; ') + '\n' + String(e.reason && e.reason.stack || e.reason).split('\n').slice(0, 8).join('\n')); };

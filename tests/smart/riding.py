@@ -55,7 +55,7 @@ def first(folder):
     tar.stdin.write(files)
     tar.stdin.close()
     if un.wait() or tar.wait():
-        raise SystemExit("the checkout could not be copied for the old suites")
+        raise RuntimeError("the checkout could not be copied for the old suites")
     for rel in (ROOT / "tests/lib/copy-ignored.txt").read_text(encoding="utf-8").splitlines():
         rel = rel.split("#")[0].strip().rstrip("/")
         if rel and (ROOT / rel).is_dir():
@@ -107,7 +107,7 @@ def one(line, model, folder, k, clock, started):
             "checks": checks, "notRun": skipped}
 
 
-def everything(words, folder, many, clock, started, say=print):
+def everything(words, folder, many, clock, started, say=print, wrote=lambda *_said: None):
     lines = [x for x in listed() if not words or any(w in x["suite"] for w in words)]
     apart = [{"file": "tests/%s.mjs" % x["suite"], "test": x["suite"], "kind": "D", "ms": 0, "checks": [], "notRun": [x["never"]]} for x in lines if x["never"]]
     lines = [x for x in lines if not x["never"]]
@@ -117,6 +117,7 @@ def everything(words, folder, many, clock, started, say=print):
 
     def play(k):
         r = one(lines[k], model, folder, k, clock, started)
+        wrote(r)
         say("%s %s (%.1f s)" % ("RED  " if any(not c["ok"] for c in r["checks"]) else "green" if r["checks"] else "NOT RUN", r["test"], r["ms"] / 1000))
         return r
     with ThreadPoolExecutor(max(1, many)) as pool:

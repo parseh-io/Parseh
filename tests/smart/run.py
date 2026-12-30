@@ -41,6 +41,7 @@ RUN = [None]
 REAL, REAL_SLEEP = clock.REAL["perf_counter"], clock.REAL["sleep"]
 
 
+LINES = "PARSEH_SMART_LINES"             # (its name in the environment: run.mjs writes there too)
 KEEPER = [None]                         # the end of a pipe: while it is held this run is alive (keeper)
 
 
@@ -491,6 +492,7 @@ def play(jobs, run, many, say=print):
             t = jobs[k]["test"]
             x = r[i] if not isinstance(r, Exception) and i < len(r) else {"checks": [{"name": "the test ran to its end", "ok": False, "seen": str(r)[-2500:]}]}
             said[k] = {"file": t["file"], "test": t["name"], "kind": "A", "ms": s * 1000 / len(ks), "checks": x["checks"], "cover": x.get("cover")}
+            wrote(said[k])
     js = [k for k, j in enumerate(jobs) if not j["test"].get("python")]
     if len(js) > 100 and py:                          # (a long run: what is known by now is said now)
         tell({"said": [x for x in said if x], "seconds": {}}, say=say, part="the Python functions")
@@ -589,6 +591,14 @@ def apart(words, only, many, before):
             return pickle.load(f)
 
 
+def wrote(*said):
+    """With --record FILE, FILE.lines has what each test said as soon as it has said it, a line each: of a run that is ended
+    from outside, or dies, that is what was asked."""
+    if os.environ.get(LINES):
+        with open(os.environ[LINES], "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps({k: v for k, v in x.items() if k != "cover"}, ensure_ascii=False) + "\n" for x in said))
+
+
 def tell(rec, verbose=False, say=print, part=""):
     """What was red, what could not be asked here, and one line: of the whole run, or of a `part` of it, as that ends."""
     red = 0
@@ -656,6 +666,10 @@ def main():
         import prove
         return prove.main(sys.modules[__name__], a.words, a.only, a.at_once or share(before), a.find)
     t0 = REAL()
+    os.environ.pop(LINES, None)
+    if a.record:
+        os.environ[LINES] = os.path.abspath(a.record) + ".lines"
+        open(os.environ[LINES], "w").close()
 
     def many():
         was = idle()
@@ -665,17 +679,17 @@ def main():
     def plain():
         import modules
         with folder() as run:
-            return modules.everything(a.words, run, many(), REAL, started)
+            return modules.everything(a.words, run, many(), REAL, started, wrote)
 
     def old():                                        # (those on the clock first, then the real ones; the journeys want the computer to themselves)
         import riding
         with folder() as run:
-            return riding.everything(a.words, run, many() // 2, REAL, started)
+            return riding.everything(a.words, run, many() // 2, REAL, started, wrote=wrote)
 
     def journeys():
         import journeys
         with folder():
-            return journeys.everything(a.words, REAL, started)
+            return journeys.everything(a.words, REAL, started, wrote)
     parts = [("functions and pages", lambda: apart(a.words, a.only, a.at_once, before))]
     parts += [(n, f) for n, f, asked in (("plain modules", plain, a.modules), ("old suites", old, a.old), ("journeys", journeys, a.journeys)) if asked]
     rec = {"said": [], "seconds": {}}
@@ -690,6 +704,7 @@ def main():
             c = {"said": [{"file": "run.py", "test": name, "kind": "D" if name == "old suites" else "E" if name == "plain modules" else "C" if name == "journeys" else "A",
                            "ms": 0, "checks": [{"name": "this part of the run went to its end", "ok": False, "seen": traceback.format_exc()[-3000:]}]}],
                  "seconds": {name: round(REAL() - t1, 2)}}
+            wrote(*c["said"])
         rec = {"said": rec["said"] + c["said"], "seconds": {**rec["seconds"], **c["seconds"], "all": round(REAL() - t0, 2)}}
         if a.record:
             Path(a.record).write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")

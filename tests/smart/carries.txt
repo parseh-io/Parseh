@@ -31,6 +31,7 @@ mobile_pages MOBILE_PARTS=offline,checkout
 mobile_pages MOBILE_PARTS=prefs,studio
 mobile_pages MOBILE_PARTS=shelf,reader
 mobile_pages MOBILE_PARTS=touch,video
+mobile_pages real MOBILE_PARTS=background,app,update,export
 outline
 parseh_link never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check

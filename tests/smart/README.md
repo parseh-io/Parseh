@@ -85,7 +85,8 @@ that names nothing ends the run red before it starts. `--modules`, `--old` and `
 The plain modules, `tests/test_*.py`, are run as they are by their own runner (`tests/run.py`), and its record is read
 (`modules.py`): those of its tiers gate, full and installed at once, those that ask for a time after them, one at a time.
 
-Each part says what was red in it, and its line, as it ends; a part that breaks is a red, and the others go on. The functions and
+Each part says what was red in it, and its line, as it ends; a part that breaks is a red, and the others go on. With `--record FILE`,
+`FILE.lines` has what each test said as soon as it said it, so a run that dies has still told what it had asked. The functions and
 the pages play in a process of their own: the clock of the tests is never in the one that waits for the rest.
 
 A run takes half the processors that are free when it starts (2 to 8 tests at once; `--at-once N` says otherwise). Ended in
