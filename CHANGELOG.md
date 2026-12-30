@@ -23,6 +23,7 @@
 - The Dictionary: «Get a dictionary in Italian…» and buttons like it have their words back
 - Licences, Words, the studio and Reading: links are dark enough to read on the sepia page and in the dark
 - The guide: the links of its front page, its search and the page after are dark enough to read on the sepia page
+- The studio: a document's subtitle and links, and the small grey words around it, are dark enough to read in every theme, in an exported page too
 - App, an editor with the preview above the text: the text stays where it is while the preview arrives
 - App: every button and list of the Texts is large enough for a finger
 - Texts, the studio's shelf, a channel, Settings: the small words and links are dark enough to read in every theme

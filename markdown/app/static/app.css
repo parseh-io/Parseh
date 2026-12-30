@@ -60,7 +60,7 @@
   /* glyph, gap, padding, border and the name in its own face, from the first frame (lib/parseh.css, .home .word) */
   box-sizing: border-box; width: calc(1.45rem + .4rem + .85rem + 2px + 2.36em);
 }
-.hublink:hover { color: var(--accent); border-color: var(--chrome-line); }
+.hublink:hover { color: var(--link); border-color: var(--chrome-line); }
 .hublink .glyph {
   font-family: "Parseh Nastaliq Words", var(--fa-font); background: var(--accent); color: var(--accent-fg);
   flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
@@ -80,10 +80,10 @@
   color: var(--chrome-fg); text-decoration: none; font-size: .88rem;
   line-height: 1.2; white-space: nowrap;
 }
-.btn:hover { border-color: var(--accentlt); color: var(--accent); }
+.btn:hover { border-color: var(--accentlt); color: var(--link); }
 /* not on a button that paints its own colour (a0.8.0 UX review, from lane U1): this rule outweighed .btn.primary:hover,
    and a phone keeps :hover after the tap -- Next and Check went pink words on the pink button in the dark theme */
-body[data-theme="dark"] .btn:not(.primary):not(.danger):hover { color: var(--accent); }
+body[data-theme="dark"] .btn:not(.primary):not(.danger):hover { color: var(--link); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn.primary:hover { filter: brightness(1.12); color: var(--accent-fg); }
 .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
@@ -130,7 +130,7 @@ body[data-page="index"] .topbar-actions > #btn-stop { margin-left: auto; }
   display: block; margin-top: .1rem; font-size: .76rem; color: var(--chrome-mut); font-weight: 400;
 }
 .dropdown.bar-menu .menu [hidden] { display: none; }
-body[data-page="index"] .dropdown[open] > summary.btn { border-color: var(--accentlt); color: var(--accent); }
+body[data-page="index"] .dropdown[open] > summary.btn { border-color: var(--accentlt); color: var(--link); }
 body[data-page="index"] .dropdown .menu :is(a, button):focus-visible {
   outline: 2px solid var(--accentlt); outline-offset: -2px;
 }
@@ -372,7 +372,7 @@ select {
   border-top: 1px solid var(--chrome-line); color: var(--chrome-mut);
 }
 .vfx-cloud .vfx-hint {
-  display: block; margin-top: .5rem; color: var(--accent); font-size: .95em;
+  display: block; margin-top: .5rem; color: var(--link); font-size: .95em;
 }
 
 .toolbar {
@@ -393,7 +393,7 @@ body[data-page="doc"] .metabar { position: static; }
 input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; }
 .typo-hint { color: var(--chrome-mut); font-size: .74rem; margin-left: auto; font-style: italic; }
 /* Aa, lit while the gear is open at it (static/gear.js) */
-.typo-toggle[aria-expanded="true"] { border-color: var(--accentlt); color: var(--accent); }
+.typo-toggle[aria-expanded="true"] { border-color: var(--accentlt); color: var(--link); }
 
 /* ◐ AND ⚙, the last two of a browser bar's row (a0.5.0).  They are in a box of
    their own because the row scrolls sideways under 561px on a document, and
@@ -481,13 +481,13 @@ body.links-open .linkspane { transform: none; visibility: visible; }
   color: var(--chrome-fg); font-weight: 600; text-decoration: none; overflow-wrap: anywhere;
   padding: .15rem .3rem; border-radius: 6px;
 }
-.link-doc:hover { color: var(--accent); background: var(--chrome-bg); }
+.link-doc:hover { color: var(--link); background: var(--chrome-bg); }
 .link-snippet {
   margin: 0 .3rem; color: var(--chrome-mut); font-size: .8rem; line-height: 1.4;
   unicode-bidi: plaintext; overflow-wrap: anywhere;
 }
 .link-snippet mark {
-  background: none; color: var(--accent); font-weight: 600;
+  background: none; color: var(--link); font-weight: 600;
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .links-empty { margin: 0 .3rem; color: var(--chrome-mut); font-style: italic; }
@@ -517,8 +517,8 @@ body.links-open .linkspane { transform: none; visibility: visible; }
   color: var(--chrome-fg); text-decoration: none; padding: .22rem .5rem;
   border-radius: 6px; line-height: 1.35;
 }
-.toc-list a:hover { background: var(--chrome-panel); color: var(--accent); }
-.toc-list .secnum { color: var(--accentlt); font-weight: 700; margin-right: .2rem; }
+.toc-list a:hover { background: var(--chrome-panel); color: var(--link); }
+.toc-list .secnum { color: var(--link); font-weight: 700; margin-right: .2rem; }
 .toc-list .toc-sub { padding-left: 1.4rem; color: var(--chrome-mut); font-size: .93em; }
 .toc-list .toc-voce { display: flex; align-items: baseline; gap: .5rem; padding: .28rem .5rem; }
 .toc-list .toc-voce .fa { font-size: 1.35em; }
@@ -724,7 +724,7 @@ body[data-live="1"] #btn-stop { display: none; }
   color: var(--chrome-mut); border-radius: 99px; padding: .22rem .75rem;
   font-size: .82rem; cursor: pointer;
 }
-.pp-preset:not([aria-pressed="true"]):hover:not(:disabled) { border-color: var(--accentlt); color: var(--accent); }
+.pp-preset:not([aria-pressed="true"]):hover:not(:disabled) { border-color: var(--accentlt); color: var(--link); }
 .pp-preset[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .pp-preset:disabled { opacity: .5; cursor: not-allowed; }
 .pp-group { border: 0; margin: 0 0 .55rem; padding: 0; min-width: 0; }
@@ -840,7 +840,7 @@ body[data-live="1"] #btn-stop { display: none; }
 .lx-preview-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 .lx-preview-head > b { font-size: .82rem; }
 .latex-modal .lx-status { display: block; min-height: 1.1em; margin: 0; }
-.latex-modal .lx-status a { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.latex-modal .lx-status a { color: var(--link); font-weight: 600; white-space: nowrap; }
 /* This is a small piece of the page, rather than the white browser card the
    first sheet used: the author sees how a transparent drawing meets paper. */
 .latex-modal .lx-stage {
@@ -872,7 +872,7 @@ body[data-live="1"] #btn-stop { display: none; }
 }
 .latex-modal .lx-src { min-height: 15rem; flex: 1 1 18rem; font-size: .88rem; }
 .lx-layout { flex: none; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--chrome-bg); }
-.lx-layout summary { cursor: pointer; padding: .65rem .75rem; color: var(--accent); font-size: .82rem; font-weight: 600; }
+.lx-layout summary { cursor: pointer; padding: .65rem .75rem; color: var(--link); font-size: .82rem; font-weight: 600; }
 .lx-layout[open] summary { border-bottom: 1px solid var(--chrome-line); }
 .lx-layout > p { margin: .6rem .75rem 0; color: var(--chrome-mut); font-size: .78rem; line-height: 1.4; }
 .lx-layout-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .85rem; padding: .75rem; }
@@ -923,7 +923,7 @@ body[data-live="1"] #btn-stop { display: none; }
 .names-field input.bad { border-color: var(--danger); outline: 1px solid var(--danger); }
 .names-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem;
   overflow-wrap: anywhere; }
-.names-open { color: var(--accent); font-size: .78rem; text-decoration: none; }
+.names-open { color: var(--link); font-size: .78rem; text-decoration: none; }
 .names-open:hover { text-decoration: underline; }
 .names-same { color: var(--chrome-mut); font-style: italic; font-size: .82rem; }
 .names-problem, .modal p.names-error {
@@ -1000,9 +1000,9 @@ body[data-live="1"] #btn-stop { display: none; }
 .gl-table tr:hover td { background: var(--chrome-bg); }
 .gl-table.dir-rtl th:first-child { text-align: right; }   /* over an RTL column */
 .gl-table th.sortable { cursor: pointer; user-select: none; }
-.gl-table th.sortable:hover { color: var(--accent); }
+.gl-table th.sortable:hover { color: var(--link); }
 .gl-table th.sortable:focus-visible { outline: 2px solid var(--accentlt); outline-offset: -2px; }
-.gl-table th.on { color: var(--accent); }
+.gl-table th.on { color: var(--link); }
 .gl-ar { font-size: .85em; margin-left: .3em; }
 .gl-fa {
   font-family: var(--fa-font); font-size: 1.5em; line-height: 1.5;
@@ -1066,7 +1066,7 @@ body[data-live="1"] #btn-stop { display: none; }
 }
 .gl-card .a { display: flex; flex-direction: column; gap: .35rem; }
 .gl-card .a-kana { font-family: var(--fa-font); font-size: 1.3rem; color: var(--chrome-mut); }
-.gl-card .a-tr { font-style: italic; color: var(--accent); font-size: 1.15rem; }
+.gl-card .a-tr { font-style: italic; color: var(--link); font-size: 1.15rem; }
 .gl-card .a-tx { font-size: 1.3rem; color: var(--chrome-fg); }
 .gl-card .tap { color: var(--chrome-mut); font-size: .8rem; }
 .gl-foot { display: flex; align-items: center; gap: .6rem; }
@@ -1244,7 +1244,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
 /* the decks: one card each */
 .card.dk-card { display: flex; flex-direction: column; cursor: default; }
 .card.dk-card h3 a { color: inherit; text-decoration: none; }
-.card.dk-card h3 a:hover { color: var(--accent); }
+.card.dk-card h3 a:hover { color: var(--link); }
 .dk-card-study {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem 0;
   min-height: 1.4em; color: var(--chrome-mut); font-size: .88rem;
@@ -1259,7 +1259,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
 }
 .dk-titlerow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .badge.dk-lang {
-  font-size: .78rem; color: var(--accent);
+  font-size: .78rem; color: var(--link);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .dk-counts {
@@ -1317,8 +1317,8 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
   grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .65rem;
   color: var(--chrome-mut); font-size: .76rem;
 }
-.dk-row-meta a { color: var(--accentlt); }
-.dk-item-tags { color: var(--accentlt); }
+.dk-row-meta a { color: var(--link); }
+.dk-item-tags { color: var(--link); }
 .dk-state {
   padding: .02rem .4rem; border: 1px solid; border-radius: 5px;
   font-size: .7rem; line-height: 1.35;
@@ -1425,7 +1425,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
 .dk-ask .dk-others small { margin-inline-start: .3rem; }
 .dk-ask .dk-others small { color: var(--chrome-mut); font-size: .76rem; }
 .dk-ask .row { flex-wrap: wrap; }
-.badge.dk-linked { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.badge.dk-linked { color: var(--link); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .ex-author-field .dk-fixed-side { color: var(--chrome-mut); font-size: .74rem; line-height: 1.35; }
 .dk-options-modal { width: min(680px, 96vw); }
 .dk-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; overflow-y: auto; }
@@ -1493,7 +1493,7 @@ html[data-app] .fapal :is(.tr-val, .tr-add, .tr-in) { min-height: var(--dk-targe
    tint in all three themes.  The mix is what --hl IS where it is defined
    ("the accent at 15% over the cream"), said in tokens the studio does own,
    so it comes out right in light, in sepia and in dark rather than in one. */
-.kp-keep.kp-have{border-color:var(--accent);color:var(--accent);
+.kp-keep.kp-have{border-color:var(--accent);color: var(--link);
   background:color-mix(in srgb, var(--accent) 15%, var(--chrome-panel))}
 .kp-keep[disabled],.kp-drop[disabled]{opacity:.6;cursor:progress}
 /* the computer is away and the list of recordings is the computer's: the
