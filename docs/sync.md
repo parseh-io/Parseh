@@ -1697,6 +1697,13 @@ a partner's. `<book>/.reader-turn` holds when the one in place began. It is in
 no download and no backup, and a book brought in over this one throws it away
 with the reader (`lib/bundle.py` `_is_derived`).
 
+**An alignment that was not kept** (a0.8.8, `_edited_over`). A book edited after
+it was aligned on another computer, before the new times came, keeps the edit
+(the newest wins, whole), so the times are not in it. The job then ends failed
+and says so, with *Align it again*, where the page said "aligned". Said only when
+the sync after the job went through and nothing of that computer's came here
+since the asking.
+
 **A lent job's reader and PDF, and a book edited meanwhile** (a0.8.8,
 `lib/syncjobs.py` `_write_outputs`). The computer that made them says which text
 each was made from (`jobs.state`'s `made_from`, its own record), and hands over

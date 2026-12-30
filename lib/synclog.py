@@ -568,6 +568,13 @@ def changes_since(seq=0, limit=1000):
                  "vv": json.loads(r[6]), "at": r[7]} for r in cur]
 
 
+def came(uid, hsh, install, since):
+    """Has the unit ever had this content here, or taken a version from `install` since then (a0.8.8)?"""
+    with _LOCK:
+        return _db().execute("SELECT 1 FROM changes WHERE unit=? AND (hash=? OR (op='adopt' AND install=? AND at>=?)) LIMIT 1",
+                             (uid, hsh, install, since)).fetchone() is not None
+
+
 def last_seq():
     with _LOCK:
         r = _db().execute("SELECT MAX(seq) FROM changes").fetchone()

@@ -9693,6 +9693,8 @@ class Handler(SimpleHTTPRequestHandler):
             if r.returncode:
                 self._step_status = r.returncode
                 return False, "\n".join(log), "%s failed (%s)" % (what, os.path.basename(c[0]))
+            if c[0].endswith("timestamp.py"):
+                pathlock.synctouch.touch(cwd)       # a program wrote the times in the book: it tells the change log nothing
         return True, "\n".join(log), ""
 
     def _rebuild(self, b):
