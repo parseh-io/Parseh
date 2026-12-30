@@ -46,12 +46,13 @@ no_terminal
 outline
 page_gear
 page_zoom
-parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 parseh_link never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
+parseh_link_dict never it installs the Parseh Link extension into a real Firefox: started by hand, never by the whole check
 player_lines
 player_words
 reading_help_steady
 sections
+sentmodel_door
 skills_page
 sync_jobs_latex_page
 sync_jobs_page
