@@ -11,10 +11,16 @@
 - Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
 - Get everything: Start again after Stop goes on with what was left
 - Words: an offer to get sentences, a dictionary or a list again goes once they are here, though an answer was lost on the way
+- Words: a right answer says so at once, not only when a busy disk has it; one that is not saved says that, with Save again
+- A language that has only words stays chosen on the hub and on every shelf, and has its chip there
+- App, a video's dictionary: nothing moves when the computer's answer lands
 - Dictionary, Texts, Settings: a gloss, translation, count or download is followed to its end though one answer is lost on the way
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
 - Every page, and the app: the text no longer moves down while the bar and its buttons arrive as a page opens
+- Videos: the text stays in its place when YouTube cannot play the video, and while Firefox waits for the Parseh link extension
+- Videos on a phone: the bar no longer covers the top of the video while a slow computer is checked for
+- On a phone: after an update, what is kept there takes the new files on the first visit, on a slow connection too
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
 - Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
@@ -25,8 +31,13 @@
 - How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
 - How common each meaning is: a count never stands still for ever; now and then it did while its page was open
 - How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
-- The sentence model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
+- The sentence models, the word analyzers and the writing model: once installed the page says so; now and then it stayed at "Not installed" until it was loaded again
 - The sentence model and the word analyzers: an install started again right after Stop goes on; it could fail with "No such file or directory"
+- Settings: Stop is heard however slowly it is pressed while something is fetched, and in Reading help the keyboard stays on its button
+- LM likelihood: Install pressed right after one that failed or was stopped goes on; it could stay at "installing" until Parseh was restarted
+- Books and videos: Gloss with Parseh says why it did not start when another tab is glossing there, and waits for a chapter still loading
+- On a slow disk the dictionary and every page's settings no longer wait for a setting to be saved
+- A first start on a slow disk: the list of what Parseh is doing no longer waits for the computer's key to be written
 
 ## [a0.8.7] - 2026-12-27
 ### Added

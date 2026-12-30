@@ -1,0 +1,367 @@
+[
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: what the build gets first, on a phone",
+  "file": "lib/words.js",
+  "from": "data-wd-build-bridge><p>' + esc(bsaid.lines[0])",
+  "to": "data-wd-build-bridge><p>' + esc('')",
+  "why": "the reason is not said",
+  "reddens": [
+   "the card says why the build gets more than the pair's own"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: what the build gets first, on a phone",
+  "file": "lib/words.js",
+  "from": "bsaid.lines.slice(1).map(",
+  "to": "bsaid.lines.map(",
+  "why": "the reason is listed as a piece",
+  "reddens": [
+   "four pieces"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: what the build gets first, on a phone",
+  "file": "lib/wordbridge.py",
+  "from": "cr = \"; \".join(\"%s, %s\" % (c[\"name\"], c[\"licence\"]) if c[\"licence\"] else c[\"name\"]",
+  "to": "cr = \"; \".join(c[\"name\"] if c[\"licence\"] else c[\"name\"]",
+  "why": "the licences are left out",
+  "reddens": [
+   "the Persian–English sentences: from where, under what licence, how large",
+   "the English–Italian sentences: the same",
+   "the English dictionary's line",
+   "the Italian dictionary's line"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: what the build gets first, on a phone",
+  "file": "lib/words.js",
+  "from": "var both = (pp.freq && fdl ? fdl : 0) + ddl + bdl;",
+  "to": "var both = (pp.freq && fdl ? fdl : 0) + ddl;",
+  "why": "the pieces' size is left out of the button",
+  "reddens": [
+   "the button carries the whole size"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: what the build gets first, on a phone",
+  "file": "lib/words.js",
+  "from": "'<div class=\"wd-dim\" data-wd-build-bridge><p>'",
+  "to": "'<div class=\"wd-dim\" data-wd-build-bridge style=\"white-space:nowrap\"><p>'",
+  "why": "the pieces' lines do not wrap",
+  "reddens": [
+   "the four pieces fit a phone's width"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build stopped",
+  "file": "lib/words.js",
+  "from": "'<p class=\"wd-dim\" data-wd-build-stopped>The last build was stopped.</p>'",
+  "to": "'<p class=\"wd-dim\" data-wd-build-stopped>The last build failed.</p>'",
+  "why": "a Stop is said as a failure",
+  "reddens": [
+   "a Stop is said as stopped",
+   "and not as a failure"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build stopped",
+  "file": "lib/wordspage.py",
+  "from": "    def cancel():\n        return t.cancelled()\n\n    def hold(left):\n        # a build resumed",
+  "to": "    def cancel():\n        return False\n\n    def hold(left):\n        # a build resumed",
+  "why": "Stop does not reach what is being fetched",
+  "reddens": [
+   "Stop: the build's line goes",
+   "stopped during the second piece: the first is kept, the rest is not fetched, no pack is built"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build stopped",
+  "file": "lib/wordbridge.py",
+  "from": "            if r[\"id\"] not in pl[\"get\"]:\n                continue\n            cr =",
+  "to": "            cr =",
+  "why": "a piece that is here is still listed",
+  "reddens": [
+   "the card then lists the three left"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "' (' + esc(miss[r.id]) + ')' + (r.have ?",
+  "to": "(r.have ?",
+  "why": "why a piece is missing is not said",
+  "reddens": [
+   "the card says which piece is missing, and why",
+   "the Italian dictionary too, with its reason",
+   "it is said once",
+   "the piece that was missing is here now"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "var withAct = p.check.action && !told;",
+  "to": "var withAct = p.check.action;",
+  "why": "the check says its action beside the missing piece's own line",
+  "reddens": [
+   "the pack's own check: its numbers in plain words"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "if (!(againShown && p.state !== 'missing') || otherBehind) h +=",
+  "to": "if (true) h +=",
+  "why": "two buttons for one build",
+  "reddens": [
+   "beside \"Get the sentences again…\" there is no second button for the build, and a line says that it does both"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "if (!(againShown && p.state !== 'missing') || otherBehind) h +=",
+  "to": "if (!(againShown && p.state !== 'missing')) h +=",
+  "why": "behind for a dictionary, only the sentences' button is offered",
+  "reddens": [
+   "behind for a dictionary: Build it again is there, beside \"Get the sentences again…\""
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "'<p class=\"wd-warn\" data-pack-state=\"behind\" data-pack-action=\"' + esc(p.action || 'build') + '\">The pack is behind: '",
+  "to": "'<p class=\"wd-warn\" data-pack-state=\"behind\" data-pack-action=\"' + esc(p.action || 'build') + '\">The pack is old: '",
+  "why": "behind is said in another word",
+  "reddens": [
+   "the dictionary comes: the pack is behind, in words"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, desk",
+  "file": "lib/words.js",
+  "from": "          b.className = 'wd-help';\n",
+  "to": "          b.className = i ? '' : 'wd-help';\n",
+  "why": "only the first piece is marked",
+  "reddens": [
+   "desk: both pieces of the compound are marked"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, desk",
+  "file": "lib/words.js",
+  "from": "line.children[1].textContent = h.gloss;",
+  "to": "line.children[1].textContent = '';",
+  "why": "the line says no meaning",
+  "reddens": [
+   "desk: one line for the compound, with what it means here"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, desk",
+  "file": "lib/words.js",
+  "from": "btns.forEach(function (x) { x.setAttribute('aria-expanded', String(open)); });\n            line.hidden",
+  "to": "b.setAttribute('aria-expanded', String(open));\n            line.hidden",
+  "why": "one piece opens and the other does not",
+  "reddens": [
+   "desk: both pieces open together"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, desk",
+  "file": "lib/words.js",
+  "from": "      if (cur.answered) return x._wdGroup;\n",
+  "to": "      if (cur.answered) return null;\n",
+  "why": "after the answer a piece opens its own word",
+  "reddens": [
+   "desk: after the answer سفارش opens the compound's entry",
+   "desk: after the answer دادم opens the compound's entry"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, mobile",
+  "file": "lib/words.js",
+  "from": "      if (cur.answered) return x._wdGroup;\n",
+  "to": "      if (cur.answered) return null;\n",
+  "why": "after the answer a piece opens its own word",
+  "reddens": [
+   "mobile: after the answer سفارش opens the compound's entry",
+   "mobile: after the answer دادم opens the compound's entry"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, phone",
+  "file": "lib/words.js",
+  "from": "      if (cur.answered) return x._wdGroup;\n",
+  "to": "      if (cur.answered) return null;\n",
+  "why": "after the answer a piece opens its own word",
+  "reddens": [
+   "phone: after the answer سفارش opens the compound's entry",
+   "phone: after the answer دادم opens the compound's entry"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a harder word pressed after the answer",
+  "file": "lib/words.js",
+  "from": "            line.hidden = !open;\n",
+  "to": "            line.hidden = true;\n",
+  "why": "the line stays closed",
+  "reddens": [
+   "its line opens, above the verdict"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a harder word pressed after the answer",
+  "file": "lib/words.js",
+  "from": "if (cur && cur.answered) verdictInView(b);",
+  "to": "",
+  "why": "the verdict is left where the line pushed it",
+  "reddens": [
+   "and the verdict still ends above the bar, the word in view"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/wordbridge.py",
+  "from": "            offline = why == NO_NETWORK\n",
+  "to": "",
+  "why": "with no network the next piece is tried all the same",
+  "reddens": [
+   "the English dictionary cannot be had: the pack is built without it, and after \"no network\" the Italian one is not tried"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/wordbridge.py",
+  "from": "        have = os.path.isfile(p[\"path\"])\n        skip =",
+  "to": "        have = os.path.isfile(p[\"path\"]) and p[\"piece\"] != \"dictionary\"\n        skip =",
+  "why": "a dictionary that is here is not seen",
+  "reddens": [
+   "only the Italian dictionary is left to get",
+   "nothing more is said of English's material"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/wordbridge.py",
+  "from": "    todo = [r for r in pl[\"pieces\"] if r[\"id\"] in pl[\"get\"]]\n",
+  "to": "    todo = [r for r in pl[\"pieces\"] if r[\"id\"] in pl[\"get\"] and (r.get(\"lang\") or \"en\") == \"en\"]\n",
+  "why": "the language's own dictionary is never got",
+  "reddens": [
+   "built again: every piece is here"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build without a piece, then behind, then whole",
+  "file": "lib/words.js",
+  "from": "    if (ok && p.check && p.check.line) {",
+  "to": "    if (ok && p.check && p.check.action) {",
+  "why": "the check is said only where there is something to do",
+  "reddens": [
+   "the check still says its numbers"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a device builds nothing",
+  "file": "lib/words.js",
+  "from": "    if (ok && p.check && p.check.line) {",
+  "to": "    if (ok && p.check && p.check.action) {",
+  "why": "the check is said only where there is something to do",
+  "reddens": [
+   "on a device: the check's numbers alone"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a device builds nothing",
+  "file": "lib/words.js",
+  "from": "    if (DEV) {\n      // the device: a tap's fetch",
+  "to": "    if (false) {\n      // the device: a tap's fetch",
+  "why": "a device's card is a computer's",
+  "reddens": [
+   "on a device: no material nor sentences to get, no build"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a harder word pressed after the answer",
+  "file": "lib/words.js",
+  "from": "          b.className = 'wd-help';\n",
+  "to": "          b.className = parts.length > 1 ? 'wd-help' : '';\n",
+  "why": "only a compound is marked",
+  "reddens": [
+   "a harder word of one piece is marked by itself"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, mobile",
+  "file": "lib/words.js",
+  "from": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expanded', 'true'); p.classList.add('wd-cpd-on'); });",
+  "to": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expanded', 'true'); p.classList.add('wd-cpd-on'); p.scrollIntoView({block: 'end'}); });",
+  "why": "the page moves as the entry opens",
+  "reddens": [
+   "mobile: سفارش pressed, the verdict still ends above the bar and the piece is in view",
+   "mobile: دادم pressed, the verdict still ends above the bar and the piece is in view"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, phone",
+  "file": "lib/words.js",
+  "from": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expanded', 'true'); p.classList.add('wd-cpd-on'); });",
+  "to": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expanded', 'true'); p.classList.add('wd-cpd-on'); p.scrollIntoView({block: 'end'}); });",
+  "why": "the page moves as the entry opens",
+  "reddens": [
+   "phone: سفارش pressed, the verdict still ends above the bar and the piece is in view",
+   "phone: دادم pressed, the verdict still ends above the bar and the piece is in view"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a build stopped",
+  "file": "lib/wordbridge.py",
+  "from": "            say(\"Getting English's material, %d of %d: %s (%s)\" % (i, len(todo), r[\"name\"],",
+  "to": "            say(\"Getting English's material, %d of %d: %s (%s)\" % (i, len(todo), r[\"xname\"],",
+  "reddens": [
+   "the build's line says that it gets the first piece",
+   "then the second"
+  ]
+ },
+ {
+  "in": "page/words-bridge.mjs",
+  "test": "bridge: a compound in a sentence, mobile",
+  "file": "lib/words.js",
+  "from": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expanded', 'true'); p.classList.add('wd-cpd-on'); });",
+  "to": "      if (group) group.forEach(function (p) { p.setAttribute('aria-expandeq', 'true'); p.classList.add('wd-cpd-on'); });",
+  "reddens": [
+   "desk: دادم pressed, both pieces are lit"
+  ]
+ }
+]

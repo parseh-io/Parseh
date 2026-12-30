@@ -1,0 +1,555 @@
+[
+ {
+  "in": "fn/videos-words.py",
+  "test": "what the checker says of the words",
+  "file": "lib/wordline.py",
+  "from": "    if got != want:\n        return [Note(",
+  "to": "    if False:\n        return [Note(",
+  "why": "any words pass",
+  "reddens": [
+   "ja: words that do not give the text, empty, no text, a parenthesis alone: one error, naming the chunk and the reason",
+   "zh: words that do not give the text, empty, no text, a parenthesis alone: one error, naming the chunk and the reason"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "what the checker says of the words",
+  "file": "lib/wordline.py",
+  "from": "    if got != want:\n        return [Note(",
+  "to": "    if got == want:\n        return [Note(",
+  "why": "right words are refused",
+  "reddens": [
+   "ja: a video divided into words is right",
+   "zh: a video divided into words is right"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "what the checker says of the words",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "        if ch.get(\"plain\"):\n            err(\"%s: a chunk marked plain carries no words\" % where)",
+  "to": "        if False:\n            err(\"%s: a chunk marked plain carries no words\" % where)",
+  "why": "a plain chunk may have words",
+  "reddens": [
+   "ja: a chunk marked as not of the language has no words",
+   "zh: a chunk marked as not of the language has no words"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk nobody has glossed yet",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "    if need and not unwritten(ch, L):",
+  "to": "    if need:",
+  "why": "a chunk not glossed yet is an error",
+  "reddens": [
+   "ja: is right as it is, and counted as not glossed",
+   "zh: is right as it is, and counted as not glossed"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk nobody has glossed yet",
+  "file": "lib/wordline.py",
+  "from": "    if got != want:\n        return [Note(",
+  "to": "    if False:\n        return [Note(",
+  "why": "any words pass",
+  "reddens": [
+   "ja: its words are held to its text all the same",
+   "zh: its words are held to its text all the same"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk nobody has glossed yet",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "                (half or err)(\"%s: missing %r\" % (where, field))",
+  "to": "                pass",
+  "why": "nothing is missing",
+  "reddens": [
+   "ja: half written: the checker names what is missing, and a bundle takes it with a note",
+   "zh: half written: the checker names what is missing, and a bundle takes it with a note",
+   "ja: a video marked as a draft long ago is excused nothing",
+   "zh: a video marked as a draft long ago is excused nothing"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk nobody has glossed yet",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    write(video_dir, ann)\n    return ch\n",
+  "to": "    return ch\n",
+  "why": "an edit is not written",
+  "reddens": [
+   "ja: a gloss is written a box at a time",
+   "zh: a gloss is written a box at a time"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the words' reading and the chunk's",
+  "file": "lib/wordline.py",
+  "from": "    if not reorders and agrees(pairs, reading, lang) is False:",
+  "to": "    if False:",
+  "why": "no warning",
+  "reddens": [
+   "ja: different: a warning, no error",
+   "zh: different: a warning, no error"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the words' reading and the chunk's",
+  "file": "lib/wordline.py",
+  "from": "    if not reorders and agrees(pairs, reading, lang) is False:",
+  "to": "    if agrees(pairs, reading, lang) is False:",
+  "why": "warned all the same",
+  "reddens": [
+   "ja: a language read in another order is not warned; its words still give the text",
+   "zh: a language read in another order is not warned; its words still give the text"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the tools a batch goes through",
+  "file": "youtube/lib/check_part.py",
+  "from": "                nw += check_chunk(ch, \"%s chunk %d\" % (where, j), err, warn, lang,\n                                  reorders=reorders)",
+  "to": "                pass",
+  "why": "a batch's chunks are not looked at",
+  "reddens": [
+   "ja: a batch whose words do not give the text is refused",
+   "zh: a batch whose words do not give the text is refused",
+   "ja: and one with words on a plain chunk",
+   "zh: and one with words on a plain chunk",
+   "ja: a reading that differs is a warning, unless the language is read in another order",
+   "zh: a reading that differs is a warning, unless the language is read in another order"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the tools a batch goes through",
+  "file": "youtube/lib/check_part.py",
+  "from": "    reorders = bool(meta.get(\"reorders\"))",
+  "to": "    reorders = False",
+  "why": "the order of reading is not known",
+  "reddens": [
+   "ja: a reading that differs is a warning, unless the language is read in another order",
+   "zh: a reading that differs is a warning, unless the language is read in another order"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the tools a batch goes through",
+  "file": "lib/wordline.py",
+  "from": "    if got != want:\n        return [Note(",
+  "to": "    if got == want:\n        return [Note(",
+  "why": "right words are refused",
+  "reddens": [
+   "ja: a batch with its words is right",
+   "zh: a batch with its words is right",
+   "ja: and the video they make is right",
+   "zh: and the video they make is right"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the tools a batch goes through",
+  "file": "youtube/lib/merge_parts.py",
+  "from": "                     (\"start\", \"chapter\", \"plain\", \"text\", \"chunks\")",
+  "to": "                     (\"start\", \"chapter\", \"plain\", \"text\")",
+  "why": "the chunks are lost",
+  "reddens": [
+   "ja: put together, the batches keep every chunk's words",
+   "zh: put together, the batches keep every chunk's words"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the words edited",
+  "file": "youtube/lib/annwrite.py",
+  "from": "        clean[k] = v.strip()\n\n    ann = read",
+  "to": "        clean[k] = v\n\n    ann = read",
+  "why": "spaces are kept",
+  "reddens": [
+   "ja: emptied, there are none; written, they stand after the text",
+   "zh: emptied, there are none; written, they stand after the text"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the words edited",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    new = _introduced(before, _errors(ann, L, captions=caps))\n    if new:\n        # the file",
+  "to": "    new = _introduced(before, _errors(ann, L, captions=caps))\n    if False:\n        # the file",
+  "why": "nothing is refused",
+  "reddens": [
+   "ja: words that do not give the text are refused, and nothing is written",
+   "zh: words that do not give the text are refused, and nothing is written",
+   "ja: so is a text its words do not give",
+   "zh: so is a text its words do not give"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the words edited",
+  "file": "lib/wordline.py",
+  "from": "    want = norm(fa, lang)\n    if got",
+  "to": "    want = fa\n    if got",
+  "why": "a space counts",
+  "reddens": [
+   "ja: a space put into the text leaves the words right",
+   "zh: a space put into the text leaves the words right"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "cut and joined",
+  "file": "lib/chunkdiv.py",
+  "from": "        divided[\"words\"] = (wa, wb)",
+  "to": "        divided[\"words\"] = (wb, wa)",
+  "why": "the halves' words change places",
+  "reddens": [
+   "ja: wherever it can be cut each half is shown with its own words, and joined with both",
+   "zh: wherever it can be cut each half is shown with its own words, and joined with both"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "cut and joined",
+  "file": "youtube/lib/annwrite.py",
+  "from": "_CARRIED = (\"words\", \"note\", \"free\")",
+  "to": "_CARRIED = (\"note\", \"free\")",
+  "why": "a sheet that shows no words takes them off",
+  "reddens": [
+   "ja: joined and cut again, the file is as it was, though the sheet shows no words",
+   "zh: joined and cut again, the file is as it was, though the sheet shows no words"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "cut and joined",
+  "file": "lib/chunkdiv.py",
+  "from": "        out[\"words\"] = wordline.join_lines(wa, wb)",
+  "to": "        out[\"words\"] = wa + \" \" + wb + \" \"",
+  "why": "the words are joined another way",
+  "reddens": [
+   "ja: joined without a sheet too",
+   "zh: joined without a sheet too"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "cut and joined",
+  "file": "lib/chunkdiv.py",
+  "from": "        notes.append(\"only one of the two chunks was divided into words, so the \"",
+  "to": "        notes.append(\"the \"",
+  "why": "it is not said",
+  "reddens": [
+   "ja: where only one of the two had words the joined one has none, and it is said",
+   "zh: where only one of the two had words the joined one has none, and it is said"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "cut and joined",
+  "file": "youtube/lib/annwrite.py",
+  "from": "           if k not in EDITABLE or (k in _CARRIED and k not in page)}\n    out.update(page)",
+  "to": "           if k not in EDITABLE or k in _CARRIED}\n    out.update({k: v for k, v in page.items() if k not in _CARRIED})",
+  "why": "what the page sends for the words is not heard",
+  "reddens": [
+   "ja: words that are sent are the ones written, or refused",
+   "zh: words that are sent are the ones written, or refused"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk not glossed, or written wrongly, cut",
+  "file": "lib/chunkdiv.py",
+  "from": "        divided[\"words\"] = (wa, wb)",
+  "to": "        pass",
+  "why": "a cut takes the words off",
+  "reddens": [
+   "ja: a chunk nobody has glossed is cut with its words",
+   "zh: a chunk nobody has glossed is cut with its words"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk not glossed, or written wrongly, cut",
+  "file": "youtube/lib/annwrite.py",
+  "from": "                and k != \"words\"):",
+  "to": "                and k != \"x\"):",
+  "why": "an empty line is a slot",
+  "reddens": [
+   "ja: an empty line of words is not kept",
+   "zh: an empty line of words is not kept"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk not glossed, or written wrongly, cut",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    except wordline.WordsError as e:\n        raise ValueError(\"segment %d chunk %d: its words cannot be divided \"",
+  "to": "    except wordline.WordsError as e:\n        raise ValueError(\"segment %d chunk %d: its words \"",
+  "why": "the reason is lost",
+  "reddens": [
+   "ja: words that cannot be read are not cut, and it is said why; mended, they are",
+   "zh: words that cannot be read are not cut, and it is said why; mended, they are"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a chunk not glossed, or written wrongly, cut",
+  "file": "youtube/lib/annwrite.py",
+  "from": "def _typed(chunks, seg):\n",
+  "to": "def _typed(chunks, seg):\n    for c in chunks:\n        if isinstance(c.get(\"words\"), list):\n            raise ValueError(\"no\")\n",
+  "why": "no reason",
+  "reddens": [
+   "ja: words that are no text: said",
+   "zh: words that are no text: said"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "Japanese: where the cut falls",
+  "file": "lib/wordline.py",
+  "from": "        if not r and HAN.search(s) and not reorders:",
+  "to": "        if False:",
+  "why": "no warning",
+  "reddens": [
+   "a word in kanji without its reading is warned",
+   "inside a word, the reading stays with the first half"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "Japanese: where the cut falls",
+  "file": "lib/chunkdiv.py",
+  "from": "        divided[\"words\"] = (wa, wb)",
+  "to": "        divided[\"words\"] = (wa + \" \" + wb, wb)",
+  "why": "the first half has both",
+  "reddens": [
+   "between two words, each half has its own"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "Japanese: where the cut falls",
+  "file": "lib/chunkdiv.py",
+  "from": "        out[\"words\"] = wordline.join_lines(wa, wb)",
+  "to": "        out[\"words\"] = wa + wb",
+  "why": "no space between",
+  "reddens": [
+   "joined, the words of both in a row"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "Chinese: where the cut falls",
+  "file": "lib/wordline.py",
+  "from": "        if not r and HAN.search(s) and not reorders:",
+  "to": "        if False:",
+  "why": "no warning",
+  "reddens": [
+   "inside a word of two syllables, both stay with the first half, and it is warned"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "Chinese: where the cut falls",
+  "file": "lib/chunkdiv.py",
+  "from": "        out[\"words\"] = wordline.join_lines(wa, wb)",
+  "to": "        out[\"words\"] = wa",
+  "why": "only the first's",
+  "reddens": [
+   "joined, the words of both in a row"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a caption that departs from the transcript",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            elif norm(sg.get(\"text\") or \"\", L) != norm(cap[\"text\"], L):",
+  "to": "            elif False:",
+  "why": "a text that departs passes",
+  "reddens": [
+   "is an error, with what it says now"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a caption that departs from the transcript",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            if departs(sg):\n                free += 1",
+  "to": "            if False:\n                free += 1",
+  "why": "the mark frees nothing",
+  "reddens": [
+   "marked, it may, its other chunks too; and it is counted"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a caption that departs from the transcript",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "        if joined != want:\n            k = next",
+  "to": "        if False:\n            k = next",
+  "why": "the chunks need not give the text",
+  "reddens": [
+   "its chunks still have to give its text"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a caption that departs from the transcript",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "    if \"free\" in ch and ch[\"free\"] is not True:",
+  "to": "    if False:",
+  "why": "any mark passes",
+  "reddens": [
+   "the mark is there or is not"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    if not (departs(sg) or was_free) or not chunks:",
+  "to": "    if not chunks:",
+  "why": "every caption follows its chunks",
+  "reddens": [
+   "a text that departs is refused without it"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    if not (departs(sg) or was_free) or not chunks:",
+  "to": "    if not was_free or not chunks:",
+  "why": "the caption does not follow the first time",
+  "reddens": [
+   "with it, it is written, and the caption follows its chunks"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    if not (departs(sg) or was_free) or not chunks:",
+  "to": "    if not departs(sg) or not chunks:",
+  "why": "the way back is closed",
+  "reddens": [
+   "the text put back, it comes off"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    caps = _transcript(video_dir, L) if \"free\" in clean else None",
+  "to": "    caps = None",
+  "why": "the transcript is not looked at",
+  "reddens": [
+   "taken off while the text departs: refused, and it is said why"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "lib/chunkdiv.py",
+  "from": "    both = (\"col\", \"plain\", \"free\")",
+  "to": "    both = (\"col\", \"plain\")",
+  "why": "only the first half keeps it",
+  "reddens": [
+   "cut and joined, it stays on both halves"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "                raise ValueError(\"%s is true or false, not %s\"",
+  "to": "                raise ValueError(\"%s %s\"",
+  "why": "no reason",
+  "reddens": [
+   "anything else for the mark is refused"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "the mark, written from the page",
+  "file": "youtube/lib/annwrite.py",
+  "from": "    for k, v in clean.items():\n        _set(ch, k, v)\n    _emptied",
+  "to": "    for k, v in clean.items():\n        _set(ch, k, v)\n    if \"free\" in ch:\n        rest = dict(ch)\n        ch.clear()\n        ch.update(dict(free=True), **{k: v for k, v in rest.items() if k != \"free\"})\n    _emptied",
+  "why": "the mark is written first",
+  "reddens": [
+   "it is written after the chunk's gloss"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a gloss that is not text",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            err(\"%s: %s must be text, not %s\" % (where, field, type(v).__name__))\n            untyped.add(field)",
+  "to": "            err(\"%s: %s must be text, not %s\" % (where, field, type(v).__name__))",
+  "why": "a field that is no text is missing too",
+  "reddens": [
+   "fa: said once, by its name and what it is",
+   "ar: said once, by its name and what it is",
+   "it: said once, by its name and what it is",
+   "ja: said once, by its name and what it is",
+   "fr: said once, by its name and what it is",
+   "de: said once, by its name and what it is",
+   "tr: said once, by its name and what it is",
+   "en: said once, by its name and what it is",
+   "hi: said once, by its name and what it is",
+   "es: said once, by its name and what it is",
+   "zh: said once, by its name and what it is",
+   "ca: said once, by its name and what it is"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a gloss that is not text",
+  "file": "youtube/lib/check_annotations.py",
+  "from": "            err(\"%s: %s must be text, not %s\" % (where, field, type(v).__name__))\n            untyped.add(field)",
+  "to": "            untyped.add(field)",
+  "why": "it is not said",
+  "reddens": [
+   "fa: a bundle with one is refused, naming the chunk",
+   "ar: a bundle with one is refused, naming the chunk",
+   "it: a bundle with one is refused, naming the chunk",
+   "ja: a bundle with one is refused, naming the chunk",
+   "fr: a bundle with one is refused, naming the chunk",
+   "de: a bundle with one is refused, naming the chunk",
+   "tr: a bundle with one is refused, naming the chunk",
+   "en: a bundle with one is refused, naming the chunk",
+   "hi: a bundle with one is refused, naming the chunk",
+   "es: a bundle with one is refused, naming the chunk",
+   "zh: a bundle with one is refused, naming the chunk",
+   "ca: a bundle with one is refused, naming the chunk"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a gloss that is not text",
+  "file": "lib/wordline.py",
+  "from": "    if not getattr(lang, \"words\", False):",
+  "to": "    if False:",
+  "why": "any language has words",
+  "reddens": [
+   "a language written with spaces has no words to divide: said"
+  ]
+ },
+ {
+  "in": "fn/videos-words.py",
+  "test": "a note's recording travels",
+  "file": "lib/bundle.py",
+  "from": "    + tuple(\".\" + e for e in audiofile.EXTS)\n\n# THE TWO",
+  "to": "    + (\".mp3\", \".svg\")\n\n# THE TWO",
+  "why": "only MP3, and drawings",
+  "reddens": [
+   "a bundle takes a note's recording in every format of sound, and no drawing that could hold a program"
+  ]
+ }
+]

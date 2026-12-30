@@ -1,0 +1,475 @@
+[
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "            hops[-1] = hop._replace(error=\"a redirect loop: %s was asked already\" % url)",
+  "to": "            hops[-1] = hop._replace(error=\"a redirect looq: %s was asked already\" % url)",
+  "reddens": [
+   "going round is seen at once"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "            hops[-1] = hop._replace(error=\"a redirect with no Location\")",
+  "to": "            hops[-1] = hop._replace(error=\"a redirect with no Locatioq\")",
+  "reddens": [
+   "one that leads nowhere says so"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "    hops[-1] = hops[-1]._replace(error=\"more than %d redirects\" % HOP_LIMIT)",
+  "to": "    hops[-1] = hops[-1]._replace(error=\"more than %d redirectq\" % HOP_LIMIT)",
+  "reddens": [
+   "six are followed, a seventh is a fault"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "        hop = Hop(url, e.code, e.headers.get(\"Location\") if e.code in REDIRECTS else None, _ctype(e.headers), None)",
+  "to": "        hop = Hop(url, e.code, e.headers.get(\"Locatioq\") if e.code in REDIRECTS else None, _ctype(e.headers), None)",
+  "reddens": [
+   "with where it leads"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "        return \"connection refused\"",
+  "to": "        return None",
+  "reddens": [
+   "nor is a door that is shut"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "        return \"no answer within %g s\" % timeout",
+  "to": "        return \"no answeq within %g s\" % timeout",
+  "reddens": [
+   "silence is none, and says so"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "    return (headers.get(\"Content-Type\") or \"\").split(\";\")[0].strip().lower()",
+  "to": "    return (headers.get(\"Content-Typq\") or \"\").split(\";\")[0].strip().lower()",
+  "reddens": [
+   "a page that is not there is an answer",
+   "it says who asks, and reads no more than it needs"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "def _once(url, keep=0, agent=None, timeout=TIMEOUT):",
+  "to": "def _once(url, keep=7, agent=None, timeout=TIMEOUT):",
+  "reddens": [
+   "or nothing"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "the addresses in the documents",
+  "file": "lib/release.py",
+  "from": "    for base in (\"docs\", \"html-guide/markdown\"):",
+  "to": "    for base in (\"docq\", \"html-guide/markdown\"):",
+  "reddens": [
+   "each once, with the files that name it",
+   "one nobody answers fails; one that leads to a page does not",
+   "read in what people read, and in no code; no pattern, no other place, no promise of a page"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "the command",
+  "file": "lib/release.py",
+  "from": "    k = sub.add_parser(\"links\", help=\"ask, live, what every address Parseh names answers (by hand)\")",
+  "to": "    k = sub.add_parser(\"linkq\", help=\"ask, live, what every address Parseh names answers (by hand)\")",
+  "reddens": [
+   "and says what it takes",
+   "it is among the commands",
+   "it reads this checkout's documents, and ends as they do",
+   "what is no release is refused before anything is asked: a0.4.4-rc1",
+   "what is no release is refused before anything is asked: latest",
+   "what is no release is refused before anything is asked: refs/tags/a0.4.4-rc2",
+   "what is no release is refused before anything is asked: release-4"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what each address must be",
+  "file": "lib/release.py",
+  "from": "    tag = data.get(\"tag_name\") if isinstance(data, dict) else None",
+  "to": "    pass",
+  "reddens": [
+   "a link home that is not the bar",
+   "a tag nobody asked about is said all the same",
+   "its bar far down",
+   "no page of what is new",
+   "one that names a longer number",
+   "that page moved"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what each address must be",
+  "file": "lib/release.py",
+  "from": "DEEP_LINK = \"site/reference/whats-new.html\"     # a page of the published guide, under project.SITE",
+  "to": "DEEP_LINK = \"site/reference/whats-new.htmq\"     # a page of the published guide, under project.SITE",
+  "reddens": [
+   "... and no tag is expected",
+   "... and none is expected",
+   "... and none is expected (none expected)",
+   "a check that breaks",
+   "a guide published before",
+   "an icon behind a redirect",
+   "an icon that is a page",
+   "an icon that is answered by nobody",
+   "an icon that is called a PNG and is none",
+   "an icon that is called something else",
+   "an icon that is not there",
+   "an icon that is of another size",
+   "an icon's kind in capitals",
+   "http that goes elsewhere",
+   "http that stays http",
+   "no guide",
+   "no latest release",
+   "no site",
+   "nobody answers for the feed",
+   "nobody at www",
+   "several at once",
+   "that page with no bar",
+   "the feed has no tag",
+   "the feed is a list",
+   "the feed is a page",
+   "the feed is not there",
+   "the feed leans on a redirect",
+   "the feed names another release",
+   "the guide by way of another page",
+   "the guide by way of another site",
+   "the guide by way of http",
+   "the guide on GitHub's own address",
+   "the guide sent on to a page of it",
+   "the latest is an older one",
+   "the site leads elsewhere",
+   "www that stays"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "            (\"old feed\", \"https://api.github.com/repos/%s/%s/releases/latest\" % (OLD_ACCOUNT, name),",
+  "to": "            (\"old feed\", \"https://api.github.com/repos/%s/%s/releaseq/latest\" % (OLD_ACCOUNT, name),",
+  "reddens": [
+   "the old places, when they are asked for"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "            and not urllib.parse.urlsplit(ans.last.url).path.endswith(\"/releases/tag/\" + expect)):",
+  "to": "            and not urllib.parse.urlsplit(ans.last.url).path.endswith(\"/releaseq/tag/\" + expect)):",
+  "reddens": [
+   "what each of them leads to"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "    return [(\"default Pages address\", \"https://%s/%s/\" % (pages_host, guide_path),",
+  "to": "    return [(\"default Pages address\", \"httpq://%s/%s/\" % (pages_host, guide_path),",
+  "reddens": [
+   "GitHub's own address, and the path of Parseh's own"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command leans on",
+  "file": "lib/release.py",
+  "from": "              \"parseh-maskable-512.png\": 512, \"apple-touch-icon.png\": 180}",
+  "to": "              \"parseh-maskable-51q.png\": 512, \"apple-touch-icon.png\": 180}",
+  "reddens": [
+   "the icons it asks for are those there are, of their size"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command leans on",
+  "file": "lib/release.py",
+  "from": "OLD_ACCOUNT = \"Addicted2\" + \"Bayesian\" + \"Epistemology\"",
+  "to": "OLD_ACCOUNT = \"Addicted2\" + \"Bayesian\" + \"Epistemologq\"",
+  "reddens": [
+   "the old place it knows"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command prints",
+  "file": "lib/release.py",
+  "from": "    add(site, \"guide\", project.GUIDE_URL, lambda: _check_guide(ask, project, project.GUIDE_URL))",
+  "to": "    add(site, \"guidq\", project.GUIDE_URL, lambda: _check_guide(ask, project, project.GUIDE_URL))",
+  "reddens": [
+   "each step of an address on a line"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command prints",
+  "file": "lib/release.py",
+  "from": "    return [(\"default Pages address\", \"https://%s/%s/\" % (pages_host, guide_path),",
+  "to": "    return [(\"default Pages addresq\", \"https://%s/%s/\" % (pages_host, guide_path),",
+  "reddens": [
+   "what is only told is marked so"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command prints",
+  "file": "lib/release.py",
+  "from": "    say(\"Asking every address Parseh names, live, as %s.\" % agent)",
+  "to": "    pass",
+  "reddens": [
+   "who asks, this Parseh by its version, and what is expected"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command prints",
+  "file": "lib/release.py",
+  "from": "ICON_FILES = {\"parseh-192.png\": 192, \"parseh-512.png\": 512,",
+  "to": "ICON_FILES = {\"parseh-192.png\": 192, \"parseh-51q.png\": 512,",
+  "reddens": [
+   "all well: it says so, and ends well",
+   "and says why",
+   "one that fails: it ends badly, and names it again at the end"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "    return [(\"guide typed with http\", \"http://\" + project.GUIDE_URL[len(\"https://\"):]),",
+  "to": "    return [(\"guide typed with http\", \"httq://\" + project.GUIDE_URL[len(\"https://\"):]),",
+  "reddens": [
+   "every address passes, a tag expected or not: None",
+   "every address passes, a tag expected or not: a0.4.4",
+   "every address passes, a tag expected or not: refs/tags/a0.4.4",
+   "or in one step",
+   "typed with http it goes to https first"
+  ]
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "url = urllib.parse.urljoin(url, hop.location)",
+  "to": "url = hop.location",
+  "why": "an address that is part of one is lost",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "hop, body = once(url, keep, agent, timeout)",
+  "to": "hop, body = once(url, keep, None, timeout)",
+  "why": "nobody is told who asks",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "        if parts.scheme not in (\"http\", \"https\") or not parts.netloc:",
+  "to": "        if False:",
+  "why": "anything is asked",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "        if hop.status not in REDIRECTS:\n            return Answer(hops, body)",
+  "to": "        if hop.status not in REDIRECTS:\n            return Answer(hops, b\"\")",
+  "why": "the bytes are lost",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "        hops.append(hop)\n",
+  "to": "        hops.append(hop._replace(error=None))\n",
+  "why": "why is lost",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "one request",
+  "file": "lib/release.py",
+  "from": "    def redirect_request(self, *args, **kwargs):\n        return None",
+  "to": "    def redirect_request(self, *args, **kwargs):\n        return 1",
+  "why": "followed",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "the addresses in the documents",
+  "file": "lib/release.py",
+  "from": "[\"written in %s\" % named]",
+  "to": "[]",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "the addresses in the documents",
+  "file": "lib/release.py",
+  "from": "        if known and known[0] >= keep:\n            return known[1]\n",
+  "to": "",
+  "why": "asked twice",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "        self.problems = [] if report else list(problems)",
+  "to": "        self.problems = list(problems)",
+  "why": "what is only told fails",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "        self.notes = list(notes) + (list(problems) if report else [])",
+  "to": "        self.notes = list(notes)",
+  "why": "what broke is lost",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "                return ans, [], [\"expected: %s\" % expected]",
+  "to": "                return ans, [\"x\"] if ans.last.status != 200 else [], [\"expected: %s\" % expected]",
+  "why": "told as if judged",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "            add(section, label, url, look, report=True)",
+  "to": "            add(section, label, url, look)",
+  "why": "judged",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command leans on",
+  "file": "lib/release.py",
+  "from": "def _changelog():\n",
+  "to": "def _pdf():\n    import pymupdf\n\n\ndef _changelog():\n",
+  "why": "it needs what the workflows have not",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command leans on",
+  "file": "lib/mobile.py",
+  "from": "\"apple-touch-icon.png\", \"sizes\"",
+  "to": "\"apple-touch-icon-2.png\", \"sizes\"",
+  "why": "an icon nobody asks for",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what the command prints",
+  "file": "lib/release.py",
+  "from": "lines[-1] += \", no redirect\" if not ans.redirects",
+  "to": "lines[-1] += \"\" if not ans.redirects",
+  "why": "not said",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "    if site.scheme != \"https\" or \":\" in site.netloc or not project.GUIDE_URL.startswith(\"https://\"):\n        return []\n",
+  "to": "",
+  "why": "asked for all the same",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "    if old:\n        report(\"The old",
+  "to": "    if True:\n        report(\"The old",
+  "why": "always asked",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "and pb.path in {pa.path, pa.path if pa.path.endswith(\"/\") else pa.path + \"/\"}",
+  "to": "and pb.path == pa.path",
+  "why": "its last stroke is a fault",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "    add(site, \"guide\", project.GUIDE_URL, lambda: _check_guide(ask, project, project.GUIDE_URL))",
+  "to": "    add(site, \"guide\", project.GUIDE_URL, lambda: _check_guide(ask, project, project.SITE))",
+  "why": "another address is asked",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "where all is well",
+  "file": "lib/release.py",
+  "from": "    ans = ask(project.ICONS_URL + name, 64)",
+  "to": "    ans = ask(project.ICONS_URL + name + \"?\", 64)",
+  "why": "another address is asked",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "an address is followed hop by hop",
+  "file": "lib/release.py",
+  "from": "hop, body = once(url, keep, agent, timeout)",
+  "to": "hop, body = once(url, keep or 9, agent, timeout)",
+  "why": "read though nobody wants them",
+  "reddens": []
+ },
+ {
+  "in": "fn/install-links.py",
+  "test": "what is only told",
+  "file": "lib/release.py",
+  "from": "        return bool(self.problems)\n",
+  "to": "        return bool(self.problems) or bool(self.report and (self.answer is None or self.answer.last.status != 404))\n",
+  "why": "what is only told fails",
+  "reddens": []
+ }
+]

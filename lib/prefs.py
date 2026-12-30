@@ -127,7 +127,9 @@ def _locked(fn):
 
 
 def _read():
-    with LOCK:
+    """On POSIX without the lock: a write is a rename, so whoever only reads has the old file or the new one whole, and
+    does not wait for a slow disk to end the save (a0.8.8).  A writer reads inside its own hold of LOCK."""
+    with contextlib.nullcontext() if os.name == "posix" else LOCK:
         return _read_file(STORE)
 
 
@@ -158,7 +160,6 @@ def _write(doc):
     return doc
 
 
-@_locked
 def all_of(seed_app_theme=False):
     """Everything a page asks for at load: the settings and the places.  NOT
     `later` (lib/later.py), the chunks flagged to review: they have a door of
@@ -166,8 +167,8 @@ def all_of(seed_app_theme=False):
     stay in the file all the same, which every writer here writes back whole."""
     doc = _read()
     if seed_app_theme and "parseh_theme" not in doc["settings"]:
-        # The initial choice predates every explicit change. The same lock as
-        # user and sync writes keeps a choice that arrived after first paint.
+        # The initial choice predates every explicit change: set_settings, under the lock,
+        # keeps a choice that arrived after this read.
         doc["settings"] = set_settings({"parseh_theme": {"v": "sepia", "at": 0}}, "Initial app palette")
     return {"settings": doc["settings"], "places": doc["places"]}
 

@@ -1484,10 +1484,16 @@ def hub_counts():
         if code in wcounts:
             wcounts[code]["due"] += int(row.get("due") or 0)
 
-    # the chip row counts everything a language has, over the four doors;
-    # selector None: on the hub the chips only record the preference, the
-    # index pages behind each door do the filtering
+    # the chip row counts everything a language has, over the four doors
+    # and the Words door's pairs (a language with only words has its chip:
+    # a0.8.8); selector None: on the hub the chips only record the
+    # preference, the index pages behind each door do the filtering
     totals = {c: d["books"] + d["videos"] + d["docs"] + d["decks"] for c, d in counts.items()}
+    try:
+        for name in wordstore.hub_pairs(ws["by_pair"]):
+            totals[languages.get_or_default(name.rpartition("-")[0]).code] += 1
+    except Exception:
+        traceback.print_exc()
     row = languages.chips_html(totals, selector=None)
     # the mobile layout's own row: the same chips, laid in one line that
     # scrolls sideways (lib/mobile.css reads the second class)

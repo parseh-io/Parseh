@@ -343,11 +343,11 @@ html.m-reader[data-mode=mobile] header #typo{order:7}
 /* REVIEW LATER (lib/later-reader.js): «⚑ 3», between the text size and the gear -- drawn only
    once something is flagged, since the line holds six targets of 48px and this is a seventh:
    under 400px the line is drawn closer (2px between, 4px at the edges) so that seven fit down
-   to 360px, and under 360px it takes a line of its own below the six rather than push the "?"
-   off the first.  The word «later» is for the screen with room; the glyph and the number are
-   what a finger finds, and the button's own label says the rest.  (`button.later-btn`: the rule
-   above that sets every header button's padding is as heavy as a class and a tag, and this is
-   written after it.) */
+   to 360px, and under 360px it takes the place of Aa, whose sliders are the gear's Text (a line
+   of its own moved the text down whenever another device's flag was heard of).  The word «later»
+   is for the screen with room; the glyph and the number are what a finger finds, and the button's
+   own label says the rest.  (`button.later-btn`: the rule above that sets every header button's
+   padding is as heavy as a class and a tag, and this is written after it.) */
 html.m-reader[data-mode=mobile] header button.later-btn{order:8;padding:6px 2px;min-width:48px;font-size:15px}
 html.m-reader[data-mode=mobile] header .later-btn .lb-word{display:none}
 @media (min-width:360px) and (max-width:399px){
@@ -360,12 +360,14 @@ html.m-reader[data-mode=mobile] header [data-parseh-gear]{order:9;margin-inline-
 html.m-reader[data-mode=mobile] header .px-ask{order:10}
 /* the chip that says the computer cannot be reached (lib/keep.js, §19.5):
    on the first line, where it is seen at once */
-html.m-reader[data-mode=mobile] header :is(.kp-off,.kp-again,.kp-wait){order:11}
+html.m-reader[data-mode=mobile] header :is(.kp-off,.kp-again){order:11}
+/* «checking…» comes and goes: it hangs under the bar's end, so the text under it stays where it is, and the bar never covers a video */
+html:is(.m-reader,.m-player)[data-mode=mobile] header .kp-wait{position:absolute;top:calc(100% + 4px);inset-inline-end:8px;background:var(--bg)}
 @media (max-width:359px){
   /* 3px, not 4: the six targets of a 320px line are 288px and five gaps, and 308px is all the
      line has -- at 4px they met it to the pixel and the "?" went down a line on its own */
   html.m-reader[data-mode=mobile] header{gap:3px;padding:6px 6px}
-  html.m-reader[data-mode=mobile] header button.later-btn{order:12;flex:1 1 100%}
+  html.m-reader[data-mode=mobile] header:has(.later-btn:not([hidden])) #typo{display:none!important}
 }
 /* THE LISTENING LINE: listening on its own (the gear's "Listen on its own", or
    the page's own listen button) draws a line under the first one -- the highlight
@@ -503,7 +505,7 @@ html.m-reader[data-mode=mobile] #rgbox .olr > .olk{line-height:44px}
 html.m-reader[data-mode=mobile].m-gloss-own #rgback{top:var(--headh, 57px)}
 /* the bar away, there is nothing to leave clear: the dim reaches the top of the screen, under the clock too */
 html.m-reader[data-mode=mobile].m-gloss-own body.barhidden #rgback{top:0}
-html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:30}
+html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:11}
 html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
 /* IN THE APP THE DOOR IS A ROW OF THE ⚙'S FIRST THEME, beside Names (lib/parseh.js): the app's bar fills the header's
    one line, so the button stood on a second line of its own, with the ✎ the bar's Edit already wears */
@@ -515,8 +517,8 @@ html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{di
    icon, as ☰ is the contents': its words stay in it, so a screen reader names it and ? says its title.  From 375px
    wide the targets stay 48px with tighter gaps; under it they are 44px.  A job running shows as a dot on it (its
    count is still in its words).  Without .m-gloss-own none of this applies: the header is a0.8.6's exactly. */
-html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:4px;padding:6px 8px}
-@media (max-width:479px){
+html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:6px 4px;padding:6px 8px}
+@media (max-width:503px){
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header #rgn{font-size:0;padding:0;position:relative;
     align-items:center;justify-content:center}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header #rgn::before{content:"\270E";font-size:20px;line-height:1}
@@ -524,9 +526,27 @@ html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{gap:4px;paddin
     right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 }
 @media (max-width:374px){
+  /* as tall as without the button: until the computer has said, or where it cannot be asked, nobody knows which (a0.8.8) */
+  html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header{padding-block:8px}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header :is(button,select,a.home,.px-ask){min-height:44px;
     min-width:44px}
   html:is(.m-reader,.m-player)[data-mode=mobile].m-gloss-own header :is(button,a.home){padding-inline:8px}
+}
+@media (max-width:344px){      /* the player's seven, a flag's among them: 308px of targets on the one line of 320 */
+  html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:1px;padding-inline:3px}
+  html.m-player[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) a.home.glyph{padding-inline:4px}
+}
+/* THE READER'S, seven and a flag's: one line at every width too, so the page guesses nothing (lib/parseh.js barRoom).  Under
+   360px the flag has Aa's place, as without the button */
+@media (max-width:427px){ html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:2px;padding-inline:4px} }
+@media (max-width:407px){
+  html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){padding-block:8px}
+  html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])) :is(button,a.home){min-height:44px;min-width:44px;padding-inline:0}
+}
+@media (max-width:375px){ html.m-reader[data-mode=mobile].m-gloss-own header{padding-inline:7px} }
+@media (max-width:373px){ html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){column-gap:0} }
+@media (max-width:359px){
+  html.m-reader[data-mode=mobile].m-gloss-own header,html.m-reader[data-mode=mobile].m-gloss-own header:has(.later-btn:not([hidden])){gap:3px 1px;padding-inline:3px}
 }
 /* a note in a seam is written on the device in the app mode (a0.7.1 3D, decision 8): its + and the viewer's ✎ stay
    there, and the editor opens as a page of its own (lib/devkit.js, notesAsPages); a phone's browser stays a reader */
@@ -789,8 +809,8 @@ html.m-player[data-mode=mobile] header .later-btn .lb-word{display:none}
 }
 /* OFFLINE ON A PHONE (a0.8.3 review): the chip and ↻ on the first line squeezed the title to one letter and sent ↻
    down alone.  They take a line of their own under it, together: an empty item the line's whole width before them */
-html.m-player[data-mode=mobile] header :is(.kp-off,.kp-again,.kp-wait){order:8;min-height:48px}
-html.m-player[data-mode=mobile] header:has(:is(.kp-off,.kp-wait))::after{content:"";order:7;flex:1 1 100%;height:0}
+html.m-player[data-mode=mobile] header :is(.kp-off,.kp-again){order:8;min-height:48px}
+html.m-player[data-mode=mobile] header:has(.kp-off)::after{content:"";order:7;flex:1 1 100%;height:0}
 html.m-player[data-mode=mobile] header .m-rmore{order:6;margin-inline-start:auto;font-size:20px;
   line-height:1;letter-spacing:.06em}
 /* THE GEAR TAKES ⋯'S PLACE: the last thing on the line, pushed to its end.  Everything the old

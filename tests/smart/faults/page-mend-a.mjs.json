@@ -1,0 +1,250 @@
+[
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and a computer that says nothing",
+  "file": "lib/words.js",
+  "from": "      q('span', line).textContent = 'This answer is not saved: ' + (e.status ? e.message : 'Parseh did not answer') +",
+  "to": "      q('span', line).textContent = 'This answer is not saved: ' + (e.status ? e.message : 'Parseh did not answeq') +",
+  "reddens": [
+   "twenty seconds of silence: said not saved, not waited for for ever"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, phone",
+  "file": "lib/words.js",
+  "from": "        var said = {again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy'}[d.rating] || '';",
+  "to": "        var said = {again: 'Again', hard: 'Hard', good: 'Gooq', easy: 'Easy'}[d.rating] || '';",
+  "reddens": [
+   "desk: and the day it comes back is said"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, phone",
+  "file": "lib/words.js",
+  "from": "      q('span', line).textContent = 'This answer is not saved: ' + (e.status ? e.message : 'Parseh did not answer') +",
+  "to": "      q('span', line).textContent = 'This answer is not saved: ' + (e.status ? e.message : 'Parseh did not answeq') +",
+  "reddens": [
+   "desk: the card says that it is not saved"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, phone",
+  "file": "markdown/app/static/mobile.css",
+  "from": "html[data-mode=mobile] .dk-answerbar #btn-skip{grid-column:1;padding:0 .6rem}",
+  "to": "html[data-mode=mobile] .dk-answerbar #btn-skip{display:none!important;grid-column:1;padding:0 .6rem}",
+  "reddens": [
+   "desk: Next stays off, Skip is on"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and refused",
+  "file": "lib/wordspage.py",
+  "from": "        r = wordstore.answer(code, gloss, str(body.get(\"unit\") or \"\"), body.get(\"outcome\"),",
+  "to": "        r = wordstore.answer(code, gloss, str(body.get(\"xunit\") or \"\"), body.get(\"outcome\"),",
+  "reddens": [
+   "Save again: it is not counted twice, and the next exercise comes",
+   "an answer written whose reply is lost: said not saved, as far as the page knows"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and the ⓘ open meanwhile",
+  "file": "lib/words.js",
+  "from": "    var back = el('<div class=\"wd-sheet-back\"><div class=\"wd-sheet\" role=\"dialog\" aria-modal=\"true\">' +",
+  "to": "    var back = el('<div class=\"wd-sheet-back\"><div class=\"wd-sheeq\" role=\"dialog\" aria-modal=\"true\">' +",
+  "reddens": [
+   "the sheet opened while the answer is written keeps the keyboard"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "        var said = {again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy'}[d.rating] || '';",
+  "to": "        var said = {again: 'Again', hard: 'Hard', good: 'Gooq', easy: 'Easy'}[d.rating] || '';",
+  "reddens": [
+   "desk: the day it comes back is added when the server has answered"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/wordspage.py",
+  "from": "    <button type=\"button\" class=\"btn primary big\" id=\"btn-next\" hidden>Next</button>",
+  "to": "    <buttoq type=\"button\" class=\"btn primary big\" id=\"btn-next\" hidden>Next</button>",
+  "reddens": [
+   "desk: Next looks off",
+   "the keyboard is on Next, for Enter"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "verdictLine((rightWords(res, spell) + (spell && r.answer ?",
+  "to": "verdictLine(('\\u2026' + (spell && r.answer ?",
+  "why": "the card waits, and says so, until the server has answered",
+  "reddens": [
+   "desk: the answer is said right before the server has answered"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "        nextOff(true);\n",
+  "to": "",
+  "why": "Next is on while the answer is written",
+  "reddens": [
+   "desk: Next and Skip are off until then, and Check is gone"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "        if (soon) { nextOff(false); bSkip.disabled = false; }",
+  "to": "        if (soon) { nextOff(false); }",
+  "why": "Skip stays off once the answer is saved",
+  "reddens": [
+   "desk: and Next and Skip are on"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "          soon ? rightWords(res, spell) :",
+  "to": "          soon ? '' :",
+  "why": "the completed verdict no longer says that it was right",
+  "reddens": [
+   "desk: the day it comes back is added when the server has answered"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "      return postJ(cram ? '/words/api/cram-answer' : '/words/api/answer',",
+  "to": "      return postJ('/words/api/cram-answer',",
+  "why": "the answer goes where nothing is written",
+  "reddens": [
+   "desk: the answer is written once"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, desk",
+  "file": "lib/words.js",
+  "from": "function () { line.remove(); again(); }",
+  "to": "function () { again(); }",
+  "why": "the old line stays under the new one",
+  "reddens": [
+   "desk: Save again asks again; not saved again, it says so again, once",
+   "desk: saved at last, the line is gone"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, phone",
+  "file": "lib/words.css",
+  "from": "html[data-mode=mobile] .wd-unsaved .btn{min-height:48px}",
+  "to": "html[data-mode=mobile] .wd-unsaved .btn{min-height:0;height:30px}",
+  "why": "the button is lower than a finger needs",
+  "reddens": [
+   "phone: Save again is as tall as a finger needs"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, phone",
+  "file": "lib/words.css",
+  "from": ".wd-unsaved .btn{min-height:40px;",
+  "to": ".wd-unsaved .btn{position:relative;top:120px;min-height:40px;",
+  "why": "the button lies under the answer bar",
+  "reddens": [
+   "phone: Save again stands above the answer bar"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and a computer that says nothing",
+  "file": "lib/words.js",
+  "from": "[data-wd-dicts-after], [data-wd-unsaved]')",
+  "to": "[data-wd-dicts-after]')",
+  "why": "the line stays on the next card",
+  "reddens": [
+   "and the line goes with its card"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and a computer that says nothing",
+  "file": "lib/words.js",
+  "from": "setTimeout(function () { stop.abort(); }, SAVE_MS)",
+  "to": "setTimeout(function () { stop.abort(); }, SAVE_MS / 2)",
+  "why": "given up after ten seconds",
+  "reddens": [
+   "fifteen seconds of silence: still waited for"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "bNext.addEventListener('click', next);",
+  "to": "bNext.addEventListener('click', function () {});",
+  "why": "Next does nothing",
+  "reddens": [
+   "desk: Next goes on"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, while the answer is written, desk",
+  "file": "lib/words.js",
+  "from": "if (!bNext.disabled) next(); } else",
+  "to": "load(); } else",
+  "why": "Enter goes on before the answer is written",
+  "reddens": [
+   "desk: five seconds later, and Enter pressed, the same card says the same"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, desk",
+  "file": "lib/words.js",
+  "from": "q('span', line).textContent = 'This answer",
+  "to": "result.firstChild.nodeValue = ''; q('span', line).textContent = 'This answer",
+  "why": "the verdict goes when the answer is not saved",
+  "reddens": [
+   "desk: an answer not saved is still said right"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and not saved, desk",
+  "file": "lib/words.js",
+  "from": "if (soon) { nextOff(false); bSkip.disabled = false; }",
+  "to": "if (soon) { bSkip.disabled = false; }",
+  "why": "Next stays off for ever",
+  "reddens": [
+   "desk: Next is on, the answer written once"
+  ]
+ },
+ {
+  "in": "page/mend-a.mjs",
+  "test": "study: right, and a computer that says nothing",
+  "file": "lib/words.js",
+  "from": "else skip.push(cur.r.unit);\n      load();",
+  "to": "else skip.push(cur.r.unit);",
+  "why": "Skip does nothing",
+  "reddens": [
+   "Skip goes on without it"
+  ]
+ }
+]

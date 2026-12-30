@@ -1,0 +1,327 @@
+[
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the sentence model, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: the sentence model: Stop pressed while the page was drawing itself again is heard",
+   "desk: the sentence model: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the sentence model: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "the sentence model: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the word analyzers, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: the word analyzers: Stop pressed while the page was drawing itself again is heard",
+   "desk: the word analyzers: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the word analyzers: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "the word analyzers: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the sentence model: a press that comes to nothing, and the keyboard",
+  "file": "lib/sentmodelpage.py",
+  "from": "    if (back) { back.focus(",
+  "to": "    if (false) { back.focus(",
+  "why": "the keyboard loses its button at each redraw, as before a0.8.8",
+  "reddens": [
+   "the sentence model: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the word analyzers: a press that comes to nothing, and the keyboard",
+  "file": "lib/analysispage.py",
+  "from": "      if (back) { back.focus();",
+  "to": "      if (false) { back.focus();",
+  "why": "the keyboard loses its button at each redraw",
+  "reddens": [
+   "the word analyzers: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a video",
+  "file": "youtube/lib/player.js",
+  "from": "if (!j.ok) { ownDraw(); $('#rgownline').textContent = j.error || 'Parseh would not start'; return; }",
+  "to": "if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }",
+  "why": "the reason wiped by the drawing, as before a0.8.8",
+  "reddens": [
+   "a video: the page says why its own glossing did not start, and goes on saying it"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a book",
+  "file": "lib/tex2html.py",
+  "from": "  if (!j.ok) { rgOwnDraw(); $('#rgownline').textContent = j.error || 'Parseh would not start'; return; }",
+  "to": "  if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }",
+  "why": "the reason wiped by the drawing, as before a0.8.8",
+  "reddens": [
+   "a book: the page says why its own glossing did not start, and goes on saying it"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: its chapter still loading",
+  "file": "lib/tex2html.py",
+  "from": "RGOWN.going ? 'Waiting for the chapter to load…' : ''",
+  "to": "''",
+  "why": "nothing said while the chapter loads, as before a0.8.8",
+  "reddens": [
+   "pressed while the chapter loads: the page says that it waits, and the button is off"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: its chapter still loading",
+  "file": "lib/tex2html.py",
+  "from": "try { range = await rgRange(); } finally",
+  "to": "try { range = {first: 0, last: 0}; } finally",
+  "why": "the chapter is not waited for",
+  "reddens": [
+   "and nothing is sent yet"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: its chapter still loading",
+  "file": "lib/tex2html.py",
+  "from": "  if (!range) { $('#rgownline').textContent = 'The chapter could not be loaded: press again.'; return; }",
+  "to": "  return;",
+  "why": "the chapter comes and nothing starts",
+  "reddens": [
+   "the chapter in: the glossing starts by itself, once",
+   "and the page follows it"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: its chapter cannot be loaded",
+  "file": "lib/tex2html.py",
+  "from": "  if (!range) { $('#rgownline').textContent = 'The chapter could not be loaded: press again.'; return; }",
+  "to": "  if (!range) return;",
+  "why": "a chapter that does not come is not said, as before a0.8.8",
+  "reddens": [
+   "a chapter that does not come: said, and the button can be pressed again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: its chapter cannot be loaded",
+  "file": "lib/tex2html.py",
+  "from": "  if (!range) { $('#rgownline').textContent = 'The chapter could not be loaded: press again.'; return; }",
+  "to": "  if (true) { $('#rgownline').textContent = 'The chapter could not be loaded: press again.'; return; }",
+  "why": "pressed again, it never starts",
+  "reddens": [
+   "pressed again with the chapter there: the glossing starts"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the sentence model, desk: Stop pressed across a redraw",
+  "file": "lib/sentmodelpage.py",
+  "from": "<div data-sm-getting>' + esc(job.now || 'Starting')",
+  "to": "<div data-sm-getting>' + esc('Starting')",
+  "why": "the page does not say how far the install is",
+  "reddens": [
+   "desk: the sentence model: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the word analyzers, desk: Stop pressed across a redraw",
+  "file": "lib/analysispage.py",
+  "from": "esc(job.now || 'starting')",
+  "to": "esc('starting')",
+  "why": "the page does not say how far the install is",
+  "reddens": [
+   "desk: the word analyzers: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: the pictograms: Stop pressed while the page was drawing itself again is heard",
+   "desk: the pictograms: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "the pictograms: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms, desk: Stop pressed across a redraw",
+  "file": "lib/arasaacpage.py",
+  "from": "(j.say ? '<div class=\"note\">' + esc(j.say) + '</div>' : '') + '</div><span></span>",
+  "to": "'</div><span></span>",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: the pictograms: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "the pictograms: a press that comes to nothing, and the keyboard",
+  "file": "lib/arasaacpage.py",
+  "from": "    if (tok) refocus(tok);\n  });",
+  "to": "    if (false) refocus(tok);\n  });",
+  "why": "the keyboard loses its button at each redraw",
+  "reddens": [
+   "the pictograms: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: speech to text: Stop pressed while the page was drawing itself again is heard",
+   "desk: speech to text: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "speech to text: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text, desk: Stop pressed across a redraw",
+  "file": "lib/speechpage.py",
+  "from": "        (j.say ? '<div class=\"note\">' + esc(j.say) + '</div>' : '');\n      act = may('speech.stop')",
+  "to": "        '';\n      act = may('speech.stop')",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: speech to text: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "speech to text: a press that comes to nothing, and the keyboard",
+  "file": "lib/speechpage.py",
+  "from": "    else if (tok) refocus(tok);\n",
+  "to": "    else if (false) refocus(tok);\n",
+  "why": "the keyboard loses its button at each redraw",
+  "reddens": [
+   "speech to text: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help, desk: Stop pressed across a redraw",
+  "file": "lib/parseh.js",
+  "from": "    return function () { if (down) owed = true; else draw(); };",
+  "to": "    return draw;",
+  "why": "the page draws under the press, as before a0.8.8",
+  "reddens": [
+   "desk: reading help: Stop pressed while the page was drawing itself again is heard",
+   "desk: reading help: and the page goes on drawing: it says the install stopped"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help: a press that comes to nothing, and the keyboard",
+  "file": "lib/parseh.js",
+  "from": "    ['pointerup', 'pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "to": "    ['pointercancel', 'contextmenu', 'keyup'].forEach(",
+  "why": "a press let go elsewhere is never over",
+  "reddens": [
+   "reading help: a press let go elsewhere stops nothing, and the page goes on saying how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help, desk: Stop pressed across a redraw",
+  "file": "lib/lookuppage.py",
+  "from": "        (j.say && (j.phase === 'build' || !j.total) ? '<div class=\"note\">' + esc(j.say) + '</div>' : '');",
+  "to": "        '';",
+  "why": "the page does not say how far the download is",
+  "reddens": [
+   "desk: reading help: the install runs, and the page says how far it is"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "reading help: a press that comes to nothing, and the keyboard",
+  "file": "lib/lookuppage.py",
+  "from": "    if (back) back.focus({preventScroll: true});\n",
+  "to": "",
+  "why": "the keyboard loses its button at each redraw, as before a0.8.8",
+  "reddens": [
+   "reading help: the keyboard stays on Stop while the page draws itself again"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a video",
+  "file": "youtube/lib/player.js",
+  "from": "$('#rgowngo').disabled = !picked || !OWN.can || live || !!OWN.nothing;",
+  "to": "$('#rgowngo').disabled = picked;",
+  "why": "a caption picked greys the button",
+  "reddens": [
+   "a video: a caption picked, its glossing can be started"
+  ]
+ },
+ {
+  "in": "page/mend-b.mjs",
+  "test": "gloss a stretch: refused in a book",
+  "file": "lib/tex2html.py",
+  "from": "  $('#rgowngo').disabled = !picked || !RGOWN.can ||",
+  "to": "  $('#rgowngo').disabled = picked || !RGOWN.can ||",
+  "why": "a sentence picked greys the button",
+  "reddens": [
+   "a book: a sentence picked, its glossing can be started"
+  ]
+ }
+]

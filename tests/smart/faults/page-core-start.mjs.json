@@ -1,0 +1,119 @@
+[
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub",
+  "file": "serve.py",
+  "from": "        slots[key] += '<span class=\"tag\" data-count-placeholder",
+  "to": "        slots[key] += '<span hidden class=\"tag\" data-count-placeholder",
+  "why": "no room is kept for the numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub",
+  "file": "lib/shelfcounts.js",
+  "from": "(function () {\n  var latest;",
+  "to": "document.head.insertAdjacentHTML('beforeend', '<style>.door,.m-door,.m-book{display:none!important}</style>'); document.addEventListener('parseh:counts', function () { document.head.lastElementChild.remove(); });\n(function () {\n  var latest;",
+  "why": "the doors come with the numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub",
+  "file": "lib/shelfcounts.js",
+  "from": "  function draw() {\n    if (!latest) return;",
+  "to": "  function draw() {\n    return;",
+  "why": "the numbers never come",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub, on a phone",
+  "file": "serve.py",
+  "from": "        slots[key] += '<span class=\"tag\" data-count-placeholder",
+  "to": "        slots[key] += '<span hidden class=\"tag\" data-count-placeholder",
+  "why": "no room is kept for the numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub, on a phone",
+  "file": "lib/shelfcounts.js",
+  "from": "(function () {\n  var latest;",
+  "to": "document.head.insertAdjacentHTML('beforeend', '<style>.door,.m-door,.m-book{display:none}</style>'); document.addEventListener('parseh:counts', function () { document.head.lastElementChild.remove(); });\n(function () {\n  var latest;",
+  "why": "the doors come with the numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub, on a phone",
+  "file": "lib/shelfcounts.js",
+  "from": "  function draw() {\n    if (!latest) return;",
+  "to": "  function draw() {\n    return;",
+  "why": "the numbers never come",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books, on a phone",
+  "file": "lib/shelfcounts.js",
+  "from": "(function () {\n  var latest;",
+  "to": "document.head.insertAdjacentHTML('beforeend', '<style>.door,.m-door,.m-book{display:none}</style>'); document.addEventListener('parseh:counts', function () { document.head.lastElementChild.remove(); });\n(function () {\n  var latest;",
+  "why": "the doors come with the numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books, on a phone",
+  "file": "lib/mobile.py",
+  "from": "        placeholders = \"\".join('<span class=\"tag\" data-count-placeholder",
+  "to": "        placeholders = \"\".join('<span hidden class=\"tag\" data-count-placeholder",
+  "why": "no room is kept on a phone's cards",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books, on a phone",
+  "file": "lib/shelfcounts.js",
+  "from": "  function draw() {\n    if (!latest) return;",
+  "to": "  function draw() {\n    return;",
+  "why": "the numbers never come",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books",
+  "file": "serve.py",
+  "from": "                    got[b.rel_from_books()] = [st.get(\"glossed\", 0), st[\"glossable\"]]",
+  "to": "                    pass",
+  "why": "the shelf says no number",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books",
+  "file": "lib/parseh.css",
+  "from": ".awaiting-glosses a.book [data-glossed]{visibility:hidden}",
+  "to": ".awaiting-glosses a.book{display:none}",
+  "why": "the books come with their numbers",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the books",
+  "file": "lib/parseh.css",
+  "from": ".awaiting-glosses a.book [data-glossed]{visibility:hidden}",
+  "to": ".awaiting-glosses a.book [data-glossed]{display:block;height:80px}",
+  "why": "each book moves by its number",
+  "reddens": []
+ },
+ {
+  "in": "page/core-start.mjs",
+  "test": "start: the hub, on a phone",
+  "file": "lib/shelfcounts.js",
+  "from": "(function () {\n  var latest;",
+  "to": "document.head.insertAdjacentHTML('beforeend', '<style>.m-door{display:none!important}</style>');\n(function () {\n  var latest;",
+  "why": "no door is drawn",
+  "reddens": []
+ }
+]
