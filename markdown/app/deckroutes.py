@@ -172,7 +172,7 @@ MODE_SWITCH = (
 
 # The tags that make a page part of the mobile interface installed as an app
 # (docs/mobile.md): the manifest, the icons, the bars' colour.  The same tags
-# lib/mobile.py's app_head writes (tests/test_mobile_pages.py holds the two
+# lib/mobile.py's app_head writes (tests/smart/fn/core-mobile-pages.py holds the two
 # together), for the pages here, which are the studio's and do not import it.
 # The offline mark, set before any script of this page's own runs: the same
 # text lib/mobile.py keeps as AWAY_BOOT, and the reason for it is written
