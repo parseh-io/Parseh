@@ -14,8 +14,10 @@ something from outside: a question at its port, a line on its stdin.  One that w
 however slow the computer: then the clock is not moved.
 """
 import json
+import mmap
 import os
 import socket
+import struct
 import sys
 import threading
 
@@ -30,6 +32,7 @@ def _state(tid):
         return None                             # it has ended
 
 
+_alive = [0]                                    # its programs that have not ended: while there is one it is asked at every step
 _ran = {}                                       # pid -> the processor time it had at the last look
 _young = {}                                     # pid -> when it was first seen: for its first YOUNG seconds a program is at work
 YOUNG = 5                                       # (it may wait for the disk or a card, which no state of its tells)
@@ -37,7 +40,7 @@ YOUNG = 5                                       # (it may wait for the disk or a
 
 def _children(real):
     """The programs this process started and that work: they run, or have run since the last look."""
-    out, todo = [], [os.getpid()]
+    out, todo, _alive[0] = [], [os.getpid()], 0
     while todo:
         p = todo.pop()
         try:
@@ -54,6 +57,7 @@ def _children(real):
                 if p in list(_reaped.values()):
                     out.append("%s (%d), which has just ended" % (name, p))
                 continue
+            _alive[0] += 1
             spent, was = int(rest[11]) + int(rest[12]), _ran.get(p)
             _ran[p] = spent
             busy = any(_task(p, t) in ("R", "D") for t in tids)
@@ -181,15 +185,13 @@ def _listen(line, clock):
 def _listens(line, clock):
     real = clock.REAL["sleep"]
     f = line.makefile("rw", encoding="utf-8")
-    f.write(json.dumps({"pid": os.getpid()}) + "\n")
-    f.flush()
     for said in f:
         said = json.loads(said)
         if said.get("tell"):
             f.write(json.dumps({"stand": _stand(clock)}) + "\n")
             f.flush()
             continue
-        end = int(said["now"] * 1000)
+        end, clock._now.till = int(said["now"] * 1000), None
         t0 = clock.REAL["perf_counter"]()
         _look(clock)
         real(0.0005)
@@ -197,6 +199,7 @@ def _listens(line, clock):
             busy, hours = _look(clock)
             programs = [] if busy else _children(clock.REAL["perf_counter"])
             if busy or programs:
+                clock._tell()                   # (the hour may have come by a reading of the clock, which wakes nobody)
                 if clock.REAL["perf_counter"]() - t0 > 2:           # said, and asked again: the suite counts how long
                     break
                 real(0.0005 if busy else 0.003)
@@ -208,8 +211,24 @@ def _listens(line, clock):
                 real(0.0005)
                 continue
             break
-        f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None, "holds": _holds(clock)}) + "\n")
+        clock._now.till = None if busy or programs else min(hours) if hours else 1 << 62
+        f.write(json.dumps({"busy": busy + programs, "next": min(hours) / 1000 if hours else None, "holds": _holds(clock), "programs": _alive[0]}) + "\n")
         f.flush()
+
+
+class _Hour(list):
+    """The hour it is, of clock.py: the suite writes it into a file as it goes on, and it is read there.  So a server that has
+    nothing to do is not asked at every step.  Never past the first hour one of its own threads waits for: that one is woken
+    at its hour, by _listens."""
+    page, till = None, None
+
+    def __getitem__(self, i):
+        at = list.__getitem__(self, i)
+        if self.page is not None and self.till is not None:
+            on = min(int(struct.unpack_from("d", self.page)[0] * 1000), self.till)
+            if on > at:
+                self[i] = at = on
+        return at
 
 
 def attach(path=None):
@@ -225,7 +244,18 @@ def attach(path=None):
     line.set_inheritable(False)
     clock.install()
     _naps(clock)
-    clock._now[0] = int(clock.REAL["time"]() * 1000000)
+    # the hour it is where it is started: a suite's clock may be far behind the computer's by then, and a server ahead of it stands
+    line.sendall((json.dumps({"pid": os.getpid()}) + "\n").encode("ascii"))
+    said = b""
+    while not said.endswith(b"\n"):
+        got = line.recv(1)
+        if not got:
+            return False
+        said += got
+    clock._now[0] = int(json.loads(said)["start"] * 1000)
+    clock._now = _Hour(clock._now)
+    with open(os.path.join(os.path.dirname(path), "now"), "rb") as f:
+        clock._now.page = mmap.mmap(f.fileno(), 8, access=mmap.ACCESS_READ)
     clock.mover = lambda: ME[0]                 # no thread of the harness moves the clock by waiting: the suite does
     ME[0] = threading.Thread(target=_listen, args=(line, clock), name="the suite's clock", daemon=True)
     ME[0].start()

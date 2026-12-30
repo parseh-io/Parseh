@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A STUDIO DOCUMENT'S RECORDINGS (markdown/app/store.py, server.py): stored, listed, deleted, served a stretch at a time,
 carried out and back, brought in from the clip tray, and laid out by the numbers its page gives.  No program runs: what only
-ffmpeg can say (a film with no sound called a recording) is tests/test_studio_audio.py's.  The editor and the page:
+ffmpeg can say (a film with no sound called a recording) is print/recordings.py's.  The editor and the page:
 page/studio-audio.mjs; heard: journey/studio-audio.mjs."""
 import io
 import re

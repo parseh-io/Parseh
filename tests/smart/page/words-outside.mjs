@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE COLLECTIONS A PAIR'S SENTENCES COME FROM (lib/words.js on the pair's page, Settings → Reading help): chosen, fetched, credited, left out, new since
-   then, fetched by an older Parseh.  How each is read: tests/test_outside.py. */
+   then, fetched by an older Parseh.  How each is read: tests/smart/fn/words-outside.py. */
 import { page } from '../stage.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words-outside/' + scene, form, open: true});
 const flat = x => (x || '').replace(/\s+/g, ' ').trim(), said = async (t, s) => flat(await t.text(s));
 const SHEET = '.wd-sheet', BOX = k => `${SHEET} [data-coll="${k}"]`, AGAIN = '[data-get-again-failed]', DL = SHEET + ' [data-dl]', GO = SHEET + ' [data-get-go]';
 const ticks = (t, a = 'data-coll') => t.see(a => [...document.querySelectorAll(`.wd-sheet [${a}], [data-row] [${a}]`)].map(b => [b.getAttribute(a), b.checked]), a);
+const shut = t => t.see(() => [...document.querySelectorAll('.wd-sheet [data-coll]')].filter(b => b.disabled).map(b => b.dataset.coll));      // those that cannot be ticked
 const label = (t, k) => t.see(s => document.querySelector(s).closest('.wd-coll').innerText.replace(/\s+/g, ' '), BOX(k));
 const THREE = ['storybooks', 'globalvoices', 'commonvoice'];
 
 page('outside: the sentences chosen, fetched, and a pack of them', at('nothing yet'), async t => {
   await t.press('[data-get-corpus]');
-  t.eq(await ticks(t), THREE.map(k => [k, true]), 'the collections of the pair, in the order they are drawn from, all ticked');
+  t.eq([await ticks(t), await shut(t)], [THREE.map(k => [k, true]), []], 'the collections of the pair, in the order they are drawn from, all ticked, and each can be left out');
   for (const [k, licence, from] of [['storybooks', 'African Storybook (CC BY 3.0)', /Global Storybooks.* on GitHub/], ['globalvoices', 'Global Voices (CC BY 3.0)', /OPUS.*Global Voices v2018q4/], ['commonvoice', 'Mozilla Common Voice (CC0)', /Common Voice.* on GitHub/]]) {
     const w = await label(t, k);
     t.eq([w.includes(licence), / — [\d.]+ (MB|KB|kB)/.test(w), from.test(w)], [true, true, true], k + ': its licence, its size, where it is from');
@@ -27,6 +28,7 @@ page('outside: the sentences chosen, fetched, and a pack of them', at('nothing y
   t.has(await said(t, '[data-coll-failed="commonvoice"]'), /^Mozilla Common Voice could not be had: .*404/, 'and what could not be had, with why');
   t.eq([await said(t, '[data-coll-left]'), await t.shown(AGAIN), await t.count('[data-coll-changed]')], ['Left out by you: Global Voices.', true, 0], 'and what was left out; they can be fetched again');
   const asked = await t.later('asked');
+  t.eq(asked.filter(u => !/github|opus|object\.pouta|global-asp|raw\.|tatoeba|wiktionary|kaikki|commonvoice|common-voice/i.test(u)), [], 'nobody else is asked');
   t.eq([await t.later('left out'), asked.some(u => /global-asp/.test(u)), asked.some(u => /sentence-collector/.test(u)), asked.some(u => /globalvoices|pouta/i.test(u))], [['globalvoices'], true, true, false], 'the choice is kept, and what is left out is never asked for');
   if (await t.count('[data-wd-build]')) await t.press('[data-wd-build]');
   await t.move(20000);
@@ -43,7 +45,7 @@ for (const [form, a] of [['desk', ''], ['phone', 'app/']])
     const [one, two] = await t.see(s => [...document.querySelectorAll(s)].map(a => a.getAttribute('href')), C + ' [data-credit-link]');
     t.eq([/global-asp\/global-asp\/blob\/.*\/es\/0001_el-horno\.md$/.test(one), /global-asp\/sbc-source\/blob\/.*\/en\/0001_the-oven\.md$/.test(two)], [true, true], form + ': at the file it was read from');
     const all = await said(t, SHEET + ', [role="dialog"]');
-    t.eq([/Tatoeba/.test(all), all.match(/CC BY 3\.0/g).length, await t.see(s => { const e = document.querySelector(s); return e.scrollWidth <= e.clientWidth; }, C)], [false, 1, true], form + ': never called Tatoeba\'s, the licence once, and it fits its sheet');
+    t.eq([/Tatoeba/.test(all), all.match(/CC BY 3\.0/g).length, await t.see(s => { const e = document.querySelector(s); return e.scrollWidth <= e.clientWidth; }, C), await t.sideways()], [false, 1, true, 0], form + ': never called Tatoeba\'s, the licence once, and it fits its sheet and the screen');
     const o = (await t.texts('#study-stage .ex-option, #study-stage .ex-bank .ex-item')).map(flat);
     t.eq([o.filter(x => /[.!?;:]$/.test(x)), o.filter(x => /^\p{Lu}\p{Ll}/u.test(x)).length === 1], [[], false], form + ': no choice gives itself away by its look');
   });
@@ -54,7 +56,7 @@ page('outside: fetched again, the choice is remembered', at('got'), async t => {
 page('outside: what each collection of a pair says', at('Persian'), async t => {
   await t.press('[data-get-corpus]');
   const k = await ticks(t), names = k.map(x => x[0]);
-  t.eq([k.every(x => x[1]), names.indexOf('mizan') - names.indexOf('globalvoices')], [true, 1], 'every one is ticked, Mizan drawn from after Global Voices');
+  t.eq([k.every(x => x[1]), await shut(t), names.indexOf('mizan') - names.indexOf('globalvoices')], [true, [], 1], 'every one is ticked, CoVoST too, Mizan drawn from after Global Voices');
   t.has(await label(t, 'covost'), /Slow to fetch.*several minutes/, 'CoVoST says that it is slow, and why');
   t.eq(await t.count(SHEET + ' [data-coll-slow]'), 1, 'and it alone');
   t.has(await label(t, 'mizan'), /Mizan \(CC BY 4\.0\) — 59(\.\d)? MB, about [\d ,]+ translated sentences · OPUS's Mizan v1/, 'Mizan: its licence, its size, what it gives, where it is from');
@@ -64,7 +66,7 @@ page('outside: what each collection of a pair says', at('Persian'), async t => {
 });
 page('outside: a collection this computer cannot read', at('Arabic, no library'), async t => {
   await t.press('[data-get-corpus]');
-  t.eq([await t.see(s => { const b = document.querySelector(s); return [b.checked, b.disabled]; }, BOX('covost')), (await ticks(t)).filter(x => !x[1]).map(x => x[0])], [[false, true], ['covost']], 'it cannot be ticked, and the others are as they were');
+  t.eq([await t.see(s => { const b = document.querySelector(s); return [b.checked, b.disabled]; }, BOX('covost')), (await ticks(t)).filter(x => !x[1]).map(x => x[0]), await shut(t)], [[false, true], ['covost'], ['covost']], 'it cannot be ticked, and the others are as they were');
   t.has(await label(t, 'covost'), /CoVoST 2 is left out.*Parquet library \(pyarrow\)/, 'and says what it needs');
 });
 for (const form of ['desk', 'mobile'])
@@ -97,6 +99,7 @@ for (const [form, a] of [['desk', ''], ['phone', 'app/']])
     const {named, missing} = t.notes.pictures;
     t.eq(await said(t, '[data-some-pictures]'), `${missing} words of the practice packs here have no picture on ${a ? 'this device' : 'this computer'} yet: the packs were built again since the pictures were fetched.`, form + ': how many, and why');
     t.has(await said(t, '[data-wd-pictures]'), /^Get the missing pictures · .+…$/, form + ': with a button that says how much');
+    t.eq([await t.sideways(), await t.see(() => innerWidth)], [0, form === 'desk' ? 1280 : 390], form + ': the page is as wide as the screen');
     await t.press('[data-wd-pictures]');
     t.has(await said(t, SHEET), `${missing} of the ${named} ARASAAC pictograms the practice packs here name, not here yet`, form + ': and its sheet counts them');
   });
@@ -130,7 +133,10 @@ for (const [scene, what, key, line, off, left] of [
     t.eq([await said(t, `${R} [data-coll-${what}]`), await t.attr(R + ' button[data-get]', 'class')], [line, 'go'], what + ': the row says it, and Rebuild stands out');
     await t.press(R + ' button[data-get]');
     t.eq(await ticks(t, 'data-rh-coll'), [['storybooks', true], ['globalvoices', false], ['commonvoice', true]], what + ': the choice made on the pair\'s page is the one here');
-    t.eq(await t.count(`${R} [data-rh-mark="${key}"]`), 1, what + ': the collection is marked');
+    t.has(await said(t, `${R} [data-rh-mark="${key}"]`), what === 'new' ? /new since/ : 'fetched by an older Parseh', what + ': the collection is marked, with why');
+    await t.resize(390, 844);
+    t.eq(await t.sideways(), 0, what + ': on a narrow screen nothing goes past the side');
+    await t.resize(1280, 800);
     if (off) {
       const dl = await t.text(R + ' [data-rh-dl]');
       await t.press(`${R} [data-rh-coll="${off}"]`);

@@ -4,16 +4,20 @@
 import { journey } from '../journey.mjs';
 
 const program = `
-import os, sys
+import os, runpy, sys
 root, work = os.getcwd(), os.environ["PARSEH_TEST_TREE"]
 sys.path[:0] = [os.path.join(root, d) for d in ("lib", "youtube/lib", "tests", "tests/lib")]
-os.environ.update(PARSEH_TEST_ROOT=root, STT_ROUTE_WORK=work, STT_ROUTE_DEVICE="")
 os.makedirs(os.path.join(work, "videos"), exist_ok=True)
 import stt_fakes
 stt_fakes.configure(os.path.join(work, "fake"), fake={"load_delay": 0.2, "delay": 1.0, "segments": [[i, i + 1, " w%d" % i] for i in range(20)]})
 stt_fakes.write_wav(os.path.join(work, "film.mp4"), 20)
-import test_stt_route
-exec(compile(test_stt_route.BOOT, "test_stt_route.BOOT", "exec"))
+import lookup, network, offline, prefs, ytpages
+sys.modules["getstt"] = stt_fakes.make(os.path.join(work, "fake"))
+ytpages.VIDEOS, lookup.DICT_DIR = os.path.join(work, "videos"), os.path.join(work, "no-dictionary")
+prefs.STORE, network.STORE = (os.path.join(work, "config", f) for f in ("prefs.json", "network.json"))
+offline.DIGESTS, offline.WHERES = (os.path.join(work, "config", f) for f in ("digests.json", "wheres.json"))
+sys.argv = ["serve.py", "--http", "--local", sys.argv[1]]
+runpy.run_path("serve.py", run_name="__main__")
 `;
 const alive = async pid => { try { return (await Deno.readTextFile(`/proc/${pid}/stat`)).split(')').pop().trim()[0] !== 'Z'; } catch (_) { return false; } };
 const files = d => { try { return [...Deno.readDirSync(d)].map(f => f.name); } catch (_) { return []; } };

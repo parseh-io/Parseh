@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The toolbox tests/cardkit.mjs drives: the REAL hub (serve.main) on a
+"""The toolbox of the card kit (tests/smart/journey/cardkit.mjs and others): the REAL hub (serve.main) on a
 temporary tree, with a narrated book and a film whose sound can be measured.
 
     python3 tests/cardkit_harness.py build <tmp>

@@ -307,4 +307,5 @@ page('the LaTeX drawings\' Settings on a phone', at(S + 'nothing is here', {form
   await t.press('[data-edit="default"]');
   const small = await t.see(() => [...document.querySelectorAll('.lx button, .lx a.plain')].filter(b => b.getClientRects().length).map(b => [b.textContent, Math.round(b.getBoundingClientRect().height)]));
   t.all(small, ([, h]) => h >= 44, 'every button is a finger high');
+  t.ok(await t.sideways() <= 1, 'and the page does not go sideways while a theme is edited');
 });

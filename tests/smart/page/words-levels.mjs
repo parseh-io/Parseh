@@ -62,6 +62,7 @@ page('levels: on a device', at('app/pair', 'phone'), async t => {
   t.eq([await open(t), (await t.small('[data-wd-sources]')), await t.sideways()], [true, [], 0], 'the card opens, every control the size of a finger');
   t.has((await bring(t))[0], /^Read 53 lines/, 'a list is brought there too');
   t.eq(await t.texts(NAMES), ['Level 1 · A1', 'Level 2 · B1', 'Level 3'], 'and names the levels');
+  t.eq([await t.count('[data-wd-cefr-remove]'), await t.small('[data-wd-sources]'), await t.sideways()], [1, [], 0], 'it can be removed again; every control still the size of a finger, and nothing past the side');
   await t.open('/m/settings/reading/');
   t.has(await t.text('li[data-item="freq:de"]'), 'Frequency list', 'the settings of the device have the list\'s row');
 });

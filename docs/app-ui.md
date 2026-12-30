@@ -855,7 +855,7 @@ folded the same way and given the same orders.
   and on a library opened off the disk. A thing's words are written into its card (`data-find`): titles native,
   Latin and English, channel, author, blurb, the language by its English name, its own name and its code. Every word
   typed must be found. Both sides are folded by `find_fold` (`lib/languages.py`, and the same function in the
-  script; `tests/shelffind.mjs` holds the two to each other): case; accents and vowel marks (NFKD, the combining
+  script; `tests/smart/page/hub-shelves.mjs` holds the two to each other): case; accents and vowel marks (NFKD, the combining
   marks, the harakat, the Hebrew points, the nukta; NFC again so the kana keep their voicing); the joins nobody types
   (tatweel, ZWNJ, the direction marks); the Persian and Arabic spellings of one letter (ي ى ئ → ی, ك → ک, ة ۀ ە → ه,
   أ إ آ ٱ → ا, ؤ → و) and the joining forms; the digits of Persian, Arabic and Devanagari. `languages.fold` (tags,
@@ -1190,9 +1190,8 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   `/lib/mt.js`), which every open page hears (a `BroadcastChannel`, `parseh:mt-forget`): a reader drops the lines it
   had and asks again who translates.
 
-The four forms draw the same rows (each row's line wraps; nothing sideways); pictures of a pair with one translator,
-with three and a pair without English are made by `tests/app_translators.mjs` (`SHOTS=<dir>`) and, for the
-computer's page, `tests/mt_choice.mjs` (`MT_SHOTS=<dir>`).
+The four forms draw the same rows (each row's line wraps; nothing sideways): `tests/smart/page/glosses-translators.mjs`, the
+computer's page too.
 
 Chinese's word models are offered when the analyzer's packages are here (`segmenter.installed`), not when it can
 already cut (`segmenter.available`, which in the app mode waits for the word model): asking the latter made the
@@ -3321,7 +3320,7 @@ channel pattern took `/m/videos/add/` for a channel).
   is asked of a computer, so an a0.7.0 computer serves a device as it is (only its cards lack the sizes).
 
 **Tests**: `tests/test_sync_holding.py` (22 of the design's 24 cases plus the stream, the door and the predicate;
-18 and 19 are open below) and `tests/app_holds.mjs` (the launcher's device paired with a real partner, by touch;
+18 and 19 are open below) and `tests/smart/page/sync-holds-*.mjs` with `tests/smart/journey/sync-film.mjs` (a device and its computer, by touch;
 the gallery is `.claude/a071-build/built-4a/`).
 
 **Still open**
@@ -3971,7 +3970,7 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
 the contents as a sheet; exercises-app-deck (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
 the ⚙ and chunk sheets at once, computer); `tests/smart/page/kit.mjs` (side sheet, rows, band order); app_add and app_jobs (E1–E3);
-studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
+studio-app-editor (F1–F5); app_settings (D3, D4, H1–H3); sync-holds-shelves (C5, D1, D2, I); unit tests
 `test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
 
 **Found in the integration, mended.** The ⚙ sheet's margin (lane D) and a kit side sheet's padding (lane E) added up
@@ -3980,7 +3979,7 @@ the page's `#toc`, which lane C's bar hides behind its ☰; the note page's unit
 inside an inline script as tags it loads (red before the review too); a drive script lacked its licence line;
 `tests/app_holds.mjs` opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
 holds, so the *On this device* group was not there yet (the red of "the five forms", already red on 445382e): it now
-waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs`
+waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs` (now `tests/smart/page/languages-strip.mjs`)
 answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
 
 **Mended after four verifiers drove the build (2026-11-28).** Their 32 reports (P1–P12, T1–T10, LT1–LT10) all

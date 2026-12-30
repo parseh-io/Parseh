@@ -201,7 +201,7 @@ STYLE = r"""
 .lx .grp-why{margin:0 0 5px;font-size:13px;color:var(--dim)}
 .lx label.pk{display:block;margin:3px 0;font-size:14px}
 .lx label.pk small{color:var(--dim)}
-.lx label.pk code{font-size:12px}
+.lx label.pk code{font-size:12px;overflow-wrap:anywhere}
 .lx .missing{color:var(--danger,#c33);font-size:12px}
 .lx textarea{width:100%;min-height:6rem;font-family:ui-monospace,monospace}
 .lx pre.pre{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--boxbg);padding:8px;border-radius:6px;font-size:12px;max-height:22rem;overflow:auto}

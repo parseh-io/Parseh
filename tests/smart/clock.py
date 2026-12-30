@@ -17,6 +17,7 @@ for another (join, an Event, a Condition, a queue) moves the clock by itself whe
 the first of them wakes at; a wait with a limit runs out when the CLOCK reaches it, never because a computer is slow.  A
 wait that nobody is there to end, asked by a page, is a question kept open (scene.py).
 """
+import concurrent.futures.thread as _pool
 import datetime as _dt
 import sys
 import threading as _th
@@ -79,7 +80,10 @@ def ended(before, seconds=120):
 
 STOP = 30                                       # real seconds after which a thread that never rests is a red
 _moved = _th.Condition()
+_SUBMIT = _pool.ThreadPoolExecutor.submit
 _WAIT, _JOIN, _NOTIFY = _th.Condition.wait, _th.Thread.join, _th.Condition.notify
+_told = [0]                                     # how often one woke another: threads are looked at one after the other, and one looked
+                                                # at already may be woken by one that waits by the time it is looked at itself
 _at_rest = {}                                   # thread -> (the hour it wakes at or None, what says it still waits)
 nobody = [None]                                 # what to raise for a wait nobody can end (scene.py), or None
 mover = _th.main_thread                         # the thread whose waiting moves the clock: the test's own
@@ -94,7 +98,28 @@ def _waits(t):
         return r[1]() and (r[0] is None or _now[0] < r[0])
     f = sys._current_frames().get(t.ident)
     return bool(f and f.f_code.co_name == "_worker" and f.f_code.co_filename.endswith("concurrent/futures/thread.py") and
-                f.f_lineno in _get_lines(f.f_code))
+                f.f_lineno in _get_lines(f.f_code) and not _given.get(id(f.f_locals.get("work_queue"))))
+
+
+_given = {}                                     # a pool's queue -> what it was given to do and no worker has begun: one that has just
+                                                # taken it is still at the line where it waited for it
+
+
+def _submit(self, fn, /, *a, **k):
+    q = id(self._work_queue)
+
+    def begun(*a, **k):
+        _given[q] -= 1
+        return fn(*a, **k)
+    _given[q] = _given.get(q, 0) + 1
+    _told[0] += 1
+    try:
+        f = _SUBMIT(self, begun, *a, **k)
+    except BaseException:
+        _given[q] -= 1
+        raise
+    f.add_done_callback(lambda f: f.cancelled() and _given.__setitem__(q, _given[q] - 1))
+    return f
 
 
 def _get_lines(code, _known={}):                # noqa: B006 -- kept on purpose
@@ -115,12 +140,14 @@ def rest():
     """Till every other thread waits: what runs beside a request has run as far as it goes at this hour."""
     t0 = REAL["perf_counter"]()
     while True:
+        told = _told[0]
         busy = [t for t in others() if not _waits(t)]
-        if not busy:
+        if not busy and told == _told[0]:
             return
+        _tell()                                 # (an hour may have come by a reading of the clock, which wakes nobody)
         REAL["sleep"](0.0005)
         if REAL["perf_counter"]() - t0 > STOP:
-            raise RuntimeError("never at rest: %s" % [t.name for t in busy])
+            raise RuntimeError("never at rest: %s" % ([t.name for t in busy] or "they wake each other"))
 
 
 def _sleep(seconds):
@@ -144,7 +171,8 @@ def _until(done, limit, held=None):
     t0 = REAL["perf_counter"]()
     while not done():
         rest_of = others()
-        if all(_waits(t) for t in rest_of):
+        told = _told[0]
+        if all(_waits(t) for t in rest_of) and told == _told[0]:
             if done():
                 return True
             if nobody[0]:                       # a page's question: its answer is not in this moment (scene.py)
@@ -200,6 +228,7 @@ def _wait(self, timeout=None):
 
 
 def _notify(self, n=1):
+    _told[0] += 1
     for told in [x for x in self.__dict__.get("_smart", []) if not x[0]][:n]:
         told[0] = True                          # it is about to run: nobody takes it for waiting
     return _NOTIFY(self, n)
@@ -278,6 +307,7 @@ def install():
     _t.time_ns = _t.monotonic_ns = _t.perf_counter_ns = lambda: int(now() * 1000000) * 1000
     _t.sleep = _sleep
     _th.Condition.wait, _th.Condition.notify, _th.Condition.notify_all, _th.Thread.join = _wait, _notify, _notify_all, _join
+    _pool.ThreadPoolExecutor.submit = _submit
     _t.localtime = lambda s=None: REAL["localtime"](now() if s is None else s)
     _t.gmtime = lambda s=None: REAL["gmtime"](now() if s is None else s)
     _t.strftime = lambda f, t=None: REAL["strftime"](f, _t.localtime() if t is None else t)

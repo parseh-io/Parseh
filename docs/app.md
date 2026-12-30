@@ -387,7 +387,7 @@ direction's. The app never fetches, moves or deletes these files.
 
 The launcher's stand-in (`tests/app_bridge.js`) offers `translator` only when its test asks for it, and answers
 from a table the test gives, so that the whole Parseh side is tested without the app; it refuses a `spec` without
-every key above, as the app would (`tests/app_opusmt.mjs`, `tests/app_translators.mjs`).
+every key above, as the app would (`tests/smart/page/glosses-opusmt.mjs`, `tests/smart/page/glosses-translators.mjs`).
 
 ## The Texts shelf in the app (a0.8.7)
 

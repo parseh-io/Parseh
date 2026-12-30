@@ -189,7 +189,7 @@ Say the language is `xx` and the pair `xx-en`. No code changes.
    list `PAIRS` in `tests/test_glossquality.py`.
 7. Leave the gate alone.
 
-Run `python3 -m unittest tests.test_glossing tests.test_glossquality tests.test_glossladder tests.test_glossjob`. Start Parseh again.
+Run `python3 -m unittest tests.test_glossing tests.test_glossquality tests.test_glossladder` and `python3 tests/smart/run.py glosses-job`. Start Parseh again.
 Open a book or video of the pair and its *Gloss with…* sheet: the sentence with your counts is there when the parts are installed.
 Without one of them, Settings → Reading help names it on the card *Install what this pair needs*.
 

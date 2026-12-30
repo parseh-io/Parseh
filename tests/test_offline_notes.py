@@ -69,7 +69,7 @@ STUDIO = serve.STUDIO_BASE
 # and config/wheres.json beside the checkout, which are the owner's.  Left
 # there, this file wrote about a hundred entries a run into his digests, each
 # named by the path of one of its own temporary books.  Patched for as long as
-# the module runs, as tests/test_wave_estimate.py patches them -- and the
+# the module runs -- and the
 # memories themselves with them, which lib/offline.py keeps between calls: a
 # memory read in here, or learnt and not yet written, would otherwise go on
 # into the next module and be written wherever the stores point by then.

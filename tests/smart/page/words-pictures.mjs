@@ -17,6 +17,7 @@ for (const [form, a] of FORMS) {
       t.eq(p.filter(x => !x[1]), [], n + 'every picture is there');
       if (answer === null) t.eq([ids.length > 0, ids.filter(i => !want.includes(i))], [true, []], n + 'the picture is of the meaning');
       else t.eq([want.includes(answer) && ids.includes(answer), ids.length > 1, ids.filter(i => i !== answer && (want.includes(i) || !ALL.includes(i)))], [true, true, []], n + 'one is of the meaning, the others of other words\' meanings');
+      t.eq([...ids].sort(), [...(await current(t)).markdown.matchAll(/arasaac-(\d+)\.png/g)].map(m => +m[1]).sort(), n + 'the page draws the exercise\'s pictures, all of them and each once');
       if (u === units[0]) t.eq(await t.later('never'), [], n + 'a word with no picture of its meaning is never asked with one');
     });
   page('pictures: words matched with pictures, ' + form, at(`words-pictures/${a}match`, form), async t => {
@@ -36,6 +37,18 @@ for (const [form, a] of FORMS) {
     t.eq([await t.count('[data-wd-dicts]'), await t.count('[data-wd-dl-pics], [data-wd-dicts-pics-credit]')], [1, 0], form + ': a word with no picture of its meaning has none, and no credit');
   });
 }
+
+/* a computer's page is dark when the computer is, the app's when its own setting says so */
+const paper = t => t.see(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number)), PAGE = 'words-pictures/a word\'s page';
+page('pictures: a word\'s page on a dark computer', {...at(PAGE), dark: true}, async t => t.all(await paper(t), x => x < 100, 'the page is dark'));
+page('pictures: a word\'s page on a light computer', at(PAGE), async t => t.all(await paper(t), x => x > 150, 'the page is light'));
+page('pictures: a word\'s page in the app, by its setting', at(PAGE.replace('/', '/app/'), 'phone'), async t => {
+  for (const [v, is] of [['dark', x => x < 100], ['light', x => x > 150]]) {
+    await t.post('/__prefs', {settings: {parseh_theme: {v, at: Date.parse('2026-01-15T12:00:00Z') / 1000 + (v === 'light' ? 60 : 0)}}});
+    await t.reload();
+    t.all(await paper(t), is, 'set to ' + v + ', the page is ' + v);
+  }
+});
 
 /* ---------------- once answered, the words open */
 const CLOUD = '[data-wd-cloud]', PIC = S + '[data-wd-pic]', OPEN = '[data-wd-pic][data-wd-asked-open]', MEAN = {'fa-en': ['داخل', 'inside', 'غلط'], 'es-en': ['mama', 'meaning 1', 'zzz']};
@@ -62,7 +75,7 @@ for (const [form, a] of FORMS) for (const p of ['fa-en', 'es-en']) {
     t.eq([got[0], got[1].includes(mean), /From the practice pack/.test(got[2])], [w, true, true], n + 'answered, it opens the pack\'s entry');
     if (p === 'fa-en') {
       const MORE = CLOUD + ' [data-wd-more]';
-      t.eq([await t.count(MORE + ' [data-wd-dict-entry]') > 0, /inside, within/.test(await t.text(MORE)), (await t.texts(MORE + ' [data-wd-pair]')).filter(x => x.includes(w)).length], [true, true, 2], n + 'under it the dictionary\'s, and two sentences somebody translated');
+      t.eq([await t.count(MORE + ' [data-wd-dict-entry]') > 0, /inside, within/.test(await t.text(MORE)), (await t.texts(MORE + ' [data-wd-pair]')).map(x => x.includes(w))], [true, true, [true, true]], n + 'under it the dictionary\'s, and two sentences somebody translated');
       t.eq(await t.see(() => { const c = document.querySelector('[data-wd-cloud]'), e = c.querySelector('[data-wd-entry]:not([data-wd-dict-entry])'), m = c.querySelector('[data-wd-more]'); return !!(e.compareDocumentPosition(m) & 4) && !m.contains(e); }), true, n + 'in that order');
     }
     await close(t, n + 'after the answer');

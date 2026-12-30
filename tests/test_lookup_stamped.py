@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """a0.8.7: lookup's tables made from a language's dictionary follow the file (the tests lane's cache audit, cases
-lookup_NUQTA and lookup_TEXT_MARKED of tests/test_caches_see_a_changed_file.py, 12-25).  A dictionary fetched again
+lookup_NUQTA and lookup_TEXT_MARKED of tests/smart/fn/glosses-caches.py, 12-25).  A dictionary fetched again
 from Settings while the server runs is put in place with os.replace; the next read must see it."""
 import os
 import shutil

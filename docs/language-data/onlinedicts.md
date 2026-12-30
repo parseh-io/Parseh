@@ -84,10 +84,10 @@ Not recorded: how many words of each site were tried; how often a site's answer 
 2. Open a word in the browser and see what comes: JSON, a page, or a list of matches. Choose the `kind`.
 3. Save a few answers by hand: a plain word, a word with several entries, a word with an accent, a word the site does not have.
 4. Copy the row of the same kind and write the site's names in `read`. Set `encoding` if a word with an accent is not found.
-5. Add the dictionary to the list in `tests/test_onlinedict.py` (`test_the_chosen_four_and_dehkhoda_and_no_other`), and a test with a made-up
+5. Add the dictionary to the list in `tests/smart/fn/dictionary-online.py` ("the chosen four and dehkhoda and no other"), and a test with a made-up
    answer of the site's shape. The tests never ask a live site: do not copy a real entry into them.
 
-Run `python3 -m unittest tests.test_onlinedict tests.test_onlinedict_capture`. Then open `/dictionary/`, look up a word of the
+Run `python3 tests/smart/run.py dictionary-online dictionary-online-capture`. Then open `/dictionary/`, look up a word of the
 language and press the button. You should see the headword, the senses one by one with their examples apart, the credit and the
 link. Try a word that does not exist: it must say that the dictionary has no such entry, not that it could not be read.
 

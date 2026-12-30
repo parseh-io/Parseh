@@ -4880,11 +4880,17 @@ function bindBarHide() {
   follow();
   if (mq.addEventListener) mq.addEventListener("change", follow);
   // Tab moving along the topbar's row, which scrolls sideways on a phone:
-  // the control that takes the focus is brought into the row's view
+  // the control that takes the focus is brought into the row's view -- by the
+  // row alone: the page stays where it is read, with the bars away too (the
+  // focus comes back to the gear when its sheet is shut).  ◐ and ⚙ are always
+  // in view (.bar-tail).
   if (topbar) document.addEventListener("focusin", e => {
-    const row = mq.matches && e.target.closest ? e.target.closest(".topbar-actions") : null;
-    if (row && row.scrollWidth > row.clientWidth)
-      e.target.scrollIntoView({block: "nearest", inline: "nearest"});
+    const row = mq.matches && e.target.closest && !e.target.closest(".bar-tail") ? e.target.closest(".topbar-actions") : null;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const r = e.target.getBoundingClientRect(), b = row.getBoundingClientRect();
+    const end = b.right - (parseFloat(getComputedStyle(row).scrollPaddingInlineEnd) || 0);
+    if (r.left < b.left) row.scrollLeft += r.left - b.left;
+    else if (r.right > end) row.scrollLeft += Math.min(r.right - end, r.left - b.left);
   });
 }
 

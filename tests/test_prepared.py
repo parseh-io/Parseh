@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE PREPARED TREE (a0.8.7, the tests reworked, P5; tests/prepared.py).
 
-A test that reads the fixture editions with their readers built (test_mobile_pages, test_author) found them only
+A test that reads the fixture editions with their readers built (test_mobile_pages) found them only
 where a person, or smoke.py, had built them into tests/fixtures/ -- a write into the checkout.  prepared.fixture_books()
 builds a copy, once, where the runner says (PARSEH_TEST_PREPARED, the run's own folder) or in a temporary folder of
 the process's own, and never in the checkout.

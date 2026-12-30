@@ -2,6 +2,7 @@
 /* CRAM… and STUDY AGAIN (lib/words.js, lib/wordlist.js): the words of a topic or of a set gone through with nothing written, and a
    word sent back to the next session.  What is drawn, and that no door of a cram writes: tests/test_words_cram.py. */
 import { page } from '../stage.mjs';
+import { faint, theme } from '../../lib/words_read.mjs';
 import { answer, current } from '../../lib/words_answer.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words-cram/' + scene, form, open: true});
@@ -63,6 +64,9 @@ for (const form of ['phone', 'phone-sideways', 'tablet', 'split'])
     const b = await t.box(SHEET + ' .wd-sheet');
     t.eq([b.left >= 0, b.right <= b.W, b.top >= 0, await t.sideways()], [true, true, true, 0], form + ': the sheet fits the screen');
     t.eq(await t.small(SHEET), [], form + ': its buttons can be pressed by a finger');
+    await theme(t, 'dark');
+    const d = await t.box(SHEET + ' .wd-sheet');
+    t.eq([d.left >= 0, d.right <= d.W, await t.sideways(), await faint(t, SHEET + ' .wd-sheet')], [true, true, 0, []], form + ': in the dark it fits, and reads well');
   });
 
 page('cram: Study again, from the list', at('list'), async t => {
@@ -78,6 +82,9 @@ page('cram: Study again, from the list', at('list'), async t => {
   t.eq(changed(before, await disk(t)), [], 'Undo: every file is as it was');
   await t.fill('[data-wl-q]', t.notes.moot.head);
   t.eq([await t.count(`[data-wl-row="${t.notes.moot.key}"]`), await t.count(`[data-wl-row="${t.notes.moot.key}"] [data-wl-again]`)], [1, 0], 'a word that comes now anyway has none');
+  const fresh = (await t.get('/words/api/list?code=it&gloss=en&stage=new&order=alpha&limit=1')).rows[0];
+  await t.fill('[data-wl-q]', fresh.head);
+  t.eq([await t.count(`[data-wl-row="${fresh.key}"]`), await t.count(`[data-wl-row="${fresh.key}"] [data-wl-again]`)], [1, 0], 'nor has a word never studied');
 });
 for (const [form, scene] of [['mobile', 'list'], ['phone', 'app/list']])
   page('cram: Study again, from the word\'s page, ' + form, at(scene, form), async t => {

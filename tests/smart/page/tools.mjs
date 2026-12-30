@@ -32,6 +32,23 @@ page('stage: settled is when nothing goes on', at(), async t => {
   await t.settle();
   t.near((await t.box('#b')).left - from, 90, 0.5, 'a movement drawn over seconds is at its end');
 });
+page('stage: a script or a sheet the page asks for later is waited for', at(), async t => {
+  // (each way a page has of putting one in; one that is put in as text never runs, and nothing is waited for)
+  const got = [];
+  for (const way of ['head.appendChild(e)', 'body.append("x", e)', 'body.firstChild.before(e)', 'body.insertBefore(Object.assign(document.createDocumentFragment(), {}).appendChild(e).parentNode, null)', 'body.replaceChildren(), document.body.append(e)']) {
+    await put(t, '<i>x</i>');
+    await t.see(way => { window.said = []; for (const [k, v] of [['script', {src: '/lib/devkit.js?' + Math.random()}], ['link', {rel: 'stylesheet', href: '/lib/langs.css?' + Math.random()}]]) { const e = Object.assign(document.createElement(k), v, {onload: () => said.push(k), onerror: () => said.push(k)}); (0, eval)('e => { document.' + way + '; }')(e); } }, way);
+    await t.settle();
+    got.push(await t.see(() => said.sort().join()));
+  }
+  t.eq(got, Array(5).fill('link,script'), 'both are there when the page is said to stand still');
+  await t.see(() => { document.body.innerHTML = '<script src="/lib/devkit.js"></' + 'script>'; const l = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: '/lib/langs.css?gone'}); document.head.append(l); l.remove(); });
+  await t.settle();
+  t.eq(await t.count('body script'), 1, 'and what never comes is not waited for');
+});
+page('stage: the hour of another place', at({zone: 'Europe/Rome'}), async t => {
+  t.eq(await t.see(() => [new Date(2026, 6, 1).getTimezoneOffset(), new Date(2026, 0, 1).getTimezoneOffset()]), [-120, -60], 'its summer and its winter');
+});
 page('stage: a page that never stands still is said', at({reddens: ['the test ran to its end']}), async t => {
   await put(t, '<div id="a"></div>');
   await t.see(() => setInterval(() => { document.querySelector('#a').textContent += 'x'; }, 100));
@@ -171,6 +188,16 @@ page('player: what the browser refuses', at({refusals: [/no\/such/], expect: [/n
   t.eq([(await t.player()).paused, (await t.player()).at], [true, 0], 'another file: it stands at its start');
   await t.press('#go');
   t.eq(await said(t), ['NotSupportedError'], 'a file that is not there does not play, and the page is told');
+});
+page('player: a touch is known to the next page, and nothing of it is in a page', at(), async t => {
+  await wav(t, 4);
+  await t.press('#go');
+  const kept = () => t.see(() => [Object.keys(sessionStorage).filter(k => /touch/.test(k)), Object.keys(localStorage).filter(k => /touch/.test(k)), window.name, document.cookie.includes('touch')]);
+  t.eq(await kept(), [[], [], '', false], 'the page finds no trace of it');
+  await t.open('/m/__kit/?again');
+  await wav(t, 4);
+  await t.see(() => document.querySelector('#a').play().then(() => said.push('plays'), e => said.push(e.name)));
+  t.eq([(await said(t)).pop(), await kept()], ['plays', [[], [], '', false]], 'the next page of the tab may play, and finds none either');
 });
 page('player: asked to play before it is read', at(), async t => {
   await wav(t, 4);

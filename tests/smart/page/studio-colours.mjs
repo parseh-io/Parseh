@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* LETTERS COLOURED, SELECTED FIRST (static/editor.js applyEditorColour): the button, the palette, and the exported page they are
-   read in.  What the source becomes, rule by rule: tests/test_segmented_colours.py; the browser's part is here, which letters a
+   read in.  What the source becomes, rule by rule: fn/studio-segments.py; the browser's part is here, which letters a
    selection takes.  Scenes: scenes/studio-colours.py. */
 import { page } from '../stage.mjs';
 

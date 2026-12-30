@@ -101,8 +101,8 @@ be fetched (`_BILINGUAL_OWN` in `lib/owndict.py`).
 3. By hand after it: `vb_forms` and `vb_labels` if the grammar is not the default's, `iso3`, `examples`, `analysis` once a model is
    [pinned](pins.md), `own_dicts` once a source is chosen.
 
-It works when `python3 lib/newlang.py --check` ends without a fault, `python3 -m unittest tests.test_languages_store
-tests.test_languages_easier` pass, and the language is offered on the page for a new book. `python3 lib/newlang.py --features` lists what it still lacks.
+It works when `python3 lib/newlang.py --check` ends without a fault, `python3 tests/smart/run.py languages-store` and
+`python3 -m unittest tests.test_languages_easier` pass, and the language is offered on the page for a new book. `python3 lib/newlang.py --features` lists what it still lacks.
 
 A script written right to left, without spaces, or with marks to strip is chosen by `--script`; look at the row of Arabic, Japanese or Hindi to
 see what it sets.

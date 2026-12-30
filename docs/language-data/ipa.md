@@ -121,7 +121,7 @@ What another type of language needs: a script without vowels (Arabic, Persian) d
 Checks:
 
 - Write ten or more pairs of IPA and the wanted result, one for each rule, as `tests/smart/fn/core-whole-chunks.py` has for Persian, French and Arabic. Try them with `python3 -c "import sys; sys.path.insert(0, 'lib'); import translit; print(translit.from_ipa('fa', '[xɒːn̪.d̪æn]'))"`, which prints `xāndan`.
-- `python3 tests/smart/run.py core-whole`; `python3 -m unittest tests.test_language_data_docs`; for a dialect of Arabic also `tests.test_arabic_variety_words`.
+- `python3 tests/smart/run.py core-whole`; `python3 tests/smart/run.py --journeys glosses-programs`; for a dialect of Arabic also `tests.test_arabic_variety_words`.
 - Open the Dictionary and type a few words, an inflected form among them: the sound beside the headword is in your letters, with no IPA sign and no stress mark left in it.
 
 ## 5. Enlarging one language's file

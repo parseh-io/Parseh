@@ -1411,7 +1411,7 @@ cannot wrap, and two short words are too easily met by chance where two
 lines are joined — and a run whose words came out reversed on any line
 still fails: with the classic bug put back (no `\beginR`), the check
 reports exactly what it reported without the second look
-(tests/test_studio_pdf_print.py). A run broken across a line whose other
+(tests/smart/print/sizes.py). A run broken across a line whose other
 target-language text sits between the pieces is still reported
 `missing`: check any `missing` on a long run by eye before ignoring it.
 
@@ -1424,7 +1424,7 @@ A breakable run not found is looked for once more down the page's
 columns (`verify.column_runs`): each line is cut where a gap wider than
 three quarters of an em opens in it, and the pieces that start at one x
 are read down the page in order. A run with a word out of order or one
-the PDF lacks is still reported (tests/test_studio_pdf_print.py).
+the PDF lacks is still reported (tests/smart/print/sizes.py).
 
 **Devanagari is drawn out of its written order**, in two places, and the
 PDF reads back as drawn: the vowel sign i (ि) comes before the consonants

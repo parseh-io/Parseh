@@ -33,8 +33,8 @@ def tree(tree):
         shutil.rmtree(tree / "blank")
 
 
-def computer(s, app=False, partners=None, title="offline"):
-    """The door; `partners`: the paired computers of a device; `title`: what YouTube says of a video ("offline": it does not answer)."""
+def computer(s, app=False, partners=None, title="offline", can=None):
+    """The door; `can`: this one glosses (a computer does, a device does not); `partners`: the paired computers; `title`: what YouTube says of a video ("offline": it does not answer)."""
     import glossing
     import glossjob
     import syncjobs
@@ -44,6 +44,8 @@ def computer(s, app=False, partners=None, title="offline"):
     books.all_books.__defaults__ = (str(s.tree / "root/books"), None)      # (the folder was bound before the tree was named)
     import newbook
     newbook.ROOT = str(s.tree / "root")
+    import bundle
+    bundle.install.__defaults__ = (False, str(s.tree / "root"), None)       # (and the folder a file is taken into)
     import getstt
     getstt.STT_DIR, getstt._run_probe = str(s.tree / "stt"), lambda timeout=30: {"error": "no graphics card"}      # nothing of speech to text here
     LOADED["reader-shelf"].built_here()
@@ -63,17 +65,64 @@ def computer(s, app=False, partners=None, title="offline"):
                 say(n + 1, len(units))
         return out
     glossing.gloss_units = units
-    glossjob.installed = lambda code, gloss, variety=None: {"can": not app, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
+    glossjob.installed = lambda code, gloss, variety=None: {"can": not app if can is None else can, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
                                                             "say": "Parseh has dictionaries (bilingual).", "pair": "?", "json": {}}
     syncjobs.who_can = lambda kind, args: [dict({"id": "p%d" % i, "reachable": True}, **p) for i, p in enumerate(partners or [])]
+    import syncunits
+    syncunits.configure(books=str(s.tree / "root/books"), videos=str(s.tree / "root/youtube/videos"))
+    sends = s.tree / "config/sync/jobs-switches.json"
+    sends.parent.mkdir(parents=True, exist_ok=True)
+    sends.write_text(json.dumps({"send": bool(partners)}))
     ytpages.oembed_why = lambda vid: ({}, "offline") if title == "offline" else (title, "")
     ytpages.oembed = lambda vid: ytpages.oembed_why(vid)[0]
 
 
 def looks(sc):
+    @sc.later("what was asked of the paired computers")
+    def _(s):
+        import syncjobs
+        return [[j["unit"], j["args"].get("first"), j["args"].get("last")] for j in syncjobs._doc()["asked"].values()]
+
+    @sc.later("no computer is paired")
+    def _(s):
+        import syncjobs
+        syncjobs.who_can = lambda kind, args: []
+
+    @sc.later("a dictionary is there")
+    def _(s):
+        import lookup
+        (s.tree / "dict").mkdir(exist_ok=True)
+        lookup.create(str(s.tree / "dict/fa.db")).close()
+
+    @sc.later("look at the library's file")
+    def _(s):
+        return (s.tree / "root/books/index.html").read_text(encoding="utf-8")
+
     @sc.later("look at the book")
     def _(s):
         return (s.tree / "root/books/persian/names-fa/ch1.tex").read_text(encoding="utf-8")
+
+    @sc.later("look at the chapters")
+    def _(s):
+        """The first chapter of each book added: as its file has it, its chunks as Parseh reads them, and the book held to its source."""
+        import texwrite
+        import verify_book
+        out = {}
+        for ch in sorted((s.tree / "root/books").glob("*/*/ch1.tex")):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                rc = verify_book.main(str(ch.parent))
+            out[ch.parent.name] = {"tex": ch.read_text(encoding="utf-8"), "chunks": [[r["fa"], r["en"]] for r in texwrite.read_chunks(str(ch))], "right": [rc, " 0 mismatched" in said.getvalue()]}
+        return out
+
+    @sc.later("a video packed as a file")
+    def _(s):
+        import base64
+        import bundle
+        d = s.tree / "packed/aB3dE5fG7hI"
+        shutil.copytree(s.tree / "root/youtube/videos/persian" / VIDEO, d)
+        v = json.loads((d / "video.json").read_text(encoding="utf-8"))
+        (d / "video.json").write_text(json.dumps(dict(v, id="aB3dE5fG7hI")), encoding="utf-8")
+        return base64.b64encode(bundle.pack_video(str(d))[0]).decode()
 
     @sc.later("the passages that hold the name")
     def _(s):
@@ -105,9 +154,17 @@ for _app in (False, True):
         looks(go)
 
 STUDY = [{"name": "Study computer", "can": True, "levels": ["dictionary"]}]
+for _name, _path, _more in (("book", BOOK + "/reader/", {}), ("video", "/youtube/v/%s/" % VIDEO, {})):
+    @scene("sending/" + _name, shelf="glossing")
+    def go(s, path=_path):
+        computer(s, app=True, partners=STUDY)
+        s.note("thing", path)
+        s.opens(path)
+    looks(go)
 for _name, _path, _more in (("book", "/books/add/", {}), ("video", "/youtube/add/", {}), ("video, YouTube there", "/youtube/add/", {"title": {"title": "图书馆", "channel": "Zhongwen Channel"}}),
                             ("app/video", "/m/videos/add/", {"app": True, "partners": STUDY}), ("app/book", "/m/books/add/", {"app": True, "partners": STUDY}),
-                            ("app/book, no computer", "/m/books/add/", {"app": True}), ("library", "/books/", {})):
+                            ("app/book, no computer", "/m/books/add/", {"app": True}), ("library", "/books/", {}),
+                            ("book, sent", "/books/add/", {"can": False, "partners": STUDY}), ("video, sent", "/youtube/add/", {"can": False, "partners": STUDY})):
     @scene("adding/" + _name, shelf="glossing")
     def go(s, path=_path, more=_more):
         import base64

@@ -20,6 +20,7 @@ journey('a book made by an agent, to its PDF', {install: {harness: 'tests/making
   t.eq([now.build.state, now.draft.pdf], ['done', 'frankdraft.pdf'], 'the PDF of the chapters so far is made beside the book', now.build);
   const pdf = async name => { const a = await fetch(t.base + BOOK + '/' + name); return [a.headers.get('content-type'), new TextDecoder().decode((await a.arrayBuffer()).slice(0, 5))]; };
   t.eq(await pdf('frankdraft.pdf'), ['application/pdf', '%PDF-'], 'and can be opened');
+  t.eq([...Deno.readDirSync(dir)].map(f => f.name).includes('main.pdf'), false, 'the book’s own PDF is not made by it');
   await agent('step', dir, MODEL);
   await agent('step', dir, MODEL);
   await t.post(BOOK + '/__making/finish', {});

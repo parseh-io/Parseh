@@ -83,7 +83,7 @@ To make them for another language: a source with a licence that allows it; the s
 
 Checks:
 
-- `python3 -m unittest tests.test_letters tests.test_words_line_hi_zh_ja tests.test_resolve tests.test_language_data_docs`
+- `python3 -m unittest tests.test_letters tests.test_words_line_hi_zh_ja tests.test_resolve`, `python3 tests/smart/run.py --journeys glosses-programs`
 - `python3 lib/words.py zh "我的朋友在這兒等了一會兒。"` in Parseh's own environment. The words come back in traditional characters, with 朋友 *péngyou* and 這兒 *zhèr*.
 - Open the Dictionary, choose Chinese, and type a word in each script: 睡覺, then 睡觉.
 

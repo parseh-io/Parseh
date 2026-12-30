@@ -22,6 +22,7 @@ async function book(t, code, title, text, how = 'sentence') {
   await t.choose('#how', how);
 }
 for (const theme of ['light', 'dark', 'sepia']) adding('a book, and a part of it for Parseh, ' + theme, 'book', {dark: theme === 'dark', storage: {parseh_theme: theme}}, async t => {
+  await drawn(t, theme === 'dark');
   await book(t, 'fa', 'Ketab-e pare', FA);
   t.has(await said(t, '#mkownsay'), 'Parseh has dictionaries (bilingual).', 'the page says what Parseh has for the two languages');
   t.eq([await said(t, '#mkpart'), await t.see(() => document.getElementById('mkpart').disabled)], ['Make it, and pick a part for Parseh', false], 'a part can be asked for');
@@ -42,6 +43,7 @@ for (const theme of ['light', 'dark', 'sepia']) adding('a book, and a part of it
   t.eq(started(t), 0, 'and still nothing has begun');
 });
 
+const drawn = async (t, dark) => { const [r, g, b] = (await t.see(() => getComputedStyle(document.body).backgroundColor)).match(/\d+/g); t.eq(+r + +g + +b < 384, dark, 'the page is drawn in its theme'); };
 adding('sense groups in a language with no dictionary here', 'book', {}, async t => {
   await book(t, 'de', 'Zwei Tage', 'Gestern bin ich mit meinem Freund in die große Bibliothek der Stadt gegangen.\n\nDann habe ich dort einige alte Bücher gekauft.', 'phrase');
   await t.press('#mkempty');
@@ -49,6 +51,8 @@ adding('sense groups in a language with no dictionary here', 'book', {}, async t
   const cut = await said(t, '#cutnote');
   for (const words of ['every sentence stayed one chunk', 'no German dictionary is installed', 'Settings → Reading help']) t.has(cut, words, 'the page says: ' + words);
   t.eq([await path(t), await t.count('#eresult a[href*="/reader/"]') > 0], ['/books/add/', true], 'and stays, with a link to the book');
+  await t.open('/books/');
+  t.has(await said(t, '[data-book="german/zwei-tage"][data-glossed]'), /^0 of \d+ chunks glossed$/, 'whose card says that nothing is glossed yet');
 });
 adding('sense groups in English, by its own words', 'book', {}, async t => {
   await book(t, 'en', 'One Day', 'Yesterday I went with my friend to the big library of the town.', 'phrase');
@@ -67,6 +71,7 @@ adding('the library says how much of a book is glossed', 'library', {}, async t 
   await t.see(() => document.dispatchEvent(new Event('visibilitychange')));
   await t.move(2000);
   t.eq((await count()).slice(1), [String(+n + 1), all], 'one more glossed in the reader: come back to, the page counts it');
+  t.has(await t.later('look at the library\'s file'), `${+n + 1} of ${all} chunks glossed`, 'and it is written into the page itself');
   await t.page.evaluate(() => localStorage.setItem('parseh_mode', 'mobile'));
   await t.open('/m/books/');
   t.has(await t.text('body'), `${+n + 1} of ${all} chunks glossed`, 'and so does the mobile shelf');
@@ -95,6 +100,7 @@ async function video(t, by, id, code, caps) {
   await t.fill('#transcript', caps);
 }
 for (const dark of [false, true]) adding('a video, and a part of it for Parseh' + (dark ? ', dark' : ''), 'video', {dark}, async t => {
+  await drawn(t, dark);
   await video(t, 'own', 'https://www.youtube.com/watch?v=PtAb12Cd34E', 'fa', CAPS);
   await t.fill('#ov_title', 'A part only');
   await t.fill('#ov_channel', 'Nobody');
@@ -115,6 +121,7 @@ for (const dark of [false, true]) adding('a video, and a part of it for Parseh' 
   await t.key('Enter');
   await t.move(1500);
   t.eq(await t.see(() => [...document.querySelectorAll('#segs .seg.rgpick')].map(x => +x.dataset.i)), [0, 1, 2], 'a time typed for its end takes the caption it falls in');
+  t.has(await said(t, '#rgto'), 'caption 2', 'which is named');
   t.has(await said(t, '#rgownest'), / for 3 captions /, 'and the time is of all three');
   t.eq(started(t), 0, 'and still nothing has begun');
 });
@@ -141,9 +148,57 @@ adding('a video with no glosses, YouTube there', 'video, YouTube there', {}, asy
   t.has(await said(t, '#cloud .ws-why'), /spacy-pkuseg and pypinyin.*Packages this Parseh lacks.*Word models/, 'it says which analyzers, and where they come from');
 });
 
+/* ---------------------------------------------------------------- a computer that cannot gloss, and a paired one that can */
+const SENT_CAPS = '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n', names = async (t, where, go) => { t.has(await said(t, where), /Study computer/, 'where it runs is asked, the paired computer among the places'); t.has(await said(t, go), 'gloss it on Study computer', 'and the button names it'); };
+for (const what of ['book', 'video']) adding(`sent to a paired computer, a ${what}`, what + ', sent', {dark: what === 'video'}, async t => {
+  if (what === 'book') await book(t, 'fa', 'Ketab-e ferestade', FA);
+  else { await video(t, 'own', 'https://www.youtube.com/watch?v=SentAway024', 'fa', SENT_CAPS); await t.fill('#ov_title', 'Sent'); await t.fill('#ov_channel', 'Sent'); }
+  await t.move(1500);
+  const [where, go, part] = what === 'book' ? ['#mkownwhere', '#mkown', '#mkpart'] : ['#ownwhere', '#empty', '#emptypart'];
+  await names(t, where, go);
+  t.eq(await t.see(s => s.map(x => document.querySelector(x).disabled), [go, part]), [false, false], 'all of it or a part can be sent');
+  await t.press(go);
+  await t.move(3000);
+  t.has(await path(t), what === 'book' ? /^\/books\/persian\/ketab-e-ferestade\/reader\/$/ : /^\/youtube\/v\/SentAway024\/$/, `the ${what} is made and opens`);
+  t.eq((await t.later('what was asked of the paired computers')).length, 1, 'the job is sent');
+  t.has(await said(t, '#rgnjob'), /sent/, 'and the page that opens knows it');
+});
+adding('sent to a paired computer, text into a book', 'book, sent', {}, async t => {
+  await t.open('/books/add/?path=extend');
+  await t.choose('#addinto', '/books/persian/names-fa');
+  await t.fill('#aptext', 'او به خانه رفت.');
+  await t.move(1500);
+  await names(t, '#addownwhere', '#addown');
+  await t.press('#addown');
+  await t.move(3000);
+  t.has(await said(t, '#ownstarted'), 'watch it in the reader', 'it is added, with the way to follow it');
+  t.eq((await t.later('what was asked of the paired computers')).length, 1, 'the job is sent');
+});
+adding('text into a book, glossed here', 'book', {}, async t => {
+  await t.open('/books/add/?path=extend');
+  await t.choose('#addinto', '/books/persian/names-fa');
+  await t.fill('#aptext', 'او به خانه رفت.');
+  await t.move(1500);
+  await t.press('#addown');
+  await t.move(5000);
+  t.has(await said(t, '#ownstarted'), 'Parseh is glossing what was added', 'it is added, and glossed');
+});
+adding('no computer that can', 'video, sent', {}, async t => {
+  await t.later('no computer is paired');
+  await t.reload();
+  await t.press('#q1 .path[data-src="yt"]');
+  await t.press('#q2 .path[data-by="own"]');
+  await t.choose('#lang', 'fa');
+  await t.move(1500);
+  t.eq(await t.see(() => document.querySelector('#empty').disabled), true, 'with nothing here and nobody paired, Parseh\'s way cannot be pressed');
+  await t.press('#q2 .path[data-by="empty"]');
+  t.eq(await t.see(() => document.querySelector('#empty').disabled), false, '«start it empty», chosen after it, can');
+});
+
 /* ---------------------------------------------------------------- a device's own pages */
 const step = t => t.see(() => (document.querySelector('#flow > [data-step].dk-current') || {}).id), next = t => t.press('#flow [data-dk=next]');
-for (const [form, dark] of [['phone', false], ['phone', true], ['tablet', false]]) adding(`a video on a device, and a part of it for a computer: ${form}${dark ? ', dark' : ''}`, 'app/video', {form, dark}, async t => {
+for (const [form, dark] of [['phone', false], ['phone', true], ['tablet', false]]) adding(`a video on a device, and a part of it for a computer: ${form}${dark ? ', dark' : ''}`, 'app/video', {form, dark, storage: {parseh_theme: dark ? 'dark' : 'light'}}, async t => {
+  await drawn(t, dark);
   await t.press('.af-way[data-v=youtube]');
   await t.fill('#v-url', 'https://youtu.be/DvAb12Cd34E');
   await next(t);
@@ -186,9 +241,10 @@ async function brought(t) {
   t.eq([await t.shown('#s-what'), await t.see(() => (document.querySelector('#w-title') || {}).textContent)], [true, 'Sara va baran a book'], 'the .zip is looked at (a wide screen has every step side by side, a narrow one goes on to this)');
   await next(t);
   await t.move(3000);
-  t.eq([await step(t), await said(t, '#s-what .af-bad,#s-what .af-refused')], ['s-ready', await said(t, '#s-what .af-bad,#s-what .af-refused')], 'and added');
+  t.eq([await step(t), await t.see(() => [...document.querySelectorAll('.dk-steps-why:not([hidden]), #flow .af-error:not([hidden])')].filter(e => e.getClientRects().length).map(e => e.textContent))], ['s-ready', []], 'and added, nothing refused');
 }
-for (const [form, dark] of [['phone', false], ['phone', true], ['tablet-sideways', false]]) adding(`a book with blank glosses brought to a device: ${form}${dark ? ', dark' : ''}`, 'app/book', {form, dark}, async t => {
+for (const [form, dark] of [['phone', false], ['phone', true], ['tablet-sideways', false]]) adding(`a book with blank glosses brought to a device: ${form}${dark ? ', dark' : ''}`, 'app/book', {form, dark, storage: {parseh_theme: dark ? 'dark' : 'light'}}, async t => {
+  await drawn(t, dark);
   await brought(t);
   t.has(await said(t, '#r-gsay'), /still blank\. Have Study computer gloss it/, 'it says they are blank, and names the computer that can gloss it');
   t.eq([await t.shown('#r-gall'), await t.shown('#r-gpart')], [true, true], 'all of it or a part');

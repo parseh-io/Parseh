@@ -29,7 +29,7 @@ WHAT IT DOES NOT DO.  It does not see a store whose path a function works
 out from a root it is handed (lib/updater.py): there is no
 constant to point elsewhere.  And it cannot tell that a harness runs before
 the server does.  What watches those are the guard around the unit suite
-(tests/test_config_untouched.py), the one smoke.py has, and the one release
+(tests/test_config_untouched.py), and the one release
 step 1 puts around the loop of browser suites (tests/configguard.py save and
 check): a look at what changed, where this is a look at what was written.
 """
@@ -107,10 +107,9 @@ HARNESSES = {
     "languages_harness.py": "redirects",
     "no_terminal_harness.py": "redirects",
     "prompts_harness.py": "redirects",
-    "speech_harness.py": "redirects",
     "studio_harness.py": "redirects",
     "mobile_harness.py": "cardkit_harness.py",
-    # a0.7.3: the shelves with sixty videos the find bar is driven on (tests/shelffind.mjs)
+    # a0.7.3: the shelves with sixty videos the find bar is driven on (tests/smart/page/hub-shelves.mjs)
     "shelffind_harness.py": "appmode_harness.py",
     # a0.7.0: the Devices page's server and the sync suites' whole installs (each in its own temporary tree)
     "devices_harness.py": "cardkit_harness.py",
@@ -123,7 +122,6 @@ HARNESSES = {
     "making_agent.py": "scratch copy",
     # a0.7.1: the app launcher's device (mobile_harness) and its partner (sync_harness), each in its own tree
     "app_device.py": "mobile_harness.py",
-    "startup_bench.py": "app_device.py",
 }
 
 

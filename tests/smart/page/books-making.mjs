@@ -15,11 +15,12 @@ const panelSays = t => t.see(s => document.querySelector(s).innerText, PANEL);
 const look = async t => { const f = (await t.later('look at the folder')); return {...f.files, opened: f.opened}; };
 const copied = async t => { await t.see(() => { window.__copied = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: x => { __copied.push(x); return Promise.resolve(); }}}); }); return () => t.see(() => __copied); };
 /* a file of these words chosen in the box `sel` */
-const give = async (t, sel, name, words) => { await t.see(([s, n, w]) => { const i = document.querySelector(s), d = new DataTransfer(); d.items.add(new File([w], n)); i.files = d.files;
+const give = async (t, sel, name, words) => { await t.see(([s, n, w]) => { const i = document.querySelector(s), d = new DataTransfer(); d.items.add(new File([w.b64 ? Uint8Array.from(atob(w.b64), c => c.charCodeAt(0)) : w], n)); i.files = d.files;
   i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); }, [sel, name, words]); await t.settle(); };
 /* what of these lies past the window's edge */
 const past = (t, ...sels) => t.see(sels => sels.flatMap(s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => [s, e.getBoundingClientRect()])
   .filter(([, r]) => r.left < -1 || r.right > document.documentElement.clientWidth + 1).map(([s, r]) => `${s} ${Math.round(r.left)}..${Math.round(r.right)}`)), sels);
+const sideways = t => t.see(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 const inWindow = async (t, sel, name) => { const b = await t.box(sel); t.ok(b && b.left >= -1 && b.top >= -1 && b.right <= b.W + 1 && b.bottom <= b.H + 1 && b.w > 0, name, b); };
 const chunk = async t => { await t.over('main .pass.p2 .row[data-c="0"] .fa'); };
 const FORMS = ['desk', 'mobile'], STEP = "the agent's next step";
@@ -33,10 +34,11 @@ books('making a folder: what the page asks for', 'add', {}, async t => {
   await way3(t);
   const said = await t.see(() => document.body.innerText);
   t.has(said, /Let an agent make it/, 'the way is the agent’s');
-  t.lacks(said, /terminal|conda|setup script|return script|PROMPT\.md|working folder/i, 'no terminal and no script is asked of the person');
+  t.lacks(said, /terminal|conda|setup script|return script|copy the setup|bring it back|PROMPT\.md|working folder/i, 'no terminal and no script is asked of the person');
   t.eq(await t.see(() => { const r = document.querySelector('#ref'); return [r.value, r.options.length, r.options[0].textContent]; }), ['', 1, 'none'], 'Learn from is none, and with no finished book there is none to pick');
   t.eq(await t.see(() => [document.querySelector('#examples').checked, document.querySelector('#alltext').checked]), [false, false], 'my own books are not shown to it, and more text may come, unless a box is ticked');
   t.eq(await t.see(() => [document.querySelector('#mkfolder').disabled, document.querySelector('#mkfolder').title]), [true, 'the title comes first'], 'the button waits, and says for what');
+  t.eq((await t.attr('#original', 'accept')).split(',').map(s => s.trim()).filter(s => s[0] === '.').sort(), ['.epub', '.pdf', '.txt'], 'the kinds of original there can be are the ones the box offers');
   await facts(t, CLOCK);
   t.eq(await t.attr('#mkfolder', 'title'), 'choose the original first', 'then for the original');
   await give(t, '#original', 'the-clock.txt', TEXT);
@@ -58,10 +60,13 @@ for (const form of FORMS) books('making a folder: the folder is made', 'add', {f
   t.has(await t.text('#ilen'), /^about \d[\d,]* characters \(about \d[\d,]* tokens\)/, 'their length is said before the copy');
   await t.press('#icopy');
   t.eq(await said(), [shown], 'what is copied is what is shown');
-  t.eq(await past(t, LANE + ' *'), [], 'nothing of the way lies past the window’s edge');
+  const fits = async when => { t.eq(await past(t, LANE + ' *', '#mkresult *'), [], when + 'nothing of the way lies past the window’s edge'); t.eq(await sideways(t), 0, when + 'and the page does not scroll sideways'); };
+  await fits('');
   await t.press('#mkfolder');
   t.eq(await t.text('.bigpath'), dir, 'the page says where the folder is');
   t.has(await t.text('#mkresult'), /read AGENTS\.md and begin/, 'and what to tell the agent');
+  t.lacks(await t.text('#mkresult'), /Parseh (?:starts|has started|is starting)/i, 'whom Parseh does not start');
+  await fits('made, ');
   await t.press('#mkcopy');
   t.eq((await said()).at(-1), dir, 'copy the path copies it');
   await t.press('#mkopen');
@@ -72,6 +77,10 @@ for (const form of FORMS) books('making a folder: the folder is made', 'add', {f
   t.eq(JSONED(f).more_coming, true, 'and more text may come');
   t.eq(await t.see(() => document.querySelector('#mkfolder').disabled), true, 'a second press is shut');
   t.has(await t.text('#mkfwhy'), 'a book is already at books/english/the-clock/', 'since that name is taken now');
+  await t.open('/books/english/the-clock/reader/');
+  t.has(await t.text('#mktocome'), /Nothing to read yet/, 'its reader is there at once');
+  await t.open('/books/');
+  t.has(await t.text('a.book[data-making="english/the-clock"] [data-making-tag]'), /being made · not started yet/, 'and its card in the library');
 });
 
 books('making a folder: this is all the text', 'add', {}, async t => {
@@ -139,6 +148,7 @@ books('the library: a book being made', 'the library', {}, async t => {
   t.has(await tag('english/not-started'), /^being made · not started yet/, 'its card says where the making stands');
   t.has(await tag('persian/farsi'), /^being made · batch 2 of 2/, 'each card its own');
   t.eq(await t.count('a.book[data-making="english/finished"]'), 0, 'a finished one says nothing of it');
+  for (const w of [1280, 390]) { await t.resize(w, 844); t.eq([await sideways(t), await past(t, 'a.book', '[data-making-tag]')], [0, []], `at ${w} the page does not scroll sideways, and every card is in it`); }
   await t.later(STEP);
   await t.move(30000);
   t.has(await tag('english/not-started'), /source recovered/, 'the card follows the agent with no reload');
@@ -158,6 +168,7 @@ for (const form of FORMS) books('a book not started: its reader', 'not-started',
   t.has(await panelSays(t), /The agent has not written anything yet\. Open the folder in the agent you use, and tell it: read AGENTS\.md and begin\./, 'the panel says what to do');
   t.has(await panelSays(t), /No ask has been written yet/, 'and that nothing was asked');
   await inWindow(t, PANEL, 'the panel is in the window');
+  if (form === 'desk') { await t.resize(390, 844); await inWindow(t, button(t), 'in a narrow window too, the button'); await inWindow(t, PANEL, 'and the panel'); t.eq(await past(t, '#mktocome'), [], 'and what the page says'); }
   await t.later(STEP);
   await t.move(5000);
   t.has(await t.text(WHERE), /source recovered/, 'open, it follows the agent with no reload');
@@ -195,10 +206,13 @@ books('the panel: a page older than the last batch', 'one-behind', {}, async t =
   t.has(await t.text('#mktocome'), /Still to come: chapter 2/, 'with what is still to come under it');
 });
 
-books('the panel: on a computer with no shell', 'one-behind, no shell', {}, async t => {
+books('the panel: on a computer with no shell', 'one-behind, no shell', {refusals: [...NO_SOUND, /__build/]}, async t => {
   await panel(t);
   t.eq(await t.see(() => [...document.querySelectorAll('#mkbox button')].find(b => b.textContent === 'the PDF of these chapters').hidden), true, 'the PDF of these chapters is not offered');
   t.has(await panelSays(t), /not available on this computer, which has no shell to make it\. The reader is available/, 'and why is said');
+  const no = await t.see(async () => { const r = await fetch('__build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"what": "draft"}'}); return [r.status, (await r.json()).error]; });
+  await t.settle();
+  t.eq([no[0], /not available on this computer/.test(no[1])], [409, true], 'asked all the same, it is refused in the same words');
   await press(t, 'look at it now');
   await t.move(3000);
   t.has(await t.text('main'), /The old man/, 'the reader is built all the same');
@@ -249,6 +263,7 @@ for (const [form, scene, ask, chunk0, address] of [['desk', 'one-in', 'Make it l
   books('a chunk while the agent works: ' + scene, scene, {form}, async t => {
     const folder = await look(t);
     t.has(await t.attr('#rgn', 'title'), /being made by an agent/, 'gloss with an LLM is off, and says why');
+    t.eq(await t.see(() => ['#rgn', '#bookinfo'].filter(s => !document.querySelector(s).disabled)), [], 'neither it nor the book’s facts can be pressed');
     await chunk(t);
     t.has(await t.attr('#chpen', 'title'), /editing is off while an agent makes this book/, 'the pencil says why');
     await t.press('#chpen', {scroll: false});
@@ -258,6 +273,8 @@ for (const [form, scene, ask, chunk0, address] of [['desk', 'one-in', 'Make it l
     t.ok(await t.shown('#chsrc'), 'the sources are still there');
     await inWindow(t, '#mkchask', 'ask about this chunk is in the window');
     t.eq(await past(t, '#chbox', '#chbox .mk-chnote', '#chbox .mk-ask'), [], 'the sheet lies in the window');
+    await t.resize(390, 844);
+    t.eq(await past(t, '#chbox', '#chbox .mk-chnote', '#chbox .mk-ask', '#mkchask'), [], 'in a narrow window too');
     const first = await t.see(() => document.querySelector('#chfa').value);
     if (chunk0) t.eq(first, chunk0, 'the chunk is shown');
     await t.fill('#chbox .mk-ask textarea', ask);
@@ -265,6 +282,7 @@ for (const [form, scene, ask, chunk0, address] of [['desk', 'one-in', 'Make it l
     t.has(await t.text('#chbox .mk-said'), /written to ASKS\.md/, 'it says the ask is written');
     const f = await look(t);
     t.has(f['ASKS.md'].normalize(), `— about a chunk\n\n${address}:\n> ${first}\n\n${ask}\n`.normalize(), 'with the chunk’s address, its words and mine');
+    t.has(f['ASKS.md'], ask, 'mine letter for letter');
     t.eq(f['ch1.tex'], folder['ch1.tex'], 'and the book’s own text is as the agent left it');
   });
 
@@ -284,8 +302,11 @@ books('an ask from now on', 'one-in', {}, async t => {
   await t.fill(PANEL + ' textarea[aria-label="what to change from now on"]', 'Please write the meanings in capitals from now on.');
   await press(t, 'ask');
   t.has(await panelSays(t), /written to ASKS\.md at .* — the agent reads it before its next batch/, 'it says where it went');
-  t.has((await look(t))['ASKS.md'], /— what to change from now on\n\nPlease write the meanings in capitals from now on\.\n$/, 'and it is there, dated');
+  t.has((await look(t))['ASKS.md'], /— what to change from now on\n\nPlease write the meanings in capitals from now on\.\n/, 'and it is there, dated');
   t.has(await panelSays(t), /1 ask written so far\./, 'the asks are counted');
+  await t.fill(PANEL + ' textarea[aria-label="what to change from now on"]', 'And short.');
+  await press(t, 'ask');
+  t.has(await panelSays(t), /2 asks written so far\./, 'one and one are two');
   await t.later(STEP);
   await t.move(5000);
   await t.press(PANEL + ' details:not([id]) summary');
@@ -301,11 +322,13 @@ books('the folder: from the panel', 'farsi', {}, async t => {
   const said = await copied(t);
   await panel(t);
   t.eq(await t.text(PANEL + ' code.mk-path'), t.notes.dir, 'its path is shown');
+  await inWindow(t, button(t), 'in a book written right to left the button is in the window');
+  await inWindow(t, PANEL, 'and the panel');
   await press(t, 'copy the path');
   t.eq(await said(), [t.notes.dir], 'and copied');
   await press(t, 'open the folder');
   t.eq((await look(t)).opened, [t.notes.dir], 'and opened');
-  t.has(await panelSays(t), /were written .*, with the short vowels left as the source has them and the transliteration in IPA\./, 'how the instructions were written is said');
+  t.has(await panelSays(t), /were written (?:just now|\d+ (?:seconds?|minutes?|hours?) ago), with the short vowels left as the source has them and the transliteration in IPA\./, 'how the instructions were written is said');
   const before = await look(t);
   await t.later('the instructions are old ones');
   await press(t, 'write the instructions again');
@@ -376,6 +399,8 @@ books('finish: what it waits for', 'parts', {}, async t => {
   t.has(await panelSays(t), /Before you finish:[\s\S]*the agent has not said it is done/, 'what stands in the way is said before the press');
   await press(t, 'finish…');
   t.has(await panelSays(t), /Finish anyway\?/, 'the press asks again');
+  await t.resize(390, 844);
+  t.eq(await past(t, PANEL, PANEL + ' *'), [], 'in a narrow window all of it lies inside');
   await press(t, 'not yet');
   t.lacks(await panelSays(t), /Finish anyway\?/, 'not yet takes the question away');
   t.eq(t.wrote(/__making\/finish/).length, 0, 'and nothing was finished');
@@ -391,6 +416,8 @@ books('finish: a paragraph that is not its source', 'all-in', {}, async t => {
   await t.move(10000);
   t.has(await panelSays(t), /1 paragraph does not reproduce its source[\s\S]*chapter 1 paragraph 1 does not reproduce its source \(it differs at character \d+\)/, 'it stops, and says which paragraph and where');
   t.has(await panelSays(t), /put what is said above right, then finish again/, 'and what to do');
+  await t.resize(390, 844);
+  t.eq(await past(t, PANEL, PANEL + ' *'), [], 'in a narrow window all of it lies inside');
   t.eq(await t.see(() => document.querySelector('#bookinfo').disabled), true, 'the book is still the agent’s');
   await t.later('the source is right again');
   await press(t, 'finish…');
@@ -431,6 +458,7 @@ books('more text for a finished book: the agent makes it', 'add, with books on t
   await t.fill('#aptext', 'Chapter three begins here.');
   await t.press('#addto');
   t.has(await t.text('#addresult'), /Added as part 2\. The agent takes it before its next batch — the making was reopened: tell it to carry on\. It goes where the agent decides\./, 'it says all that came of it');
+  for (const w of [1280, 390]) { await t.resize(w, 844); t.eq([await sideways(t), await past(t, '#addwho *', '#addresult')], [0, []], `at ${w} it lies in the window`); }
   const f = await look(t), m = JSONED(f);
   t.eq([m.state, m.parts.map(p => p.chapter), m.sources.done], ['making', ['new', 'auto'], [1]], 'the book is being made again, with what the agent recorded kept');
   t.has(f['ASKS.md'], /— finished[\s\S]*— reopened[\s\S]*is taken back/, 'the agent is told, after the word to stop');
@@ -448,7 +476,18 @@ books('more text for a finished book: by hand', 'add, with books on the shelf', 
   t.has(await t.text('#appagesnote'), /ignored/, 'pages are a PDF’s: here they are ignored, and it says so');
   await t.press('#addto');
   t.has(await t.text('#addresult'), /Added\. 1 paragraphs, 1 sentences, \d+ blank chunks, as chapter 3\./, 'the text is in as blank chunks');
+  for (const w of [1280, 390]) { await t.resize(w, 844); t.eq([await sideways(t), await past(t, '#addwho *', '#addresult')], [0, []], `at ${w} it lies in the window`); }
   const f = await look(t);
   t.eq((f['source/paras/ch3_p00.txt'] || '').trim(), 'A dog barked.', 'its source is kept');
   t.eq(JSONED(f).state, 'finished', 'and no agent is called');
+});
+
+books('more text for a finished book: some pages of a PDF', 'add, with books on the shelf', EXTEND, async t => {
+  await t.choose('#addinto', '/books/english/finished');
+  await give(t, '#apfile', 'more.pdf', {b64: t.notes.pdf});
+  await t.fill('#appages', '1-1');
+  await t.press('#addto');
+  t.has(await t.text('#addresult'), /Added\./, 'it is added');
+  const f = await look(t), paras = Object.keys(f).filter(n => n.startsWith('source/paras/ch3')).map(n => f[n].trim());
+  t.eq(paras, ['The second page is here.'], 'the page that was asked for (counted from 0, as the box says), and no other');
 });

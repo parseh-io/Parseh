@@ -25,6 +25,10 @@ What a run in this process has to be careful about, and how it is:
     stream that writes to the capturing run's buffer on the thread that runs
     it and to the real stream on every other thread, so a request served
     meanwhile still logs where it always did;
+    `captured` is the same for one of Parseh's own functions that prints
+    (lib/bundle.py, lib/languagespage.py).  Nothing in the server may use
+    contextlib.redirect_stdout: it takes every thread's words, and puts back
+    at its end whatever stream it found, this one or not;
   * `sys.exit(n)` ends the run with n; an exception ends it with 1 and its
     traceback in stderr, as a second Python would have; KeyboardInterrupt
     and the like are not caught;
@@ -55,6 +59,7 @@ subprocess the system refuses to start, fall back to this process: the build
 is done either way.
 """
 
+import contextlib
 import io
 import json
 import os
@@ -83,7 +88,8 @@ class _Switch(io.TextIOBase):
         return buf if buf is not None else self._real
 
     def write(self, s):
-        return self._to().write(s)
+        to = self._to()
+        return len(s) if to is None else to.write(s)    # None: a Python started with no console (Windows)
 
     def flush(self):
         try:
@@ -120,6 +126,19 @@ def _install():
         cur = getattr(sys, which)
         if not isinstance(cur, _Switch):
             setattr(sys, which, _Switch(which, cur))
+
+
+@contextlib.contextmanager
+def captured():
+    """What THIS thread prints meanwhile, and no other's: `with captured() as (out, err)`, two io.StringIO.
+    One inside another, or round a run_main, each keeps its own."""
+    _install()
+    saved = getattr(_LOCAL, "stdout", None), getattr(_LOCAL, "stderr", None)
+    out, err = _LOCAL.stdout, _LOCAL.stderr = io.StringIO(), io.StringIO()
+    try:
+        yield out, err
+    finally:
+        _LOCAL.stdout, _LOCAL.stderr = saved
 
 
 def _code(e):

@@ -8,7 +8,7 @@ person's choice, and a collection that fails without failing the pair.
 
 Tatoeba's exports are tests/test_corpus_words.py's fixtures; the collections'
 readers are replaced by small ones here, so nothing is downloaded (each reader's
-own checks are tests/test_outside.py's).
+own checks are tests/smart/fn/words-outside.py's).
 """
 import json
 import os

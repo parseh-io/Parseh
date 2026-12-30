@@ -2351,7 +2351,7 @@ class ColouredWordsOfA043(ControlledMachine):
     such a word stand, and a page that uses one has its box ticked in the exercise prompt.  Skipped, saying so, in a tree
     without that dialect; on after the merge, with no edit."""
 
-    # the a0.4.3 branch's own scanner cases (tests/test_segmented_colours.py), the authority the grammar of this file follows
+    # the a0.4.3 branch's own scanner cases (tests/smart/fn/studio-segments.py), the authority the grammar of this file follows
     A043_CASES = ("[[a[b]{crimson}c]]", "[[[a]{crimson}bc]]", "[[ab[c]{crimson}]]", "[[a[b]{crimson}[c]{indigo}d]]",
                   "[[[ab]{crimson}[cd]{indigo}]]", "[[a[bc]{#C2185B}d]]", "[[ک[ت]{crimson}[ا]{indigo}ب]]{translit:ketāb}",
                   "[[日[本]{indigo}語]]{kana:にほんご translit:nihongo}", "[[ordinary brackets]]", "[[slot]]", "[[کتاب",

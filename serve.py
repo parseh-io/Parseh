@@ -9548,10 +9548,19 @@ class Handler(SimpleHTTPRequestHandler):
             cmd += ["--narration", want]
         if opts.get("force"):
             cmd.append("--force")
+        self._step_status = 0
         ok, log, err = self._run_steps(
             [("estimate", cmd, b.dir),
              ("reader", [os.path.join(LIB, "tex2html.py")], b.dir),
              ("library page", [os.path.join(LIB, "make_index.py")], ROOT)])
+        if not ok and self._step_status == tstamp.REAL_TIMES:
+            # nothing was written.  `real_times` is what the page offers its box on; the tool's own sentence names
+            # an option of the terminal, so the page is told in words of its own.
+            m = re.search(r"covers (\d+) subparagraphs? already timed for real \(([^)]*)\)", log or "")
+            which = " (%s of them: %s)" % m.groups() if m else ""
+            return self.send_json({"ok": False, "real_times": True, "log": "", "error":
+                                   "Some of the text this recording covers already has real times, set by hand or found by "
+                                   "an alignment%s. Tick the box to lay the guess over them." % which})
         st = make_index.stats(b)
         m = re.search(r"spread [\d.]+ s of \S+ over the (\d+)", log or "")
         self.send_json({"ok": ok, "log": log, "error": err,
@@ -9679,6 +9688,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return False, "\n".join(log), "%s did not run" % what
             log.append((r.stdout + r.stderr).strip())
             if r.returncode:
+                self._step_status = r.returncode
                 return False, "\n".join(log), "%s failed (%s)" % (what, os.path.basename(c[0]))
         return True, "\n".join(log), ""
 
@@ -12096,7 +12106,7 @@ def main():
     def _stop_drawings(*_a):
         # ONLY WHAT WAS EVER LOADED IS STOPPED (a0.7.5 P2): a module still waiting to be loaded (lib/lazymod.py) has
         # started nothing, and loading it here would hold the exit -- half a second of imports, .pyc written into
-        # the install after the server was told to stop (tests/making.mjs saw them land after its kill)
+        # the install after the server was told to stop (they were seen to land after a kill)
         def running(mod):
             if isinstance(mod, str):
                 mod = sys.modules.get(mod)

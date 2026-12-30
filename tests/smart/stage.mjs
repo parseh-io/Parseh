@@ -105,15 +105,31 @@ function broken(faults, path, r) {
 /* THE PAGE'S CLOCK STAYS PAUSED.  A new page is told by a log what its clock did before it was there, and a script of a
    test's or a suite's that sets a timer while the log is still being written has it read in two pieces: in the second the
    library no longer knows that the clock stands, and adds the computer's own time since the last step (seconds, on a busy
-   one).  Added right after the clock is paused. */
+   one).  Added right after the clock is paused.
+   IN A FRAME THAT MAY RUN NO SCRIPT (sandboxed: a card's preview) nothing of the page's runs, but what a suite puts before
+   every page's scripts does, and its timer would be called and the turn after it never come: a step of the clock stood
+   there for half a minute.  No timer is called in one. */
 export function stands() {
   const c = window.__pwClock && window.__pwClock.controller, was = c && c._replayLogOnce;
   if (!was) return;
   c._replayLogOnce = function () {
     const l = this._log;
-    if (!l.length || l.some(e => e.type !== 'runFor')) return was.call(this);
-    for (const e of l.splice(0)) this._advanceNow(this._now.ticks + e.param);
+    if (!l.length || l.some(e => !/^(install|pauseAt|runFor)$/.test(e.type))) return was.call(this);
+    for (const e of l.splice(0)) {
+      if (e.type === 'runFor') this._advanceNow(this._now.ticks + e.param);
+      else { if (e.type === 'pauseAt') this._innerPause(); this._innerSetTime(e.param); }
+    }
   };
+  // (what <noscript> holds is read as elements where no script runs)
+  const own = document.createElement('div'), take = c._takeFirstTimer;
+  own.innerHTML = '<noscript><i></i></noscript>';
+  c.fired = 0;                                               // how many timers have run (inPage: S.did)
+  if (own.querySelector('i')) { c._takeFirstTimer = () => null; return; }
+  c._takeFirstTimer = function () { const t = take.apply(this, arguments); if (t) this.fired++; return t; };
+  // between two timers the page has a turn of its own: a word to itself, where a timeout of 0 would be made 4 ms by the browser
+  const post = new MessageChannel(), turns = [], timeout = c._embedder.setTimeout;
+  post.port1.onmessage = () => turns.shift()();
+  c._embedder.setTimeout = (fn, ms) => ms === undefined ? (turns.push(fn), post.port2.postMessage(0)) : timeout(fn, ms);
 }
 export function inPage() {
   const raf = window.requestAnimationFrame.bind(window), post = new MessageChannel(), turns = [];
@@ -127,7 +143,7 @@ export function inPage() {
   for (const w of ['scroll', 'input', 'change', 'focusin', 'focusout', 'message', 'resize', 'selectionchange', 'toggle', 'load', 'error', 'pointermove', 'pointerdown', 'pointerup', 'pointerover', 'mousemove', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchend'])
     for (const o of w === 'selectionchange' ? [document] : [window]) o.addEventListener(w, more, {capture: true, passive: true});
   S.did = () => { moved += seen.takeRecords().length; const c = window.__pwClock && window.__pwClock.controller;
-    return [did, moved, S.asked, S.out, c ? c._uniqueTimerId : 0, location.href].join(); };
+    return [did, moved, S.asked, S.out, c ? c._uniqueTimerId + '.' + c.fired : 0, location.href].join(); };
   Object.defineProperty(window, '__stage', {value: S});
   const was = window.fetch;
   window.fetch = function () { S.out++; S.asked++; const p = was.apply(this, arguments); const end = () => { S.out--; }; p.then(end, end); return p; };
@@ -135,7 +151,7 @@ export function inPage() {
   XMLHttpRequest.prototype.send = function () { S.out++; S.asked++; this.addEventListener('loadend', () => { S.out--; }); return send.apply(this, arguments); };
   // a glide arrives: what is tested is where it goes
   for (const [o, names] of [[Element.prototype, ['scrollIntoView', 'scrollTo', 'scrollBy', 'scroll']], [window, ['scrollTo', 'scrollBy', 'scroll']]])
-    for (const n of names) { const f = o[n]; o[n] = function (a) { return a && typeof a === 'object' ? f.call(this, Object.assign({}, a, {behavior: 'instant'})) : f.apply(this, arguments); }; }
+    for (const n of names) o[n] = new Proxy(o[n], {apply: (f, me, a) => Reflect.apply(f, me, a[0] && typeof a[0] === 'object' ? [Object.assign({}, a[0], {behavior: 'instant'})] : a)});   // (the browser's own, to who asks)
   // what the browser does on its own and says when it has done: waited for by that word, never by a time
   const kept = p => { S.out++; did++; const end = () => { S.out--; }; Promise.resolve(p).then(end, end); return p; };
   S.kept = kept;
@@ -174,6 +190,7 @@ export function inPage() {
     raf(() => { blind = false; on(); });
     after(() => { if (!came) { blind = true; on(); } }, blind ? 30 : 1000);
   });
+  S.still = () => [S.out, document.readyState].join();
   S.drawn = async () => { await turn(); await frame(); await turn(); };
   let last = null, long = [-1, 0];
   // the first hour a timer of the page waits for, in ms from now
@@ -246,7 +263,7 @@ async function played(life, test, where, faults = [], cover = false) {
   if (sc.failed) { line.close(); out.push({name: 'the scene was set', ok: false, seen: sc.failed}); return out; }
   const app = sc.app, mobile = app || o.form === 'mobile' || !!o.mobile;
   const ctx = await browser.newContext({viewport: {width: f.w, height: f.h}, deviceScaleFactor: f.dsf, isMobile: !f.mouse, hasTouch: !f.mouse,
-    ...(f.ua ? {userAgent: f.ua} : {}), locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block',
+    ...(f.ua ? {userAgent: f.ua} : {}), locale: 'en-GB', timezoneId: o.zone || 'UTC', serviceWorkers: 'block',
     screen: {width: Math.min(f.w, f.h), height: Math.max(f.w, f.h)}, colorScheme: o.dark ? 'dark' : 'light'});
   const errors = [], away = [], holding = [], waiting = [];
   let over = false;                                           // the test has said all it had to
@@ -328,10 +345,11 @@ async function played(life, test, where, faults = [], cover = false) {
     let mine = 0;                                             // tabs the test itself is opening
     ctx.on('page', q => { if (mine) mine--; else if (toSee.length) toSee.shift()(q); else born.push(q); pages.push(q); q.on('close', () => { pages.splice(pages.indexOf(q), 1); forget(q); }); q.on('framenavigated', f => { if (f === q.mainFrame()) forget(q); }); });
     const tab = () => { mine++; return ctx.newPage(); };
-    const p = await tab();
+    // (before there is a page: in one, the second between the two would be the computer's, and gone by on a slow one)
     await ctx.clock.install({time: START});
     await ctx.clock.pauseAt(new Date(Date.parse(START) + 1000));
     await ctx.addInitScript(stands);
+    const p = await tab();
     passed = 1000;
     ctx.on('weberror', e => errors.push('threw: ' + e.error().message));
     // (the two left out: a refusal is said by `response` below; a sandboxed frame of a page refuses the stage's own script)

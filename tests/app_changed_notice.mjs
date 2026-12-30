@@ -54,16 +54,18 @@ const draftHas = (key, text) => until(async () => JSON.stringify((await get('/__
                                       'the draft ' + key + ' on the server with ' + JSON.stringify(text), {ms: 15000});
 // THE PAGE'S FIRST LOOK FOR A CHANGE (lib/syncpage.js check(): 1.5 s after it knows its unit it asks the server, in one
 // go, for the page's drafts and for its `sync-seen:` mark, and shows the notice, or not, once both are answered): both
-// answers are in THIS document's own list of requests (so a page opened again or reloaded starts from none), then the
+// answers are asked and had by THIS document (a page opened again or reloaded starts from none), then the
 // notice, if any, drawn and standing -> its words
-await p.addInitScript(() => performance.setResourceTimingBufferSize(5000));
+let asks = [];                                       // {path, at, r, answered}: this document's own
+p.on('framenavigated', f => { if (f === p.mainFrame()) asks = asks.filter(m => m.r.isNavigationRequest()); });
+p.on('request', r => { if (/\/__drafts\//.test(r.url())) asks.push({r, path: decodeURIComponent(new URL(r.url()).pathname), at: Date.now()}); });
+p.on('requestfinished', r => { const m = asks.find(x => x.r === r); if (m) m.answered = true; });
 const looked = async () => {
-  await waitFor(() => {
-    const asked = performance.getEntriesByType('resource').filter(e => /\/__drafts\//.test(e.name) && e.responseEnd)
-      .map(e => ({path: decodeURIComponent(new URL(e.name).pathname), at: e.startTime}));
+  await until(() => {
+    const asked = asks.filter(m => m.answered);
     return asked.some(m => m.path.startsWith('/__drafts/sync-seen:') &&
                            asked.some(d => d.path === '/__drafts/' && d.at <= m.at && m.at - d.at < 1000));
-  }, null, 30000, 'the page’s look for a change');
+  }, 'the page’s look for a change', {ms: 30000});
   await frames();
   return await still(noticeText, 'the notice after the page’s look', {quiet: 300, ms: 10000});
 };
@@ -86,6 +88,7 @@ const noticeText = () => p.evaluate(() => { const b = document.querySelector('[d
 let pid = '', pname = '';
 async function syncNow() {
   const t0 = Date.now() / 1000;
+  await sleep(50);                 // on the test's clock (tests/smart/under.mjs) a whole run can take no time: it is asked for after t0
   await dev.devicePost('/settings/api/devices/sync-now', {});
   return await until(async () => {
     const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
