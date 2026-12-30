@@ -55,7 +55,7 @@ const EXPECT = [/^logged: Blocked script execution in 'about:srcdoc'/];
 const NONE = [/\/timings\.json$/, /waveform\.json$/];
 const card = (name, P, fn, more = {}) => page(`${name}: ${P.name}`, {scene: 'cards', refusals: [...NONE, ...(more.refusals || [])], expect: EXPECT, ...more.opts}, t => fn(t, P));
 
-for (const P of [BOOK]) {
+for (const P of [BOOK, FILM]) {
   card('where a card goes', P, async (t, P) => {
     await open(t, P, {going: true});
     t.eq([await media(t, P), await v(t, '#afa'), await picked(t), await t.text('#ahtitle'), await button(t)], [false, P.says, 'atanki', 'anki card', 'save card'], 'a word pressed with Alt: what played stops, and its sheet is open, for Anki');
