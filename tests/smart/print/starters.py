@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The pictures and the recording the starters show, in the hands of the programs that read them: the pictures made into
-PDF, the recording's length by ffmpeg, and a document with them printed by the real XeLaTeX.  All the rest of them:
-tests/smart/fn/studio-starters.py and page/studio-starters.mjs.
-
-    python3 -m unittest discover -s tests -p test_starter_media.py
-"""
+"""THE STARTERS' OWN PICTURES AND RECORDINGS: heard by ffmpeg, and set in a PDF by XeLaTeX.  All the rest: fn/studio-starters.py."""
 import json
 import shutil
 import subprocess
@@ -13,11 +8,11 @@ import unittest
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
-import clips      # noqa: E402
-import server     # noqa: E402
-import store      # noqa: E402
+import clips
+import server
+import store
 
 ASSETS = ROOT / "markdown" / "exlex" / "starters" / "assets"
 APPLE = ASSETS / "images" / "starter-apple.svg"
@@ -199,7 +194,3 @@ class PdfTests(LibraryCase):
         # the line taken out, it builds, the house alone
         self.save(doc, "\n![a house](images/starter-house.svg)\n")
         self.assertEqual(server.build_pdf(doc, 1.52)["status"], "ok")
-
-
-if __name__ == "__main__":
-    unittest.main()

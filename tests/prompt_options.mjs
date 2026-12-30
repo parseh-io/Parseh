@@ -590,7 +590,7 @@ try {
   // chunks of the Persian and the Italian book and video, by BUILD) is read off the element that draws it and compared
   // with what was written; the element is looked at in the three themes at 1280 and 390 px (screenshots when asked).
   // Whether a missing letter prints as a box is the face's, which a headless browser cannot say for another computer's
-  // fonts: the PDF is held by tests/test_ipa_book_pdf.py, and the screenshots are for a person to look at.
+  // fonts: the PDF is held by tests/smart/print/ipa.py, and the screenshots are for a person to look at.
   async function themed(page, name, locator, again) {
     for (const [theme, w, h] of THEMES) {
       await page.setViewportSize({width: w, height: h});

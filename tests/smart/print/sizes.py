@@ -1,17 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The studio's PDF at its print options, built and read back
-(markdown/exlex/texgen.py, "print options"; the exercises' layouts on paper).
-
-    python3 -m unittest discover -s tests -p test_studio_pdf_print.py
-
-A document holding every exercise type and every source of colour is built
-by the real `exlex.py build` -- at 11 pt in colour, in black and white, and
-at 20 pt -- and by the studio's own build_pdf, and what is read is what the
-builds leave: exit codes, the log, and the PDF through PyMuPDF (the colour
-of every span and every drawn path, the size of the text, where the true /
-false marks stand, how many lines construct-the-sentence draws).  Needs
-xelatex with the extsizes package and PyMuPDF; without them the tests say
-so and are skipped."""
+"""A DOCUMENT'S PDF, LARGE AND IN BLACK AND WHITE: XeLaTeX makes it at each size, with every exercise, and the paper is measured."""
 import math
 import re
 import shutil
@@ -21,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 EXLEX = ROOT / "markdown" / "exlex" / "exlex.py"
 
 TEX = bool(shutil.which("xelatex") and shutil.which("kpsewhich"))
@@ -927,7 +915,6 @@ class ExerciseOnItsPages(unittest.TestCase):
             self.assertEqual(9 * 6, pictures, size)
 
 
-
 class _FakePage:
     """One line of glyphs, as PyMuPDF's rawdict gives them."""
 
@@ -1019,7 +1006,3 @@ class VisualOrder(unittest.TestCase):
             self.assertEqual(["धार्मिक", "मर्यादित"],
                              [verify._written_order("".join(v), hi) for v in verify.visual_lines("x.pdf")])
             self.assertEqual("धारमिक\x00मरयादित", verify.column_runs("x.pdf", hi))
-
-
-if __name__ == "__main__":
-    unittest.main()

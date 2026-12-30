@@ -1,28 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The LaTeX drawings of many documents, made by a helper process at the lowest priority (a0.5.6; the helper a0.5.7, lib/latexbatch.py).
-
-    python3 -m unittest tests/test_latex_batch.py
-
-  * THE HELPER'S WORK (`latexbatch.work`, with the TeX run, the reading of the documents and the memory left to the test): the
-    documents are looked through first, one at a time, yielding between two, with a count of their own; what is not made is
-    worked out; the total is known before the first drawing; `done` goes up by one each time a drawing is over, whatever their
-    number; a drawing that fails, or raises, is over and kept as a problem, and never ends the batch; a stop (a file) begins no new
-    drawing, in either stage; no more run side by side than it has workers; and with little memory free no new run is begun beside
-    the ones under way (and one is begun when none is, or nothing would ever be made);
-  * THE SERVER'S SIDE (`start`, `status`, `stop`, `activity_entries`, with a stand-in for the process): start answers at once and
-    reads nothing; one at a time; the status is the helper's file and nothing else; a helper that is gone without its last word is
-    said in words; the entry the bar is drawn from counts documents and then drawings (`unit` "items") and carries the page's token;
-  * THE ROUTES of the studio, and serve.py's list; and the books of who owns which drawing (latexdraw) are left alone by the helper
-    and no longer rewritten for each drawing made;
-  * THE REAL HELPER, with the TeX this computer has: it works at nice 19 and so does the TeX it starts, it makes the drawings, and it
-    ends when the process that started it is killed.
-The page, the bar, and the requests of the rest of the hub while it works: tests/smart/page/studio-latex-batch.mjs, page/studio-home.mjs.
-"""
+"""ALL THE LATEX DRAWINGS MADE AT ONCE (lib/latexbatch.py): the helper's work, what the server says of it, its doors, and who owns a drawing.
+No LaTeX and no process: a drawing is made by a function of the test's.  The page: page/studio-latex-batch.mjs; the helper itself, and
+its death: print/batch.py."""
 import json
 import os
 import signal
-import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -30,10 +12,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-import activity     # noqa: E402
-import latexbatch   # noqa: E402
-import latexdraw    # noqa: E402
+import cases
+from fn import test
+from stood import started
+import activity
+import latexbatch
+import latexdraw
 
 
 def until(fn, what, seconds=15.0):
@@ -435,14 +419,14 @@ class TheServersSide(unittest.TestCase):
     def test_the_helper_is_started_at_the_lowest_priority_in_a_session_of_its_own(self):
         seen = {}
 
-        class Popen:
+        class Started:
             def __init__(self, cmd, **kw):
                 seen["cmd"], seen["kw"] = cmd, kw
                 self.pid = 1
 
         os.makedirs(self.tmp.name, exist_ok=True)
         spec = os.path.join(self.tmp.name, "spec.json")
-        with mock.patch.object(subprocess, "Popen", Popen):
+        with started(Started):
             latexbatch._launch(spec)
         self.assertEqual("--worker", seen["cmd"][2])
         if os.name != "nt":
@@ -586,96 +570,21 @@ class TheBooksOfWhoOwnsWhat(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(latexdraw.DRAWN, latexdraw.BATCH_DIR)))
 
 
-@unittest.skipUnless(sys.platform.startswith("linux"), "reads /proc")
-@unittest.skipUnless(__import__("shutil").which("xelatex"), "no xelatex: the real helper makes real drawings")
-class TheRealHelper(unittest.TestCase):
-    """Started as the server starts it, on a temporary library, with the TeX this computer has"""
-
-    def setUp(self):
-        import store
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        base = Path(self.tmp.name)
-        self.was = store.use_library(base / "library")
-        self.addCleanup(store.use_library, self.was)
-        (base / "library").mkdir()
-        import latexthemes
-        import texpackages
-        self.saved = (latexdraw.DRAWN, latexthemes.STORE, texpackages.TREE)
-        latexdraw.DRAWN, latexthemes.STORE, texpackages.TREE = str(base / "drawn"), str(base / "latex.json"), str(base / "texmf")
-        self.addCleanup(self.restore, latexthemes, texpackages)
-        latexbatch._JOB.clear()
-        self.addCleanup(latexbatch.clear)
-        self.ids = [store.create("---\ntitle: R%d\ntarget: en\n---\n\n::::latex\n\\textbf{real %d}\n::::\n\nA [\\textit{mark %d}]{latex}.\n" % (i, i, i))["id"]
-                    for i in range(8)]
-        self.env = {"library": str(base / "library"), "drawn": latexdraw.DRAWN, "themes": latexthemes.STORE, "tex_tree": texpackages.TREE}
-
-    def restore(self, latexthemes, texpackages):
-        latexdraw.DRAWN, latexthemes.STORE, texpackages.TREE = self.saved
-
-    @staticmethod
-    def nice_of(pid):
-        try:
-            with open("/proc/%d/stat" % pid, encoding="ascii") as fh:
-                return int(fh.read().rsplit(")", 1)[1].split()[16])
-        except (OSError, ValueError, IndexError):
-            return None
-
-    def test_it_makes_the_drawings_at_the_lowest_priority_and_so_does_its_tex(self):
-        t = time.time()
-        st = latexbatch.start(self.ids, self.env)
-        self.assertLess(time.time() - t, 0.5, "start answers at once")
-        pid = latexbatch._JOB["proc"].pid
-        niceness, tex_nice = set(), set()
-        end = time.time() + 60
-        while time.time() < end and latexbatch.status()["running"]:
-            niceness.add(self.nice_of(pid))
-            for name in os.listdir("/proc"):
-                if name.isdigit():
-                    try:
-                        with open("/proc/%s/stat" % name, encoding="ascii") as fh:
-                            raw = fh.read()
-                        parts = raw.rsplit(")", 1)
-                        if "xelatex" in parts[0] and int(parts[1].split()[1]) == pid:
-                            tex_nice.add(int(parts[1].split()[16]))
-                    except (OSError, ValueError, IndexError):
-                        pass
-            time.sleep(0.02)
-        st = latexbatch.status()
-        self.assertEqual((16, 16, 0), (st["total"], st["made"], st["failed"]), st)
-        self.assertEqual({19}, niceness - {None}, "the helper works at nice 19")
-        self.assertTrue(tex_nice and tex_nice == {19}, "and so does every TeX it starts: %s" % tex_nice)
-
-    def test_it_ends_when_the_process_that_started_it_is_killed(self):
-        base = Path(self.tmp.name)
-        script = (
-            "import sys, json, time\n"
-            "sys.path[:0] = %r\n"
-            "import latexbatch, latexdraw\n"
-            "latexdraw.DRAWN = %r\n"
-            "latexbatch.start(%r, %r)\n"
-            "print(latexbatch._JOB['proc'].pid, flush=True)\n"
-            "time.sleep(300)\n" % ([str(ROOT / "lib")], latexdraw.DRAWN, self.ids, self.env))
-        # many more documents, so that the helper is still at it when the parent goes
-        parent = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
-        self.addCleanup(lambda: parent.poll() is None and parent.kill())
-        helper = int(parent.stdout.readline())
-        time.sleep(0.5)
-        os.kill(parent.pid, signal.SIGKILL)
-        parent.wait()
-        end = time.time() + 12
-        while time.time() < end and os.path.exists("/proc/%d" % helper) and self._alive(helper):
-            time.sleep(0.2)
-        self.assertFalse(self._alive(helper), "the helper outlived the server that started it")
-
-    @staticmethod
-    def _alive(pid):
-        try:
-            with open("/proc/%d/stat" % pid, encoding="ascii") as fh:
-                return fh.read().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
-        except OSError:
-            return False
+@test("all drawings: the work")
+def _(t):
+    cases.cases(t, TheHelperWork)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("all drawings: the server's side")
+def _(t):
+    cases.cases(t, TheServersSide)
+
+
+@test("all drawings: the doors")
+def _(t):
+    cases.cases(t, TheRoutes)
+
+
+@test("all drawings: whose they are")
+def _(t):
+    cases.cases(t, TheBooksOfWhoOwnsWhat)

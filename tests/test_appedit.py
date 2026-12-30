@@ -24,8 +24,8 @@ import appframe  # noqa: E402
 import store     # noqa: E402
 
 # The studio's server is imported while this module's tests run, never when the tests are collected, and forgotten
-# after them: importing it mounts the decks (deckroutes' base, its shutdown), which test_deckroutes and
-# test_openfile_server expect to be done by their own import of it.
+# after them: importing it mounts the decks (deckroutes' base, its shutdown), which another module may
+# expect to be done by its own import of it.
 _HAD_SERVER = "server" in sys.modules
 
 

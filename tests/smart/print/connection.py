@@ -1,10 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The studio on its own, and a browser that goes away in the middle of a connection it keeps: a real server on a real
-socket, with a library and working copies of its own.  A file from the computer open in the studio, all the rest:
-tests/test_openfile.py, tests/smart/fn/studio-openfile.py and page/studio-openfile.mjs.
-
-    python3 -m unittest discover -s tests -p test_openfile_server.py
-"""
+"""THE STUDIO ON ITS OWN, AND A BROWSER THAT GOES AWAY in the middle of a connection it keeps: only a real one is cut.  A file opened from the
+computer, all the rest: fn/studio-openfile.py."""
 import http.client
 import tempfile
 import threading
@@ -13,9 +9,9 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-import openfile    # noqa: E402
-import server      # noqa: E402
-import store       # noqa: E402
+import openfile
+import server
+import store
 
 
 class OverHttp(unittest.TestCase):
@@ -81,6 +77,3 @@ class OverHttp(unittest.TestCase):
             time.sleep(0.5)
             self.assertEqual(self.ask("GET", "/api/status")[0], 200, "and the server goes on")
         seen.assert_not_called()
-
-if __name__ == "__main__":
-    unittest.main()

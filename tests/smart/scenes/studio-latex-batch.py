@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Documents whose drawings are not made yet, for the button that makes them all (page/studio-latex-batch.mjs).  The helper is
 lib/latexbatch.py's own work(), run in a thread of this server instead of a program of its own, a second and a half a document read, a
-second a drawing, one at a time.  That the helper is a program, of the lowest priority, that ends with the server: tests/test_latex_batch.py."""
+second a drawing, one at a time.  That the helper is a program, of the lowest priority, that ends with the server: print/batch.py."""
 import json
 import threading
 import time

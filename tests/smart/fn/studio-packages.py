@@ -1,24 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""TeX packages got from Settings -> LaTeX drawings (lib/texpackages.py): what a
-failed run says, and what a removal leaves behind.  No TeX is run and nothing
-is fetched: tlmgr's own words are fed in, and the folder is a temporary one.
-
-Found by driving the real page on 2026-09-25: a package that could not be got
-said only tlmgr's last line, "An error has occurred. See above messages.
-Exiting." (nothing is above it on the page), and a package that was removed
-went on being listed as "installed" beneath a table that no longer held it."""
+"""TEX PACKAGES GOT FROM Settings -> LaTeX drawings (lib/texpackages.py): what is offered, what a run that failed says, the queue, and what a
+removal leaves.  No TeX is run and nothing is fetched: tlmgr's own words, taken down on 2026-09-25, are given in its place.  The page:
+page/studio-latex.mjs."""
 import json
 import os
-import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
-
-import texpackages  # noqa: E402
+import cases
+import whole
+from fn import ROOT, test
+from stood import said
+import texpackages
 
 # what tlmgr printed, run by hand on 2026-09-25 (TeX Live 2025 on Debian), for a
 # package its historic repository does not have
@@ -51,6 +47,11 @@ def feed(lines):
             texpackages._progress(job, line + "\n")
         return False
     return stream
+
+
+def setUpModule():
+    """A Parseh that got no package yet: the door's own has them all (tree.py)."""
+    texpackages.TREE = tempfile.mkdtemp()
 
 
 class WhyItFailed(unittest.TestCase):
@@ -131,8 +132,7 @@ class Plans(unittest.TestCase):
                 mock.patch.object(texpackages, "_repositories", return_value=["repo"]), \
                 mock.patch.object(texpackages, "_query_tree", return_value="scratch"), \
                 mock.patch.object(texpackages, "_tlmgr", return_value=["tlmgr", "info"]), \
-                mock.patch.object(texpackages.subprocess, "run",
-                                  return_value=mock.Mock(returncode=0, stdout=json.dumps(info))):
+                said(texpackages, return_value=mock.Mock(returncode=0, stdout=json.dumps(info))):
             rows = texpackages.plan(["pgf", "not-there"])["packages"]
         self.assertEqual(rows[0]["here"], "available")
         self.assertFalse(rows[0]["can_get"])
@@ -166,7 +166,7 @@ class Plans(unittest.TestCase):
                 mock.patch.object(texpackages, "_repositories", return_value=["repo"]), \
                 mock.patch.object(texpackages, "_query_tree", return_value="scratch"), \
                 mock.patch.object(texpackages, "_tlmgr", side_effect=tlmgr), \
-                mock.patch.object(texpackages.subprocess, "run", side_effect=run):
+                said(texpackages, side_effect=run):
             lost = texpackages.plan(["mhchem"])["packages"][0]
             self.assertEqual(lost["repository"], "unreachable")
             self.assertFalse(lost["can_get"])
@@ -188,8 +188,7 @@ class Plans(unittest.TestCase):
                                   return_value={"here": "available", "file": "x.sty"}), \
                 mock.patch.object(texpackages, "_repositories", return_value=["repo"]), \
                 mock.patch.object(texpackages, "_query_tree", return_value="scratch"), \
-                mock.patch.object(texpackages.subprocess, "run",
-                                  return_value=mock.Mock(returncode=1, stdout="")):
+                said(texpackages, return_value=mock.Mock(returncode=1, stdout="")):
             row = texpackages.plan(["xcolor"])["packages"][0]
         self.assertEqual(row["here"], "available")
         self.assertNotEqual(row["repository"], "unreachable")
@@ -208,7 +207,7 @@ class ManyFiles(unittest.TestCase):
                                                   "/home/u/texmf/tex/latex/mhchem/mhchem.sty\n")
 
         with mock.patch.object(texpackages.shutil, "which", return_value="/usr/bin/kpsewhich"), \
-                mock.patch.object(texpackages.subprocess, "run", side_effect=run):
+                said(texpackages, side_effect=run):
             got = texpackages.installed_many(["standalone.cls", "circuitikz.sty", "mhchem.sty",
                                               "standalone.cls"])
         self.assertEqual(len(calls), 1)
@@ -348,7 +347,7 @@ class Queue(unittest.TestCase):
                 tlpdb.write_text(tlpdb.read_text().replace("name %s\n" % name, ""))
                 return mock.Mock(returncode=1, stdout="removed with a warning", stderr="")
 
-            with mock.patch.object(texpackages.subprocess, "run", side_effect=remove_run):
+            with said(texpackages, side_effect=remove_run):
                 for name in names:
                     texpackages.remove(name)
             self.assertEqual(texpackages.manifest()["packages"], {})
@@ -362,8 +361,7 @@ class Removal(unittest.TestCase):
         with mock.patch.object(texpackages, "TREE", tree.name), \
                 mock.patch.dict(texpackages.JOBS, {"tikzmark": done}, clear=False), \
                 mock.patch.object(texpackages, "_tlmgr", return_value=["tlmgr", "remove", "tikzmark"]), \
-                mock.patch.object(texpackages.subprocess, "run",
-                                  return_value=mock.Mock(returncode=0, stdout="", stderr="")):
+                said(texpackages, return_value=mock.Mock(returncode=0, stdout="", stderr="")):
             texpackages._save_manifest({"packages": {"tikzmark": {"via": "tlmgr", "at": "x", "size": 1}}})
             self.assertIn("tikzmark", texpackages.status()["jobs"])
             texpackages.remove("tikzmark")
@@ -378,8 +376,7 @@ class Removal(unittest.TestCase):
         Path(tree.name, "tlpkg", "texlive.tlpdb").write_text("name something-else\n")
         with mock.patch.object(texpackages, "TREE", tree.name), \
                 mock.patch.object(texpackages, "_tlmgr", return_value=["tlmgr", "remove", "tikzmark"]), \
-                mock.patch.object(texpackages.subprocess, "run",
-                                  return_value=mock.Mock(returncode=1, stdout="removed with a warning", stderr="")):
+                said(texpackages, return_value=mock.Mock(returncode=1, stdout="removed with a warning", stderr="")):
             texpackages._save_manifest({"packages": {"tikzmark": {"via": "tlmgr", "at": "x"}}})
             texpackages.remove("tikzmark")
             self.assertEqual(texpackages.manifest()["packages"], {})
@@ -391,8 +388,7 @@ class Removal(unittest.TestCase):
         Path(tree.name, "tlpkg", "texlive.tlpdb").write_text("name tikzmark\n")
         with mock.patch.object(texpackages, "TREE", tree.name), \
                 mock.patch.object(texpackages, "_tlmgr", return_value=["tlmgr", "remove", "tikzmark"]), \
-                mock.patch.object(texpackages.subprocess, "run",
-                                  return_value=mock.Mock(returncode=0, stdout="", stderr="")):
+                said(texpackages, return_value=mock.Mock(returncode=0, stdout="", stderr="")):
             texpackages._save_manifest({"packages": {"tikzmark": {"via": "tlmgr", "at": "x"}}})
             with self.assertRaisesRegex(ValueError, "still registered"):
                 texpackages.remove("tikzmark")
@@ -405,5 +401,29 @@ class Removal(unittest.TestCase):
         self.assertIn("state === 'failed'", page)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("a package: why it could not be got")
+def _(t):
+    cases.cases(t, WhyItFailed, module=globals())
+
+
+@test("packages: what is offered")
+def _(t):
+    with whole.no_programs():
+        cases.cases(t, Plans, module=globals())
+
+
+@test("packages: which files are here")
+def _(t):
+    with whole.no_programs():
+        cases.cases(t, ManyFiles, module=globals())
+
+
+@test("packages: one after another")
+def _(t):
+    with whole.no_programs():
+        cases.cases(t, Queue, module=globals())
+
+
+@test("a package taken away")
+def _(t):
+    cases.cases(t, Removal, module=globals())

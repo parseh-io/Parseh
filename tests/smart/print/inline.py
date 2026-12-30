@@ -1,26 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""An inline LaTeX drawing's depth (TO-DO §8.39's L8): the second, small
-compile lib/latexdraw.py runs only for `inline=True`, which boxes the same
-notation rather than typesetting it, to learn where its own baseline sits.
-Real xelatex, real PyMuPDF: without either, this says so and is skipped
-(python312_base, this checkout's own quick-test env, had neither until this
-round -- see TO-DO-a0.4.0-latex.md's top note). Never runs two blocks at
-once; `latexdraw.DRAWN` is redirected, so nothing here is markdown/latex/."""
+"""A LATEX DRAWING IN A LINE OF TEXT: XeLaTeX says how far below the line it reaches, and PyMuPDF measures it."""
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
 
-import latexdraw    # noqa: E402
-import latexthemes  # noqa: E402
-import texmf_fixture  # noqa: E402
-import texpackages  # noqa: E402
+import latexdraw
+import latexthemes
+import texmf_fixture
+import texpackages
 
 TOOLS = bool(shutil.which("xelatex"))
 try:

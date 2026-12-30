@@ -1,18 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The studio's PDF has a face for the IPA its body face lacks
-(markdown/exlex/template.tex, "GLYPH FALLBACK").
-
-    python3 -m unittest discover -s tests -p test_studio_pdf_glyphs.py
-
-TeX Gyre Pagella and Heros have ə æ ð θ ŋ and none of ʊ ɪ ɑ ʃ ʒ ɛ ɔ ʌ ˈ ː, and
-XeTeX has no glyph fallback of its own: a jolly card copied from an English
-book -- whose second line is IPA -- printed boxes, the log said "Missing
-character", and the build still reported its target strings verified.
-Each document here is built by the real `exlex.py build` in a temporary
-directory, and what is read is what the build leaves: its exit code, the
-log, the PDF's text (pdftotext), the PDF's fonts (pdffonts), its pages
-(pdftoppm).  Needs xelatex, poppler, DejaVu Serif and PyMuPDF; without any of them
-the tests say so and are skipped."""
+"""THE LETTERS OF A DOCUMENT'S PDF: XeLaTeX makes it, and every letter is there, in the script and in the transliteration, in a face that has it."""
 import re
 import shutil
 import subprocess
@@ -21,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 EXLEX = ROOT / "markdown" / "exlex" / "exlex.py"
 TOOLS = all(shutil.which(t) for t in ("xelatex", "pdftotext", "pdffonts", "pdftoppm"))
 
@@ -169,7 +156,6 @@ class GlyphFallback(unittest.TestCase):
             for a, b in zip(with_fb, without):
                 self.assertEqual(a.read_bytes(), b.read_bytes(), "page %s differs with the fallback in" % a.name)
             self.assertEqual(text(bare / "main.pdf"), text(out / "main.pdf"))
-
 
 
 # A Latin word inside the target's own text, in a mark, a tinted block, a
@@ -466,6 +452,3 @@ class DevanagariVerified(unittest.TestCase):
             self.assertEqual(sorted(2 * self.REPH_WORDS),
                              sorted(re.sub(r"\\kern0pt ", "", a) for a, _kind in failures))
             self.assertEqual(2 * len(self.PLAIN_WORDS), ok)
-
-if __name__ == "__main__":
-    unittest.main()

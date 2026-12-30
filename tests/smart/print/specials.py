@@ -29,19 +29,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = str(Path(__file__).resolve().parents[3])
 LIB = os.path.join(ROOT, "lib")
 
-import draft      # noqa: E402
-import languages  # noqa: E402
-import texesc     # noqa: E402
-import texparse   # noqa: E402
-import texwrite   # noqa: E402
-import timestamp  # noqa: E402
+import draft
+import languages
+import texparse
+import texwrite
+import timestamp
 
-ALL = "\\{}$%&#_^~"
 
 TEXTS = {
     "en": ("It costs 50% of the R&D budget, about $5 for item #1.\n\n"
@@ -65,24 +64,6 @@ def chunks_of(main, lang):
     finally:
         os.chdir(here)
     return chapters
-
-
-class EscapeTests(unittest.TestCase):
-    def test_escape_and_unescape_are_inverse_for_every_string(self):
-        for s in ("", "plain", ALL, "50%", "R&D", "\\{", "\\%", "\\textbackslash{}",
-                  "a\\\\b", "}{", "~~^^", "%" * 3, "پنجاه % درصد"):
-            with self.subTest(s=s):
-                tex = texesc.escape(s)
-                self.assertEqual(texesc.unescape(tex), s)
-                self.assertEqual(texesc.raw_percent(tex), -1, tex)
-        self.assertEqual(texesc.escape("50% R&D"), "50\\% R\\&D")
-        self.assertEqual(texesc.escape("no special"), "no special",
-                         "a text without one is written as it is, so no old key moves")
-
-    def test_a_raw_per_cent_is_found_and_an_escaped_one_is_not(self):
-        self.assertEqual(texesc.raw_percent("a\\%b"), -1)
-        self.assertEqual(texesc.raw_percent("a\\\\%b"), 3, "\\\\ is a line break, then a comment")
-        self.assertEqual(texesc.raw_percent("a%b"), 1)
 
 
 class RoundTripTests(unittest.TestCase):
@@ -200,7 +181,3 @@ class RoundTripTests(unittest.TestCase):
         flat = re.sub(r"\s+", " ", txt)
         for typed in ("50%", "R&D", "$5", "#1", "a_b", "{and}", "back\\slash"):
             self.assertIn(typed, flat)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,20 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The exercise deck store (markdown/app/decks.py): decks and their
-exercises on disk, copying from a studio document, studying, export/import.
-
-Every test works in a temporary exercises/ root (decks.set_dir), a temporary
-studio library (store.use_library) and a temporary clip tray
-(decks.set_clips_dir), all put back afterwards.  The recordings are real:
-ffmpeg writes short tones into a temporary directory once (a format this
-machine's ffmpeg cannot write skips the tests that need it)."""
+"""THE DECKS OF EXERCISES ON THE DISK (markdown/app/decks.py): made, copied out of a document, studied, linked in pairs, carried out and
+back.  Each test has a folder of decks, a library and a clip tray of its own.  Over HTTP: exercises-routes.py; the pages: page/exercises-*.mjs."""
 import io
 import json
 import os
 import re
 import shutil
 import stat
-import subprocess
-import sys
 import tempfile
 import unittest
 import warnings
@@ -24,13 +16,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+import cases
+from fn import ROOT, test
 
-import audiofile  # noqa: E402
-import decks      # noqa: E402
-import htmlgen    # noqa: E402
-import srs        # noqa: E402
-import store      # noqa: E402
+import audiofile
+import decks
+import htmlgen
+import srs
+import store
 
 TEHRAN = timezone(timedelta(hours=3, minutes=30))
 NOW = datetime(2026, 9, 14, 10, 0, tzinfo=TEHRAN)
@@ -46,44 +39,22 @@ PNG2 = b"\x89PNG\r\n\x1a\n" + b"two"
 PDF = b"%PDF-1.4 not really"
 SVG = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
 
-# (extension, frequency) -> the bytes of a real one-second tone
-SOUNDS = {}
-_SOUND_DIR = None
-CODECS = {"mp3": "libmp3lame", "ogg": "libvorbis", "webm": "libopus"}
+# (extension, which one) -> a recording of that kind, as its first bytes say
+SOUNDS = {("mp3", n): b"ID3\x03\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64" + b"%d" % n + bytes(range(256)) * 16 for n in (440, 660, 880)}
+SOUNDS[("ogg", 440)] = b"OggS" + b"\0" * 24 + b"\x01vorbis" + bytes(range(256)) * 16
+SOUNDS[("webm", 440)] = b"\x1a\x45\xdf\xa3" + b"\0" * 20 + b"webm" + bytes(range(256)) * 16
+SOUNDS[("video-only", 0)] = b"\0\0\0\x20ftypisom" + b"no sound" * 40            # a film: its first bytes are an M4A's
 
 
 def setUpModule():
-    global _SOUND_DIR
-    _SOUND_DIR = tempfile.TemporaryDirectory(prefix="parseh-deck-sounds-")
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        return
-    for ext, codec in CODECS.items():
-        for freq in ((440, 660, 880) if ext == "mp3" else (440,)):
-            out = Path(_SOUND_DIR.name) / ("tone-%d.%s" % (freq, ext))
-            r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                                "sine=frequency=%d:duration=1" % freq, "-c:a", codec, str(out)],
-                               capture_output=True)
-            if r.returncode == 0 and out.is_file() and out.stat().st_size:
-                SOUNDS[(ext, freq)] = out.read_bytes()
-    # an MP4 with a picture track and no sound: its first bytes are an M4A's
-    out = Path(_SOUND_DIR.name) / "video-only.mp4"
-    r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                        "testsrc=duration=1:size=64x48:rate=5", "-an", "-c:v", "mpeg4", str(out)],
-                       capture_output=True)
-    if r.returncode == 0 and out.is_file() and out.stat().st_size:
-        SOUNDS[("video-only", 0)] = out.read_bytes()
+    """What ffmpeg would say of a file: only the film below has no sound in it.  Asked of ffmpeg itself: tests/smart/print/recordings.py."""
+    import clips
+    clips.plays = lambda p: 0.0 if b"no sound" in Path(p).read_bytes() else 1.0
 
 
-def tearDownModule():
-    _SOUND_DIR.cleanup()
-
-
-def sound(case, ext="mp3", freq=440):
-    """A real recording, or the test is skipped: this machine cannot write it."""
-    if (ext, freq) not in SOUNDS:
-        case.skipTest("ffmpeg could not write a .%s here" % ext)
+def sound(_case, ext="mp3", freq=440):
     return SOUNDS[(ext, freq)]
+
 
 LESSON = """---
 title: Lesson
@@ -2410,5 +2381,56 @@ class FollowUpTests(Base):
         self.assertEqual(2, decks.list_items(*fs2)[0]["steps"])
 
 
-if __name__ == "__main__":
-    unittest.main()
+@test("decks: made, renamed, listed, deleted")
+def _(t):
+    cases.cases(t, DeckTests, module=globals())
+
+
+@test("decks: an exercise added, changed, deleted")
+def _(t):
+    cases.cases(t, ItemTests, module=globals())
+
+
+@test("decks: many exercises at once")
+def _(t):
+    cases.cases(t, SelectionTests, module=globals())
+
+
+@test("decks: exercises copied from a document")
+def _(t):
+    cases.cases(t, CopyTests, module=globals())
+
+
+@test("decks: pictures and recordings")
+def _(t):
+    cases.cases(t, MediaTests, module=globals())
+
+
+@test("decks: studied")
+def _(t):
+    cases.cases(t, StudyTests, module=globals())
+
+
+@test("decks: carried out and back")
+def _(t):
+    cases.cases(t, ExportImportTests, module=globals())
+
+
+@test("decks: the backup of the shelf")
+def _(t):
+    cases.cases(t, ShelfBackupTests, module=globals())
+
+
+@test("decks: two linked cards")
+def _(t):
+    cases.cases(t, LinkedTests, module=globals())
+
+
+@test("decks: the line that says a direction")
+def _(t):
+    cases.cases(t, DirectionLineTests, module=globals())
+
+
+@test("decks: a follow-up")
+def _(t):
+    cases.cases(t, FollowUpTests, module=globals())

@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What claims to be a recording and holds no sound, told by the real ffmpeg (markdown/app/store.py, lib/audiofile.py).
-Everything else of a document's recordings: tests/smart/fn/studio-audio.py and page/studio-audio.mjs.
-
-    python3 -m unittest discover -s tests -p test_studio_audio.py
-"""
+"""A FILM WITH NO SOUND, CALLED A RECORDING: only ffmpeg can say that there is none.  All the rest: fn/studio-audio.py, fn/exercises-store.py."""
 import shutil
 import subprocess
 import tempfile
@@ -37,7 +33,3 @@ class NoSoundTests(unittest.TestCase):
             d = store.doc_dir(doc) / "audio"
             self.assertEqual(sorted(p.name for p in d.iterdir()) if d.is_dir() else [], [], "nothing is left of it")
             self.assertEqual(store.save_audio(doc, "tone.m4a", tone), "tone.m4a", "one with sound in it is kept")
-
-
-if __name__ == "__main__":
-    unittest.main()

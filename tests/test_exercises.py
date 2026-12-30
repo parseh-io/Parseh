@@ -1027,7 +1027,7 @@ def paper(md, **options):
 
 class PrintSizeTests(unittest.TestCase):
     """The build's print size (texgen.PRINT_SIZES): what the .tex is set
-    at; tests/test_studio_pdf_print.py builds the PDFs."""
+    at; tests/smart/print/sizes.py builds the PDFs."""
 
     def test_the_normal_size_writes_the_tex_it_always_wrote(self):
         md = document({"fill-blanks": SAMPLES["fill-blanks"], "single-choice": SAMPLES["single-choice"]})
@@ -1175,7 +1175,7 @@ class PrintSizeTests(unittest.TestCase):
 class LatinInTheTargetTex(unittest.TestCase):
     """Latin words inside the target's own text: in a face that has their
     letters (\\tllatin), next to each other one island in right-to-left
-    text, a space after it (tests/test_studio_pdf_glyphs.py builds them)."""
+    text, a space after it (tests/smart/print/glyphs.py builds them)."""
 
     def setUp(self):
         self.addCleanup(texgen.set_target, None)
@@ -1270,7 +1270,7 @@ class BlackAndWhiteTests(unittest.TestCase):
 class BuildOptionRouteTests(unittest.TestCase):
     """POST /api/docs/<id>/build takes the print options, checks them, and
     hands them to build_pdf -- which is replaced here: the real build is
-    tests/test_studio_pdf_print.py's."""
+    tests/smart/print/sizes.py's."""
 
     class Fake:
         def __init__(self, body):

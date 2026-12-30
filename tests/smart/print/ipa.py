@@ -1,27 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A book whose transliteration is IPA is set in the PDF with the letters its main face lacks
-(lib/frank-preamble.tex, the roman's glyph fallback), whatever the language of the book.
-
-    python3 -m unittest tests/test_ipa_book_pdf.py
-
-TeX Gyre Pagella has ə æ ð θ ŋ and none of ʃ ʒ ɒ ɔ ɪ ʊ ɑ ʌ ɡ ɾ ʔ ˈ ː, and the transliteration line of a reading
-edition is set in it: an IPA line would print boxes where the letters are missing, and LuaLaTeX says so only in the log
-("Missing character") while the build goes on.  The roman falls back, glyph by glyph, to DejaVu Serif where it has one
-(the preamble says why and what stays as it was), and this holds it for a Persian edition, whose transliteration is a
-Latin line inside a right-to-left book -- the case nobody wrote IPA for before the setting existed.  The book is the
-fixture's, copied into a temporary tree, its first three chunks given IPA for `tr`, and built by the real lualatex; what
-is read is the log and the PDF's own text (pdftotext).  Needs lualatex, poppler, the fonts the preamble names and DejaVu
-Serif; without any of them the test says so and is skipped."""
+"""THE SOUNDS OF A BOOK (IPA) ON THE PAPER: LuaLaTeX makes a small book, and no letter of them is missing from the PDF."""
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-import texwrite                                                     # noqa: E402
+ROOT = Path(__file__).resolve().parents[3]
+import texwrite
 
 FIXTURE = ROOT / "tests" / "fixtures" / "books" / "persian" / "mini-fa"
 
@@ -70,7 +57,3 @@ class AnIpaEditionInThePdf(unittest.TestCase):
         flat = re.sub(r"\s+", "", text)
         for c in "ʃʒɒɔɪʊɑʌɡɾʔː":
             self.assertIn(c, flat, "%r is not in the PDF" % c)
-
-
-if __name__ == "__main__":
-    unittest.main()

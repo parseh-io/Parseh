@@ -47,6 +47,6 @@ the same priority as the browser. a0.5.7 moved all of it out:
   (`COUNTED`). The stage line says how many are being made and for which document. An entry of bytes has no `unit` key.
 - The page answers at the click ("Starting…", before the POST returns), asks for the status once a second (0.7 s where there is no activity list)
   and draws its own `<progress>` only there.
-- Tests: `tests/test_latex_batch.py` (the helper's work with the TeX left out; the server's side with a stand-in process; the routes; the books; and the
-  REAL helper: nice 19 for it and its TeX, killed with its parent) and `tests/smart/page/studio-latex-batch.mjs` with
+- Tests: `tests/smart/fn/studio-latex-batch.py` (the helper's work with the TeX left out; the server's side with a stand-in process; the routes; the
+  books), `tests/smart/print/batch.py` (the REAL helper: nice 19 for it and its TeX, killed with its parent) and `tests/smart/page/studio-latex-batch.mjs` with
   `page/studio-home.mjs` (the button, the pill, the hub's panel, Stop, a failure, a reload).
