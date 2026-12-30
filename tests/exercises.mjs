@@ -759,7 +759,7 @@ prompt: |
   await index.locator('.header-modal [data-key="target"]').selectOption('fa');
   await Promise.all([index.waitForURL('**/doc/owls-abc123'),index.locator('.header-modal [data-x="ok"]').click()]);
   // the file's name goes with the header too: a title taken is asked about
-  // next, and the name-conflict dialog says which file it is (tests/doclinks.mjs)
+  // next, and the name-conflict dialog says which file it is (tests/smart/page/studio-names.mjs)
   if(JSON.stringify(uploads)!==JSON.stringify([{markdown:'# Owls\n\nhoot\n',check_header:true,name:'owls.md'},
       {markdown:'# Owls\n\nhoot\n',header:{title:'Owls',subtitle:'night birds',note:'',lang:'en',target:'fa'},name:'owls.md'}]))
     throw Error('the upload requests: '+JSON.stringify(uploads));

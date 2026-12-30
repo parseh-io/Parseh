@@ -451,7 +451,7 @@ class TheHarnessesDoNotTouchTheOwnersPreferences(unittest.TestCase):
     harness that serves them must have pointed prefs.STORE at its own tree (tests/configguard.py's rule)."""
 
     def test_every_harness_that_serves_these_pages_redirects_it(self):
-        for name in ("studio_harness.py", "decks_harness.py", "doclinks_harness.py", "cardkit_harness.py"):
+        for name in ("studio_harness.py", "decks_harness.py", "cardkit_harness.py"):
             src = text(ROOT / "tests" / name)
             self.assertRegex(src, r"prefs\.STORE\s*=", name)
         self.assertRegex(text(ROOT / "tests" / "decks.mjs"), r"prefs\.STORE = str\(tmp / \"config\" / \"prefs\.json\"\)")

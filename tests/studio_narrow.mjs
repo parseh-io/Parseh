@@ -446,7 +446,7 @@ try {
       const typo = () => page.evaluate(() => [...document.querySelectorAll('#typobar input, #typobar select, #btn-typo-reset')]
         .filter(e => e.getClientRects().length).length);
       got = await reach('#typobar button, #typobar input, #typobar select');
-      // four: "Linked from" stays with Contents and Glosses on a phone (tests/doclinks.mjs)
+      // four: "Linked from" stays with Contents and Glosses on a phone (tests/smart/page/studio-names.mjs)
       assert(got.shown === 4 && !got.missed.length && await typo() === 0,
              `${at}: the toolbar shows Contents, Glosses, Linked from and Aa, each reached by a tap, and no typography control (${got.shown}, missed ${JSON.stringify(got.missed)})`);
       const barsHeight = (await bars(page)).tool.b;

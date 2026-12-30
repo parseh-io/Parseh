@@ -4047,7 +4047,7 @@ contents, the focus back on ☰, the band's room and the study rail.
 shelf title and chips outweigh the studio's own with `:root:root` and doubled classes rather than removing those
 studio rules in the app mode; a Persian line that ends in English still shows its trailing punctuation by the
 browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
-app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs` (the studio run alone answers 404
+app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs`, today `tests/smart/page/studio-prompt.mjs` (the studio run alone answers 404
 for `/lib/appbridge.js`, which its templates have loaded on every page since 2B).
 
 ## As built (a0.7.2)
