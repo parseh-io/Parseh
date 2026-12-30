@@ -213,7 +213,7 @@ class Report(unittest.TestCase):
         print("\nbrowser lint on today's tests/*.mjs:", ", ".join(f"{k} {len(v)}" for k, v in sorted(by_rule.items())))
         # the cases the audit read by hand were found then (each rule's own test above keeps the lint from going
         # blind); stage 3 moved those suites, and a moved suite has no finding left
-        for moved in ("tests/nastaliq_words.mjs", "tests/latex_sheet.mjs", "tests/video_language.mjs"):
+        for moved in ("tests/nastaliq_words.mjs", "tests/video_language.mjs"):
             self.assertEqual([str(f) for f in findings if f.path == moved], [], moved + " is moved")
         self.assertEqual([f for f in findings if f.rule == "no-checks"], [], "the shared modules are in tests/lib/")
         # strict since stage 3 (a0.8.7): every suite is moved, or named in tests/lib/lint-left.json with its reason

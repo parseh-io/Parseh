@@ -8,8 +8,8 @@ finds out how often (a rate, not a feeling), and `--stress` makes the machine sl
 the suite and everything it starts (the hub, the browser, ffmpeg) are pinned to a few cores that busy loops also
 use, so that every wait in it is a fraction of what it expects.
 
-    python3 tests/repeat.py studio_audio -n 20                  # twenty runs, one after the other, as they are
-    python3 tests/repeat.py studio_audio -n 20 --stress 2       # the same on two cores shared with two busy loops
+    python3 tests/repeat.py reach -n 20                         # twenty runs, one after the other, as they are
+    python3 tests/repeat.py reach -n 20 --stress 2              # the same on two cores shared with two busy loops
     python3 tests/repeat.py reach -n 6 --env REACH_PARTS=slow   # a suite's own selectors are environment variables
     python3 tests/repeat.py arasaac_door -n 30 --env SECTIONS=g --env ARASAAC_DOOR_WHO=phone
 

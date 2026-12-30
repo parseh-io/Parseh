@@ -3,7 +3,7 @@
 language of its front matter (`lang:`), which the editor page and every
 preview carry as a record (markdown/app/server.py prose_record).  The
 browser side -- the ⇤ RTL editor button, the choice remembered per
-document, the face, the panes lined up -- is tests/editor_dir.mjs.
+document, the face, the panes lined up -- is tests/smart/page/studio-editor-dir.mjs.
 
     python3 -m unittest discover -s tests -p test_studio_editor_dir.py
 
