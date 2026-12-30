@@ -41,6 +41,15 @@ def memory():
     return tempfile.mkdtemp(prefix="ps-", dir=shm if os.access(shm, os.W_OK) else None)
 
 
+def first_start():
+    """What Parseh makes at its first start in a new checkout (the studio's faces, the languages' stylesheet: files git
+    ignores), made once, by its own functions (laysetup.py), before anything is forked: tests started together in a new
+    checkout would each be making them, and stop on each other's half-made files."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import laysetup
+    subprocess.run([sys.executable, "-c", laysetup.IGNORED_CODE], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
 def warm():
     """Parseh read once, on the standing clock; the forks start from here."""
     os.environ["TZ"] = "UTC"
@@ -343,6 +352,7 @@ def main():
     if found:
         return 1
     t0 = REAL()
+    first_start()
     warm()
     if a.prove:
         import prove

@@ -9,11 +9,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def everything(words, clock):
-    import sys
     import tempfile
-    sys.path.insert(0, str(HERE.parents[1] / "markdown" / "exlex"))
-    import envsetup
-    envsetup.copy_bundled_fonts(False)          # what Parseh's first start in a new checkout does: not a change a test made
     t0 = clock()
     with tempfile.TemporaryDirectory(prefix="j-") as folder:
         out = os.path.join(folder, "said.json")
