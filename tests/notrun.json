@@ -42,14 +42,6 @@
    "part": "PyTorch and LaBSE fetched and installed",
    "switch": "REAL",
    "why": "downloads the real thing, and a release's tests download nothing: a person runs it when the pinned file changes"
-  },
-  {
-   "side": "browser",
-   "name": "tests/youtube_capture.mjs",
-   "part": "two stretches of a real YouTube video recorded",
-   "switch": "YT_REAL",
-   "tier": "timing",
-   "why": "plays from YouTube: a test asks nobody outside the computer"
   }
  ]
 }
