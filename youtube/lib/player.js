@@ -8308,7 +8308,7 @@
     // the notice under the embedded player: built with the frame's place and not with YouTube's answer, so that it is
     // there whether or not YouTube's script ever arrives
     // (where the video goes to a YouTube tab beside this page, start() decides so and the line is taken off again: below)
-    ytNoticeBuild();
+    if (!(LINK && LINK.likely())) ytNoticeBuild();
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
@@ -8511,7 +8511,7 @@
     // then YouTube's player is not loaded here at all (youtube/lib/ytlink.js decides, once)
     if (LINK && LINK.possible()) {
       // the notice is there while it decides (0.4 s, or 1.5): added after, it moved the text 24 px down (a0.8.8)
-      LINK.start({embed: loadApi, tab: function () {
+      LINK.start({embed: function () { ytNoticeBuild(); measure(); loadApi(); }, tab: function () {
         if (ytNote && ytNote.el) ytNote.el.remove();
         ytNote = null;
         window.onYouTubeIframeAPIReady();

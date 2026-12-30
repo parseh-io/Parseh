@@ -95,7 +95,7 @@ window.YT = {Player: function (el, o) {
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
 // the extension's stand-in, in the page before its scripts, as a content script is
-const EXT = (on, version, access) => `(function () {
+const EXT = (on, version, access, hold = 0) => `(function () {
   var X = window.__ext = {on: ${on}, version: '${version}', access: ${access}, sent: []};
   function reply(m) { m.from = 'parseh-link'; window.postMessage(m, location.origin); }
   X.reply = reply;
@@ -105,7 +105,7 @@ const EXT = (on, version, access) => `(function () {
     var d = e.data;
     if (!X.on || !d || d.to !== 'parseh-link') return;
     X.sent.push(JSON.parse(JSON.stringify(d)));
-    if (d.kind === 'ask') reply({kind: 'hello', v: 1, version: X.version, access: X.access});
+    if (d.kind === 'ask') { const hello = () => reply({kind: 'hello', v: 1, version: X.version, access: X.access}); if (${hold}) setTimeout(hello, ${hold}); else hello(); }
     if (d.kind === 'want') reply({kind: 'waiting'});
   });
 })();`;
@@ -125,7 +125,7 @@ async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, widt
   // the app mode, as a page inside the app sees it: the app's own bridge, window.ParsehApp (the cookie and
   // <html data-app> are the server's, which takes a stray one away outside the app)
   if (app) await ctx.addInitScript(() => { window.ParsehApp = {}; });
-  if (ext) await ctx.addInitScript(EXT(true, ext.version || '0.8.3', ext.access !== false));
+  if (ext) await ctx.addInitScript(EXT(`localStorage.getItem('__gone') !== '1'`, ext.version || '0.8.3', ext.access !== false, ext.hold));
   await ctx.addInitScript(s => {
     try { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {}
   }, storage);
@@ -134,11 +134,14 @@ async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, widt
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://${host}:${port}/youtube/v/${video}/`);
+  await drawn(page);
+  return {ctx, page, api, popups};
+}
+async function drawn(page) {
   await page.waitForFunction(() => document.querySelectorAll('#segs .seg').length === 3);
   await page.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
   // the door drawn once the player is ready: the page left to stand still before it is read
   await still(() => page.evaluate(() => document.body.innerHTML), 'the page drawn', {quiet: 150, ms: 10000});
-  return {ctx, page, api, popups};
 }
 const cmds = page => page.evaluate(() => window.__ext.cmds());
 const panel = page => page.evaluate(() => {
@@ -417,6 +420,24 @@ try {
     ({ctx, page} = await open({...o, watch: true}));
     const at = await page.evaluate(() => __at);
     eq([at.length > 5, Math.max(...at.map(y => Math.abs(y - at.at(-1)))), (await note(page)).shown], [true, 0, true], 'Firefox, ' + what + ': the text keeps its place');
+    await ctx.close();
+  }
+  // THE PANEL FROM THE FIRST FRAME, once a video here went to a YouTube tab (a0.8.8): the extension's answer, held 200 ms,
+  // shrank the picture's place to the panel over text already being read.  Three browsers; what a first opening and an
+  // extension gone since still move is printed
+  const seen = page => page.evaluate(() => ({moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), frames: __at.length > 5, tab: document.documentElement.classList.contains('ytl-tab'),
+    panels: document.querySelectorAll('.ytl-acts').length, picture: !!document.querySelector('#vid iframe.fake-yt'), note: ParsehYtNotice.shown()}));
+  const again = async page => { await page.reload(); await drawn(page); return await seen(page); };
+  const TAB = {moved: 0, frames: true, tab: true, panels: 1, picture: false, note: false}, HERE = {moved: 0, frames: true, tab: false, panels: 0, picture: true, note: true};
+  for (let k = 1; k <= 3; k++) {
+    ({ctx, page} = await open({ext: {hold: 200}, watch: true}));
+    const first = await seen(page);
+    eq({...first, moved: 0}, TAB, `${k}: the first video in a YouTube tab: the panel, once the extension has answered (the text moved ${first.moved} px)`);
+    eq(await again(page), TAB, `${k}: the second opening: the panel from the first frame, and the text has not moved`);
+    await page.evaluate(() => localStorage.setItem('__gone', '1'));
+    const gone = await again(page);
+    eq({...gone, moved: 0}, HERE, `${k}: the extension gone since: the picture and its note are back (the text moved ${gone.moved} px, once)`);
+    eq(await again(page), HERE, `${k}: and it is forgotten: the next opening has the picture from the first frame`);
     await ctx.close();
   }
   await Deno.remove(SIGNED);
