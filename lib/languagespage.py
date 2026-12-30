@@ -21,15 +21,14 @@ its folders, its prompts.  What a module worked out from the table when it was
 imported -- which analyzer reads it -- is the next start's, and a language added
 from this form names no analyzer anyway.
 """
-import contextlib
 import html
-import io
 import os
 import sys
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
+import inproc                                                # noqa: E402
 import langfeatures                                          # noqa: E402
 import langprompts                                           # noqa: E402
 import languages                                             # noqa: E402
@@ -89,9 +88,8 @@ def add(body, where=""):
     the refusal or the list of what it wrote and what is left to write."""
     import newlang
     argv = _argv(body)
-    out, err = io.StringIO(), io.StringIO()
     try:
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with inproc.captured() as (out, err):           # this thread's words only
             rc = newlang.main(argv)
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 1
