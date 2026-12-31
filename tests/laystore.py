@@ -70,7 +70,7 @@ def parts(everything=False):
     for name in setups.full_dictionaries():
         code, _, own = name.partition(".")
         kind, _, key = own.partition(".")
-        ask = ["lib/owndict.py", "%s.%s" % (code, key)] if kind == "own" else call("soundlist", "build('%s.%s')" % (code, key)) if kind == "sounds" else ["lib/getdict.py", name]
+        ask = ["lib/owndict.py", "%s.%s" % (code, key)] if kind == "own" else call("soundlist", "build('%s.%s')" % (code, key)) if kind == "sounds" else call("getdict", "build('%s')" % name)
         out.append(("dictionary " + name, "dict/%s.db" % name, ask))
     for f in sorted((small / "corpus").glob("*.jsonl.xz")):
         a, b = f.name[:-len(".jsonl.xz")].split("-")
