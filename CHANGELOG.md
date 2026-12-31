@@ -12,9 +12,9 @@
 - Two computers: the edit made last stays; a lent job lost to a newer edit says so; a sync no longer waits for other programs' writing
 - Pages left open follow a sync when you come back to them: Texts, names, Your words, the studio's documents
 - App: adding a file says how the add stands after Parseh was killed, and keeps «Replace it» and «Keep both»
-- App: an add that Parseh was killed in leaves no working files behind; a book left without its reader gets it at the next start
+- App: an add or a replace that Parseh was killed in is finished or cleared at the next start; a book left without its reader gets it then
 - App: buttons, fields and links large enough for a finger; the study card fits with Android's largest letters
-- Words on a phone held sideways: what an answer says stands under the exercise, never over the buttons
+- Words on a phone held sideways: what an answer says stands under the exercise, never over the buttons; the first press on «Check» answers
 - App and phone: the text no longer moves as a page, an editor or a video opens; a tap or a held finger on a phrase always answers
 - Books and videos: the page no longer goes after the narration or the played line while a phrase's cloud is open
 - Get everything, installs, counts and downloads go on after a stop, a kill or a lost answer, and say where they stand
