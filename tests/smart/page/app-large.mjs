@@ -40,7 +40,9 @@ for (const zoom of ['100', '200']) for (const [who, scene, names] of [['a deck',
         for (const side of ['the question', 'the answer']) {
           if (side === 'the answer') { await t.turn('phone'); await t.settle();
             await t.press(await t.see(() => { const e = ['#btn-show', '#btn-check', '#cram-show', '#cram-check'].map(s => document.querySelector(s)).find(e => e && e.getClientRects().length && !e.disabled); return e && '#' + e.id; }));
-            await t.settle(); }
+            await t.settle();
+            const left = await t.see(() => ['#btn-show', '#btn-check', '#cram-show', '#cram-check'].filter(s => { const e = document.querySelector(s); return e && e.getClientRects().length && !e.disabled; }));
+            b.add('the card is answered: what asked for its answer is gone', `letters ${size}, ${name || 'Words'}`, left, 1); }
           for (const form of PHONES) { await t.turn(form); await t.settle();
             const {w, h} = FORMS[form], at = `letters ${size}, ${form}, ${name || 'Words'}, ${side}`, m = await see(t, w, h);
             b.is('the buttons are there', at, m.keys > 0); b.is('the page is as wide as the screen', at, m.wide <= 1 && m.seen <= w + 1, [m.wide, m.seen]); b.add('nothing of it is past the screen', at, m.past, 1);
