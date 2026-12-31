@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.8 — not yet released
+## a0.8.8 — 31 December 2026
 
 - **You choose which computer does the heavy work.** Glossing, transcribing, building, estimating and aligning can run on this computer or on a paired one, and the page lists them before you press, with what each has and how long a gloss takes there where that was measured. It says where the work is while it runs, and afterwards which computer made a gloss or a transcript. Nothing changes by itself: a computer that does not answer is said, and you choose again. Until now a job left only a computer that could not do it. [Where it runs](../getting-started/several-computers.md#where-it-runs).
 - **The writing model installs whole, in one press.** Its step in **Settings → Reading help** and its card in **Settings → Models** say the two things it is made of, the model and the program it runs in, which are here and how big they are. One press installs what is missing, and a line says how far it is. On most computers the program comes ready-made, so no compiler is needed. [What gets installed](../lookup-and-languages/models.md#what-gets-installed).
