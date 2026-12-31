@@ -2787,8 +2787,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
         got = G.read_sentence("tr", "en", "Annem uyurken ben geldim.", [[0, 13], [14, 25]],
                               levels=["dictionary", "analyzer"])["chunks"][0]["en"]
         self.assertTrue(got.startswith("while my mother"), got)
-        self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
-                                     "While opening the door, I saw him.")[0][0], "while opening the door")
+        # which of the two words is the dictionary's day or the model's, and not this test's
+        self.assertIn(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                  "While opening the door, I saw him.")[0][0].casefold(), ("while opening the door", "when opening the door"))
 
     def test_a_writing_that_drops_the_subordinator_is_refused(self):
         # the writer's check, with NOTHING installed (no dictionary, no model): a writing whose words do not say the

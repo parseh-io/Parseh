@@ -89,8 +89,8 @@ python3 tests/laysetup.py full /dev/shm/parseh-cut --from ~/parseh-everything
 cd /dev/shm/parseh-cut && python3 tests/smallparts.py cut
 ```
 
-and `tests/small` of that copy goes in place of the checkout's. The first command fetches every dictionary and model (tens of
-gigabytes with what is thrown away again); the last runs the modules that show the small parts against the real ones, keeps every row and every
+and `tests/small` of that copy goes in place of the checkout's. The first command fetches every dictionary and model (17 GB
+stay; it took half an hour on 2026-12-31); the last runs the modules that show the small parts against the real ones, keeps every row and every
 answer they read, asks each question again of what it kept, and says any that is answered otherwise. A dictionary built today is
 not the one of last month: a test that a newer one contradicts asks too much of it, and is written again.
 
