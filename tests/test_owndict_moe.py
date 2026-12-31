@@ -16,6 +16,9 @@ from xml.sax.saxutils import escape
 HERE = os.path.dirname(os.path.realpath(__file__))
 import owndict                                                  # noqa: E402
 from test_owndict import Own                                    # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 COLS = ["字詞名", "辭條別名", "字數", "字詞號", "部首字", "總筆畫數", "部首外筆畫數", "多音排序", "注音一式",
         "變體類型 1:變 2:又音 3:語音 4:讀音 5:或讀", "變體注音", "漢語拼音", "變體漢語拼音", "相似詞", "相反詞", "釋義",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The jobs a device sends (a0.7.1, lane 4B; docs/app-ui.md "The jobs a device sends (4B)").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_jobs_device.py
+    python3 -m unittest tests/test_jobs_device.py
 
 Two installs in one process (tests/syncfake.py): C, a computer that accepts, and D, a device that only
 calls.  Whisper is a stand-in module put in sys.modules["sttjobs"] (it writes the transcript a real run

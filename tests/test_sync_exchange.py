@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The exchange of sync (lib/syncexchange.py, lane B; docs/sync.md).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_exchange.py
+    python3 -m unittest tests/test_sync_exchange.py
 
 Two temporary installs (tests/syncfake.py) wired together in one process,
 each with its own shelves, config stores and change log, written through the

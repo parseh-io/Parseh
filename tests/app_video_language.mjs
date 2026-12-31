@@ -14,7 +14,7 @@
        its videos shelf shows the video under Arabic, and nothing was asked;
      * the hashes agree on both sides at the end.
 
-     CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_video_language.mjs */
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_video_language.mjs */
 import { startDevice, PY, settle } from './lib/applaunch.mjs';
 import { check, until, failed, sleep, done } from './lib/check.mjs';
 

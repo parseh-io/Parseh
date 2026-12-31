@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A PACK BUILT WITH THE ANALYZER INSTALLED AND NO DICTIONARY OF THE LANGUAGE (a0.8.7, the tests reworked: the installed
-tier).
+"""A PACK BUILT WITH THE ANALYZER INSTALLED AND NO DICTIONARY OF THE LANGUAGE (a0.8.7).
 
 a0.8.5 and a0.8.6 were released with this build failing: a Persian-English pack built where Settings' Linguistic
 analysis has Persian (or Arabic, whose analyzer comes with the same runtime) and the reading help has no dictionary
@@ -8,26 +7,23 @@ of the language ended "The last build failed: '_Builder' object has
 no attribute 'by_head'".  The analyzer's roles pass (wordpack._Builder.roles, the analyzer at the build) reads the
 dictionary's headwords for a word the pack does not teach, and the builder keeps them only when it has a dictionary.
 A build with no dictionary is a supported one (a pair that is not thin never fetches it; a thin one built offline
-goes on without it), and no hermetic test could see the fault: they run with no analyzer, where the pass returns at
-once.  This test runs the whole build, with the real analyzer, once without the dictionary and once with it, and an
-Arabic-English one without its dictionary.
-
-It needs the parts analysis:fa and dict:fa (tests/parts.py); where they are not filled it is skipped, and says so.
+goes on without it), and a test with no analyzer cannot see the fault: the pass returns at
+once.  This test runs the whole build, with what the real analyzers answered to these sentences and the Persian entries of
+tests/small, once without the dictionary and once with it, and an Arabic-English one without its dictionary.
 """
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-PARSEH_TIER = "installed"
-PARSEH_PARTS = ("analysis:fa", "dict:fa")
-
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-import parts  # noqa: E402
+import installed                                                 # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 FA = [("من هر روز به مدرسه می‌روم.", "I go to school every day."),
       ("او در را بست.", "He closed the door."),
@@ -51,15 +47,7 @@ AR = [("أنا أذهب إلى المدرسة كل يوم.", "I go to school eve
       ("هو أعطاني الكتاب.", "He gave me the book."), ("نمشي في الحديقة كل يوم.", "We walk in the park every day.")] * 3
 
 
-class WithTheRealAnalyzer(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.placed = parts.need(*PARSEH_PARTS)          # SkipTest, with the reason and the step, where absent
-        import analyzer
-        if not analyzer.available("fa"):
-            raise AssertionError("analysis:fa is filled, yet the analyzer says it is not available: the copy is "
-                                 "broken (python3 tests/parts.py status)")
-
+class WithTheAnalyzer(unittest.TestCase):
     def setUp(self):
         import books, corpus, getarasaac, getsyn, lookup, wordpack, wordstore, ytpages
         self.corpus, self.lookup, self.wordpack = corpus, lookup, wordpack
@@ -114,16 +102,11 @@ class WithTheRealAnalyzer(unittest.TestCase):
         self.assertGreater(c.execute("SELECT COUNT(*) FROM word").fetchone()[0], 0)
 
     def test_with_the_dictionary_the_pack_is_built_and_keeps_roles(self):
-        for path in self.placed["dict:fa"]:
-            shutil.copy(path, self.dirs["dict"])            # a copy: the build never writes the kept part
+        shutil.copy(os.path.join(installed.folder("dict"), "fa.db"), self.dirs["dict"])
         c = self.build()
         self.assertGreater(c.execute("SELECT COUNT(*) FROM role").fetchone()[0], 0)
 
     def test_an_arabic_pack_with_no_dictionary_is_built(self):
-        import analyzer
-        if not analyzer.available("ar"):
-            raise AssertionError("analysis:fa's runtime is here, yet Arabic's analyzer (Farahidi, in that runtime) is "
-                                 "not available: the copy is broken (python3 tests/parts.py status)")
         self.write_corpus("ar", AR)
         c = self.build("ar")
         self.assertGreater(c.execute("SELECT COUNT(*) FROM word").fetchone()[0], 0)

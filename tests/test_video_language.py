@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A video's language (a0.7.3, P2; the owner's point 9: a Persian video filed under English).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_video_language.py
+    python3 -m unittest tests/test_video_language.py
 
   * lib/scriptguess.py: a transcript mostly in another script than the chosen language's is named, whatever the
     chosen language's `chars` (English has none); the same script, a mixed text or too little text says nothing;

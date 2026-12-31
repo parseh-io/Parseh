@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE SECTIONS OF THE OLD SWEEP THAT NEED A REAL PROGRAM (a0.8.8): LaTeX, texlua, fc-list, and a real dictionary where this
-computer has one.  Started by journey/core-programs.mjs, one part a process, in a folder of its own; the rest of the sections are
+"""THE SECTIONS OF THE OLD SWEEP THAT NEED A REAL PROGRAM (a0.8.8): LaTeX, texlua, fc-list, and a real dictionary's
+entries.  Started by journey/core-programs.mjs, one part a process, in a folder of its own; the rest of the sections are
 fn/core-whole-….  Internal: under tests/, which no release carries.
 
     python3 tests/smart/whole_programs.py PART FOLDER     PART: scripts lua languages books studio build dictionary certificates
@@ -152,10 +152,9 @@ def studio():
 
 
 def dictionary():
-    """The sections that ask a real dictionary, with those of this computer."""
-    where = os.environ.setdefault("PARSEH_TEST_DICT", os.path.join(ROOT, "dict"))
-    if not glob.glob(os.path.join(where, "*.db")):
-        return skip("no dictionary on this computer: nothing is asked of a real one")
+    """The sections that ask a real dictionary: its own entries, kept in tests/small (tests/smallparts.py)."""
+    import smallparts
+    W.DICTIONARIES[0] = str(smallparts.dictionaries())
     for name in ("chunks", "lookup", "server"):
         spec = importlib.util.spec_from_file_location("whole_" + name, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fn", "core-whole-%s.py" % name))
         spec.loader.exec_module(importlib.util.module_from_spec(spec))

@@ -43,12 +43,21 @@ def the_writer():
     return (model, python) if os.path.isfile(model) and os.path.isfile(python) else None
 
 
+def _lacks(test, what):
+    """The part is not here: a test about the computer's own installs is not run, and says so; one that shows the small parts
+    (tests/smallparts.py) has all it asks for in the repository, so there it is a fault of tests/small."""
+    import smallparts
+    if smallparts.shown():
+        raise AssertionError("tests/small lacks what this test %s: cut it again (tests/README.md)" % what)
+    test.skipTest(what)
+
+
 def needs_dictionaries(test, *codes):
     """The installed dictionaries of `codes` (dict/<code>.db)."""
     import lookup
     missing = [c for c in codes if not os.path.exists(lookup.path_for(c))]
     if missing:
-        test.skipTest("needs the installed %s dictionar%s (%s)" % (
+        _lacks(test, "needs the installed %s dictionar%s (%s)" % (
             ", ".join(missing), "y" if len(missing) == 1 else "ies",
             ", ".join(os.path.relpath(lookup.path_for(c), os.path.dirname(lookup.DICT_DIR)) for c in missing)))
 
@@ -61,7 +70,7 @@ def needs_writer(test, code="fa"):
     except Exception:           # noqa: BLE001
         ok = False
     if not ok:
-        test.skipTest("needs the installed writing model (glossmodel/)")
+        _lacks(test, "needs the installed writing model (glossmodel/)")
 
 
 def needs_lexicon(test, *pairs):
@@ -70,28 +79,9 @@ def needs_lexicon(test, *pairs):
     import glosslexicon
     missing = [p for p in pairs if not os.path.exists(glosslexicon.path_for(*p))]
     if missing:
-        test.skipTest("needs the lexicon data of %s (%s)" % (
+        _lacks(test, "needs the lexicon data of %s (%s)" % (
             ", ".join("%s-%s" % p for p in missing),
             ", ".join(os.path.relpath(glosslexicon.path_for(*p), ROOT) for p in missing)))
-
-
-def needs_pack(test, code, gloss):
-    """A real pack of words of a pair (corpus/<code>-<gloss>.words.db), whose sentences weigh a word's meanings: shown to
-    THIS test alone, since every other says what is so without one.  Only one tests/packs.json names, from a kept store
-    (PARSEH_TEST_STORE); it is only read."""
-    from unittest import mock
-
-    import parts
-    import wordpack
-    name = "%s-%s.words.db" % (code, gloss)
-    at = [os.path.join(s, "corpus", name) for s in os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep) if s]
-    at = [p for p in at if os.path.exists(p) and parts.may_have(p)]
-    if not at:
-        test.skipTest("needs the pack of words %s-%s that tests/packs.json names (corpus/%s of PARSEH_TEST_STORE)" % (code, gloss, name))
-    real = wordpack.path_for
-    p = mock.patch.object(wordpack, "path_for", lambda c, g: at[0] if (c, g) == (code, gloss) else real(c, g))
-    p.start()
-    test.addCleanup(p.stop)
 
 
 def needs_git(test):
@@ -111,7 +101,7 @@ def needs_analyzer(test, code, syntax=False):
     except Exception:           # noqa: BLE001
         ok = False
     if not ok:
-        test.skipTest("needs an installed analyzer that reads %s%s (analysis/)" % (code, " with syntax" if syntax else ""))
+        _lacks(test, "needs an installed analyzer that reads %s%s (analysis/)" % (code, " with syntax" if syntax else ""))
 
 
 def needs_sentence_model(test):
@@ -122,16 +112,4 @@ def needs_sentence_model(test):
     except Exception:           # noqa: BLE001
         ok = False
     if not ok:
-        test.skipTest("needs the installed sentence model (sentmodel/)")
-
-
-def needs_installed(test, *kinds):
-    """Each installed folder of `kinds` (tests/setups.py INSTALLED: analysis, stt, sentmodel, glossmodel, corpus,
-    mt) holds something, where the test reads it (the runner's sandbox shows the set-up's): for a test proved
-    only with those installed, not narrowed further.  In the bare set-up it skips and names what is missing."""
-    import sandbox
-    import setups
-    missing = [k for k in kinds if not setups._full(str(sandbox.place(k)))]
-    if missing:
-        test.skipTest("needs installed: %s (the full set-up)" % ", ".join(missing))
-
+        _lacks(test, "needs the installed sentence model (sentmodel/)")

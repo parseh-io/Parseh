@@ -3,7 +3,7 @@
 """A transcription lent by its sound (lib/syncjobs.py kind "transcribe",
 lib/sttjobs.py lend_ask / lend_look / run_lent; a0.7.0 lane D2).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_jobs_stt.py
+    python3 -m unittest tests/test_sync_jobs_stt.py
 
 Two installs in one process (tests/syncfake.py).  B has no Whisper and "send"
 on; A has one and "accept" on.  B's add-page job takes the recording exactly

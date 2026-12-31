@@ -84,7 +84,7 @@ class Written(unittest.TestCase):
         written.WRITTEN_ENTRIES = True
         self.assertEqual(written.entries("fa", "en", "اعتنا")[0]["batch"], "enum")
 
-    # THE DATABASE'S FOURTEEN COLUMNS (agreed with lane distil 2026-12-24: ~/.cache/parseh-a087-distil/targeted/FORM.md)
+    # THE DATABASE'S FOURTEEN COLUMNS (2026-12-24)
     PROOF = {"ref": "written:w-model:tr-b01", "check": "kept", "checker": "c-model", "writer_effort": "low",
              "checker_effort": "low"}
     FOURTEEN = [

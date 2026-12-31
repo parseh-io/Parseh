@@ -17,6 +17,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 import glossgrammar as G  # noqa: E402
 import glossphrase  # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 
 def setUpModule():

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A device's books brought up to the installed version (a0.8.7; lib/readerpass.py, lib/readerfiles.py).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests.test_app_readers
+    python3 -m unittest tests.test_app_readers
 
 An app's update replaces Parseh's files and leaves every book's reader as the older version built it.  After the first
 page, a device builds each such reader again, once, one at a time, the smallest book first; a reader takes the old one's

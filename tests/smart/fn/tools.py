@@ -606,7 +606,7 @@ def _(t):
     t.eq(said[-1], "nothing to take out or put in", "and a second time there is nothing to do")
 
 
-@test("the plain modules: those that wanted an installed part, once more where it is; what is left says why, and a store without them is one red")
+@test("the plain modules: each of their tiers once, what is said as it ends, and what one could not be asked with why")
 def _(t):
     import contextlib
     import io
@@ -618,23 +618,47 @@ def _(t):
     def one(name, *not_run):
         return {"file": "tests/%s.py" % name, "test": name, "kind": "E", "ms": 1, "checks": [{"name": "x", "ok": True, "seen": None}], "notRun": list(not_run)}
 
-    def play(cwd, mine, tier, at_once, folder, started, *more):
-        asked.append((str(cwd), list(mine), tier, more))
-        return [] if tier != "full" else [one("test_a", "no dictionary", "no web"), one("test_b")] if not more else [one("test_a", "no web")]
+    def play(mine, tier, at_once, _folder, _started):
+        asked.append((list(mine), tier, at_once))
+        return [one("test_a", "no web"), one("test_b")] if tier == "full" else []
+    with mock.patch.object(modules, "play", play), mock.patch.object(modules, "names", lambda: ["test_a", "test_b"]), contextlib.redirect_stdout(io.StringIO()):
+        got = modules.everything([], str(t.tmp), 3, lambda: 0, None, lambda *x: said.extend(x))["said"]
+    t.eq(asked, [(["test_a", "test_b"], "full", 3), (["test_a", "test_b"], "installed", 3), (["test_a", "test_b"], "timing", 1)], "all of them, each tier")
+    t.eq([(x["test"], x["notRun"]) for x in got], [("test_a", ["no web"]), ("test_b", [])], "what it wanted is said")
+    t.eq(said, got, "each is written as it ends")
 
-    def poor(_folder, _stores):
-        raise RuntimeError("it has no dict/fa.db")
 
-    def run(store, laid=lambda _folder, _stores: "/there"):
-        said.clear()
-        asked.clear()
-        with mock.patch.dict(os.environ, {"PARSEH_TEST_STORE": store}), mock.patch.object(modules, "play", play), mock.patch.object(modules, "names", lambda: ["test_a", "test_b"]), \
-                mock.patch.object(modules, "laid", laid), contextlib.redirect_stdout(io.StringIO()):
-            return modules.everything([], str(t.tmp), lambda: 3, lambda: 0, None, lambda *x: said.extend(x))["said"]
-    t.eq([(x["test"], x["notRun"]) for x in run("")], [("test_a", ["no dictionary", "no web"]), ("test_b", [])], "without a store: each part it wanted is said")
-    t.eq([(x["test"], x.get("notRun", [])) for x in run("/store")], [("test_a", ["no web"]), ("test_b", []), ("test_a, with the installed parts", [])], "with one: only what cannot be there either")
-    t.eq([a for a in asked if a[3]], [("/there", ["test_a"], "full", ("--setup", "full")), ("/there", ["test_a"], "installed", ("--setup", "full"))], "only those that wanted something, in the copy")
-    t.eq(len(said), 3, "each is written as it ends")
-    got = run("/store", poor)
-    t.eq([(x["test"], [(c["ok"], c["seen"]) for c in x["checks"]]) for x in got if x["test"] == "the modules"], [("the modules", [(False, "it has no dict/fa.db")])], "a store without them")
-    t.eq([x["test"] for x in got][:2], ["test_a", "test_b"], "and what was played before stays")
+def the_run():
+    """tests/smart/run.py, by its file: tests/ has a run.py too."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("smart_run", os.path.join(os.path.dirname(fn.__file__), "run.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@test("the last line of a run: how many checks, how many red, how many could not be asked here")
+def _(t):
+    run = the_run()
+    ok, bad = {"name": "x", "ok": True, "seen": None}, {"name": "y", "ok": False, "seen": 1}
+    rec = {"said": [{"file": "a", "test": "a", "kind": "A", "ms": 1, "checks": [ok, ok]}, {"file": "b", "test": "b", "kind": "C", "ms": 1, "checks": [], "notRun": ["no Safari", "no model"]}], "seconds": {"all": 2}}
+    said = []
+    t.eq(run.tell(rec, say=said.append), 0, "no red")
+    t.eq(said, ["NOT RUN HERE: b · b: no Safari", "NOT RUN HERE: b · b: no model", "green: 2 checks (2 of functions, 0 of pages, 0 of journeys), 0 red, 2 not run here; all 2.0 s"], "each named, then all counted")
+    del said[:]
+    run.tell({**rec, "said": rec["said"][:1]}, say=said.append, part="journeys")
+    t.eq(said, ["green: journeys, 2 checks, 0 red, 0 not run here; all 2.0 s"], "a part of it the same")
+    del said[:]
+    t.eq(run.tell({"said": [{"file": "a", "test": "a", "kind": "A", "ms": 1, "checks": [ok, bad]}], "seconds": {}}, say=said.append), 1, "a red")
+    t.has(said[-1], "RED: 2 checks (2 of functions, 0 of pages), 1 red, 0 not run here", "is counted")
+
+
+@test("the kept installs' writing model is handed over where both of its parts are there")
+def _(t):
+    import modules
+    t.eq(modules.writer(str(t.tmp)), None, "none")
+    for rel, text in (("glossmodel/writing.json", '{"path": "m.gguf"}'), ("glossmodel/m.gguf", "x"), ("llm-scoring/runtime/bin/python3", "")):
+        t.eq(modules.writer(str(t.tmp)), None, "not all of it: before " + rel)
+        (t.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+        (t.tmp / rel).write_text(text, encoding="utf-8")
+    t.eq(modules.writer(str(t.tmp)), (str(t.tmp / "glossmodel/m.gguf"), str(t.tmp / "llm-scoring/runtime/bin/python3")), "its file, from the folder its record is in, and its Python")

@@ -80,34 +80,36 @@ release updated to this one (step 5).
 
 ## Before you start
 
-- **The checkout**, on `main`, up to date with GitHub (`git pull`), with
-  the right to push to it.
-- **Parseh's environment** on the terminal's path, so that `python3` is the
-  environment's and `deno` is there. From the checkout:
+**The check runs on any computer, from the repository alone.** Whoever has a fork can make it as the owner does; nothing
+of it is on one person's disk. What it needs, once:
+
+- **The checkout**, with its tags (`git fetch --tags`: one test builds what an older version built). To release, on
+  `main`, up to date with GitHub (`git pull`), with the right to push to it.
+- **Parseh's environment**, which `./install.sh` makes from `environment.yml` (Python 3.12, deno and what Parseh reads with), first on
+  the terminal's path. TeX Live is the system's own: `./install.sh` says what it lacks, and what cannot be printed without it is said by the check. From the checkout:
 
   ```bash
-  export PATH="$(dirname "$(python3 lib/runtime.py python)"):$PATH" PARSEH_PYTHON="$(python3 lib/runtime.py python)"
+  export PATH="$(dirname "$(python3 lib/runtime.py python)"):$PATH"
   ```
 
-- **A Chromium** for the browser suites, named by `CHROME_BIN`. The one
-  Playwright downloaded does:
+- **A browser, and the four real programs that are asked whether they start.** One command fetches them, from the public
+  sources Parseh's own Settings pages use, into a folder of yours outside the checkout (about 1.8 GB). It says what each is made of
+  in `laid.json`, and asked again it goes on from where it was:
 
   ```bash
-  export CHROME_BIN="$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1)"
+  python3 tests/laystore.py ~/parseh-tests
+  export PARSEH_TEST_STORE=~/parseh-tests
   ```
 
-  (Any Chrome or Chromium the system has does as well:
-  `export CHROME_BIN=/usr/bin/chromium`, say.)
-- **The browsers are never fetched with `playwright install`**, in any form: it deleted the Chromium the tests use
-  (2026-12-24). `tests/README.md` says how one is put back by hand.
-- **A WebKit** (Safari's engine) for `tests/ipad_narration.mjs` and `tests/words_ipad.mjs`: Playwright 1.52's own build.
-  Where it cannot be had (Ubuntu 26.04) the check names the two as not run: an iPad's narration, and its Words page held
-  sideways, are then held by nothing.
-- **What is installed**, kept for the tests in one folder and named by `PARSEH_TEST_STORE` (on the owner's computer
-  `~/.cache/parseh-a088-tests/store`): laid out as a Parseh tree (`dict/`, `analysis/`, `corpus/`, `mt/`, `stt/`,
-  `sentmodel/`, `glossmodel/`, `llm-scoring/runtime`), and only ever read. **Nothing of the owner's books or videos may be in it**, nor a pack of words
-  made with them: a pack is opened only when `tests/packs.json` names it with its sum.
-- **A temporary folder in memory**, short, and gone after the check:
+  The browser is Chrome for Testing, the build Google publishes for tests, pinned (`tests/chromium.py`); `CHROME_BIN`
+  names another. The four are a translator in the browser, OPUS-MT's published files, the Arabic analyzer and a writing model: without
+  them the few tests that ask them are `NOT RUN HERE`. Everything else a test wants of a dictionary, an analyzer or a model is in the
+  repository (`tests/small`). **A test downloads nothing.**
+- **Never `playwright install`**, in any form: before it fetches, it deletes the browsers of every other version (2026-12-24).
+- **What some systems do not have**, each said by the check where it is missing: Playwright's WebKit (Safari's engine),
+  which it does not offer for Ubuntu 26.04, so that an iPad's narration, and its Words page held sideways, are then held by nothing;
+  and a Firefox, for three tests (`PARSEH_TEST_SYSTEM_FIREFOX=1` lets them start the computer's own, unseen, on a new empty profile).
+- **A temporary folder**, short, in memory where there is one (Linux: `/dev/shm`), and gone after the check:
 
   ```bash
   mkdir -p /dev/shm/parseh-check && export TMPDIR=/dev/shm/parseh-check
@@ -129,6 +131,9 @@ release updated to this one (step 5).
   everything it kept) is held by `tests/mobile_pages.mjs`, whose `update`
   part runs in step 1.
 - **An hour** for the check (step 1), with nothing else running; a red mended means running it again.
+
+What this page says of Parseh-mine, of ports 7654 and 7655 and of publishing is about the owner's releases of Parseh. A
+fork has none of it.
 
 ## Running tests while building
 
@@ -196,11 +201,10 @@ spells it (`cat VERSION`), and `<previous>` with the last published release.
 took 41 minutes alone (2,440.8 s on 2026-12-30, on 24 cores), and 61 with other lanes at work beside it.
 
 1. A clean checkout of the commit you mean to release (`git status --short` prints nothing), and the environment of
-   [Before you start](#before-you-start), with two more. The Firefox is the computer's own, started unseen on a new
-   empty profile for three tests that need one; nothing is ever installed into it (the owner, 2026-12-30).
+   [Before you start](#before-you-start), with the Firefox: nothing is ever installed into it (the owner, 2026-12-30).
 
    ```bash
-   export PARSEH_TEST_STORE=~/.cache/parseh-a088-tests/store PARSEH_TEST_SYSTEM_FIREFOX=1 NO_COLOR=1
+   export PARSEH_TEST_SYSTEM_FIREFOX=1 NO_COLOR=1
    ```
 
 2. The check:
@@ -213,10 +217,10 @@ took 41 minutes alone (2,440.8 s on 2026-12-30, on 24 cores), and 61 with other 
    line: functions and pages, plain modules, old suites, journeys. Then *THE WHOLE RUN*: every red with what was seen, a
    line `NOT RUN HERE: which: why` for each thing this computer could not be asked, and last
 
-   > green: 59195 checks (11521 of functions, 29624 of pages, …), 0 red; …
+   > green: 59195 checks (11521 of functions, 29624 of pages, …), 0 red, 6 not run here; …
 
    **The gate is that line: `green`, `0 red`,** and *exit 0*. A store that was written to meanwhile, a
-   checkout that changed, a part that broke are reds too.
+   checkout that changed, a part that broke are reds too. The number after it is that of the `NOT RUN HERE` lines.
 
 4. **A red stops the release.** It is read and mended as [No red is carried](#no-red-is-carried) says, committed, and
    the check begins again at 1, however narrow the mend; so also for a fault found in a rehearsal (its own, a new
@@ -225,7 +229,7 @@ took 41 minutes alone (2,440.8 s on 2026-12-30, on 24 cores), and 61 with other 
 5. **The `NOT RUN HERE` lines go to the owner with the release**, as printed. None stops it; a new one is explained.
 
 **What it is made of.** The function, page and journey tests of `tests/smart/`; the plain Python modules, which
-`tests/run.py` still runs for it, and which are played once more with the store's parts where they asked for one; and
+`tests/run.py` still runs for it; and
 the old browser suites that `tests/smart/carries.txt` lists, a line for each: its name alone (it *rides* the tests'
 clock), `real` (it runs in real time, by itself), or `never` and why (it is a `NOT RUN HERE`). A suite that is not
 listed there is not in the check.

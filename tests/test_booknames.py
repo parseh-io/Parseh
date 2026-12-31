@@ -11,7 +11,6 @@ corrected; no gloss touched by any change; every later glossing job hands the en
 (a word taken off never put back by the names pass, even after the pass's version changes); "Gloss those passages
 again" glosses those passages alone.  Standard library only, no model: the engine is the seam's stand-in.
 """
-import json
 import os
 import shutil
 import tempfile
@@ -25,6 +24,10 @@ import glossjob                   # noqa: E402
 import tasks                      # noqa: E402
 import test_glossregion as T      # noqa: E402,F401  (the paths of lib/ and youtube/lib/)
 import booknames                  # noqa: E402
+import installed                 # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 import modtemp                     # noqa: E402  its own stores, removed when it ends
 glossjob.PACE_STORE = os.path.join(modtemp.folder("parseh-pace-"), "glosspace.json")
@@ -218,17 +221,11 @@ class TheEngineGlossesItAsAWord(unittest.TestCase):
     """THROUGH THE REAL PATH, with core's door (context["not_names"], dd732064) and a real dictionary: the page's door
     takes a name off -> glossing.json -> a glossing job -> the real glossing.gloss_units.  Beside it the same job on the
     list as it was, where the word is a name.  Persian (سارا: the list alone makes it a name) and Italian (Rosa, a
-    capital mid-sentence: the capital alone would make it a name again, which only core's door prevents).  Skipped,
-    naming why, until lib/glossing.py reads not_names, and where no dictionary is given (PARSEH_TEST_DICT=<a folder
-    holding fa.db and it.db>, default core's cache, read only)."""
+    capital mid-sentence: the capital alone would make it a name again, which only core's door prevents).  The
+    dictionaries are the entries kept in tests/small."""
 
     def ready(self, code):
-        src = open(os.path.join(ROOT, "lib", "glossing.py"), encoding="utf-8").read()
-        if "not_names" not in src:
-            self.skipTest("waiting for core's commit: lib/glossing.py does not read context['not_names'] yet")
-        given = os.environ.get("PARSEH_TEST_DICT") or os.path.expanduser("~/.cache/parseh-a087-core/dict")
-        if not os.path.isfile(os.path.join(given, code + ".db")):
-            self.skipTest("no %s dictionary given (PARSEH_TEST_DICT=<a folder holding %s.db>)" % (code, code))
+        given = installed.folder("dict")
         import lookup
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
@@ -251,8 +248,7 @@ class TheEngineGlossesItAsAWord(unittest.TestCase):
         def back():
             lookup.DICT_DIR, tasks.STORE, glossjob.REBUILD, glossing.gloss_units = old
         self.addCleanup(back)
-        if not glossjob.installed(code, "en")["can"]:
-            self.skipTest("the %s dictionary given does not gloss here: %s" % (code, glossjob.installed(code, "en")["say"]))
+        self.assertTrue(glossjob.installed(code, "en")["can"], glossjob.installed(code, "en")["say"])
 
     def gloss(self, book, word, spelt, off):
         d = os.path.join(self.td, "off" if off else "kept", os.path.basename(book))

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A job lent between two REAL installs, paired over real TLS (lib/syncjobs.py, lane D).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_jobs_end_to_end.py
+    python3 -m unittest tests/test_sync_jobs_end_to_end.py
 
 Each install is a serve.py process in its own temporary tree
 (tests/sync_harness.py).  B has "send" on and cannot build a book's PDF; A can,

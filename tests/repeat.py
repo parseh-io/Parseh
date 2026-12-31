@@ -13,12 +13,10 @@ use, so that every wait in it is a fraction of what it expects.
     python3 tests/repeat.py mobile_pages -n 6 --env MOBILE_PARTS=shelf   # a suite's own selectors are environment variables
     python3 tests/repeat.py arasaac_door -n 30 --env SECTIONS=g --env ARASAAC_DOOR_WHO=phone
 
-Each run's log is kept in the folder printed first.  Needs `deno` on the path and CHROME_BIN (docs/releasing.md,
-"Before you start"); the stress needs `taskset` (Linux).  Exit status 0 when every run was green.
+Each run's log is kept in the folder printed first.  Needs `deno` on the path and a Chromium (tests/chromium.py); the stress needs `taskset` (Linux).  Exit status 0 when every run was green.
 """
 import argparse
 import collections
-import glob
 import os
 import re
 import shutil
@@ -27,15 +25,10 @@ import sys
 import tempfile
 import time
 
+import chromium
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BAD = re.compile(r"FAIL|Error|error:|not ok|timed out", re.I)
-
-
-def chrome():
-    if os.environ.get("CHROME_BIN"):
-        return os.environ["CHROME_BIN"]
-    found = sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome")))
-    return found[-1] if found else ""
 
 
 def cores(want):
@@ -74,8 +67,7 @@ def main(argv=None):
     if not deno:
         sys.exit("deno is not on the path (docs/releasing.md, 'Before you start')")
     env = dict(os.environ, NO_COLOR="1")
-    if not env.get("CHROME_BIN") and chrome():
-        env["CHROME_BIN"] = chrome()
+    env["CHROME_BIN"] = chromium.find(env)
     for item in args.env:
         name, _, value = item.partition("=")
         env[name] = value

@@ -3,7 +3,7 @@
 to a paired computer (lib/syncjobs.py "doc-build" and "latex-draw", a0.7.0
 lane J; docs/sync.md "Jobs").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_jobs_latex.py
+    python3 -m unittest tests/test_sync_jobs_latex.py
 
 Two installs in one process (tests/syncfake.py).  B has no TeX; A has.
 

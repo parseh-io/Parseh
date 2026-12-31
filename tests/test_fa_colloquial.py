@@ -12,8 +12,8 @@ reaches them.  A row that is due and red fails the suite.  A row that is not due
 same and counted, so that the report says how far there is to go, and a row that PASSES today is
 pinned (`state.json`, `pinned`) so that nothing already right is lost on the way.
 
-Not here: how often a rule invents an answer in the real dictionary.  `dict/` is empty in a
-checkout, the brief leaves measuring out, and these rows are what guards the traps.
+Not here: how often a rule invents an answer over a whole dictionary.  These rows, and the real entries of
+TheRealDictionary (tests/small), are what guards the traps.
 """
 import glob
 import json
@@ -32,6 +32,10 @@ import spoken                        # noqa: E402
 import spokenpeel                    # noqa: E402
 import spokensound                   # noqa: E402
 import spokenverb                    # noqa: E402
+import installed                                                 # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 STATE = fd.FIXTURES / "state.json"
 ZW = "‌"
@@ -886,27 +890,11 @@ def record():
 
 
 
-# ------------------------------------------------------------------ the real dictionary, where there is one
-def _real_dictionary():
-    """A folder holding a real Persian dictionary (Wiktionary's, built by lib/getdict.py), or None: FA_REAL_DICT, the checkout's dict/, or a test
-    run's copy.  The check is of how a rule behaves on 17,000 headwords, which nothing built here can show."""
-    for folder in (os.environ.get("FA_REAL_DICT"), fd.ROOT / "dict"):
-        if folder and os.path.exists(os.path.join(str(folder), "fa.db")):
-            try:
-                c = sqlite3.connect("file:%s?mode=ro" % os.path.join(str(folder), "fa.db"), uri=True)
-                try:
-                    if c.execute("SELECT count(*) FROM entry").fetchone()[0] > 10000:
-                        return str(folder)
-                finally:
-                    c.close()
-            except sqlite3.Error:
-                pass
-    return None
-
-
+# ------------------------------------------------------------------ the real dictionary's own entries
 class TheRealDictionary(unittest.TestCase):
     """What the fixture cannot prove.  It has none of the real dictionary's accidents: no negative verb form anywhere, forms like هس of کولخاس, a
-    page for nearly every short word.  Skipped where no real dictionary is at hand."""
+    page for nearly every short word.  Its own entries for these words, and for whatever the rules try on the way, are kept in
+    tests/small."""
     NOUNS = "پدر مادر برادر خواهر دوست کتاب دست پا سر چشم گوش دل خانه ماشین شهر کشور کار زن مرد پسر دختر معلم درخت باغ لباس کفش پول اسم روز شب".split()
     # the note's words, with the word they must be read as first
     PAIRS = [("بچه‌هاشونو", "بچه"), ("خونشونه", "خانه"), ("اینجوری", "اینطور"), ("نمیدونم", "نمی‌دونم"), ("کنن", "کردن"), ("میگن", "گفتن"),
@@ -927,11 +915,8 @@ class TheRealDictionary(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.folder = _real_dictionary()
-        if not cls.folder:
-            raise unittest.SkipTest("no real Persian dictionary here")
         cls.was = lookup.DICT_DIR
-        lookup.DICT_DIR = cls.folder
+        lookup.DICT_DIR = installed.folder("dict")
         lookup._CONNS.map = {}
         spoken.forget()
 

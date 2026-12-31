@@ -33,7 +33,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCHEMA = "parseh-test-parts/1"
 MANIFEST = "parts.json"
-PACKS = HERE / "packs.json"
 KINDS = ("dict", "analysis", "corpus", "mt", "sentmodel", "stt", "glossmodel", "arasaac", "words")
 _WHAT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
@@ -58,15 +57,10 @@ def _analysis_model(code):
 
 
 def may_have(path):
-    """Whether a set-up may have this file of a corpus/ folder.  A pack of words (*.words.db) may hold sentences of
-    somebody's own books, and to look is to read them: so it is asked for BY NAME in tests/packs.json, and only one that
-    is there is opened, to see that it is the very file (its sha256).  parts.py copies no other, laysetup.py links none,
-    setups.py refuses a copy that has one."""
-    name = os.path.basename(str(path))
-    if not name.endswith(".words.db"):
-        return True
-    want = json.loads(PACKS.read_text(encoding="utf-8"))["packs"].get(name)
-    return bool(want) and os.path.isfile(path) and _sha_file(path) == want
+    """Whether a set-up may have this file of a corpus/ folder.  Not a pack of words (*.words.db): it may hold sentences of
+    somebody's own books, and to look is to read them; and what is in one changes with every build.  No test asks for one:
+    it makes its own.  parts.py copies none, laysetup.py links none, setups.py refuses a copy that has one."""
+    return not str(path).endswith(".words.db")
 
 
 def files_of(part, tree):

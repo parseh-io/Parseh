@@ -3688,7 +3688,7 @@ sentence of the SAME unit and makes the card again on it.
   marks every candidate with its own (`here`); `_pick_sentence(…, keep=)` draws among those of that meaning where the
   unit has one, and only then among all. A preference inside the one draw, never a second one; the unit is the same.
   **How far the data can say it**: an unsorted sentence of a word of several meanings carries none (`trans` empty,
-  never "kept"); in the packs of `~/.cache/parseh-a085-meanings/packs-after3-…` that is 26 % (en-it), 38 % (fa-en),
+  never "kept"); in the packs built for a0.8.5 that was 26 % (en-it), 38 % (fa-en),
   34 % (fa-it), 27 % (tr-en) of the sentences of such words. The card Another sentence is offered on (form 5) always
   has a sentence that carries a meaning in front (make re-draws among the sorted ones), and the meaning in front has a
   second sentence for 89 % (en-it), 97 % (fa-en), 52 % (fa-it), 94 % (tr-en) of those words. Tested in

@@ -29,7 +29,7 @@ def write(path, text):
 
 FIX = json.loads(read(os.path.join(ROOT, "tests", "fixtures", "wordline.json")))
 BOOKS = os.path.join(ROOT, "tests", "fixtures", "books")
-DENO = shutil.which("deno") or os.path.expanduser("~/miniconda3/envs/ilya-frank/bin/deno")
+DENO = shutil.which("deno") or "deno"
 TEXLUA = shutil.which("texlua")
 
 

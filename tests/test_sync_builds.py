@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds travel with their source (lib/syncbuilds.py, a0.7.0 lane G).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_builds.py
+    python3 -m unittest tests/test_sync_builds.py
 
 Two installs in one process (tests/syncfake.py).  A build is what a build
 leaves behind -- reader/index.html, a PDF, a document's build/main.pdf --

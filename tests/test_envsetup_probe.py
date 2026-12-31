@@ -25,11 +25,10 @@ def beside_the_code():
 @unittest.skipUnless(shutil.which("xelatex"), "xelatex is not on this computer")
 class TwoAtOnce(unittest.TestCase):
     def setUp(self):
-        self.before = set(os.listdir(EXLEX))
-        self.assertEqual(beside_the_code(), set(), "a probe's file was there before this test")
+        self.before = set(os.listdir(EXLEX))                    # (whatever TeX left here once is not this test's)
 
     def tearDown(self):
-        for name in beside_the_code():                          # what a red run left, taken away again
+        for name in beside_the_code() - self.before:                          # what a red run left, taken away again
             (EXLEX / name).unlink()
 
     def test_two_starts_at_once_leave_nothing_and_agree(self):
@@ -50,7 +49,7 @@ class TwoAtOnce(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(len(answers), 12)
         self.assertEqual(len(set(answers)), 1, "every probe gives the same answer: %r" % answers)
-        self.assertEqual(beside_the_code(), set(), "nothing of the probe's in markdown/exlex/")
+        self.assertEqual(beside_the_code() - self.before, set(), "nothing of the probe's in markdown/exlex/")
         self.assertEqual(set(os.listdir(EXLEX)) - self.before, set(), "nothing new beside the code")
 
 

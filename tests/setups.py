@@ -2,7 +2,7 @@
 """THE TWO SET-UPS A RUN IS MADE IN (a0.8.7, the coordinator's ruling for the final run, 12-25).
 
     python3 tests/run.py --setup bare ...     in a copy that is a first install
-    python3 tests/run.py --setup full ...     in a copy that is the owner's computer
+    python3 tests/run.py --setup full ...     in a copy that has everything Parseh can install
 
 A SET-UP IS A COPY'S OWN INSTALLS (or, with PARSEH_TEST_PARTS set, a parts folder: tests/parts.py).  Every module runs
 in a sandbox (tests/sandbox.py) whose dict/, analysis/, sentmodel/ ... are empty, so without --setup no module sees
@@ -114,7 +114,7 @@ def probe_checkout(checkout):
 
 SETUPS = {
     "bare": "dictionaries, and no analyzer, no sentence model, no writing model (a first install)",
-    "full": "dictionaries, the analyzer, the sentence model and a translator (the owner's computer)",
+    "full": "dictionaries, the analyzer, the sentence model and a translator (everything Parseh can install)",
 }
 
 
@@ -148,7 +148,7 @@ def problems(name, got):
     if "error" in got:
         return [got["error"]]
     k = got.get("kinds") or {}
-    said = ["corpus/%s: a set-up has no pack of words, a test asks for one by its name (tests/installed.py needs_pack): lay the copy again (tests/laysetup.py)" % w
+    said = ["corpus/%s: a set-up has no pack of words, a test makes its own: lay the copy again (tests/laysetup.py)" % w
             for w in k.get("corpus") or [] if w.endswith(".words.db")]
     if not k.get("dict"):
         said.append("no dictionary part (dict:<code>): both set-ups have them")

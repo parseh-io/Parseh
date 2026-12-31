@@ -24,6 +24,9 @@ import lookup     # noqa: E402
 import segmenter  # noqa: E402
 import wordline   # noqa: E402
 import words      # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 # Momotarō as tests/fixtures/books/japanese/mini-ja cuts it by hand.
 MOMOTARO = [

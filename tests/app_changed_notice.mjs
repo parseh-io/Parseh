@@ -3,7 +3,7 @@
    lib/unitchanges.py): the launcher's device PAIRED WITH A REAL PARTNER (a computer, tests/app_device.py partner), by
    touch, the device's limits on.
 
-     CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_changed_notice.mjs
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_changed_notice.mjs
 
    The device makes a studio document, syncs, and so the partner holds it and the seeded deck too.  Then, for real:
      * THE EDITOR (3D): text typed in the device's editor (a draft on the server), the editor left; the partner

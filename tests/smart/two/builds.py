@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Builds travel with their source, between two REAL installs (a0.7.0 lane G).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_builds_end_to_end.py
+    python3 -m unittest tests/test_sync_builds_end_to_end.py
 
 Two serve.py processes in their own trees (tests/sync_harness.py), paired over
 real TLS through Settings -> Devices.  B is a computer WITHOUT TeX

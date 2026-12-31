@@ -17,6 +17,10 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.9 — not yet released
 
+- **Nothing changes in what you use.** This version is for whoever wants to work on Parseh. The check of the whole code can be
+  made from a copy of the repository on any computer: it no longer needs anything that was only on the author's.
+  `docs/releasing.md` and `tests/README.md`, in the repository, say how.
+
 ## a0.8.8 — 31 December 2026
 
 - **You choose which computer does the heavy work.** Glossing, transcribing, building, estimating and aligning can run on this computer or on a paired one, and the page lists them before you press, with what each has and how long a gloss takes there where that was measured. It says where the work is while it runs, and afterwards which computer made a gloss or a transcript. Nothing changes by itself: a computer that does not answer is said, and you choose again. Until now a job left only a computer that could not do it. [Where it runs](../getting-started/several-computers.md#where-it-runs).

@@ -20,6 +20,9 @@ import owndict                                                  # noqa: E402
 import prefs                                                    # noqa: E402
 import resolve                                                  # noqa: E402
 from test_owndict import Own                                    # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 ZW = "\u200c"
 # the test's data: a Persian word the established reader finds as written only, so its plural is found by the
@@ -204,7 +207,9 @@ class TheAnswerAskedEachWay(Base):
         self.assertIsNone(dictdoor.SEARCH_PART({"q": ""}))
 
 
-CORE_DICT = os.path.expanduser("~/.cache/parseh-a087-core/dict")
+import installed                                                 # noqa: E402
+
+REAL_DICT = installed.folder("dict")        # real entries, those of tests/small
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "books")
 ROW_ON = ("fr", "ca", "it", "de", "tr")
 
@@ -233,7 +238,6 @@ class FixtureBooks(unittest.TestCase):
                 self.assertEqual(fixture_chunks(c), chunks, c)
 
 
-@unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
 class APagesSingleWord(unittest.TestCase):
     """The owner's ruling of 12-26 ("Look at it now"): the single-word answer of a page (lookup._resolve within
     lookupboth.panel) takes the lookup chosen; the engine and the builder (no panel) never move."""
@@ -242,7 +246,7 @@ class APagesSingleWord(unittest.TestCase):
         import analyzer
         self.tmp = tempfile.mkdtemp(prefix="lookupboth-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        for p in (mock.patch.object(lookup, "DICT_DIR", CORE_DICT),
+        for p in (mock.patch.object(lookup, "DICT_DIR", REAL_DICT),
                   mock.patch.object(analyzer, "available", return_value=False),
                   mock.patch.object(prefs, "STORE", os.path.join(self.tmp, "prefs.json"))):
             p.start()

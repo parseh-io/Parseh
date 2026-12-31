@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The rules of sync (lib/syncrules.py, lane C; docs/sync.md).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_rules.py
+    python3 -m unittest tests/test_sync_rules.py
 
 Two temporary installs (tests/syncfake.py) in one process, written through the
 real modules, synced through the real exchange with the rules installed:

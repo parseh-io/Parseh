@@ -186,8 +186,8 @@ python3 -m unittest tests.test_words_transliteration tests.test_words_line_spoke
 python3 tests/smart/run.py dictionary-spoken
 ```
 
-The first one also checks the shape of the tables: no row twice, no row that changes nothing, a known `src`. It asks the real dictionary too when `dict/fa.db` is
-there, or when `FA_REAL_DICT` names one. `python3 tests/analysis_bench.py <analysis folder> <dictionary folder> fa-spoken` gives the measure of part 3, and
+The first one also checks the shape of the tables: no row twice, no row that changes nothing, a known `src`. It asks Wiktionary's own entries too, those kept in
+`tests/small`: a word it never asked before is not there (`tests/README.md`, *What is installed*, says how they are cut again). `python3 tests/analysis_bench.py <analysis folder> <dictionary folder> fa-spoken` gives the measure of part 3, and
 `fa-holdout` the one on the sentences kept apart. Do not write rules for a sentence you find in the second.
 
 **For a new rule**, as [the index](README.md) says: put it behind a switch, and have the answers with and without it compared, on text it was not written from, by readers who

@@ -25,6 +25,9 @@ from test_wordpack import make_dict                 # noqa: E402
 
 
 from installed import needs_analyzer, needs_dictionaries      # noqa: E402  one helper for every suite (tests/installed.py)
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 
 FA = [(1, "فکر", "noun", "thought", []),

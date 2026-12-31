@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Jobs lent between paired computers (lib/syncjobs.py, lane D; docs/sync.md "Jobs").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_jobs.py
+    python3 -m unittest tests/test_sync_jobs.py
 
 Two or three installs in one process (tests/syncfake.py).  The book build
 and the narration's alignment are FAKED by runners put in syncjobs.RUNNERS

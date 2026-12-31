@@ -12,6 +12,9 @@ from unittest import mock
 import lookup                                                  # noqa: E402
 import serve                                                   # noqa: E402
 import writtensource                                           # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 
 class Door(unittest.TestCase):
@@ -127,10 +130,11 @@ class TheInstallHintStays(Door):
             self.assertIn("no dictionary is installed", inst["say"], code)
 
 
-CORE_DICT = os.path.expanduser("~/.cache/parseh-a087-core/dict")
+import installed                                                 # noqa: E402
+
+REAL_DICT = installed.folder("dict")        # real entries, those of tests/small
 
 
-@unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
 class TheExtractorsOwnNote(unittest.TestCase):
     """A tag that begins "error-" is the extractor's note about itself (Wiktionary's error-unrecognized-form): never
     in what a page draws, for any language (a0.8.6 showed it under است: "error-unrecognized-form, present, ...");
@@ -139,7 +143,7 @@ class TheExtractorsOwnNote(unittest.TestCase):
     def setUp(self):
         import glob
         import re
-        p = mock.patch.object(lookup, "DICT_DIR", CORE_DICT)
+        p = mock.patch.object(lookup, "DICT_DIR", REAL_DICT)
         p.start()
         self.addCleanup(p.stop)
         self.h = serve.Handler.__new__(serve.Handler)

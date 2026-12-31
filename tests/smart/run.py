@@ -616,15 +616,15 @@ def tell(rec, verbose=False, say=print, part=""):
                 say("   RED  %s\n        %s" % (c["name"], str(c["seen"]).replace("\n", "\n        ")))
             elif verbose:
                 say("   ok   %s" % c["name"])
-    for x in rec["said"]:
-        for why in x.get("notRun") or []:
-            say("NOT RUN HERE: %s · %s: %s" % (x["file"], x["test"], why))
+    away = [(x["file"], x["test"], why) for x in rec["said"] for why in x.get("notRun") or []]
+    for x in away:
+        say("NOT RUN HERE: %s · %s: %s" % x)
     if part:
-        say("%s: %s, %d checks, %d red%s" % ("RED" if red else "green", part, sum(len(x["checks"]) for x in rec["said"]), red, "".join("; %s %.1f s" % kv for kv in rec["seconds"].items())))
+        say("%s: %s, %d checks, %d red, %d not run here%s" % ("RED" if red else "green", part, sum(len(x["checks"]) for x in rec["said"]), red, len(away), "".join("; %s %.1f s" % kv for kv in rec["seconds"].items())))
         return red
     n = {k: sum(len(x["checks"]) for x in rec["said"] if x["kind"] == k) for k in "ABCDE"}
     of = [(n[k], what) for k, what in zip("ABCDE", ("functions", "pages", "journeys", "old suites", "plain modules")) if k in "AB" or any(x["kind"] == k for x in rec["said"])]
-    say("%s: %d checks (%s), %d red; %s" % ("RED" if red else "green", sum(n.values()), ", ".join("%d of %s" % x for x in of), red,
+    say("%s: %d checks (%s), %d red, %d not run here; %s" % ("RED" if red else "green", sum(n.values()), ", ".join("%d of %s" % x for x in of), red, len(away),
         ", ".join("%s %.1f s" % kv for kv in rec["seconds"].items())))
     return red
 
@@ -644,6 +644,13 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--rows", action="store_true", help="take the rows of deleted files out of the lists; the words are lanes' drops.tsv")
     a = ap.parse_args()
+    sys.path.append(str(ROOT / "tests"))
+    import chromium
+    os.environ["CHROME_BIN"] = chromium.find()
+    os.environ.setdefault("PARSEH_PYTHON", sys.executable)
+    if not os.environ["CHROME_BIN"] or not shutil.which("deno"):
+        print(chromium.NONE if shutil.which("deno") else "the tests need deno on the path: it is in Parseh's own environment (docs/releasing.md, Before you start)")
+        return 1
     a.journeys, a.old, a.modules = a.journeys or a.all, a.old or a.all, a.modules or a.all
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))       # (its end is an end like the others: what it started goes with it)
     before = idle()
@@ -671,12 +678,14 @@ def main():
         return prove.main(sys.modules[__name__], a.words, a.only, a.at_once or share(before), a.find)
     t0 = REAL()
     store = os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep)[0]
-    for name, rel in (("PARSEH_TEST_DICT", "dict"), ("PARSEH_TEST_MT", "mt"), ("PARSEH_MT_FROM", "mt"), ("SOUND_LIST_DB", "dict/fa.sounds.kaamel.db")) if store else ():
+    for name, rel in (("PARSEH_TEST_MT", "mt"), ("PARSEH_MT_FROM", "mt")) if store else ():
         if os.path.exists(os.path.join(store, rel)):      # (the one name says it to all: README.md)
             os.environ.setdefault(name, os.path.join(os.path.abspath(store), rel))
     if store:
         import modules
         kept = modules.as_they_were([store])
+        for name, path in zip(("PARSEH_TEST_GGUF", "PARSEH_TEST_LLAMA_PY"), modules.writer(store) or ()):
+            os.environ.setdefault(name, path)
     os.environ.pop(LINES, None)
     if a.record:
         os.environ[LINES] = os.path.abspath(a.record) + ".lines"

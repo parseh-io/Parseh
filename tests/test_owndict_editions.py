@@ -14,6 +14,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 import owndict
 import notices                                                 # noqa: E402
 from test_owndict import Own, dump                             # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 AR_KATABA = """== {{اللغة|عربية}} ==
 {{صندوق معلومات فعل|L12100}}

@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """tests/laysetup.py: a set-up laid by one command from kept stores, everything it lacks said before anything is made,
 the stores never written, and only its own copies removed.  On a scratch repository and made-up stores."""
-import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -65,54 +63,19 @@ class Laying(unittest.TestCase):
         self.assertEqual((at / "lib" / "langs.css").read_text(), "/* css */")
         self.assertTrue(laysetup.check(at, "bare"))
 
-    def pack(self, name, **record):
-        c = sqlite3.connect(self.store / "corpus" / name)
-        c.execute("CREATE TABLE meta(key TEXT, value TEXT)")
-        c.executemany("INSERT INTO meta VALUES(?, ?)", record.items())
-        c.commit()
-        c.close()
-
-    def test_a_pack_of_words_is_in_no_set_up_and_only_the_named_one_is_opened(self):
+    def test_a_pack_of_words_is_in_no_set_up_and_none_is_opened(self):
         """A pack may hold sentences of somebody's own books: to look into it would be to read them."""
-        for n in ("en-it.words.db", "tr-en.words.db"):
-            self.pack(n, built="2026-01-01")
-        corpus, opened, names = self.store / "corpus", [], self.store / "packs.json"
-        names.write_text(json.dumps({"packs": {"en-it.words.db": parts._sha_file(corpus / "en-it.words.db"), "tr-en.words.db": "0" * 64}}))
-        os.mkfifo(corpus / "fa-en.words.db")                    # (a pipe: whoever opened it would wait for ever)
-        said, real = [], parts._sha_file
+        corpus = self.store / "corpus"
+        for n in ("en-it.words.db", "fa-en.words.db"):
+            os.mkfifo(corpus / n)                               # (a pipe: whoever opened it would wait for ever)
+        said = []
         at = laysetup.lay("full", self.tmp / "copy", [self.store, self.other], root=self.repo, say=said.append)
         self.assertEqual([p.name for p in (at / "corpus").iterdir()], ["model"])
-        self.assertEqual(said[1:], ["left out, packs of words (a test asks for one by its name): en-it.words.db, fa-en.words.db, tr-en.words.db"])
+        self.assertEqual(said[1:], ["left out, packs of words (a test makes its own): en-it.words.db, fa-en.words.db"])
         self.assertEqual(laysetup.check(at, "full"), [])
         (at / "corpus" / "fa-en.words.db").symlink_to(corpus / "fa-en.words.db")               # (laid by hand)
         self.assertEqual([x.split(":")[1].strip() for x in laysetup.check(at, "full")], ["corpus/fa-en.words.db"])
-
-        class Asking(unittest.TestCase):
-            def runTest(it):
-                self.seen.append([wordpack.path_for("en", "it"), wordpack.path_for("it", "en")])
-
-            def ask(it, code, gloss):
-                self.seen = []
-                r = unittest.TestResult()
-                it.setUp = lambda: installed.needs_pack(it, code, gloss)
-                it.run(r)
-                self.assertEqual(r.errors + r.failures, [])
-                return self.seen[0] if self.seen else r.skipped[0][1]
-        import installed
-        import wordpack
-        was = wordpack.path_for("en", "it"), wordpack.path_for("it", "en")
-        with mock.patch.object(parts, "PACKS", names), mock.patch.object(parts, "_sha_file", lambda p: opened.append(os.path.basename(str(p))) or real(p)), \
-                mock.patch.dict(os.environ, {"PARSEH_TEST_STORE": str(self.store)}):
-            self.assertEqual(Asking().ask("en", "it"), [str(corpus / "en-it.words.db"), was[1]], "the one asked for, and no other")
-            self.assertEqual(wordpack.path_for("en", "it"), was[0], "for that test alone")
-            for pair in (("fa", "en"), ("tr", "en")):
-                self.assertIn("needs the pack of words %s-%s" % pair, Asking().ask(*pair))
-            self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])
-        self.assertEqual(sorted(set(opened)), ["en-it.words.db", "tr-en.words.db"], "one that is not named is not opened")
-
-    def test_the_list_of_packs_names_packs_and_sums(self):
-        for name, sha in json.loads(parts.PACKS.read_text(encoding="utf-8"))["packs"].items():
-            self.assertRegex(name + " " + sha, r"^[a-z]{2,3}-[a-z]{2,3}\.words\.db [0-9a-f]{64}$")
+        self.assertEqual(parts.files_of("corpus:fa-en", self.store), [])
 
     def test_the_bare_copy_has_the_twenty_dictionaries_and_nothing_else(self):
         at = self.lay("bare")

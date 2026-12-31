@@ -26,7 +26,7 @@ from door import Door, PORT, ROOT as _ROOT
 ROOT = str(_ROOT)
 FIX, LIB, YT, STUDIO = (os.path.join(ROOT, *x) for x in (("tests", "fixtures"), ("lib",), ("youtube",), ("markdown",)))
 YT_LIB = os.path.join(YT, "lib")
-NOW, SKIPPED = [None], []
+NOW, SKIPPED, DICTIONARIES = [None], [], [None]
 SHELF = VIDEOS = EXERCISES = TREE = DOOR = None
 SAID, USED = "", [0]
 BUILT = shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out", ".build-key", ".reader-key")
@@ -46,10 +46,10 @@ def use(t):
     DOOR = Door(tree)
     SHELF, VIDEOS, EXERCISES, TREE = str(books.BOOKS_DIR), str(ytpages.VIDEOS), str(tree / "exercises"), str(tree / "root")
     scratch.ROOT = str(tree)
-    # what is asked of a real dictionary is asked where there is one: tests/smart/whole_programs.py, outside the fork's guard
-    if os.environ.get("PARSEH_TEST_DICT"):
+    # what is asked of a real dictionary's entries: tests/smart/whole_programs.py, outside the fork's guard
+    if DICTIONARIES[0]:
         import lookup
-        for db in glob.glob(os.path.join(os.environ["PARSEH_TEST_DICT"], "*.db")):
+        for db in glob.glob(os.path.join(DICTIONARIES[0], "*.db")):
             os.symlink(db, os.path.join(lookup.DICT_DIR, os.path.basename(db)))
     for kind, shelf, was, now in (("books", SHELF, "mini-fa", "shelf-fa"), ("videos", VIDEOS, "fA6bK2mQ8sT", "fA0sHeLf0sT")):
         at = os.path.join(shelf, "persian", now)

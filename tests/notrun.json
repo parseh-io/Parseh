@@ -1,17 +1,17 @@
 {
- "_what": "WHAT THE WHOLE CHECK DOES NOT RUN ON THIS COMPUTER, with why (a0.8.8). The release's verdict (python3 tests/testrecord.py release <records>) refuses any other check that did not run, and each release's records name it as not run (the owner, 2026-12-29). skips: a check that says itself that it was not made (test: the method, or none for a whole suite; reason: words its reason holds). parts: a part of a suite that needs a switch no run gives (switch) and that would otherwise say nothing: the runners write it into every record. An entry goes when what it needs is here; a check that could be made is never entered.",
+ "_what": "WHAT THE WHOLE CHECK MAY LEAVE NOT RUN, with why (a0.8.8). The release's verdict (python3 tests/testrecord.py release <records>) refuses any other check that did not run, and each release's records name it as not run (the owner, 2026-12-29). skips: a check that says itself that it was not made (test: the method, or none for a whole suite; reason: words its reason holds). parts: a part of a suite that needs a switch no run gives (switch) and that would otherwise say nothing: the runners write it into every record. An entry goes when what it needs is here; a check that could be made is never entered.",
  "skips": [
   {
    "side": "browser",
    "name": "tests/ipad_narration.mjs",
    "reason": "WebKit",
-   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright offers for some systems only (not for Ubuntu 26.04)"
   },
   {
    "side": "browser",
    "name": "tests/words_ipad.mjs",
    "reason": "WebKit",
-   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright offers for some systems only (not for Ubuntu 26.04)"
   }
  ],
  "parts": [
@@ -20,21 +20,21 @@
    "name": "tests/words_list_columns.mjs",
    "part": "the layout in WebKit",
    "switch": "PLAYWRIGHT_BROWSERS_PATH",
-   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright offers for some systems only (not for Ubuntu 26.04)"
   },
   {
    "side": "browser",
    "name": "tests/words_ui_review.mjs",
    "part": "the layout in WebKit",
    "switch": "PLAYWRIGHT_BROWSERS_PATH",
-   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright offers for some systems only (not for Ubuntu 26.04)"
   },
   {
    "side": "browser",
    "name": "tests/words_pair_topics.mjs",
    "part": "the phone's and the tablet's pages in WebKit",
    "switch": "WEBKIT",
-   "why": "needs Playwright's WebKit (Safari's engine), which Playwright does not offer for this computer's Ubuntu 26.04"
+   "why": "needs Playwright's WebKit (Safari's engine), which Playwright offers for some systems only (not for Ubuntu 26.04)"
   },
   {
    "side": "browser",

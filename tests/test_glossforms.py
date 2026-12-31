@@ -5,12 +5,11 @@
 Every case names the diagnosis chunk it comes from (lane a087-diag-d's rows: «en-tr 40» is chunk 40 of the English
 text glossed in Turkish), today's line and the form it lacked.  The rules need no dictionary; the table languages
 read a fixture of rows copied from the computer's dictionaries (tests/fixtures/glossforms_rows.json); a last class
-runs the same chunks against the set-up's own dictionaries (or those of the folder PARSEH_FORMS_DICT names)."""
+runs the same chunks against real dictionaries' own entries (tests/small)."""
 import json
 import os
 import shutil
 import sqlite3
-import sys
 import tempfile
 import unittest
 from types import SimpleNamespace as W
@@ -20,6 +19,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import glossforms as G  # noqa: E402
 import installed  # noqa: E402
 import lookup  # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 Z = "\u200c"
 
@@ -1193,7 +1195,7 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
         G._ENTRY_CACHE.clear()
         G._FORMS_CACHE.clear()
         G._FORMSET_CACHE.clear()
-        p = mock.patch.object(lookup, "DICT_DIR", os.environ.get("PARSEH_FORMS_DICT") or installed.folder("dict"))
+        p = mock.patch.object(lookup, "DICT_DIR", installed.folder("dict"))
         p.start()
         self.addCleanup(p.stop)
         installed.needs_dictionaries(self, "fa", "tr")
@@ -1383,11 +1385,8 @@ class FormedDriven(unittest.TestCase):
 ]
 
     def test_rows(self):
-        lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
-        if not lex:
-            installed.needs_installed(self, "analysis", "corpus", "mt")
-            lex = tempfile.mkdtemp(prefix="forms-lex-")
-            self.addCleanup(shutil.rmtree, lex, ignore_errors=True)
+        lex = tempfile.mkdtemp(prefix="forms-lex-")
+        self.addCleanup(shutil.rmtree, lex, ignore_errors=True)
         import glossing
         import glosslexicon
         if not getattr(glossing, "FORMS_SEAM", False):

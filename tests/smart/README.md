@@ -90,10 +90,10 @@ The plain modules, `tests/test_*.py`, are run as they are by their own runner (`
 Each part says what was red in it, and its line, as it ends; a part that breaks is a red, and the others go on. With `--record FILE`,
 `FILE.lines` has what each test said as soon as it said it, so a run that dies has still told what it had asked.
 
-**What is installed.** `PARSEH_TEST_STORE=FOLDER` names the kept installs, laid out as a Parseh tree (`dict/`, `analysis/`, `mt/`, …;
-`tests/laysetup.py`): they are only read, through links. The plain modules that could not ask all for want of a part are then played once
-more in a copy that has them (no pack of words: a test asks for one by its name, `needs_pack` in `tests/installed.py`, and gets only one that `tests/packs.json` names with its sum; the others are never opened), and the journeys and old suites that want a real dictionary or translator find it there. Without it each says
-what it wanted, as NOT RUN HERE. A file of them written meanwhile is a red. The functions and
+**What is installed.** Nothing has to be. The dictionaries' entries and the programs' answers that tests ask are in the repository
+(`tests/small`, `tests/smallparts.py`). `PARSEH_TEST_STORE=FOLDER` names the few real programs that are asked whether they start
+(`python3 tests/laystore.py FOLDER` fetches them on any computer; `tests/README.md`, *What is installed*): they are only read, through links, and a file
+of them written meanwhile is a red. Without it each says what it wanted, as NOT RUN HERE, and the last line counts them. The functions and
 the pages play in a process of their own: the clock of the tests is never in the one that waits for the rest.
 
 A run takes half the processors that are free when it starts (2 to 8 tests at once; `--at-once N` says otherwise). Ended in

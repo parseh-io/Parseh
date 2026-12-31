@@ -116,7 +116,7 @@ class Refused(AssertionError):
 
 
 # where run.py says the kept installs are (PARSEH_TEST_STORE): asked by the journeys and the plain modules, which no guard is round
-INSTALLED = ("PARSEH_TEST_DICT", "PARSEH_TEST_MT", "PARSEH_MT_FROM", "SOUND_LIST_DB")
+INSTALLED = ("PARSEH_TEST_MT", "PARSEH_MT_FROM")
 
 
 def guard(folder):

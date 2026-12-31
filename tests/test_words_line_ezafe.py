@@ -6,8 +6,8 @@ spelling (A1); the ی endings (A2); the prepositions that take the ezafe, and a 
 parse's ezafe said, marked as a guess (A4); the text normalised (A5: letters, می/نمی with a space, a word split by
 the source); a short hand list (A6); the colloquial تو "in".  The owner's three examples are the first tests.
 
-The dictionary is made by lookup.create and INSERTs, shaped as the owner's real fa.db holds these words (copied by
-hand from ~/.cache/parseh-a085-investigate: پشت's preposition is `pušt-i` with the IPA [poʃt], «پشت سر گذاشتن» says
+The dictionary is made by lookup.create and INSERTs, shaped as Wiktionary's own fa.db holds these words (copied by
+hand: پشت's preposition is `pušt-i` with the IPA [poʃt], «پشت سر گذاشتن» says
 the ezafe in its IPA, خونه is خانه's colloquial form `xune`).  No test reads a real pack or the network."""
 import os
 import shutil

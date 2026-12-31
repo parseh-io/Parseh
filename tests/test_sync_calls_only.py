@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A partner that only calls (a0.7.1, lane 1D; docs/sync.md "A partner that only calls").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_calls_only.py
+    python3 -m unittest tests/test_sync_calls_only.py
 
 Two installs in one process (tests/syncfake.py): C, a computer, and D, a
 device that only calls (syncid.set_device(calls_only=True)).  NOTHING LISTENS

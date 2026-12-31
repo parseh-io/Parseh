@@ -408,7 +408,7 @@ JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a 
 # units ("silent"; the Dictionary's پی افکندن read "They'll find out").  "broad": a silent share does not stand where
 # the chunk has a content unit with a dictionary meaning; "narrow": only where the whole sentence is one such unit
 # (a headword, a list item, a title); "off": it stands, as before.  Refused, the chunk falls to glossown.own, then
-# the composed line.  Measured 12-26 (~/.cache/parseh-a087-core/silent/, a blind reader on every changed chunk):
+# the composed line.  Measured 12-26 (a blind reader on every changed chunk):
 # "narrow" 16 better, 3 worse, wrong 18 -> 5; "broad" 25 better, 17 worse (on prose 9 / 16): "narrow" ships.
 SILENT_SHARE = "narrow"
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked

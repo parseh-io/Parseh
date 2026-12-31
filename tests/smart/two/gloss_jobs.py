@@ -3,7 +3,7 @@
 """A stretch glossed by Parseh on another computer: the `gloss` job (a0.8.7, the pages lane's part A), between two
 REAL installs paired over real TLS (tests/sync_harness.py), by the a0.7.0 jobs contract (docs/sync.md "Jobs").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_gloss_jobs_end_to_end.py
+    python3 -m unittest tests/test_gloss_jobs_end_to_end.py
 
 B has "send" on and no dictionary for Persian, so Parseh cannot gloss there; A accepts and glosses with the stand-in
 seam (SYNC_JOBS_FAKE "gloss": tests/glossjob_harness.py's, made-up glosses, a few hundredths of a second a sentence).

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Needs: dict:fa.sounds.kaamel
-//   (what the set-up must hold: tests/run_browser.py reads it; the "here" state needs the real built list)
 /* THE LIST OF SOUNDS' ROW IN THE APP'S SETTINGS SHEET (a0.8.5, more Persian sounds): Settings → Reading help, Persian,
    "Sounds of words the dictionary lacks · KaamelDict" -- driven through the launcher's harness (tests/lib/applaunch.mjs)
    on a phone and a tablet, by touch, light and dark, in each of its states:
@@ -8,19 +6,16 @@
      * to get: the size the pinned file has (lib/soundlist.py's plan), a Get; Get opens the sheet and asks the server
        for {code: fa, key: fa.kaamel} (answered here: nothing is fetched);
      * getting: while the server's job runs (its state put into the status answer), "getting…" and no button;
-     * here: the REAL built list (a copy of the one built for this lane's measures, 12 MB) in the device's dict/, its
+     * here: a built list (tests/small's words of the real one, made as long as the whole one is) in the device's dict/, its
        size and a Remove; Remove asks first, then takes it away, and the row is to get again.
-   On the computer's Reading help page (app mode off) the same row with the real file, before and after.
+   On the computer's Reading help page (app mode off) the same row with the file, before and after.
 
-     CHROME_BIN=… PARSEH_PYTHON=… [SOUND_LIST_DB=<a built fa.sounds.kaamel.db>, else dict/'s own] deno run --allow-all tests/app_sound_row.mjs
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_sound_row.mjs
      (SHOTS=<dir> for the pictures) */
 import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
-import { check, until, sleep, skip, done, scrollTopIntoView } from './lib/check.mjs';
+import { check, until, sleep, done, scrollTopIntoView } from './lib/check.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
-// SOUND_LIST_DB, else the copy's own built list (both set-ups lay dict/fa.sounds.kaamel.db)
-const OWN = `${ROOT}/dict/fa.sounds.kaamel.db`;
-const REAL = Deno.env.get('SOUND_LIST_DB') || (() => { try { return Deno.statSync(OWN).isFile ? OWN : ''; } catch (_) { return ''; } })();
 const TMPD = Deno.env.get('TMPDIR') || '/tmp';
 async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
@@ -60,10 +55,15 @@ const rowOf = p => p.evaluate(s => {
 }, ROW);
 const MB = t => { const m = /([\d.]+)\s*MB/.exec(t || ''); return m ? parseFloat(m[1]) : 0; };
 
-// unset: the part is absent on this computer -- skipped whole, saying so.  Set but naming no readable file: red
-// (Deno.stat below throws).
-if (!REAL.trim()) skip('SOUND_LIST_DB names no built list: the "here" state needs the real one');
-const realMB = (await Deno.stat(REAL)).size / 1e6;
+// the list, with its few words and the length lib/languages.json says the whole one has when it is built
+const PARTS = `${TMPD}/app-sound-row-parts`, REAL = `${PARTS}/dict/fa.sounds.kaamel.db`;
+try { await Deno.remove(PARTS, {recursive: true}); } catch (_) {}
+const laid = await new Deno.Command(PY, {args: ['tests/smallparts.py', 'lay', PARTS], cwd: ROOT}).output();
+if (!laid.success) throw Error('the small parts could not be made: ' + new TextDecoder().decode(laid.stderr).slice(-600));
+const KEPT = JSON.stringify(JSON.parse(await Deno.readTextFile(`${ROOT}/lib/languages.json`))).match(/"key":"kaamel"[^}]*?"kept":(\d+)/);
+if (!KEPT) throw Error('lib/languages.json says no length for the built list');
+await Deno.truncate(REAL, +KEPT[1]);
+const realMB = +KEPT[1] / 1e6;
 
 for (const form of ['phone', 'tablet']) {
   console.log(`\nthe app, ${form}`);
@@ -102,7 +102,7 @@ for (const form of ['phone', 'tablet']) {
     check(r && /Sounds of words the dictionary lacks/.test(r.text) &&
           /KaamelDict/.test(r.text) && MB(r.text) > 5 && r.get && !r.drop, `${form}: to get -- the row names the list, its size, a Get`, r && r.text);
     check(r && Math.abs(MB(r.text) - realMB) / realMB < 0.6,
-          `${form}: to get -- the size is the real file's (${MB(r && r.text)} MB, the built list ${realMB.toFixed(1)} MB)`, r && r.text);
+          `${form}: to get -- the size is the one the list has (${MB(r && r.text)} MB, the built list ${realMB.toFixed(1)} MB)`, r && r.text);
     check(r && r.inside && !r.wide, `${form}: the row inside the screen, nothing sideways`);
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-toget`); }
     await themed(dev.page, false);
@@ -126,7 +126,7 @@ for (const form of ['phone', 'tablet']) {
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-getting`); }
     await themed(dev.page, false);
     getting = false;
-    // here: the real list
+    // here: the list
     await Deno.copyFile(REAL, dict + '/fa.sounds.kaamel.db');
     await open();
     r = await rowOf(dev.page);
@@ -160,4 +160,5 @@ for (const form of ['phone', 'tablet']) {
   }
 }
 
+try { await Deno.remove(PARTS, {recursive: true}); } catch (_) {}
 done();

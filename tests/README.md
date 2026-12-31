@@ -12,7 +12,7 @@ queue (the owner, 2026-12-30).
 | What | Where | Runs |
 |---|---|---|
 | **The smart tests** | `tests/smart/` | a function, a page alone, a journey with the real server: each check at the lowest place that can see its fault. **A new check is written here** ([how](smart/README.md)) |
-| **The plain Python modules** | `tests/test_*.py` | with `--modules`. `tests/run.py` still runs them for it, and those that wanted an installed part are played once more where the parts are |
+| **The plain Python modules** | `tests/test_*.py` | with `--modules`. `tests/run.py` still runs them for it |
 | **The old browser suites** | `tests/*.mjs` | with `--old`, those `tests/smart/carries.txt` lists: on the tests' clock, or `real` (in real time, by itself), or `never` and why. One that is not listed is in no check |
 
 What a move into the smart tests dropped is in `tests/DROPPED-a0.8.8.tsv`, with the reason. After a test is deleted,
@@ -53,46 +53,55 @@ test:
 - 77, of an old suite or of `tests/run.py`, means skipped, with a `SKIP: <reason>` line. A skip is never green.
 - Anything else is red.
 
-## What is installed: kept, never downloaded
+## What is installed: in the repository, or laid by one command
 
-A test downloads nothing. `PARSEH_TEST_STORE` names a folder laid out as a Parseh tree (`dict/`, `analysis/`, `corpus/`,
-`mt/`, …) with what Parseh can install; it is only read, and a file written there meanwhile is a red. Without it the
-checks that want a part are `NOT RUN HERE`.
+**A test checks what Parseh does, never what one computer has** (the owner, 2026-12-31). A pack, a dictionary or a model
+is built again and again and says something else each time: a test that depends on one build of it is a fault of the test. So, in
+this order:
 
-- **Nothing of the owner's books or videos may be in it, ever.** A pack of words may hold sentences of them, and to look is
-  to read them: so no copy laid for the tests has one, and a test that needs one asks by name (`needs_pack` in
-  `tests/installed.py`). It gets only a pack that `tests/packs.json` names with its sum; no other is opened.
-- `python3 tests/laysetup.py full <folder>` lays a copy of a commit with all of it, by links, to try something by hand;
-  `remove <folder>` takes it away.
-- The folder is permanent. No run, cleanup or end-of-work step deletes it.
+1. **A test says its own words**: a dictionary of three rows, a pack of two, made in its folder (`own_pack` in
+   `tests/test_glossing.py`). Clear to read, and the same for ever.
+2. **Where the real entries are the point** (does the rule still hold on what Wiktionary really says of this word?), they
+   are kept in the repository: `tests/small`, a few rows of each dictionary and the real programs' answers to these very questions.
+   `import smallparts; smallparts.show()` at the top of a module shows them, and nothing the computer has installed is looked at.
+3. **Where the question is whether the real program starts and answers**, it has to be here: `PARSEH_TEST_STORE` names a folder that
+   has it. There are four such programs. Without them the few tests that ask them are `NOT RUN HERE`.
+
+`python3 tests/laystore.py <folder>` makes that folder on any computer, with the browser of the tests: its head says how. **It is
+the only thing here that downloads**; a test does not. The folder is only read, and a file written there during a run is a red.
+
+- **Nothing of anybody's books or videos may be in it.** A pack of words may hold sentences of them, and to look is to read them:
+  no copy laid for the tests has one, and no test opens one that is there. It makes its own.
+- `python3 tests/laysetup.py full <folder>` lays a copy of a commit with everything Parseh can install, by links, to try
+  something by hand; `remove <folder>` takes it away.
+
+### Cutting the small parts again
+
+Only when a test asks a real entry that is not there. Its log then says `smallparts: no answer kept for …`, or the word is not
+found. Try first to say the word in the test itself. If it must be the real one, with the change committed:
+
+```bash
+python3 tests/laystore.py ~/parseh-everything --everything
+python3 tests/laysetup.py full /dev/shm/parseh-cut --from ~/parseh-everything
+cd /dev/shm/parseh-cut && python3 tests/smallparts.py cut
+```
+
+and `tests/small` of that copy goes in place of the checkout's. The first command fetches every dictionary and model (tens of
+gigabytes with what is thrown away again); the last runs the modules that show the small parts against the real ones, keeps every row and every
+answer they read, asks each question again of what it kept, and says any that is answered otherwise. A dictionary built today is
+not the one of last month: a test that a newer one contradicts asks too much of it, and is written again.
 
 ## The toolchain
 
-These are the paths on the computer the suites were written on.
+`docs/releasing.md`, *Before you start*, says what a computer needs and how it gets it. In short:
 
-- Deno 2.9, with `npm:playwright-core@1.52.0` in Deno's own cache.
-- Python: `PARSEH_PYTHON`, the conda environment the suites name.
-- Chromium: `CHROME_BIN=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome`, Chrome for Testing
-  151.0.7922.34. Beside it is `chromium_headless_shell-1234/chrome-headless-shell-linux64/`.
-- WebKit: none. Playwright 1.52 refuses it on Ubuntu 26.04 ("Playwright does not support webkit on
-  ubuntu26.04-x64"), so `ipad_narration` and `words_ipad` are not run here, and the summary says so.
+- Deno, from Parseh's environment. It fetches `npm:playwright-core@1.52.0` once, into its own cache.
+- Python: the environment's, first on the path (`PARSEH_PYTHON` where an old suite is run by itself).
+- Chromium: the one `CHROME_BIN` names, else the one `tests/laystore.py` laid, else the newest a Playwright left in
+  `~/.cache/ms-playwright` (`python3 tests/chromium.py` says which). An old suite run by itself wants `CHROME_BIN` set.
+- WebKit: Playwright's own, where it offers one for the system. Without it `ipad_narration` and `words_ipad` are not run, and the summary
+  says so.
 
-### The browsers are restored by hand, never by `playwright install`
-
-Never run `playwright install` in `~/.cache/ms-playwright`, by any version and in any form. Before it fetches
-anything, an install removes every browser that its own version has not registered under `.links/`, including the
-ones the suites use. On 2026-12-24, `playwright-core@1.52.0 install webkit` deleted `chromium-1234` and
-`chromium_headless_shell-1234`. It then failed, because WebKit is not offered for this system. Every browser suite
-on the computer stopped until the build was put back.
-
-To put a browser back, fetch the same build into a temporary folder and put it at the same path:
-
-1. Download from Playwright's CDN, with a plain client:
-   `https://cdn.playwright.dev/builds/cft/151.0.7922.34/linux64/chrome-linux64.zip` and
-   `.../chrome-headless-shell-linux64.zip`.
-2. Check that each archive opens whole (`unzip -l`).
-3. Unzip into `chromium-1234/` and `chromium_headless_shell-1234/`.
-4. Add the empty marker files `INSTALLATION_COMPLETE` and `DEPENDENCIES_VALIDATED` to each folder.
-5. Check with `chrome --version`.
-
-Leave nothing under `.links/`.
+**Never `playwright install`**, by any version and in any form. Before it fetches anything, an install removes every
+browser that its own version has not registered. On 2026-12-24 one deleted the Chromium of the tests and then failed, and
+every browser suite on that computer stopped. `python3 tests/chromium.py <folder>` puts back the very build, checked against its sum.

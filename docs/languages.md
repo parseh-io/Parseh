@@ -2850,8 +2850,8 @@ the same thing.
   names a local folder of `<model>/` folders laid out as the repositories
   are: the files are got from there through the same `lib/download.py`
   path (file:// addresses) and the same hash checks. Tests:
-  `tests/test_opusmt.py`, `tests/smart/page/glosses-opusmt.mjs`, `tests/smart/journey/glosses-real.mjs` (`OPUSMT_REAL=<folder>` for
-  one real model, `tests/fixtures/translators/opusmt_tiny.py` for tiny
+  `tests/test_opusmt.py`, `tests/smart/page/glosses-opusmt.mjs`, `tests/smart/journey/glosses-real.mjs` (one real
+  model, where `tests/laystore.py` laid it, `tests/fixtures/translators/opusmt_tiny.py` for tiny
   stand-ins).
 
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files

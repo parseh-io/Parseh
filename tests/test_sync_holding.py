@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """What a device holds (a0.7.1, lane 4A; docs/sync.md "What a device holds", "The tests 4A writes").
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_holding.py
+    python3 -m unittest tests/test_sync_holding.py
 
 Two installs in one process (tests/syncfake.py): C, a computer, and D, a device that only calls and holds little.
 D takes books, videos and documents WITHOUT their heavy files (their narrations, films, recordings), fetches them

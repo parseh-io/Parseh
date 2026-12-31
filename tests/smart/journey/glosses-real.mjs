@@ -37,13 +37,12 @@ journey('glosses: a real translator reads a phrase and a sentence', {without: he
   t.has(await p.textContent('[data-wd-machine-by]'), 'Mozilla', 'the Words door: its name under the line');
 });
 
-/* OPUS-MT's published files are the ones Parseh asks for, and what it reads of a real meta.json is what the app must know: the smallest
-   model of the folder beside this checkout (or OPUSMT_REAL); page/glosses-opusmt.mjs drives the rest with small ones */
-const git = new TextDecoder().decode((await new Deno.Command('git', {args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: ROOT}).output()).stdout).trim().replace(/\/[^/]+$/, '');
-const MODEL = 'opus-mt-deu_eng_fra_por_spa-itc', OPUS = (Deno.env.get('OPUSMT_REAL') || git + '/../Parseh-translator-models/dist') + '/' + MODEL;
+/* OPUS-MT's published files are the ones Parseh asks for, and what it reads of a real meta.json is what the app must know: one
+   model of them, kept with the other installs (tests/laystore.py); page/glosses-opusmt.mjs drives the rest with small ones */
+const MODEL = 'opus-mt-deu_eng_fra_por_spa-itc', OPUS = `${FROM}/opusmt/${MODEL}`;
 const nothing = "import http.server, sys\nhttp.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()";
 journey('glosses: OPUS-MT\'s real files are the ones expected', {without: here(OPUS + '/meta.json') ? '' :
-  'OPUS-MT\'s real files (no ../Parseh-translator-models/dist; OPUSMT_REAL names a folder like it)', install: {program: nothing, args: ['{port}'], ready: '/'}}, async t => {
+  'OPUS-MT\'s real files (no mt/opusmt/' + MODEL + '; PARSEH_MT_FROM names a folder that has them)', install: {program: nothing, args: ['{port}'], ready: '/'}}, async t => {
   const ask = `
 import hashlib, json, os, sys
 sys.path[:0] = ["lib"]

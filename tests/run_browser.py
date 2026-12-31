@@ -6,8 +6,8 @@
                                  [--parts dict:fa,analysis:fa] [--files auto|memory|disk]
 
 THE TWO SET-UPS (one shape with tests/run.py, the coordinator's ruling 12-25).  `--setup bare|full` declares the
-set-up of the checkout the run is started in (--root): a throwaway copy laid as a first install (bare) or as the
-owner's computer (full).  The runner reads what that copy has installed (tests/setups.py: dict/<code>.db, analysis/,
+set-up of the checkout the run is started in (--root): a throwaway copy laid as a first install (bare) or with
+everything Parseh can install (full).  The runner reads what that copy has installed (tests/setups.py: dict/<code>.db, analysis/,
 stt/, sentmodel/, glossmodel/, corpus/, mt/), refuses a declaration it does not match (exit 2, nothing run), writes
 the set-up and what it found into the record, names it on every line it prints, and LINKS each of those installs into
 every slot copy at its own place (a link, never a copy: a suite that writes there writes into the laid copy, which is

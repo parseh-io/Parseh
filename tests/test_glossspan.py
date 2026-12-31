@@ -247,7 +247,7 @@ class BorrowedLeadSaysIt(unittest.TestCase):
 class JudgeRedRows(unittest.TestCase):
     """judge()'s red rows, written before it existed (expected failures until built; es 12.2's repair still is), from the reference:
     lane A's Italian shares that lack or add only an EDGE word against the reader's copy
-    (~/.cache/parseh-a087-distribute/work/detail-it-en.json) and diag-a's es-en K rows. The share is given in the
+    and diag-a's es-en K rows. The share is given in the
     form agreed with lane A (design page, section 12): stretches as word places, per word its strength and runner-up
     chunk, per unit the share words that answer it, the unowned words touching the edges, "unexpressed"."""
 

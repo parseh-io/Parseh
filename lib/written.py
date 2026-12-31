@@ -39,7 +39,7 @@ BATCHES = None
 # a sense of its own, last, or the meanings of the own sense its `own_sense` names (beside(), below).
 BESIDE_SOURCES = False
 COLUMNS = ("head", "pos", "meanings", "tag", "class", "agreement", "batch")
-# The database's columns (agreed with lane distil 2026-12-24; ~/.cache/parseh-a087-distil/targeted/FORM.md), read by
+# The database's columns (2026-12-24), read by
 # the header's names; a file of COLUMNS still reads.  form_of, proof, example: JSON cells.
 DATABASE = ("head", "kind", "parts", "pos", "form_of", "meanings", "when", "own_sense", "proof", "tag", "teach",
             "example", "rank", "batch")

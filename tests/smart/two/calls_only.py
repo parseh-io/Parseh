@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A partner that only calls, between REAL installs over real TLS (a0.7.1, lane 1D).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_calls_only_end_to_end.py
+    python3 -m unittest tests/test_sync_calls_only_end_to_end.py
 
 Each install is a serve.py process in its own temporary tree
 (tests/sync_harness.py):

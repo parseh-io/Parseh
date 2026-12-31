@@ -15,6 +15,9 @@ import lookup                                                  # noqa: E402
 import owndict                                                 # noqa: E402
 import written                                                 # noqa: E402
 import writtensource                                           # noqa: E402
+import smallparts                                                # noqa: E402
+
+smallparts.show()      # the dictionaries, analyses and models of tests/small: the same on every computer
 
 ZW = "\u200c"
 
@@ -175,15 +178,11 @@ class TheReadersDoor(Sandbox):
 
 
 class TheReadersDoorWithTheDictionary(unittest.TestCase):
-    """With the real Persian dictionary (the set-up's, or the kept copy of PARSEH_TEST_PARTS): the unit جرئت داشتن found from its
+    """With the Persian dictionary's own entries (tests/small): the unit جرئت داشتن found from its
     sentence (دارید read as داشتن by the dictionary), and `words` byte-equal with and without the written rows."""
 
     def setUp(self):
-        parts = os.environ.get("PARSEH_TEST_PARTS")
-        d = os.path.join(parts, "dict") if parts else installed.folder("dict")
-        if not os.path.isfile(os.path.join(d, "fa.db")):
-            raise unittest.SkipTest("needs the installed Persian dictionary (dict/fa.db)")
-        self.dirs = mock.patch.object(lookup, "DICT_DIR", d)
+        self.dirs = mock.patch.object(lookup, "DICT_DIR", installed.folder("dict"))
         self.dirs.start()
         self.addCleanup(self.dirs.stop)
 

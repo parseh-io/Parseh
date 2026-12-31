@@ -3,8 +3,8 @@
 
 They are run as they are, by their own runner (tests/run.py): each in a process and a sandbox of its own, several at once, and the
 checkout watched.  Here its record is read, so that their tests are counted and their reds and skips said with all the others.
-Those that ask for a time (its tier `timing`) run after the rest, one at a time.  Those that could not ask all for want of an
-installed part are played once more where PARSEH_TEST_STORE has the parts.
+Those that ask for a time (its tier `timing`) run after the rest, one at a time.  They need nothing
+installed (tests/smallparts.py) but for the two that ask a writing model itself: PARSEH_TEST_STORE's (writer).
 """
 import json
 import os
@@ -64,7 +64,17 @@ def as_they_were(stores):
     return out
 
 
-def play(cwd, mine, tier, at_once, folder, started, *more):
+def writer(store):
+    """The kept installs' writing model and the Python its program runs in, or None."""
+    try:
+        path = json.loads((Path(store) / "glossmodel" / "writing.json").read_text(encoding="utf-8")).get("path") or ""
+    except (OSError, ValueError):
+        return None
+    model, python = Path(store) / "glossmodel" / path, Path(store) / "llm-scoring" / "runtime" / "bin" / "python3"
+    return (str(model), str(python)) if model.is_file() and python.is_file() else None
+
+
+def play(mine, tier, at_once, folder, started):
     """Their own runner, on these of them -> what they said."""
     record, out = os.path.join(folder, "record.json"), os.path.join(folder, "said.txt")
     for f in (record, out):
@@ -73,7 +83,7 @@ def play(cwd, mine, tier, at_once, folder, started, *more):
     own = os.path.join(folder, "t")                 # (their sandboxes, in the run's folder: whoever takes that away takes them)
     os.makedirs(own, exist_ok=True)
     with open(out, "wb") as f:
-        p = subprocess.Popen([sys.executable, "tests/run.py", *mine, *more, "--tier", tier, "--jobs", str(at_once), "--record", record], cwd=cwd,
+        p = subprocess.Popen([sys.executable, "tests/run.py", *mine, "--tier", tier, "--jobs", str(at_once), "--record", record], cwd=ROOT,
                              stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "TMPDIR": own})
         with started(p):
             code = p.wait()
@@ -87,56 +97,13 @@ def play(cwd, mine, tier, at_once, folder, started, *more):
     return got
 
 
-def laid(folder, stores):
-    """This checkout as it stands, in a copy with every part Parseh can install: links, and the kept parts are only read.
-    No pack of words is in it: a test asks for one by its name (tests/installed.py needs_pack)."""
-    if str(ROOT / "tests") not in sys.path:
-        sys.path.append(str(ROOT / "tests"))
-    import laysetup
-    import riding
-    found = {rel: laysetup._find(rel, [Path(x) for x in stores]) for rel in laysetup._units("full")}
-    lacks = [rel for rel, p in found.items() if p is None]
-    if lacks:
-        raise RuntimeError("PARSEH_TEST_STORE (%s) has no %s" % (os.pathsep.join(stores), ", ".join(lacks)))
-    at = Path(riding.first(folder))
-    out = []
-    for rel, src in found.items():
-        if (at / rel).is_dir():                     # (the tree's own, with a .gitkeep in it)
-            for x in (at / rel).iterdir():
-                x.unlink()
-            (at / rel).rmdir()
-        out += laysetup._put(src, at / rel)
-    if out:
-        print("left out of the copy with the installed parts, packs of words (a test asks for one by its name): " + ", ".join(out), flush=True)
-    return at
-
-
 def everything(words, folder, many, clock, started, wrote=lambda *_said: None):
     mine = [n for n in names() if not words or any(w in n for w in words)]
     said, t0 = [], clock()
-
-    def round_(cwd, which, tier, at_once, what, *more):
-        got = play(cwd, which, tier, at_once, folder, started, *more)
+    for tier, at_once in (("full", many), ("installed", many), ("timing", 1)) if mine else ():
+        got = play(mine, tier, at_once, folder, started)
         wrote(*got)
-        print("the plain modules, %s: %d tests of %d, %d red (%.0f s)" % (what, sum(len(x["checks"]) for x in got), len(got),
+        print("the plain modules, %s: %d tests of %d, %d red (%.0f s)" % (tier, sum(len(x["checks"]) for x in got), len(got),
               sum(not c["ok"] for x in got for c in x["checks"]), clock() - t0), flush=True)
-        return got
-    tiers = (("full", many), ("installed", many), ("timing", 1)) if mine else ()
-    for tier, at_once in tiers:
-        said += round_(ROOT, mine, tier, at_once, tier)
-    # those that asked for a part this checkout has not, once more where the parts are (README.md)
-    stores, lacked = [x for x in os.environ.get("PARSEH_TEST_STORE", "").split(os.pathsep) if x], [x for x in said if x.get("notRun")]
-    if stores and lacked:
-        try:
-            there, again = laid(folder, stores), []
-        except (RuntimeError, OSError) as e:
-            again = [{"file": "tests/run.py", "test": "the modules", "kind": "E", "ms": 0, "notRun": [], "checks": [
-                {"name": "a copy with the installed parts could be laid", "ok": False, "seen": str(e)[:2000]}]}]
-            wrote(*again)
-            return {"said": said + again, "seconds": {"plain modules": round(clock() - t0, 2)}}
-        for tier, at_once in tiers[:2]:
-            again += round_(there, [x["test"] for x in lacked], tier, at_once, tier + ", with the installed parts", "--setup", "full")
-        for x in lacked:
-            x["notRun"] = [n for y in again if y["file"] == x["file"] for n in y.pop("notRun")] if any(y["file"] == x["file"] for y in again) else x["notRun"]
-        said += [{**y, "test": y["test"] + ", with the installed parts"} for y in again]
+        said += got
     return {"said": said, "seconds": {"plain modules": round(clock() - t0, 2)}}

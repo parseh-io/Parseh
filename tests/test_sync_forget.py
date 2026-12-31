@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A partner forgotten takes its exchange tables with it (a0.7.1, fix A).
 
-    flock ~/.cache/parseh-suite.lock python3 -m unittest tests/test_sync_forget.py
+    python3 -m unittest tests/test_sync_forget.py
 
 syncpeer.remove (the Devices page's Remove, and Settings' on a device) and
 syncpeer.new_identity (a copy of another install) used to leave behind what the

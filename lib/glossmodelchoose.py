@@ -8,7 +8,7 @@ this computer, a chunk whose two shares differ is put to the model as a question
     where the two orders give the same share, that share is the chunk's;
     where they do not, the strength's (lane A's proposal) stays.
 
-The question is the one measured (2026-12-24, ~/.cache/parseh-a087-models/choose8b/, the no-thinking arm): the span
+The question is the one measured (2026-12-24, the no-thinking arm): the span
 lane's chooser question, its system line and its dictionary lines, unchanged; Qwen3's chat with an empty think
 block; one letter under the grammar A|B, greedy.  On the 736 development chunks of eleven pairs (no Persian among
 them) the strict wrong fell from 129 to 84 (ceiling 45); the two orders agreed in 368 of 507 asked.
