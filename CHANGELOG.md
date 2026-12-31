@@ -1,4 +1,4 @@
-## [a0.8.9] - unreleased
+## [a0.8.9] - 2026-12-31
 ### Changed
 - For developers: the whole check of the code runs from a clone on any computer, with nothing of the owner's (docs/releasing.md)
 - For developers: tests keep in the repository the few dictionary entries and model answers they ask, and depend on no built pack
