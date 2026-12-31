@@ -193,7 +193,7 @@ spells it (`cat VERSION`), and `<previous>` with the last published release.
 ### 1. The suites
 
 **The check is one command**, on the final commit, once, **with nothing else running on the computer**. The whole of it
-is about an hour (61 minutes on 2026-12-30, on 24 cores, with other lanes at work beside it).
+took 41 minutes alone (2,440.8 s on 2026-12-30, on 24 cores), and 61 with other lanes at work beside it.
 
 1. A clean checkout of the commit you mean to release (`git status --short` prints nothing), and the environment of
    [Before you start](#before-you-start), with two more. The Firefox is the computer's own, started unseen on a new

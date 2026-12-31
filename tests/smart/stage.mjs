@@ -464,13 +464,15 @@ async function played(life, test, where, faults = [], cover = false) {
     /* WHAT A PERSON DOES, each settled after it (settle: false leaves the clock where it is) */
     t.bring = async sel => { const moved = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); if (!e) return false; const y = e.getClientRects()[0].top; e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); return e.getClientRects()[0].top !== y; }, sel);
       if (moved) await t.settle(); };
-    // the middle of the control, if a finger put there would touch it
+    // the middle of the control, if a finger put there would touch it: a point of the SCREEN, as the browser's finger and mouse
+    // take it.  Where Parseh draws the page larger (lib/pagezoom.js) the page's own answers, box()'s too, are in its larger px
     t.at = async sel => { const a = await p.evaluate(s => {
       const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length);
       if (!e) return {why: 'nothing on the page is ' + s};
       const r = e.getClientRects()[0], x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2, y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2, h = document.elementFromPoint(x, y);
+      const z = window.ParsehZoom ? ParsehZoom.factor() : 1;
       if (e.disabled) return {why: s + ' is greyed'};
-      return h && (h === e || e.contains(h) || h.closest('label') && h.closest('label').contains(e)) ? {x, y} : {why: `${s} is covered by ${h ? h.tagName + '#' + h.id + '.' + h.className : 'nothing: it is off the screen'}`}; }, sel);
+      return h && (h === e || e.contains(h) || h.closest('label') && h.closest('label').contains(e)) ? {x: x * z, y: y * z} : {why: `${s} is covered by ${h ? h.tagName + '#' + h.id + '.' + h.className : 'nothing: it is off the screen'}`}; }, sel);
       if (a.why) throw Error('cannot press: ' + a.why); return a; };
     const after = async settle => { if (settle) await t.settle(); };
     t.tapAt = async (x, y, {settle = true} = {}) => { await p.touchscreen.tap(x, y); await after(settle); };

@@ -89,6 +89,18 @@ page('stage: a finger presses what a finger could', at(), async t => {
   t.has(await no('#nothing'), 'nothing on the page is #nothing', 'nor one that is not there');
   t.eq(await t.see(() => said.length), 2, 'and none of them was');
 });
+for (const [form, zoom] of [['phone', '110'], ['tablet-sideways', '200'], ['desk', '150'], ['desk', '80']]) page(`stage: on a page Parseh draws at ${zoom} %, the finger is where it aims, ${form}`, at({form, storage: {parseh_zoom: zoom}}), async t => {
+  await t.page.addScriptTag({url: '/lib/pagezoom.js'}); await t.settle();                 // (the kit's own page has no zoom)
+  // small controls far from the page's corner, with others all about: beside its aim, a press is on another one or on none
+  await t.see(() => { for (const e of document.body.children) e.style.display = 'none'; document.body.insertAdjacentHTML('beforeend', '<style>#all{position:absolute;left:0;top:0;width:300px;height:360px} #all button{position:absolute;width:20px;height:20px;padding:0;border:0} #far{margin-left:200px}</style><div id="all"></div><p style="height:3000px"></p><button id="far">far</button>'); });
+  await t.see(() => { window.said = []; for (let i = 0; i < 180; i++) { const b = document.createElement('button'); b.id = 'b' + i; b.style.cssText = `left:${i % 12 * 25}px;top:${Math.floor(i / 12) * 24}px`; document.querySelector('#all').append(b); }
+    for (const what of ['click', 'touchstart', 'mousemove']) document.addEventListener(what, e => said.push(what + ' ' + (e.target.id || e.target.tagName)), true); });
+  t.eq(await t.see(() => ParsehZoom.applied()), +zoom, 'the page is drawn at that size');
+  const did = async what => { await t.see(() => { said = []; }); await what(); return t.see(() => said); }, last = async what => (await did(what)).pop();
+  t.eq([await last(() => t.press('#b0')), await last(() => t.press('#b179')), await last(() => t.press('#far'))], ['click b0', 'click b179', 'click far'], 'a press, near the corner, away from it, and after the page was scrolled to it');
+  if (t.size.mouse) t.eq(await last(() => t.over('#b179')), 'mousemove b179', 'the pointer put over one');
+  else t.eq((await did(() => t.hold('#b179')))[0], 'touchstart b179', 'a finger held on one');
+});
 page('stage: an answer held, and one lost', at(), async t => {
   const ask = () => t.see(() => { window.said = 'asked'; fetch('/__drafts/tools', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: '{"value": 1}'}).then(r => { said = r.status; }, () => { said = 'lost'; }); });
   const h = t.holdAnswer(/PUT \/__drafts/);

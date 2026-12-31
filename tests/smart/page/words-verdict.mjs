@@ -14,9 +14,8 @@ const see = t => t.see(() => {
     whole: r.scrollHeight <= r.clientHeight + 1 && r.scrollWidth <= r.clientWidth + 1 && w.top >= roof - 1 && w.right <= b.left + 1 && (w.bottom <= innerHeight + 1 || w.height > (innerHeight - roof) * .55 && getComputedStyle(r).position === 'static' && w.top < innerHeight * .7), at: [w.left, w.top, w.right, w.bottom].map(Math.round),
     under: Math.round(roof - b.top)};
 });
-/* answered upright and then turned, so that a verdict already there finds its place too.  The button is pressed by the page: with
-   Parseh's zoom on, the stage's finger falls beside what it aims at */
-const press = t => t.see(() => { const b = ['#btn-check', '#btn-show'].map(s => document.querySelector(s)).find(e => e.getClientRects().length); b.click(); });
+/* answered upright and then turned, so that a verdict already there finds its place too */
+const press = async t => t.press(await t.see(() => ['#btn-check', '#btn-show'].find(s => document.querySelector(s).getClientRects().length)));
 for (const zoom of ['100', '200']) for (const [what, scene, where, field] of [
   ['a missing word', 'words/app/typed blank', '/words/it-en/study', '.ex-typed-input'], ['a sentence, and its four ratings', 'words/app/full sentence', '/words/it-en/study', '.ex-translate-input'],
   ['a sentence recalled', 'words-after/app/recall', '/words/en-it/study'], ['a deck’s card', 'app', 'studying'],
