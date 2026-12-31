@@ -79,7 +79,8 @@ computer's pages and start are as they were):
   Ended before that, the next start makes the reader (`serve.py` `readers_owed`), and until then the add page and the
   shelf say that it is being made. One that cannot be made, or whose build the app's end stopped three times, is said to
   be so, and the shelf offers another computer. What the add had unpacked beside its place (`.parseh-install-*`,
-  `.staging-*`: as large as the film) is removed at the start (`lib/scratch.py` `sweep_stages`). The old copy that a replacing had moved away (`.parseh-replaced-*`) is put back when the new one had
+  `.staging-*`: as large as the film) is removed at the start (`lib/scratch.py` `sweep_stages`), and so is a deck's
+  (`.import-*`). The old copy that a replacing had moved away (`.parseh-replaced-*`) is put back when the new one had
   not come yet (the latest, of several); when it had, the replacing is finished (`lib/bundle.py` `settle`): what the new
   one came without, its recording first of all, is carried over, and the old copy goes. A recording that would be lost
   so, because another is in its place that the bundle is not known to have brought, stays held.

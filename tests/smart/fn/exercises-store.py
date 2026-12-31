@@ -1544,7 +1544,7 @@ class ExportImportTests(Base):
         real = os.rename
 
         def rename(src, dst, *args, **kw):
-            if Path(src).name.startswith(".import-"):
+            if ".import-" in str(src):
                 raise PermissionError("the staged deck is held open")
             return real(src, dst, *args, **kw)
 

@@ -215,6 +215,39 @@ def _(t):
              [[], b"ID3 the only recording", "audio/whole.mp3", False], how + ": the recording is in the book, the book names it, and the old reader is gone")
 
 
+@test("a deck killed while it was brought in")
+def _(t):
+    import decks
+    was = decks.DIR
+    tree = t.tmp / "tree"
+    try:
+        decks.set_dir(t.tmp / "from")
+        deck = decks.create_deck("Travel", "fa")
+        decks.add_item(deck["folder"], deck["slug"], ":::exercise flashcard\nfront: [گربه]{tl}\nback: cat\n:::")
+        given, shelf = decks.export_zip(deck["folder"], deck["slug"], True)[0], t.tmp / "decks.zip"
+        with open(shelf, "wb") as f:
+            decks.backup_zip(to=f)
+        decks.set_dir(tree / "exercises")
+        for what, bring in (("a deck", lambda: decks.import_zip(given)), ("a backup of decks", lambda: decks.restore_zip(shelf, replace=True))):
+            live, real = tree / "exercises", os.rename
+            seen = {}
+
+            def moved(a, b, *r, **k):
+                if ".import-" in str(a) and not seen:
+                    seen["disk"] = t.tmp / (what.replace(" ", "-"))
+                    shutil.copytree(live, seen["disk"] / "exercises")
+                return real(a, b, *r, **k)
+            with mock.patch.object(os, "rename", moved):
+                bring()
+            t.eq([n for n in os.listdir(live / "persian") if n.startswith(".")], [], what + ": one that comes to its end leaves nothing")
+            t.eq((os.stat(live / "persian" / "travel").st_mode & 0o777) == (os.stat(live / "persian").st_mode & 0o777), True, what + ": and its folder is as open as any other")
+            hidden = lambda: [n for n in os.listdir(seen["disk"] / "exercises" / "persian") if n.startswith(".")]
+            t.eq(len(hidden()), 1, "(" + what + ": killed, its hidden folder is left)")
+            t.eq([len(scratch.sweep_stages(str(seen["disk"]), age=0)), hidden()], [1, []], what + ": the next start removes it")
+    finally:
+        decks.set_dir(was)
+
+
 @test("a book on the shelf, killed while its reader was made")
 def _(t):
     import serve

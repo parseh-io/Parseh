@@ -101,6 +101,7 @@ STAGE = ".parseh-install-"      # a bundle unpacked (lib/bundle.py)
 VIDEO = ".staging-"             # a video from the add page (youtube/lib/ytpages.py)
 HOLD = ".parseh-replaced-"      # the one that was there, while the new one takes its place (lib/bundle.py)
 HELD_AS = ".held-as.json"       # in a HOLD folder: what replaced it, {"kind", "mode"} (lib/bundle.py settle)
+DECK = ".import-"               # a deck of exercises (markdown/app/decks.py)
 _at_work = set()
 _lock = threading.Lock()
 
@@ -130,14 +131,14 @@ def sweep_stages(at=None, age=AGE, now=None):
     held copy goes (lib/bundle.py settle, which keeps what may be the one copy of a recording)."""
     base = str(at) if at else root()
     videos = os.path.join(base, "youtube", "videos")
-    parents = [videos] + [os.path.join(top, n) for top in (os.path.join(base, "books"), videos)
+    parents = [videos] + [os.path.join(top, n) for top in (os.path.join(base, "books"), videos, os.path.join(base, "exercises"))
                           if os.path.isdir(top) for n in sorted(os.listdir(top)) if not n.startswith(".")]
     gone, now = [], now if now is not None else time.time()
     for parent in parents:
         if not os.path.isdir(parent) or os.path.islink(parent):
             continue
         names, held = sorted(os.listdir(parent)), []
-        for name in [n for n in names if n.startswith(HOLD)] + [n for n in names if n.startswith((STAGE, VIDEO))]:
+        for name in [n for n in names if n.startswith(HOLD)] + [n for n in names if n.startswith((STAGE, VIDEO, DECK))]:
             path = os.path.join(parent, name)
             with _lock:
                 try:

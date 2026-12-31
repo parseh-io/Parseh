@@ -45,6 +45,7 @@ import clips            # lib/, as audiofile: where the tray is served (preview_
 import languages
 import synctouch         # lib/: the change log's hint, one set.add (docs/sync.md)
 import mdparser
+import scratch           # lib/: the staging folders
 import srs
 import store
 import texgen
@@ -2787,7 +2788,8 @@ def import_zip(source, scheduling=True, mode="new"):
                            "exists")
 
         parent.mkdir(parents=True, exist_ok=True)
-        stage = parent / (".import-" + secrets.token_hex(6))
+        work = scratch.staging(str(parent), scratch.DECK)       # (cleared at a start, when a stop left it)
+        stage = Path(work) / "deck"
         stage.mkdir()
         try:
             imported, skipped = _fill(stage, reader, entries, L.code, use_sched, now)
@@ -2824,9 +2826,8 @@ def import_zip(source, scheduling=True, mode="new"):
                     target = parent / _free_slug(parent, slugify(meta["name"]))
                     _write_json(stage / "deck.json", meta)
                     os.rename(stage, target)
-        except BaseException:
-            shutil.rmtree(stage, ignore_errors=True)
-            raise
+        finally:
+            scratch.unstage(work)
     return {"deck": _installed_summary(target, meta, imported), "imported": imported,
             "skipped": skipped, "scheduling": use_sched}
 
@@ -2971,7 +2972,8 @@ def restore_zip(source, replace=False):
 def _restore_one(parent, slug, meta, group, reader, L, now):
     """One deck of a backup, staged beside the shelf and swapped in."""
     parent.mkdir(parents=True, exist_ok=True)
-    stage = parent / (".import-" + secrets.token_hex(6))
+    work = scratch.staging(str(parent), scratch.DECK)       # (cleared at a start, when a stop left it)
+    stage = Path(work) / "deck"
     stage.mkdir()
     try:
         # the same filling an import does, so the same things are refused:
@@ -3001,9 +3003,8 @@ def _restore_one(parent, slug, meta, group, reader, L, now):
             else:
                 os.rename(stage, target)
         return clean["name"]
-    except BaseException:
-        shutil.rmtree(stage, ignore_errors=True)
-        raise
+    finally:
+        scratch.unstage(work)
 
 
 def _restore(dest, target):
