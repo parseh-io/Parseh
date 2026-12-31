@@ -30,3 +30,15 @@ for (const zoom of ['100', '200']) for (const [what, scene, where, field] of [
       if (Deno.env.get('SHOTS')) await Deno.writeFile(`${Deno.env.get('SHOTS')}/${what.slice(0, 14).replace(/\W+/g, '-')}-${zoom}-${form}-${size}.png`, await t.page.screenshot()); } }
   b.say(t);
 });
+/* with the keyboard up the column is as tall as what the keyboard leaves, and the first press on "Check" takes the field's
+   focus away: nothing may move under the finger */
+for (const [what, scene, field] of [['a missing word', 'words/app/typed blank', '.ex-typed-input'], ['a sentence', 'words/app/full sentence', '.ex-translate-input']])
+  page(`held sideways, the keyboard up: ${what}`, {scene, form: 'phone', refusals: [/\/timings\.json$/]}, async t => {
+    const b = book();
+    for (const size of SIZES) for (const form of SIDEWAYS.filter(f => FORMS[f].kb)) { await t.turn('phone'); await letters(t, size); await t.open('/words/it-en/study'); await t.turn(form);
+      const at = `letters ${size}, ${form}`; await t.press('#study-stage ' + field); await t.keyboard(true); await t.settle(); await t.fill('#study-stage ' + field, 'xyz.');
+      const before = await t.box('#btn-check'); let why = ''; await t.press('#btn-check', {scroll: false}).catch(e => { why = e.message; });
+      b.is('one press of "Check" answers', at, await t.see(() => document.querySelector('#btn-check').hidden && !document.querySelector('#study-result').hidden), [why, before]);
+      await t.keyboard(false); await t.settle(); await t.move(1000); b.is('and with the keyboard gone the buttons it had put away are back', at, await t.shown('#btn-origin')); }
+    b.say(t);
+  });
