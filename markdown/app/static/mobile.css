@@ -303,7 +303,8 @@ html[data-mode=mobile] .dk-answerbar :is(#btn-check,#btn-show,#btn-step,#btn-nex
 html[data-mode=mobile] .dk-answerbar:has(> #rating-bar:not([hidden])) :is(#btn-skip,#btn-next){grid-row:2}
 html[data-mode=mobile] .btn.dk-rate{min-height:60px;padding:.35rem .15rem .4rem;font-size:1rem}
 html[data-mode=mobile] .dk-rate .dk-key{display:none}
-html[data-mode=mobile] .dk-rate .dk-ivl{font-size:.82rem}
+html[data-mode=mobile] .dk-rate .dk-word{font-size:calc(1em * var(--dk-rate-fit,1))}    /* (lib/appbar.js fitRatings) */
+html[data-mode=mobile] .dk-rate .dk-ivl{font-size:calc(.82rem * var(--dk-rate-fit,1))}
 /* Next says what it does: the rating it gives and when the exercise comes
    back -- in the danger colour when that is Again */
 html[data-mode=mobile] .btn.dk-next{flex-direction:column;gap:.05rem;line-height:1.2}

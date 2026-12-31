@@ -52,3 +52,16 @@ for (const [what, scene, field] of [['a missing word', 'words/app/typed blank', 
       const m = await t.see(f => [document.querySelector(f).getBoundingClientRect().top, document.querySelector('.dk-bar').getBoundingClientRect().bottom].map(Math.round), field); b.is('it comes, and is not under the bar', `letters ${size}, ${form}`, m[0] >= m[1], m); }
     b.say(t);
   });
+/* ANDROID'S LETTERS IN THE APP ARE NOT A BROWSER'S LARGER FONT: they widen every word and leave what is measured in rem, so the column
+   stays as narrow as it was (196 px on a phone; seen in the emulator).  text-size-adjust does the same here */
+const wide = (t, scale) => t.see(s => { document.head.insertAdjacentHTML('beforeend', `<style>html{-webkit-text-size-adjust:${s * 100}%!important}</style>`); }, scale);
+for (const [what, scene, where, field, zoom] of [['a sentence', 'words/app/full sentence', '/words/it-en/study', '#study-stage .ex-translate-input'], ['a deck’s card', 'app', 'studying'], ['a sentence, Parseh at 200 %', 'words/app/full sentence', '/words/it-en/study', '#study-stage .ex-translate-input', '200']])
+  page(`the ratings' words in their buttons: ${what}`, {scene, form: 'phone', storage: zoom ? {parseh_zoom: zoom} : {}, refusals: [/\/timings\.json$/]}, async t => {
+    const b = book();
+    for (const size of SIZES) { await t.turn('phone'); await t.open(field ? where : t.notes.at[where]); await wide(t, size); if (field) await t.fill(field, 'xyz.'); await press(t); await t.settle();
+      for (const form of ['phone', ...SIDEWAYS]) { await t.turn(form); await t.settle();
+        const m = await t.see(() => [...document.querySelectorAll('.dk-rate')].filter(e => e.getClientRects().length).map(e => { const r = document.createRange(), q = e.getBoundingClientRect(); r.selectNodeContents(e); const w = r.getBoundingClientRect(); return {said: e.textContent.trim().replace(/\s+/g, ' '), in: w.left >= q.left && w.right <= q.right, at: [w.width, q.width].map(x => Math.round(x)), size: parseFloat(getComputedStyle(e.querySelector('.dk-word')).fontSize)}; }));
+        const at = `letters ${size}, ${form}`; b.is('the four ratings are there', at, m.length === 4, m.length); b.add('each says its words inside itself', at, m.filter(x => !x.in).map(x => [x.said, ...x.at]), m.length);
+        b.is('and all four in one size', at, new Set(m.map(x => x.size)).size === 1, m.map(x => x.size)); if (size === 1 && !zoom) b.is('which is the page\'s own at the usual letters', at, m.every(x => x.size >= 15.9), m.map(x => x.size)); } }
+    b.say(t);
+  });
