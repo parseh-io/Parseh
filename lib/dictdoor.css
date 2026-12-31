@@ -127,3 +127,5 @@ html[data-dd-framed] .dk-bar{display:none!important}
 html[data-app] :is(.dd-btn,.dd-search input,.dd-search button,.dd-chip,.dd-tools select,.dd-older,.dd-switch label,
   .dd-card-tools a.dd-small,.dd-hits a.dd-head,.dd-rel a){min-height:48px}
 html[data-app] :is(.dd-lang h2 .dd-native,a[data-dd-get-src]){display:inline-flex;align-items:center;min-height:48px;min-width:48px}
+/* a dictionary's heading, which opens and shuts it: padding, not height alone, so its words stay in its middle */
+html[data-app] .dd-dict>summary{box-sizing:border-box;min-height:48px;padding:13px 0}

@@ -28,6 +28,7 @@ for (const [form, app] of [['desk', ''], ['phone', '/the app']]) {
     }
     await chunk(t, 'Il gatto');
     t.eq((await links(t)).map(l => l.split('|')).map(l => l[1] + '@' + l[3]), ['Il@0', 'gatto@3'], 'a chunk of two words: a way for each');
+    if (form === 'phone') t.eq(await t.small(SHEET), [], 'and every tap area of the sheet is a finger\'s size');
   });
   page(`texts: right to left, ${form}`, o, async t => {
     for (const code of ['fa', 'ar']) {
