@@ -75,6 +75,9 @@ the only thing here that downloads**; a test does not. The folder is only read, 
 - `python3 tests/laysetup.py full <folder>` lays a copy of a commit with everything Parseh can install, by links, to try
   something by hand; `remove <folder>` takes it away.
 
+- **What a build leaves in the tests' own books** (`reader/`, `main.pdf` in `tests/fixtures/books`) is taken away by both runners
+  before they begin (`tests/leftovers.py`): a test copies those books, and must find what the repository has.
+
 ### Cutting the small parts again
 
 Only when a test asks a real entry that is not there. Its log then says `smallparts: no answer kept for …`, or the word is not

@@ -3,6 +3,8 @@
 - For developers: the whole check of the code runs from a clone on any computer, with nothing of the owner's (docs/releasing.md)
 - For developers: tests keep in the repository the few dictionary entries and model answers they ask, and depend on no built pack
 - For developers: one command lays the test browser and the real programs, from public sources; the check counts what it could not run
+### Fixed
+- App (build 14): a book's build ends when Android closes Parseh, and is made again at the next start
 
 ## [a0.8.8] - 2026-12-31
 ### Added

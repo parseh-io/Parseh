@@ -658,6 +658,8 @@ def main():
         import rows
         rows.rows(ROOT, a.words)
         return 0
+    import leftovers
+    leftovers.clear()
     import lint
     found = lint.everything()
     for f in found:

@@ -47,6 +47,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import checkoutguard  # noqa: E402
 import laysetup  # noqa: E402
+import leftovers  # noqa: E402
 import memfiles  # noqa: E402
 import parts as testparts  # noqa: E402
 import reach  # noqa: E402
@@ -263,6 +264,7 @@ def main(argv=None):
             t, parts, where = tiers.of_module(m, table)
             print("%s\t%s\t%s%s" % (t, where, m.name, ("\t" + " ".join(parts)) if parts else ""))
         return 0
+    leftovers.clear(a.checkout)
     takes = tiers.runs(a.tier)
     tag = "[%s] " % a.setup if a.setup else ""
     probed = None

@@ -72,7 +72,8 @@ computer's pages and start are as they were):
   the smallest book first, in the `:build` process. Before each book it waits while a sync, an import or any other
   work runs on the device. Closed halfway, the next start goes on. A build that fails leaves the old reader, says so
   on the activity list, and is noted beside the book (`.reader-tried.json`): it is tried again by the next version or
-  when the book's text changes. A build in which the app ended three times counts as failed. One sync is asked for
+  when the book's text changes. A build in which the app ended three times counts as failed. A reader whose build the
+  app's end cut, after an edit, is made again here too (a0.8.9; the build says in that file that it has begun). One sync is asked for
   when the pass is over. A book opened before its turn opens at once, with the reader it has.
 - **An add that Android ended is cleared up after** (a0.8.8). A book added on a device lands with a note that its reader
   is owed (`lib/readerpass.py` `owe`, in `.reader-tried.json`); the add makes the reader last and takes the note away.

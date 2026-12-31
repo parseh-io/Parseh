@@ -238,6 +238,22 @@ class FixtureBooks(unittest.TestCase):
                 self.assertEqual(fixture_chunks(c), chunks, c)
 
 
+class AChunkInItsSentence(unittest.TestCase):
+    """The Persian fixture's first paragraph, asked as a reader's page asks it (tests/dictlink_app_frame.mjs reads the
+    same entries out of tests/small, where these questions keep them)."""
+    def test_a_compound_written_apart_is_offered_on_each_of_its_words(self):
+        import lookupunits
+        chunks = ["هیچ جایِ دُنیا", "تَروُ خُشک را", "مِثلِ ایران با هَم", "نِمی سوزانَند."]
+        sentence, seen = " ".join(chunks), {}
+        for text in chunks:
+            r = lookup.look_up("fa", text)
+            lookup.in_context("fa", r, text, sentence)
+            lookupunits.apply("fa", r, text, sentence)
+            seen.update({w["word"]: [(c["head"], c["pieces"]) for c in w.get("compounds", ())] for w in r["words"]})
+        whole = [("هیچ" + ZW + "جا", [[0, 3], [4, 4]])]
+        self.assertEqual((seen["هیچ"], seen["جایِ"], seen["دُنیا"]), (whole, whole, []))
+
+
 class APagesSingleWord(unittest.TestCase):
     """The owner's ruling of 12-26 ("Look at it now"): the single-word answer of a page (lookup._resolve within
     lookupboth.panel) takes the lookup chosen; the engine and the builder (no panel) never move."""

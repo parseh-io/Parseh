@@ -57,6 +57,7 @@ sys.path.insert(0, LIB)
 import texparse as T                                           # noqa: E402
 import languages                                               # noqa: E402
 import readerfiles                                             # noqa: E402
+import readerpass                                              # noqa: E402
 import reading                                                 # noqa: E402
 import structure                                               # noqa: E402
 import wordline                                                # noqa: E402
@@ -12127,6 +12128,11 @@ def main():
     args = ap.parse_args()
     began = time.time_ns()              # before anything of the book is read: readerfiles.put
     book = find_book(args.book)
+    with readerpass.building(book.dir):
+        make(book, began)
+
+
+def make(book, began):
     try:
         import syncbuilds
         source = syncbuilds.source_hash(syncbuilds.unit_of_dir(book.dir))

@@ -19,7 +19,7 @@
 //     lane's 45984a47, carried into this moved form; it needs the dictdoor lane's given_pieces, 19b2d6bd: on a tree
 //     without it that part is skipped, said, and the rest runs);
 //   - no request leaves the computer; no page error.
-//   deno run --allow-all tests/dictlink_app_frame.mjs     (CHROME_BIN, PARSEH_PYTHON; DICTLINK_DATA: the dictionaries)
+//   deno run --allow-all tests/dictlink_app_frame.mjs     (CHROME_BIN, PARSEH_PYTHON)
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { check, done, skip, skipped, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
@@ -27,9 +27,6 @@ import { startServer } from './lib/server.mjs';
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-// the dictionaries: DICTLINK_DATA's, else the checkout's own where it has a Persian one (the runner's copies do)
-const hasFa = d => { try { return [...Deno.readDirSync(d + '/dict')].some(f => /^fa\b.*\.db$/.test(f.name)); } catch (_e) { return false; } };
-const DATA = Deno.env.get('DICTLINK_DATA') || (hasFa(ROOT) ? ROOT : '');
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
 const td = new TextDecoder();
 
@@ -40,9 +37,10 @@ if (!/\bapp: app\b/.test(bridge) || !(await Deno.stat('lib/dictlink.js').catch((
 }
 // a compound's pieces marked by the door (lib/dictdoor.py's given_pieces, the dictdoor lane 19b2d6bd)
 const PIECES = /def given_pieces\(/.test(await Deno.readTextFile('lib/dictdoor.py').catch(() => ''));
-if (!DATA) {
-  skip('neither DICTLINK_DATA nor this checkout has a Persian dict/fa*.db (the panel needs one)');
-}
+// the dictionaries: the entries kept in the repository (tests/small)
+const DATA = (await Deno.makeTempDir({prefix: 'dictlink-'})) + '/parts';
+const laid = await new Deno.Command(PY, {args: ['tests/smallparts.py', 'lay', DATA], stdout: 'piped', stderr: 'piped'}).output();
+if (!laid.success) throw Error(td.decode(laid.stderr));
 let MADE = null;
 // the harness's tree, then the book's glosses taken out and the online dictionaries switched on, before it serves
 async function build(TMP) {

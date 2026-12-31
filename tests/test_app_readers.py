@@ -14,6 +14,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -129,6 +131,34 @@ class ARealBuild(unittest.TestCase):
         there, _without = self.held({"audio": "audio/n.mp3"}, ["audio/n.mp3"])
         self.assertNotEqual(self.built(), there)
         self.assertIn('class="noaudio"', (self.reader / "index.html").read_text(encoding="utf-8"))
+
+    def test_a_build_the_apps_end_cut_is_made_again_at_the_next_start(self):
+        import readerpass
+        self.built()
+        self.write("breeze")
+        run = ("import os, sys; sys.path.insert(0, 'lib'); import readerfiles, tex2html; sys.argv = ['x', '--book', sys.argv[1]]; %s"
+               "tex2html.main()")
+        note = self.book / readerpass.NOTE
+        for app, left in (("", False), ("android", True)):          # a computer keeps no such note
+            env = dict(os.environ, PARSEH_APP=app)
+            r = subprocess.run([sys.executable, "-c", run % "readerfiles.put = lambda *a: os._exit(9); ", str(self.book)], cwd=HERE.parent, env=env)
+            self.assertEqual((r.returncode, note.exists()), (9, left), "ended as the page was to be written")
+        self.assertNotIn(b"breeze", self.words(), "the reader is behind its text")
+        self.assertTrue(readerpass.due(str(self.book)))
+
+        def build(book, how=""):
+            r = subprocess.run([sys.executable, "-c", run % how, book], cwd=HERE.parent, env=env, capture_output=True, text=True)
+            return r.returncode, r.stderr
+        with mock.patch.object(syncbuilds, "_ask_sync"):
+            self.assertEqual(readerpass.run(str(self.tmp / "books"), build, lambda: "", tick=0.01), 1)
+        self.assertIn(b"breeze", self.words())
+        self.assertEqual((note.exists(), readerpass.due(str(self.book))), (False, False))
+        # one that ends by itself, well or badly, leaves nothing
+        self.assertEqual((build(str(self.book))[0], note.exists()), (0, False))
+        self.assertEqual((build(str(self.book), "readerfiles.put = lambda *a: 1 / 0; ")[0], note.exists()), (1, False))
+
+    def words(self):
+        return b"".join(tree(self.reader).values())
 
     def test_a_reader_says_which_version_built_it(self):
         import readerfiles

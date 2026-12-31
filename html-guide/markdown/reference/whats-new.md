@@ -17,9 +17,12 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.9 — not yet released
 
-- **Nothing changes in what you use.** This version is for whoever wants to work on Parseh. The check of the whole code can be
+- **Mostly for whoever wants to work on Parseh.** The check of the whole code can be
   made from a copy of the repository on any computer: it no longer needs anything that was only on the author's.
   `docs/releasing.md` and `tests/README.md`, in the repository, say how.
+- **The app, when Android closes Parseh during a build.** The build of a book's reader now ends with it, and Parseh makes
+  the reader again at its next start, also after an edit. The build used to go on by itself, beside the new one. This needs the
+  app's build 14.
 
 ## a0.8.8 — 31 December 2026
 

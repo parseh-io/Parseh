@@ -36,8 +36,7 @@ class WhatIsKept(unittest.TestCase):
 class WhatIsShown(unittest.TestCase):
     def test_the_kept_entries_and_no_other_and_a_question_never_asked_is_refused(self):
         code = """
-import smallparts, subprocess, sys, json, os
-smallparts.show()
+import json, os, smallparts; smallparts.show()
 import lookup, installed
 print(json.dumps([sorted(os.listdir(lookup.DICT_DIR)), installed.folder("dict"), bool(lookup.look_up("fa", "کتاب")["words"][0]["hits"]), lookup.look_up("fa", "ژژژقق")["words"][0]["hits"]]))
 import analyzer

@@ -22,12 +22,19 @@ ending the app in that step left the book on the shelf with none, and nothing ma
 opened.  So a book lands with NOTE already in it, saying `owed` (owe, written before the move into place: lib/bundle.py
 install's `mark`), and the add takes it away once the reader is there (paid).  A start makes the owed ones first
 (`only_owed`, serve.py readers_owed), with the same limit of STARTS.
+
+A BUILD THAT WAS CUT (a0.8.9).  An edit on a device is kept first and its reader built after.  Android ending the app
+between the two left a reader behind its own text (from the app's build 14 the build process ends with the engine that
+asked for it, and no longer finishes the reader by itself).  So on a device a build says in NOTE that it has begun
+(`building`, `cut`), and takes that away when it is over, built or not: found at a start, the reader is made again.
 """
+import contextlib
 import json
 import os
 import threading
 
 import activity
+import appmode
 import books
 import jobplace
 import readerfiles
@@ -91,6 +98,24 @@ def paid(book, error=None):
         _write_note(book, {"by": version.VERSION, "owed": True, "texts": _texts(book), "why": error})
 
 
+@contextlib.contextmanager
+def building(book):
+    """A reader's build, from here to its end (lib/tex2html.py): one that the app's end cut leaves `cut` in the note."""
+    if not appmode.on():
+        yield
+        return
+    _write_note(book, dict(_note(book), cut=True))
+    try:
+        yield
+    finally:
+        n = _note(book)
+        n.pop("cut", None)
+        if n:
+            _write_note(book, n)
+        else:
+            paid(book)
+
+
 def owed(book):
     """Is a reader still to be made here for this book, which has none?"""
     return readerfiles.by(os.path.join(book, "reader", "index.html")) is None and due(book)
@@ -102,10 +127,10 @@ def why_none(book):
 
 
 def due(book):
-    """Is this book's reader an older version's, or owed, and not one this version has given up?"""
+    """Is this book's reader an older version's, or owed, or was its build cut, and not one this version has given up?"""
     had = readerfiles.by(os.path.join(book, "reader", "index.html"))
     n = _note(book)
-    if had == version.VERSION or had is None and not n.get("owed"):
+    if not n.get("cut") and (had == version.VERSION or had is None and not n.get("owed")):
         return False
     if n.get("by") != version.VERSION or n.get("texts") != _texts(book):
         return True
@@ -169,7 +194,7 @@ def _one(book, build, stage, long_after):
             said["over"] = True
             activity.end(said["tok"])
     if code == 0:
-        os.remove(os.path.join(book, NOTE))
+        paid(book)
         return 1
     why = ((out or "").strip().splitlines() or ["it ended with %s" % code])[-1][-300:]
     print("!! the reader of %s could not be built by this version: %s" % (book, why), flush=True)
