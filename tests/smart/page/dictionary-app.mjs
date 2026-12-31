@@ -25,6 +25,7 @@ app('the door, a search, an entry', 'paired', async t => {
       return {bar: b.innerText.replace(/\s+/g, ' '), h1: !!h && h.getBoundingClientRect().height > 0, gap: Math.round(first.getBoundingClientRect().top - b.getBoundingClientRect().bottom)}; });
     t.has(g.bar, 'Dictionary · Italian', where + ': the bar names the language'); t.ok(!g.h1 && g.gap <= 24, where + ': with no second title, and no blank band under it', g);
   };
+  t.eq(await t.small('main'), [], 'what it finds: every tap area is a finger\'s size, a dictionary\'s own heading too');
   await heads('the search');
   await t.press('.dd-hits a.dd-head');
   await heads('an entry');

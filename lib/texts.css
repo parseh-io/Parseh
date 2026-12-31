@@ -65,4 +65,8 @@ html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8
   border:1px solid var(--rule,#999);color:inherit;text-decoration:none;min-height:2.4rem;box-sizing:border-box}
 /* in the app every button and list is the finger's 48 px (a0.8.8, docs/app-ui.md decision 7) */
 html[data-app] .tx-main :is(select,button,a.tx-btn){min-height:48px}
+/* and so is a word's way to the Dictionary: its rows follow each other here, where the line of 32 px with a tap reaching
+   8 px past it (lib/dictlink.js, for the reader's narrow sheet) would share its reach with the row above and below */
+html[data-app] .tx-sheet .pz-dictlink{min-height:48px}
+html[data-app] .tx-sheet .pz-dictlink::after{content:none}
 @media (max-width:600px){.tx-main{padding:.6rem .7rem 4rem}.tx-fa{font-size:1.2rem}}
