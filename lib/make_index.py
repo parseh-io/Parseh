@@ -750,7 +750,7 @@ GLOSSING_JS = """<script>
         // server could not write is never reloaded in a loop
         var mine = document.querySelector('meta[name="parseh-shelf"]');
         mine = mine && mine.getAttribute('content');
-        if (j.shelf && mine && j.shelf !== mine) {
+        if (j.shelf && mine && j.shelf !== mine && !(window.ParsehLeaving && ParsehLeaving())) {      // (being left: lib/pagezoom.js)
           var key = 'parseh-shelf-redrawn', done = null;
           try { done = sessionStorage.getItem(key); sessionStorage.setItem(key, j.shelf); } catch (x) {}
           if (done !== j.shelf) { location.reload(); return; }
