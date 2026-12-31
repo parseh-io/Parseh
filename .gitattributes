@@ -40,3 +40,6 @@ VERSION text eol=lf
 /tools export-ignore
 /:memory:.ses export-ignore
 /docs/lm-likelihood-evaluation.md export-ignore
+
+# checked by their sums (tests/test_opusmt.py): the same bytes on every system
+/tests/fixtures/translators/conversion/* -text

@@ -1,0 +1,844 @@
+{
+  "_comment": "What Parseh pins per repository once the owner has uploaded: fill 'revision' with the commit sha of main. Files = what the app fetches, with sha256 and bytes as made here (2026-12-11; opus-mt-en-zh replaced on 2026-12-12).",
+  "repos": {
+    "parseh/opus-mt-ar-en": {
+      "revision": "32b96aa9ee5612180e2354fb99b44806086c637f",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "ar-en": null
+      },
+      "decoder_start_token_id": 61108,
+      "pad_token_id": 61108,
+      "eos_token_id": 25894,
+      "unk_token_id": 30639,
+      "target_token_ids": {
+        "ar-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "42ffd7a6f18f5668949895a7b3497ce285dac5d9832eef72c7c2a4625e19a7d8",
+          "size": 139889263
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "0f1cb8660ac6cea9a4c93abb7f03156297744f97986dcb2ed9847decc49cbee1",
+          "size": 229024020
+        },
+        "source.spm": {
+          "sha256": "fce8e7e41d2e9337d5176edc530bd900efd6d99f86153f755c88529796b67a65",
+          "size": 915066
+        },
+        "target.spm": {
+          "sha256": "cd90eef39e9f181bac516565a7bfc239306ecd446eb0adc85a44be4458fe6fe9",
+          "size": 804240
+        },
+        "vocab.json": {
+          "sha256": "c689b18dd0b9486500d495940d0b9036d9557e9195526ca2f5098133bdaf6484",
+          "size": 2195976
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "7ef6297c2262f988d98f19c2d20ba630526e171cce56f74531052fcfe6a14eea",
+          "size": 19598
+        },
+        "NOTICE": {
+          "sha256": "3a248a9f4d3d4a88d9639964a70f34dbf1d669b5615607dc9b78a00dbe4a4d98",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-cat_oci_spa-en": {
+      "revision": "d2fc61e016f7c76e9a22f712e3a68ce98b9c4957",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "es-en": null
+      },
+      "decoder_start_token_id": 54728,
+      "pad_token_id": 54728,
+      "eos_token_id": 44614,
+      "unk_token_id": 51996,
+      "target_token_ids": {
+        "es-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "a0e484ce737337392dc050525909403f8088f7d4459d557bbc2d60a80137cf58",
+          "size": 133355914
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "2eed53606b48d56e471907031ba636dc38e213df53484038b19e4c3ef45f4a79",
+          "size": 215900155
+        },
+        "source.spm": {
+          "sha256": "0a23783d3c79054e9033fa55aaaeeeb6513cf712063ea87b4eeff5014ee49134",
+          "size": 820182
+        },
+        "target.spm": {
+          "sha256": "e8ba58a95c4029a5c5a16c43f6784ee30fe197a1766bf2dbacc9f9b255f9361e",
+          "size": 802657
+        },
+        "vocab.json": {
+          "sha256": "8ca07a99593025777e3d72bac2fbc8fecc225c47c9c085c1b87cc7da7246ccd1",
+          "size": 1365709
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "89f1544ddaa8dbcc6500fe6960c3db72ba1f8a29ac56651eef53a7ac481105db",
+          "size": 19603
+        },
+        "NOTICE": {
+          "sha256": "aa8e85004d6d9fef0dfd03ef07785eb2ec8ecb5adfddc7654cdb5c9fd838b255",
+          "size": 1088
+        }
+      }
+    },
+    "parseh/opus-mt-deu_eng_fra_por_spa-iir": {
+      "revision": "577d72e2525cf04b2fa5c12012c626610d7e30ea",
+      "licence": "apache-2.0",
+      "directions": {
+        "en-fa": ">>fas<<"
+      },
+      "decoder_start_token_id": 62089,
+      "pad_token_id": 62089,
+      "eos_token_id": 467,
+      "unk_token_id": 725,
+      "target_token_ids": {
+        "en-fa": 802
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "0cbd6352a144348b6cf56011322a6044d76648d2e674486ed4e03e86148439db",
+          "size": 140893488
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "9e3f21d55c3bef980baf40b203a0a0cdf30e60c3acb430e1a3392d221db80a62",
+          "size": 231037406
+        },
+        "source.spm": {
+          "sha256": "53c59218af2fc5810fc2016b81e59f0292761116929ace43d998350513d874f3",
+          "size": 802230
+        },
+        "target.spm": {
+          "sha256": "40c5f34005866ed800b90815e0c220112e5e3e6044eedaf37d9fa03b0e77a21b",
+          "size": 924635
+        },
+        "vocab.json": {
+          "sha256": "8638b70ceabde227807dd253c59debf37726c54ccca18a859461dfdada31e2a8",
+          "size": 2016575
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "1452269ef63aba6e50a7d334b032a6e2a07bea4b75455c429a99e5326cbf4adc",
+          "size": 19352
+        },
+        "NOTICE": {
+          "sha256": "302ba89b5cd68d7ce1ac42c9e38ac4afbbb22c89f745491b32b5343ba9b3ef1c",
+          "size": 1091
+        }
+      }
+    },
+    "parseh/opus-mt-deu_eng_fra_por_spa-inc": {
+      "revision": "c78910eee0558b2b8bda838a8d5d46b0828f6db0",
+      "licence": "apache-2.0",
+      "directions": {
+        "en-hi": ">>hin<<"
+      },
+      "decoder_start_token_id": 61905,
+      "pad_token_id": 61905,
+      "eos_token_id": 512,
+      "unk_token_id": 770,
+      "target_token_ids": {
+        "en-hi": 848
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "33ecbe37b5b406bcecb4eb34e44c0d13f327b3665e6aad1228f9635fa64aaca0",
+          "size": 140705363
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "64330b1175e4cd9c0794ccb90654b176600326507ad82ec3a514cd93c4014166",
+          "size": 230666302
+        },
+        "source.spm": {
+          "sha256": "beeeadf98e7c1cfb3609db2af734a2aad332091428d2c7d6d875073b31fdfd95",
+          "size": 802420
+        },
+        "target.spm": {
+          "sha256": "6c7d11c29930951f01ab91b858356808d171afc5cb276211349c2706b09c576b",
+          "size": 967595
+        },
+        "vocab.json": {
+          "sha256": "4061e9d94fe5e8b7d88fb756c5d50585f12b6a195ac9085ee34727c6c5462592",
+          "size": 2041557
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "9a79652aa383d22d6e3f3242ee3e1f8482b78ab0cc931dfae583d8f63a9df42e",
+          "size": 19444
+        },
+        "NOTICE": {
+          "sha256": "4fb21789bb18ccf92868585473664ab20f36479239d39649efd21d01a652d470",
+          "size": 1091
+        }
+      }
+    },
+    "parseh/opus-mt-deu_eng_fra_por_spa-itc": {
+      "revision": "94036e50bd2afae8e08671142e3ca0cb76b70302",
+      "licence": "apache-2.0",
+      "directions": {
+        "en-it": ">>ita<<",
+        "en-ca": ">>cat<<"
+      },
+      "decoder_start_token_id": 45447,
+      "pad_token_id": 45447,
+      "eos_token_id": 458,
+      "unk_token_id": 716,
+      "target_token_ids": {
+        "en-it": 754,
+        "en-ca": 725
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "e9a03ac329065c137d2e48fd7742f98734ed48aa63ccf41f479c7ad2876e8e7e",
+          "size": 123852136
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "ef9a90c0fd5d6b685b3affb938cc475216361aecce40366e122dae0d9fa0c43a",
+          "size": 196809623
+        },
+        "source.spm": {
+          "sha256": "54be9a51c39e97d551ad21e4c7fd753ef18176f36e7a4546092cc038229a86de",
+          "size": 806917
+        },
+        "target.spm": {
+          "sha256": "62211bb05219df8623a25ba622e64d96f33fbb0675bf44668f2b0a476af5f895",
+          "size": 805370
+        },
+        "vocab.json": {
+          "sha256": "8727c50665ce323f8e3e48e489f199b7e39b867e52eaac19883cb7b4ef18fb8a",
+          "size": 1118147
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "ac515f3dd4d87de31b51f7fe5707c334f21b79dadf6e3c40754b29e285bf45d6",
+          "size": 20922
+        },
+        "NOTICE": {
+          "sha256": "d649ab7848da6ee1059e37c93de6f41c1de1702422fadb4196a813b4e12aba74",
+          "size": 1091
+        }
+      }
+    },
+    "parseh/opus-mt-en-ar": {
+      "revision": "d1f49a2fb644531216cfe9c657cd16c9f4dec203",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-ar": ">>ara<<"
+      },
+      "decoder_start_token_id": 61246,
+      "pad_token_id": 61246,
+      "eos_token_id": 25897,
+      "unk_token_id": 30683,
+      "target_token_ids": {
+        "en-ar": 4212
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "7a1e24329e9afcdc6008bf7697dc4b70c3af36afd684ae8a658899e9d05fa986",
+          "size": 140030489
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "5587706655d23d879af6a7ca4df018087c8c9fca93c1c433650bfc27722fba54",
+          "size": 229308249
+        },
+        "source.spm": {
+          "sha256": "0a9b220e324e29d4fbab530747ab82968a79d5408f1b3210f0f6d812d148b7d2",
+          "size": 806127
+        },
+        "target.spm": {
+          "sha256": "db09c46631638384f2b13ccdececb1c88103f0e59c14d5def247975007e7eaac",
+          "size": 916373
+        },
+        "vocab.json": {
+          "sha256": "960481e296cda090df4cd16f1917984ae128c3faded421927c2ad295fdf5dd69",
+          "size": 2205111
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "029cdd1beaeb716644c9fa60499766c1f131814ca051a4ec9d95f0ea45b63743",
+          "size": 19647
+        },
+        "NOTICE": {
+          "sha256": "8ce6f45ec9693ca730b5f09ba5caa4ae9faeba2cc7749adcb23fe7e24ae42afe",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-en-de": {
+      "revision": "57ac5c4bdb67a531f10803c97a4388c87d9d0565",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-de": null
+      },
+      "decoder_start_token_id": 65000,
+      "pad_token_id": 65000,
+      "eos_token_id": 0,
+      "unk_token_id": 1,
+      "target_token_ids": {
+        "en-de": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "df8781c074dcf62e4eaf5ca0ed12c725cdedf08b9eb9be6ef799bf0d08b9bd41",
+          "size": 143874477
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "b83dd3a73092b84e8341f7be5074776a6d5023d1c4401599eab07020b2c3a5c9",
+          "size": 237028317
+        },
+        "source.spm": {
+          "sha256": "209a2bf269540755fc2a29491e57c963bc8c6c1d14dab9f0779cf1dc54fc7d8c",
+          "size": 794463
+        },
+        "target.spm": {
+          "sha256": "44faa3234c2e663705f548e868d84d204530af95812b24f320a6d9ace9ae6482",
+          "size": 818726
+        },
+        "vocab.json": {
+          "sha256": "48965870075904f08e6ad5a2b32874c3dcf3f9b72b089e75ea81d1425516c007",
+          "size": 1697908
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "d8f009310b4db55e8c4c51c257c2d267ece852393abde20e055b027c2b391486",
+          "size": 19873
+        },
+        "NOTICE": {
+          "sha256": "54cc4966905dd22da3bd72bcbb3edcf37bc3fe8715df7fae4b27b922f5093aaa",
+          "size": 1070
+        }
+      }
+    },
+    "parseh/opus-mt-en-es": {
+      "revision": "1c096473d890164ceec47dddae4674801f5665c4",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-es": null
+      },
+      "decoder_start_token_id": 55026,
+      "pad_token_id": 55026,
+      "eos_token_id": 44893,
+      "unk_token_id": 52312,
+      "target_token_ids": {
+        "en-es": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "a41636c94f60e3eff740a7735f832bb977198744957a634bf9098bb17cd1f664",
+          "size": 133661294
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "678a66542557fcc7eaac7042f4d89d658d87300e2a4649379f26dd7072379459",
+          "size": 216505490
+        },
+        "source.spm": {
+          "sha256": "b1763341d3a71262ed5aacc3f8287d3c3c2f2ae82295e11d03aea80879c98009",
+          "size": 804235
+        },
+        "target.spm": {
+          "sha256": "c70086dcac73d9c759cca0b5f195a073033906dcd29433d6c5fe74e66b2cc8da",
+          "size": 824118
+        },
+        "vocab.json": {
+          "sha256": "ee2728c5deb7c2dbe255df52b02b45285fda8a7c4dafc236e6d2af5dbeab5a36",
+          "size": 1378022
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "2e42c956c94cf06ac109f627ef84dc140a43b5fe700458ccda80b22c968da4e3",
+          "size": 19610
+        },
+        "NOTICE": {
+          "sha256": "c48d645959067901718cb2a083b73dac1c805c213db835c17bc700c150073f06",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-en-fr": {
+      "revision": "460f072552c5bc7637ac6c74b5ffb8393afe8108",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-fr": null
+      },
+      "decoder_start_token_id": 53016,
+      "pad_token_id": 53016,
+      "eos_token_id": 43311,
+      "unk_token_id": 50387,
+      "target_token_ids": {
+        "en-fr": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "80d29b86b5dd4859f42f8a73f8da7ac5cb123b270b41fd92f00a5aefa5145068",
+          "size": 131602943
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "09f2584b20ef550fe94fa088fbc4fbd53a0590a8426af99291dd48fe94e8e4d5",
+          "size": 212377730
+        },
+        "source.spm": {
+          "sha256": "18bb5a422a53a0bd699b005c8086cbd58a85c4be427fd57ca687c958588edcc9",
+          "size": 802408
+        },
+        "target.spm": {
+          "sha256": "6437b5600d2ae14888939e589773b09bc667c77e81326e20e3f57698a4078593",
+          "size": 819955
+        },
+        "vocab.json": {
+          "sha256": "2994b7def69d6495d8f02369b57e3f04e2474f76ce64eda2921643e1f76fef41",
+          "size": 1332010
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "f0f10ad36e04e401251193ae3a632526a235cdd34a334a00bbbaf11d2a585bdf",
+          "size": 19601
+        },
+        "NOTICE": {
+          "sha256": "78206a7c3c0f6fabd08b51324b5d28f7f94ba44543507bf9b0ac8781bfab9a4e",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-en-tr": {
+      "revision": "d167401ccacadfe1dc1aecd8f491784e1ac679da",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-tr": null
+      },
+      "decoder_start_token_id": 57059,
+      "pad_token_id": 57059,
+      "eos_token_id": 43741,
+      "unk_token_id": 52508,
+      "target_token_ids": {
+        "en-tr": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "26e689dd9fb50f6d5605f518465915c3960b6bbd981227ff7e3203cb738beb1e",
+          "size": 135743127
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "ef66fc752b6fc5ce8a88c7e10b148fb9465cfce4722fed21945c1564b282fc82",
+          "size": 220691518
+        },
+        "source.spm": {
+          "sha256": "180d3f94ddfee5585d78b702290ded0f4f9bd40f299349c8383b32a579fefad4",
+          "size": 796953
+        },
+        "target.spm": {
+          "sha256": "cd0c475692178b6c626aadaef01bd8f98d8053946938e4e67005fc1e4811d797",
+          "size": 833391
+        },
+        "vocab.json": {
+          "sha256": "01ef522455d2bf22b0716416ee34688cc2b3f5fa257f742665d21b6acc450ac1",
+          "size": 1501287
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "852c63221adc5dd7bb4d2c80dff6a270bd9ba2af1493b7f387a3fa6a60260239",
+          "size": 19589
+        },
+        "NOTICE": {
+          "sha256": "fcc49044f302c3dddcff0deb89cf640809a5e59ceb0c3a54ef0c377334893839",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-en-zh": {
+      "revision": "ee03dd8092eb8aedd8c31567cb6ad606aaf0ee09",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "en-zh": ">>cmn_Hans<<"
+      },
+      "decoder_start_token_id": 65000,
+      "pad_token_id": 65000,
+      "eos_token_id": 0,
+      "unk_token_id": 1,
+      "target_token_ids": {
+        "en-zh": 5
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "b7ccc711b59cd3e88427831e5d7b88eb1aaf2afd9c31664f97daf9bbba860194",
+          "size": 52873876
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "bec16d13066218d9e051b498a57aec00765d4fb7f6c594044032ec4d1e84ea01",
+          "size": 93744979
+        },
+        "source.spm": {
+          "sha256": "5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8",
+          "size": 806435
+        },
+        "target.spm": {
+          "sha256": "81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052",
+          "size": 804600
+        },
+        "vocab.json": {
+          "sha256": "f1832ca38f7aa158b9a944ff583e4901e6b37d9d4ad9241f03838e636e9cfb03",
+          "size": 1617791
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "5844ab3b5299f0f3c5624f5fadf64f6f54cee935d1b97ca093f183a6a97106db",
+          "size": 18706
+        },
+        "NOTICE": {
+          "sha256": "7ea4d7472ff330ad142bca5613b88f04d14913ee20e3239f6d90c93946756ba9",
+          "size": 1025
+        }
+      }
+    },
+    "parseh/opus-mt-gmw-en": {
+      "revision": "7354af3b94844caf10ce2e6c4f344631856f0612",
+      "licence": "apache-2.0",
+      "directions": {
+        "de-en": null
+      },
+      "decoder_start_token_id": 54701,
+      "pad_token_id": 54701,
+      "eos_token_id": 733,
+      "unk_token_id": 991,
+      "target_token_ids": {
+        "de-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "4cf5fa63dc2b10ff94a5b35d9320d54338152fd777c2061741c7a2adf3c1226c",
+          "size": 133328325
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "68519a40f87c686e1e7e25eca85b9cc84f73829abbae2fc9e03a2a270691e51b",
+          "size": 215852366
+        },
+        "source.spm": {
+          "sha256": "3316b51584d8dbea9d6f82d2981dee728c758edfcc96298c1df8afc383ff7ed8",
+          "size": 795564
+        },
+        "target.spm": {
+          "sha256": "4a63223a0526df5a86520746b752c6a95a73d513e860715d18169cdb294ee726",
+          "size": 795314
+        },
+        "vocab.json": {
+          "sha256": "857ff1e374d58204b572cd362cb32953fcb69da0fa9b086e92c479d3c148975e",
+          "size": 1336397
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "a352ac1ba389bc42993028373a20436496cfacd3287e82e632ce07f516123bcb",
+          "size": 19216
+        },
+        "NOTICE": {
+          "sha256": "9306db2aff7572170fc4216b3b05c30a1e81e13e9f28a8363d971878566ddc72",
+          "size": 1041
+        }
+      }
+    },
+    "parseh/opus-mt-inc-en": {
+      "revision": "d09a232eb100cd2074e163692b29afe27d25433d",
+      "licence": "apache-2.0",
+      "directions": {
+        "hi-en": null
+      },
+      "decoder_start_token_id": 62025,
+      "pad_token_id": 62025,
+      "eos_token_id": 701,
+      "unk_token_id": 959,
+      "target_token_ids": {
+        "hi-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "19aa41c63a34ef750763e0a21d9a659af229561a5fc9267c718ee96732c9f68d",
+          "size": 140827990
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "81ff955ce3cbdb65a32439de4ae82b9f3551aa3ac1b0cf37526590956c5821a7",
+          "size": 230922314
+        },
+        "source.spm": {
+          "sha256": "064f269ca20cddbefd4e62905ced665eb21b8bd078ccadae0554aa2c96985f26",
+          "size": 985685
+        },
+        "target.spm": {
+          "sha256": "b291fbf44ab0a7da46c8d188349c2dbee760bd6b0ecf8e0cea31e6ca831b4de6",
+          "size": 802433
+        },
+        "vocab.json": {
+          "sha256": "e642dba48b364c8d6b872e04c4c7bdc2bc07888f238d1c3af02c4a265752e5bb",
+          "size": 2071979
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "5686f902208c9e27c34886acaf43de667d3be9b9710c61350a0aa268c72b1647",
+          "size": 19336
+        },
+        "NOTICE": {
+          "sha256": "03f14f52d527ab5ced4e74f960466edf8441ea06fa802d1931b657a087cfa6ae",
+          "size": 1041
+        }
+      }
+    },
+    "parseh/opus-mt-ira-deu_eng_fra_por_spa": {
+      "revision": "062d1c2bd56929c86a348b93e8f6a635e0beeade",
+      "licence": "apache-2.0",
+      "directions": {
+        "fa-en": ">>eng<<"
+      },
+      "decoder_start_token_id": 60955,
+      "pad_token_id": 60955,
+      "eos_token_id": 502,
+      "unk_token_id": 760,
+      "target_token_ids": {
+        "fa-en": 778
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "0968226f3f907ace326a1191f247b632c8a031fc2a59e4e0aca719760a085384",
+          "size": 139732307
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "e7cc3fe6f504154aab95ceaaba1a920dabd217fbfced4b0ec26df42c383b69c3",
+          "size": 228723274
+        },
+        "source.spm": {
+          "sha256": "467f88a72be71e523bca01c4ffd970d3466ff3d405b91c6e12f607570ed06dba",
+          "size": 885588
+        },
+        "target.spm": {
+          "sha256": "ac3b523a6d0e93e46954b126e38bc2fbb9dd285fb312c3fdc8b319fddc3d299a",
+          "size": 803985
+        },
+        "vocab.json": {
+          "sha256": "3fa752fca8c4f28a4379396108cd1a954b210d8ff196ebd1618b0bb45a2af83b",
+          "size": 2096597
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "2903ac97b4cb49219dc62b311c39bf88ad5b57f9536af8db0168ecfd59728d7b",
+          "size": 19336
+        },
+        "NOTICE": {
+          "sha256": "da989a50665f43302f1f265bd985404bc4f80921137b4e8f201a70f89f57421c",
+          "size": 1091
+        }
+      }
+    },
+    "parseh/opus-mt-roa-en": {
+      "revision": "e54182be71d3fda7191e265b8d4b641b4317939a",
+      "licence": "apache-2.0",
+      "directions": {
+        "fr-en": null,
+        "it-en": null,
+        "ca-en": null
+      },
+      "decoder_start_token_id": 55522,
+      "pad_token_id": 55522,
+      "eos_token_id": 771,
+      "unk_token_id": 1029,
+      "target_token_ids": {
+        "fr-en": null,
+        "it-en": null,
+        "ca-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "289e5ad5c88f6bed7b6aaf068113680782dca5585a791014e3267cfa9da5c40d",
+          "size": 134168915
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "1cd60421d6be87349fda6a5399bceb9da17f622eb0a731094da898f4b0ae1749",
+          "size": 217539842
+        },
+        "source.spm": {
+          "sha256": "adda68b5bfa9a3dd63794193af5423933eb86896aa2be1f4f8a750994dbee140",
+          "size": 808605
+        },
+        "target.spm": {
+          "sha256": "c3ce42eb9d1ca0b2c7926be6b80e3391a86ed2d8291e0982cc2509f65f8d2953",
+          "size": 799586
+        },
+        "vocab.json": {
+          "sha256": "73a3f6c2d9de47e128ae1109ad39a7657e5e316e77308e5ecad3374015bd6b80",
+          "size": 1370666
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "654a38bf6b3ca7ea23729410261e300c2e42dc0dea9e3b10d125af5a8c03c5e1",
+          "size": 22024
+        },
+        "NOTICE": {
+          "sha256": "1714fdaa0f8c94b94255a0c7d4db38343d356ae100e4d21ca51a88e550d1b6a5",
+          "size": 1041
+        }
+      }
+    },
+    "parseh/opus-mt-tr-en": {
+      "revision": "40af50cf853c1c97fe4caaa69d1fd1fc1cc160e0",
+      "licence": "cc-by-4.0",
+      "directions": {
+        "tr-en": null
+      },
+      "decoder_start_token_id": 57059,
+      "pad_token_id": 57059,
+      "eos_token_id": 43741,
+      "unk_token_id": 52508,
+      "target_token_ids": {
+        "tr-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "ed7823d1b963f0dc35c7fc683e985420ee85368127d14e7a4855d08f4ebc7cbc",
+          "size": 135742936
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "7c3f5663d4c2b1ede777c1734c1519a26349bb5079fdf1ce36e329917e162cd8",
+          "size": 220691351
+        },
+        "source.spm": {
+          "sha256": "a6946a00a5cbd04044bb1c25b48ea798561a2fd12d872e5d1452bdc3dc076e77",
+          "size": 833378
+        },
+        "target.spm": {
+          "sha256": "cfd9506b675c3f26850ae08995f5a7c8baf56db49d9784a80f418fb8a9210d48",
+          "size": 796940
+        },
+        "vocab.json": {
+          "sha256": "01ef522455d2bf22b0716416ee34688cc2b3f5fa257f742665d21b6acc450ac1",
+          "size": 1501287
+        },
+        "LICENSE": {
+          "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+          "size": 17023
+        },
+        "meta.json": {
+          "sha256": "550612c5dc501d9b902eab80ae29ca84fb7fb0a054ebf28cc2892a634d140f2b",
+          "size": 19560
+        },
+        "NOTICE": {
+          "sha256": "202fda2d643120b95d978e54486cec76d11c4790fed3e0ed21492e848528ef40",
+          "size": 1062
+        }
+      }
+    },
+    "parseh/opus-mt-zhx-en": {
+      "revision": "5922a3271e62264ae778624836f0fefb9e52df18",
+      "licence": "apache-2.0",
+      "directions": {
+        "zh-en": null
+      },
+      "decoder_start_token_id": 58591,
+      "pad_token_id": 58591,
+      "eos_token_id": 1979,
+      "unk_token_id": 2238,
+      "target_token_ids": {
+        "zh-en": null
+      },
+      "max_length": 512,
+      "files": {
+        "encoder_model.int8.onnx": {
+          "sha256": "09bcaae12bafe433df8d58f380dc7179a4570dae1c9c7e1b277859fbb0a13e30",
+          "size": 137311738
+        },
+        "decoder_model_merged.int8.onnx": {
+          "sha256": "b6351241a64274f7d7a0483799c6062d910316c5ceb5d0887db70930d7be15d0",
+          "size": 223854551
+        },
+        "source.spm": {
+          "sha256": "313c9902436e4f7670536d9b21513165aae91f458d2acdf6394eb8fd051cb68a",
+          "size": 722514
+        },
+        "target.spm": {
+          "sha256": "083dcaab8b4fb7f3df49c660dc886427530e3b2f608e8f543396bbb83526a0dd",
+          "size": 781739
+        },
+        "vocab.json": {
+          "sha256": "cf38727acf2124fc1d6b51016a192b38c532e0b0550bdcb0cc1ac4187cffc368",
+          "size": 1419021
+        },
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "size": 11358
+        },
+        "meta.json": {
+          "sha256": "7a6a0ab0d99a5ae2106b463f412cfc61cbff47e9c560cab302ffbd46e47f7640",
+          "size": 19199
+        },
+        "NOTICE": {
+          "sha256": "92e7b3bb7ca55e29090a2214882cd4315b2316466c76187dcc5925ae98a9dca1",
+          "size": 1041
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "_comment": "One entry per converted model, keyed by the proposed Hugging Face repository under parseh/. 'directions' are Parseh's language codes; 'target_token' is the sentence-initial >>id<< the model needs for that direction, or null. 'source' is either a Hugging Face repo pinned by commit, or (native) a Tatoeba-MT zip pinned by URL, size and sha256. Checked 2026-12-11.",
+  "opus-mt-en-ar": {
+    "priority": 3,
+    "directions": {"en-ar": ">>ara<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-en-ar", "revision": "ae9f1b2fd512000ca9440eb3b8ec9aa9acb298ac",
+               "release": "2022-02-25", "original": "Tatoeba-MT-models/eng-ara/opusTCv20210807+bt_transformer-big_2022-02-25.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-ar-en": {
+    "priority": 3,
+    "directions": {"ar-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-ar-en", "revision": "bcb4acd39ee8e3552e171653a8e31a10729b4330",
+               "release": "2022-03-09", "original": "Tatoeba-MT-models/ara-eng/opusTCv20210807+bt_transformer-big_2022-03-09.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-en-de": {
+    "priority": 3,
+    "directions": {"en-de": null},
+    "source": {"kind": "native", "url": "https://object.pouta.csc.fi/Tatoeba-MT-models/eng-deu/opusTCv20210807+bt-2021-12-08.zip",
+               "release": "2021-12-08", "size": 901987090, "sha256": "34ebb5e6b09d05007a608e7aeb1feedd30d44bff71e549216bee536d91f7a07e",
+               "readme": "https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/eng-deu/README.md",
+               "note": "not published on Hugging Face as a transformer-big model; converted with transformers' own Marian converter"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-gmw-en": {
+    "priority": 3,
+    "directions": {"de-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-gmw-en", "revision": "5af4b912a33023bc682ee6f27456dab65dbeaa73",
+               "release": "2024-08-17", "original": "Tatoeba-MT-models/gmw-eng/opusTCv20230926max50+bt+jhubc_transformer-big_2024-08-17.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-en-fr": {
+    "priority": 3,
+    "directions": {"en-fr": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-en-fr", "revision": "6e062862ced6f5622a589ab2aadc2a1d4978db78",
+               "release": "2022-03-09", "original": "Tatoeba-MT-models/eng-fra/opusTCv20210807+bt_transformer-big_2022-03-09.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-en-es": {
+    "priority": 3,
+    "directions": {"en-es": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-en-es", "revision": "8f4d4924189681076e9c642b2fd85278d793fd4d",
+               "release": "2022-03-13", "original": "Tatoeba-MT-models/eng-spa/opusTCv20210807+bt_transformer-big_2022-03-13.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-en-tr": {
+    "priority": 1,
+    "directions": {"en-tr": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-en-tr", "revision": "e539fc16a8a1a0ea5950eb339b595bfcce990e90",
+               "release": "2022-02-25", "original": "Tatoeba-MT-models/eng-tur/opusTCv20210807+bt_transformer-big_2022-02-25.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-tr-en": {
+    "priority": 1,
+    "directions": {"tr-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-tr-en", "revision": "2261c8fc7b1af59caee87f8ff0ecf3fbccfe8391",
+               "release": "2022-03-17", "original": "Tatoeba-MT-models/tur-eng/opusTCv20210807+bt_transformer-big_2022-03-17.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-roa-en": {
+    "priority": 1,
+    "directions": {"fr-en": null, "it-en": null, "ca-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-roa-en", "revision": "4d4757865ab116b39daa3b4ca3cfe1e7daf43cbe",
+               "release": "2024-08-17", "original": "Tatoeba-MT-models/roa-eng/opusTCv20230926max50+bt+jhubc_transformer-big_2024-08-17.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-cat_oci_spa-en": {
+    "priority": 3,
+    "directions": {"es-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-big-cat_oci_spa-en", "revision": "bf61da0ad53492bb780ec0b2c52981b9c95332e9",
+               "release": "2022-03-13", "original": "Tatoeba-MT-models/cat+oci+spa-eng/opusTCv20210807+bt_transformer-big_2022-03-13.zip"},
+    "licence": "cc-by-4.0"
+  },
+  "opus-mt-deu_eng_fra_por_spa-itc": {
+    "priority": 1,
+    "directions": {"en-it": ">>ita<<", "en-ca": ">>cat<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-itc", "revision": "1159ef376d48fd8d4a11b88917e7a8a1022beb6f",
+               "release": "2024-05-30", "original": "Tatoeba-MT-models/deu+eng+fra+por+spa-itc/opusTCv20230926max50+bt+jhubc_transformer-big_2024-05-30.zip",
+               "note": "the brief allowed -itc or -roa (both 2024-05-30, both list >>ita<< and >>cat<<); -itc chosen as the one the research named first, no comparison made"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-deu_eng_fra_por_spa-iir": {
+    "priority": 1,
+    "directions": {"en-fa": ">>fas<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-iir", "revision": "63f6d1fe0c0a9a259de39ab5be23de4b654af49e",
+               "release": "2024-05-30", "original": "Tatoeba-MT-models/deu+eng+fra+por+spa-iir/opusTCv20230926max50+bt+jhubc_transformer-big_2024-05-30.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-ira-deu_eng_fra_por_spa": {
+    "priority": 1,
+    "directions": {"fa-en": ">>eng<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-ira-deu_eng_fra_por_spa", "revision": "cd73848d535574c440a2b9a79673dde2c20ee9e7",
+               "release": "2024-05-30", "original": "Tatoeba-MT-models/ira-deu+eng+fra+por+spa/opusTCv20230926max50+bt+jhubc_transformer-big_2024-05-30.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-en-zh": {
+    "priority": 3,
+    "directions": {"en-zh": ">>cmn_Hans<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-en-zh", "revision": "408d9bc410a388e1d9aef112a2daba955b945255",
+               "release": "2020-07-17", "original": "Tatoeba-MT-models/eng-zho/opus-2020-07-17.zip",
+               "note": "replaces the 2022-05-14 transformer-big conversion of this repository (owner, 2026-12-12); a transformer-base model (d_model 512, 6+6 layers, 8 heads)"},
+    "licence": "cc-by-4.0",
+    "licence_note": "Helsinki-NLP's Hugging Face card for this model is tagged `apache-2.0`; the release's own `LICENSE` file (in `opus-2020-07-17.zip`) is CC-BY-4.0. This derivative follows the licence file: CC-BY-4.0."
+  },
+  "opus-mt-zhx-en": {
+    "priority": 3,
+    "directions": {"zh-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-zhx-en", "revision": "bfaecff42f39b9b328e481571f4f2ced201a68b7",
+               "release": "2024-08-17", "original": "Tatoeba-MT-models/zhx-eng/opusTCv20230926max50+bt+jhubc_transformer-big_2024-08-17.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-inc-en": {
+    "priority": 1,
+    "directions": {"hi-en": null},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-inc-en", "revision": "c6a5899e32ecdfbba984e8351d5353a9338630ea",
+               "release": "2024-08-17", "original": "Tatoeba-MT-models/inc-eng/opusTCv20230926max50+bt+jhubc_transformer-big_2024-08-17.zip"},
+    "licence": "apache-2.0"
+  },
+  "opus-mt-deu_eng_fra_por_spa-inc": {
+    "priority": 4,
+    "decided": "en-hi is one of the set: the owner, 2026-12-11, \"Yes, upload it too\".",
+    "directions": {"en-hi": ">>hin<<"},
+    "source": {"kind": "hf", "repo": "Helsinki-NLP/opus-mt-tc-bible-big-deu_eng_fra_por_spa-inc", "revision": "fbdbc7e254bd11292c751508ef52c2a52ef4694f",
+               "release": "2024-05-30", "original": "Tatoeba-MT-models/deu+eng+fra+por+spa-inc/opusTCv20230926max50+bt+jhubc_transformer-big_2024-05-30.zip"},
+    "licence": "apache-2.0"
+  }
+}

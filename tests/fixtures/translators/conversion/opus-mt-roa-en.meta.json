@@ -1,0 +1,830 @@
+{
+  "format": 1,
+  "name": "parseh/opus-mt-roa-en",
+  "directions": {
+    "fr-en": {
+      "target_token": null,
+      "target_token_id": null
+    },
+    "it-en": {
+      "target_token": null,
+      "target_token_id": null
+    },
+    "ca-en": {
+      "target_token": null,
+      "target_token_id": null
+    }
+  },
+  "source": {
+    "kind": "hf",
+    "repo": "Helsinki-NLP/opus-mt-tc-bible-big-roa-en",
+    "revision": "4d4757865ab116b39daa3b4ca3cfe1e7daf43cbe",
+    "release": "2024-08-17",
+    "original": "Tatoeba-MT-models/roa-eng/opusTCv20230926max50+bt+jhubc_transformer-big_2024-08-17.zip",
+    "licence": "apache-2.0",
+    "fetched": {
+      "repo": "Helsinki-NLP/opus-mt-tc-bible-big-roa-en",
+      "revision": "4d4757865ab116b39daa3b4ca3cfe1e7daf43cbe",
+      "gated": false,
+      "acknowledgements": "The work is supported by the [HPLT project](https://hplt-project.org/), funded by the European Union’s Horizon Europe research and innovation programme under grant agreement No 101070350. We are also grateful for the generous computational resources and IT infrastructure provided by [CSC -- IT Center for Science](https://www.csc.fi/), Finland, and the [EuroHPC supercomputer LUMI](https://www.lumi-supercomputer.eu/).",
+      "licence_tag": [
+        "license:apache-2.0"
+      ],
+      "weights": "model.safetensors",
+      "files": {
+        "config.json": {
+          "sha256": "524b5b5add784e2c8cdcfb89beb5695df328e51b705688b1d23eb881d79bf4e0",
+          "size": 1087
+        },
+        "generation_config.json": {
+          "sha256": "83dad7f3b4ada5062040596739866919425d3aec2633c4cb7029972ff99668d3",
+          "size": 292
+        },
+        "source.spm": {
+          "sha256": "adda68b5bfa9a3dd63794193af5423933eb86896aa2be1f4f8a750994dbee140",
+          "size": 808605
+        },
+        "target.spm": {
+          "sha256": "c3ce42eb9d1ca0b2c7926be6b80e3391a86ed2d8291e0982cc2509f65f8d2953",
+          "size": 799586
+        },
+        "vocab.json": {
+          "sha256": "73a3f6c2d9de47e128ae1109ad39a7657e5e316e77308e5ecad3374015bd6b80",
+          "size": 1370666
+        },
+        "tokenizer_config.json": {
+          "sha256": "3d8b05b825ee9b6a0aefe0dd324be2006c922259ea043e68966962fa18e29a22",
+          "size": 350
+        },
+        "special_tokens_map.json": {
+          "sha256": "09059cedc26bc46bc09a52f05b92d4922e11917e87f3b92059bb1a63a59ab2c4",
+          "size": 65
+        },
+        "README.md": {
+          "sha256": "cc512e0e60e3b14031e1c7fbfabf43f8d1527d9f803c1feef2714764b53a7715",
+          "size": 8728
+        },
+        "model.safetensors": {
+          "sha256": "4266334d15e1d8b427aabd21d68c4c73b1feab2dd7a0160b4651b1663751a3b0",
+          "size": 933103420
+        }
+      }
+    }
+  },
+  "tokenizer": {
+    "source_spm": "source.spm",
+    "target_spm": "target.spm",
+    "vocab": "vocab.json",
+    "separate_vocabs": false,
+    "vocab_size": 55523,
+    "encode": "if the direction has a target_token, its id comes first; then the text is cut by source.spm into pieces (SentencePiece encode as pieces), each piece mapped to its id in vocab.json (a piece not in it -> unk_token_id); then eos_token_id is appended. attention_mask is all 1 for one sentence.",
+    "decode": "output ids -> pieces by vocab.json (inverted); drop pad, eos and any >>xx<< token; target.spm decodes the pieces (decode_pieces) into the text.",
+    "normalisation": "none applied by this check; transformers' MarianTokenizer adds Moses punctuation normalisation only when sacremoses is installed",
+    "unk_token_id": 1029
+  },
+  "generation": {
+    "decoder_start_token_id": 55522,
+    "pad_token_id": 55522,
+    "eos_token_id": 771,
+    "bar_from_output": [
+      55522
+    ],
+    "bad_words_ids": [
+      [
+        55522
+      ]
+    ],
+    "forced_eos_token_id": 771,
+    "max_length": 512,
+    "num_beams_of_source": 4,
+    "max_position_embeddings": 1024,
+    "note": "the decoder starts with the pad token (decoder_start_token_id == pad_token_id); the pad id must be barred from every step's choice (logits[pad] = -inf), or it is chosen and loops"
+  },
+  "model": {
+    "files": {
+      "encoder": "encoder_model.int8.onnx",
+      "decoder": "decoder_model_merged.int8.onnx"
+    },
+    "d_model": 1024,
+    "encoder_layers": 6,
+    "decoder_layers": 6,
+    "attention_heads": 16,
+    "head_dim": 64,
+    "decoder_form": "merged: one decoder graph for every step. Step 0: use_cache_branch=[false], input_ids=[[decoder_start_token_id]], every past_key_values.* input an empty float32 tensor [1, heads, 0, head_dim]. Step n>0: use_cache_branch=[true], input_ids=[[last id]], past_key_values.<i>.decoder.* = present.<i>.decoder.* of the step before, past_key_values.<i>.encoder.* = present.<i>.encoder.* of step 0 (the cross-attention keys and values, computed once).",
+    "encoder_io": {
+      "inputs": {
+        "input_ids": [
+          "int64",
+          [
+            "batch_size",
+            "encoder_sequence_length"
+          ]
+        ],
+        "attention_mask": [
+          "int64",
+          [
+            "batch_size",
+            "encoder_sequence_length"
+          ]
+        ]
+      },
+      "outputs": {
+        "last_hidden_state": [
+          "float32",
+          [
+            "batch_size",
+            "encoder_sequence_length",
+            1024
+          ]
+        ]
+      },
+      "opset": 17
+    },
+    "decoder_io": {
+      "inputs": {
+        "encoder_attention_mask": [
+          "int64",
+          [
+            "batch_size",
+            "encoder_sequence_length"
+          ]
+        ],
+        "input_ids": [
+          "int64",
+          [
+            "batch_size",
+            "decoder_sequence_length"
+          ]
+        ],
+        "encoder_hidden_states": [
+          "float32",
+          [
+            "batch_size",
+            "encoder_sequence_length",
+            1024
+          ]
+        ],
+        "past_key_values.0.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.0.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.0.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.0.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.1.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.1.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.1.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.1.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.2.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.2.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.2.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.2.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.3.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.3.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.3.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.3.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.4.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.4.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.4.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.4.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.5.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.5.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.5.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "past_key_values.5.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "use_cache_branch": [
+          "bool",
+          [
+            1
+          ]
+        ]
+      },
+      "outputs": {
+        "logits": [
+          "float32",
+          [
+            "batch_size",
+            "decoder_sequence_length",
+            55523
+          ]
+        ],
+        "present.0.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.0.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.0.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.0.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.1.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.1.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.1.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.1.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.2.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.2.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.2.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.2.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.3.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.3.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.3.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.3.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.4.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.4.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.4.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.4.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.5.decoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.5.decoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "past_decoder_sequence_length + decoder_sequence_length",
+            64
+          ]
+        ],
+        "present.5.encoder.key": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ],
+        "present.5.encoder.value": [
+          "float32",
+          [
+            "batch_size",
+            16,
+            "encoder_sequence_length",
+            64
+          ]
+        ]
+      },
+      "opset": 17
+    }
+  },
+  "conversion": {
+    "exporter": "optimum.exporters.onnx.main_export, task text2text-generation-with-past",
+    "opset": 17,
+    "quantisation": {
+      "mode": "dynamic",
+      "weight_type": "QUInt8",
+      "per_channel": true,
+      "reduce_range": false,
+      "op_types": "onnxruntime defaults for dynamic quantisation (MatMul, Gather, ...)",
+      "extra_options": {
+        "EnableSubgraph": true
+      }
+    },
+    "tools": {
+      "torch": "2.9.1+cpu",
+      "transformers": "4.57.6",
+      "optimum": "2.1.0",
+      "optimum-onnx": "0.1.0",
+      "onnx": "1.23.2",
+      "onnxruntime": "1.32.0",
+      "sentencepiece": "0.2.3",
+      "numpy": "2.5.5",
+      "huggingface-hub": "0.36.2"
+    }
+  },
+  "check": {
+    "date": "2026-12-11",
+    "runtime": "onnxruntime 1.32.0 (Python, CPUExecutionProvider), greedy, pad barred",
+    "computer": {
+      "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+      "logical_cpus": 24
+    },
+    "model_bytes": 351708757,
+    "baseline_rss_bytes": 51646464,
+    "directions": [
+      {
+        "direction": "fr-en",
+        "target_token": null,
+        "input": "Les enfants lisent un livre dans le jardin.",
+        "input_ids": 11,
+        "output": "The children read a book in the garden.",
+        "output_ids": 9,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.796,
+          "sentence_first": 0.092,
+          "sentence_second": 0.097
+        },
+        "peak_rss_bytes": 689164288,
+        "threads": "onnxruntime default (all cores)",
+        "ok": true
+      },
+      {
+        "direction": "fr-en",
+        "target_token": null,
+        "input": "Les enfants lisent un livre dans le jardin.",
+        "input_ids": 11,
+        "output": "The children read a book in the garden.",
+        "output_ids": 9,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.69,
+          "sentence_first": 0.099,
+          "sentence_second": 0.089
+        },
+        "peak_rss_bytes": 682659840,
+        "threads": 1,
+        "ok": true
+      },
+      {
+        "direction": "it-en",
+        "target_token": null,
+        "input": "I bambini leggono un libro in giardino.",
+        "input_ids": 11,
+        "output": "Children read a book in the garden.",
+        "output_ids": 8,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.744,
+          "sentence_first": 0.088,
+          "sentence_second": 0.089
+        },
+        "peak_rss_bytes": 692678656,
+        "threads": "onnxruntime default (all cores)",
+        "ok": true
+      },
+      {
+        "direction": "it-en",
+        "target_token": null,
+        "input": "I bambini leggono un libro in giardino.",
+        "input_ids": 11,
+        "output": "Children read a book in the garden.",
+        "output_ids": 8,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.775,
+          "sentence_first": 0.086,
+          "sentence_second": 0.089
+        },
+        "peak_rss_bytes": 680599552,
+        "threads": 1,
+        "ok": true
+      },
+      {
+        "direction": "ca-en",
+        "target_token": null,
+        "input": "Els nens llegeixen un llibre al jardí.",
+        "input_ids": 14,
+        "output": "Children read a book in the garden.",
+        "output_ids": 8,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.739,
+          "sentence_first": 0.087,
+          "sentence_second": 0.114
+        },
+        "peak_rss_bytes": 688295936,
+        "threads": "onnxruntime default (all cores)",
+        "ok": true
+      },
+      {
+        "direction": "ca-en",
+        "target_token": null,
+        "input": "Els nens llegeixen un llibre al jardí.",
+        "input_ids": 14,
+        "output": "Children read a book in the garden.",
+        "output_ids": 8,
+        "checks": {
+          "target_script": true,
+          "target_script_share": 1.0,
+          "same_twice": true,
+          "no_pad": true,
+          "non_empty_line": true
+        },
+        "seconds": {
+          "load": 0.706,
+          "sentence_first": 0.093,
+          "sentence_second": 0.102
+        },
+        "peak_rss_bytes": 683917312,
+        "threads": 1,
+        "ok": true
+      }
+    ],
+    "all_ok": true,
+    "note": "facts for the pages, not quality: nothing was scored or compared"
+  },
+  "files": {
+    "LICENSE": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size": 11358
+    },
+    "config.json": {
+      "sha256": "524b5b5add784e2c8cdcfb89beb5695df328e51b705688b1d23eb881d79bf4e0",
+      "size": 1087
+    },
+    "decoder_model_merged.int8.onnx": {
+      "sha256": "1cd60421d6be87349fda6a5399bceb9da17f622eb0a731094da898f4b0ae1749",
+      "size": 217539842
+    },
+    "encoder_model.int8.onnx": {
+      "sha256": "289e5ad5c88f6bed7b6aaf068113680782dca5585a791014e3267cfa9da5c40d",
+      "size": 134168915
+    },
+    "generation_config.json": {
+      "sha256": "83dad7f3b4ada5062040596739866919425d3aec2633c4cb7029972ff99668d3",
+      "size": 292
+    },
+    "source.spm": {
+      "sha256": "adda68b5bfa9a3dd63794193af5423933eb86896aa2be1f4f8a750994dbee140",
+      "size": 808605
+    },
+    "target.spm": {
+      "sha256": "c3ce42eb9d1ca0b2c7926be6b80e3391a86ed2d8291e0982cc2509f65f8d2953",
+      "size": 799586
+    },
+    "vocab.json": {
+      "sha256": "73a3f6c2d9de47e128ae1109ad39a7657e5e316e77308e5ecad3374015bd6b80",
+      "size": 1370666
+    }
+  }
+}

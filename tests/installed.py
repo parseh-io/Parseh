@@ -2,7 +2,7 @@
 """What a test ABOUT an installed part needs, said in its skip (the tests rework, 12-24): a bare checkout (dict/ holding
 only .gitkeep, no models, no lexicon data, a copy without .git) skips such a test naming the part; where the part is
 installed the test runs.  One place for every suite: needs_dictionaries (the units lane's dbf77790, moved here),
-needs_writer, needs_lexicon, needs_git, needs_analyzer, needs_sentence_model; and folder(), beside_checkout(), the_writer(): WHERE
+needs_writer, needs_lexicon, needs_git, needs_analyzer, needs_sentence_model; and folder(), the_writer(): WHERE
 a real install is, so that a test which asks one runs wherever the set-up has it, with no variable to remember (a0.8.8:
 eleven tests waited for a PARSEH_... that no run ever gave them)."""
 import os
@@ -19,15 +19,6 @@ def folder(kind):
     sandbox's under the runner, the checkout's in a plain run; empty or not there when it is not installed."""
     import sandbox
     return str(sandbox.place(kind))
-
-
-def beside_checkout(name):
-    """`name` beside the repository's own checkout -> str: a worktree or a laid copy stands elsewhere, and what lies
-    beside the checkout (the converted translators' folder) is found from the repository they share."""
-    r = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True,
-                       text=True)
-    main = os.path.dirname(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else ROOT
-    return os.path.join(os.path.dirname(main), name)
 
 
 def the_writer():

@@ -5,8 +5,8 @@ lib/opusmtpins.py.
 
     python3 -m unittest discover -s tests -p test_opusmt.py
 
-  * the pins: well formed, and the very ones the conversion wrote (../Parseh-translator-models/pins.json, where that
-    folder is beside the checkout); every revision pinned (the owner's upload, 2026-12-11); English to Hindi one of the set;
+  * the pins: well formed, and the very ones the conversion wrote (its pins.json, kept in
+    tests/fixtures/translators/conversion); every revision pinned (the owner's upload, 2026-12-11); English to Hindi one of the set;
   * the directions: each of the eleven languages walked both ways with English, and every pair without English --
     each one offered, or refused in a sentence; Japanese refused; nothing offered before the upload, said so;
   * present only in the app mode; registered in the seam, `needs: "app"`, `sentences`;
@@ -17,8 +17,7 @@ lib/opusmtpins.py.
   * the spec the app receives: read from meta.json, every key docs/app.md lists and the stand-in checks, no other;
   * the licences page: one entry per model, the licence each source model has.
 
-The conversion's own pins and one real meta.json are read where its folder is beside the checkout, or where
-OPUSMT_CONVERTED names it; without it those two checks are skipped.  No network: the files are made in a temporary folder under ~/.cache and got from there through file:// addresses.
+The conversion's own pins and one real meta.json are kept in tests/fixtures/translators/conversion.  No network: the files are made in a temporary folder under ~/.cache and got from there through file:// addresses.
 """
 import hashlib
 import io
@@ -37,15 +36,13 @@ import appmode                                                  # noqa: E402
 import download                                                 # noqa: E402
 import getmt                                                    # noqa: E402
 import getopusmt                                                # noqa: E402
-import installed                                                # noqa: E402
 import languages                                                # noqa: E402
 import notices                                                  # noqa: E402
 import opusmtpins                                               # noqa: E402
 import translators                                              # noqa: E402
 
 TMP_ROOT = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
-# the conversion's folder (lane 3): beside the checkout, or where OPUSMT_CONVERTED says (a worktree elsewhere)
-LANE3 = Path(os.environ.get("OPUSMT_CONVERTED") or installed.beside_checkout("Parseh-translator-models"))
+CONVERSION = REPO / "tests/fixtures/translators/conversion"      # what it wrote of the models, as it wrote it
 APP = {"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40}
 OURS = [c for c in languages.LANGS if c != "en"]
 SPEC_KEYS = ["kind", "format", "direction", "encoder", "decoder", "decoder_form", "source_spm", "target_spm", "vocab",
@@ -107,9 +104,8 @@ class Pins(unittest.TestCase):
                                "opus-mt-zhx-en", "opus-mt-deu_eng_fra_por_spa-inc")
             self.assertEqual(pin["licence"], "apache-2.0" if bible else "cc-by-4.0", folder)
 
-    @unittest.skipUnless((LANE3 / "pins.json").is_file(), "the conversion's folder is not beside this checkout")
     def test_equal_to_the_conversions_pins(self):
-        with io.open(LANE3 / "pins.json", encoding="utf-8") as f:
+        with io.open(CONVERSION / "pins.json", encoding="utf-8") as f:
             theirs = json.load(f)["repos"]
         self.assertEqual(sorted("parseh/" + f for f in opusmtpins.PINS), sorted(theirs))
         for folder, pin in opusmtpins.PINS.items():
@@ -118,7 +114,7 @@ class Pins(unittest.TestCase):
             self.assertEqual(pin["directions"], t["directions"])
             self.assertEqual({f: (v["sha256"], v["size"]) for f, v in t["files"].items()},
                              {f: tuple(v) for f, v in pin["files"].items()})
-        with io.open(LANE3 / "models.json", encoding="utf-8") as f:
+        with io.open(CONVERSION / "models.json", encoding="utf-8") as f:
             models = json.load(f)
         for folder, pin in opusmtpins.PINS.items():
             self.assertEqual(models[folder]["directions"], pin["directions"])
@@ -357,11 +353,12 @@ class Spec(Base):
         spec = getopusmt.files("it", "en")["spec"]
         self.assertEqual((spec["target_token"], spec["target_token_id"], spec["direction"]), ("", None, "it-en"))
 
-    @unittest.skipUnless((LANE3 / "dist" / "opus-mt-roa-en" / "meta.json").is_file(), "no converted model beside")
     def test_read_from_a_real_meta_json(self):
         d = self.mt / "opusmt" / "opus-mt-roa-en"
         d.mkdir(parents=True)
-        shutil.copy(LANE3 / "dist" / "opus-mt-roa-en" / "meta.json", d / "meta.json")
+        shutil.copy(CONVERSION / "opus-mt-roa-en.meta.json", d / "meta.json")
+        self.assertEqual(hashlib.sha256((d / "meta.json").read_bytes()).hexdigest(),
+                         opusmtpins.PINS["opus-mt-roa-en"]["files"]["meta.json"][0], "the very file the app fetches")
         meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
         spec = getopusmt.spec("opus-mt-roa-en", "ca-en")
         self.assertEqual(spec["pad_id"], meta["generation"]["pad_token_id"])
