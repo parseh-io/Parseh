@@ -11,6 +11,7 @@
 - Words, Persian: a sentence is no longer filed under a word it does not hold (Rebuild)
 - Two computers: the edit made last stays; a lent job lost to a newer edit says so; a sync no longer waits for other programs' writing
 - Pages left open follow a sync when you come back to them: Texts, names, Your words, the studio's documents
+- A press on a link is no longer lost when the page was about to load itself again, as a shelf does after a sync
 - App: adding a file says how the add stands after Parseh was killed, and keeps «Replace it» and «Keep both»
 - App: an add or a replace that Parseh was killed in is finished or cleared at the next start; a book left without its reader gets it then
 - App: buttons, fields and links large enough for a finger; the study card fits with Android's largest letters
