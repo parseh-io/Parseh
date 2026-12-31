@@ -185,6 +185,7 @@ video page already does.
 Standard library only: the server imports this.
 """
 import argparse
+import filecmp
 import hashlib
 import io
 import json
@@ -1794,7 +1795,8 @@ def _reattach(dest, old, kept):
             with open(path, "rb") as f:
                 text = f.read().decode("utf-8")
             meta = json.loads(text)
-            meta.update(back)
+            # (one it names already is newer: a replace ended half way is finished at the next start, settle)
+            meta.update({k: v for k, v in back.items() if not meta.get(k)})
             out = json.dumps(meta, ensure_ascii=False, indent=2)
             with open(path, "wb") as f:
                 f.write((out + "\n" if text.endswith("\n") else out).encode("utf-8"))
@@ -1863,6 +1865,8 @@ def _put(tree, dest, kind, mode):
     if os.path.exists(dest):
         hold = scratch.staging(parent, HOLD)
         old = os.path.join(hold, os.path.basename(dest))
+        with open(os.path.join(hold, scratch.HELD_AS), "w", encoding="utf-8") as f:
+            json.dump({"kind": kind, "mode": mode}, f)      # for settle, if Parseh ends before this does
         os.rename(dest, old)
     try:
         os.rename(tree, dest)
@@ -1874,10 +1878,61 @@ def _put(tree, dest, kind, mode):
                           "changed" % e)
     if not hold:
         return kept, notes
-    stuck = False
-    dropped = []
+    kept, notes, stuck = _carry(old, dest, kind, mode)
+    if not stuck:
+        _let_go(hold)
+    return kept, notes
+
+
+def _let_go(hold):
+    """The held copy removed, under the name of a staging folder first: one half removed is then never taken for a copy."""
+    gone = os.path.join(os.path.dirname(hold), STAGE + os.path.basename(hold)[len(HOLD):])
+    try:
+        os.rename(hold, gone)
+    except OSError:
+        gone = hold
+    scratch.unstage(gone)
+    scratch.unstage(hold)
+
+
+def _same(a, b):
+    """Is everything in `a` in `b` too, to the byte?"""
+    if os.path.isdir(a):
+        return os.path.isdir(b) and all(_same(os.path.join(a, n), os.path.join(b, n)) for n in os.listdir(a))
+    return os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)
+
+
+def settle(hold):
+    """THE REPLACE A STOP ENDED HALF WAY, FINISHED (a0.8.8; lib/scratch.py sweep_stages, at a start).  `hold` has the old
+    copy, and the new one is whole in its place (its coming there is one rename): what _put does next is done now, by the
+    same rules, and the held copy goes.
+
+    A recording is given up only to the bundle's own, as in _put, or to one that is the same to the byte.  Where there is
+    another one by now and nothing says that the bundle brought it (one made since; a hold of a Parseh before a0.8.8, which
+    did not write the shape down), the held one stays where it is, alone, so that nothing takes what is left for a copy of
+    the book or the video.  -> True when nothing is held any more."""
+    parent = os.path.dirname(hold)
+    try:
+        with open(os.path.join(hold, scratch.HELD_AS), encoding="utf-8") as f:
+            said = json.load(f)
+        kind, mode = said["kind"], said["mode"]
+    except (OSError, ValueError, KeyError, TypeError):
+        kind, mode = "video" if os.path.basename(parent) == "videos" else "book", None
+    for own in [n for n in os.listdir(hold) if n != scratch.HELD_AS]:
+        old, dest = os.path.join(hold, own), os.path.join(parent, own)
+        if not os.path.isdir(dest) or not os.path.isdir(old) or _carry(old, dest, kind, mode, True)[2]:
+            return False
+    _let_go(hold)
+    return True
+
+
+def _carry(old, dest, kind, mode, again=False):
+    """What the bundle does not own, from the old directory to the new one -> (kept, notes, whether anything had to stay).
+    `again`: at a later start (settle), where `mode` may be None, not known."""
+    kept, notes, stuck, dropped, stay = [], [], False, [], []
+    hold = os.path.dirname(old)
     for entry in sorted(os.listdir(old)):
-        if _owned(kind, entry, mode):
+        if _owned(kind, entry, mode or "text"):
             # THE FILM IS A VIDEO'S NARRATION: the one thing here that cannot
             # be made again.  A bundle whose manifest SAYS `full` and carries
             # no film used to take the old one with it -- not to the trash,
@@ -1907,6 +1962,10 @@ def _put(tree, dest, kind, mode):
             if not entry.startswith("."):     # a hidden name says nothing to who reads the note
                 dropped.append(entry)
             continue
+        if again and (os.path.lexists(os.path.join(dest, entry)) or is_media_name(entry) and film_at(dest)):
+            if (is_media_name(entry) or entry == NARR_DIR or entry in NARR_FILES) and not _same(os.path.join(old, entry), os.path.join(dest, entry)):
+                stay.append(entry)
+            continue
         # nothing here can already exist at the destination: _entries lets
         # only names this shape owns through, and those are the ones skipped
         # above -- which matters, because shutil.move into an existing
@@ -1920,7 +1979,9 @@ def _put(tree, dest, kind, mode):
             stuck = True
             notes.append("%s could not be carried over from the old directory (%s); "
                          "it is in %s" % (entry, e, _rel(hold, ROOT)))
-    narr = [e for e in kept if e == NARR_DIR or e == NARR_PAGE or e in NARR_FILES]
+    # (at a later start some may have been carried before the stop: a `text` bundle brought none of its own)
+    narr = [e for e in (sorted(os.listdir(dest)) if again and mode == "text" else kept)
+            if e == NARR_DIR or e == NARR_PAGE or e in NARR_FILES]
     if kind == "book" and mode == "text" and narr:
         notes += _reattach(dest, old, narr)
     elif (kind == "book" and mode == "linked" and NARR_DIR in kept
@@ -1937,9 +1998,11 @@ def _put(tree, dest, kind, mode):
                      "not this one, so %s thrown away -- build the book again to make them anew"
                      % (", ".join(dropped),
                         "it was" if len(dropped) == 1 else "they were"))
-    if not stuck:
-        scratch.unstage(hold)
-    return kept, notes
+    if stay and not stuck:
+        for entry in [e for e in os.listdir(old) if e not in stay]:
+            path = os.path.join(old, entry)
+            shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.unlink(path)
+    return kept, notes, stuck or bool(stay)
 
 
 def _unpack(z, files, dirs, tree):

@@ -7,6 +7,7 @@ import os
 import shutil
 import tempfile
 import types
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -37,6 +38,8 @@ def cut(t, tree, given, when, choice=""):
         raise ValueError("(what the program killed did next is not looked at)")
     real = os.rename
     at = {"unpacking": lambda: mock.patch.multiple(bundle, _check_book=killed, _check_video=killed), "making the reader": lambda: mock.patch.dict(appadd.HOOKS, reader=killed),
+          # the new one is in its place, and nothing after that was done
+          "in its place": lambda: mock.patch.object(os, "rename", lambda a, b: (real(a, b), killed()) if scratch.STAGE in str(a) and scratch.STAGE not in str(b) else real(a, b)),
           "between": lambda: mock.patch.object(os, "rename", lambda a, b: killed() if scratch.STAGE in str(a) else real(a, b))}[when]
     data = Path(given).read_bytes()
     with mock.patch.object(drafts, "STORE", str(live / "config" / "drafts.json")), mock.patch.dict(appadd.HOOKS, {"root": lambda: str(live), "notes": lambda d: None}), at():
@@ -51,6 +54,10 @@ def cut(t, tree, given, when, choice=""):
 
 def left(tree):
     return sorted(p.relative_to(tree).as_posix() for p in tree.rglob(".*") if p.is_dir() and p.name.startswith((scratch.STAGE, scratch.HOLD, scratch.VIDEO)))
+
+
+def held(tree):
+    return [tree / n for n in left(tree) if scratch.HOLD in n]
 
 
 def book_zip(t):
@@ -103,11 +110,109 @@ def _(t):
     t.eq([here.exists(), len(left(tree))], [False, 2], "(the book is in neither place: the kill came between two moves)")
     scratch.sweep_stages(str(tree), age=0)
     t.eq([(here / "narration-of-mine.txt").read_text(), (here / "main.tex").is_file(), left(tree)], ["the only copy", True, []], "the next start puts the old one back, whole")
-    held = here.parent / (scratch.HOLD + "x") / "mini-de"
-    held.mkdir(parents=True)
-    (held / "audio.mp3").write_text("a recording")
-    scratch.sweep_stages(str(tree), age=0)
-    t.eq((held / "audio.mp3").read_text(), "a recording", "what an old one still holds is never thrown away")
+
+
+def film_zip(t, film):
+    """The fixture's video as a bundle, with a film of these bytes or with none."""
+    import bundle
+    src = t.tmp / ("made-%s" % (film or b"none").decode()) / "youtube" / "videos" / VIDEO
+    src.mkdir(parents=True)
+    with zipfile.ZipFile(FIX / "bundles" / (VIDEO + "-video.zip")) as z:
+        for n in z.namelist():
+            if n.startswith(VIDEO + "/") and n.count("/") == 1 and not n.endswith("/"):
+                (src / n.split("/")[1]).write_bytes(z.read(n))
+    if film:
+        (src / "media.mp4").write_bytes(b"\0\0\0\x20ftypisom" + film)
+    to = src.parent / "given.zip"
+    bundle.pack_video(str(src), to=str(to))
+    return to
+
+
+@test("a video replaced, and killed once the new one was in its place")
+def _(t):
+    old, new = film_zip(t, b"old film"), film_zip(t, b"new film")
+    none = film_zip(t, None)
+
+    def on_shelf(name, given=old):
+        import bundle
+        tree = t.tmp / name
+        bundle.install(given.read_bytes(), root=str(tree))
+        [here] = [p.parent for p in tree.glob("youtube/videos/**/video.json")]
+        (here / "mine.txt").write_text("not a bundle's: " + name)
+        return tree, here
+    film = lambda here: (here / "media.mp4").read_bytes()[12:]
+    start = lambda tree: scratch.sweep_stages(str(tree), age=0)
+
+    tree, here = on_shelf("another film")
+    cut(t, tree, new, "in its place", "replace")
+    [hold] = held(tree)
+    before = left(tree)
+    t.eq([film(here), (here / "mine.txt").exists()], [b"new film", False], "(the new one is there, the old one is held, and nothing was carried over)")
+    t.eq([scratch.sweep_stages(str(tree)), left(tree)], [[], before], "a computer waits its day here too")
+    start(tree)
+    t.eq([left(tree), film(here), (here / "mine.txt").exists()], [[], b"new film", True], "the next start finishes it: what no bundle carries comes over, and the old copy goes")
+
+    tree, here = on_shelf("no film")
+    cut(t, tree, none, "in its place", "replace")
+    t.eq((here / "media.mp4").exists(), False, "(the new one came without its film)")
+    start(tree)
+    t.eq([left(tree), film(here)], [[], b"old film"], "the one copy of the film is carried over before the held copy goes")
+
+    tree, here = on_shelf("cut twice")
+    cut(t, tree, none, "in its place", "replace")
+    os.utime(held(tree)[0], (1, 1))
+    (here / "mine.txt").write_text("written since")
+    cut(t, tree, none, "between", "replace")
+    t.eq([here.exists(), len(held(tree))], [False, 2], "(a second one cut between the two moves: two are held, and none is in the place)")
+    start(tree)
+    t.eq([left(tree), (here / "mine.txt").read_text(), film(here)], [[], "written since", b"old film"], "the latest comes back, not the older; and the film only the older had is with it")
+
+    for what, note in (("held by an older Parseh, which wrote no note", False), ("and with the note, where another film was put there since", True)):
+        tree, here = on_shelf(what.split(",")[0])
+        cut(t, tree, none if note else new, "in its place", "replace")
+        [hold] = held(tree)
+        if note:
+            import json
+            (here / "media.mp4").write_bytes(b"\0\0\0\x20ftypisomsince")
+            (hold / scratch.HELD_AS).write_text(json.dumps({"kind": "video", "mode": "text"}))
+        else:
+            (hold / scratch.HELD_AS).unlink()
+        kept = film(hold / VIDEO)
+        start(tree)
+        t.eq([film(hold / VIDEO), sorted(os.listdir(hold / VIDEO)), film(here) == kept], [kept, ["media.mp4"], False], what + ": a film that is nowhere else is not thrown away, and only the film stays")
+        shutil.rmtree(here)
+        start(tree)
+        t.eq(here.exists(), False, what + ": which is never taken for the video")
+    tree, here = on_shelf("the same film")
+    cut(t, tree, old, "in its place", "replace")
+    (held(tree)[0] / scratch.HELD_AS).unlink()
+    start(tree)
+    t.eq([left(tree), film(here)], [[], b"old film"], "held by an older Parseh, and the same film to the byte: the held copy goes")
+
+
+@test("a book replaced by its text alone, and killed once it was in its place")
+def _(t):
+    import bundle
+    import json
+    tree = t.tmp / "tree"
+    here = tree / "books" / "german" / "mini-de"
+    shutil.copytree(FIX / "books" / "german" / "mini-de", here)
+    meta = json.loads((here / "book.json").read_text("utf-8"))
+    (here / "audio").mkdir(exist_ok=True)
+    (here / "audio" / "whole.mp3").write_bytes(b"ID3 the only recording")
+    (here / "book.json").write_text(json.dumps(dict(meta, audio="audio/whole.mp3")), "utf-8")
+    (here / "reader").mkdir(exist_ok=True)
+    (here / "reader" / "old.html").write_text("of the text that was replaced")
+    given = t.tmp / "text.zip"
+    bundle.pack_book(str(here), audio="text", to=str(given))
+    for how in ("nothing was carried over", "the recording had been carried over"):
+        cut(t, tree, given, "in its place", "replace")
+        t.eq([bool(json.loads((here / "book.json").read_text("utf-8")).get("audio")), (here / "audio").exists()], [False, False], "(the new book names no recording, and has none)")
+        if how.startswith("the"):
+            os.rename(held(tree)[0] / "mini-de" / "audio", here / "audio")
+        scratch.sweep_stages(str(tree), age=0)
+        t.eq([left(tree), (here / "audio" / "whole.mp3").read_bytes(), json.loads((here / "book.json").read_text("utf-8")).get("audio"), (here / "reader").exists()],
+             [[], b"ID3 the only recording", "audio/whole.mp3", False], how + ": the recording is in the book, the book names it, and the old reader is gone")
 
 
 @test("a book on the shelf, killed while its reader was made")

@@ -100,6 +100,7 @@ def sweep(at=None, age=AGE, now=None):
 STAGE = ".parseh-install-"      # a bundle unpacked (lib/bundle.py)
 VIDEO = ".staging-"             # a video from the add page (youtube/lib/ytpages.py)
 HOLD = ".parseh-replaced-"      # the one that was there, while the new one takes its place (lib/bundle.py)
+HELD_AS = ".held-as.json"       # in a HOLD folder: what replaced it, {"kind", "mode"} (lib/bundle.py settle)
 _at_work = set()
 _lock = threading.Lock()
 
@@ -124,17 +125,18 @@ def sweep_stages(at=None, age=AGE, now=None):
     written in for less than `age` seconds: on a computer another program may be installing (0: the time is not asked, and a
     clock put back keeps nothing).
 
-    A book or a video that the stop left moved out of its place, with nothing in it yet, is put back first.  What else a
-    HOLD folder has is never touched: it may be the one copy of a recording."""
+    A book or a video that the stop left moved out of its place, with nothing in it yet, is put back first: the latest, where
+    more than one replace was stopped.  Where the new one is in its place, what the replace had still to do is done and the
+    held copy goes (lib/bundle.py settle, which keeps what may be the one copy of a recording)."""
     base = str(at) if at else root()
     videos = os.path.join(base, "youtube", "videos")
-    parents = [videos] + [os.path.join(top, n) for top in (os.path.join(base, "books"), videos) if os.path.isdir(top)
-                          for n in sorted(os.listdir(top)) if not n.startswith(".")]
+    parents = [videos] + [os.path.join(top, n) for top in (os.path.join(base, "books"), videos)
+                          if os.path.isdir(top) for n in sorted(os.listdir(top)) if not n.startswith(".")]
     gone, now = [], now if now is not None else time.time()
     for parent in parents:
         if not os.path.isdir(parent) or os.path.islink(parent):
             continue
-        names = sorted(os.listdir(parent))
+        names, held = sorted(os.listdir(parent)), []
         for name in [n for n in names if n.startswith(HOLD)] + [n for n in names if n.startswith((STAGE, VIDEO))]:
             path = os.path.join(parent, name)
             with _lock:
@@ -142,17 +144,28 @@ def sweep_stages(at=None, age=AGE, now=None):
                     if os.path.realpath(path) in _at_work or os.path.islink(path) or age and now - _touched(path) < age:
                         continue
                     if name.startswith(HOLD):
-                        for own in os.listdir(path):
-                            if not os.path.lexists(os.path.join(parent, own)):
-                                os.rename(os.path.join(path, own), os.path.join(parent, own))
-                        if not os.listdir(path):
-                            os.rmdir(path)
+                        held.append((os.lstat(path).st_mtime, path))
                     else:
                         shutil.rmtree(path)
                         gone.append(name)
                 except OSError:
                     continue
+        for _when, path in sorted(held, reverse=True):
+            try:
+                _held(parent, path)
+            except (OSError, ValueError):
+                continue
     return gone
+
+
+def _held(parent, path):
+    import bundle                               # (it imports this)
+    for own in [n for n in os.listdir(path) if n != HELD_AS]:
+        old = os.path.join(path, own)
+        # a whole one: what settle leaves of one is no book and no video
+        if not os.path.lexists(os.path.join(parent, own)) and any(os.path.isfile(os.path.join(old, m)) for m in ("book.json", "video.json")):
+            os.rename(old, os.path.join(parent, own))
+    bundle.settle(path)
 
 
 def _touched(path):
