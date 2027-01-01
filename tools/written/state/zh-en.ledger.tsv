@@ -1799,3 +1799,38 @@ zh-20270101-1134	1797	別說	4	5	6	kept	別說了
 zh-20270101-1134	1798	到地	4	4	6	skipped: not a word	
 zh-20270101-1134	1799	到處	4	11	6	kept	到處
 zh-20270101-1134	1800	刺激	4	5	6	thrown: adds nothing	刺激
+zh-20270101-1158	66	人们	59	227	7	kept	人们
+zh-20270101-1158	102	数学	44	83	7	thrown: adds nothing	数学
+zh-20270101-1158	143	课	35	69	7	kept	课
+zh-20270101-1158	195	完全	28	186	7	thrown: adds nothing	完全
+zh-20270101-1158	282	门口	21	29	7	thrown: adds nothing	门口
+zh-20270101-1158	308	公斤	19	30	7	thrown: adds nothing	公斤
+zh-20270101-1158	417	快乐	15	41	7	kept	快乐
+zh-20270101-1158	463	特别	14	90	7	thrown: adds nothing	特别
+zh-20270101-1158	537	傻	12	34	7	thrown: adds nothing	傻
+zh-20270101-1158	636	福	11	14	7	thrown: adds nothing	幸福
+zh-20270101-1158	688	宿舍	10	16	7	thrown: adds nothing	宿舍
+zh-20270101-1158	718	紧张	10	50	7	thrown: adds nothing	紧张
+zh-20270101-1158	809	森林	9	50	7	thrown: too free	森林
+zh-20270101-1158	821	科技	9	55	7	thrown: adds nothing	科技
+zh-20270101-1158	831	蘇	9	9	7	skipped: name	
+zh-20270101-1158	836	谣言	9	27	7	thrown: adds nothing	谣言
+zh-20270101-1158	1095	温柔	7	8	7	kept	温柔
+zh-20270101-1158	1142	青少年	7	15	7	thrown: adds nothing	青少年
+zh-20270101-1158	1187	再見	6	36	7	thrown: adds nothing	再見
+zh-20270101-1158	1223	好喝	6	8	7	kept	好喝
+zh-20270101-1158	1229	對數	6	6	7	skipped: not a word	
+zh-20270101-1158	1278	旅游	6	39	7	kept	旅游
+zh-20270101-1158	1295	求婚	6	11	7	kept	求婚
+zh-20270101-1158	1414	乡	5	6	7	thrown: adds nothing	家乡
+zh-20270101-1158	1445	剪头发	5	6	7	kept	剪头发
+zh-20270101-1158	1459	反政府	5	5	7	thrown: adds nothing	反政府
+zh-20270101-1158	1470	同志	5	18	7	thrown: adds nothing	同志
+zh-20270101-1158	1498	大规模	5	13	7	thrown: adds nothing	大规模
+zh-20270101-1158	1500	头条	5	5	7	kept	头条
+zh-20270101-1158	1507	安宁	5	5	7	kept	安宁
+zh-20270101-1158	1581	有助於	5	5	7	thrown: adds nothing	有助於
+zh-20270101-1158	1648	粉	5	6	7	kept	授粉
+zh-20270101-1158	1680	课程	5	9	7	kept	课程
+zh-20270101-1158	1692	轻	5	13	7	kept	轻
+zh-20270101-1158	1708	阿南	5	5	7	skipped: name	

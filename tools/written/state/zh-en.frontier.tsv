@@ -1,39 +1,4 @@
 rank	head	gaps	occ	per1000	source	forms	examples
-66	人们	59	227	0.6585	alignment	人们 人們	tatoeba:pair:77463 globalvoices:xpair:11217 tatoeba:pair:25341 tatoeba:pair:74386 tatoeba:pair:13868 tatoeba:pair:14699
-102	数学	44	83	0.4911	alignment	数学 數學	tatoeba:pair:35984 tatoeba:pair:27925 tatoeba:pair:49250 tatoeba:pair:74026 tatoeba:pair:9500 tatoeba:pair:63561
-143	课	35	69	0.3907	alignment	课 課	tatoeba:pair:8154 tatoeba:pair:1421 tatoeba:pair:50287 tatoeba:pair:66060 tatoeba:pair:35242 tatoeba:pair:55411
-195	完全	28	186	0.3125	alignment	完全	tatoeba:pair:17004 tatoeba:pair:74508 tatoeba:pair:3182
-282	门口	21	29	0.2344	alignment	门口 門口	storybooks:xpair:54 tatoeba:pair:68620 tatoeba:pair:57003 tatoeba:pair:53584 tatoeba:pair:57150 tatoeba:pair:13845
-308	公斤	19	30	0.2121	alignment	公斤	globalvoices:xpair:7572 tatoeba:pair:2614 tatoeba:pair:63315
-417	快乐	15	41	0.1674	alignment	快乐	tatoeba:pair:10388 tatoeba:pair:1886 tatoeba:pair:25771
-463	特别	14	90	0.1563	alignment	特别 特別	tatoeba:pair:60582 globalvoices:xpair:9842 globalvoices:xpair:2264 globalvoices:xpair:3473 tatoeba:pair:12944 tatoeba:pair:76324
-537	傻	12	34	0.1339	alignment	傻	tatoeba:pair:34745 tatoeba:pair:46319 tatoeba:pair:68131
-636	福	11	14	0.1228	alignment	福	tatoeba:pair:69170 tatoeba:pair:43676 tatoeba:pair:76096
-688	宿舍	10	16	0.1116	alignment	宿舍	tatoeba:pair:29710 tatoeba:pair:26796 tatoeba:pair:59547
-718	紧张	10	50	0.1116	alignment	紧张 緊張	globalvoices:xpair:2160 globalvoices:xpair:8213 globalvoices:xpair:1384 tatoeba:pair:11211 tatoeba:pair:4574 tatoeba:pair:15891
-809	森林	9	50	0.1005	alignment	森林	tatoeba:pair:20510 globalvoices:xpair:6638 tatoeba:pair:378
-821	科技	9	55	0.1005	alignment	科技	globalvoices:xpair:2407 globalvoices:xpair:4199 globalvoices:xpair:4171
-831	蘇	9	9	0.1005	alignment	蘇	tatoeba:pair:17697 tatoeba:pair:73311 tatoeba:pair:40280
-836	谣言	9	27	0.1005	alignment	谣言 謠言	globalvoices:xpair:4523 tatoeba:pair:50206 tatoeba:pair:67768 tatoeba:pair:12026 tatoeba:pair:15158 tatoeba:pair:60794
-1095	温柔	7	8	0.0781	alignment	温柔 溫柔	tatoeba:pair:50380 tatoeba:pair:26568 tatoeba:pair:31693 tatoeba:pair:45304 tatoeba:pair:14447
-1142	青少年	7	15	0.0781	alignment	青少年	globalvoices:xpair:7354 globalvoices:xpair:6835 globalvoices:xpair:8861
-1187	再見	6	36	0.0670	alignment	再見	tatoeba:pair:7088 tatoeba:pair:27333 tatoeba:pair:74539
-1223	好喝	6	8	0.0670	alignment	好喝	tatoeba:pair:11816 tatoeba:pair:24348 tatoeba:pair:10966
-1229	對數	6	6	0.0670	alignment	對數	tatoeba:pair:61752 tatoeba:pair:17901
-1278	旅游	6	39	0.0670	alignment	旅游	tatoeba:pair:11096 globalvoices:xpair:7975 globalvoices:xpair:8026
-1295	求婚	6	11	0.0670	alignment	求婚	tatoeba:pair:27730 tatoeba:pair:37968 tatoeba:pair:42168
-1414	乡	5	6	0.0558	alignment	乡	tatoeba:pair:11008 globalvoices:xpair:3474 globalvoices:xpair:910
-1445	剪头发	5	6	0.0558	alignment	剪头发	tatoeba:pair:52357 tatoeba:pair:2458 tatoeba:pair:31759
-1459	反政府	5	5	0.0558	alignment	反政府	globalvoices:xpair:487 globalvoices:xpair:9440 globalvoices:xpair:7741
-1470	同志	5	18	0.0558	alignment	同志	tatoeba:pair:62273 globalvoices:xpair:1133 globalvoices:xpair:3813
-1498	大规模	5	13	0.0558	alignment	大规模	globalvoices:xpair:7327 globalvoices:xpair:3390 globalvoices:xpair:5461
-1500	头条	5	5	0.0558	alignment	头条	globalvoices:xpair:8952 globalvoices:xpair:8713 globalvoices:xpair:2409
-1507	安宁	5	5	0.0558	alignment	安宁	tatoeba:pair:36004 globalvoices:xpair:4119 globalvoices:xpair:7288
-1581	有助於	5	5	0.0558	alignment	有助於	tatoeba:pair:72165 tatoeba:pair:58165 tatoeba:pair:66935
-1648	粉	5	6	0.0558	alignment	粉	tatoeba:pair:75952 globalvoices:xpair:6286 tatoeba:pair:73088
-1680	课程	5	9	0.0558	alignment	课程	globalvoices:xpair:9956 tatoeba:pair:42988 globalvoices:xpair:10362
-1692	轻	5	13	0.0558	alignment	轻	tatoeba:pair:65138 tatoeba:pair:40101 globalvoices:xpair:2110
-1708	阿南	5	5	0.0558	alignment	阿南	storybooks:xpair:20 storybooks:xpair:19 storybooks:xpair:21
 1796	停课	4	5	0.0446	alignment	停课	tatoeba:pair:45097 tatoeba:pair:665 tatoeba:pair:43982
 1824	刻意	4	4	0.0446	alignment	刻意	globalvoices:xpair:8050 globalvoices:xpair:4879 globalvoices:xpair:2533
 1825	前方	4	4	0.0446	alignment	前方	globalvoices:xpair:10328 tatoeba:pair:74077 tatoeba:pair:3354

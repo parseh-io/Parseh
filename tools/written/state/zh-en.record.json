@@ -270,6 +270,42 @@
     "checkers": 349963,
     "total": 759235
    }
+  },
+  {
+   "band": 7,
+   "count": "zh-20270101-1158",
+   "ranks": [
+    66,
+    1708
+   ],
+   "heads": 35,
+   "own_definitions_given": 20,
+   "written": 32,
+   "kept": 13,
+   "mended": 0,
+   "kept_share": 0.371,
+   "thrown": {
+    "adds nothing": 18,
+    "too free": 1
+   },
+   "skipped": {
+    "name": 2,
+    "not a word": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "zh-b07.c0.txt": "a79c15e216651aff",
+    "zh-b07.w0.txt": "d38ac95cda29d870"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 91066,
+    "checkers": 91608,
+    "total": 182674
+   }
   }
  ],
  "differs_from_the_method": [
@@ -277,23 +313,28 @@
   "The two scripts: a head has both spellings only where lib/letters.py gives the other one without a label (tools/written/scripts.py); a labelled one is shown to the writer as a guess, and two spellings that only a guess links stay two heads.",
   "The Ministry's dictionary (zh.moe, no derivatives) is in no count, band, writer's or checker's file: the folder read holds zh.db, zh.own.wiktionary.db and en.db only. The seven bands cut on 2026-12-25 held nothing of it either; they were cut again all the same.",
   "The own dictionary's senses, which the lexicon holds since a0.8.10, are left out of what a band shows as the bilingual dictionary's.",
-  "Counted with a second English key (tools/written/keys.py key2, common.KEYS2), which brings a word and its regular forms together, and with the cuts of a grammar word and its neighbour set aside (common.CUTS)."
+  "Bands 1 to 6 stand on zh-20270101-1134, counted with a second English key of this lane's own (a word and its regular forms meet); the shared key (keys.py ekeys) took its place the same day, and band 7 stands on zh-20270101-1158, counted with it.",
+  "The cuts of a grammar word and its neighbour (我每 \"I | every\") are set aside before the bands (common.CUTS, clean.py).",
+  "A band of the first list was written (446,599 tokens) and thrown away unchecked before intake: see zh-20270101-1124. Its tokens are in no band's sum.",
+  "From band 2 on, a head whose other script is sure is shown with the dictionary's lines of both spellings, to the writer and to the checker.",
+  "Band 7 is the 35 heads the last recount left over the ruler, not 300 (bands.py write zh 7 35).",
+  "Writers and checkers have Read and Write only; five writers of the fifteen (the thrown-away writing counted) also ran one shell command that does nothing (echo ok, echo skip, true). None read or wrote by it."
  ],
  "stopped": {
-  "heads_considered": 1800,
-  "bands": 6,
+  "heads_considered": 1835,
+  "bands": 7,
   "ruler_on_newest_count": {
    "count": "zh-20270101-1158",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 35,
-  "finished_on_newest_count": false,
-  "note": "In work (a0.8.11): bands to the ruler."
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
+  "note": "Finished at the ruler: no head of the newest count with 0.05 gaps or more per 1,000 pairs is left. Band 7 is shorter than a band for that."
  },
  "status": {
-  "written": "none",
-  "line": "recounted on 2027-01-01 for a0.8.11; band 1 is next"
+  "written": "finished at the ruler",
+  "line": "written in a0.8.11 to the ruler 0.05 on the count zh-20270101-1158; enlarging it starts at stops.py zh"
  },
  "counts": [
   "zh-20261225-0941",
@@ -302,16 +343,16 @@
   "zh-20270101-1158"
  ],
  "totals": {
-  "kept_or_mended": 747,
-  "rows_in_data_file": 747,
-  "kept_share": 0.415,
-  "tokens": 4941222,
-  "tokens_per_kept_entry": 6615
+  "kept_or_mended": 760,
+  "rows_in_data_file": 760,
+  "kept_share": 0.414,
+  "tokens": 5123896,
+  "tokens_per_kept_entry": 6742
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "8007659b5119931c9502f4f0e807ba248196999dd847a7cff335ce0c665fd4fa"
+   "sha256": "996a11f09e63525494a2c41eda56a1e376dbb8494178cdcafb51feb0ea8f869f"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",

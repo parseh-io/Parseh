@@ -231,7 +231,7 @@
      "step": "align"
     },
     {
-     "step": "the second English key (keys.py key2): a word and its regular forms meet"
+     "step": "the second English key (key2, in keys.py until zh-20270101-1158): a word and its regular forms meet"
     },
     {
      "step": "grammar",
@@ -401,7 +401,10 @@
     3,
     3,
     3
-   ]
+   ],
+   "list_file": "not kept in the repository; the frontier holds what a band needs",
+   "engine_note": "the key every language is counted with since a0.8.11 (keys.py ekeys) in place of this lane's second key, and the cuts set aside as in zh-20270101-1134. zh.moe was not in the folder.",
+   "against_the_count_before": "1,725 heads over the ruler, 1,701 before; 1,690 of them were in the six bands already written, 35 were not met: they are band 7."
   }
  ]
 }

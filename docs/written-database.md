@@ -106,7 +106,7 @@ No translator's quality is measured here.
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
 | Japanese | 3 | 900 | 355 | 0.394 | 2.6 M | three bands as a first measure; two mends named before band 4 |
-| Chinese | 0 | 0 | 0 | — | — | counted and prepared |
+| Chinese | 7 | 1,835 | 760 | 0.414 | 5.1 M | finished at the ruler (a0.8.11); the seventh band is 35 heads |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
@@ -186,6 +186,7 @@ An example is shown only when it quotes a collection named in `data/written/sour
 | hi | 493 | 19 | 9 | 2 | 7 | 1 |
 | tr | 999 | 55 | 28 | 1 | 26 | 0 |
 | ja | 355 | 0 | 0 | 0 | 0 | 0 |
+| zh (2027-01-01) | 760 | 0 | 0 | 0 | 0 | 0 |
 
 A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
@@ -266,7 +267,7 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
   away since makes the pack behind, in the words the pair's page uses for a pack that can be built again
   (`lib/wordjobs.py` `_written_behind`). A pack built with both rules off records nothing and is never behind for it.
 - **Every language, no code.** The builder names no language: a file `data/written/<code>-<gloss>.written.tsv` is all a
-  pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja; made-up ones for de and zh; a
+  pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja, zh; a made-up one for de; a
   language with no file builds the same pack, meta and all, with the rules on and off).
 - **Older readers** (they lose the credit and break nothing). An older Parseh (a0.8.6) and the Android app (pinned to a0.8.6's code) read such a pack as
   format 3 and never refuse one of newer rules. They ignore `wentry`, `wmeaning` and `meaning.kind`. A new unit
