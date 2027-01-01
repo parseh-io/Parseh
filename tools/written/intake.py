@@ -94,6 +94,15 @@ def give_back_carried(code, b):
     return sorted(by)
 
 
+def _bands_before(code):
+    """The bands the record already holds ([] where the language has no record yet)."""
+    import record
+    try:
+        return record.load(code).get("bands") or []
+    except (OSError, ValueError):
+        return []
+
+
 def band_rows(code, b):
     """the band's ledger rows, its counts by fate, and the facts of its record entry"""
     ents = bands.written(code, b)
@@ -146,6 +155,9 @@ def band_rows(code, b):
              "thrown": {k[8:]: v for k, v in sorted(fates.items()) if k.startswith("thrown: ") and v},
              "skipped": {k[9:]: v for k, v in sorted(fates.items()) if k.startswith("skipped: ") and v},
              "no_verdict": fates["no verdict"], "prompts_sha256_16": prompts}
+    was = next((x for x in _bands_before(code) if x["band"] == b), None)
+    if was is None or "models" in was:          # a band taken in before its entry named them keeps what the method says
+        entry["models"] = (was or {}).get("models") or {"writer": common.WRITER["model"], "checker": common.CHECKER["model"]}
     return rows, entry
 
 

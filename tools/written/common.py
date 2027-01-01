@@ -29,7 +29,7 @@ PER = 150           # heads a writer file
 RULER = 0.05        # the stop: a band whose last head has fewer gaps per 1,000 pairs than this is the last
 FLOOR = 0.3         # a band keeping a smaller share of its heads stops the language, and someone is asked
 WRITER = {"model": "claude-sonnet-5-6", "effort": "low"}
-CHECKER = {"model": "claude-opus-5-5", "effort": "low"}
+CHECKER = {"model": "claude-opus-5-6", "effort": "low"}     # bands up to a0.8.7: claude-opus-5-5; a band's record entry names its own
 COLS = "head kind parts pos form_of meanings when own_sense proof tag teach example rank batch".split()
 
 # ---- DATA: what differs between languages -------------------------------------------------------------------------

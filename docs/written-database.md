@@ -65,7 +65,7 @@ model judged each entry:
 
 **3. Writers and checkers.** `tools/written/prompts/dispatch.md` says how each agent is started.
 - **Writers.** One writer per file: `claude-sonnet-5-6`, effort low, following `writer.md`. A writer may skip a head and must say why (a name, a sense the dictionary already has, not a word).
-- **Checkers.** One checker per file: `claude-opus-5-5`, effort low, strict and blind, following `checker.md`. A checker sees numbered items (k = 1…N) and gives a verdict for each number.
+- **Checkers.** One checker per file: `claude-opus-5-6` (`claude-opus-5-5` for the bands written in a0.8.7; each later band's record entry names its `models`), effort low, strict and blind, following `checker.md`. A checker sees numbered items (k = 1…N) and gives a verdict for each number.
 - **Tools.** Both have Read and Write only. Each agent's tool record is read when it ends.
 - **Pace.** At most four writers and two checkers at once.
 
@@ -101,8 +101,8 @@ No translator's quality is measured here.
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 
-Japanese, Chinese and Catalan are to be written in a0.8.9 (the owner, 2026-12-28; planned for
-a0.8.8 before). Each of their records says what to do first under `status`.
+Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
+2027-01-01). Each record says what to do first under `status`.
 
 ## Enlarging one language
 

@@ -2,7 +2,9 @@
 
 One agent per file, with the Agent tool, `subagent_type: general-purpose`. At most four writers and two checkers at
 once. Each agent's tokens (the task's `subagent_tokens`) go into the band's line of the token count given to
-`intake.py --tokens writers=N,checkers=M`. Each agent's tool record is read when it ends: Read and Write only.
+`intake.py --tokens writers=N,checkers=M`. **The model is checked, not assumed**: `sonnet` and `opus` are names that
+move, so the first agent of each kind of a day is opened in its own transcript and its `model` read there: it must be
+the one `common.WRITER` / `common.CHECKER` names (Claude Sonnet 5.6 and Claude Opus 5.6 since a0.8.11). Each agent's tool record is read when it ends: Read and Write only.
 
 **Writer** (model `sonnet`, effort `low`), for `<work>/<code>-bNN.w<k>.txt`:
 
