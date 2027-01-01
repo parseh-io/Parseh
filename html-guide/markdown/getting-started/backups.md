@@ -99,8 +99,9 @@ two buttons:
 - **Add what is missing.** Nothing that is here changes.
 - **Put back as it was.** Your Words become the backup's. Before you press it,
   Parseh says how many words that replaces, and whether a paired computer has
-  newer learning: that stays, and comes back here at the next sync. What was
-  here is saved first, and the same card lists it, so you can put that back too.
+  newer learning. Paired computers follow at the next sync, but what was
+  learned there since stays, and comes here with that sync. What was here is
+  saved first, and the same card lists it, so you can put that back too.
 
 Either goes in whole or not at all, also if the computer is switched off in the
 middle. If a file here cannot be read or cannot be put back, the page names it.
