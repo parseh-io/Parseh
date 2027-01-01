@@ -9,6 +9,7 @@ small dictionaries (with and without the example and topic tables), an
 ARASAAC folder, WordNet's tables and a video on the shelf.  Nothing is
 downloaded, and nothing outside the temporary tree is read or written.
 """
+import contextlib
 import json
 import os
 import sqlite3
@@ -214,6 +215,24 @@ class Tree(unittest.TestCase):
         wordpack.build(code, gloss, say=lambda *_a: None, **kw)
         c = wordpack.open(code, gloss)
         self.addCleanup(c.close)
+        return c
+
+    def joined(self, code="it", gloss="en", chunks=None, build=True, **kw):
+        """The pack (built, unless told not to) with the books and videos of the shelf read beside it (lib/wordown.py), as
+        every reader of a pack has it.  `chunks`: one made book's [(place, src, dst, first)], in place of the shelf."""
+        import wordown
+        if build:
+            self.build(code, gloss, **kw)
+        one = {"kind": "book", "name": "b", "title": "A book", "lang": code, "gloss": gloss, "folder": self.dirs["books"]}
+        with contextlib.ExitStack() as made:
+            if chunks is not None:
+                made.enter_context(patch.object(wordpack, "shelf_titles", lambda *_a, **_k: iter([dict(one)])))
+                made.enter_context(patch.object(wordpack, "shelf_read", lambda _t: list(chunks)))
+            wordown.refresh(code, gloss)
+        c = wordstore._open_pack(code, gloss)
+        self.addCleanup(c.close)
+        if getattr(c, "own", None):
+            self.assertEqual(c.execute("SELECT topic, why FROM own.title WHERE why != ''").fetchall(), [])
         return c
 
     def sents(self, c, key):

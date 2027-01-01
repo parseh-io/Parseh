@@ -26,6 +26,7 @@ import words_shelf_fixture as SF                                # noqa: E402
 import srs                                                      # noqa: E402
 import wordgen                                                  # noqa: E402
 import wordjobs                                                 # noqa: E402
+import wordown                                                  # noqa: E402
 import wordpack                                                 # noqa: E402
 import wordstore                                                # noqa: E402
 
@@ -61,75 +62,65 @@ class Shelf(TWP.Tree):
 
 class OwnAllowance(Shelf):
     def test_chunks_kept_beside_the_capped_sentences_one_of_each_book_first(self):
-        plain = self.build()
+        plain = self.joined()
         without = [x for x in self.kept(plain, "cane") if not x[0].startswith("chunk:")]
         plain.close()
         self.shelf()
-        c = self.build()
+        c = self.joined()
         got = self.kept(c, "cane")
         chunks = [ref for ref, _s in got if ref.startswith("chunk:")]
         others = [x for x in got if not x[0].startswith("chunk:")]
         self.assertEqual(others, without, "the word's collection sentences are the same with or without a shelf")
-        self.assertEqual(len(chunks), wordpack.OWN_KEEP)
+        self.assertEqual(len(chunks), wordown.OWN_KEEP)
         books = Counter(ref.split(":")[1] for ref in chunks)
         # one of each book or video that holds cane before a second of any
         for name in (SF.BOOK[0], SF.GOOD[0], SF.BAD[0]):
             self.assertEqual(books[name], 1, books)
-        self.assertEqual(books[DOG_BOOK[0]], wordpack.OWN_KEEP - 3)
+        self.assertEqual(books[DOG_BOOK[0]], wordown.OWN_KEEP - 3)
 
     def test_a_book_left_out_gives_none(self):
         self.shelf()
         wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:" + DOG_BOOK[0]]}})
-        c = self.build()
+        c = self.joined()
         chunks = [ref for ref, _s in self.kept(c, "cane") if ref.startswith("chunk:")]
         self.assertFalse([r for r in chunks if r.startswith("chunk:%s:" % DOG_BOOK[0])])
         self.assertEqual(len(chunks), 3)
 
     def test_the_pack_says_what_it_read_and_kept(self):
         self.shelf()
-        c = self.build()
+        c = self.joined()
         meta = dict(c.execute("SELECT key, value FROM meta"))
         read = json.loads(meta["shelf_read"])
         self.assertEqual(read["book:" + DOG_BOOK[0]][0], len(DOG_CHUNKS))
         kept = json.loads(meta["shelf_kept"])
-        self.assertGreaterEqual(kept["book:" + DOG_BOOK[0]], wordpack.OWN_KEEP - 3)
+        self.assertGreaterEqual(kept["book:" + DOG_BOOK[0]], wordown.OWN_KEEP - 3)
 
 
 class Behind(Shelf):
-    def test_a_shelf_as_built_is_not_behind_and_a_gloss_added_is(self):
+    """A book or a video is never a reason to build a pack again (a0.8.11): the file beside it follows the shelf."""
+
+    def refs(self):
+        c = wordstore._open_pack("it", "en")
+        try:
+            return {r[0].split(":")[1] for r in c.execute("SELECT ref FROM sent WHERE source = 3")}
+        finally:
+            c.close()
+
+    def test_a_gloss_added_is_in_the_deck_and_asks_for_no_build(self):
         self.shelf()
-        self.build().close()
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "current", st)
+        self.joined().close()
+        pack = os.stat(wordpack.path_for("it", "en")).st_mtime_ns
         SF.book(self.dirs["books"], "nuovo", "Un libro nuovo",
                 [("Il cane mangia la pasta con il formaggio.", "The dog eats the pasta with cheese.")])
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "behind", st)
-        self.assertIn("Un libro nuovo", st["why"])
-        # each title isolated (U+2068 .. U+2069): a Persian title's commas and brackets do not turn the list around
-        # on the pair's page (a0.8.5's look-and-use review)
-        self.assertIn("(\u2068Un libro nuovo\u2069)", st["why"])
-
-    def test_the_choice_changed_alone_is_not_the_shelf_moving(self):
-        # a0.8.3: the pair's page says "The pack does not follow this choice yet"; the shelf itself did not move
-        self.shelf()
-        self.build().close()
-        wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:" + DOG_BOOK[0]]}})
         self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
-        with open(os.path.join(self.dirs["books"], "italian", DOG_BOOK[0], "ch1.tex"), "a", encoding="utf-8") as f:
-            f.write("")
+        self.assertNotIn("nuovo", self.refs())
+        self.assertEqual(wordown.refresh("it", "en"), ["book:nuovo"])
+        self.assertIn("nuovo", self.refs())
         os.remove(os.path.join(self.dirs["books"], "italian", SF.BOOK[0], "ch1.tex"))
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "behind", "a book the pack read lost its chunks")
-        self.assertIn(SF.BOOK[1], st["why"])
-
-    def test_a_book_left_out_for_the_build_does_not_count(self):
-        self.shelf()
-        wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:nuovo"]}})
-        self.build().close()
-        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo",
-                [("Il cane mangia la pasta con il formaggio.", "The dog eats the pasta with cheese.")])
+        self.assertEqual(wordown.refresh("it", "en"), ["book:" + SF.BOOK[0]])
+        self.assertNotIn(SF.BOOK[0], self.refs())
         self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+        self.assertEqual(os.stat(wordpack.path_for("it", "en")).st_mtime_ns, pack, "the pack itself was not touched")
 
 
 def sent(ref, source, words=8, group=1, trans="dog"):
@@ -142,7 +133,7 @@ class WordPageTopics(Shelf):
         # a0.8.5's look-and-use review: the word's page said "book:tanti-cani", the pair's topics "Tanti cani"
         import wordspage
         self.shelf()
-        self.build().close()
+        self.joined().close()
         w = wordstore.word_page("it", "en", "cane")
         self.assertTrue(any(t.startswith("book:") for t in w["topics"]), w["topics"])
         html = wordspage.word_page("it", "en", "cane")

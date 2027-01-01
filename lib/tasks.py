@@ -279,6 +279,11 @@ def _run(t, fn):
         activity.end(act, ok=t["state"] == "done")
         _write(t)
         _changed()
+        for fn in ENDED:
+            fn()
+
+
+ENDED = []              # fn(): called after any task ended, however it ended (a0.8.11)
 
 
 def _cleanup(t):

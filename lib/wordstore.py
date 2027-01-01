@@ -481,6 +481,10 @@ def settings(code, gloss):
             out[k] = _check(k, v)
         except WordsError:
             pass                       # a value another version wrote: the default stands
+    # ONE CHOICE OF THE BOOKS AND VIDEOS (a0.8.11, lib/wordown.py): an older Parseh kept two; what either leaves out is out
+    import wordown
+    out["shelf_study"] = wordown.choice_of(out)
+    out["shelf_build"] = dict(out["shelf_study"])
     out["lang"], out["gloss"] = languages.get_or_default(code).code, languages.get_or_default(gloss).code
     out["explicit"] = sorted(k for k in raw if k in DEFAULTS)
     return out
@@ -492,6 +496,10 @@ def set_settings(code, gloss, changes):
     if not isinstance(changes, dict):
         raise WordsError("settings must be an object of named options")
     d = pair_dir(code, gloss)
+    shelf = [k for k in ("shelf_study", "shelf_build") if k in changes]
+    if shelf:
+        # the one choice, written where an older Parseh reads its two
+        changes = dict(changes, shelf_study=changes[shelf[0]], shelf_build=changes[shelf[0]])
     with _lock(d):
         data = _pair(code, gloss)
         cur = dict(data["settings"])
@@ -507,6 +515,9 @@ def set_settings(code, gloss, changes):
             raise WordsError("At least one type of exercise stays ticked: with none, no word could be asked.")
         data["settings"] = cur
         _write_json(os.path.join(d, "pair.json"), data)
+    if shelf:
+        import wordown
+        wordown.wanted(code, gloss)
     return settings(code, gloss)
 
 
@@ -546,7 +557,9 @@ def _open_pack(code, gloss):
     if not r or str(r[0]) != str(wordpack.PACK_FORMAT):
         c.close()
         return None
-    return wordfixes.onto(c, code, gloss)       # the meanings the person's reviews corrected (a0.8.11)
+    import wordown                              # noqa: E402  (the same)
+    # the books' and videos' sentences, in a file of their own (a0.8.11), and the meanings the person's reviews corrected
+    return wordown.onto(wordfixes.onto(c, code, gloss), code, gloss)
 
 
 def _no_pack(code, gloss):
@@ -623,7 +636,7 @@ _PACKS = {}
 def _pack_info(c, code, gloss):
     path = wordpack.path_for(code, gloss)
     st = os.stat(path)
-    mark = (path, st.st_mtime_ns, st.st_size)
+    mark = (path, st.st_mtime_ns, st.st_size, getattr(c, "own", None))
     got = _PACKS.get(path)
     if got is None or got[0] != mark:
         got = (mark, _Pack(c))
@@ -2752,7 +2765,7 @@ def _pack_words(c, code, gloss, keys):
     the door hides), kept per pack file."""
     path = wordpack.path_for(code, gloss)
     st = os.stat(path)
-    mark = (st.st_mtime_ns, st.st_size, getattr(c, "stamp", ()))
+    mark = (st.st_mtime_ns, st.st_size, getattr(c, "stamp", ()), getattr(c, "own", None))
     got = _MEANINGS.get(path)
     if got is None or got[0] != mark:
         got = _MEANINGS[path] = (mark, {})

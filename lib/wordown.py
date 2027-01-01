@@ -43,8 +43,11 @@ if LIB not in sys.path:
 import languages                                              # noqa: E402
 import onewriter                                              # noqa: E402
 import wordpack                                               # noqa: E402
+import words                                                  # noqa: E402
 
 FORMAT = 1
+# YOUR OWN BOOKS FIRST (a0.8.5): a word's chunks have places of their own, beside its collections' sentences: up to this
+OWN_KEEP = 5
 # how a chunk is read: raised when the reading changes, and every file is then made again by itself
 RULES = 1
 FIRST_ID = 1 << 40              # the ids of these sentences, far from any pack's
@@ -169,6 +172,7 @@ def onto(c, code, gloss):
             c.execute("DETACH DATABASE own")
         wanted(code, gloss)
         return c
+    _look(code, gloss)
     if m.get("format") != str(FORMAT) or m.get("pack") != pack_print(c, wordpack.path_for(code, gloss)):
         c.execute("DETACH DATABASE own")
         wanted(code, gloss)
@@ -179,7 +183,8 @@ def onto(c, code, gloss):
     sql = ["CREATE TEMP VIEW sent AS SELECT %s FROM main.sent WHERE source != 3 UNION ALL SELECT %s FROM own.sent" % (
                ", ".join(x if x in have else "'' AS %s" % x for x in cols), ", ".join(cols)),
            "CREATE TEMP VIEW topic AS SELECT key, topic, source FROM main.topic WHERE topic NOT GLOB 'book:*' "
-           "AND topic NOT GLOB 'video:*' UNION ALL SELECT key, topic, source FROM own.topic",
+           "AND topic NOT GLOB 'video:*' UNION ALL SELECT key, topic, source FROM own.topic "
+           "WHERE topic IN (SELECT topic FROM own.title WHERE used = 1)",
            "CREATE TEMP VIEW word AS SELECT w.key AS key, w.head AS head, w.pos AS pos, w.rank AS rank, w.level AS level, "
            "w.multi AS multi, w.gloss AS gloss, w.nsent + COALESCE(m.n, 0) AS nsent "
            "FROM main.word w LEFT JOIN own.more m ON m.key = w.key",
@@ -254,12 +259,16 @@ class Deck(wordpack._Placing):
         self.frank = _Of(lambda f: 1 if self.left_out(f) == "name" else
                          self.words[self.form_key[f]].rank if self.form_key[f] is not None else None)
         self.names = _Names(self)
-        self._left, self._looked, self._trs = {}, {}, {}
+        self._left, self._looked, self._trs, self._said, self._phr, self._apart = {}, {}, {}, {}, {}, {}
         self.multi_first = {}                   # the first word of each expression's forms -> its longest form's words
         for (f,) in c.execute("SELECT f.form FROM main.form f JOIN main.word w ON w.key = f.key "
                               "WHERE w.multi = 1 AND f.form LIKE '% %'"):
             first, n = f.split(" ", 1)[0], f.count(" ") + 1
             self.multi_first[first] = max(n, self.multi_first.get(first, 0))
+        # the second words of its verbs of two ("out", "apart"): what stands away from its verb in a sentence (parted)
+        self.multi_second = {f.split(" ")[1] for (f,) in c.execute(
+            "SELECT f.form FROM main.form f JOIN main.word w ON w.key = f.key WHERE w.multi = 1 AND w.pos = 'verb' "
+            "AND f.form LIKE '% %' AND f.form NOT LIKE '% % %'")}
 
     # -- the words
     def _word(self, key):
@@ -303,10 +312,12 @@ class Deck(wordpack._Placing):
 
     def _others(self, f, key):
         """Is a form of the pack's word `key` also another word's (by what the pack or this computer knows)?"""
+        if "also" in self.tables:
+            return self.c.execute("SELECT 1 FROM main.also WHERE form = ? AND word != ? LIMIT 1", (f, key)).fetchone() is not None
         if "dform" in self.tables and self.c.execute("SELECT 1 FROM main.dform WHERE form = ? AND key != ? LIMIT 1",
                                                      (f, key)).fetchone():
             return True
-        return f != key and any(h != key and not name and " " not in h for h, name in self.heads(f))
+        return any(h != key and not name and " " not in h for h, name in self.heads(f))
 
     def heads(self, f):
         """[(a headword the dictionary here gives for a word, folded, whether it is only a name's)]; [] with none."""
@@ -325,9 +336,8 @@ class Deck(wordpack._Placing):
 
     def _known_piece(self, piece):
         f = self.fold(piece)
-        return bool(f) and (self.c.execute("SELECT 1 FROM main.form WHERE form = ? LIMIT 1", (f,)).fetchone() is not None
-                            or "dform" in self.tables and self.c.execute(
-                                "SELECT 1 FROM main.dform WHERE form = ? LIMIT 1", (f,)).fetchone() is not None)
+        return bool(f) and any(self.c.execute("SELECT 1 FROM main.%s WHERE form = ? LIMIT 1" % t, (f,)).fetchone() is not None
+                               for t in ("form", "leftout", "phrase", "dform") if t in self.tables)
 
     def words_of(self, text):
         """The folded words of a text as the pair's corpus was cut, each once, in order; in a language written without
@@ -345,23 +355,32 @@ class Deck(wordpack._Placing):
 
     def joined(self, src, ws):
         """A word the text writes in two (Persian می کنم, کتاب ها) read as one, where the two together are a word of the
-        pack; its pieces are then none (wordpack.joined_words, asked of the pack)."""
+        pack; its pieces are then none (wordpack.joined_words, asked of the pack).  Where they are not, the small piece is
+        still the other's: an ending after its word («گربه ای») and a prefix before its verb («می ترسونه») are never asked
+        as the words of the same spelling (ای "oh", می "wine").  A prefix stands free where the dictionary here says so."""
         nxt, suf = self._join_rules()
         firsts = set(nxt[0]) if nxt and nxt[0] else set()
         if not (firsts or suf) or not any(x in firsts or x in suf for x in ws):
             return ws
-        fs, used, add, i = self.tokens(src), set(), [], 0
+        lk = self.lookup
+        toks = self.L.split_words(src)
+        fs, used, add, i = [self.fold(t) for t in toks], set(), [], 0
         while i + 1 < len(fs):
             a, b = fs[i], fs[i + 1]
-            jf = a + b if a and b and (a in firsts or (b in suf and a not in suf)) and self.keys[a + b][0] else None
-            if jf:
-                add.append(jf)
+            near = a and b and lk._keeps(toks[i][-1]) and lk._keeps(toks[i + 1][0])      # (nothing but a space between)
+            first, last = near and a in firsts, near and b in suf and a not in suf and a not in firsts
+            if (first or last) and self.keys[a + b][0]:
+                add.append(a + b)
                 used |= {i, i + 1}
-                self.apart.setdefault(jf, set()).add(a + " " + b)
+                self.apart.setdefault(a + b, set()).add(a + " " + b)
                 i += 2
-            else:
-                i += 1
-        if not add:
+                continue
+            if last:
+                used.add(i + 1)
+            elif first and not (self.dict_here and lk._joined(lk._conn(self.L.key), toks[i], toks[i + 1], self.L, nxt) is None):
+                used.add(i)
+            i += 1
+        if not used:
             return ws
         rest = {fs[k] for k in range(len(fs)) if k not in used}
         drop = {fs[k] for k in used if fs[k] not in rest}
@@ -391,6 +410,69 @@ class Deck(wordpack._Placing):
             at.append(got)
             start = got[0] + got[1] if got else start
         return [(k, at[i:i + n]) for k, i, n in out if None not in at[i:i + n]]
+
+    def parted(self, src, form):
+        """The verbs of two words of the pack standing apart in a sentence, this form one of the two ("call me up")."""
+        got = self._apart.get(src)
+        if got is None:
+            got, fs = [], self.tokens(src) if self.multi_first else []
+            apart = "phrase" in self.tables and self.L.spaced
+            for i, a in enumerate(fs):
+                # (a verb the pack does not teach, "took the radio apart": a phrase whose second word is one its verbs have)
+                for b in fs[i + 2:i + 5] if a and apart else ():
+                    if b in self.multi_second and self._phrase_kept(a + " " + b) is not None:
+                        got.append(("", (a, b)))
+                if a in self.multi_first:
+                    for b in fs[i + 2:i + 5]:
+                        r = self.c.execute("SELECT f.key FROM main.form f JOIN main.word w ON w.key = f.key WHERE f.form = ? "
+                                           "AND w.multi = 1 AND w.pos = 'verb'", (a + " " + b,)).fetchone() if b else None
+                        if r:
+                            got.append((r[0], (a, b)))
+            self._apart[src] = got
+        return [ek for ek, pieces in got if form in pieces]
+
+    def phrases(self, src):
+        """[(the gloss keys of its meanings, the words in it)]: the set phrases of the dictionary (the pack's `phrase`, else
+        this computer's) standing whole in a sentence, the pack's word or not ("at once", "black sheep"): their words are
+        not asked there as themselves."""
+        got = self._phr.get(src)
+        if got is None:
+            got = self._phr[src] = []
+            kept = "phrase" in self.tables and self.L.spaced
+            fs, i = self.tokens(src) if kept or self.dict_here else [], 0
+            while i < len(fs):
+                for n in range(min(4, len(fs) - i), 1, -1):
+                    if "" in fs[i:i + n]:
+                        continue
+                    keys = (self._phrase_kept if kept else self._phrase_asked)(" ".join(fs[i:i + n]))
+                    if keys is not None:
+                        got.append((keys, frozenset(fs[i:i + n])))
+                        i += n - 1
+                        break
+                i += 1
+        return got
+
+    def _phrase_kept(self, f):
+        r = self.c.execute("SELECT keys FROM main.phrase WHERE form = ?", (f,)).fetchone()
+        return None if r is None else set(r[0].split("\n")) - {""}
+
+    def _phrase_asked(self, f):
+        rows = [s for h, p, s in self.lookup._conn(self.L.code).execute(
+            "SELECT e.headword, e.pos, e.sense FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ?", (f,))
+            if wordpack.phrase_row(f, h, p)]
+        return set().union(*(wordpack.phrase_keys(s, self.gx) for s in rows)) if rows else None
+
+    def said(self, key):
+        """The gloss keys of everything the pack's dictionary lines say of a word, and its gloss."""
+        got = self._said.get(key)
+        if got is None:
+            text = [self.words[key].gloss or ""]
+            if "dentry" in self.tables:
+                for (lines,) in self.c.execute("SELECT lines FROM main.dentry WHERE key = ?", (key,)):
+                    with contextlib.suppress(ValueError, TypeError, AttributeError):
+                        text += [x.get("t") or "" for x in json.loads(lines or "[]")]
+            got = self._said[key] = self.gx.keys(wordpack._PAREN_RE.sub(" ", " ; ".join(text))) - self.gx.noise()
+        return got
 
     # -- the meanings
     def translations(self, key):
@@ -426,15 +508,18 @@ class Deck(wordpack._Placing):
 
     def _meaning_uncut(self, trs, dst):
         """A GLOSS WRITTEN WITHOUT SPACES AND NO DICTIONARY TO CUT IT (Japanese, Chinese): the word's own translations
-        looked for in it as they are written, the longest first.  One character alone is found inside other words, and
-        names a meaning only where it is the whole gloss."""
-        best = ("", "")
+        looked for in it, the longest first, in the traditional and the simplified characters alike.  Another word the pack
+        counts with a translation is not enough here (生活 beside 生命 "life"): nothing says which of the two it is, and the
+        chunk is asked without a meaning.  One character alone is found inside other words, and names a meaning only where
+        it is the whole gloss."""
+        twin = words.zh_twin if self.G.key.split(".")[0] == "zh" else str
+        text, best = twin(dst), ("", "")
         for t in trs:
-            for v in {t.trans, t.shown or t.trans} | t.variants:
-                v = (v or "").strip()
-                at = dst.find(v) if v else -1
-                if at >= 0 and (len(v) > 1 or dst.strip("。、，．.!?！？ ") == v) and len(v) > len(best[1]):
-                    best = (t.trans, v)
+            for v in {t.trans, t.shown or t.trans}:
+                v = twin((v or "").strip())
+                at = text.find(v) if v else -1
+                if at >= 0 and (len(v) > 1 or text.strip("。、，．.!?！？ ") == v) and len(v) > len(best[1]):
+                    best = (t.trans, dst[at:at + len(v)] if len(text) == len(dst) else v)
         return best
 
     def no_sentence(self, key, form, sure, src, dst, trans, inside):
@@ -444,22 +529,31 @@ class Deck(wordpack._Placing):
         for ek in inside.get(form, ()):
             if not trans or trans in {t.trans for t in self.translations(ek)}:
                 return "inside an expression"
-        if trans:
-            return ""
-        mine = {t.trans for t in self.translations(key)}
-        if mine & self.ws.helper_keys(dst, self.gx):
-            return "a helper of another verb"
         if self.L.code == "en" and self.en_helper_here({"form_f": form, "src": src}):
             return "a helper of another verb"
-        if not sure and not (self.gx.keys(re.sub(r"\([^()]*\)", " ", self.words[key].gloss or ""))
-                             - self.gx.closed()) & self.gx.keys(dst):
+        w = self.words[key]
+        if not w.multi:
+            small = (w.pos or "") in wordpack._PICT_FUNCTION
+            for keys, words in self.phrases(src):
+                # (a dictionary in another language than the glosses cannot say what the phrase means: a small word in one
+                # -- "at once" -- is then the phrase's, and a word of its own keeps the meaning the gloss gives it)
+                if form in words and (not trans or (trans in keys if keys else small)):
+                    return "inside an expression"
+            for ek in self.parted(src, form):
+                if not trans or trans in {t.trans for t in self.translations(ek)}:
+                    return "inside an expression"
+        if trans:
+            return ""
+        helpers = self.ws.helper_keys(dst, self.gx)
+        if ({t.trans for t in self.translations(key)} | self.said(key)) & helpers:
+            return "a helper of another verb"
+        if not sure and not self.said(key) & (self.gx.keys(dst) - helpers):
             return "another word's form"
         return ""
 
     # -- a word's chunks
     def place(self, s, w):
         """_Placing.place, and the chunk's meaning: False too where the chunk is no sentence of the word's."""
-        s["trans"], s["hit"] = self.meaning(w.key, s["dst"])
         ex = self.expressions(s["src"])
         inside = {}
         if ex:
@@ -497,6 +591,37 @@ class Deck(wordpack._Placing):
             (src, self.words_of(src)) for (src,) in self.c.execute(
                 "SELECT src FROM main.sent WHERE key = ? AND source != 3", (key,)))]
         return self.choose_own(cands, w, kept)
+
+    def choose_own(self, chunks, w, kept):
+        """A word's chunks, beside the sentences `kept` (own books first, A2): up to OWN_KEEP; the best of each book or
+        video before a second of any (one whose gloss names a meaning of the word first, then a whole sentence, a long one,
+        the score); never one a kept sentence or another chunk already says (the same sentence, NEAR_DUP), nor one that is
+        no sentence of the word's (place) or holds it as a name."""
+        mn = self.lens["min"]
+        dups, srcs = {k["dup"] for k in kept}, {k["src"] for k in kept}
+        bags = [b for b in (frozenset(k["words"]) for k in kept) if b]
+        for s in chunks:
+            s["trans"], s["hit"] = self.meaning(w.key, s["dst"])
+
+        def order(s):
+            return not s["trans"], not s["whole"], s["n"] < mn, s["score"], s["ref"]
+        by = {}
+        for s in sorted(chunks, key=order):
+            by.setdefault(s["topic"], []).append(s)
+        out, rnd, titles = [], 0, sorted(by.values(), key=lambda xs: order(xs[0]))
+        while len(out) < OWN_KEEP and any(len(xs) > rnd for xs in titles):
+            for s in [xs[rnd] for xs in titles if len(xs) > rnd]:
+                bag = frozenset(s["words"])
+                if len(out) >= OWN_KEEP or s["dup"] in dups or s["src"] in srcs or not self.place(s, w) \
+                        or self.name_here(s, w) \
+                        or any(len(bag & b) >= wordpack.NEAR_DUP * len(bag | b) for b in bags):
+                    continue
+                bags.append(bag)
+                dups.add(s["dup"])
+                srcs.add(s["src"])
+                out.append(s)
+            rnd += 1
+        return out
 
 
 # ------------------------------------------------------------------ the shelf
@@ -543,6 +668,9 @@ def _read_title(deck, o, topic, items):
     lacks, seen, prev_end = {}, set(), True
     lens, L = deck.lens, deck.L
     cased = not L.noun_capitals
+    # (a text without spaces with nothing here to cut it by: what stands between two words of the pack is no word)
+    cuts = L.spaced or deck.dict_here or "phrase" in deck.tables and bool(
+        deck.c.execute("SELECT 1 FROM main.phrase LIMIT 1").fetchone())
     for place, src, dst, first in items:
         src = (src or "").strip()
         raw = deck.words_of(src) if src else []
@@ -556,7 +684,7 @@ def _read_title(deck, o, topic, items):
             keys, sure = deck.keys[f]
             if keys:
                 here += [(k, f, sure) for k in keys]
-            elif dst and _LETTER.search(f) and not deck.left_out(f):
+            elif cuts and dst and _LETTER.search(f) and not deck.left_out(f):
                 r = lacks.get(f)
                 if r is None:
                     r = lacks[f] = [0, None, 0]
@@ -809,6 +937,92 @@ def _put(tmp, path):
             time.sleep(0.05 * (1 + n // 10))
 
 
+# ------------------------------------------------------------------ a word studied outlives the pack it was in
+def keep_words(new, code, gloss):
+    """NOTHING LEARNED GOES WITH A PACK.  `new` is a pack about to take the place of the pair's (built here, come from another
+    computer, or a ready-made one): a word that is being studied, and a word a book gave a sentence of, that it does not
+    have are copied into it from the pack it replaces, with their meanings, entries and sentences, and so is a meaning
+    studied as a unit of its own.  A word is not copied for a book alone where the new pack has its form under another
+    word.  -> how many words and meanings (meta `kept`)."""
+    import wordstore
+    path = wordpack.path_for(code, gloss)
+    if not os.path.isfile(path):
+        return 0
+    with contextlib.suppress(OSError):
+        if os.path.samefile(path, new):
+            return 0
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return 0
+    o = sqlite3.connect(new)
+    try:
+        d = wordstore.pair_dir(code, gloss)
+        with wordstore._lock(d):
+            units = [k for k, s in wordstore._active(wordstore._schedules(d)).items() if not wordstore._choice_only(s)]
+        studied = {wordstore._base(k) for k in units}
+        have = {k for (k,) in o.execute("SELECT key FROM word")}
+        forms = {f for (f,) in o.execute("SELECT form FROM form")}
+        old = {k for (k,) in c.execute("SELECT key FROM main.word")}
+        held = {k for (k,) in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3") if k not in forms}
+        words = sorted((studied | held) & old - have)
+        cols = {}
+        for t in ("word", "form", "trans", "variant", "meaning", "dentry", "wentry", "wmeaning", "register", "pict", "topic",
+                  "sent"):
+            a, b = ([r[1] for r in x.execute("PRAGMA %s.table_info(%s)" % ("main", t))] for x in (c, o))
+            cols[t] = [x for x in b if x in a and not (t == "sent" and x == "id")]
+
+        def marks(n):
+            return ",".join("?" * n)
+
+        def copy(t, where, args):
+            if not cols[t]:
+                return []
+            return c.execute("SELECT %s FROM main.%s WHERE %s ORDER BY rowid" % (", ".join(cols[t]), t, where), args).fetchall()
+
+        def put(t, rows):
+            o.executemany("INSERT OR IGNORE INTO %s (%s) VALUES (%s)" % (t, ", ".join(cols[t]), marks(len(cols[t]))), rows)
+        sid = o.execute("SELECT COALESCE(MAX(id), 0) FROM sent").fetchone()[0]
+        for key in words:
+            for t in ("word", "trans", "variant", "meaning", "dentry", "wentry", "wmeaning", "register", "pict"):
+                put(t, copy(t, "key = ?", (key,)))
+            put("topic", copy("topic", "key = ? AND topic NOT GLOB 'book:*' AND topic NOT GLOB 'video:*'", (key,)))
+            o.executemany("INSERT INTO form (form, key) VALUES (?,?)", (
+                (f, key) for (f,) in c.execute("SELECT form FROM main.form WHERE key = ?", (key,)).fetchall() if f not in forms))
+            n = 0
+            for r in c.execute("SELECT id, %s FROM main.sent WHERE key = ? AND source != 3 ORDER BY id" % ", ".join(cols["sent"]),
+                               (key,)).fetchall():
+                sid, n = sid + 1, n + 1
+                o.execute("INSERT INTO sent (id, %s) VALUES (%s)" % (", ".join(cols["sent"]), marks(1 + len(cols["sent"]))),
+                          (sid,) + tuple(r[1:]))
+                for t, more in (("span", "at, len"), ("compound", "key, nth, at, len")):
+                    with contextlib.suppress(sqlite3.Error):        # (a pack built before the table)
+                        for x in c.execute("SELECT %s FROM main.%s WHERE sent = ?" % (more, t), (r[0],)).fetchall():
+                            o.execute("INSERT INTO %s (sent, %s) VALUES (%s)" % (t, more, ",".join("?" * (1 + len(x)))),
+                                      (sid,) + tuple(x))
+            o.execute("UPDATE word SET nsent = ? WHERE key = ?", (n, key))
+            o.execute("DELETE FROM leftout WHERE form IN (SELECT form FROM form WHERE key = ?)", (key,))
+        # a meaning studied as its own unit, of a word the new pack has without it
+        meanings = []
+        for k in units:
+            key, _sep, trans = k.partition("|")
+            if trans and key in have and not o.execute("SELECT 1 FROM trans WHERE key = ? AND trans = ?",
+                                                       (key, trans)).fetchone():
+                rows = copy("trans", "key = ? AND trans = ?", (key, trans))
+                if rows:
+                    put("trans", rows)
+                    for t in ("variant", "meaning"):
+                        put(t, copy(t, "key = ? AND trans = ?", (key, trans)))
+                    meanings.append(k)
+        if words or meanings:
+            o.execute("INSERT OR REPLACE INTO meta VALUES ('kept', ?)",
+                      (json.dumps(words + sorted(meanings), ensure_ascii=False),))
+        o.commit()
+        return len(words) + len(meanings)
+    finally:
+        o.close()
+        c.close()
+
+
 # ------------------------------------------------------------------ the background
 _CV = threading.Condition()
 _ASKED = {}                     # (code, gloss) -> the titles to read whatever their files say
@@ -843,6 +1057,20 @@ def wanted(code, gloss, topic=None):
         _CV.notify_all()
 
 
+LOOK_EVERY = 20.0               # a pair in use is compared with the shelf again after this many seconds
+_LOOKED = {}
+
+
+def _look(code, gloss):
+    """THE NET UNDER THE EVENTS: whatever wrote into a book, a pair being studied is soon right."""
+    if not _STATE["on"]:
+        return
+    pair, now = _pair(code, gloss), time.monotonic()
+    if now - _LOOKED.get(pair, -LOOK_EVERY) >= LOOK_EVERY:
+        _LOOKED[pair] = now
+        wanted(*pair)
+
+
 def packs():
     """[(code, gloss)] of every pack here."""
     out = []
@@ -856,6 +1084,8 @@ def packs():
 
 
 def _work():
+    import background
+    background.lower_this_thread()
     while True:
         with _CV:
             while not _ASKED and not (_LOOK[1] and _LOOK[0] <= time.monotonic()):
@@ -997,6 +1227,5 @@ def choose(code, gloss, choice):
     `shelf_build`), and followed by the deck -> the choice as it is stored."""
     import wordstore
     choice = wordpack.shelf_choice(choice)
-    wordstore.set_settings(code, gloss, {"shelf_study": choice, "shelf_build": choice})
-    wanted(code, gloss)
+    wordstore.set_settings(code, gloss, {"shelf_study": choice})      # (into both, and asks for the pair: set_settings)
     return choice

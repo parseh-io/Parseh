@@ -438,11 +438,6 @@ NEAR_DUP = 0.7
 RAREST_FIRST = 2.0
 KEEP_PER_SENSE = 5
 KEEP_UNSORTED = 5
-# YOUR OWN BOOKS FIRST (a0.8.5): a word's chunks of the shelf have
-# places of their own, up to OWN_KEEP, chosen apart from its collections' sentences and counted in neither cap above;
-# one of each book or video before a second of any.  Off, a0.8.1's rule: one chunk of each book first, inside the caps
-RULE_OWN_APART = True
-OWN_KEEP = 5
 # HOW MANY SENTENCES OF ONE WORD ARE WEIGHED before the best are kept: the
 # candidates the scan holds per word, which is also what its translations are
 # counted over.  Bounded so that the commonest words of a 700 000-pair corpus
@@ -794,6 +789,15 @@ CREATE TABLE leftout (form TEXT PRIMARY KEY, why TEXT NOT NULL);
 -- sentence of somebody's own book can be given its meaning later, where no dictionary is (wordsense.assign)
 CREATE TABLE variant (key TEXT NOT NULL, trans TEXT NOT NULL, word TEXT NOT NULL);
 CREATE INDEX variant_ix ON variant(key);
+-- a0.8.11 (the modular decks, lib/wordown.py): what the dictionary knows of a text and the pack's own words do not tell, so
+-- that a chunk of somebody's book is read the same where no dictionary is.  `also`: a form of the pack that is another
+-- word's as well (Hindi समझ, the noun and the verb's stem), and that word.  `phrase`: a set phrase of the dictionary whose
+-- words the pack has ("at once"), the pack's own word or not, and the keys of what it means in the gloss language, a line
+-- each ('' where the dictionary's language is not it); in a language written without spaces, the dictionary's words of two
+-- to four characters that are not the pack's, by which a text is cut (巴黎 is no 黎).  A pack built before has neither
+CREATE TABLE also (form TEXT NOT NULL, word TEXT NOT NULL);
+CREATE INDEX also_ix ON also(form);
+CREATE TABLE phrase (form TEXT PRIMARY KEY, keys TEXT NOT NULL DEFAULT '');
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -817,6 +821,16 @@ CREATE INDEX choice_ix ON choice(src_h);
 # grammar; an interjection that is not a social word; a page that is only an affix's, a letter's or a symbol's; another
 # script, or no letter at all; what a text cut off a contraction
 LEFT_OUT = ("name", "grammar", "interjection", "affix", "script", "contraction")
+
+
+def phrase_row(form, head, pos):
+    """Is a dictionary's entry a set phrase, by this form of it: two to four words, no name, no affix?"""
+    return " " in head.strip() and 1 < len(form.split()) <= 4 and pos != "name" and pos not in _NOT_WORDS
+
+
+def phrase_keys(sense, gx):
+    """The keys of everything an entry says its phrase means."""
+    return gx.keys(_PAREN_RE.sub(" ", (sense or "").replace("\n", " ; ")))
 
 
 def level_of(rank):
@@ -992,89 +1006,6 @@ def shelf_print(items):
             n += 1
             h.update(("%s\t%s\t%s\n" % (place, (src or "").strip(), (dst or "").strip())).encode("utf-8"))
     return [n, h.hexdigest()[:16]]
-
-
-_SHELF_PRINTS = {}                 # (code, gloss) -> (the shelf's stamp, fingerprint)
-
-
-def _shelf_stamp():
-    """The times and sizes of the shelf's text files (a book's .tex and .json, a video's .json): reading them all
-    again costs half a second on a shelf of twenty, a walk a few milliseconds."""
-    import books
-    roots = [books.BOOKS_DIR]
-    try:
-        ylib = os.path.join(ROOT, "youtube", "lib")
-        if ylib not in sys.path:
-            sys.path.insert(0, ylib)
-        import ytpages                                    # noqa: E402
-        roots.append(ytpages.VIDEOS)
-    except Exception:                                     # noqa: BLE001
-        pass
-    h = hashlib.sha1()
-    for root in roots:
-        for d, dirs, files in os.walk(root):
-            dirs.sort()
-            for f in sorted(files):
-                if f.endswith((".tex", ".json")):
-                    try:
-                        st = os.stat(os.path.join(d, f))
-                    except OSError:
-                        continue
-                    h.update(("%s/%s %d %d\n" % (d, f, st.st_mtime_ns, st.st_size)).encode("utf-8", "replace"))
-    return h.hexdigest()
-
-
-def shelf_fingerprint(code, gloss):
-    """{topic: [glossed chunks, hash, title]} of every book and video of this pair on the shelf now that has a glossed
-    chunk -- what a build would read, before the pair's choice.  Kept while the shelf's text files are as they were."""
-    stamp = _shelf_stamp()
-    got = _SHELF_PRINTS.get((code, gloss))
-    if got and got[0] == stamp:
-        return got[1]
-    out = _shelf_fingerprint(code, gloss)
-    _SHELF_PRINTS[(code, gloss)] = (stamp, out)
-    return out
-
-
-def _shelf_fingerprint(code, gloss):
-    L, G = languages.get_or_default(code), languages.get_or_default(gloss)
-    out = {}
-    for kind, name, title, items in shelf_items(L.code, G.code, lambda *_a: None):
-        topic = "%s:%s" % (kind, name)
-        fp = shelf_print(items)
-        if fp[0]:
-            out[topic] = fp + [title or name]
-    return out
-
-
-def shelf_moved(meta, now, choice=None):
-    """The books and videos whose glossed chunks changed since the pack was built (meta `shelf_read`), by title: one
-    the build read that changed or is gone, one glossed since that the pair's choice (`shelf_build`) does not leave out.
-    A book or video the choice took in or out is not counted: the pair's page says that the pack does not follow the
-    choice yet (a0.8.3).  [] where nothing moved or the pack was built before it recorded what it read."""
-    try:
-        read = json.loads(meta.get("shelf_read") or "null")
-    except ValueError:
-        read = None
-    if not isinstance(read, dict):
-        return []
-    try:
-        titles = json.loads(meta.get("shelf") or "{}") or {}
-    except ValueError:
-        titles = {}
-    try:
-        was_off = json.loads(meta.get("shelf_off") or "{}") or {}
-    except ValueError:
-        was_off = {}
-    moved = []
-    for topic in sorted(set(read) | set(now)):
-        a, b = read.get(topic), now.get(topic)
-        if a is None and (topic in was_off or shelf_left_out(choice, topic)):
-            continue                       # left out at the build, or by the choice now: the choice's own line
-        if a is not None and b is not None and a[:2] == b[:2]:
-            continue
-        moved.append((b or [None, None, None])[2] or titles.get(topic) or topic.partition(":")[2])
-    return moved
 
 
 def create(path):
@@ -1737,52 +1668,6 @@ class _Placing:
         s["help"].sort(key=lambda h: h["at"])
         return True
 
-    def choose_own(self, chunks, w, kept):
-        """A word's chunks of the shelf, beside the sentences `kept` (own books first, A2): up to OWN_KEEP; the best
-        of each book or video before a second of any (a whole sentence first, then a long one, then the score);
-        never one a kept sentence or another chunk already says (the same sentence, NEAR_DUP), nor one that cannot be
-        placed or holds a name."""
-        mn = self.lens["min"]
-        dups = {k["dup"] for k in kept}
-        srcs = {k["src"] for k in kept}
-        bags = [frozenset(k.get("words") or ()) for k in kept]
-        bags = [b for b in bags if b]
-        by = {}
-        for s in sorted(chunks, key=lambda s: (not s.get("whole"), s["n"] < mn, s["score"], s["ref"])):
-            by.setdefault(s["ref"].rsplit(":", 1)[0], []).append(s)
-        # round after round: each book's or video's next best, the books in the order of their best
-        items = sorted(by.values(), key=lambda xs: (not xs[0].get("whole"), xs[0]["n"] < mn, xs[0]["score"],
-                                                    xs[0]["ref"]))
-        out = []
-        rnd = 0
-        while len(out) < OWN_KEEP and any(len(xs) > rnd for xs in items):
-            for xs in items:
-                if len(out) >= OWN_KEEP:
-                    break
-                if len(xs) <= rnd:
-                    continue
-                s = xs[rnd]
-                if s["dup"] in dups or s["src"] in srcs:
-                    self.lost(w.key, "same sentence again")
-                    continue
-                if not self.place(s, w):
-                    self.lost(w.key, "not placed")
-                    continue
-                if RULE_NAME_PER_SENTENCE and self.name_here(s, w):
-                    self.lost(w.key, "a name in this sentence")
-                    continue
-                bag = frozenset(s.get("words") or ())
-                if bag and any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags):
-                    self.lost(w.key, "near-duplicate")
-                    continue
-                if bag:
-                    bags.append(bag)
-                dups.add(s["dup"])
-                srcs.add(s["src"])
-                out.append(s)
-            rnd += 1
-        return out
-
 
 class _Builder(_Placing):
     blocked = frozenset()                  # fixes.md 29: set in run(); empty for a builder a test drives directly
@@ -1952,6 +1837,7 @@ class _Builder(_Placing):
             self.out.commit()
             self.out.execute("VACUUM")
             self.out.close()
+            self.keep_words(part, out_path)
             os.replace(part, out_path)
         except BaseException:
             try:
@@ -1972,6 +1858,19 @@ class _Builder(_Placing):
                 self._gdict.close()
         self.meter.end()
         return out_path
+
+    def keep_words(self, part, out_path):
+        """The words studied, and those a book holds, that this pack left out and the one it replaces has (lib/wordown.py)."""
+        if os.path.abspath(out_path) != os.path.abspath(path_for(self.L.key, self.G.code)):
+            return
+        try:
+            import wordown                                    # noqa: E402  (it imports this module)
+            n = wordown.keep_words(part, self.L.key, self.G.code)
+        except Exception as e:                                # noqa: BLE001 -- said, and the pack is whole without them
+            self.say("  (the words of the pack before this one were not compared: %s: %s)" % (type(e).__name__, e))
+            return
+        if n:
+            self.say("  %d words or meanings you study, or a book of yours has, kept from the pack before" % n)
 
     def merge_outside(self):
         """THE PAIRS FROM OUTSIDE TATOEBA, MERGED FOR THIS BUILD.  The corpus keeps them in tables of their own
@@ -2128,7 +2027,7 @@ class _Builder(_Placing):
         except OSError:
             names = []
         for name in sorted(names):
-            if not name.endswith(".db") or name.endswith(".words.db"):
+            if not name.endswith(".db") or name.endswith((".words.db", ".chunks.db")):
                 continue
             pair = name[:-3].split("-")
             if len(pair) != 2 or G.code not in (pair[0].split(".")[0], pair[1]):
@@ -4439,7 +4338,6 @@ class _Builder(_Placing):
         self.load_backward()
         # an English word's senses in the gloss language: the tables, else the backward reading
         self.en_senses = self.tr_senses or self.bridged or bool(self.backward)
-        self.load_chunks()
 
     def load_pictograms(self):
         """The ARASAAC lists the words are looked up in: the language's own, and the English one for a
@@ -4833,73 +4731,6 @@ class _Builder(_Placing):
             if len(ks) == 1 and " " not in hw.strip():
                 out |= ks
         return frozenset(out)
-
-    def load_chunks(self):
-        """The learner's own glossed chunks, from every book and video on the
-        shelf in this language glossed in this gloss language."""
-        self.chunks = []                 # [(src, dst, ref, origin, whole, words)]
-        self.chunk_ix = {}               # folded word -> [chunk index]
-        self.shelf = {}                  # "book:<slug>" -> set of folded words
-        # what each of those topics is called on the page: the book's or the video's own
-        # title, since `book:<slug>` is an address and not a name (meta "shelf")
-        self.shelf_titles = {}
-        # THE PAIR'S CHOICE AT THE BUILD (a0.8.3, item 8): a book or a video it leaves out gives no chunk and no topic
-        self.shelf_off = {}
-        self.shelf_read = {}             # topic -> [glossed chunks, hash]: what this build read (meta shelf_read)
-        try:
-            import wordstore                                  # noqa: E402  (it imports this module)
-            choice = wordstore.settings(self.L.key, self.G.code).get("shelf_build")
-        except Exception:                                     # noqa: BLE001 -- no store: everything is used
-            choice = None
-        for kind, name, title, items in self._shelf():
-            topic = "%s:%s" % (kind, name)
-            if shelf_left_out(choice, topic):
-                self.shelf_off[topic] = title or name
-                continue
-            self.shelf_titles[topic] = title or name
-            fp = shelf_print(items)
-            if fp[0]:
-                self.shelf_read[topic] = fp
-            seen = self.shelf.setdefault(topic, set())
-            prev_end = True
-            for place, src, dst, first in items:
-                src = (src or "").strip()
-                raw = self.words_of(src) if src else []
-                # (the length is the words as written: «مَن می دانَم» is three, read as two)
-                ws = self.joined_words(src, raw) if raw else []
-                seen.update(ws)
-                ends = bool(_SENT_END.search(src))
-                whole = (prev_end or first) and ends
-                prev_end = ends
-                dst = _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
-                if not dst or not (min(3, self.lens["short"]) <= len(raw) <= self.lens["max"]):
-                    continue
-                i = len(self.chunks)
-                self.chunks.append((src, dst, "chunk:%s:%s" % (name, place),
-                                    {"source": "chunk", "kind": kind, "book": title,
-                                     "slug": name, "place": str(place)},
-                                    1 if (whole and len(raw) >= self.lens["short"]) else 0, ws))
-                for f in ws:
-                    self.chunk_ix.setdefault(f, []).append(i)
-        self.has["chunks"] = len(self.chunks)
-
-    def _shelf(self):
-        return shelf_items(self.L.code, self.G.code, self.say)
-
-    def shelf_kept(self, o):
-        """{topic: chunks the pack keeps} (meta shelf_kept, own books first A3)."""
-        by_name = {t.partition(":")[2]: t for t in getattr(self, "shelf_titles", {})}
-        out = {}
-        try:
-            rows = o.execute("SELECT ref FROM sent WHERE ref LIKE 'chunk:%'").fetchall()
-        except Exception:                                     # noqa: BLE001
-            rows = []
-        for (ref,) in rows:
-            name = ref.split(":")[1] if ref.count(":") >= 2 else ""
-            t = by_name.get(name)
-            if t:
-                out[t] = out.get(t, 0) + 1
-        return out
 
     # -- one word at a time -----------------------------------------------
     def senses_of(self, w):
@@ -6772,22 +6603,6 @@ class _Builder(_Placing):
                                    "entry": head, "ref": ref or ""}, "low": low})
         return out
 
-    def own_chunks(self, w):
-        idx = set()
-        for f in w.forms:
-            idx.update(self.chunk_ix.get(f, ()))
-        out = []
-        for i in sorted(idx):
-            src, dst, ref, origin, whole, ws = self.chunks[i]
-            hit = [f for f in ws if f in w.forms]
-            lv, ranks, _keys = self.level_of_words(ws, w)
-            s = self.score(ranks, len(ws)) + (1.0 if lv > w.level else 0.0)
-            out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
-                        "dup": hash(frozenset(ws)), "source": 3, "whole": whole, "words": ws,
-                        "hard": self.harder(ws, w), "hard_optional": True,
-                        "ref": ref, "origin": dict(origin)})
-        return out
-
     def short_of_three(self, cands, w):
         """Whether `choose` would keep fewer than three sure sentences of these (a dry run: nothing
         counted for a measurement, and a sentence's `trans` is not needed below the cap of five)."""
@@ -7302,10 +7117,10 @@ class _Builder(_Placing):
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
         # the pair; the pair's page says which sources and helps the words really have
-        used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0, "solo": 0}
+        used = {"tatoeba": 0, "examples": 0, "pivots": 0, "solo": 0}
         solo_words = 0
-        topics_by = {"wiktionary": 0, "wordnet": 0, "arasaac": 0, "shelf": 0}
-        source_name = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots", 5: "solo"}
+        topics_by = {"wiktionary": 0, "wordnet": 0, "arasaac": 0}
+        source_name = {1: "tatoeba", 2: "examples", 4: "pivots", 5: "solo"}
         sid = 0
         for i, w in enumerate(words):
             if i % 200 == 0:
@@ -7316,7 +7131,6 @@ class _Builder(_Placing):
                 self.leave_out(w, "name")
                 continue
             cands += self.examples(w)
-            cands += self.own_chunks(w)
             cands = self.prefix_free(w, cands)
             # PIVOTED PAIRS for a word the sources above leave short of three (brief 1.2): they were
             # read only for a word with no sentence at all, and Persian used 970 of its corpus's 6,973.
@@ -7610,9 +7424,9 @@ class _Builder(_Placing):
             seen = set()
             for topic, source in self.topics_of(w, gloss, picts):
                 rows_topic.append((w.key, topic, source))
-                seen.add(source if source in topics_by else "shelf")
+                seen.add(source)
             for k in seen:
-                topics_by[k] += 1
+                topics_by[k] = topics_by.get(k, 0) + 1
             names = len(picts)
             for pid in picts[:PICT_KEEP]:
                 sp, fi, fr = (getattr(self, "pict_facts", None) or {}).get(pid, (0, 0, 0))
@@ -7717,6 +7531,29 @@ class _Builder(_Placing):
         for f in w.forms | {w.key}:
             self.left_why[f] = why
 
+    def beside_rows(self):
+        """`also` and `phrase` (SCHEMA): the dictionary's word on the pack's forms, for the chunks of a book read later."""
+        if self.dict is None:
+            return
+        o = self.out
+        have = {f for (f,) in o.execute("SELECT form FROM form UNION SELECT form FROM leftout")}
+        o.executemany("INSERT INTO also VALUES (?,?)", sorted(
+            (f, k) for f, ks in self.form_also.items() if f in have for k in ks))
+        if not self.L.spaced:
+            chars = set("".join(have))
+            words = {self.fold(f) for (f,) in self.dict.execute("SELECT DISTINCT form FROM form WHERE length(form) BETWEEN 2 AND 4")}
+            o.executemany("INSERT INTO phrase (form) VALUES (?)", ((f,) for f in sorted(words - have)
+                                                                   if len(f) > 1 and chars.issuperset(f)))
+            return
+        got = {}
+        for form, head, pos, sense in self.dict.execute(
+                "SELECT f.form, e.headword, e.pos, e.sense FROM form f JOIN entry e ON e.id = f.entry_id "
+                "WHERE instr(f.form, ' ') > 0 AND instr(e.headword, ' ') > 0"):
+            f = self.fold_head(form)
+            if phrase_row(f, head, pos) and all(x in have for x in f.split()):
+                got.setdefault(f, set()).update(phrase_keys(sense, self.gx) if self.dict_gloss else ())
+        o.executemany("INSERT INTO phrase VALUES (?,?)", sorted((f, "\n".join(sorted(ks))) for f, ks in got.items()))
+
     def left_out_rows(self):
         """`leftout`, once the pack's own forms are known: [(form, why)] in the forms' order."""
         mine = {f for (f,) in self.out.execute("SELECT form FROM form")}
@@ -7752,14 +7589,6 @@ class _Builder(_Placing):
                 self.rule_counts["blocked (lib/words-blocked.json)"] += len(cands) - len(keep)
                 self.lost(w.key, "blocked", len(cands) - len(keep))
                 cands = keep
-        if RULE_OWN_APART and any(s["source"] == SOURCE_CHUNK for s in cands):
-            # YOUR OWN BOOKS FIRST (a0.8.5): the collections' sentences chosen as if the word had no chunk, then its
-            # chunks, up to OWN_KEEP, in places of their own
-            others = [s for s in cands if s["source"] != SOURCE_CHUNK]
-            kept = self.choose(others, w, enough)
-            if enough:
-                return kept                   # (short_of_three's dry run: a chunk is not one of the word's three)
-            return self.choose_own([s for s in cands if s["source"] == SOURCE_CHUNK], w, kept) + kept
         for s in cands:
             if not s.get("low"):
                 s["low"] = self.too_hard(s, w)
@@ -7796,8 +7625,6 @@ class _Builder(_Placing):
             # showing none -- fixes.md 1)
             pk = s["trans"] or ("\x00" + s["was"] if s.get("was") else "")
             cap = KEEP_PER_SENSE if pk else KEEP_UNSORTED
-            if any(k is s for k in kept):
-                return False                  # (a chunk taken first, met again in its group)
             if s["dup"] in dups or s["src"] in srcs:
                 self.lost(w.key, "same sentence again")
                 return False
@@ -7821,19 +7648,6 @@ class _Builder(_Placing):
             kept.append(s)
             return True
 
-        # A BOOK'S OR A VIDEO'S OWN SENTENCE FIRST (a0.8.1, workstream 10.2): a chunk of the shelf that holds the word
-        # is what the person is reading or watching, and a book's topic asks its words with it.  Ranked by source
-        # (chunks are 3), it came after every Tatoeba pair and lost its place to them in a word Tatoeba fills; now
-        # the best chunk of each book or video takes its place first (a long one before a short one), then the rest
-        # as before.  The caps hold: it is one of the word's places, not one more
-        firsts = {}
-        for s in rest:
-            if s["source"] == 3:
-                firsts.setdefault(s["ref"].rsplit(":", 1)[0], []).append(s)
-        for item in sorted(firsts):
-            for s in sorted(firsts[item], key=lambda s: s["n"] < mn):
-                if take(s):
-                    break
         if enough and sum(1 for k in kept if self.sure(k)) >= enough:
             return kept
         for group in groups:
@@ -8246,9 +8060,6 @@ class _Builder(_Placing):
             for ln in names[:1]:
                 if ln not in _GENERIC_LEXNAMES:
                     out.add((ln[5:] if ln.startswith("noun.") else ln, "wordnet"))
-        for topic, ws in self.shelf.items():
-            if w.forms & ws or (w.multi and all(p in ws for p in w.key.split())):
-                out.add((topic, topic))
         return sorted(out)
 
     def alternatives(self):
@@ -9232,6 +9043,7 @@ class _Builder(_Placing):
         self.roles()
         self.collections_used()
         o.executemany("INSERT INTO leftout VALUES (?,?)", self.left_out_rows())
+        self.beside_rows()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation
         core = self.core_check()
@@ -9276,10 +9088,6 @@ class _Builder(_Placing):
                      ("lengths", json.dumps(self.lens, sort_keys=True)),
                      ("has", json.dumps(self.has, sort_keys=True)),
                      ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
-                     ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True)),
-                     ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True)),
-                     ("shelf_read", json.dumps(getattr(self, "shelf_read", {}), sort_keys=True)),
-                     ("shelf_kept", json.dumps(self.shelf_kept(o), sort_keys=True)),
                      (madeof.KEY, json.dumps(self.made_of, sort_keys=True)),
                      ("check", json.dumps(check, ensure_ascii=False, sort_keys=True))) + (
                 (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
@@ -9342,7 +9150,8 @@ def entry_list_sound(code, head, asks=None):
 
 def build(code, gloss="en", say=print, progress=None, cancel=None, missing=None, sentence_model=None):
     """Build corpus/<key>-<gloss>.words.db from the corpus and whatever else
-    is installed (the dictionary, ARASAAC, WordNet's tables, the shelf).
+    is installed (the dictionary, ARASAAC, WordNet's tables).  The books and videos of the shelf are not in it:
+    lib/wordown.py keeps them beside it.
     Returns its path.  `progress(done, total, phase)` and `cancel` as every
     getter's build takes them (lib/download.Meter); a stopped build leaves
     the pack that was there before.  `missing` {piece id: why}: the pieces of

@@ -55,6 +55,10 @@ class Base(TWP.Tree):
         self.corpus("it", "en", rows)
         self.dictionary("it", entries)
 
+    def build(self, *a, **k):
+        super().build(*a, **k).close()
+        return self.joined(build=False)
+
     def chunk_refs(self, c):
         return {r[0].rpartition(":")[0] for r in c.execute("SELECT ref FROM sent WHERE ref LIKE 'chunk:%'")}
 
@@ -98,11 +102,9 @@ class Build(Base):
         SF.video(self.dirs["videos"], "vlater", "Un film nuovo", SF.GOOD_CHUNKS)
         rows = {r["topic"]: r for r in wordspage.shelf_view("it", "en")["shelf"]}
         self.assertFalse(rows["video:vlater"]["on"], "a video glossed later follows Books only")
-        self.assertTrue(wordspage.shelf_view("it", "en")["rebuild"] is False)
         # its opposite: every video, the one unticked by itself too
         wordstore.set_settings("it", "en", {"shelf_build": {"off": [], "videos": True}})
-        self.assertTrue(wordspage.shelf_view("it", "en")["rebuild"], "built with another choice: Build again")
-        c = self.build()
+        c = self.joined(build=False)                 # (and no build)
         self.assertEqual(self.topics(c), {BOOK, GOOD, BAD, "video:vlater"})
 
 

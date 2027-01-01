@@ -42,9 +42,9 @@ class NoDictionaryOfTheLanguage(Tree):
         self.assertEqual(os.listdir(self.dirs["dict"]), [])
 
     def build_with_book(self, chunk):
-        with mock.patch.object(wordpack, "shelf_items", lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
-            c = self.build("fa", "en")
-        self.assertGreater(c.execute("SELECT COUNT(*) FROM word").fetchone()[0], 0)
+        c = self.joined("fa", "en", chunk)
+        # (nine lines of corpus and no dictionary: the pack may have no word; the chunks are read all the same)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM own.chunk").fetchone()[0], len(chunk))
         return c
 
     def test_a_book_with_a_verb_prefix_written_apart_is_built(self):
@@ -150,9 +150,10 @@ class EveryLanguageWithRules(Tree):
         rows, chunk = RULED[code]
         self.corpus(code, "en", rows)
         self.assertEqual(os.listdir(self.dirs["dict"]), [])
-        with mock.patch.object(wordpack, "shelf_items", lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
-            c = self.build(code, "en")
-        return c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
+        c = self.joined(code, "en", chunk)
+        # (corpora of a few lines: a pack may have no word at all; its book is read all the same, every chunk of it)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM own.chunk").fetchone()[0], len(chunk))
+        return c.execute("SELECT (SELECT COUNT(*) FROM own.has) + (SELECT COUNT(*) FROM own.lacks)").fetchone()[0]
 
     def test_arabic(self):
         self.assertGreater(self.built("ar"), 0)

@@ -139,7 +139,7 @@ def candidates(us, recs, level):
 
 def _sents(c, key, trans):
     """A word's sentences for its line: those of the meaning asked, then a few of its others, each saying whose."""
-    rows = c.execute("SELECT trans, src, dst, at, len FROM sent WHERE key = ? ORDER BY id", (key,)).fetchall()
+    rows = c.execute("SELECT trans, src, dst, at, len FROM main.sent WHERE key = ? AND source != 3 ORDER BY id", (key,)).fetchall()
     mine = [r for r in rows if r[0] == trans][:SENTS]
     rest = [r for r in rows if r[0] != trans][:SENTS_OTHER if mine else SENTS + SENTS_OTHER]
     out = []

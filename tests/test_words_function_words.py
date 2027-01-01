@@ -466,9 +466,7 @@ class Builder(Tree):
         self.corpus("fa", "en", DAR + VA_SENTS + FA + [("من نمی دانم کجاست.", "I don't know where it is."),
                                                        ("تو می دانی؟ من نمی دانم.", "Do you know? I don't know.")])
         self.dictionary("fa", DICT)
-        with mock.patch.object(wordpack, "shelf_items",
-                               lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
-            c = self.build("fa", "en")
+        c = self.joined("fa", "en", chunk)
         mi = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'می'")]
         self.assertFalse([s for s in mi if "دان" in s], mi)
         know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
@@ -542,9 +540,7 @@ class Builder(Tree):
                                                        ("ای کاش اینجا بودی.", "Oh, if only you were here.")])
         self.dictionary("fa", DICT + [(91, "ای", "adv", "oh (vocative)", []), (92, "گربه", "noun", "cat", []),
                                       (93, "برادر", "noun", "brother", [])])
-        with mock.patch.object(wordpack, "shelf_items",
-                               lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
-            c = self.build("fa", "en")
+        c = self.joined("fa", "en", chunk)
         ey = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'ای'")]
         self.assertTrue(ey)
         self.assertFalse([x for x in ey if "گُربِه" in x], ey)

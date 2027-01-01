@@ -189,21 +189,7 @@ def _behind(code, gloss, meta, pack_time):
         return "the frequency list was fetched again after the pack was built"
     if t is None and had:
         return "the frequency list was removed after the pack was built"
-    # YOUR BOOKS AND VIDEOS MOVED (a0.8.5, own books first A4): a book or video glossed, changed or removed after the
-    # build gives the pack no new sentence until it is built again -- the pack records what it read (meta
-    # shelf_read), and the shelf is read again to compare; one the pair leaves out of the build does not count
-    if meta.get("shelf_read"):
-        try:
-            import wordstore
-            choice = wordstore.settings(code, gloss).get("shelf_build")
-        except Exception:                                   # noqa: BLE001 -- no store: everything is used
-            choice = None
-        moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss), choice)
-        if moved:
-            # each title isolated (U+2068 .. U+2069): Persian titles in a list do not turn its commas around
-            return "your books and videos changed after the pack was built (%s)" % ", ".join(
-                "\u2068%s\u2069" % t for t in moved[:5]) + (
-                " and %d more" % (len(moved) - 5) if len(moved) > 5 else "")
+    # (your books and videos are in a file of their own since a0.8.11, which follows them by itself: lib/wordown.py)
     return ""
 
 
@@ -365,6 +351,8 @@ def delete(code, gloss):
     except OSError as e:
         raise WordsJobError("the pack could not be deleted (%s): close what studies it and try again"
                             % (e.strerror or e))
+    import wordown
+    wordown.forget(code, gloss)                 # what was read of the books for it; the books themselves are not touched
     syncpacks.forget_held(code, gloss)
     return size
 
@@ -408,9 +396,12 @@ def install(src, code, gloss, built_on="", built_by="", made_at=0, source_sha=""
             c.commit()
         finally:
             c.close()
+        import wordown
+        wordown.keep_words(tmp, code, gloss)    # the words studied here that it does not have
         with open(tmp, "rb+") as fh:
             os.fsync(fh.fileno())
         os.replace(tmp, dest)
+        wordown.wanted(code, gloss)             # this install's own books, read for it
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
