@@ -52,6 +52,10 @@ OWN = {"tr": ("wiktionary", "kenet")}
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 UNSPACED = ("ja", "zh")
+# languages counted with the second English key (keys.py, key2): a count names it in its steps
+KEYS2 = ("zh",)
+# languages whose word cut joins a grammar word to the next word (我每 "I | every"): count.py counts, clean.py sets aside
+CUTS = ("zh",)
 
 
 def corpus(code):

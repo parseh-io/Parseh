@@ -33,17 +33,18 @@
   "Counted on all 89,592 pairs of the collections.",
   "The two scripts: a head has both spellings only where lib/letters.py gives the other one without a label (tools/written/scripts.py); a labelled one is shown to the writer as a guess, and two spellings that only a guess links stay two heads.",
   "The Ministry's dictionary (zh.moe, no derivatives) is in no count, band, writer's or checker's file: the folder read holds zh.db, zh.own.wiktionary.db and en.db only. The seven bands cut on 2026-12-25 held nothing of it either; they were cut again all the same.",
-  "The own dictionary's senses, which the lexicon holds since a0.8.10, are left out of what a band shows as the bilingual dictionary's."
+  "The own dictionary's senses, which the lexicon holds since a0.8.10, are left out of what a band shows as the bilingual dictionary's.",
+  "Counted with a second English key (tools/written/keys.py key2, common.KEYS2), which brings a word and its regular forms together, and with the cuts of a grammar word and its neighbour set aside (common.CUTS)."
  ],
  "stopped": {
   "heads_considered": 0,
   "bands": 0,
   "ruler_on_newest_count": {
-   "count": "zh-20270101-1124",
+   "count": "zh-20270101-1134",
    "ruler": 0.05,
-   "bands": 7
+   "bands": 6
   },
-  "frontier_heads_above_the_ruler": 2047,
+  "frontier_heads_above_the_ruler": 1701,
   "finished_on_newest_count": false,
   "note": "In work (a0.8.11): bands to the ruler."
  },
@@ -53,7 +54,8 @@
  },
  "counts": [
   "zh-20261225-0941",
-  "zh-20270101-1124"
+  "zh-20270101-1124",
+  "zh-20270101-1134"
  ],
  "totals": {
   "kept_or_mended": 0,

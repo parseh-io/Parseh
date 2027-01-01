@@ -189,7 +189,110 @@
    "engine_note": "counted on the engine of 85dcbccc with this lane's pairing of the two scripts (tools/written/scripts.py, committed after the count). zh.moe was not in the folder.",
    "list_file": "not kept in the repository; the frontier holds what a band needs",
    "log": "zh gap list 4441 alignment 4441 pilot 0 pilot units 0 closed-class noise set aside 171 dict-silent 0",
-   "against_the_count_before": "2,047 heads over the ruler in both counts; 28 left and 28 came, most of them spellings that the count before had merged on a guess (時, 開, 壞) and that now stand alone; the engine moved few gaps."
+   "against_the_count_before": "2,047 heads over the ruler in both counts; 28 left and 28 came, most of them spellings that the count before had merged on a guess (時, 開, 壞) and that now stand alone; the engine moved few gaps.",
+   "no_band_stands_on_it": "A band of its first 300 heads was written by two writers (446,599 tokens) and thrown away unchecked, before intake: the English key never matched a word in -e or -y with its own forms (stories / story, apples / apple, moved / move), so the commonest words filled the list as false gaps."
+  },
+  {
+   "id": "zh-20270101-1134",
+   "made": "2027-01-01T11:34+01:00",
+   "engine_commit": "438331830f96dc25e62254b767b9086bbfe698be",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 224
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-zhs.xml.gz",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 11262
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 78106
+    }
+   ],
+   "left_out": [],
+   "pairs": 89592,
+   "heads": 3350,
+   "list_sha256": "c08c4ea18142ad48b48fc08d6e1dffaf83ad58725752df3addb5e48f2fe59c5c",
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "the second English key (keys.py key2): a word and its regular forms meet"
+    },
+    {
+     "step": "grammar",
+     "removed": 195
+    },
+    {
+     "step": "joined",
+     "removed": 35
+    },
+    {
+     "step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the other word's meaning, the head's own in under a fifth of its uses",
+     "removed": 143
+    },
+    {
+     "step": "twins",
+     "merged": 301,
+     "scripts": {
+      "met in both": 301,
+      "paired": 1371,
+      "a guess": 271,
+      "the same in both, or none known": 1407
+     }
+    }
+   ],
+   "band_end_gaps": [
+    20,
+    11,
+    8,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ],
+   "dictionaries": [
+    {
+     "name": "zh.db",
+     "bytes": 67276800,
+     "sha256": "68d279c499ace17504bd12ff2bc9830589bc55ba778e5191cec808a41a591f34",
+     "note": "the bilingual dictionary, byte for byte the one of zh-20261225-0941"
+    },
+    {
+     "name": "zh.own.wiktionary.db",
+     "bytes": 52625408,
+     "sha256": "010e1e97c041eb6ec3b157384e3e170e1869d583b516311b698856aee329d381",
+     "note": "the own-language dictionary, byte for byte the one of zh-20261225-0941"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "note": "the English tables (English words with their translations): the lexicon takes senses from them. The count of 2026-12-25 had this file too and did not name it. Without it 141 false heads came over the ruler."
+    }
+   ],
+   "list_file": "not kept in the repository; the frontier holds what a band needs",
+   "log": "zh gap list 4024 alignment 4024 pilot 0 pilot units 0 closed-class noise set aside 170 dict-silent 0",
+   "engine_note": "the engine of 85dcbccc; what differs from zh-20270101-1124 is the count itself: the second English key and the cuts set aside (the steps). zh.moe was not in the folder.",
+   "against_the_count_before": "1701 heads over the ruler, 2,047 before. The second English key took off 310 of the raw list's heads with 5 gaps or more (40 drawn and read: each one's meaning is in its dictionary line); the cuts took off 102 (all read: about ten are words, which keep their dictionary lines)."
   }
  ]
 }

@@ -33,6 +33,7 @@ MAXP = int(sys.argv[-1]) if len(sys.argv) > 2 and sys.argv[-1].isdigit() else 10
 glosslexicon.LEXICON_DIR = os.path.join(common.work(code), "lex")   # compiled here, from DICT_DIR's dictionaries
 SKIP_COLL = set(common.SKIP_COLL.get(code, ()))
 UNSPACED = code in common.UNSPACED
+KEYS2 = code in common.KEYS2
 DBN = common.corpus(code)
 OWN = common.own_paths(code)
 own = [sqlite3.connect("file:%s?mode=ro" % p, uri=True) for p in OWN if os.path.exists(p)]
@@ -75,7 +76,13 @@ for base, forms in [("say", "said says"), ("tell", "told"), ("go", "went gone go
 
 def ekey(w):
     """an English word's key: its base if irregular, then rare.key's 5-letter stem"""
-    return rare.key(IRR_EN.get(w, w))
+    return rare.key2(IRR_EN.get(w, w)) if KEYS2 else rare.key(IRR_EN.get(w, w))
+
+
+def meets(en, pool):
+    """do the aligned English words meet the dictionary's"""
+    ks = {ekey(x) for x in en}
+    return rare.same2(ks, pool) if KEYS2 else bool(ks & pool)
 
 
 NEG = {"don": "do", "didn": "do", "doesn": "do", "isn": "be", "wasn": "be", "weren": "be", "aren": "be", "ain": "be",
@@ -249,11 +256,32 @@ def dict_keys(w):
                 for q in s.get("equivalents") or []:
                     pool |= {ekey(x) for x in rare.words(q.get("text"))}
                 pool |= {ekey(x) for x in rare.words(s.get("definition"))}
+                if KEYS2:
+                    for t in [s.get("definition")] + [q.get("text") for q in s.get("equivalents") or []]:
+                        pool |= rare.joined2(t)
         _keys[w] = (have, pool)
         _closed[w] = closed
     return _keys[w]
 
 
+# A CUT, NOT A WORD (common.CUTS): a head of a grammar word and a dictionary's word side by side (我每 before 天, 在地
+# before 板), whose gap's English is that other word's: counted here per gap (`cut_gaps`), judged by clean.py
+CUTS = code in common.CUTS
+if CUTS:
+    import clean  # noqa: E402
+    GRAMMAR, ENTRIES = clean.grammar_words(code), clean.entries_of(code)
+_rest = {}
+
+
+def rests(w):
+    """the dictionary words left of `w` when a grammar word is taken off its start or its end"""
+    if w not in _rest:
+        gr = lambda g: g in GRAMMAR or len(g) == 1 and (dict_keys(g) and _closed.get(g))  # noqa: E731
+        _rest[w] = [x for i in range(1, len(w)) for g, x in ((w[:i], w[i:]), (w[i:], w[:i])) if x in ENTRIES and gr(g)]
+    return _rest[w]
+
+
+cut = collections.Counter()
 occ, gap, name = collections.Counter(), collections.Counter(), collections.Counter()
 RUN = 0                               # running words of the language's side, every token of its script
 seen = collections.Counter()          # the second source: heads met in running text, aligned or not
@@ -294,8 +322,10 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
         name[head] += bool(caps) and len(caps) == len([j for j in js if T[n][j] not in STOP])
         forms[head][w] += 1
         have, pool = dict_keys(w)
-        if not have or not ({ekey(x) for x in en} & pool):
+        if not have or not meets(en, pool):
             gap[head] += 1
+            if CUTS and len(w) > 1:
+                cut[head] += any(meets(en, dict_keys(x)[1]) for x in rests(w))
             eng[head][" ".join(en)] += 1
             if len(ex[head]) < 6:
                 ex[head].append({"id": ref, "text": s, "trans": t})
@@ -311,6 +341,8 @@ for h, g in gap.items():
         heads[h] = {"head": h, "source": "alignment", "gaps": g, "occ": occ[h], "per1000": 1000.0 * g / NA,
                     "forms": [f for f, _k in forms[h].most_common(5)], "english": [e for e, _k in eng[h].most_common(5)],
                     "examples": sorted(ex[h], key=lambda x: len(x["text"]))[:3], "dict_any": dict_keys(h)[0]}
+        if CUTS:
+            heads[h]["cut_gaps"] = cut[h]
 # the pilot's development glosses: units and expressions, and heads alignment never met
 # the pilot's heads as the first count took them in (state/<code>-en.pilot.tsv: head, gaps, sentences), kept so a
 # recount adds the same ones; the pilot's sentences and translators' text are not kept (no example from them)
@@ -356,7 +388,7 @@ json.dump({"code": code, "pairs": len(rows), "running_words": RUN,
            "second_source": second}, open(out.replace(".json", ".stats.json"), "w", encoding="utf-8"), ensure_ascii=False)
 for r, x in enumerate(L, 1):
     x["rank"] = r
-json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "heads": L}, open(out, "w", encoding="utf-8"),
+json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "heads": L, **({"steps": [{"step": "align"}, {"step": "the second English key (keys.py key2): a word and its regular forms meet"}]} if KEYS2 else {})}, open(out, "w", encoding="utf-8"),
           ensure_ascii=False, indent=0)
 print(code, "gap list", len(L), "alignment", sum(1 for x in L if x["source"] == "alignment"), "pilot", sum(1 for x in L if x["source"] == "pilot"),
       "pilot units", units, "closed-class noise set aside", len(noise), "dict-silent", sum(1 for x in L if not x["dict_any"]))
