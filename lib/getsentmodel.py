@@ -119,11 +119,12 @@ def _mac_major():
         return 0
 
 
-def cannot_run():
-    """Why the model cannot be installed on this computer, in a sentence a person can act on, or ""."""
+def cannot_run(python=None):
+    """Why the model cannot be installed on this computer, in a sentence a person can act on, or "".  `python`: the
+    (major, minor) Parseh will run on, where it is asked before its environment exists (lib/packbuild.py)."""
     import importlib.util
     want = tuple(int(n) for n in pins.RUNTIME_PYTHON.split("."))
-    if sys.version_info[:2] != want:
+    if tuple(python or sys.version_info[:2]) != want:
         return ("PyTorch is fetched for Python %s, and this Parseh runs on Python %d.%d. Installing Parseh again "
                 "with its own installer gives it Python %s." % (pins.RUNTIME_PYTHON, sys.version_info[0],
                                                                 sys.version_info[1], pins.RUNTIME_PYTHON))
@@ -146,7 +147,7 @@ def cannot_run():
             return "PyTorch needs glibc %d.%d or newer; this computer has %s." % (pins.GLIBC + (ver,))
     if key.startswith("macOS") and _mac_major() and _mac_major() < pins.MACOS_FLOOR:
         return "PyTorch needs macOS %d or newer; this Mac has macOS %d." % (pins.MACOS_FLOOR, _mac_major())
-    if importlib.util.find_spec("ensurepip") is None:
+    if python is None and importlib.util.find_spec("ensurepip") is None:
         return ("This Python (%s) has no ensurepip, which making the model's environment needs. "
                 "On Debian and Ubuntu, that is the python3-venv package." % sys.executable)
     return ""
