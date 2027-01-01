@@ -303,6 +303,36 @@ def _(t):
     t.has(" ".join(notes), re.compile("licence"), "and that is said")
 
 
+@test("words backup: every write or none, and what was written is told to the sync")
+@on(Two)
+def _(t, me):
+    from unittest import mock
+    root = os.path.join(me.tmp, "store")
+    os.makedirs(os.path.join(root, "it-en", "sets", "ab"))
+    for rel in ("it-en/one.json", "it-en/sets/ab/two.json"):
+        with open(os.path.join(root, rel), "w") as fh:
+            fh.write("before")
+
+    def holds():
+        return {os.path.relpath(os.path.join(d, n), root): open(os.path.join(d, n)).read() for d, _s, ns in os.walk(root) for n in ns}
+    was, real = holds(), os.replace
+
+    def full(a, b):
+        if b.endswith("three.json"):
+            raise OSError("no space left")
+        return real(a, b)
+    new = {"it-en/one.json": b"after", "it-en/three.json": b"after"}
+    with mock.patch("os.replace", full), me.look.raises(OSError, "no space left"):
+        storeswap.apply(root, new, ["it-en/sets/ab/two.json"])
+    t.eq(holds(), was, "an error on the way: what was there is there at once, with no start of Parseh's between")
+    t.eq(os.listdir(root), ["it-en"], "and nothing of the work is left")
+    told = []
+    with mock.patch.object(storeswap.synctouch, "touch", told.append):
+        storeswap.apply(root, new, ["it-en/sets/ab/two.json"])
+    t.eq(sorted(os.path.relpath(x, root) for x in told), ["it-en/one.json", "it-en/sets/ab/two.json", "it-en/three.json"], "each file written or removed is told to the sync")
+    t.eq(sorted(os.listdir(os.path.join(root, "it-en"))), ["one.json", "three.json"], "and the folders emptied are gone")
+
+
 @test("words backup: a paired computer takes a backup put back, and never undoes it")
 def _(t):
     s = t.stand()

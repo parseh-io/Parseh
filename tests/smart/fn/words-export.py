@@ -213,6 +213,20 @@ def _(t, me):
     t.eq(door(), now, "and taken in again it changes nothing")
 
 
+@test("words export: a word that comes in a set and by itself is not said to be here already")
+@on(Two)
+def _(t, me):
+    sid = wordstore.make_set(*PAIR, "Insects", now=T0)["id"]
+    wordstore.add_confirm(*PAIR, "zanzara", "mosquito", now=T0, own=True)
+    wordstore.put_in_set(*PAIR, sid, "zanzara", meaning="mosquito", own=True, now=T0)
+    raw, _n = me.export()
+    doc = inside(raw)[0]
+    t.eq(([w["key"] for w in doc["sets"][0]["words"]], [w["key"] for w in doc["words"]]), (["zanzara"], ["zanzara"]), "the file says it twice")
+    me.at("bob", words_fixture.italian)
+    n = wordsexport.take_in(wordsexport.read(raw), now=T0)
+    t.eq((n["words"], n["words_here"], n["from_others"]), (1, 0, 0), "one word comes in, and it stands in its set only")
+
+
 @test("words export: two computers of one person that take in one file have the same things")
 @on(Two)
 def _(t, me):
