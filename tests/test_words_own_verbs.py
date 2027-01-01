@@ -79,6 +79,25 @@ class LettersPage(Tree):
         self.assertEqual((got["te"][0], got["ce"][0]), ("noun", "noun"))      # (the only page; a page that says more)
 
 
+class AParticlesUse(Tree):
+    """Turkish mı, "used to form interrogatives", was a card of its own: "once", a colloquial sense one sentence had."""
+
+    def deck(self, sense):
+        self.dictionary("tr", [(1, "mı", "particle", sense, []), (2, "ev", "noun", "house", []), (3, "su", "noun", "water", []), (4, "var", "adj", "there is", [])])
+        self.corpus("tr", "en", [("Ev mı var su mı %s?" % n, "Is there a house or water, %s?" % n) for n in ("Ali", "Can", "Tom", "Ece", "Ada")]
+                    + [("Ev var mı su var Efe.", "Once there is a house there is water, Efe.")])
+        return self.build("tr", "en", sentence_model=False)
+
+    def test_a_stray_sense_makes_no_card_of_it(self):
+        c = self.deck("Used to form interrogatives.\nonce, as soon as")
+        self.assertEqual(c.execute("SELECT count(*) FROM word WHERE key = 'mı'").fetchone()[0], 0)
+        self.assertEqual(c.execute("SELECT count(*) FROM word WHERE key = 'ev'").fetchone()[0], 1)
+
+    def test_its_first_meaning_does(self):
+        c = self.deck("once, as soon as\nUsed to form interrogatives.")
+        self.assertEqual(c.execute("SELECT count(*) FROM word WHERE key = 'mı'").fetchone()[0], 1)
+
+
 class NounsOfEachOther(Tree):
     """German Lieb and Liebe here are each the noun of the other's spelling, never written small: the first to leave took the
     word the second needed, and the build ended with a KeyError (Scheiß, Scheiße; one sixth of Tatoeba's German)."""

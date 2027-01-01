@@ -1245,6 +1245,8 @@ _NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix",
 # A PAGE THAT ONLY NAMES A LETTER ("The name of the Latin script letter V/v.") is a letter's page, as a "character" one is,
 # where the word has another: Turkish ve "and", the fourth commonest word, was headed by it (Spanish de, Persian بی)
 RULE_LETTER_PAGE = True
+RULE_USAGE_FIRST = True             # a particle whose first line is a note on its use, and no meaning of it common (grammatical)
+USAGE_FIRST_N = 3                   # the sentences a later meaning of it needs
 _LETTER_PAGE = re.compile(r"\bname of the\b[^;,]*\bletter\b", re.I)
 # the apostrophes a contraction is written with (contraction_pieces)
 _APOSTROPHES = re.compile("[\'\u2019\u2018\u02bc]")
@@ -5973,7 +5975,12 @@ class _Builder:
                 # has a page as a preposition too ("ere"); a preposition its own line names (با "with", برای "for",
                 # English with "con") too -- the owner's aim of 2026-12-18 reverses, for these, the rule of
                 # 2026-12-03 that a preposition is grammar.  An article still goes (above), and a particle with no
-                # translation (را) has none to be small
+                # translation (را) has none to be small.  Nor is a stray one its word where its first line is a note on
+                # its use: Turkish mı, "used to form interrogatives", was "once" (colloquial) on one sentence
+                if RULE_USAGE_FIRST and t.n < USAGE_FIRST_N and senses and t.dict_sense > senses[0][0] \
+                        and not any(_content_line(p) for p in pos) and _USAGE.match(senses[0][1] or ""):
+                    grammar_named = True
+                    continue
                 return False
             if (t.shown or t.trans).lower() in glue and not content:
                 grammar_named = True

@@ -1322,6 +1322,9 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
     Tests: tests/test_words_own_verbs.py.
   - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
     words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.
+  - **A particle whose first line is a note on its use** (`RULE_USAGE_FIRST`, `grammatical`, a0.8.11) is grammar unless
+    one of its meanings has three sentences or is that first line's: Turkish *mı*, "used to form interrogatives", was a
+    card, "once". Test: tests/test_words_own_verbs.py.
   - **No stray small word** (`RULE_RARE_SMALL`, `rare_small`): a small word that is not the first meaning, on fewer
     than `RARE_SMALL_N` (3) of the word's drawn sentences where the first has `RARE_SMALL_RATIO` (10) times as many,
     is no meaning; its sentences are unsorted (و *by*, the oath's line; ما *me*).
