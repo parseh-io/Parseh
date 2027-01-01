@@ -503,6 +503,46 @@
     "checkers": 452806,
     "total": 864397
    }
+  },
+  {
+   "band": 13,
+   "count": "fa-20270101-1321",
+   "ranks": [
+    36,
+    2288
+   ],
+   "heads": 300,
+   "own_definitions_given": 285,
+   "written": 266,
+   "kept": 214,
+   "mended": 24,
+   "kept_share": 0.793,
+   "thrown": {
+    "adds nothing": 26,
+    "too free": 1,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 18,
+    "name": 12,
+    "other": 4
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "fa-b13.c0.txt": "9a82a63156146814",
+    "fa-b13.c1.txt": "07b56c2f338b3512",
+    "fa-b13.w0.txt": "99ee8c9997801fbd",
+    "fa-b13.w1.txt": "266c126cd5dba453"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 414003,
+    "checkers": 476726,
+    "total": 890729
+   }
   }
  ],
  "differs_from_the_method": [
@@ -515,7 +555,8 @@
   "From band 13 on (a0.8.11): the count fa-20270101-1321, made with en.db's form table for the English side, the app's own look-up for the words tried for a form, and Persian's expressions of several words that a dictionary names without English (tools/written/expressions.py; 908 entered the list, 596 of them among the 6,600 heads to write). Names no dictionary has are set aside beyond the keep rule's (a name in half the uses or more): 390, such as the ten the count's steps name.",
   "The list moved from 17,919 heads to 13,778, 12,100 in both; 829 of the 3,600 heads considered before are no longer gaps, 496 of them with an entry, which stays.",
   "From band 13 on the checker is claude-opus-5-6 and the own-language definition comes through lib/resolve.py; each band names its models.",
-  "مدام (band 6): \"keep (doing)\" was how English says the sentence; the row was mended by a second check (mend.py)."
+  "مدام (band 6): \"keep (doing)\" was how English says the sentence; the row was mended by a second check (mend.py).",
+  "40 entries judged in bands 1 to 12 by claude-opus-5-5 (20 passed, 20 thrown as \"adds nothing\") were judged again, blind, by claude-opus-5-6 among band 13's: the same side on 35; 3 of the 20 passed were now thrown (all \"adds nothing\"), 2 of the 20 thrown now passed. Weighted to the 2,574 passed and 669 thrown: 0.86 the same. No row was changed by it, and band 13's checker tokens include these 40."
  ],
  "counts": [
   "fa-20261225-0434",
@@ -523,28 +564,28 @@
   "fa-20270101-1321"
  ],
  "stopped": {
-  "heads_considered": 3600,
-  "bands": 12,
+  "heads_considered": 3900,
+  "bands": 13,
   "ruler_on_newest_count": {
    "count": "fa-20270101-1321",
    "ruler": 0.0095,
    "bands": 32
   },
-  "frontier_heads_above_the_ruler": 6650,
+  "frontier_heads_above_the_ruler": 6350,
   "finished_on_newest_count": false,
-  "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asks for 6,650 heads more, and band 13 on are still to be written."
+  "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asked for 6,650 heads more from band 13 on, and frontier_heads_above_the_ruler says how many are still to be written."
  },
  "totals": {
-  "kept_or_mended": 2574,
-  "rows_in_data_file": 2574,
-  "kept_share": 0.715,
-  "tokens": 11129979,
-  "tokens_per_kept_entry": 4324
+  "kept_or_mended": 2812,
+  "rows_in_data_file": 2812,
+  "kept_share": 0.721,
+  "tokens": 12020708,
+  "tokens_per_kept_entry": 4275
  },
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "0c711e29e1b8a7b281d75f29810dc37338b6d8d5e3be7dc0226461e4f9aa259a"
+   "sha256": "5d5bd397894824b2705743702692b75aaab26287129227e158044da4f65af42b"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",
