@@ -76,9 +76,33 @@ try {
   assert(true, 'its ⓘ names the video');
   if (SHOTS) await page.screenshot({path: SHOTS + '/own-origin.png'});
 
+  console.log('2b a word the deck does not have, added from the list');
+  await open('/words/it-en/');
+  const count = '[data-shelf-topic="video:vnew"] [data-shelf-missing]';
+  await page.locator('[data-wd-shelf] summary').tap();
+  await page.locator(count).waitFor({timeout: 15000});
+  const label = await page.textContent(count);
+  await page.locator(count).tap();
+  const line = page.locator('.wd-missing-row', {hasText: 'volpe'}).first();
+  await line.waitFor({timeout: 15000});
+  if (SHOTS) await page.screenshot({path: SHOTS + '/own-missing.png'});
+  await line.locator('[data-missing-add]').tap();
+  await page.locator('[data-own]').waitFor({timeout: 15000});
+  eq([await page.inputValue('[data-add-q]'), await page.inputValue('[data-sent]')], ['volpe', 'Una volpe guarda il gatto da lontano.'], 'the form has the word, and the video\'s line as its sentence');
+  await page.locator('[data-own]').fill('fox');
+  await page.locator('[data-add-go]').tap();
+  await page.waitForFunction(() => document.querySelector('.wd-missing-row') && ![...document.querySelectorAll('.wd-missing-row b')].some(b => b.textContent === 'volpe'), null, {timeout: 20000});
+  if (SHOTS) await page.screenshot({path: SHOTS + '/own-added.png'});
+  await open('/words/it-en/');
+  if (!await page.locator('[data-wd-shelf][open]').count()) await page.locator('[data-wd-shelf] summary').tap();
+  await page.locator(count).waitFor({timeout: 15000});
+  const less = await page.textContent(count);
+  eq(parseInt(less), parseInt(label) - 1, 'the list is one word shorter, and volpe is not in it');
+
   console.log('3 the sync takes it to the computer');
-  const late = r => of(r, 'vnew').some(x => x[0] === 'gatto' && x[3].includes('slowly'));
-  assert(late(await own(DT)) && !late(await own(PT)), 'the computer has not the meaning just saved');
+  const late = r => of(r, 'vnew').some(x => x[0] === 'gatto' && x[3].includes('at dawn'));
+  await open('/m/videos/');
+  assert((await save(1, 'A fox watches the cat from afar, at dawn.')).ok, 'one more meaning saved on the device');
   await syncNow(dev);
   t0 = Date.now();
   await until(async () => late(await own(PT)), 'the computer\'s deck has it', {ms: 60000});
