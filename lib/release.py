@@ -213,6 +213,7 @@ CONTENT = ("books/", "youtube/videos/", "markdown/library/", "exercises/", "clip
            "stt/", "llm-scoring/", "arasaac/", "analysis/", "sentmodel/", "lexicon/", "glossmodel/",
            "texts/",     # the Texts shelf and its sentence store (a0.8.7)
            "words/",     # the Words door's learning state (a0.8.7)
+           "dictionary/",   # what is kept with the dictionaries' entries (a0.8.7; in no list before a0.8.11)
            "review/")    # the folders handed to an AI assistant for a review (lib/glossreview.py, a0.8.7)
 SCAFFOLDING = (".gitkeep", "README.md")
 # never in a release, whatever .gitattributes says

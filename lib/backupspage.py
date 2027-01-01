@@ -34,6 +34,7 @@ if LIB not in sys.path:
 import backupdays                                            # noqa: E402
 import configbackup                                          # noqa: E402
 import settingspage                                          # noqa: E402
+import wholebackup                                           # noqa: E402
 import wordskeep                                             # noqa: E402
 
 PAGE = "/settings/backups/"
@@ -70,6 +71,7 @@ def page(where=""):
         % (esc(name), esc(href), day(k), esc(page_), esc(where_said)) for k, name, page_, href, where_said in SHELVES)
     stores = "".join("<li><b>%s</b> &mdash; %s</li>" % (esc(n), esc(label)) for n, label, _w in configbackup.STORES)
     left = "".join("<li><b>%s</b> &mdash; %s</li>" % (esc(n), esc(w)) for n, w in configbackup.LEFT_OUT)
+    out = "".join("<li><b>%s</b> &mdash; %s</li>" % (esc(n), esc(w)) for n, w in wholebackup.LEFT_OUT)
     disabled = "" if may else " disabled"
     main = """<main class="settings bk-page">
 %(doors)s
@@ -79,8 +81,9 @@ Loading one is done on the computer %(name)s runs on.</span></p>
 
 <section id="everything"><h2>Everything, for a new computer</h2>
 <p class="why">One zip holding the four shelves &mdash; books, videos, studio documents, exercise decks &mdash; your
-Words with how far you have learned them, your Texts, your settings, the Anki card store and the clip tray. On the new computer, install %(name)s and load it here: your settings
-go back first, then each shelf, each through its own Load from backup.</p>
+Words with how far you have learned them, your Texts, your settings, the Anki card store and the clip tray; and what has
+no backup of its own: the translations you kept with dictionary entries, the reviews by an AI assistant, the transcripts
+waiting for a review, the drafts of the app. On the new computer, install %(name)s and load it here: your settings go back first, then each shelf, each through its own Load from backup.</p>
 <div class="actions"><a class="go" href="%(api)severything" download data-get="everything">Backup everything</a>
 %(day_everything)s</div>
 <div class="actions"><button type="button" class="plain" data-load="everything"%(disabled)s>Load everything from a backup&hellip;</button>
@@ -90,6 +93,8 @@ ticked. Your Words get what they lack; with this ticked they become the backup&r
 settings are merged either way.</span></label></div>
 %(lock)s
 <div class="doing" data-said="everything" role="status"></div>
+<details><summary>What is left out, and why</summary><ul class="stores">%(out)s</ul><p class="why">And of %(name)s&rsquo;s
+<code>config/</code> folder, what is listed under Your settings.</p></details>
 </section>
 
 <section id="settings"><h2>Your settings</h2>
@@ -118,7 +123,7 @@ settings are merged either way.</span></label></div>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(settingspage.door_keys(PAGE)),
               "name": settingspage.NAME, "api": API, "words": wordskeep.card(), "day_everything": day("everything"),
               "day_settings": day("settings"), "disabled": disabled, "lock": lock, "stores": stores,
-              "left": left, "shelves": shelves, "guide": esc(GUIDE)}
+              "left": left, "out": out, "shelves": shelves, "guide": esc(GUIDE)}
     return settingspage.frame("Backups &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; backups', "Backups", GUIDE, main,
                               style=STYLE, script=wordskeep.TAGS + '<script src="/lib/backupday.js" defer></script><script>%s</script>'
@@ -231,6 +236,8 @@ SCRIPT = r"""
       offerApply(box, j.token, 'settings', 'Load these');
     }).catch(function (e) { box.hidden = true; say('settings', e.message, true); });
   }
+  var PART = {dictionary: 'what you kept of dictionary entries', reviews: 'reviews by an AI assistant',
+              transcripts: 'transcripts waiting for a review'};
   function loadEverything(f) {
     var replace = document.querySelector('[data-replace]').checked;
     var s = say('everything', 'Sending ' + f.name + ' and putting everything back… (the Working… list says how far)');
@@ -239,7 +246,7 @@ SCRIPT = r"""
       s.appendChild(el('p', '', 'Loaded from a backup made ' + (j.made || 'at some point') + '.'));
       var ul = el('ul');
       (j.parts || []).forEach(function (p) {
-        var t = p.part + ': ', kept = p.part === 'words' ? ' with nothing missing' : ' already here and kept';
+        var t = (PART[p.part] || p.part) + ': ', kept = p.part === 'words' ? ' with nothing missing' : ' already here and kept';
         if (p.error) t += 'not loaded — ' + p.error;
         else {
           t += p.restored.length + ' put back';

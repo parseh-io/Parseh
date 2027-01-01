@@ -97,7 +97,9 @@ fetched again, and the page says which packs were there.
 two buttons:
 
 - **Add what is missing.** Nothing that is here changes.
-- **Put back as it was.** Your Words become the backup's. What was here is
+- **Put back as it was.** Your Words become the backup's. Before you press it,
+  Parseh says how many words that replaces, and whether a paired computer has
+  newer learning: paired computers follow at the next sync. What was here is
   saved first, and the same card lists it, so you can put that back too.
 
 **Export for others…** is another thing: a file of one language for somebody
@@ -109,17 +111,22 @@ theirs.
 ### Everything, for a new computer
 
 **Backup everything** downloads one zip holding the four shelves' own
-backups, your Words, your Texts, your settings, the **Anki card store** and the **clip tray** — the
-two that no shelf holds: a card that never reached Anki, or a clip not yet
-on a card, exists nowhere else. Of the card store, the decks Parseh built for
+backups, your Words, your Texts, your settings, the **Anki card store** and the **clip tray** — two
+that no shelf holds: a card that never reached Anki, or a clip not yet
+on a card, exists nowhere else. Four smaller things are in it for the same
+reason: the translations and glosses you kept with dictionary entries, the
+reviews by an AI assistant, the transcripts waiting for a review (each with
+its film or its sound), and the drafts of the app. What you kept of an online
+dictionary's entries is not: that text stays on the computer that fetched it. Of the card store, the decks Parseh built for
 Anki and the files dropped in its inbox are left out: they are made again, or
 are copies of something you have.
 
 On the new computer, install Parseh, open **Settings → Backups** and press
 **Load everything from a backup…**. Your settings go back first — a book, a
 deck or a card in a language you added needs that language — then the
-books, the videos, the studio, the decks, the cards and the clips, each
-through its own Load from backup, and then your Words and your Texts. The answer says, part by part, what was
+books, the videos, the studio and the decks, your Words, your Texts and the
+four smaller things, and last the cards and the clips, each through its own
+Load from backup. The answer says, part by part, what was
 put back and what was already there.
 
 **What is already there is kept and named**, as on every shelf, unless
@@ -147,7 +154,7 @@ study on can put their backup back.
 | **Exercise decks** | every deck with its own id, its settings, every picture and recording it has, and its scheduling — every answer you ever gave | nothing |
 | **Your settings** | the six stores listed above, and your languages' files | what belongs to the computer, listed above |
 | **Your Words** | every language you study: what you have learned, your sets, your sentences, your settings there | the practice packs, the dictionaries, the sounds and the models |
-| **Everything** | all six above, your Texts, the Anki card store and the clip tray | what each of them leaves out |
+| **Everything** | all six above, your Texts, the Anki card store, the clip tray, and the four smaller things named under [Everything](#everything-for-a-new-computer) | what each of them leaves out |
 
 **A book comes back with its recordings**, in the backup of everything
 too: every recording in its `audio/` folder, its timings, its alignment
@@ -201,7 +208,9 @@ back as the same deck, with every file it had and every answer.
   help**: fetch them again there.
 - Who may reach Parseh and the devices you let in, `config/network.json`: a
   Parseh on another computer starts with its own, and a phone is let in there
-  once more.
+  once more. The computers this one is paired with, likewise: pair them again.
+- The pages and answers of online dictionaries: they stay on the computer that
+  asked for them.
 - The TeX packages Parseh got, `texmf/`: get them again on **Settings →
   LaTeX drawings**.
 - Speech to text's program and models, `stt/`: gigabytes of other people's

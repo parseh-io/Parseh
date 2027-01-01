@@ -44,6 +44,10 @@ Putting it back is two buttons, each its own act:
   same one when its two texts are.
 - **Put back as it was on <day>.** The pairs become the backup's, and what it has not goes. What was here is first
   saved as a backup in `words/saved/` (the last five are kept), and the card lists them: save one, or put it back.
+  Before it is pressed the sheet says it in numbers: the words studied here and in the backup, how many are not in the
+  backup and go, how many were answered here since. It says that each paired computer follows at its next sync, and
+  asks them (`file-partners`, `syncrules.newer_there`) whether one has learned something newer: that learning is
+  replaced too. The button waits for their answer, a few seconds at most; one that cannot be asked is named.
 
 ## The export: `parseh-words-export/1`
 
@@ -93,9 +97,29 @@ are put back as they were, what was here being saved first. `texts.zip` is `pars
 (`parseh-texts-backup.json`, then `<language>/<id>.json` and `sentences/<pair>/<id>.json`): a text that is here is kept
 unless **Replace**, and a person's own gloss of a sentence is never written over by Parseh's.
 
+Four more stores have no backup of their own and are parts of this one (a0.8.11, `lib/otherstores.py`), each left out
+when it is empty. Each is a zip, `parseh-personal-backup/1`: `parseh-personal-backup.json` (`format`, `part`,
+`software`, `version`, `exported`, `notes`, `files` and, for big ones, `media`, each with its `sha256` and `size`), then
+the files. Each is checked before anything of it is written; what is here is kept and named, unless **Replace**.
+
+| Part | It holds | Not in it |
+| --- | --- | --- |
+| `dictionary.zip` | `<language>/<entry>.json` of `dictionary/`: what was translated and glossed of each entry, put together text by text with what is here | anything of an online dictionary, whose text stays on the computer that fetched it; anything of a dictionary never derived from |
+| `reviews.zip` | `review/<name>/`: what an AI assistant was asked, answered and changed. One of a book or a video is carried by its place on the shelf (`reviews` in the list) and filed under that folder's name here; its `REVIEW.md` names the folder here | one whose book or video is not on the shelf (said on both sides); those of the entries above |
+| `transcripts.zip` | each transcript that waits for its review, with its film (`films/<id>/<name>`) or the sound recorded (`sound/<id>.pcm`), as a video's backup has its film. A film that is where it was is used from there; else it waits in `youtube/videos/.incoming/` for as long as its transcript does (`filmkind._pinned`) | one made for another device; one whose film was moved or changed, which cannot go on here either |
+| `drafts.zip` | `drafts.json`: what was being typed in the app. Put back as if just typed; none of this device's is pushed out | |
+
+The sentences of an online dictionary's entries are left out of `texts.zip` likewise, unless a text holds them too.
+
+**Every store is in one of two lists** in `lib/wholebackup.py`: `HOLDS` says its part, `LEFT_OUT` (with
+`configbackup.LEFT_OUT`) why it is in none. The manifest's `left_out` and **Settings → Backups** say the second.
+`tests/smart/fn/words-everything.py` fails on a store found in the code, in `release.CONTENT` or in `.gitignore` that is
+in neither.
+
 ## The doors (`lib/wordskeep.py`)
 
-`GET /words/api/backup` (the file), `file-state` (the card), `file-saved?name`, `export-list?code&gloss`,
+`GET /words/api/backup` (the file), `file-state` (the card), `file-partners` (what each paired
+computer has newer), `file-saved?name`, `export-list?code&gloss`,
 `export-file?token`; `POST file-look` (the file as the body: what it is and what it would do; held for an hour under a
 token), `file-look-saved {name}`, `file-do {token, do: "add" | "put-back" | "take-in"}`, `export-make {code, gloss,
 sentences, sets, words, meanings, said}`.

@@ -498,8 +498,7 @@ def identify(path):
             more = man.get("more") if isinstance(man.get("more"), dict) else {}
             if "words.zip" in more:
                 holds.append("your Words")
-            if "texts.zip" in more:
-                holds.append("your Texts")
+            holds += [LABELS[p] for p in ("texts", "dictionary", "reviews", "transcripts", "drafts") if p + ".zip" in more]
             if "settings.zip" in files:
                 holds.append("your settings")
             left = []
@@ -603,7 +602,8 @@ def running_tasks():
 # while the zip is there; when it is gone, the load stops and says which parts were loaded, and the page offers
 # **Choose the backup again**, which puts back only the missing ones (load(..., again=<that task>)).
 LABELS = {"settings": "your settings", "books": "the books", "videos": "the videos", "studio": "the studio's documents",
-          "decks": "the exercise decks", "words": "your Words", "texts": "your Texts", "cards": "the cards", "clips": "the clips"}
+          "decks": "the exercise decks", "words": "your Words", "texts": "your Texts", "dictionary": "what you kept of dictionary entries",
+          "reviews": "the reviews by an AI assistant", "transcripts": "the transcripts waiting for a review", "drafts": "the drafts", "cards": "the cards", "clips": "the clips"}
 SHELF_PART = {"book": "books", "video": "videos", "studio": "studio", "decks": "decks", "settings": "settings"}
 
 

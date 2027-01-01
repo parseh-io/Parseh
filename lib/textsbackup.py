@@ -10,6 +10,9 @@ backup's has (docs/texts.md: a sentence may hold a translation and no chunks yet
 written over by Parseh's, `replace` or not.  Checked whole before anything is written, and written all or none
 (lib/storeswap.py), each file an ordinary change for the sync.
 
+A SENTENCE OF AN ONLINE DICTIONARY'S ENTRY is that dictionary's text, which stays on the computer that fetched it
+(docs/dictionary.md): it is left out too, unless a text here holds the same sentence.
+
 A SENTENCE OF A DICTIONARY WHOSE LICENCE FORBIDS ALTERED VERSIONS ("derive": false, owndict.whole_only) never goes
 into a file: a gloss or a translation made of it is one.  None is made today; this keeps it so here."""
 import json
@@ -19,7 +22,7 @@ import time
 import zipfile
 
 import languages
-import owndict
+import otherstores
 import scratch
 import storeswap
 import texts
@@ -55,11 +58,9 @@ def _shape_ok(kind, d):
     return isinstance(d.get("sources") or {}, dict)
 
 
-def _never_derived(source):
-    """Is this name of a sentence's (`dictionary:zh.moe:123`) an entry Parseh may not derive from?"""
-    if not source.startswith("dictionary:"):
-        return False
-    return owndict.whole_only(source[len("dictionary:"):].rpartition(":")[0])
+def _stays(source):
+    """Is this name of a sentence's (`dictionary:zh.moe:123`, `dictionary:online.tdk:ev#0`) an entry whose text stays here?"""
+    return source.startswith("dictionary:") and otherstores.stays_here(source[len("dictionary:"):])
 
 
 def _read_all():
@@ -87,17 +88,22 @@ def _read_all():
 
 
 def _leave_out(files):
-    """The sentences named only by entries of a dictionary never derived from -> {rel}."""
+    """The sentences named only by entries whose text stays on this computer -> {rel}; and those entries' own names are
+    taken out of the lists of who names what."""
     used = texts._text_refs()
     out = set()
-    for rel, (_raw, doc) in files.items():
+    for rel, (_raw, doc) in list(files.items()):
         m = _NAMES.fullmatch(rel)
         if not m:
             continue
         barred, free = set(), set(used.get(m.group(1)) or ())
         for source, hashes in (doc.get("sources") or {}).items():
-            (barred if _never_derived(source) else free).update(hashes if isinstance(hashes, list) else ())
+            (barred if _stays(source) else free).update(hashes if isinstance(hashes, list) else ())
         out.update("sentences/%s/%s.json" % (m.group(1), h) for h in barred - free)
+        said = {k: v for k, v in (doc.get("sources") or {}).items() if not _stays(k)}
+        if len(said) != len(doc.get("sources") or {}):
+            new = dict(doc, sources=said)
+            files[rel] = (json.dumps(new, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8"), new)
     return out & set(files)
 
 
@@ -109,8 +115,8 @@ def pack():
     for rel in gone:
         files.pop(rel)
     if gone:
-        notes.append("%d sentence(s) made from a dictionary whose licence allows no altered version were left out"
-                     % len(gone))
+        notes.append("%s of an online dictionary, or of one whose licence allows no altered version, left out"
+                     % ("1 sentence was" if len(gone) == 1 else "%d sentences were" % len(gone)))
     if not any(_kind(r) != "names" for r in files):
         return None
     man = {"format": FORMAT, "software": "Parseh", "version": version.VERSION, "text_v": texts.TEXT_V,

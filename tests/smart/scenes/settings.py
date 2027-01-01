@@ -198,6 +198,7 @@ def backups(s):
     again and another way of looking up chosen."""
     import base64
     import analysisconfig
+    import drafts
     import later
     import prefs
     import prompts
@@ -210,8 +211,13 @@ def backups(s):
     prompts.save({"surface": "ask", "name": "brief", "text": "Answer in one line."})
     analysisconfig.save({"lookup": "show"})
     d.serve.studio.store.create("# A page of mine\n\nWritten here.\n")
+    kept_entry = s.tree / "root" / "dictionary" / "it" / "aa.json"
+    kept_entry.parent.mkdir(parents=True, exist_ok=True)
+    kept_entry.write_text(json.dumps({"id": "kaikki:7", "headword": "cane", "lang": "it", "translation": {"en": {"h": {"text": "a dog", "at": 1}}}}), encoding="utf-8")
+    drafts.put("markdown:one", {"text": "being typed"})
     small, whole = (d.get("/settings/api/backups/" + w).body for w in ("settings", "everything"))
     os.unlink(s.tree / "config" / "backups.json")
+    kept_entry.unlink()
     prefs.set_place(READER, 9, "3.1", at=now)
     later.apply_ops([{"op": "remove", "id": "later:book:%s:1.2-def456:1:y7" % READER, "at": now}])
     prompts.save({"id": next(p["id"] for p in prompts.all_of() if p["name"] == "brief"), "text": "Answer at length."})

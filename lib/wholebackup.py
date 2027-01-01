@@ -11,14 +11,18 @@ ONE ZIP holding what every other backup holds, and what none did:
     decks.zip                the exercise decks' own Backup (markdown/app/decks.py backup_zip)
     words.zip                the Words door's own Backup, the learning reached included (lib/wordsbackup.py)
     texts.zip                the Texts shelf and its sentence store (lib/textsbackup.py)
+    dictionary.zip           the translations and glosses kept with dictionary entries (lib/otherstores.py, and the next three)
+    reviews.zip              the reviews by an AI assistant
+    transcripts.zip          the transcripts waiting for a review, with their film or their sound
+    drafts.zip               what was being typed in the app
     cards/...                the Anki card store, youtube/anki/, file by file (TO-DO §10.6)
     clips/...                the clip tray, clips/, file by file (TO-DO §10.14)
 
 A shelf with nothing on it is left out and named in the list (`empty`).
 
-`words.zip` AND `texts.zip` (a0.8.11) ARE LISTED APART, in the list's `more`, not in its `files`.  A Parseh before
-a0.8.11 refuses a whole backup whose `files` names a part it does not know; with the two in `more` it loads the rest.
-Both are checked like every other file.  A part a later Parseh adds belongs in `more` too: one that this Parseh
+THE PARTS SINCE a0.8.11 (MORE) ARE LISTED APART, in the list's `more`, not in its `files`.  A Parseh before
+a0.8.11 refuses a whole backup whose `files` names a part it does not know; with them in `more` it loads the rest.
+They are checked like every other file.  A part a later Parseh adds belongs in `more` too: one that this Parseh
 does not know is named to the person (`unknown`) and left in the zip.
 
 THE CARD STORE AND THE CLIP TRAY ARE IN IT because their data lives on this
@@ -29,10 +33,13 @@ made from it, made again on the next sync) and its `inbox/` (an .apkg dropped
 there, which is a copy of something the person has) are left out, and so is
 any name beginning with a dot (a crash's `.staging-*`).
 
+EVERY STORE OF PARSEH'S IS IN ONE OF TWO LISTS BELOW: HOLDS says which part it goes in, LEFT_OUT why it does not.  A
+store in neither is one somebody forgot, and tests/smart/fn/words-everything.py fails on it.
+
 LOADING IT is each part through its own door, IN THIS ORDER: the settings
 first -- a language added on the old computer is what a book, a deck or a card
 in that language needs to be taken in at all -- then the books, the videos,
-the studio, the decks, the words, the texts, the cards and the clips.  Each shelf keeps what it
+the studio, the decks, the words, the texts, the four smaller stores, the cards and the clips.  Each shelf keeps what it
 already has and names it, as its own Load from backup does, unless `replace`;
 the settings merge (lib/configbackup.py), and what differs and has no rule of
 its own is kept as it is here and listed, for the person to choose on the
@@ -66,12 +73,41 @@ import zipfile
 from datetime import datetime
 
 import configbackup
+import otherstores
 import scratch
 
 FORMAT = "parseh-everything/1"
 MANIFEST = "parseh-everything.json"
 PARTS = ("settings", "books", "videos", "studio", "decks")     # the zips inside, in the order they go back
-MORE = ("words", "texts")                                      # and those since a0.8.11, listed in `more` (above)
+MORE = ("words", "texts") + otherstores.PARTS                  # and those since a0.8.11, listed in `more` (above)
+# WHERE EACH STORE GOES (a folder ends in "/"), and below what is in no part, and why: the page says it
+HOLDS = dict({"config/" + n: "settings" for n in configbackup.NAMES}, **{
+    "books/": "books", "youtube/videos/": "videos", "markdown/library/": "studio", "exercises/": "decks", "words/": "words",
+    "texts/": "texts", "dictionary/": "dictionary", "review/": "reviews", "youtube/videos/.pending-transcriptions/": "transcripts",
+    "config/drafts.json": "drafts", "config/drafts/": "drafts", "youtube/anki/": "cards", "clips/": "clips"})
+LEFT_OUT = (
+    ("dictionary/online/", "the pages and answers of online dictionaries: their text stays on the computer that asked for it"),
+    ("dict/", "the dictionaries: got again on Settings"),
+    ("corpus/", "the translated sentences and the practice packs made of them: got and built again"),
+    ("mt/", "the translators: got again on Settings"),
+    ("stt/", "speech to text, its program and its models: got again on Settings"),
+    ("llm-scoring/", "the program and model that score suspect words: got again on Settings"),
+    ("arasaac/", "the ARASAAC pictograms: got again on Settings"),
+    ("analysis/", "the analyzers: got again on Settings"),
+    ("sentmodel/", "the sentence model: got again on Settings"),
+    ("lexicon/", "the meanings learned from translated sentences: got or made again"),
+    ("glossmodel/", "the glossing models: got again on Settings"),
+    ("components/", "the parts Chinese characters and kanji are built from: got again on Settings"),
+    ("texmf/", "the TeX packages for the drawings: got again when one is drawn"),
+    ("aligner-models/", "the models that time each word: got again on Settings"),
+    ("books/.trash/", "the books deleted: each is brought back on the Books page of the computer that deleted it"),
+    ("youtube/videos/.trash/", "the videos deleted, likewise"),
+    ("youtube/videos/.waveforms/", "the pictures of a sound, held until its video is added: drawn again"),
+    ("youtube/videos/.incoming/", "a film that was sent and waits for its video, for two days at most"),
+    (".tls/", "this computer's certificate for its https address: made again"),
+    ("markdown/latex/", "the drawings LaTeX made: drawn again from their documents"),
+    ("markdown/open/", "the working copy of a file opened from this computer: the file itself is the person's"),
+)
 STORED = (".zip", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".flac", ".webm", ".mp4", ".png", ".jpg", ".jpeg",
           ".apkg", ".pdf")
 MAX_ENTRIES = 500000
@@ -177,7 +213,7 @@ def pack(env, version=""):
                 "format": FORMAT, "software": "Parseh", "version": version,
                 "exported": datetime.now().isoformat(timespec="seconds"),
                 "files": files, "more": more, "empty": empty, "notes": notes,
-                "left_out": [{"name": "config/" + n, "why": w} for n, w in configbackup.LEFT_OUT]},
+                "left_out": [{"name": n, "why": w} for n, w in LEFT_OUT + tuple(("config/" + n, w) for n, w in configbackup.LEFT_OUT)]},
                 ensure_ascii=False, indent=1).encode("utf-8"), zipfile.ZIP_DEFLATED)
     except BaseException:
         try:

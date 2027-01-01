@@ -304,6 +304,7 @@ devicespage = lazymod.module("devicespage") # noqa: E402  Settings -> Devices (a
 configbackup = lazymod.module("configbackup") # noqa: E402  the backup of config/, merged back
 wholebackup = lazymod.module("wholebackup") # noqa: E402  the backup of everything, for a new computer
 wordsbackup = lazymod.module("wordsbackup") # noqa: E402  the Words door's backup (a0.8.11, docs/words-files.md)
+otherstores = lazymod.module("otherstores") # noqa: E402  the smaller stores, in the backup of everything (a0.8.11)
 textsbackup = lazymod.module("textsbackup") # noqa: E402  the Texts shelf, in the backup of everything (a0.8.11)
 wordskeep = lazymod.module("wordskeep") # noqa: E402  the Words door's files: its backup and its export (a0.8.11)
 languagespage = lazymod.module("languagespage") # noqa: E402  Settings -> Languages
@@ -10763,10 +10764,12 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("%s: load the studio's own backup from its page to choose the names" % e)
         return wholebackup.Env(
             pack={"books": books_or_videos("book"), "videos": books_or_videos("video"),
-                  "studio": pack_studio, "decks": pack_decks, "words": wordsbackup.pack, "texts": textsbackup.pack},
+                  "studio": pack_studio, "decks": pack_decks, "words": wordsbackup.pack, "texts": textsbackup.pack,
+                  **otherstores.PACK},
             restore={"books": restore_shelf("book"), "videos": restore_shelf("video"),
                      "studio": restore_studio, "decks": lambda path, replace: decks.restore_zip(path, replace=replace),
-                     "words": wordsbackup.restore, "texts": textsbackup.restore},
+                     "words": wordsbackup.restore, "texts": textsbackup.restore,
+                     **otherstores.RESTORE},
             anki=ANKI, clips=clips.DIR)
 
     def _arasaac_picture(self, pid):
@@ -12097,7 +12100,11 @@ def main():
         # a backup of Words or Texts being put back when Parseh was stopped is undone whole, before a page or the
         # sync's first scan can see half of it (a0.8.11, lib/storeswap.py)
         import storeswap
-        for shelf_dir in (sync_shelves["words"], sync_shelves["texts"]):
+        # (the dictionary's and the reviews' too: read without loading the modules that keep them)
+        loaded = {n: sys.modules[n] for n in ("dictdoor", "glossreview") if n in sys.modules and not lazymod.pending(sys.modules[n])}
+        for shelf_dir in (sync_shelves["words"], sync_shelves["texts"],
+                          (loaded["dictdoor"].STORE if "dictdoor" in loaded else None) or os.path.join(HERE, "dictionary"),
+                          loaded["glossreview"].STORE if "glossreview" in loaded else os.path.join(HERE, "review")):
             n = storeswap.recover(shelf_dir)
             if n:
                 print("!! a backup being put back was cut off: %d file(s) of %s are as they were before it"
