@@ -195,7 +195,7 @@ also an AI model** that knows the language and judges without knowing which vers
 | `ca.gloss.json` | 177 | drafted at f9fb3ce4 | a whole reading; one held-out sample; no census | 85c5c705 |
 | `ar.gloss.json` | 252 | drafted at e7b0bb23 | a whole reading; the census of Arabic; one held-out sample | f895d7b5 |
 | `ja.gloss.json` | 134 | drafted at 3cadba23 | a whole reading; one held-out sample. Switched off the same day (d909e41a) | d909e41a |
-| `zh.gloss.json` | 164 | drafted at 8b0aae65 | a whole reading; one held-out sample | 7abdd9e8 |
+| `zh.gloss.json` | 176 | drafted at 8b0aae65 | a whole reading; one held-out sample | 7abdd9e8 |
 | `fa.gloss.json` | 136 | 59 rows of `glossphrase.GRAMMAR` | the census of Persian; a reader last | f895d7b5 |
 | `tr.gloss.json` | 136 | 40 rows of `glossphrase.GRAMMAR` | the census of Turkish; a reader last | af690614 |
 | `hi.gloss.json` | 195 | 81 rows of `glossphrase.GRAMMAR` | the census of Hindi; a reader | 86f17dfe |
@@ -308,6 +308,9 @@ rows in `glossphrase.GRAMMAR`, `ByteEqual` demands that without a parse those wo
   "even"; بالمناسبة "by the way" is in no dictionary and has no row.
 - **Catalan:** *que* "who" where "that" was right; "than" after a superlative whose article stands further back. The
   same two in **Spanish**, and "who" in **Italian** *che*.
+- **Chinese:** the words of place and time after a noun (里, 上, 下, 中, 外, 内, 前, 后, 时, 间), 去 and 却 have rows since a0.8.11, from the
+  lane's own knowledge, with no grammar read against; they also say which of a character's meanings comes first
+  (`docs/glossing.md`, `_character_words`). 像 "like", 到 "arrive" and 次 "time" have none, and the page's first meaning wins (image, second).
 - **Chinese:** 把 right after a pronoun (我把书…) gives the entry of the measure word, because the row takes any word the
   tagger marks `r`, and personal pronouns are marked so too (seen on 2026-12-26; mend: the demonstratives by `prev`).
   Other measure words with the same condition should be looked at with it. 与 between nouns the tagger does not know (traditional script), and with a pronoun before it: the entry

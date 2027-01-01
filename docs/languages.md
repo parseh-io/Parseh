@@ -1351,6 +1351,8 @@ button writes), `compounds` (`"parts"` where a compound is glossed as a
 whole with its parts, else a light verb), `noun_capitals` (true where every
 noun is written with a capital, German's: the Words door's pack then takes no
 such word for a name, and tells Macht from macht sentence by sentence),
+`characters_are_words` (true where the dictionary files a word of one
+character under "character", Chinese: that page is then the word's own),
 `meant_alone` (the small words that are a meaning by themselves where this is
 the language glosses are written in: also, why),
 `verb_phrase` (where the verb stands in a phrase in its dictionary form and how

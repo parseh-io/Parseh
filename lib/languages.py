@@ -272,6 +272,9 @@ class Lang:
         # that is a noun and a verb's form both (Macht, macht) is told apart by its capital, sentence by
         # sentence.  A language without the key writes its nouns small.
         self.noun_capitals = bool(d.get("noun_capitals"))
+        # a word of one character is filed by the dictionary under "character" (Chinese 你, 走): that page is the
+        # word's own (lib/glossing.py, _character_words).  Without the key it only describes the character (君: king).
+        self.characters_are_words = bool(d.get("characters_are_words"))
         self.meant_alone = frozenset(d.get("meant_alone") or ())
         # the related language it was started from (newlang.py --like): whose
         # files the prompts for its prose show as the model

@@ -739,7 +739,8 @@ How each rung is read, for one headword (a word, or a unit's lemma):
    looked up in the bilingual dictionary (its first live line), depth one. A word of the definition that is only a form
    of a verb there gives nothing to a head that is no verb (a0.8.11, `_explains`), unless the two end alike (برخاسته «ایستاده»: stood up): Turkish explains an adverb by a converb
    (nöbetleşe «Değişerek»), and "to change" is another meaning. Read blind, on 140 fresh sentences that hold such a word
-   (tr 83 heads, hi 8, fa 6, de 2, es and fr 1; one translator): 27 passages changed, 17 better, 4 worse, wrong 25 → 12. An own sense whose words give an
+   (tr 83 heads, hi 8, fa 6, de 2, es and fr 1; one translator): 27 passages changed, 17 better, 4 worse, wrong 25 → 12.
+   With two translators: 25 passages, 16 better, 6 worse, wrong 24 → 13. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
 
 5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 is the translator's
@@ -1488,7 +1489,8 @@ same, and 20 of 20 hyphen partings better.
 (VERB, ADV), is read as the dictionary's (verb, adv). The grammar lane's compound prepositions
 (glossgrammar.compounds) are one unit since a0.8.11 (`GRAMMAR_COMPOUNDS`): بالرغم من is "despite", not "to force" and
 "of". They are kept whole even where they end in a preposition (Catalan davant de). Read blind on 146 fresh sentences
-that hold one (ar, fa, hi, de, fr, ca, it; one translator): 72 passages changed, 71 better, 1 worse, wrong notes 44 → 13. A grammar word
+that hold one (ar, fa, hi, de, fr, ca, it; one translator): 72 passages changed, 71 better, 1 worse, wrong notes 44 → 13. With two translators: 71
+changed, 48 better, 2 worse (both به صورت before an adjective: "in a … way", never "in the form of"), wrong 41 → 14. A grammar word
 whose own rows are a character's never takes for its class another word's alternative spelling (才, never 儕).
 
 **What I would change in the contract** (lane `core` decides):
@@ -1685,6 +1687,16 @@ translated wrongly too often.
   its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
   character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
   suffix's or a prefix's where it has a word's (本 book, never "falcons").
+- **A word of one character is its page** (a0.8.11, `_character_words`). The Chinese dictionary files 你, 三, 走, 會 under
+  "character", so the rule above threw their meanings away, and what was left came from the English tables alone (你
+  "thee", 三 "statues"). Where the language's row says `characters_are_words`, that page's senses are the word's, in this
+  order: the one the grammar data says the word has (會 "can", on a page that begins with "union"), then one it only allows (讓 "let", then "by"), the one both
+  dictionaries give, the page's own order, and last what is regional, literary or old. Which of the page's entries the
+  line's cutter met first is no witness there. Read blind on fresh Chinese sentences, 120 a set,
+  together with a0.8.11's other Chinese change, a simplified word's traditional pages: one translator, 121 passages changed, 84
+  better, 12 worse, wrong notes 126 → 63; two translators, 122 changed, 83 better, 7 worse, wrong 103 → 51 (this set had been
+  read once while the order was being made). Still wrong: a character whose first meaning is the rare one (次
+  "second", 像 "image"), and 有 "many" where the translation says "many" for 很多.
 - **The voc line and the verb group** (turn 9). A verb's form is named in the voc line only beside a verb's meaning
   (درود greeting, never "greeting (he, she, past)"); a compound verb no entry heads takes its words' sounds (گردن زدن
   gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
@@ -1981,7 +1993,9 @@ For a gloss language whose row says nothing of it, two translators must agree, a
 
 Read blind by two readers on 264 fresh items of dictionary text, 24 a language, one translator installed (a0.8.11): 169
 lines changed. Where an invented "they" counts as wrong: 125 better, 3 worse, wrong 99 → 45; by the meaning alone: 117
-better, 11 worse, wrong 57 → 44. In no language did the wrong ones rise. What is still wrong is the translator's word
+better, 11 worse, wrong 57 → 44. They rose by one in one language for each reader
+(Spanish 1 → 2; Catalan 4 → 5). Two translators, one reader: 172 passages changed, 133 better, 12 worse, wrong 89 → 44, and
+in no language more. What is still wrong is the translator's word
 ("to prepare the urine" for *preparare l'ordito*), which one translator alone cannot show.
 Two forms measured before, which also put the phrase together from its words' meanings, failed (the second: 13 better, 16
 worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off for a run. The record says

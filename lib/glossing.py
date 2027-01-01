@@ -964,6 +964,38 @@ def _senses_any(code, gloss, variety, u):
     return out
 
 
+def _character_words(code, word, ss):
+    """A word of one character where the dictionary files such a word under "character" (the language's row says so:
+    Chinese 你, 三, 走): its page IS the word's, so its senses stay, before the other rows (你 "thee", 三 "statues", from
+    the gloss language's tables alone).  In this order: what the language's grammar data says the word is (會 "can", on a
+    page that begins with "union"), what it only allows (讓 "let", then "by"), what both dictionaries say, the page's
+    order, and last what carries a label (regional, literary, old).  "character" is no part of speech: a sense is a
+    verb's where it says "to ...", else not said; and which of the page's entries the line's cutter met first says
+    nothing (`any_entry`)."""
+    import glossgrammar
+
+    def bare(x):
+        return re.sub(r"^to ", "", glossgrammar.fold(x))
+    gives, may = ({bare(x) for x in xs} for xs in (glossgrammar.says(code, word), glossgrammar.claims(code, word)))
+
+    def named(e):
+        return 0 if bare(e["text"]) in gives else 1 if bare(e["text"]) in may else 2
+
+    def rank(s):
+        if s.get("labels"):
+            return 4
+        by = min(map(named, s["equivalents"]))
+        return by if by < 2 else 2 if len({p["kind"] for p in s["equivalents"][0]["proof"]}) > 1 else 3
+    mine = sorted((s for s in ss if s.get("pos") == "character" and s["equivalents"]), key=rank)
+    rest = [s for s in ss if s.get("pos") != "character" and (s.get("pos") or "") not in AFFIX_POS]
+    out = []
+    for n, s in enumerate(mine + rest):
+        eqs = sorted(s["equivalents"], key=named)
+        verb = eqs and eqs[0].get("text", "").startswith("to ")
+        out.append(dict(s, n=n, equivalents=eqs, pos="verb" if verb else "", any_entry=True))
+    return out
+
+
 def _candidates(code, gloss, variety, u):
     import glosslexicon
     kind = u["kind"] if u["kind"] in glosslexicon.KINDS else None
@@ -973,6 +1005,8 @@ def _candidates(code, gloss, variety, u):
     if PASSIVE_OF and gloss == "en" and isinstance(u.get("passive_of"), dict) and u.get("entry") is None:
         ss = _passive_senses(code, gloss, variety, u["passive_of"].get("headword") or "") or ss
     pos = {(s.get("pos") or "") for s in ss}
+    if "character" in pos and languages.get_or_default(code).characters_are_words:
+        ss, pos = _character_words(code, u["lemma"], ss), set()
     if pos - {"character"}:             # a character's row describes the character, never the word (君: king)
         ss = [s for s in ss if s.get("pos") != "character"]
     if pos - set(AFFIX_POS):            # a counter's or an affix's sense where the lemma is a word (本: falcons)
@@ -1167,8 +1201,8 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en",
     for c in cands:
         s, e = c["sense"], c["eq"]
         w = []
-        if entry is not None and s["origin"] in ("bilingual", "own") and str(s["entry"]).split(":")[-1] == \
-                str(entry).split(":")[-1]:
+        if entry is not None and not s.get("any_entry") and s["origin"] in ("bilingual", "own") and \
+                str(s["entry"]).split(":")[-1] == str(entry).split(":")[-1]:
             w.append(("unit", WEIGHTS["unit"], "entry %s" % entry))
         if upos and s["pos"]:
             want = UPOS.get(upos, ())

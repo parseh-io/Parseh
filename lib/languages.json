@@ -882,6 +882,7 @@
     "name": "Chinese",
     "native": "中文",
     "iso3": "cmn",
+    "characters_are_words": true,
     "folder": "chinese",
     "tag": "chinese",
     "dir": "ltr",

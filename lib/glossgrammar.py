@@ -819,6 +819,12 @@ def claims(code, word, lemma=None):
     return out
 
 
+def says(code, word):
+    """The English its rows give the word, over all their readings -> set (lower case); `claims` is what they allow."""
+    return {fold(w) for row in _rows_for(code, word, None, None, by_lemma=True) for rd in row.get("say") or ()
+            for w in rd.get("en") or ()} - {""}
+
+
 def checklist(code):
     """{class: number of rows} for every class of CLASSES (0 shows a gap)."""
     out = {c: 0 for c in CLASSES}
