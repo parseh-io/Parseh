@@ -1609,7 +1609,11 @@ def written_html(v, tl, page=False):
     h = ['<div class="wd-written" data-wd-written>',
          '<p class="wd-dicts-head wd-written-head" data-wd-written-head>%s &mdash; not a published dictionary</p>'
          % esc(cr.get("name") or "Written entries (AI model)")]
+    before = None                   # the entry above: a word's second entry stands under it, the word not said again
     for x in v["written"]:
+        same = before is not None and before["head"] == x["head"]
+        pos = "" if same and before["pos"] == x["pos"] else x["pos"]
+        before = x
         cls = "wd-dl" + (" wd-dl-%s" % x["mark"] if x["mark"] else "")
         mark = ""
         if x["mark"]:
@@ -1617,11 +1621,13 @@ def written_html(v, tl, page=False):
             if page and x["n"]:
                 said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
             mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
-        h.append('<div class="wd-dent wd-went" data-wd-went><p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>'
-                 % (tl, esc(x["head"])))
-        if x["pos"]:
-            h.append(' <span class="wd-dent-pos">%s</span>' % esc(x["pos"]))
-        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
+        h.append('<div class="wd-dent wd-went" data-wd-went>')
+        said = [] if same else ['<b class="wd-dent-word" %s>%s</b>' % (tl, esc(x["head"]))]
+        if pos:
+            said.append('<span class="wd-dent-pos">%s</span>' % esc(pos))
+        if said:
+            h.append('<p class="wd-dent-head">%s</p>' % " ".join(said))
+        h.append('<ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
                  % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "",
                     '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(x["labels"])) if x["labels"] else "",
                     esc(x["meaning"]),

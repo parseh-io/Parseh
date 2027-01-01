@@ -4,7 +4,8 @@
 1. validate the answers (every writer item answered or skipped; every checker verdict for an item of the file);
 2. give the verdicts of entries carried in from earlier bands back to their bands, and take those bands in again;
 3. score the band (bands.score): kept and mended rows into data/written, right-no-new-sense rows into state/;
-4. the band's ledger rows (one per head: its count, rank and gaps there, its fate) replace any it had;
+4. the band's ledger rows (one per head: its count, rank and gaps there, its fate) replace any it had; a head asked
+   again (bands.py write --again) has a second row, and its band's record entry names it in `asked_again`;
 5. the record's band entry and totals (record.refresh).
 Run twice, the files are the same.  It prints the band's kept share and tokens; under common.FLOOR it says stop."""
 import collections
@@ -155,6 +156,9 @@ def band_rows(code, b):
              "thrown": {k[8:]: v for k, v in sorted(fates.items()) if k.startswith("thrown: ") and v},
              "skipped": {k[9:]: v for k, v in sorted(fates.items()) if k.startswith("skipped: ") and v},
              "no_verdict": fates["no verdict"], "prompts_sha256_16": prompts}
+    more = [it["head"] for it, _e in ents if it.get("again")]
+    if more:
+        entry["asked_again"] = more             # the ledger holds these a second time: what they had, and this band's
     was = next((x for x in _bands_before(code) if x["band"] == b), None)
     if was is None or "models" in was:          # a band taken in before its entry named them keeps what the method says
         entry["models"] = (was or {}).get("models") or {"writer": common.WRITER["model"], "checker": common.CHECKER["model"]}

@@ -164,7 +164,7 @@ class AnIdSurvivesGrowth(MadeUp):
 
 class EveryShippedFile(unittest.TestCase):
     def test_compiled_whole_count_in_count_out(self):
-        self.assertEqual(writtensource.languages_with(), ["ar", "fa", "hi", "ja", "tr"])
+        self.assertIn("fa", writtensource.languages_with())     # which there are: tests/test_written_source.py
         for code in writtensource.languages_with():
             p = writtensource.path_for(code, "en")
             with open(p, encoding="utf-8") as fh:

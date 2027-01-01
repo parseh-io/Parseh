@@ -42,7 +42,7 @@ The second column says whether putting the file down is all a new language needs
 | [Spoken Persian](spoken.md) | no | ● | · | · | · | · | · | · | · | · | · | · | · |
 | [Printed books](tex.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | [Conventions and starter documents](conventions.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| [The written database](written.md) | yes | ● | ● | · | ● | · | · | ● | · | ● | · | · | · |
+| [The written database](written.md) | yes | ● | ● | · | ● | · | · | ● | · | ● | · | · | ● |
 | [Letters and spelling variants](letters.md) | yes | ● | ● | ● | · | ● | ● | ● | · | ● | ● | ● | ● |
 | [The language's row](registry.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | [The glossing engine's tables per pair](pairs.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
