@@ -3,13 +3,9 @@
 says of a word the bilingual dictionary lacks, and which word of the sentence's translation is that word's.  The
 dictionary and the translators are stand-ins written here: nothing installed is read."""
 import contextlib
-import os
-import sys
 import unittest
 from unittest import mock
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import glossdefine as D                                         # noqa: E402
 import glosstranslate                                           # noqa: E402
 import owndict                                                  # noqa: E402

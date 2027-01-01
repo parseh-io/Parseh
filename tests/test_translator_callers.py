@@ -147,5 +147,26 @@ class Two(unittest.TestCase):
         self.assertNotIn(("model", "it-en"), serve.queue_steps("it", "en"), "the other one still here")
 
 
+class GetEverything(unittest.TestCase):
+    def test_get_everything_gets_every_translator_the_glossing_asks_for(self):
+        # a0.8.10 (the owner: "the fact that one needs to install both is not clear enough"): with one here it fetched no more
+        import glosstranslate
+        sys.path.insert(0, str(REPO))
+        import serve
+        ps = [mock.patch("corpus.available", lambda *a: True), mock.patch("translators.available", lambda *a, **k: True)]
+        for p in ps:
+            p.start()
+        try:
+            for here, want in (((), ["quickmt", "nllb"]), (("quickmt",), ["nllb"]), (("quickmt", "nllb"), [])):
+                asked = {"want": 2, "ids": ["quickmt", "nllb"], "reads": list(here)}
+                with mock.patch.object(glosstranslate, "asked_for", lambda c, g, asked=asked: asked), \
+                        mock.patch.object(translators, "get", lambda p, here=here: mock.Mock(available=lambda *a: p in here)):
+                    got = [k for what, k in serve.queue_steps("fa", "en") if what == "model"]
+                self.assertEqual(got, ["fa-en~" + p for p in want], here)
+        finally:
+            for p in ps:
+                p.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

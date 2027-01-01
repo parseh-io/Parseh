@@ -811,6 +811,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .st.bad{color:var(--danger)}
 .rh .st.not{color:var(--dim);border-style:dashed;background:none}
 .rh .st.part{color:var(--dim)}
+.rh .it-pair .st{color:var(--ink)}   /* on the heading's tinted ground, in sepia, the grey is 4.4 : 1 and the green 4.3 */
 .rh .st.na{color:var(--dim);border-style:dotted;background:none}
 .rh .bar{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:7px;max-width:28rem}
 .rh .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s}

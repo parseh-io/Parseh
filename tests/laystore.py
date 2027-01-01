@@ -134,6 +134,9 @@ def lay(folder, everything=False, say=print):
     at.write_text(json.dumps(record), encoding="utf-8")
     program(folder)
     env = dict(os.environ, PYTHONPATH=str(folder / "lib"), PIP_NO_CACHE_DIR="1", PYTHONNOUSERSITE="1")
+    # (the compiled files beside their sources, whatever this shell says: else a test's first use would write them there)
+    for name in ("PYTHONPYCACHEPREFIX", "PYTHONDONTWRITEBYTECODE"):
+        env.pop(name, None)
     failed = []
     for name, looked_for, ask in parts(everything):
         if name in record and there(folder, looked_for):
