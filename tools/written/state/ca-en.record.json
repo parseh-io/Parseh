@@ -188,7 +188,8 @@
     "writers": 432763,
     "checkers": 472836,
     "total": 905599
-   }
+   },
+   "note": "Both writers made one Bash call against the rule of Read and Write only: `echo skip`, and an `ls` of the writer's own two input files. Read in their transcripts: neither read or changed anything else, and both wrote their entries with the Write tool, so their files were kept."
   }
  ],
  "differs_from_the_method": [
