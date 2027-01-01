@@ -1964,6 +1964,8 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
                                       initial), i
             if spoken:
                 got = [spoken.augment(host, c, L, one, ctx, start) for one in got]
+            if V is L and not (pieces or authoritative):
+                got = [_and_the_word(c, one, L) for one in got]
             i += 1
         if authoritative:
             # one row per piece and never a second cut, so `got` is that
@@ -2230,6 +2232,61 @@ def _explained(c, piece, L):
 # not evidence that the string is a word where it was found.  Anything else
 # -- a conjugation, a conditional, an imperative stem -- is.
 _ONLY_A_SPELLING = ("", "another spelling", "canonical")
+
+
+def _and_the_word(c, one, L):
+    """A WORD FOUND AS WRITTEN THAT MAY ALSO BE ANOTHER WORD WITH AN ENDING: the other word is given too, on a page.
+    Persian writes "a book", کتابی, as it writes کتابی "bookish", and "a job", کاری, as "you sow": found as written, the
+    ending was never taken off, and the reader of "a job" was told of sowing alone.  Which endings: the affix rules
+    that carry `and_the_word` (lib/lang/<code>.lookup.json):
+      pos            the parts of speech the other word must be (a headword of its own, spelt so)
+      rarer          not given where the word as written is this many times as common as it (ولی "but" is no ول)
+      first_when     given FIRST where the word is no headword, only a form (of a verb), and the other is this many
+                     times as common (کار before کشتن; داشتن stays before دار "gallows"), unless it is itself a plain
+                     form of that verb (دادی "you gave" before داد "justice").
+      first_after    the letters after which the ending is only a glide: the other word first, where the word as written
+                     is no headword and no verb's form (آقای is آقا, not the old spelling آغا "eunuch"; خوای is "you want")
+    Everywhere else the answers of today keep their place and it comes after them: measured on sentences of the public
+    collections, a word that is a headword means itself three to four times as often.  The counts are the sentence
+    collection's (corpus.py); with none installed it is given, and last.  One more than MAX_HITS at most.
+    For a page only (lookupboth.panel): the glossing engine and the packs' builder keep their own reading."""
+    rs = sys.modules.get("resolve")
+    if rs is None or not getattr(rs._ASKED, "panel", False) or one.get("kind") != "surface":
+        return one
+    hits = one.get("hits") or []
+    w = _bare(one.get("word") or "", L)
+    if not hits or " " in w or any(h.get("spoken") for h in hits):
+        return one
+    for rule in rules(L).get("affixes") or ():
+        how = rule.get("and_the_word")
+        stem = _peel(w, rule) if how else None
+        if not stem:
+            continue
+        have = {h.get("entry") for h in hits}
+        found = [h for h in _hits_for(c, stem) if h.get("_tier") == T_IS and h.get("pos") in how["pos"]]
+        if not found or any(h.get("entry") in have for h in found):
+            continue                            # the dictionary's own rows say it already (مردی: مرد)
+        n = _used(L.code, [stem, w] + [h["headword"] for h in hits])
+        if n and n.get(w, 0) >= how["rarer"] * max(1, n.get(stem, 0)):
+            continue
+        tiers = [h.get("_tier", T_IS) for h in hits]
+        forms = {h.get("entry") for h in _hits_for(c, stem) if h.get("_tier") == T_FORM}
+        glide = stem.endswith(tuple(how.get("first_after") or ("\0",))) and not any(h.get("pos") == "verb" for h in hits)
+        first = min(tiers) > T_IS and (glide or n.get(stem, 0) >= how["first_when"] * max(
+            [1] + [n.get(h["headword"], 0) for h in hits]) and not any(h.get("entry") in forms for h in hits))
+        found = [dict(h, note=rule.get("note") or "", _tier=min(tiers) - 0.5 if first else max(tiers) + 1) for h in found[:2]]
+        one = dict(one, hits=(found + hits if first else hits + found)[:MAX_HITS + 1], tried=(one.get("tried") or []) + [stem])
+    return one
+
+
+def _used(code, words):
+    """how often each word is met in the sentences installed for the language ({} where there are none)"""
+    try:
+        import corpus                                          # noqa: E402
+    except ImportError:                                        # pragma: no cover
+        return {}
+    gloss = corpus.any_for(code)
+    return corpus.counts(code, gloss, set(words)) if gloss else {}
 
 
 def _stands(c, piece, L):

@@ -291,7 +291,9 @@ class APagesSingleWord(unittest.TestCase):
         for code in ROW_ON + ("fa",):
             for text in fixture_chunks(code):
                 today = self.dump(lookup.look_up(code, text, whole=True))
-                with lookupboth.panel(), lookupboth.asked(code, "established"):
+                # (a page is also given the word without an ending it may carry: test_lookup_and_the_word.py)
+                with lookupboth.panel(), lookupboth.asked(code, "established"), \
+                        mock.patch.object(lookup, "_and_the_word", lambda _c, one, _L: one):
                     self.assertEqual(self.dump(lookup.look_up(code, text, whole=True)), today, (code, text))
                 n += 1
         self.assertGreater(n, 300)
