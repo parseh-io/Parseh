@@ -1420,7 +1420,7 @@ def _(t, me):
 @test("the pack: the learner's own chunks and the video as a topic")
 @on(Helps)
 def _(t, me):
-    me.corpus("it", "en", PIANO_PLAN[:2] + FILLER_IT)
+    me.corpus("it", "en", PIANO_PLAN + FILLER_IT)
     d = os.path.join(me.dirs["videos"], "italian", "abc123")
     os.makedirs(d)
     with open(os.path.join(d, "video.json"), "w", encoding="utf-8") as f:

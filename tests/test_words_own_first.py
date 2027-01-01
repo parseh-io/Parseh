@@ -14,10 +14,14 @@
 import json
 import os
 import random
+import shutil
+import sqlite3
+import subprocess
 import sys
 import unittest
 from collections import Counter
 from datetime import timedelta
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import test_wordpack as TWP                                     # noqa: E402
@@ -121,6 +125,66 @@ class Behind(Shelf):
         self.assertNotIn(SF.BOOK[0], self.refs())
         self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
         self.assertEqual(os.stat(wordpack.path_for("it", "en")).st_mtime_ns, pack, "the pack itself was not touched")
+
+
+class Background(Shelf):
+    """What a server does by itself: nothing is pressed for a book to be in a deck."""
+
+    def own(self):
+        c = wordstore._open_pack("it", "en")
+        try:
+            return {(k, r.split(":")[1]) for k, r in c.execute("SELECT key, ref FROM sent WHERE source = 3")}
+        finally:
+            c.close()
+
+    def test_the_background_follows_the_shelf(self):
+        self.shelf(dog_book=False)
+        self.build().close()
+        for p in (mock.patch.dict(wordown._STATE, {"on": False}), mock.patch.object(wordown, "SETTLE", 0.05)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.assertNotIn(("gatto", SF.BOOK[0]), self.own())
+        wordown.start()
+        self.assertTrue(wordown.settle(30))
+        self.assertIn(("gatto", SF.BOOK[0]), self.own(), "started, it reads what is on the shelf")
+        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo", DOG_CHUNKS)
+        wordown.shelf_changed()
+        self.assertTrue(wordown.settle(30))
+        self.assertIn(("cane", "nuovo"), self.own(), "a book added is in the deck")
+        with open(os.path.join(self.dirs["videos"], "italian", SF.GOOD[0], "video.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": SF.GOOD[0], "title": "Un altro titolo", "language": "it", "gloss": "en"}, f)
+        wordown.wanted("it", "en", "video:" + SF.GOOD[0])
+        self.assertTrue(wordown.settle(30))
+        rows = {r["topic"]: r for r in wordown.state("it", "en")["titles"]}
+        self.assertEqual((rows["video:" + SF.GOOD[0]]["title"], rows["video:" + SF.GOOD[0]]["state"]), ("Un altro titolo", "ready"))
+        # a deck opened now and then is compared with the shelf too, whatever wrote the book and told nobody
+        shutil.rmtree(os.path.join(self.dirs["books"], "italian", "nuovo"))
+        wordown._LOOKED.clear()
+        self.own()
+        self.assertTrue(wordown.settle(30))
+        self.assertNotIn(("cane", "nuovo"), self.own())
+
+
+class TwoParseh(Shelf):
+    def test_two_on_one_folder_at_once_leave_one_whole_file(self):
+        self.shelf(dog_book=False)
+        self.build().close()
+        SF.book(self.dirs["books"], "lungo", "Un libro lungo",
+                [("Il cane numero %d corre nel parco." % i, "Dog number %d runs in the park." % i) for i in range(300)])
+        root = os.path.dirname(HERE)
+        say = ("import sys; sys.path[:0] = [%r, %r]; import corpus, wordpack, lookup, books, ytpages, wordstore, wordown; "
+               "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = %r; lookup.DICT_DIR = %r; books.BOOKS_DIR = %r; "
+               "ytpages.VIDEOS = %r; wordstore.WORDS_DIR = %r; print(len(wordown.refresh('it', 'en')))" % (
+                   os.path.join(root, "lib"), os.path.join(root, "youtube", "lib"), self.dirs["corpus"], self.dirs["dict"],
+                   self.dirs["books"], self.dirs["videos"], self.dirs["words"]))
+        ps = [subprocess.Popen([sys.executable, "-c", say], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(3)]
+        out = [p.communicate(timeout=120) for p in ps]
+        self.assertEqual(sorted(o.strip() for o, _e in out), [b"0", b"0", b"4"], [e[-400:] for _o, e in out])
+        c = sqlite3.connect(wordown.path_for("it", "en"))
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM chunk WHERE topic = 'book:lungo'").fetchone()[0], 300)
+        self.assertEqual([f for f in os.listdir(self.dirs["corpus"]) if f.endswith(".part")], [])
 
 
 def sent(ref, source, words=8, group=1, trans="dog"):

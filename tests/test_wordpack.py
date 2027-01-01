@@ -230,6 +230,7 @@ class Tree(unittest.TestCase):
                 made.enter_context(patch.object(wordpack, "shelf_read", lambda _t: list(chunks)))
             wordown.refresh(code, gloss)
         c = wordstore._open_pack(code, gloss)
+        c.row_factory = sqlite3.Row
         self.addCleanup(c.close)
         if getattr(c, "own", None):
             self.assertEqual(c.execute("SELECT topic, why FROM own.title WHERE why != ''").fetchall(), [])
