@@ -395,9 +395,6 @@ if (!Deno.args.includes('--no-partner')) {
       if (!e.prep && await openGear(page)) bad = [...new Set([...bad, ...badLines(await look(page))])];
       check(bad.length === 0, `with a partner, ${nameOf(e)}: no computer, click, hover or Anki words` + (bad.length ? ':\n      ' + bad.join('\n      ') : ''));
     }
-    await page.goto(dp.base + '/m/books/');
-    const note = await page.evaluate(() => (document.querySelector('.m-off .m-bnote') || {}).textContent || '');
-    check(note.includes(far), `an unbuilt book names the partner: "${note}"`);
   } finally {
     await dp.close();
   }

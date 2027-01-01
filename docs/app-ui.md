@@ -3962,7 +3962,8 @@ choices. After shots: `.claude/a071-build/ux-review/after/<lane>/<item>--<form>.
   the page's; ✱ n only on a video with notes. **This reverses kit item 5** (✓ Done at the start).
 * **C4.** The reader's contents: every row and button 48 px, the play dock hidden while it is open, back closes it,
   the focus on the panel; a subparagraph's number is 48 px while reading too.
-* **C5.** A book without its reader is a button opening a sheet: *Have <computer> build it* (a `book-build` job,
+* **C5.** A book without its reader (since a0.8.11: one whose reader this device could not make; every other gets one
+  here, docs/app.md) is a button opening a sheet: *Have <computer> build it* (a `book-build` job,
   `what: html`, its waiting state on the card, followed again after a reload) and *Remove from this device*; with no
   capable computer it says why, with none paired it says so.
 * **D2 (decision 3).** `/m/videos/` shows the videos by language, each channel a 48-px heading linking to its page

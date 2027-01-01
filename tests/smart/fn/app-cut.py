@@ -298,7 +298,8 @@ def _(t):
         t.eq((book / readerpass.NOTE).exists(), False, "and nothing is owed any more")
     plain = tree / "books" / "german" / "from-elsewhere"
     shutil.copytree(book, plain, ignore=shutil.ignore_patterns("reader"))
-    t.eq(readerpass.owed(str(plain)), False, "a book that came with no reader another way is not one of these")
+    (plain / readerpass.NOTE).unlink(missing_ok=True)
+    t.eq([readerpass.noted(str(plain)), readerpass.owed(str(plain))], [False, True], "a book that came with no reader another way is owed one too (fn/books-readers.py)")
     steps = [f for _n, f, _p in serve.START_AFTER_BIND]
     t.eq([serve._sweep_adds in steps, steps[-1] is serve.readers_owed], [True, True], "a start does both, and no other step waits for a long reader")
 
