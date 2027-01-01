@@ -18,6 +18,9 @@ for the expression, and it is not just its words' own meanings side by side (an 
 leaves no reader without a meaning).
 
 A gap that belongs to an expression of the list is no longer counted for its single words: the sentence is asked once.
+Nor is a gap inside an expression the dictionaries DO give English for, where the English aligned to all its words meets
+that meaning (Catalan de vegades, "sometimes": no gap of vegada): the reader has it. With words between the parts, only
+by an English the expression also has side by side, twice at least, and not its words' own.
 Same keep rule as the words: 3 gaps, a gap share of 0.15, a name in under half."""
 import array
 import collections
@@ -143,7 +146,9 @@ def find(ents, sents, keys, gap_most, apart):
 
 def add(G):
     """The expressions that are gaps, as the count's heads; G: count.py's own names.  The words' counts lose the gaps
-    an expression explains (G's gap, occ, eng, ex and heads are changed)."""
+    an expression explains (G's gap, occ, eng, ex and heads are changed).  Another count (cutcount.py) hands over a dict
+    of the same names: code, rows, S and T (the words of each pair), LINKS, fs, src_words, english, rare, NEG, STOP, AUX,
+    NAMEW, dict_keys, form_lemmas, lemmas, moved, heads, gap, occ, eng, ex."""
     code, S, T, rows = G["code"], G["S"], G["T"], G["rows"]
     L = languages.get_or_default(code)
     ents = entries(code) if L.spaced else entries_unspaced(code, G["src_words"])
@@ -222,12 +227,19 @@ def add(G):
         where[head].append((n, at))
         examples.add(ex[head], " ".join(en), *rows[n])
 
-    later = []
+    later, known, known_wide = [], [], []
+    has = collections.defaultdict(collections.Counter)  # an expression with English -> the keys of it met side by side
     for n, eid, at, wide in find(ents, sents, word_keys(code, L, G["fs"]), R.get("gap_parse") or 0,
                                  set(R.get("prefix_apart") or ())):
         head = ents[eid][0]
         met[head] += 1
         if sense(head)[0]:
+            ks = {k for x in english(n, at)[1] if x != "not" for k in G["rare"].ekeys(x)} & sense(head)[1]
+            if ks and wide:
+                known_wide.append((n, head, at, ks))
+            elif ks:
+                has[head].update(ks)
+                known += [(n, i) for i in at]
             continue
         if wide:
             later.append((n, head, at))
@@ -237,6 +249,9 @@ def add(G):
     for n, head, at in later:
         if own.get(head):
             count(n, head, at, True)
+    for n, head, at, ks in known_wide:
+        if any(has[head][k] >= 2 for k in ks - set().union(*(G["dict_keys"](S[n][i])[1] for i in at))):
+            known += [(n, i) for i in at]
     new, gram = {}, glossunits._unit_grammar(code)
     grammar = {h: any(lookup._fold(p, L) in gram for p in sp[0]) for h, _v, sp, _w in ents.values()}
     for h, g in gaps.items():
@@ -249,19 +264,22 @@ def add(G):
                       "examples": examples.pick(ex[h], eng[h], G["rare"].base), "dict_any": False,
                       "apart": apart_n[h]}
     G["EXPR_APART"] = [(h, x) for h in new for x in where[h] if x[1][-1] - x[1][0] >= len(x[1])]      # to look at
-    moved = words_lose(G, {(n, i) for h in new for n, at in where[h] for i in at}, aligned)
+    answered = words_lose(G, set(known), aligned, 0)
+    moved = words_lose(G, {(n, i) for h in new for n, at in where[h] for i in at}, aligned, 1)
     G["EXPR_ENGLISH"] = {h: dict(eng[h]) for h in new}
     G["EXPRESSIONS"] = {"step": "expressions", "named by a dictionary": len(ents), "met in the sentences": len(met),
                         "with English already": sum(1 for h in met if sense(h)[0]), "with a gap": len(gaps), "with a grammar word, their English scattered": step["noise"],
                         "occurrences that say a meaning known": step["says a meaning known for it"],
                         "occurrences that say what the words say": step["says what its words say"],
-                        "added": len(new), "gaps taken from single words": moved[0], "single words that leave the list": moved[1]}
+                        "added": len(new), "gaps taken from single words": moved[0], "single words that leave the list": moved[1],
+                        "gaps of single words an expression with English answers": answered[0], "single words that leave the list by it": answered[1]}
     print(code, json.dumps(G["EXPRESSIONS"], ensure_ascii=False), flush=True)
     return new
 
 
-def words_lose(G, taken, aligned):
-    """the single words' counts less the gaps their expression explains: (gaps moved, heads that leave the list)"""
+def words_lose(G, taken, aligned, occurrence):
+    """the single words' counts less the gaps their expression explains: (gaps moved, heads that leave the list);
+    `occurrence`: 1 if the occurrence is another head's now, 0 if it stays the word's, with a meaning"""
     S, T, heads, moved, gone, touched = G["S"], G["T"], G["heads"], 0, 0, set()
     under = {w: l for w, l, _g in G["moved"]}           # a form the count put under the word it is a form of
     for n, i in sorted(taken):
@@ -285,13 +303,13 @@ def words_lose(G, taken, aligned):
         ref = G["rows"][n][0]
         H = heads[h]
         H["gaps"] -= 1
-        H["occ"] -= 1
+        H["occ"] -= occurrence
         H["per1000"] = 1000.0 * H["gaps"] / len(S)
         touched.add(h)
         G["eng"][h][" ".join(en)] -= 1
         examples.drop(G["ex"][h], ref)
         G["gap"][h] -= 1
-        G["occ"][h] -= 1
+        G["occ"][h] -= occurrence
     for h in touched:
         G["eng"][h] = +G["eng"][h]                      # (those at nought leave)
         heads[h]["english"] = [e for e, _k in G["eng"][h].most_common(5)]
