@@ -10,6 +10,7 @@ takes its entries as known.  So its ranks here are this list's, and may differ f
 import datetime
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -84,6 +85,8 @@ def language(code):
     rank = next((i for i, x in enumerate(rows) if not x[1]), len(rows))
     if F and f["listed"]["heads"] == c["heads"]:
         rank = f["rank_reached"]
+    # a level somebody set on an earlier count ("reach rank 10,200"), which has another rank in this one
+    level = re.search(r"reach rank ([\d,]+)", (rec.get("rule") or {}).get("words", ""))
     return {
         "code": code, "language": f["language"], "counted": when(c), "pairs": pairs,
         "collections": [{"name": x["name"].split(" (")[0], "pairs": x["pairs_in_corpus"]} for x in c["collections"]
@@ -101,6 +104,7 @@ def language(code):
         "rank": rank,
         "written_from": {"counted": when(first), "pairs": first["pairs"], "listed": first["heads"],
                          "rank": max(int(r["rank"]) for r in L if r["count"] == first["id"])} if missing else None,
+        "rank_before": int(level[1].replace(",", "")) if level else None,
         "ruler": {"per_1000": ruler, "rank": len(above), "asked": len(above) - len(missing)},
         "list_ends_above_the_ruler": not [x for x in rows if 1000.0 * x[0] / pairs < ruler],
         "covered": {"share": f["covered"]["share_of_the_list"], "per_1000": f["covered"]["per_1000_pairs"]},
@@ -109,7 +113,8 @@ def language(code):
         "gaps_per_1000": round(1000.0 * total / pairs, 1),
         "missing": worth(missing), "after": worth(below[:NEXT]), "rest": worth([x for x in rows if not x[1]]),
         "explained_above_the_ruler": round(1000.0 * asked_above / pairs, 2),
-        "asked_below_the_ruler": {"heads": len(asked_below), "explained_per_1000": round(
+        "asked_below_the_ruler": {"heads": len(asked_below), "to_the_rank": max(0, rank - len(above)),
+                                  "further": len(asked_below) - max(0, rank - len(above)), "explained_per_1000": round(
             1000.0 * sum(min(x[0], says.get(x[2], 0)) for x in asked_below) / pairs, 2)},
         "tokens_per_entry": rec["totals"]["tokens_per_kept_entry"],
         "done": thin(done), "ahead": thin(ahead)}

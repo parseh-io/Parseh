@@ -21,6 +21,7 @@ reached** is how far down it got.
 - **Fewer entries than the rank.** The model was asked about every word down to that rank, in the list of the table. Where it had nothing to add, or the checker threw its entry away, there is none.
 - **Some words further down were asked about too.** Only a few, in the first trials of the method.
 - **{{< written "again" >}} have two lists.** The table gives the **first**, the one their entries were written from. They were counted again since, with better rules{{< written "again-more" >}}. That made a **new list** for each, where some words near the top are still to be asked about. The figures of [What they explain](#explained) and of everything after it are the new list's, and so they differ from these.
+- **Persian's rank was {{< written "fa" "rank-before" >}} before.** The level is the same. It was rank {{< written "fa" "rank-before" >}} in the list as it was counted before, and is rank {{< written "fa" "rank" >}} in the newest one, which is shorter.
 - **Hindi has the shortest list.** It has few sentences to count: [why](#hindi).
 
 ## What they are, and whose work {#what-they-are}
@@ -227,8 +228,9 @@ gain.
 
 Persian shows it in practice, because it was taken far below its line by
 choice. The {{< written "fa" "ruler-rank" >}} words above the line explain
-{{< written "fa" "explained-to-ruler" >}} gaps in 1,000 sentences. The
-{{< written "fa" "below-ruler" >}} asked about below it, more than twice as many, added
+{{< written "fa" "explained-to-ruler" >}} gaps in 1,000 sentences. Below it the model
+was asked about {{< written "fa" "below-to-rank" >}} more, down to rank {{< written "fa" "rank" >}}, plus
+{{< written "fa" "further" >}} words from further down. They are more than twice as many, and added
 {{< written "fa" "explained-below-ruler" >}}. With the next {{< written "fa" "after" >}} you
 would read about {{< written "fa" "after-every" >}} sentences before one of the new entries
 helped you once.

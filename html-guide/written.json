@@ -84,6 +84,7 @@
    "entries": 7293,
    "rank": 9361,
    "written_from": null,
+   "rank_before": 10200,
    "ruler": {
     "per_1000": 0.05,
     "rank": 2923,
@@ -124,6 +125,8 @@
    "explained_above_the_ruler": 212.07,
    "asked_below_the_ruler": {
     "heads": 6498,
+    "to_the_rank": 6438,
+    "further": 60,
     "explained_per_1000": 46.95
    },
    "tokens_per_entry": 3704,
@@ -513,6 +516,7 @@
     "listed": 16294,
     "rank": 3955
    },
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 2499,
@@ -553,6 +557,8 @@
    "explained_above_the_ruler": 155.23,
    "asked_below_the_ruler": {
     "heads": 147,
+    "to_the_rank": 0,
+    "further": 147,
     "explained_per_1000": 1.56
    },
    "tokens_per_entry": 5285,
@@ -939,6 +945,7 @@
    "entries": 1053,
    "rank": 1457,
    "written_from": null,
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 1457,
@@ -979,6 +986,8 @@
    "explained_above_the_ruler": 112.41,
    "asked_below_the_ruler": {
     "heads": 1,
+    "to_the_rank": 0,
+    "further": 1,
     "explained_per_1000": 0.0
    },
    "tokens_per_entry": 4533,
@@ -1366,6 +1375,7 @@
     "listed": 4480,
     "rank": 1800
    },
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 575,
@@ -1406,6 +1416,8 @@
    "explained_above_the_ruler": 40.17,
    "asked_below_the_ruler": {
     "heads": 191,
+    "to_the_rank": 0,
+    "further": 191,
     "explained_per_1000": 1.16
    },
    "tokens_per_entry": 5697,
@@ -1788,6 +1800,7 @@
    "entries": 730,
    "rank": 1761,
    "written_from": null,
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 1692,
@@ -1828,6 +1841,8 @@
    "explained_above_the_ruler": 49.32,
    "asked_below_the_ruler": {
     "heads": 112,
+    "to_the_rank": 69,
+    "further": 43,
     "explained_per_1000": 0.42
    },
    "tokens_per_entry": 7174,
@@ -2210,6 +2225,7 @@
    "entries": 653,
    "rank": 867,
    "written_from": null,
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 635,
@@ -2250,6 +2266,8 @@
    "explained_above_the_ruler": 46.58,
    "asked_below_the_ruler": {
     "heads": 277,
+    "to_the_rank": 232,
+    "further": 45,
     "explained_per_1000": 2.72
    },
    "tokens_per_entry": 7241,
@@ -2645,6 +2663,7 @@
     "listed": 747,
     "rank": 733
    },
+   "rank_before": null,
    "ruler": {
     "per_1000": 0.05,
     "rank": 518,
@@ -2685,6 +2704,8 @@
    "explained_above_the_ruler": 49.45,
    "asked_below_the_ruler": {
     "heads": 0,
+    "to_the_rank": 0,
+    "further": 0,
     "explained_per_1000": 0.0
    },
    "tokens_per_entry": 6552,
