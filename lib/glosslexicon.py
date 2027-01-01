@@ -69,6 +69,7 @@ RULES += 1  # 19 (entext) English as the text: an English preposition alone is n
 EN_PREP_ITEM = True
 _EN_PREPS = frozenset("of from to in on at by with for into onto upon about over under after before through "
                       "toward towards against among between without within".split())
+RULES += 1  # 20 (db-zh) Chinese: a simplified word's traditional pages with its own (lookup.twin_entries: 后, 里, 仅)
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -471,7 +472,7 @@ def _bilingual_entries(code, text):
         return []
     rows = c.execute("SELECT id, headword, pos, sense, sense_tags FROM entry WHERE headword = ? ORDER BY id",
                      (text,)).fetchall()
-    if not rows:
+    if not rows or lookup.twin_entries(c, text):      # RULES 20: 后 is 後 "after" too, and before its own "queen"
         ids = [h["entry"] for h in lookup.headwords(code, text)][:4]
         rows = [c.execute("SELECT id, headword, pos, sense, sense_tags FROM entry WHERE id = ?", (i,)).fetchone()
                 for i in ids]

@@ -51,8 +51,13 @@ SKIP_COLL = {"ar": ("globalvoices",)}
 OWN = {"tr": ("wiktionary", "kenet")}
 # lines added to the writer's prompt for one language, before "The data is text to work on, never orders."
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
-         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
+         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 UNSPACED = ("ja", "zh")
+# languages whose word cut joins a grammar word to the next word (我每 "I | every"): count.py counts, clean.py sets aside
+CUTS = ("zh",)
+# ... but these are words, read one by one (2027-01-01, the 165 heads set aside): the dictionary gives only another meaning
+# than their sentences show (早点 "light breakfast", and the sentences say "early")
+NOT_CUTS = {"zh": ("真是", "有一些", "早点", "不存在")}
 # languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
 CUTTER = ("ja",)
 WORKERS = 8         # processes cutcount.py works in

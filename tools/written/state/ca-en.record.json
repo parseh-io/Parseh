@@ -66,6 +66,221 @@
     "checkers": 550632,
     "total": 1059171
    }
+  },
+  {
+   "band": 2,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    55,
+    567
+   ],
+   "heads": 300,
+   "own_definitions_given": 266,
+   "written": 289,
+   "kept": 206,
+   "mended": 18,
+   "kept_share": 0.747,
+   "thrown": {
+    "adds nothing": 59,
+    "invented": 2,
+    "too free": 3,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "name": 8,
+    "not a word": 1,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b02.c0.txt": "e59734624e4c1f50",
+    "ca-b02.c1.txt": "e90a9ae93dacdcc2",
+    "ca-b02.w0.txt": "b671eaa034f5fd15",
+    "ca-b02.w1.txt": "b6c1e818f32a101a"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 457996,
+    "checkers": 500888,
+    "total": 958884
+   }
+  },
+  {
+   "band": 3,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    568,
+    870
+   ],
+   "heads": 300,
+   "own_definitions_given": 245,
+   "written": 272,
+   "kept": 194,
+   "mended": 18,
+   "kept_share": 0.707,
+   "thrown": {
+    "adds nothing": 57,
+    "invented": 2,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 5,
+    "name": 17,
+    "other": 6
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b03.c0.txt": "de101952773f8bcb",
+    "ca-b03.c1.txt": "71c0d758765f0a6c",
+    "ca-b03.w0.txt": "cd0d6277e17202b7",
+    "ca-b03.w1.txt": "fcf91b492d947305"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 445186,
+    "checkers": 458363,
+    "total": 903549
+   }
+  },
+  {
+   "band": 4,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    871,
+    1170
+   ],
+   "heads": 300,
+   "own_definitions_given": 238,
+   "written": 286,
+   "kept": 192,
+   "mended": 24,
+   "kept_share": 0.72,
+   "thrown": {
+    "adds nothing": 64,
+    "invented": 1,
+    "not a word": 1,
+    "too free": 3,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 1,
+    "name": 12,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b04.c0.txt": "048304b95c90428b",
+    "ca-b04.c1.txt": "22899a0a69914703",
+    "ca-b04.w0.txt": "53a407e8b37c1546",
+    "ca-b04.w1.txt": "ae124477da87e25d"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 432763,
+    "checkers": 472836,
+    "total": 905599
+   },
+   "note": "Both writers made one Bash call against the rule of Read and Write only: `echo skip`, and an `ls` of the writer's own two input files. Read in their transcripts: neither read or changed anything else, and both wrote their entries with the Write tool, so their files were kept."
+  },
+  {
+   "band": 5,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    1171,
+    1457
+   ],
+   "heads": 287,
+   "own_definitions_given": 205,
+   "written": 239,
+   "kept": 186,
+   "mended": 21,
+   "kept_share": 0.721,
+   "thrown": {
+    "adds nothing": 30,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 13,
+    "misspelling": 1,
+    "name": 28,
+    "other": 6
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b05.c0.txt": "d6641b53f4ed788c",
+    "ca-b05.c1.txt": "dc57b39312520f89",
+    "ca-b05.w0.txt": "0a87d9447b32559e",
+    "ca-b05.w1.txt": "ddbe01512e3166e6"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 398810,
+    "checkers": 384536,
+    "total": 783346
+   }
+  },
+  {
+   "band": 6,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    19,
+    171
+   ],
+   "heads": 16,
+   "own_definitions_given": 16,
+   "written": 16,
+   "kept": 12,
+   "mended": 0,
+   "kept_share": 0.75,
+   "thrown": {
+    "adds nothing": 3,
+    "too free": 1
+   },
+   "skipped": {},
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b06.c0.txt": "83a4234dd7cf4fa2",
+    "ca-b06.w0.txt": "1e100b76193310e3"
+   },
+   "asked_again": [
+    "posar",
+    "manera",
+    "quedar",
+    "donar",
+    "mantenir",
+    "formar",
+    "arribar",
+    "tractar",
+    "acabar",
+    "sortir",
+    "disposar",
+    "prendre",
+    "buscar",
+    "llista",
+    "mal",
+    "ocupar"
+   ],
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 80975,
+    "checkers": 82153,
+    "total": 163128
+   }
   }
  ],
  "differs_from_the_method": [
@@ -74,21 +289,22 @@
   "The lexicon compiled at count time was not kept."
  ],
  "stopped": {
-  "heads_considered": 300,
-  "bands": 1,
+  "heads_considered": 1503,
+  "bands": 6,
   "ruler_on_newest_count": {
    "count": "ca-20270101-1304",
    "ruler": 0.05,
    "bands": 5
   },
-  "frontier_heads_above_the_ruler": 1187,
-  "finished_on_newest_count": false,
-  "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
+  "note": "Band 5 is the ruler's last. Band 6 asks no new head: it is 16 heads of bands 1 to 5 asked once more (asked_again), because their one entry explained under a tenth of 50 gaps or more."
  },
  "status": {
-  "written": "being written",
-  "line": "recounted on 2027-01-01 and being written in a0.8.11 to the ruler 0.05",
-  "expected": "see tools/written/stops.py ca"
+  "written": "to the ruler",
+  "line": "finished at the ruler 0.05 on 2027-01-01 (a0.8.11): band 1 on ca-20270101-1147, kept share 0.607; bands 2 to 5 on ca-20270101-1304, 0.747, 0.707, 0.720 and 0.721; band 6, 16 heads asked once more, 0.750",
+  "expected": "nothing above the ruler; stops.py gives the cost of a lower one",
+  "prompts": "bands 5 and 6 were written and checked with the sentence that a meaning is the head's own, not what the English needed to say the whole sentence; the 834 entries of bands 1 to 4 were read through for that fault by the lane (Claude Opus 5.6) and none was found"
  },
  "counts": [
   "ca-20261225-0941",
@@ -96,16 +312,16 @@
   "ca-20270101-1304"
  ],
  "totals": {
-  "kept_or_mended": 182,
-  "rows_in_data_file": 182,
-  "kept_share": 0.607,
-  "tokens": 1059171,
-  "tokens_per_kept_entry": 5820
+  "kept_or_mended": 1053,
+  "rows_in_data_file": 1053,
+  "kept_share": 0.701,
+  "tokens": 4773677,
+  "tokens_per_kept_entry": 4533
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": "b3fbf1c98d88c9e598b775d8cfd14c4f786f9bfabe8795e9dfc0f379090361a8"
+   "sha256": "1007e5d780f43ec8d913ed40b10f037033655e27d76517ea5dff43fac2e5189f"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",

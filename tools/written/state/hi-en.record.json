@@ -231,20 +231,21 @@
   "heads_considered": 927,
   "bands": 5,
   "ruler_on_newest_count": {
-   "count": "hi-20261225-0212",
+   "count": "hi-20270101-1326",
    "ruler": 0.05,
-   "bands": 3
+   "bands": 2
   },
-  "frontier_heads_above_the_ruler": 90,
+  "frontier_heads_above_the_ruler": 125,
   "finished_on_newest_count": false,
-  "note": "Hindi was not stopped by its ruler: its list (16,319 pairs, every head with 3 gaps or more is above 0.05) was written to its end on the counts of 23:33, 00:16 and 00:18; bands 4 and 5 are the last 10 and 17 heads. The count of 02:12, made after the last band, ranks 90 heads the bands never met, all above the ruler: an enlargement of Hindi starts with them (the frontier)."
+  "note": "Hindi was not stopped by its ruler: its list (16,319 pairs, every head with 3 gaps or more is above 0.05) was written to its end on the counts of 23:33, 00:16 and 00:18; bands 4 and 5 are the last 10 and 17 heads. The count of 2027-01-01 (hi-20270101-1326), registered in a0.8.11 with nothing written, ranks 125 heads the bands never met, all above the ruler: an enlargement of Hindi starts with them (the frontier)."
  },
  "counts": [
   "hi-20261224-2333",
   "hi-20261225-0018",
   "hi-20261225-0016",
   "hi-20261225-0100",
-  "hi-20261225-0212"
+  "hi-20261225-0212",
+  "hi-20270101-1326"
  ],
  "totals": {
   "kept_or_mended": 493,
