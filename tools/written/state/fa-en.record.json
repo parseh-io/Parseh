@@ -1397,6 +1397,42 @@
     "checkers": 327225,
     "total": 647408
    }
+  },
+  {
+   "band": 35,
+   "count": "fa-20270101-1321",
+   "ranks": [
+    9312,
+    9361
+   ],
+   "heads": 50,
+   "own_definitions_given": 26,
+   "written": 29,
+   "kept": 25,
+   "mended": 2,
+   "kept_share": 0.54,
+   "thrown": {
+    "adds nothing": 2
+   },
+   "skipped": {
+    "misspelling": 2,
+    "name": 18,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "fa-b35.c0.txt": "4e0702e8915ff9fa",
+    "fa-b35.w0.txt": "618d493459a7745f"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 90820,
+    "checkers": 79443,
+    "total": 170263
+   }
   }
  ],
  "differs_from_the_method": [
@@ -1418,28 +1454,28 @@
   "fa-20270101-1321"
  ],
  "stopped": {
-  "heads_considered": 10200,
-  "bands": 34,
+  "heads_considered": 10250,
+  "bands": 35,
   "ruler_on_newest_count": {
    "count": "fa-20270101-1321",
    "ruler": 0.0095,
    "bands": 32
   },
-  "frontier_heads_above_the_ruler": 50,
-  "finished_on_newest_count": false,
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
   "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asked for 6,650 heads more from band 13 on, and frontier_heads_above_the_ruler says how many are still to be written."
  },
  "totals": {
-  "kept_or_mended": 7266,
-  "rows_in_data_file": 7266,
+  "kept_or_mended": 7293,
+  "rows_in_data_file": 7293,
   "kept_share": 0.712,
-  "tokens": 26839866,
-  "tokens_per_kept_entry": 3694
+  "tokens": 27010129,
+  "tokens_per_kept_entry": 3704
  },
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "ffbf2fc2e78fcd02c1055af9755d60e8fde5e8a2aba026becb9e09f63ee22890"
+   "sha256": "4a92f2fbff15a7c350e82923d6eadb73adbecba255fd07d2b503fc42df2accc9"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",
