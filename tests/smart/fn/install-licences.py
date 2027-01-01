@@ -47,6 +47,18 @@ def _(t):
     t.has(read("LICENSE"), "GNU GENERAL PUBLIC LICENSE", "the licence is here")
 
 
+@test("a list of sounds is credited as its card says now, with the day it was read and what its sources say")
+def _(t):
+    import notices
+    import soundlist
+    page = html.unescape(notices.page())
+    for code in soundlist.languages_with():
+        for x in soundlist.lists(code):
+            cr = x["credit"]
+            for k in ("said", "read", "note", "sources", "licence"):
+                t.has(page, cr[k], "%s: the page gives its `%s`" % (x["name"], k))
+
+
 @test("every font travels with its licence")
 def _(t):
     import notices

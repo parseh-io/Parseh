@@ -586,7 +586,11 @@ def tried(folder, pair, work):
         raise Stop("The place to try the pack in is not empty: %s" % work)
     os.makedirs(work, exist_ok=True)
     try:
-        return packpublish.tried(folder, pair, work)
+        t = packpublish.tried(folder, pair, work)
+        if t.get("unsaid"):                                    # a language with a list of sounds: the report says both
+            t["sounds"] = ["As published: " + packpublish.unsaid_said(t["unsaid"])] + (
+                ["With the list of sounds: " + packpublish.unsaid_said(t["unsaid_with"])] if t.get("unsaid_with") else [])
+        return t
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

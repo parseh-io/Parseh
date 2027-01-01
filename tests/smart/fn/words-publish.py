@@ -252,6 +252,9 @@ def _(t, me):
          and n["unsaid"]["line"]["without"] > w["line"]["without"],
          "without a list more words have none, and it says that no list is here", n["unsaid"])
     t.eq(set(n["unsaid"]["why"]) <= set(pp.NO_SOUND), True, "each reason has its words")
+    said = pp.unsaid_said(w)
+    t.has(said, "%d have none: %d, the list does not have it" % (w["without"], w["why"]["not_in_list"]), "said in words, each reason with its number")
+    t.has(said, w["examples"][0], "and the commonest of them named")
 
 
 # ---------------------------------------------------------------- the guard: each forbidden thing, by itself

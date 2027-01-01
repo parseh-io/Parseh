@@ -496,6 +496,16 @@ def unsaid(c, heard):
             "line": {"words": line.get("words", 0), "without": line.get("gaps", 0)}}
 
 
+def unsaid_said(u):
+    """What unsaid() counted, in a sentence for a page or a report."""
+    n = lambda x: "{:,}".format(x)                             # noqa: E731
+    have = "%s of %s words have a sound" % (n(u["words"] - u["without"]), n(u["words"]))
+    if not u["without"]:
+        return have + "."
+    return "%s. %s have none: %s. The commonest: %s." % (have, n(u["without"]), "; ".join(
+        "%s, %s" % (n(u["why"][k]), NO_SOUND[k]) for k in NO_SOUND if u["why"].get(k)), ", ".join(u["examples"][:8]))
+
+
 def _schema_of(names):
     """{table: its CREATE TABLE} of the builder's own schema, so a file never carries a second copy of it."""
     import wordpack

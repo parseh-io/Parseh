@@ -177,9 +177,10 @@ names it, as it asks:
 licence and is no part of Parseh: Mahta Fetrat Qharabagh, Zahra Dehghanian and Hamid R. Rabiee (Sharif University of
 Technology), *Kaamel-Dict: A Comprehensive Persian G2P Dictionary*, arXiv:2409.08554, from
 [Hugging Face](https://huggingface.co/datasets/MahtaFetrat/KaamelDict), pinned to one revision and its checksum;
-**GPL** (its card names no version: *"distributed under the GNU General Public License, making it freely available
-for redistribution and modification under the same terms as its source materials"*). It gathers Tihu, ipa-dict,
-Wiktionary, Zaya, the Jame` glossary and three G2P projects. It holds sounds only, no meanings; a Words pack built
+**GPL** (its card names no version, and says, as read on 2027-01-01: *"To the best of our knowledge, the GNU General
+Public License (GPL) is an appropriate license for distributing the combined dataset, considering the licensing
+requirements of its constituent resources"*). It gathers Tihu, ipa-dict, Wiktionary, Zaya, the Jame` glossary and three
+G2P projects; its sources have licences of their own, one of them reserving all rights. It holds sounds only, no meanings; a Words pack built
 with it carries the sounds it gave to the words of its sentences, each said to be KaamelDict's.
 
 **The sentence model**, fetched only if you ask on [Settings → Models](../words/sentence-model.md), keeps

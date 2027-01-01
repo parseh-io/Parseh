@@ -366,10 +366,12 @@ def sound_list_works(who):
             what = ("A list of how %s words are said, in <code>dict/</code>, fetched when you ask for it on "
                     "<a href=\"/settings/reading-help/\">Reading help</a>: the sound of a word %s&rsquo;s dictionary "
                     "gives no sound, in a book&rsquo;s or a video&rsquo;s dictionary panel, the Vocabulary list and the "
-                    "Words door&rsquo;s line. It has no meanings. Paper: %s. Gathered from %s. Its card says: "
-                    "&ldquo;%s&rdquo; Fetched from <code>%s</code>, checked against its sha256 <code>%s</code>."
+                    "Words door&rsquo;s line. It has no meanings. Paper: %s. Gathered from %s. Its card says%s: "
+                    "&ldquo;%s&rdquo; %sFetched from <code>%s</code>, checked against its sha256 <code>%s</code>."
                     % (esc(languages.get_or_default(code).name), esc(languages.get_or_default(code).name),
-                       esc(cr.get("paper", "")), esc(cr.get("sources", "")), esc(cr.get("said", "")),
+                       esc(cr.get("paper", "")), esc(cr.get("sources", "")),
+                       " (read on %s)" % esc(cr["read"]) if cr.get("read") else "", esc(cr.get("said", "")),
+                       esc(cr["note"]) + " " if cr.get("note") else "",
                        esc(x.get("url", "")), esc(x.get("sha256", ""))))
             out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a list of sounds"), what, *who[key]))
     return out
