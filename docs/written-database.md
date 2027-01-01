@@ -66,7 +66,8 @@ model judged each entry:
 - **What a band is.** 300 heads in rank order from the frontier, in two writer files of 150.
 - **What each head carries:**
   - its forms met;
-  - up to eight sentences with their human translation;
+  - three sentences with their human translation, one of each of its commonest missing meanings (`examples.py`, since
+    a0.8.11; the first ones met before it);
   - what the bilingual dictionary has;
   - what the language's own dictionary defines, found through `lib/resolve.py` at depths that do not guess.
 

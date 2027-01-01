@@ -106,6 +106,8 @@ def bilingual(code, words):
         except Exception:  # noqa: BLE001
             ss = []
         for s in ss:
+            if s.get("origin") == "own":      # the own dictionary's, in the language itself: given as `own_dictionary`
+                continue
             d = (s.get("definition") or "")[:160]
             if (w, d) in seen:
                 continue
