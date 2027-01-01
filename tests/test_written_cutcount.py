@@ -16,7 +16,7 @@ def occ(n, english, met, surface="", closed=False, name=False):
 
 class CutCount(unittest.TestCase):
     def setUp(self):
-        self.was = {m: sys.modules.pop(m) for m in list(sys.modules) if m in ("common", "ledger", "clean", "record", "cutcount", "keys")}
+        self.was = {m: sys.modules.pop(m) for m in list(sys.modules) if m in ("common", "ledger", "clean", "record", "cutcount", "gapsteps", "keys")}
         sys.path.insert(0, TOOLS)
         import common
         import cutcount
@@ -24,7 +24,7 @@ class CutCount(unittest.TestCase):
         self.rows = [("tatoeba:pair:%d" % n, "文" * (40 - n), "sentence %d" % n) for n in range(40)]
 
     def tearDown(self):
-        for m in ("common", "ledger", "clean", "record", "cutcount", "keys"):
+        for m in ("common", "ledger", "clean", "record", "cutcount", "gapsteps", "keys"):
             sys.modules.pop(m, None)
         sys.modules.update(self.was)
         sys.path.remove(TOOLS)
@@ -33,7 +33,7 @@ class CutCount(unittest.TestCase):
         return {h["head"]: h for h in self.cc.heads(self.rows, O, twins or {}, set(grammar), set(considered))[0]}
 
     def test_an_inflected_english_word_is_its_headword(self):
-        self.cc.EN.update({"lives": {"live": 3, "life": 1}, "lived": {"live": 2}, "bought": {"buy": 1}, "cities": {"city": 1}})
+        sys.modules["gapsteps"].EN.update({"lives": {"live": 3, "life": 1}, "lived": {"live": 2}, "bought": {"buy": 1}, "cities": {"city": 1}})
         for a, b in (("lives", "live"), ("lived", "live"), ("bought", "buy"), ("cities", "city"), ("quietly", "quiet"), ("easily", "easy")):
             self.assertTrue(self.cc.ekeys(a) & self.cc.ekeys(b), (a, b))
         self.assertFalse(self.cc.ekeys("bought") & self.cc.ekeys("sell"))

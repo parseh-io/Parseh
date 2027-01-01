@@ -34,7 +34,8 @@ from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
-import glosslexicon  # noqa: E402
+from gapsteps import (STOP, base, covered, ekeys, examples, expressions, known, load_english, synonyms, text_keys,  # noqa: E402,F401
+                      top_english)
 import keys  # noqa: E402
 import ledger  # noqa: E402
 import lookup  # noqa: E402
@@ -44,58 +45,12 @@ lookup.DICT_DIR = common.DICT_DIR
 
 AUX = set("be is are was were been being am have has had having do does did will would shall should can could may might "
           "must not".split())
-STOP = set("the a an of to in on at by for with from is are was were be been am it its this that these those and or "
-           "but as so if than then there here he she they we you i me him her them us my your his our their s t d ll "
-           "m re ve don didn doesn isn wasn weren aren ain won wouldn couldn shouldn haven hasn hadn mustn needn".split())
 WORD = re.compile(r"^[\u3041-\u30ff\u3400-\u9fff\uf900-\ufaff\u30fc々]+$")
 KANA1 = re.compile(r"^[\u3040-\u30ff]$")
 KANA = re.compile(r"^[\u3040-\u30ff]+$")
 INFLECTS = ("動詞", "形容詞")
 CLOSED = ("助動詞", "助詞", "補助記号", "記号", "空白")
-ENINFL = re.compile(r"\b(plural|past|participle|gerund|comparative|superlative|third-person)\b")
-NOTEN = re.compile(r"spelling|alternative|abbreviation|obsolete|archaic|misspelling|dialectal")
-FORMOF = re.compile(r"(?:form|plural|spelling|inflection) of ([^\s(),;“]+)")
-SYN = 2          # headwords that must give two English words side by side
 MINGAPS, MINSHARE = 3, 0.15
-
-
-# ---- English -------------------------------------------------------------------------------------------------------
-EN = {}
-
-
-def load_english():
-    p = os.path.join(common.DICT_DIR, "en.db")
-    for f, h, n in common.ro(p).execute("SELECT f.form, e.headword, f.note FROM form f JOIN entry e ON e.id = f.entry_id"):
-        if n and ENINFL.search(n) and not NOTEN.search(n):
-            EN.setdefault(f.lower(), {}).setdefault(h.lower(), 0)
-            EN[f.lower()][h.lower()] += 1
-
-
-def bases(w):
-    """every headword an English word is an inflection of, and itself (left: leave, left)"""
-    return set(EN.get(w) or ()) | {w}
-
-
-def base(w):
-    b = EN.get(w)
-    return max(sorted(b), key=b.get) if b else w
-
-
-def plain(w):
-    if len(w) > 4 and w.endswith("ily"):
-        w = w[:-3] + "y"
-    elif len(w) > 4 and w.endswith("ly"):
-        w = w[:-2]
-    k = keys.key(w)
-    return k[:-1] if len(k) > 3 and k.endswith("e") else k
-
-
-def ekeys(w):
-    return {plain(b) for b in bases(w)}
-
-
-def text_keys(t):
-    return set().union(*[ekeys(w) for w in keys.words(t) if w not in STOP] or [set()])
 
 
 # ---- the language's words ------------------------------------------------------------------------------------------
@@ -136,77 +91,6 @@ def _tokens(a):
     return tokens(*a)
 
 
-def known(a):
-    """{word: ([(headword, is the word its own spelling?)], [its English texts])} for a part of the words"""
-    code, n, ws, lex = a
-    glosslexicon.LEXICON_DIR = os.path.join(lex, str(n))        # one compiled lexicon a process
-    os.makedirs(glosslexicon.LEXICON_DIR, exist_ok=True)
-    out = {}
-    for w in ws:
-        found = (lookup.look_up(code, w) or {}).get("words") or []
-        twins, ask = [], [w]
-        for x in found:                                         # one word; or the pieces of one the dictionary lacks
-            for h in (x.get("hits") or [])[:6]:
-                hw = h.get("headword")
-                if hw and hw not in ask:
-                    ask.append(hw)
-                if hw and hw != w and len(found) == 1 and ("another spelling" in (h.get("note") or "") or w == h.get("kana")):
-                    twins.append(hw)
-        texts, k = [], 0
-        while k < len(ask):
-            for s in glosslexicon.senses(code, "en", ask[k]):
-                d = s.get("definition") or ""
-                texts += [d] + [q.get("text") or "" for q in s.get("equivalents") or []]
-                m = FORMOF.search(d)
-                if m and m.group(1) not in ask and len(ask) < 14:
-                    ask.append(m.group(1))
-            k += 1
-        out[w] = (twins, texts)
-    return out
-
-
-def synonyms(code):
-    """{key: {key}}: English words the dictionary gives side by side, one word each, under SYN headwords or more"""
-    pair = collections.defaultdict(set)
-    for h, sense in common.ro(os.path.join(common.DICT_DIR, "%s.db" % code)).execute("SELECT headword, sense FROM entry WHERE sense != ''"):
-        for line in sense.split("\n"):
-            one = set()
-            for x in re.split(r"[,;/]| or ", re.sub(r"\([^)]*\)", "", line)):
-                w = keys.words(re.sub(r"^\s*(to be|to|an|a|the|be)\s+", "", x))
-                if len(w) == 1 and w[0] not in STOP:
-                    one.add(plain(base(w[0])))
-            for a in one:
-                for b in one:
-                    if a < b:
-                        pair[(a, b)].add(h)
-    S = collections.defaultdict(set)
-    for (a, b), hs in pair.items():
-        if len(hs) >= SYN:
-            S[a].add(b)
-            S[b].add(a)
-    return S
-
-
-def expressions(code, pool, with_written=True):
-    """{first two lemmas: [(lemmas, English keys)]}: the dictionary's expressions of two words or more, and the written ones"""
-    c = common.ro(os.path.join(common.DICT_DIR, "%s.db" % code))
-    E = collections.defaultdict(list)
-    for h, s in c.execute("SELECT headword, sense FROM entry WHERE sense != '' AND length(headword) > 2"):
-        E[h].append(s)
-    for f, s in c.execute("SELECT f.form, e.sense FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.sense != '' AND "
-                          "length(f.form) > 2 AND f.note LIKE '%another spelling%'"):
-        E[f].append(s)
-    for r in ledger.read_tsv(os.path.join(common.DATA, "%s-en.written.tsv" % code)) if with_written else []:
-        E[r["head"]].append(r["meanings"])
-    H = sorted(E)
-    out = collections.defaultdict(list)
-    for h, t in zip(H, pool.map(_tokens, [(code, h) for h in H], chunksize=500)):
-        t = tuple(x[0] for x in t)
-        if t:
-            out[t[:2]].append((t, set().union(*[text_keys(s) for s in E[h]])))
-    return out
-
-
 # ---- the count -----------------------------------------------------------------------------------------------------
 def _train(a):
     return wordalign.train(*a)
@@ -226,7 +110,8 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
     with Pool(common.WORKERS) as pool:
         S = pool.map(_tokens, [(code, r[1]) for r in rows], chunksize=500)
         say("cut", len(rows), "pairs %.0f s" % (time.time() - t0), flush=True)
-        expr = expressions(code, pool, with_written)
+        expr = expressions(code, lambda H: [[x[0] for x in t] for t in pool.map(_tokens, [(code, h) for h in H], chunksize=500)],
+                           with_written)
         met = collections.Counter(x[0] for s in S for x in s if not x[3])
         ws = [w for w, k in sorted(met.items(), key=lambda x: (-x[1], x[0])) if k >= MINGAPS and not KANA1.match(w)]
         lex = os.path.join(common.work(code), "lex-count")
@@ -261,12 +146,7 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
         for i, j in wordalign.links(a, b, fwd, bwd, NS, NT):
             by[i].append(j)
         lem = [x[0] for x in S[n]]
-        cover = collections.defaultdict(set)            # token -> English of the expressions that hold it here
-        for i, w in enumerate(lem):
-            for t, k in expr.get((w,), []) + expr.get(tuple(lem[i:i + 2]), []):
-                if tuple(lem[i:i + len(t)]) == t:
-                    for z in range(i, i + len(t)):
-                        cover[z] |= k
+        cover = covered(lem, expr)
         for i, (w, sf, closed, name) in enumerate(S[n]):
             if name or w not in K or a[i] == US:
                 continue
@@ -279,11 +159,6 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
             O[w].append((n, sf, closed, [base(x) for x in en if x not in AUX], ok, all(x in names for x in en)))
     say("linked %.0f s" % (time.time() - t0), flush=True)
     return rows, O, {w: v[0] for w, v in KN.items()}
-
-
-def top_english(oc, n=3):
-    got = collections.Counter(x for o in oc for x in set(o[3]))
-    return sorted(got, key=lambda w: (-got[w], w))[:n]                 # ties by the word: the same count every run
 
 
 def heads(rows, O, twins, grammar, considered):
@@ -316,16 +191,9 @@ def heads(rows, O, twins, grammar, considered):
         asked = [w for w in [h] + ws if w in considered]
         head = asked[0] if asked else h                 # a word asked before under either spelling is that head
         en = top_english(gap, 5)
-        ex, seen = [], set()
-        for e in en[:3] + [None, None, None]:
-            for o in sorted((o for o in gap if e is None or e in o[3]), key=lambda o: (len(rows[o[0]][1]), rows[o[0]][0])):
-                if rows[o[0]][1] not in seen:
-                    seen.add(rows[o[0]][1])
-                    ex.append({"id": rows[o[0]][0], "text": rows[o[0]][1], "trans": rows[o[0]][2]})
-                    break
         surf = collections.Counter(o[1] for o in gap)
         out.append({"head": head, "source": "alignment", "gaps": len(gap), "occ": len(oc), "english": en,
-                    "forms": [f for f, _k in surf.most_common(5)], "examples": ex})
+                    "forms": [f for f, _k in surf.most_common(5)], "examples": examples(gap, rows, en)})
     steps += [{"step": k, "removed": v} for k, v in gone.items()]
     out.sort(key=lambda x: (-x["gaps"], x["head"]))
     return out, steps
