@@ -59,6 +59,37 @@ class Steps(unittest.TestCase):
         ents = {1: ("ac do", True, [("ac", "do")]), 2: ("acm do", True, [("acm", "do")])}
         self.assertEqual(self.found(ents, [("acm do", set())], {"acm": ["ac"]}), [(0, 2, (0, 1))])
 
+    def test_an_expression_with_english_answers_its_words(self):
+        """a word's gap inside an expression the dictionary gives English for is none where that English is met, and
+        only there; the expression is no head"""
+        import array
+        import collections
+        import types
+        import expressions as X
+        rows = [("p:%d" % n, s, t) for n, (s, t) in enumerate(
+            [("x b c", "sometimes")] * 2 + [("x b d c", "sometimes"), ("x b c", "went"), ("x b", "sometimes")] + [("b", "went")] * 3)]
+        S, T = [s.split() for _r, s, _t in rows], [t.split() for _r, _s, t in rows]
+        links = [array.array("H", [k for i, w in enumerate(s) if w == "b" for k in (i, 0)]).tobytes() for s in S]
+        rare = types.SimpleNamespace(ekeys=lambda w: {w}, text_keys=lambda x: set((x or "").split()), base=lambda w: w)
+        ents = {1: ("b c", True, [("b", "c")], "b c")}
+        sense = {"b c": [{"origin": "bilingual", "equivalents": [{"text": "sometimes"}]}]}
+        G = {"code": "fa", "S": S, "T": T, "rows": rows, "LINKS": links, "fs": None, "src_words": str.split, "rare": rare,
+             "english": lambda ss: ss, "NEG": {}, "STOP": set(), "AUX": set(), "NAMEW": set(), "moved": [],
+             "dict_keys": lambda w: (False, set()), "form_lemmas": lambda w: [], "lemmas": lambda w: [],
+             "heads": {"b": {"head": "b", "source": "alignment", "gaps": 8, "occ": 8, "examples": []}},
+             "gap": collections.Counter(b=8), "occ": collections.Counter(b=8),
+             "eng": {"b": collections.Counter(sometimes=4, went=4)}, "ex": {"b": {}}}
+        was = X.entries, X.word_keys, X.glosslexicon.senses, X.glossunits._unit_grammar, X.glossunits.recipe
+        X.entries, X.word_keys = lambda code: ents, lambda code, L, met: lambda w: frozenset({w})
+        X.glosslexicon.senses = lambda code, gl, h: sense.get(h, [])
+        X.glossunits._unit_grammar, X.glossunits.recipe = lambda code: {}, lambda code: {"gap_parse": 2}
+        try:
+            self.assertEqual(X.add(G), {})
+        finally:
+            (X.entries, X.word_keys, X.glosslexicon.senses, X.glossunits._unit_grammar, X.glossunits.recipe) = was
+        self.assertEqual((G["heads"]["b"]["gaps"], G["heads"]["b"]["occ"]), (5, 8))      # twice side by side, once apart
+        self.assertEqual(G["eng"]["b"], {"sometimes": 1, "went": 4})
+
     def test_headword_only_by_a_step_that_does_not_guess(self):
         import common
         import headwords
