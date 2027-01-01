@@ -1323,6 +1323,8 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
     The dictionary's first line is held to it too: رجل is "man", not "to go on foot" (*go*); *bir* "one", not "briefly, for a
     minute". Of the public decks' words 883 change in Arabic, 196 in Turkish, 43 in Hindi; 150 read blind: 92 better, 29
     worse, 29 as good, the wrong ones 40 before and 11 after.
+    The part of speech written with the word (the tapped word's panel, the word's page, which words its wrong answers come
+    from) is that meaning's entry's (`RULE_POS_OF_GLOSS`, `shown_pos`): رجل "man" is a noun, where its first entry is a verb.
     Tests: tests/test_words_own_verbs.py.
   - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
     words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.

@@ -472,6 +472,9 @@ RULE_COMPOUNDS_AS_READ = True
 # हूँ" is still सोचना's, though सोच is a noun's form here: "I'm thinking" names it
 RULE_OWN_TENSE = True
 _EN_HELPERS = frozenset(("be", "have", "do"))
+# The part of speech written with a word is its shown gloss's (a0.8.11): Arabic رجل "man" was a verb, its first entry's
+# ("to go on foot"), and its wrong answers were drawn among verbs first.
+RULE_POS_OF_GLOSS = True
 RULE_GLOSS_WHOLE = True             # a gloss of common words counts in a sentence that has all of one part (first_gloss)
 # B1: the pivot pairs' two ends train the model too, and count with the rest against ALIGN_MIN_PAIRS (default on)
 RULE_ALIGN_PIVOTS = True
@@ -6053,7 +6056,8 @@ class _Builder:
         two elements to be taken together or in addition to each other:" was Persian و's).
         For a closed-class word (`closed`), a line that explains and then glosses ("connecting
         two clauses: and") is its gloss after the colon."""
-        plain, tier = [], {}
+        plain, tier, at_line = [], {}, {}
+        self.gloss_line = at_line               # {a gloss it may give: its line} (shown_pos)
         for _line, text in senses:
             t = re.sub(r"\([^()]*\)", "", text).strip(" ;,.")
             if t.endswith(":"):
@@ -6073,6 +6077,7 @@ class _Builder:
                     t = m.group(2).strip(" ;,.")
             if t:
                 plain.append(t)
+                at_line.setdefault(t[:120], _line)
                 tier[t] = min(tier.get(t, 9), self.line_tier.get(text.strip(), 0))
         glosses = [t for t in plain if not _USAGE.match(t) and ". " not in t]
         if not glosses:
@@ -6115,6 +6120,13 @@ class _Builder:
                 plain_ones = [t for t in glosses if tier.get(t, 0) == 0]
                 return plain_ones[0][:120] if plain_ones else ""
         return glosses[0][:120]
+
+    def shown_pos(self, w, gloss, lines):
+        """The part of speech written with the word: that of the dictionary's entry its gloss is a line of, where the
+        word's own dictionary gave it (RULE_POS_OF_GLOSS); else its first entry's.  `lines`: {gloss: line}."""
+        if not RULE_POS_OF_GLOSS or self.word_from == "bridged" or not gloss or w.multi:
+            return w.pos
+        return (getattr(self, "word_line_pos", None) or {}).get(lines.get(gloss)) or w.pos
 
     def closed_lines(self, senses):
         """The word's lines that are a closed-class entry's (a preposition's, a conjunction's...): they may name
@@ -6957,6 +6969,8 @@ class _Builder:
             sample = self.sample(w)
             leads = self.gloss_leads(w)
             gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample, closed=leads) if senses else ""
+            gloss_at = dict(getattr(self, "gloss_line", None) or {})
+            self.word_line_pos = dict(getattr(self, "line_pos", None) or {})
             picts = self.pictograms_of(w, gloss)
             if not cands and not gloss and not picts:
                 continue
@@ -7157,7 +7171,7 @@ class _Builder:
             written = self.gloss_kept(gloss, senses, own_tagged, back_blocked)
             if written != gloss:
                 self.__dict__.setdefault("gloss_cut", {})[w.key] = written     # (help_glosses)
-            rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, written, len(kept)))
+            rows_word.append((w.key, w.head, self.shown_pos(w, gloss, gloss_at), w.rank, w.level, w.multi, written, len(kept)))
             pmeant = {}
             if RULE_PICT_BY_MEANING and picts:
                 pmeant = self.pict_meanings(w, picts, trs, lead, unit_of, places, written, senses)

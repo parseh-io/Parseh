@@ -70,6 +70,22 @@ class FirstGloss(unittest.TestCase):
         self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
 
 
+class PosOfTheGloss(Tree):
+    """Arabic رجل, shown as "man", was written "verb": its first entry's part of speech ("to go on foot")."""
+
+    def test_the_part_of_speech_is_the_shown_meanings(self):
+        self.dictionary("ar", [(1, "رجل", "verb", "to go on foot, to walk", []), (2, "رجل", "noun", "man (adult male)", []), (3, "ذهب", "verb", "to go", []),
+                               (4, "ذهب", "noun", "gold", [])])
+        self.corpus("ar", "en", [("هذا رجل طيب في البيت.", "This is a good man at home."), ("جاء رجل أمس من هناك.", "A man came from there yesterday."),
+                                 ("هناك رجل في المدينة اليوم.", "There is a man in the city today."), ("أريد كتاب رجل كبير هنا.", "I want the book of an old man."),
+                                 ("ذهب سامي إلى البيت أمس.", "Sami had to go home yesterday."), ("ذهب الولد إلى المدرسة اليوم.", "The boy had to go to school today."),
+                                 ("ذهب أبي إلى المدينة معي.", "My father wants to go to the city with me.")])
+        c = self.build("ar", "en", sentence_model=False)
+        got = {k: (p, g) for k, p, g in c.execute("SELECT key, pos, gloss FROM word")}
+        self.assertEqual(got["رجل"], ("noun", "man"))
+        self.assertEqual(got["ذهب"], ("verb", "to go"))
+
+
 class LettersPage(Tree):
     """Turkish ve, "and", was headed by the page of the letter V, which comes first in the dictionary."""
 
