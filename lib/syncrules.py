@@ -155,7 +155,7 @@ def title(uid):
                     return t.strip()
             except (OSError, ValueError, AttributeError):
                 continue
-    if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword", "wordsent"):
+    if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword", "wordsent", "wordmean"):
         return _words_title(u.kind, uid.split(":", 1)[1], u)
     if u.kind in ("text", "textsent"):
         return _texts_title(u.kind, uid.split(":", 1)[1], u)
@@ -217,6 +217,16 @@ def _words_title(kind, name, u=None):
         if len(said) > 60:
             said = said[:59].rstrip() + "…"
         return "Words, %s: %s" % (pair_words, "your sentence «%s»" % said if said else "a sentence of your own")
+    if kind == "wordmean":
+        # a meaning corrected (a0.8.11): by its word and what it says now, where this side has it
+        try:
+            with open(os.path.join(u.where, "meanings", stem + ".json"), encoding="utf-8") as fh:
+                doc = json.load(fh)
+            back = doc.get("outcome") == "back"
+            said = "%s (%s)" % (doc.get("head") or doc["key"], doc.get("was" if back else "now") or doc.get("was") or doc["trans"])
+        except (OSError, ValueError, AttributeError, KeyError):
+            return "Words, %s: a corrected meaning" % pair_words
+        return "Words, %s: the meaning of %s" % (pair_words, said)
     if kind in ("wordset", "wordsetword"):
         # a set of the learner's own (a0.8.4): by its name where this side has it
         sid, _, stem = stem.partition("/")

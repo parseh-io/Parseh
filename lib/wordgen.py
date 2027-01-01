@@ -974,12 +974,17 @@ def _trans(pack, key):
     # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
     # `register` (fixes.md 29): the gloss language's dictionary's tags of the row's word, and whether every sense has
     reg = _register_shares(pack, key)
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None, 0))[:2],
-                 tagged_share=reg.get(r[0], ("", 0, None, 0))[2], own_sense=reg.get(r[0], ("", 0, None, 0))[3])
-            for r in pack.execute(
-                "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
+    got = [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None, 0))[:2],
+                tagged_share=reg.get(r[0], ("", 0, None, 0))[2], own_sense=reg.get(r[0], ("", 0, None, 0))[3])
+           for r in pack.execute(
+               "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
+    return _fixes().rows(pack, key, got)
 
 
+def _fixes():
+    """The person's corrected meanings (a0.8.11, lib/wordfixes.py), which an open pack carries."""
+    import wordfixes                                           # noqa: E402
+    return wordfixes
 
 
 def unit_map(pack, key):
@@ -1065,6 +1070,9 @@ def entries(pack, key):
             continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
         out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
                                 "unit": unit, "kind": kind, "n": t["n"], "pictures": pics.get(trans, [])})
+        if t.get("fixed"):
+            # CORRECTED (a0.8.11): no line of the dictionary's is this meaning's source any more, the correction is
+            out["meanings"][-1].update(entry=-1, line=-1, fixed=t["fixed"])
     # THE WRITTEN ENTRIES (a0.8.7, lane written-use; wordpack RULE_WRITTEN_SENSES): an AI model's, checked, kept
     # apart from the dictionary's -- {"written": [{"wid", "head", "pos", "meaning", "note", "labels", "example"}]},
     # and each meaning one of them named carries its "written" wid.  [] for a pack built before (no table)
@@ -1118,6 +1126,8 @@ def gap_others(pack, key, trans, answer, code):
         return []
     mine = [t for t in _trans(pack, key) if trans_ok(t)]
     want = {trans} if trans else {t["trans"] for t in mine}
+    # a word that shares a meaning corrected since (a0.8.11) shares it no more
+    want -= {t["trans"] for t in mine if t.get("fixed") and _fixes().moved(t["fixed"])}
     asked = fold(answer or "", code)
     me = _word(pack, key)
     head_asked = fold(me["head"], code) if me else ""
@@ -1127,7 +1137,8 @@ def gap_others(pack, key, trans, answer, code):
         w2 = _word(pack, k)
         if not w2 or not gloss_ok(w2):
             continue
-        shared = [t for t in _trans(pack, k) if t["trans"] in want and trans_ok(t)]
+        shared = [t for t in _trans(pack, k) if t["trans"] in want and trans_ok(t)
+                  and not (t.get("fixed") and _fixes().moved(t["fixed"]))]
         if not shared:
             continue
         forms = _forms(pack, k)
@@ -1186,6 +1197,9 @@ def _pictures(pack, key, here=None, head=None, code="", unit=None):
                         % "".join(", " + c for c in cols), (key,)).fetchall()
     rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)
             and not sensitive_category(r[0], r[2])]
+    gone = {t for t, f in _fixes().of(pack, key).items() if _fixes().moved(f)}      # (a meaning corrected: its pictures go)
+    if gone and "meant" in cols:
+        rows = [r for r in rows if r[3 + cols.index("meant")] not in gone]
     if RULE_PICTURE_BY_MEANING and "agree" in cols:
         ia, im = 3 + cols.index("agree"), 3 + cols.index("meant")
         um = unit_map(pack, key)
@@ -1227,9 +1241,10 @@ def picture_meanings(pack, key, here=None):
     if "agree" not in cols:
         return {}
     out = {}
+    gone = {t for t, f in _fixes().of(pack, key).items() if _fixes().moved(f)}
     for pid, flags, meant in pack.execute("SELECT pid, flags, meant FROM pict WHERE key = ? AND agree > 0 "
                                           "AND meant != '' ORDER BY agree = 1, agree, names, pid", (key,)):
-        if (flags or 0) & SENSITIVE or (here is not None and pid not in here) or sensitive_category(pid, flags):
+        if meant in gone or (flags or 0) & SENSITIVE or (here is not None and pid not in here) or sensitive_category(pid, flags):
             continue
         out.setdefault(meant, []).append(pid)
     return out
@@ -1366,8 +1381,8 @@ def _sentences(pack, key):
     # `help` came after the format: a pack built before it reads as one without help
     cols = _SENT_COLS + (("help",) if any(r[1] == "help" for r in pack.execute(
         "PRAGMA table_info(sent)")) else ())
-    return [dict(zip(cols, r)) for r in pack.execute(
-        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))]
+    return _fixes().sentences(pack, key, [dict(zip(cols, r)) for r in pack.execute(
+        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))])
 
 
 def help_of(s, pieces=()):

@@ -14,7 +14,8 @@ review by an AI assistant").
 
 `surface` is "book" (where: the book's folder), "video" (the video's folder), "text" (where: "<folder>/<id>" of a
 text on the Texts shelf) or "entry" (where: "<code>/<gloss>/<entry id>", a dictionary entry at the Dictionary door,
-its texts glossed into the same sentence store under the source "dictionary:<entry id>"; a0.8.7).  ONE MECHANISM: each is read as units (a sentence or a caption) of chunks,
+its texts glossed into the same sentence store under the source "dictionary:<entry id>"; a0.8.7) or "deck" (where: a
+pair's name, "hi-en": the meanings a practice pack is least sure of; a0.8.11, lib/wordreview.py).  ONE MECHANISM: each is read as units (a sentence or a caption) of chunks,
 each chunk with its fields and its stored record (glossing.json's chunks for a book or a video; the sentence store's
 chunk for a text), and everything below works on that.
 
@@ -76,8 +77,9 @@ import languages                                                # noqa: E402
 STORE = os.path.join(ROOT, "review")        # review/<name>/{state.json, folder/}: a harness points it at its own tree
 STATE_V = 1
 FIELDS = ("kana", "tr", "voc", "en")
-SURFACES = ("book", "video", "text", "entry")
+SURFACES = ("book", "video", "text", "entry", "deck")
 STORED = ("text", "entry")                  # the surfaces whose chunks live in the sentence store (lib/texts.py)
+NAMED = STORED + ("deck",)                  # those whose `where` is a name, not a folder (the deck's: lib/wordreview.py)
 BY = "an AI assistant"                      # the reviewed mark's `by`
 SHARE_DEFAULT = 0.10                        # a tenth of the glossed chunks, at most the doubtful ones
 COUNT_MOST = 400                            # never more chunks than this in one folder
@@ -180,6 +182,9 @@ def _entry_sentences(where):
 
 def language(surface, where):
     """-> (code, gloss, variety)."""
+    if surface == "deck":
+        import wordreview
+        return wordreview.language(where)
     if surface == "entry":
         code, gloss, _eid = _entry_where(where)
         return code, gloss, None
@@ -310,6 +315,9 @@ def units(surface, where, part=None):
     the records by chunk address "<key>#<j>" (the stored chunk record: {"fa", "en"?, "evidence": {"en": {...}},
     "words"}), and the names: -> (units, records, names)."""
     p = _part(part)
+    if surface == "deck":
+        import wordreview
+        return wordreview.units(where)      # (a deck has no parts: its words have no order but how common they are)
     if surface == "text":
         return _text_units(where, p)
     if surface == "entry":
@@ -409,6 +417,14 @@ def _belongs(rec, ch):
 
 def _changed_mark(mark):
     return isinstance(mark, dict) and mark.get("outcome") == "changed"
+
+
+def levels_of(surface):
+    """{level: (its name, its sentence)}, lowest first, of a surface: a deck has no "everything" (lib/wordreview.py)."""
+    if surface == "deck":
+        import wordreview
+        return {k: (wordreview.LEVEL_NAME[k], wordreview.LEVEL_SAY[k]) for k in wordreview.LEVELS}
+    return {k: (LEVEL_NAME[k], LEVEL_SAY[k]) for k in LEVELS}
 
 
 def level_of(level):
@@ -552,6 +568,9 @@ def candidates(surface, where, us=None, recs=None, whole=None, level=None):
     level = level_of(level)
     if us is None:
         us, recs, _names = units(surface, where)
+    if surface == "deck":
+        import wordreview
+        return wordreview.candidates(us, recs, level if level in wordreview.LEVELS else wordreview.LEVELS[-1])
     live, glossed = _live(us, recs, level)
     cut = _fifth(whole if whole is not None else us, recs)
     common = _common(whole if whole is not None else us, recs) if level == "odd" else set()
@@ -603,6 +622,9 @@ def line_said(surface, where, us=None, recs=None, part=None):
     has not), "pair_key": "<code>-<gloss>", the id of its card in Settings -> Reading help}."""
     if us is None:
         us, recs, _names = units(surface, where, part)
+    if surface == "deck":           # its doubts are read from the pack itself: none is recorded, and none can be missing
+        own = sum(1 for u in us for ch in u["chunks"] if _own(recs.get("%s#%s" % (u["key"], ch["j"])), ch))
+        return {"recorded": None, "own": own, "pair_joint": True, "pair_doubt": True, "pair_key": where}
     n = own = 0
     for u in us:
         for ch in u["chunks"]:
@@ -656,7 +678,10 @@ def _chosen(surface, where, read, level, share, count):
     return cands, chosen, glossed
 
 
-def _lines(surface, read, chosen, level):
+def _lines(surface, where, read, chosen, level):
+    if surface == "deck":
+        import wordreview
+        return wordreview.lines(where, chosen)
     us, recs, _names, _whole, (code, gloss, variety) = read
     out, was, dicts = [], None, {}
     ids = {c["addr"]: "r%d" % (k + 1) for k, c in enumerate(chosen)}
@@ -678,7 +703,7 @@ def select(surface, where, share=None, count=None, part=None, level=None, older=
     level = level_of(level)
     read = _read(surface, where, part, older)
     cands, chosen, glossed = _chosen(surface, where, read, level, share, count)
-    lines = _lines(surface, read, chosen, level)
+    lines = _lines(surface, where, read, chosen, level)
     code, gloss, variety = read[4]
     return {"level": level, "chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
             "marked": sum(1 for c in cands if c["marked"]),
@@ -699,19 +724,20 @@ def offer(surface, where, share=None, count=None, part=None, level=None, older=F
     read = _read(surface, where, part, older)
     code, gloss, variety = read[4]
     out, glossed, marked = [], 0, 0
-    for lv in LEVELS:
+    say = levels_of(surface)
+    for lv in say:
         cands, chosen, glossed = _chosen(surface, where, read, lv, share, count)
         if lv == LEVELS[0]:
             marked = len(cands)
         # whole sentences of the sample, spread over the selection: a sentence's first passage has its translation
         step = max(1, len(chosen) // SAMPLE)
         some = chosen if step == 1 else [c for k in range(0, len(chosen), step * 8) for c in chosen[k:k + 8]]
-        lines = _lines(surface, read, some, lv)
+        lines = _lines(surface, where, read, some, lv)
         md = _review_md(surface, where, code, gloss, variety, read[2], len(chosen), part, lv, len(cands) - len(chosen),
                         chosen)
         base = tokens([], md)
         per = tokens(lines, md) - base
-        out.append({"id": lv, "name": LEVEL_NAME[lv], "say": LEVEL_SAY[lv], "chunks": len(chosen),
+        out.append({"id": lv, "name": say[lv][0], "say": say[lv][1], "chunks": len(chosen),
                     "of": len(cands), "tokens": int(round(base + per * len(chosen) / float(len(some)))) if some else 0})
     here = [(read[1].get("%s#%s" % (u["key"], ch["j"])), ch) for u in read[0] for ch in u["chunks"]
             if ch.get("inside", True) and ch["vals"].get("en", "").strip()]
@@ -721,7 +747,7 @@ def offer(surface, where, share=None, count=None, part=None, level=None, older=F
     then = units(surface, where, part)[1] if older else None        # the records as they are, before the person's word
     old = sum(1 for u in read[0] for ch in u["chunks"] if ch.get("inside", True) and ch["vals"].get("en", "").strip()
               and _lineless((then or read[1]).get("%s#%s" % (u["key"], ch["j"])), ch))
-    one = out[LEVELS.index(level_of(level))]
+    one = out[min(len(out) - 1, LEVELS.index(level_of(level)))]
     return {"levels": out, "most": COUNT_MOST, "glossed": glossed, "wrote": len(own), "marked": marked,
             "read": sum(1 for rec, _ch in here if _standing(rec) >= 0),
             "corrected": sum(1 for rec, ch in here if _standing(rec) == CHANGED and _belongs(rec, ch)),
@@ -897,7 +923,7 @@ def name_of(surface, where):
     if surface == "entry":
         eid = _entry_where(where)[2]
         return _sent_name(eid) if eid.startswith(SENT) else _entry_name(*_entry_said(where))
-    real = where if surface in STORED else os.path.realpath(where)
+    real = where if surface in NAMED else os.path.realpath(where)
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", os.path.basename(str(real).rstrip("/")))[:40].strip("-") or "text"
     return "%s-%s-%s" % (surface, base, hashlib.sha1(str(real).encode("utf-8")).hexdigest()[:6])
 
@@ -946,8 +972,9 @@ def _write_json(p, st):
     os.replace(tmp, p)
 
 
-WHAT = {"book": "a book", "video": "a video", "text": "a short text", "entry": "a dictionary entry"}
-NOUN = {"book": "book", "video": "video", "text": "text", "entry": "entry"}
+WHAT = {"book": "a book", "video": "a video", "text": "a short text", "entry": "a dictionary entry",
+        "deck": "a practice deck"}
+NOUN = {"book": "book", "video": "video", "text": "text", "entry": "entry", "deck": "deck"}
 
 
 def request(surface, where, code, gloss, variety, level=None):
@@ -995,6 +1022,9 @@ def _review_md(surface, where, code, gloss, variety, names, n, part=None, level=
         head = request(surface, where, code, gloss, variety, level)
     except Exception:                                   # noqa: BLE001 -- the folder still says what to do
         head = "Parseh request · parseh-review"
+    if surface == "deck":
+        import wordreview
+        return "\n".join(wordreview.review_md(head, L, G, variety, n, level_of(level), left, _signs_said(chosen))) + "\n"
     said, asks = skills.REVIEW_LEVELS[level_of(level)]
     lines = [head, "", "# Review of Parseh's glosses of %s" % WHAT[surface], "",
              "Language: %s (%s), glossed in %s (%s)%s." % (L.name, code, G.name, gloss,
@@ -1048,6 +1078,8 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None, le
     Answers in the folder not taken in yet are not thrown away unless `replace`.  ANOTHER PART while one is asked and
     not all taken in is refused, `replace` or not: the assistant may be writing that one's answers now."""
     level = level_of(level)
+    if level not in levels_of(surface):
+        raise Refused("no such level of review")
     st0 = _read_state(surface, where)
     open_ = [i for i in (st0.get("asked") or {}) if i not in set(st0.get("taken") or ())]
     if open_ and os.path.isdir(folder_of(surface, where)) and not _same_part(st0.get("part"), part):
@@ -1091,7 +1123,7 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None, le
     _write_state(surface, where, st)
     return {"ok": True, "folder": d, "chunks": len(got["lines"]), "glossed": got["glossed"],
             "doubtful": got["doubtful"], "tokens": got["tokens"], "part": part_said(surface, part),
-            "level": level, "level_name": LEVEL_NAME[level]}
+            "level": level, "level_name": levels_of(surface)[level][0]}
 
 
 # ------------------------------------------------------------------------------------------- the way back
@@ -1193,7 +1225,7 @@ def take(surface, where):
         if a["id"] in taken:
             continue
         seen[a["id"]] = a                               # a later line about the same passage wins
-    lock = pathlock.held(where) if surface not in STORED else _text_lock()
+    lock = pathlock.held(where) if surface not in NAMED else _text_lock()
     with lock:
         us, recs, _names = units(surface, where)
         live = {"%s#%s" % (u["key"], c["j"]): (u, c) for u in us for c in u["chunks"]}
@@ -1251,6 +1283,9 @@ class _text_lock(object):
 
 def _write(surface, where, items, recs, level):
     """One sentence's answers written -> (done [(rid, q, u, c, changes or None, a, the record before)], dropped)."""
+    if surface == "deck":
+        import wordreview
+        return wordreview.write(where, items, level)
     if surface in STORED:
         return _write_text(surface, where, items, level, recs)
     import glossregion as GR
@@ -1351,7 +1386,7 @@ def take_back(surface, where, n):
         raise Refused("no such change")
     if x.get("undone"):
         raise Refused("that change was taken back already")
-    lock = pathlock.held(where) if surface not in STORED else _text_lock()
+    lock = pathlock.held(where) if surface not in NAMED else _text_lock()
     with lock:
         us, recs, _names = units(surface, where)
         live = {"%s#%s" % (u["key"], c["j"]): (u, c) for u in us for c in u["chunks"]}
@@ -1360,7 +1395,10 @@ def take_back(surface, where, n):
             raise Refused("the passage is not in the text as it was")
         if any(_norm(c["vals"].get(f)) != _norm(v) for f, v in x["after"].items()):
             raise Refused("the gloss was changed again since: it is left as it is now")
-        if surface in STORED:
+        if surface == "deck":
+            import wordreview
+            wordreview.back(where, x)
+        elif surface in STORED:
             _back_text(surface, where, u, c, x)
         else:
             _back_surface(surface, where, u, c, x)
@@ -1422,7 +1460,7 @@ def state(surface, where):
     return {"ok": True, "folder": d if os.path.isdir(d) else None, "request": line,
             "asked": len(st.get("asked") or {}),
             "asked_part": part_said(surface, st.get("part")) if st.get("asked") else None,
-            "asked_level": LEVEL_NAME[level_of(st.get("level"))] if st.get("asked") else None,
+            "asked_level": levels_of(surface)[level_of(st.get("level"))][0] if st.get("asked") else None,
             "asked_at": level_of(st.get("level")) if st.get("asked") else None,
             "waiting": _waiting(surface, where) if st.get("asked") else 0,
             "applied": [_shown(x) for x in st.get("applied") or ()]}

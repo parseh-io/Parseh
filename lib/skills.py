@@ -74,11 +74,12 @@ WHAT = {"book-region": "a stretch of a book", "video-region": "a stretch of a vi
         "video-new": "a video from scratch", "studio-doc": "a document",
         "studio-exercises": "exercises for a page", "book-new": "a book made in place",
         "book-review": "the glosses of a book", "video-review": "the glosses of a video",
-        "text-review": "the glosses of a short text", "entry-review": "the glosses of a dictionary entry"}
+        "text-review": "the glosses of a short text", "entry-review": "the glosses of a dictionary entry",
+        "deck-review": "the least sure meanings of a practice deck"}
 SKILL_OF = {"book-region": "parseh-gloss", "video-region": "parseh-gloss", "video-new": "parseh-gloss",
             "studio-doc": "parseh-markdown", "studio-exercises": "parseh-markdown", "book-new": "parseh-book",
             "book-review": "parseh-review", "video-review": "parseh-review", "text-review": "parseh-review",
-            "entry-review": "parseh-review"}
+            "entry-review": "parseh-review", "deck-review": "parseh-review"}
 DESCRIPTIONS = {
     "parseh-gloss": "Glosses the chunks of a book or a video as Parseh's JSON: fill, per field, re-gloss, or a whole "
                     "video. Use when a message begins 'Parseh request · parseh-gloss'.",
@@ -97,8 +98,8 @@ WHAT_IT_DOES = {
     "parseh-book": "Makes a book in place from its original text: the method, step by step, for an agent that works "
                    "in the book's folder.",
     "parseh-review": "Has an AI assistant review the glosses Parseh wrote itself, in a folder Parseh prepares, at the level "
-                     "you choose: only the doubtful ones, also the odd ones, or every one. Books, videos, short texts "
-                     "and dictionary entries.",
+                     "you choose: only the doubtful ones, also the odd ones, or every one. Books, videos, short texts, "
+                     "dictionary entries and practice decks.",
 }
 
 
@@ -1144,6 +1145,22 @@ def _build_review():
     for k, say in REVIEW_CLASSES:
         lines.append("- `%s`: %s" % (k, say))
     lines += [
+        "",
+        "## A practice deck",
+        "",
+        "Where the header says `%s`, the folder is not a text: each line of chunks.jsonl is one WORD of a deck of flash "
+        "cards with one of its meanings, `now.en`, that Parseh was not sure of. Judge whether a learner should be taught "
+        "that meaning for that word, as REVIEW.md says; the verdicts and the levels are the same." % WHAT["deck-review"],
+        "",
+        "- `fa`: the word in its dictionary form; `pos`: what kind of word it is; `others`: its other meanings in the deck, "
+        "each with a card of its own: never say one of them again.",
+        "- `dict`: what the dictionary and Parseh's written entries say of it. `sentences`: public sentences with the word "
+        "between `⟦` and `⟧` (`s`), each with its translation (`tl`); `for` where it was filed under another of the word's "
+        "meanings, or under none. A sentence may hold another word of the same spelling: the meaning it gave is then wrong.",
+        "- `en` is a flash card's meaning: a word or two in the dictionary form (`to put`, `respect`), at most 120 "
+        "characters, never a sentence's translation, no note. There is no `tr`, `voc` or `kana` to answer.",
+        "- A word whose meaning is wrong and whose right one is among `others` already: give the next commonest meaning "
+        "it has; where it has none, `keep`.",
         "",
         "## The answer",
         "",

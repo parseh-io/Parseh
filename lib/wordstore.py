@@ -532,14 +532,15 @@ def _open_pack(code, gloss):
     if not os.path.isfile(path):
         return None
     try:
-        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False)
+        import wordfixes                                       # noqa: E402  (it imports this module)
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False, factory=wordfixes.Pack)
         r = c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
     except sqlite3.Error:
         return None
     if not r or str(r[0]) != str(wordpack.PACK_FORMAT):
         c.close()
         return None
-    return c
+    return wordfixes.onto(c, code, gloss)       # the meanings the person's reviews corrected (a0.8.11)
 
 
 def _no_pack(code, gloss):
@@ -2125,6 +2126,8 @@ def add_word(code, gloss, text):
             for (k2,) in c.execute("SELECT key FROM trans WHERE trans IN (?, ?) OR lower(shown) = ? "
                                    "GROUP BY key ORDER BY max(n) DESC LIMIT 12", (g, g2, text.lower())):
                 hits.append((k2, "meaning"))
+            hits += [(k2, "meaning") for k2, fx in sorted((getattr(c, "fixes", None) or {}).items())
+                     if any(wordgen.fold_text(d["now"], gloss) == g for d in fx.values())]
             for k2, by in hits:
                 if k2 in seen:
                     continue
@@ -2743,7 +2746,7 @@ def _pack_words(c, code, gloss, keys):
     the door hides), kept per pack file."""
     path = wordpack.path_for(code, gloss)
     st = os.stat(path)
-    mark = (st.st_mtime_ns, st.st_size)
+    mark = (st.st_mtime_ns, st.st_size, getattr(c, "stamp", ()))
     got = _MEANINGS.get(path)
     if got is None or got[0] != mark:
         got = _MEANINGS[path] = (mark, {})

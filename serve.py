@@ -8903,19 +8903,20 @@ class Handler(SimpleHTTPRequestHandler):
         import glossreview
         share, count, part, level = body.get("share"), body.get("count"), body.get("part"), body.get("level")
         older = body.get("older") is True
+        said = Handler.REVIEW_ON_A_COMPUTER.replace("the glosses", "the meanings") if surface == "deck" else Handler.REVIEW_ON_A_COMPUTER
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
                 else "text:%s" % where if surface == "text" else None)
         try:
             # an entry's jobs are found again by its content, never by its row, which another build gives another word
-            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else where)
+            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else "deck:%s" % where if surface == "deck" else where)
             code, gloss, variety = glossreview.language(surface, where)
             if what == "state":
-                st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],
+                st = {"ok": True, "device": True, "say": said, "applied": [],
                       "part": glossreview.part_said(surface, part),
                       **glossreview.offer(surface, where, share, count, part, level, older),
                       **glossreview.line_said(surface, where, part=part)}
                 who = syncjobs.who_can("review", {"surface": surface}) if syncjobs.switches()["send"] else []
-                every = {p["id"] for p in (syncjobs.who_can("review", {"level": "all"}) if who else ()) if p.get("can")}
+                every = {p["id"] for p in (syncjobs.who_can("review", {"surface": surface, "level": "all"}) if who else ()) if p.get("can")}
                 st["sends"] = [dict({"id": p["id"], "name": p["name"]}, **({} if p["id"] in every else {"doubted": True}))
                                for p in who if p.get("can") and at in (None, p["id"])]      # "doubted": an older Parseh, the lowest level alone
                 if at:
@@ -8939,15 +8940,18 @@ class Handler(SimpleHTTPRequestHandler):
                 if surface == "entry":
                     args.update(where=where, sentences=glossreview.entry_sentences(where),
                                 headword=glossreview.entry_headword(where))
+                if surface == "deck":       # the pair: the computer reads its own pack of it, the corrections come by sync
+                    args.update(where=where)
                 if surface in glossreview.STORED and what == "prepare":
                     args.update(records=glossreview.stored_records(surface, where))
                 if what == "prepare":
                     args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
-                names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
+                names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry",
+                         "deck": "the deck"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
                     names[surface], "\u201c%s\u201d" % args["headword"] if args.get("headword") else
                     os.path.basename(str(where).rstrip("/")).split(":")[-1])
-                return self._lend("review", args, Handler.REVIEW_ON_A_COMPUTER, title, unit, body)
+                return self._lend("review", args, said, title, unit, body)
         except glossreview.Refused as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)
         return self.send_json({"ok": False, "error": "This is done on the computer that prepared the review."}, 409)

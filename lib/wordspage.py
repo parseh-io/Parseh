@@ -615,6 +615,7 @@ def state(code, gloss, now=None, where=None):
         out["topics"] = tp.get("topics") or []
         out["topics_hidden"] = tp.get("hidden") or 0
         out["topic_min"] = tp.get("min_words") or wordstore.TOPIC_MIN
+        out["review"] = review_view(code, gloss)
     out["placement"] = wordstore.placement_rank(code, gloss) or None   # as this device counts it (a0.8.4)
     out.update(level_sources(code, gloss, studyable(ps)))
     # what only serves a build is not said on a device (its sentences serve the reading help alone)
@@ -1463,7 +1464,7 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     if out and first:
         out.insert(0, out.pop(first))
     notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], []),
-              "written": bool(m.get("written"))}
+              "written": bool(m.get("written")), "fixed": m.get("fixed") or None, "trans": m["trans"]}
              for m in meanings if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
     # THE WRITTEN ENTRIES (a0.8.7, lane written-use): an AI model's, checked, drawn apart from the dictionary's and
     # credited as what they are; each marked by the meaning the pack teaches with it, as a dictionary line is
@@ -1533,6 +1534,10 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     # (a word they brought is said to be in no dictionary once, above: its meanings then say only where they come from)
     said_not = "" if v.get("word_written") else "Not in the dictionary: "
     for x in v["notin"]:
+        if x.get("fixed"):          # a meaning corrected (a0.8.11, lib/wordfixes.py): what it was, and the way back
+            parts.append(fixed_html(x, v["key"], code, gloss))
+            parts.append(pics(x.get("pics"), x["shown"]))
+            continue
         whose = ("this card&rsquo;s meaning, &ldquo;%s&rdquo;," if x["this"] else
                  "its meaning, &ldquo;%s&rdquo;," if not said_not else "&ldquo;%s&rdquo;, also taught,") % esc(x["shown"])
         parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>%s%s comes from %s.</p>'
@@ -1598,6 +1603,27 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
         parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
     parts.append("</section>")
     return "".join(parts)
+
+
+def fixed_html(x, key, code, gloss):
+    """A meaning an AI assistant's review corrected (a0.8.11): said so wherever the word's meanings stand, with what the
+    pack says and its own Take back (words.js, [data-wd-fix-back])."""
+    f = x["fixed"]
+    return ('<p class="wd-dicts-notin wd-fixed%s" data-wd-fixed>%s &ldquo;%s&rdquo; was corrected by an AI assistant: the '
+            'pack says &ldquo;%s&rdquo;.%s <button type="button" class="wd-btn wd-small" data-wd-fix-back data-code="%s" '
+            'data-gloss="%s" data-key="%s" data-trans="%s">Take back</button></p>'
+            % (" wd-dl-this" if x["this"] else "", "This card&rsquo;s meaning," if x["this"] else "The meaning",
+               esc(x["shown"]), esc(f.get("was") or x["trans"]),
+               ' <span class="wd-dim">%s</span>' % esc(f["why"]) if f.get("why") else "",
+               esc(code), esc(gloss), esc(key), esc(x["trans"])))
+
+
+def review_view(code, gloss):
+    """The line under the pack (a0.8.11, lib/wordreview.py): how many meanings Parseh is least sure of, and how many are
+    corrected; None with no pack, or nothing to say."""
+    import wordreview
+    got = wordreview.summary(wordstore.pair_name(code, gloss))
+    return got if got and any(got.values()) else None
 
 
 def written_html(v, tl, page=False):
@@ -2301,7 +2327,8 @@ def pair_page(code, gloss):
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
         "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")},
-        extra=_wordlist_tags())
+        extra=_wordlist_tags() + \
+        '<script src="/lib/jobs.js" defer></script><script src="/lib/glossreview.js" defer></script>')
 
 
 def _wordlist_tags():
@@ -2373,6 +2400,8 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             parts.append('<li><b>%s</b> <span class="wd-dim">&middot; %d sentence%s%s</span></li>'
                          % (esc(s.get("shown") or s.get("trans")), s.get("n") or 0, "" if s.get("n") == 1 else "s",
                             " &middot; a unit of its own" if s.get("unit", "").count("|") else ""))
+            if s.get("fixed"):
+                parts.append("<li>%s</li>" % fixed_html(dict(s, this=False), w["key"], code, gloss))
         parts.append("</ul>")
     parts.append('<h2 class="wd-h2">Schedule</h2>')
     units = w.get("units") or []
@@ -2387,6 +2416,7 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             parts.append('<p class="wd-dim">Not studied yet.</p>')
     else:
         parts.append('<ul class="wd-list">')
+        corrected = {s["trans"]: s["shown"] for s in w.get("senses") or () if s.get("fixed")}
         for u in units:
             bits = [esc(u["stage"])]
             if u.get("retired"):
@@ -2399,6 +2429,7 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             if isinstance(u.get("added"), dict):
                 bits.append("added by you %s" % esc(on_day(when_said(u["added"].get("at") or ""))))
             name = u["key"].partition("|")[2]
+            name = corrected.get(name, name)
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
@@ -2783,7 +2814,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
 POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "chose", "types-check", "found")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "chose", "types-check", "found", "meaning-back")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -2795,6 +2826,16 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         except ValueError as e:
             raise PageError("the request is not JSON: %s" % e)
         return wordlist.api(h, method, what, _q(h), body if isinstance(body, dict) else {}, pair_of)
+    if what.startswith("review/"):
+        # THE PACK'S LEAST SURE MEANINGS, READ BY AN AI ASSISTANT (a0.8.11; lib/wordreview.py), by the door a book's has
+        if method != "POST":
+            return h._method_not_allowed()
+        try:
+            body = h._json_body()
+        except ValueError as e:
+            raise PageError("the request is not JSON: %s" % e)
+        body = body if isinstance(body, dict) else {}
+        return h._review("deck", wordstore.pair_name(*pair_of(body)), what[len("review/"):], body)
     import wordsafter
     if what in wordsafter.DOORS:
         # AFTER THE ANSWER (a0.8.3): the readers' dictionary door and a sentence's live reading -- lib/wordsafter.py
@@ -2876,6 +2917,11 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling")),
                             "spoken": bool(d.get("spoken"))})
     code, gloss = pair_of(body)
+    if what == "meaning-back":
+        # a corrected meaning taken back (a0.8.11): the pack's own again
+        import wordfixes
+        d = wordfixes.take_back(code, gloss, str(body.get("key") or ""), str(body.get("trans") or ""))
+        return h.send_json({"ok": True, "was": d["was"]})
     if what == "cram-next":
         # A CRAM'S EXERCISE (a0.8.5): made as a session makes it, and nothing written -- its own door, not a flag on next
         started()

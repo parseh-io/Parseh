@@ -4376,6 +4376,44 @@ sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/
   and dark, Android's back; the pair's card and the study page's ⓘ and door), `tests/words_own_study.mjs` (the
   study page and the pair's page: a computer and 320 px, light and dark; his sentence in front and earlier).
 
+## A meaning corrected (a0.8.11; `lib/wordreview.py`, `lib/wordfixes.py`)
+
+The pack chooses each word's meanings by rules, from the dictionary's senses and from what its sentences say, and some
+are wrong: धरना was taught as "earth", लगाना as "hard". **Have an AI assistant review the meanings…**, under the pack on
+the pair's page, gives the least sure ones to an assistant of the person's by the review a book has (docs/glossing.md "The
+review by an AI assistant"): the same folder, request, dialog and list with **Take back**, as the surface `deck`.
+
+**Which meanings are doubted** (`wordreview.why_doubted`; each only where the word's own gloss does not say the same):
+
+- `few`: no sense of the dictionary has it, and three sentences at most say it;
+- `late`: a sense of the dictionary's that is not its first, and one sentence at most says it.
+
+A written entry's meaning (checked when it was written) and a name are not asked about. Two levels: the first meaning of a
+word (what a card teaches first), and every doubtful one; no level sends every meaning. Of the Hindi pack of the public
+collections (built 2027-01-01 without the analyzer: 4,534 words, 3,811 meanings) the first is 168 meanings and the second
+436. The word's gloss is in the rule because without it the first would be 1,352, three in four of them simply the
+dictionary's first sense.
+
+**A line of the folder** is the word, its part of speech, the meaning now, its other meanings, the dictionary's lines the
+pack keeps, and up to three sentences of the meaning and two of the others, the word between ⟦ and ⟧. The skill has a
+section for it ("A practice deck").
+
+**Where an answer is kept.** `words/<pair>/meanings/<file>.json`, named by `<key>|<the meaning as the pack folds it>`
+(`wordstore.file_of`):
+
+    {"key", "trans", "head", "was", "now", "outcome": "changed" | "kept" | "back", "by": "assistant", "level", "why", "class", "at"}
+
+Never in the pack: a pack built again, fetched or deleted leaves it, and a pack whose word no longer has that meaning leaves
+it asleep. `kept` is not offered again at that level; `back` (Take back, in the review's list, on the word's page or
+under an answered card) gives the pack's meaning again and is offered again. Forgetting a word and resetting the pair
+leave the corrections: they are about the deck, not about what the person knows. The unit's key stays the pack's, so a
+word's progress is not touched.
+
+**How it is read.** `wordstore._open_pack` opens the pack as `wordfixes.Pack`, a connection that carries the pair's
+corrections; the readers of `lib/wordgen.py` show them: the meanings (so the cards, the options, what is accepted), the
+word marked in a translation, a harder word's gloss, the dictionary's block. A correction to another meaning (no word in
+common) also takes away the old meaning's pictures and the words that shared it.
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
@@ -4392,7 +4430,9 @@ As built (lane F; `lib/syncunits.py`, `lib/syncrules.py`, docs/sync.md "The Word
 | `words/<pair>/blocked.json` | `wordblock:<pair>` | `additions`, combined by union: never asked, not even a deletion |
 | `words/<pair>/sentences/<id>.json` (a0.8.5) | `wordsent:<pair>/<id>` | `choice`: the newest change wins; a change on one side beats a deletion on the other; "Words, Italian–English: your sentence «Il cane…»" |
 
-- Only these are units (with the sets of a0.8.4 and your own sentences of a0.8.5). Anything else in a pair's folder (a cache of due dates, a temporary file, a
+| `words/<pair>/meanings/<file>.json` (a0.8.11) | `wordmean:<pair>/<file>` | `choice`: the newest change wins; "Words, Hindi–English: the meaning of धरना (to put)" |
+
+- Only these are units (with the sets of a0.8.4, your own sentences of a0.8.5 and the corrected meanings of a0.8.11). Anything else in a pair's folder (a cache of due dates, a temporary file, a
   name `wordstore.file_of` never makes) is never carried; a folder that is not `<code>-<gloss>` is no pair.
   `syncunits.SHELVES["words"]` is `wordstore.WORDS_DIR` (serve.py passes it; the harnesses point it at their
   tree).

@@ -1439,13 +1439,16 @@ def _run_count(rec, say):
 # a folder, so the folder is made on a computer: "prepare" makes it there and answers where it is and the request to
 # send; "take" reads its answers in, as the computer's own page does.  One kind for a book, a video, a text and an
 # entry.  The corrected glosses come back as a glossing's do: by the exchange, a book's reader as the job's files.
-REVIEW_V = 2            # what a computer says it can prepare: true, the doubtful passages alone (a0.8.7); 2, every level
+REVIEW_V = 3            # what a computer says it can prepare: true, the doubtful passages alone (a0.8.7); 2, every level;
+                        # 3, a practice deck's meanings too (a0.8.11)
 
 
 def _need_review(caps, args):
     """A level above the first is never sent to a computer that would prepare the doubtful passages in its place; nor an
     entry to one that would take the row of that number in its own dictionary for it (a0.8.7: glossreview.sent_entry)."""
     n = caps.get("reviews")
+    if args.get("surface") == "deck":           # an older Parseh knows no deck's review
+        return bool(n) and n is not True and n >= 3
     return bool(n) and ((args.get("level") in (None, "", "doubted") and args.get("surface") != "entry")
                         or (n is not True and n >= 2))
 
@@ -1462,7 +1465,7 @@ def _run_review(rec, say):
     import glossreview
     a = rec["args"]
     surface, do, part = a.get("surface"), a.get("do"), a.get("part")
-    if surface not in ("book", "video", "text", "entry") or do not in ("prepare", "take"):
+    if surface not in ("book", "video", "text", "entry", "deck") or do not in ("prepare", "take"):
         raise JobFailed("not a review")
     try:
         if surface == "entry":
@@ -1471,6 +1474,8 @@ def _run_review(rec, say):
                 where = glossreview.sent_entry(where, a.get("headword"), a["sentences"])
         elif surface == "text":
             where = rec["unit"].split(":", 1)[1]
+        elif surface == "deck":                 # the pair: the meanings are this computer's pack's, the corrections sync
+            where = str(a.get("where") or "")
         else:
             where = syncunits.locate(rec["unit"]).where
         if surface in glossreview.STORED:
@@ -1484,6 +1489,9 @@ def _run_review(rec, say):
             if surface in glossreview.STORED:
                 out["sentences"] = _sentence_units(*glossreview._store_of(surface, where),
                                                    [u["s"] for u in glossreview.units(surface, where)[0]])
+            if surface == "deck":
+                import wordreview
+                out["sentences"] = wordreview.sync_units(where)
             return out
         say("Preparing the folder…")
         if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"),
@@ -2741,8 +2749,9 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 pulled = syncexchange.sync_from(pid, why="a text's glosses")
-    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry")):
-        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
+    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry"), ("review", "deck")):
+        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too (and a
+        # deck's corrected meanings are wordmean units):
         # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
         import syncexchange
         with contextlib.suppress(Exception):

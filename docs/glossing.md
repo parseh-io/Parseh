@@ -2266,7 +2266,8 @@ and reuse it across that book"). Texts keep none: a text is no gloss job's surfa
 
 The owner's answer to the gap between the new line and a large LLM: an outside agent reads Parseh's own glosses, as
 many as the person chooses, in a folder Parseh prepares, and corrects them. Parseh never launches it. One mechanism for
-a book, a video, a short text and a dictionary entry (`lib/glossreview.py`, the page script `lib/glossreview.js`, the
+a book, a video, a short text, a dictionary entry and, since a0.8.11, a practice deck's least sure meanings (surface
+`deck`, two levels of its own: docs/words.md "A meaning corrected") (`lib/glossreview.py`, the page script `lib/glossreview.js`, the
 skill `parseh-review` in `lib/skills.py`).
 
 - **It is offered wherever Parseh glossed** (a0.8.8), doubted or not: the button is never simply absent. Until a0.8.7
