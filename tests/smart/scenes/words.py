@@ -100,6 +100,7 @@ def stand(s, app=False, turkish=None):
     import wordpack
     import words_fixture
     import words_harness
+    import writtensource
     s.door(app=app)
     words_harness.point(s.tree)
     later("what was learnt")(lambda: {d.parent.name: {doc["head"] + ("|" + doc["trans"] if doc.get("trans") else ""): doc for doc in
@@ -120,6 +121,10 @@ def stand(s, app=False, turkish=None):
         meta = {"lang": code, "built": time.strftime("%Y-%m-%d"), "core": json.dumps(CORE), "corpus_built": (corpus.about(code, gloss) or {}).get("built", ""),
                 "corpus_cut": str(corpus.cut_rules(code, gloss)),
                 "dict_built": (lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else ""}
+        # (the written entries a pair has are put down as a build puts them down, wordpack.written_table: whichever pairs
+        # Parseh brings them for, a pack just built is not behind them)
+        has = json.loads((c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone() or ["{}"])[0] or "{}")
+        meta["has"] = json.dumps(dict(has, written=writtensource.stamp(code, gloss) or {}))
         c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", meta.items())
         c.commit()
         c.close()
