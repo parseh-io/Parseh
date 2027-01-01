@@ -75,6 +75,7 @@ class Bookkeeping(unittest.TestCase):
                     self.assertEqual(b["no_verdict"], fates["no verdict"], "band %d" % b["band"])
                     self.assertEqual(sum(b["thrown"].values()), sum(v for k, v in fates.items() if k.startswith("thrown")))
                     self.assertEqual(sum(b["skipped"].values()), sum(v for k, v in fates.items() if k.startswith("skipped")))
+                    self.assertEqual(b.get("taken_out_since", 0), sum(v for k, v in fates.items() if k.startswith("taken out")))
 
     def test_ledger_rows_name_a_recorded_count(self):
         for code, _rec, L, _D, _F, cs in self.each():

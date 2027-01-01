@@ -8,9 +8,10 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "written")
-MODS = ("common", "ledger", "keys")
+MODS = ("common", "ledger", "keys", "record", "takeout")
 KEYS = ("STATE", "DATA", "WORK", "DICT")
 
 
@@ -95,6 +96,47 @@ class Coverage(unittest.TestCase):
     def test_explained_is_the_entrys_own_meaning_met(self):
         """a: "used" 25 of 40 by "to use"; b: "cities" and "the city" 24 of 30; the thrown c and the gone `old` nothing"""
         self.assertEqual(self.figures()["explained"]["gaps"], 49)
+
+    def test_an_entry_the_look_up_made_needless_is_taken_out(self):
+        """a's entry explained 25 gaps and now explains 2: out, its ledger row and the band's record say so.  b's still
+        explains 24 and `old` was never seen to explain any: both stay.  Run twice, the files are the same"""
+        with mock.patch.dict(sys.modules, coverage=self.cov):       # the file of this folder, not the package of that name
+            import takeout
+        F = self.led.frontier("xx")
+        self.led.write_tsv(self.led.path("xx", "frontier.tsv"), self.led.FRONTIER_COLS, [dict(r, per1000="1") for r in F])
+        self.cov.keys.load_english(os.path.join(self.tmp, "DICT", "en.db"))
+        now = dict(self.english, a={"used": 2, "even so": 15})
+        got = takeout.which("xx", self.english, now)
+        self.assertEqual([(r["head"], a, b) for r, a, b in got], [("a", 25, 2)])
+        # b's meanings, "town" and "city": one is in the dictionary before the mend, both after: out, its gaps or not
+        lex = []
+        for k, says in enumerate((["town"], ["town", "a city"])):
+            lex.append(os.path.join(self.tmp, "lex%d.db" % k))
+            c = sqlite3.connect(lex[-1])
+            c.executescript("CREATE TABLE head (id INTEGER PRIMARY KEY, text TEXT, kind TEXT); CREATE TABLE sense (id INTEGER PRIMARY"
+                            " KEY, head_id INTEGER, origin TEXT, definition TEXT); CREATE TABLE equivalent (sense_id INTEGER, text"
+                            " TEXT); INSERT INTO head VALUES (1, 'b', 'word'); INSERT INTO sense VALUES (9, 1, 'own', 'town ; city');")
+            c.executemany("INSERT INTO sense VALUES (?, 1, 'bilingual', ?)", list(enumerate(says)))
+            c.commit()
+            c.close()
+        self.assertEqual([r["head"] for r, _a, _b in takeout.which("xx", self.english, self.english, lex)], ["b"])
+        self.assertEqual(takeout.which("xx", self.english, self.english, lex[:1] * 2), [])
+        import record
+        for b in (1, 2):
+            record.set_band("xx", {"band": b, "heads": 3 if b == 1 else 1, "kept": 1, "mended": 2 - b, "kept_share": 0.5})
+        self.assertEqual(takeout.take_out("xx", {"a"}, "the look-up shows it"), 1)
+        data = os.path.join(self.tmp, "DATA", "xx-en.written.tsv")
+        with open(data, encoding="utf-8") as f:
+            once = f.read()
+        self.assertEqual([x.split("\t")[0] for x in once.splitlines()], ["head", "old", "b"])
+        self.assertEqual([r["fate"] for r in self.led.ledger("xx")],
+                         ["taken out: the look-up shows it", "mended", "thrown: adds nothing", "kept"])
+        b1 = record.load("xx")["bands"][0]
+        self.assertEqual((b1["kept"], b1["mended"], b1["kept_share"], b1["taken_out_since"]), (0, 1, 0.5, 1))
+        self.assertEqual(takeout.which("xx", self.english, now), [])
+        self.assertEqual(takeout.take_out("xx", {"a"}, "again"), 0)
+        with open(data, encoding="utf-8") as f:
+            self.assertEqual(f.read(), once)
 
     def test_an_entry_taken_in_after_the_figures_is_not_passed_over(self):
         self.cov.keep("xx")
