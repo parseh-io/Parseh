@@ -65,6 +65,37 @@ def own_paths(code):
     return [os.path.join(DICT_DIR, "%s.own.%s.db" % (code, k)) for k in OWN.get(code, ("wiktionary",))]
 
 
+def dictionary_paths(code):
+    """every dictionary a count rests on: the pair's own, the English one (its tables of senses and of forms) and the
+    language's"""
+    return [os.path.join(DICT_DIR, "%s.db" % code), os.path.join(DICT_DIR, "en.db")] + own_paths(code)
+
+
+def need_dictionaries(code):
+    """a count with one of them missing gives a list full of false gaps and says nothing: refused, by name"""
+    gone = [p for p in dictionary_paths(code) if not os.path.exists(p)]
+    if gone:
+        raise SystemExit("no count of %s without %s (PARSEH_WRITTEN_DICT names the folder)" % (code, ", ".join(gone)))
+
+
+def dictionaries(code):
+    """what the record of a count says of each dictionary: its name, size, when it was built, its sha256"""
+    import datetime
+    import hashlib
+    out = []
+    for p in dictionary_paths(code):
+        if not os.path.exists(p):
+            continue
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for part in iter(lambda: f.read(1 << 20), b""):
+                h.update(part)
+        st = os.stat(p)
+        out.append({"name": os.path.basename(p), "bytes": st.st_size, "sha256": h.hexdigest(),
+                    "modified": datetime.datetime.fromtimestamp(st.st_mtime).astimezone().isoformat(timespec="minutes")})
+    return out
+
+
 def work(code):
     p = os.path.join(WORK_ROOT, code)
     os.makedirs(p, exist_ok=True)

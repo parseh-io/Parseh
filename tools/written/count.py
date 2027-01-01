@@ -4,9 +4,12 @@
 
 Over the pair's own collections of human translations (pair = Tatoeba, xpair = the other collections; read-only), IBM
 Model 1 both ways (the Words door's own lib/wordalign.py, its train and links) says which English words a word of the
-sentence went to. An occurrence is a GAP when those English words (content words, 5-letter stems as rare.py) are
+sentence went to. An occurrence is a GAP when those English words (content words, by keys.ekeys) are
 among none of the dictionary's senses for the word: glosslexicon.senses of the form and of its lemma(s) by the own
 dictionary's form table. A word with no sense at all counts its every aligned occurrence as a gap.
+A headword that is ALSO a form of another word (Catalan sap, a heather, and "knows", of saber) is tested against both,
+and counted under the other where its sentences mean the other more often (form_lemmas).
+The own-language dictionary's definitions are no English: they answer no gap (the lexicon holds them since a0.8.10).
 Counts are kept per lemma (the form table's; else the form), with the forms met and the gap sentences.
 
 Then the pilot's development glosses (rare-<pair>.entries.jsonl: the pilot's LLM meaning matched against the same
@@ -28,6 +31,8 @@ import keys as rare  # noqa: E402
 lookup.DICT_DIR = common.DICT_DIR
 
 code = sys.argv[1]
+common.need_dictionaries(code)
+rare.load_english(os.path.join(common.DICT_DIR, "en.db"))
 out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].isdigit() else os.path.join(common.work(code), "count-%s.json" % code)
 MAXP = int(sys.argv[-1]) if len(sys.argv) > 2 and sys.argv[-1].isdigit() else 10 ** 9   # the whole of each collection
 if code in common.CUTTER:             # a language the line's cutter cuts (DATA): its own count, the rest of this file's not run
@@ -50,38 +55,7 @@ for _oc in own:
 # aligned English made only of auxiliaries is the grammar of a tense, not a meaning the dictionary lacks
 AUX = set("be is are was were been being am have has had having do does did will would shall should can could may might "
           "must".split())
-STOP = set("the a an of to in on at by for with from is are was were be been am it its this that these those and or "
-           "but as so if than then there here he she they we you i me him her them us my your his our their s t d ll "
-           "m re ve".split())
-IRR_EN = {}
-for base, forms in [("say", "said says"), ("tell", "told"), ("go", "went gone goes"), ("do", "did done does"),
-                    ("give", "gave given"), ("come", "came"), ("see", "saw seen"), ("know", "knew known"),
-                    ("buy", "bought"), ("think", "thought"), ("take", "took taken"), ("make", "made"),
-                    ("get", "got gotten"), ("find", "found"), ("leave", "left"), ("feel", "felt"), ("bring", "brought"),
-                    ("begin", "began begun"), ("keep", "kept"), ("hold", "held"), ("write", "wrote written"),
-                    ("stand", "stood"), ("hear", "heard"), ("let", "lets"), ("mean", "meant"), ("meet", "met"),
-                    ("run", "ran"), ("pay", "paid"), ("sit", "sat"), ("speak", "spoke spoken"), ("lie", "lay lain"),
-                    ("lead", "led"), ("read", "reads"), ("grow", "grew grown"), ("lose", "lost"), ("fall", "fell fallen"),
-                    ("send", "sent"), ("build", "built"), ("understand", "understood"), ("draw", "drew drawn"),
-                    ("break", "broke broken"), ("spend", "spent"), ("rise", "rose risen"), ("drive", "drove driven"),
-                    ("wear", "wore worn"), ("choose", "chose chosen"), ("eat", "ate eaten"), ("drink", "drank drunk"),
-                    ("sing", "sang sung"), ("swim", "swam swum"), ("fly", "flew flown"), ("forget", "forgot forgotten"),
-                    ("sell", "sold"), ("teach", "taught"), ("catch", "caught"), ("fight", "fought"), ("win", "won"),
-                    ("sleep", "slept"), ("hang", "hung"), ("shoot", "shot"), ("throw", "threw thrown"),
-                    ("wake", "woke woken"), ("steal", "stole stolen"), ("hide", "hid hidden"), ("bite", "bit bitten"),
-                    ("ride", "rode ridden"), ("be", "was were been is are am"), ("have", "had has"),
-                    ("can", "could"), ("will", "would"), ("shall", "should"), ("may", "might"),
-                    ("child", "children"), ("man", "men"), ("woman", "women"), ("person", "people"), ("foot", "feet"),
-                    ("tooth", "teeth"), ("mouse", "mice")]:
-    for f in forms.split():
-        IRR_EN[f] = base
-
-
-def ekey(w):
-    """an English word's key: its base if irregular, then rare.key's 5-letter stem"""
-    return rare.key(IRR_EN.get(w, w))
-
-
+STOP = rare.STOP
 NEG = {"don": "do", "didn": "do", "doesn": "do", "isn": "be", "wasn": "be", "weren": "be", "aren": "be", "ain": "be",
        "won": "will", "wouldn": "will", "couldn": "can", "shouldn": "shall", "haven": "have", "hasn": "have",
        "hadn": "have", "mustn": "must", "needn": "need"}   # "didn't" is not + do
@@ -232,6 +206,12 @@ CLOSED = set("adp postp prep particle part conj cconj sconj pron det".split())
 FORMOF = re.compile(r"(?:form|plural|spelling|inflection|participle|stem|case|tense|singular|imperative) of ([^\s(),;“]+)")
 
 
+def english(ss):
+    """the senses that say something in English: one of the language's own dictionary counts by its equivalents alone"""
+    return [dict(s, definition="") if s.get("origin") == "own" else s for s in ss
+            if s.get("origin") != "own" or s.get("equivalents")]
+
+
 def dict_keys(w):
     if w not in _keys:
         pool, have, closed = set(), False, False
@@ -240,24 +220,37 @@ def dict_keys(w):
                 ss = glosslexicon.senses(code, "en", h)
             except Exception:  # noqa: BLE001
                 ss = []
+            ss = english(ss)
             have = have or bool(ss)
             closed = closed or any((x.get("pos") or "") in CLOSED for x in ss)
             for s0 in list(ss):   # "nuqtaless form of मौक़ा", "plural of …": the senses of the word it names
                 m = FORMOF.search(s0.get("definition") or "")
                 if m and m.group(1) != h:
                     try:
-                        ss = ss + glosslexicon.senses(code, "en", m.group(1))
+                        ss = ss + english(glosslexicon.senses(code, "en", m.group(1)))
                     except Exception:  # noqa: BLE001
                         pass
             for s in ss:
                 for q in s.get("equivalents") or []:
-                    pool |= {ekey(x) for x in rare.words(q.get("text"))}
-                pool |= {ekey(x) for x in rare.words(s.get("definition"))}
+                    pool |= rare.text_keys(q.get("text"))
+                pool |= rare.text_keys(s.get("definition"))
         _keys[w] = (have, pool)
         _closed[w] = closed
     return _keys[w]
 
 
+def form_lemmas(w):
+    """the other words a headword is a form of, by the own dictionary's form table, where the dictionary has senses for
+    them too; none for a language written without spaces (its cut already chose the word)"""
+    if UNSPACED or w not in LEXH:
+        return []
+    ls = OWNFORM.get(w, [])
+    if code == "ar":
+        ls = [HARAKAT.sub("", l) for l in ls]
+    return [l for l in dict.fromkeys(ls) if l != w and l in LEXH]
+
+
+own_hit, lem_hit = collections.Counter(), collections.defaultdict(collections.Counter)   # which reading the sentences mean
 occ, gap, name = collections.Counter(), collections.Counter(), collections.Counter()
 RUN = 0                               # running words of the language's side, every token of its script
 seen = collections.Counter()          # the second source: heads met in running text, aligned or not
@@ -298,11 +291,32 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
         name[head] += bool(caps) and len(caps) == len([j for j in js if T[n][j] not in STOP])
         forms[head][w] += 1
         have, pool = dict_keys(w)
-        if not have or not ({ekey(x) for x in en} & pool):
+        ks = {k for x in en for k in rare.ekeys(x)}
+        met = have and bool(ks & pool)
+        fl = form_lemmas(w)
+        if fl:
+            own_hit[w] += met
+            for l in fl:
+                if ks & dict_keys(l)[1]:
+                    lem_hit[w][l] += 1
+                    met = True
+        if not met:
             gap[head] += 1
             eng[head][" ".join(en)] += 1
             if len(ex[head]) < 6:
                 ex[head].append({"id": ref, "text": s, "trans": t})
+moved = []
+for w in list(occ):                   # a form whose sentences mean the other word more often than itself: counted there
+    top = lem_hit[w].most_common(1) if w in lem_hit else []
+    if top and top[0][1] > own_hit[w]:
+        l = top[0][0]
+        moved.append((w, l, gap[w]))
+        for cn in (occ, gap, name):
+            cn[l] += cn.pop(w, 0)
+        for cn in (forms, eng):
+            cn[l].update(cn.pop(w, {}))
+        ex[l] = (ex[l] + ex.pop(w, []))[:6]
+print(code, "headwords counted under the word they are a form of", len(moved), "with gaps", sum(g for _w, _l, g in moved), flush=True)
 NA = len(rows)
 heads, noise = {}, []
 for h, g in gap.items():
@@ -357,10 +371,16 @@ json.dump({"code": code, "pairs": len(rows), "running_words": RUN,
            "gap_occurrences_all": sum(gap.values()), "gap_occurrences_listed": sum(x["gaps"] for x in L if x["source"] == "alignment"),
            "gap_by_head": dict(gap.most_common()), "occ_by_head": {h: occ[h] for h in gap}, "seen_by_head": {h: seen[h] for h in gap}, "seen_top": seen.most_common(20000),
            "listed": [x["head"] for x in L if x["source"] == "alignment"],
+           # the English each head's gaps went to, whole (coverage.py: what an entry's meanings explain)
+           "english_by_head": {h: dict(eng[h]) for h in gap if gap[h] >= 3},
            "second_source": second}, open(out.replace(".json", ".stats.json"), "w", encoding="utf-8"), ensure_ascii=False)
 for r, x in enumerate(L, 1):
     x["rank"] = r
-json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "heads": L}, open(out, "w", encoding="utf-8"),
+steps = [{"step": "align"}, {"step": "English words met by the English dictionary's forms (keys.ekeys)"},
+         {"step": "a headword that is another word's form tested against both, counted where its sentences mean it", "changed": len(moved)},
+         {"step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"}, {"step": "closed-class noise", "removed": len(noise)}]
+json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "steps": steps,
+           "dictionaries": common.dictionaries(code), "heads": L}, open(out, "w", encoding="utf-8"),
           ensure_ascii=False, indent=0)
 print(code, "gap list", len(L), "alignment", sum(1 for x in L if x["source"] == "alignment"), "pilot", sum(1 for x in L if x["source"] == "pilot"),
       "pilot units", units, "closed-class noise set aside", len(noise), "dict-silent", sum(1 for x in L if not x["dict_any"]))
