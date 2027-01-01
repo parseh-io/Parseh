@@ -48,9 +48,12 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
   own Parseh, if there is one, is neither used nor touched.
 - **Python 3.9 or newer.** Linux and macOS: `python3 --version` says it. Windows: from
   [python.org](https://www.python.org/downloads/), and there every line on this page begins with `py` in the place of `python3`.
-- **Room on the disk:** about @ROOM@ GB for the first pair. @ROOMSAY@
-- **Memory:** @MEMORY@ GB free, for the sentence model.
-- **Time.** @TIMESAY@
+- **Room on the disk:** about 11 GB for the first pair, while it works. Some 6 GB of it stay in `work/` for the next pairs, which then need
+  much less: Turkish after Japanese asked for 2.5 GB. Each pack takes 0.2 GB more, in `built/`.
+- **Memory:** 4 GB free, for the sentence model. The most it was seen to use is 3.2 GB.
+- **Time.** Hours. Two pairs were built to measure it, on a fast desktop computer that was busy with other work too: Japanese took 2 hours,
+  Turkish 4 and a half, and the first downloads some 15 minutes more. [The times of each step](#time) are below. A slower computer takes longer; how
+  much was not measured.
 - **The internet**, for the first part only. The first pair downloads about 7 GB: half of it is the English dictionary,
   a third the sentence model. The next pairs use both again.
 - **For Turkish**, a C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
@@ -95,11 +98,30 @@ Three words can be added to the line that builds:
 python3 pack.py tr en --check
 ```
 
-@CHECK@
+```text
+Turkish to English, with Parseh a0.8.11
 
-The lines at the top are what the pack is made from. *here, from 2027-01-01* is a download that is used again. The last lines matter most: the
-room, the time this pair took the last time, and whether publishing will be possible from this computer. If something is missing, a compiler or
-memory or room, it is said here, each with what to do.
+  the dictionary of Turkish                to fetch, 463 MB
+  the dictionary of English                to fetch, 3.43 GB
+  the sentences                            to fetch, 80 MB
+  ARASAAC's words for its pictograms       to fetch, 13 MB
+  WordNet's classes and synonyms           to fetch, 16 MB
+  the analyzer starlang                    to fetch, 75 MB
+  the analyzer udpipe                      to fetch, 11 MB
+  the sentence model (LaBSE)               to fetch, 2.18 GB
+  how common each word is                  to fetch, 712 KB, only if the sentences are few
+  Parseh's own programs                    to fetch, 900 MB
+
+  To download: 7.17 GB. Room needed: about 10.84 GB; this disk has 323.76 GB free.
+  Time: hours, for some pairs. It can be stopped (Ctrl-C) and goes on with the same line.
+  Publishing: possible from here.
+
+Nothing was started: this was a check. To build it: python3 pack.py tr en
+```
+
+The lines at the top are what the pack is made from. A download that is used again says *here, from* and its day. The last lines matter most:
+the room, the time (once the pair was built here, it says how long it took the last time), and whether publishing will be possible from this computer.
+If something is missing, a compiler or memory or room, it is said here, each with what to do.
 
 ## Building one
 
@@ -107,9 +129,31 @@ memory or room, it is said here, each with what to do.
 python3 pack.py tr en
 ```
 
-It says the same as `--check`, and starts. Every step prints a line when it begins and another when it ends:
+It says the same as `--check`, and starts. Every step prints a line when it begins and another when it ends. This is
+Japanese, built after Turkish: most of its downloads were there already.
 
-@BUILDING@
+```text
+Building
+  Parseh's own programs
+    ended 19:18, after 0 s, 53 MB of memory
+  the dictionary of Japanese                           here, from 2027-01-01
+  the dictionary of English                            here, from 2027-01-01
+  the sentences, 116 MB
+    ended 19:21, after 3 min, 1.24 GB of memory
+  ARASAAC's words for its pictograms                   here, from 2027-01-01
+  WordNet's classes and synonyms                       here, from 2027-01-01
+  the sentence model (LaBSE)                           here, from 2027-01-01
+  the pack itself
+    ended 21:20, after 1 h 58 min, 3.07 GB of memory
+  the list of sounds, for its own file
+    ended 21:20, after 0 s, 29 MB of memory
+  the files to publish, and the guard
+    ended 21:21, after 53 s, 813 MB of memory
+  the pack tried, as somebody who just got it would
+    ended 21:21, after 11 s, 211 MB of memory
+```
+
+While a step works, the line under it moves, so you see that it is alive: `24 s   44%  1338 MB of 3431 MB`.
 
 What the steps are:
 
@@ -118,25 +162,110 @@ What the steps are:
    names it.
 3. **The pack itself**: the long step. Every word is given its level, meanings and sentences; the analyzer reads each
    sentence; the model compares each with its translation.
-4. **The list of sounds**, for Persian only: how a word is said where no dictionary says it.
+4. **The list of sounds**, for Persian only: how a word is said where no dictionary says it. For another language this step ends at once.
 5. **The files to publish, and the guard.** The pack is divided by licence into its files. Then the *guard* reads them, and stops
    everything if they hold a source nobody has read the licence of, a source that changed its licence, a folder of this computer, or a
    sentence of somebody's book.
 6. **The pack tried.** The files are put together in an empty place, as on a device that has just downloaded them, and some hundreds of
    exercises are made from them, of every kind. One fault, and the pack is not offered for publishing.
 
+### How long each step takes {#time}
+
+Measured on 1 January 2027, on a desktop computer with a processor of 24 threads (an Intel Core i9-12900K) and 64 GB of memory. **It was busy with other
+work all the time**: for Turkish between 13 and 50 programs at once wanted its 24 threads, for Japanese between 7 and 31. The
+same computer left alone was not measured.
+
+| Step | Turkish to English | Japanese to English |
+|---|---|---|
+| Parseh's own programs | 53 s | there already |
+| the dictionary of the language | 1 min | 22 s |
+| the dictionary of English | 4 min | 2 min |
+| the sentences | 3 min | 3 min |
+| ARASAAC's words, WordNet | 29 s | there already |
+| the analyzers | 4 min | it has none to fetch |
+| the sentence model | 2 min | there already |
+| **the pack itself** | **4 h 30 min** | **1 h 58 min** |
+| the files to publish, and the guard | 21 s | 53 s |
+| the pack tried | 10 s | 11 s |
+
+Inside the long step, the sentence model took 1 h 53 min of Turkish and 33 min of Japanese, for nearly as many sentences (156,000 and 151,000):
+most of the difference is how busy the computer was. Choosing each word's sentences took 2 h 14 min and 1 h 23 min. So for a night's work close what else is
+running. The Turkish one was built with the Parseh of that morning (commit `d033e0349e`), the Japanese one with that of the evening (`c917110767`), both
+before a0.8.11 was released.
+
 ### Stopping, and going on
 
 Press **Ctrl-C** at any moment, close the terminal, or lose the power. Then type the same line:
 
-@RESUME@
+```text
+  This goes on from where it stopped (begun 2027-01-01 21:27).
+
+Turkish to English, with Parseh a0.8.11
+
+  the dictionary of Turkish                here, from 2027-01-01
+  the dictionary of English                to fetch, the 1.84 GB left of 3.43 GB
+  the sentences                            to fetch, 80 MB
+  …
+
+Building
+  Parseh's own programs                                done already, 2027-01-01 21:27
+  the dictionary of Turkish                            here, from 2027-01-01
+  the dictionary of English, 3.43 GB
+```
 
 The steps that had ended are not done again, and a download cut in the middle goes on from where it was. Only the long step begins again from its
 start, and quicker: what the sentence model had said is kept. A run that was begun with one Parseh ends with it, even if a newer one came out.
 
 ## Reading the report
 
-@REPORT@
+This is the Japanese one, with three of its ten exercises:
+
+```text
+Japanese to English, ja-en-2027-01-01
+=====================================
+
+  level   words   ready   sentences   pictures
+  -----   -----   -----   ---------   --------
+      1     491   yes         4,514        233
+      2     993   yes         9,180        484
+      3   1,494   yes        13,958        643
+      4   2,986   yes        22,458      1,063
+      5   5,971   yes        27,613      1,645
+      6  13,627   yes        25,509      2,579
+    all  25,562              103,232      6,647
+
+  ja-en.pict.db              1 MB, 574 KB to download
+  ja-en.words.db           121 MB, 40 MB to download
+
+  Nothing is published for this pair yet.
+
+  Tried: 1,182 exercises were made from the published files, none with a fault.
+    263 gloss card, 244 meaning choice, 192 bank cloze, 159 typed cloze, 144 full sentence, 68 picture card, 52 picture choice, 34 recall card, 26 build the sentence
+
+  Ten of them, to look at:
+
+   1. bank cloze, for the word ひろがる
+      Complete the sentence. The fire had spread to the next building before the firemen came. / 火は消防士が到着する前に、隣の建物へ____しまった。 / (pictogram 7292)
+      to choose from: 広がって | ほしがって | せまって | 参って
+      answer: 広がって
+   2. build the sentence, for the word 戸
+      Build the sentence. I made him open the door.
+      to choose from: 私 | は | 彼 | に | 戸 | を | 開けさせた。
+      answer: 私は彼に戸を開けさせた。
+  …
+   8. recall card, for the word 最初
+      Say it in Japanese: write the sentence, or think it, then show the answer. / Tom didn't speak French when I first met him.
+      answer: 最初に会ったとき、トムはフランス語が話せなかった。
+  …
+
+  Time and memory of each step:
+    environment                               0 s  53 MB
+    sentences:ja-en                         3 min  1.24 GB
+    build                              1 h 58 min  3.07 GB
+    sounds                                    0 s  29 MB
+    split                                    53 s  813 MB
+    try                                      11 s  211 MB
+```
 
 - **The levels.** *ready: yes* is a level with enough words that can be practised. A thin pair may have only one or two ready; that is
   what there is, and it may be published all the same.
