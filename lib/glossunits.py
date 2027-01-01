@@ -325,7 +325,7 @@ def _unit_grammar(code):
 class _Entries:
     """The dictionary's entries of several words, indexed by their pieces (folded), read once per language."""
 
-    def __init__(self, code, table=False):
+    def __init__(self, code, table=False, written=""):
         L = languages.get_or_default(code)
         self.L = L
         self.entry = {}                         # id -> (headword, pos, pieces folded)
@@ -352,10 +352,6 @@ class _Entries:
         for oid, head, kind, pos in _own_multiword(code):
             self._add(("own", oid), head, _own_pos(kind, pos), seen,
                       split=OWN_SPLIT)
-        # WRITTEN ENTRIES (lane `dict`'s trial, lib/written.py): the heads written once for what no source gives, one
-        # more list read as a dictionary's, keyed ("written", head); nothing at all while its switch is off
-        for head, pos in _written_multiword(code):
-            self._add(("written", head), head, _written_pos(pos), seen, split=OWN_SPLIT)
         # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
         # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
         # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
@@ -367,6 +363,11 @@ class _Entries:
         for head in (_table_multiword(code) if table else ()):
             self._add(("table", head), head, "verb" if _ends_in_verb(code, head) else "phrase", seen,
                       split=OWN_SPLIT)
+        # WRITTEN ENTRIES (lib/written.py): one more list read as a dictionary's, keyed ("written", head); only under a
+        # Guard, whose caller confirms each such unit against a translation of the sentence; last, so that a head
+        # another source gives is read as it was
+        for head, pos in (_written_multiword(code, written) if written else ()):
+            self._add(("written", head), head, _written_pos(pos), seen, split=OWN_SPLIT)
 
     def _article(self, piece):
         c = lookup._conn(self.L.code)
@@ -587,26 +588,18 @@ def _written_pos(pos):
     return UPOS_POS[pos][0] if pos in UPOS_POS and pos != "PROPN" else "name" if pos == "PROPN" else pos
 
 
-def _written_multiword(code):
-    """The written entries of several words for this language, any learner's language: [(head, pos)], nothing where
-    lib/written.py is absent, its switch off or no file is there."""
+def _written_multiword(code, gloss):
+    """The pair's written entries of several words: [(head, pos)], nothing where its switch is off or no file is there."""
     try:
         import written
     except ImportError:
         return ()
     try:
-        if not written.WRITTEN_ENTRIES or not written.DIR or not os.path.isdir(written.DIR):
-            return ()
-        out, L = {}, languages.get_or_default(code)
-        for name in sorted(os.listdir(written.DIR)):
-            if not (name.startswith(L.key + "-") and name.endswith(".written.tsv")):
-                continue
-            gloss = name[len(L.key) + 1:-len(".written.tsv")]
-            table = written.heads(code, gloss) if hasattr(written, "heads") else written._table(code, gloss)
-            for rows in table.values():
-                for r in rows:
-                    if OWN_SPLIT.search(r["head"].strip()):
-                        out.setdefault(r["head"].strip(), r.get("pos") or "")
+        out = {}
+        for rows in written.heads(code, gloss).values():
+            for r in rows:
+                if OWN_SPLIT.search(r["head"].strip()):
+                    out.setdefault(r["head"].strip(), r.get("pos") or "")
         return sorted(out.items())
     except Exception:           # a broken file is no file
         return ()
@@ -666,11 +659,6 @@ def _sources_stamp(code):
         out.append(tableheads.stamp(code))
     except Exception:
         out.append("")
-    try:
-        import written
-        out.append("w:%s" % written.DIR if written.WRITTEN_ENTRIES else "")
-    except Exception:
-        out.append("")
     out.append("g:%d" % len(_grammar_compounds(code)) if GRAMMAR_COMPOUNDS else "")
     return tuple(out)
 
@@ -679,6 +667,9 @@ def _sources_stamp(code):
 # a translation of the sentence (core's guard, translation_guard=True); a bare read joins none, whatever
 # tableheads.READ says, and is the same byte for byte as with the switch off
 _GUARD = contextvars.ContextVar("glossunits_translation_guard", default=False)
+# A Guard given as `translation_guard` lets the pair's written entries of several words join too (lib/written.py), less
+# the heads in `refused`: those the caller found no translation of the sentence to say.  A plain True joins none of them.
+Guard = collections.namedtuple("Guard", "gloss refused")
 
 
 def _entries(code):
@@ -688,10 +679,14 @@ def _entries(code):
     table = _GUARD.get()
     with _ENTRIES_LOCK:
         stamp = _sources_stamp(code)
-        key = (L.key,) + ((stamp[0] if table else ""),) + stamp[1:]
+        gloss = table.gloss if isinstance(table, Guard) else ""
+        if gloss:
+            import written
+        key = (L.key,) + ((stamp[0] if table else ""),) + stamp[1:] + (
+            (gloss, written.stamp_part(L.code, gloss)) if gloss else ())
         got = _ENTRIES.get(key)
         if got is None:
-            got = _ENTRIES[key] = _Entries(code, table=bool(table and stamp[0]))
+            got = _ENTRIES[key] = _Entries(code, table=bool(table and stamp[0]), written=gloss)
         return got
 
 
@@ -2260,7 +2255,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     """(`translation_guard`: the caller confirms every translation-table unit against a translation of the
     sentence, so those heads may join; without it none does.)"""
     _fresh_dictionaries()
-    token = _GUARD.set(bool(translation_guard))
+    token = _GUARD.set(translation_guard)
     try:
         return _read(code, sentence, analysis, register, gloss, endings, _keep, names, bounds)
     finally:
@@ -2526,6 +2521,7 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         present |= w.get("_exact") or set()
     place_all = R.get("_place", ())
     cands = set()
+    refused = getattr(_GUARD.get(), "refused", ())      # the written heads no translation of the sentence says (Guard)
     if R.get("ezafe"):
         # (the ezafe's object, below, holds a noun by spellings no key carries: there every entry with a piece in
         # the sentence is asked)
@@ -2542,6 +2538,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
     for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):
         head, pos, _first = ents.entry[eid]
+        if isinstance(eid, tuple) and eid[0] == "written" and head in refused:
+            continue
         matched = []
         for spelled in ents.spellings.get(eid, (_first,)):
             if any(p not in present and p not in place_all for p in spelled):
@@ -5762,7 +5760,7 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, _analysis_key(code, analysis), register or "",
-         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard),
+         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), guard,
          (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS))
     with _READS_LOCK:
         if k in _READS:
@@ -6071,12 +6069,14 @@ def _hi_auxiliaries(code, out, words, L):
             for aux, shape, key, meaning in HI_AUXILIARIES:
                 if aux not in heads:
                     continue
-                verb = _hi_verb_of(by_at, res[k - 1], shape, L)
+                v = res[k - 1]
+                last = dict(v, words=v["words"][-1:], span=v["pieces"][-1]) if v["kind"] == "compound-verb" else v
+                verb = _hi_verb_of(by_at, last, shape, L)
                 if verb is None:
                     continue
-                v = res[k - 1]
-                res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
-                                  kind="word")
+                if last is v:           # (a compound keeps its own entry: इस्तीफ़ा देना | पड़ा, "to resign" | had to)
+                    res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
+                                      kind="word")
                 res[k] = dict(u, kind="grammar", lemma=key, entry=_entry_of(None, key), source="rule", sure=True,
                               note=meaning)
                 break
@@ -6278,7 +6278,7 @@ def groups(code, sentence, analysis=None, variety=None, register=None, names=Non
     got = _kept(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     if not got:
         return []
-    us = units(code, sentence, analysis, variety, register, names, bounds)
+    us = units(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     at = {tuple(p): k for k, u in enumerate(us) for p in u["pieces"]}
     words = got["words"]
     out = []
@@ -6317,7 +6317,7 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
         norm = unicodedata.normalize("NFC", sentence)
         aid = _analysis_key(code, analysis)
         with _READS_LOCK:
-            found = sorted((b != want_b, (bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
+            found = sorted((b != want_b, bool(b or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
                            in enumerate(_READS.items())
                            if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm,
                                                             (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS)))

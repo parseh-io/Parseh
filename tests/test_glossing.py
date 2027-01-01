@@ -2935,10 +2935,10 @@ class DoubtStored(unittest.TestCase):
         self.assertNotIn("written_sense", G.doubt_stored(self.SHARE, [3, 5]))
         words = [{"unit": {}, "evidence": {"proofs": p}} for p in (["written"], ["dictionary", "written"], [])]
         import written
-        with mock.patch.object(written, "BESIDE_SOURCES", True):
-            self.assertEqual(G._written_sense(words, [0, 1, 2]), [0])
-        with mock.patch.object(written, "BESIDE_SOURCES", False):
-            self.assertIsNone(G._written_sense(words, [0, 1, 2]))
+        with mock.patch.multiple(written, WRITTEN_ENTRIES=True, BESIDE_SOURCES=True):
+            self.assertEqual(G._written_sense("fa", "en", words, [0, 1, 2]), [0])
+        with mock.patch.object(written, "WRITTEN_ENTRIES", False):
+            self.assertIsNone(G._written_sense("fa", "en", words, [0, 1, 2]))
 
     def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
         d = G.doubt_stored({"joint": "fell back: no division"}, [])
@@ -3700,7 +3700,9 @@ class TheLinePerPairIsData(unittest.TestCase):
         rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
         for r in rows.values():
             self.assertLessEqual({"pair", "joint", "similar", "why", "measured"}, set(r), r)
-            self.assertLessEqual(set(r), {"pair", "joint", "similar", "why", "measured", "translators", "doubt"}, r)
+            self.assertLessEqual(set(r), {"pair", "joint", "similar", "why", "measured", "translators", "doubt", "written"}, r)
+            if r.get("written"):        # a pair that reads its written entries has their file
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "data", "written", r["pair"] + ".written.tsv")), r)
             self.assertLessEqual(set(r.get("doubt") or ()), set(G.OLD_DOUBT), r)
             self.assertNotEqual(r["joint"], bool(r.get("doubt")), r)    # the old line's doubt, where that line is kept
         self.assertEqual(self.line("fa", "en"), {"joint": True, "similar": True})

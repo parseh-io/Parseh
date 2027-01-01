@@ -674,36 +674,38 @@ none does (it points past it at times: cattle's table at the figurative "people 
 fa 21, tr 59, ar 46, hi 28, de 106, fr 147, es 219, it 97, ca 45, mostly the vulgar and the slurs, with some
 plain terms the tables label derogatory (banana republic, police state).
 
-**Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
-from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
-an LLM wrote ONCE, for heads no source on the computer gives in English, shipped as plain data. Two classes: (a) a
-head a dictionary defines in its own language only (Persian Wiktionary), where the writer translates that
-definition's sense; (b) a pair no source lists (a noun or adjective with a light verb, a preposition with a word),
-drawn from the sentence collections by count and by how tightly the two go together. The writer sees the head,
-the definition where there is one and four collection sentences with their English, never a sentence of a book
-or video of the owner's. Two writers answer apart; an entry is kept only where both call it a unit, both say the
-head in those sentences is mostly this word (not a name, not a piece of another word), and each one's first
-meaning is among the other's. A written meaning fills an ABSENCE only (a head or unit with no English from any
-source), never displaces or reorders one a source gives, and carries the mark `written`. The file, one per pair,
-`<code>-<gloss>.written.tsv` in `written.DIR` (None until the integration decides where they ship): a header, then
-one row a head, tab-separated `head pos meanings tag class agreement`; meanings joined by " ; ", commonest first;
-tag colloquial | vulgar | literary | empty; class a | b; agreement "same first" | "first among". The head is
-written as a dictionary writes it (the infinitive «دست کردن», a preposition pair with the ezafe unwritten, کسی /
-چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
-head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
+**Written entries (`lib/written.py`, a pair's own switch).** The one exception to "a meaning comes from a source,
+never from us", reopened by the owner on condition it is measured before anything is kept: entries an LLM wrote ONCE,
+shipped as plain data (`data/written/<code>-<gloss>.written.tsv`; how they are made and checked:
+[written-database.md](written-database.md)). The switch is `"written": true` in the pair's row of
+`lib/glosspairs.json`, set only where the measure of written-database.md "Before the switch" passed; a pair without it
+reads none of them. `written.WRITTEN_ENTRIES`, `DIR` and `BESIDE_SOURCES` are a test's or a tool's override.
 
-**A written sense beside sourced ones (the written-senses database, OFF: `written.BESIDE_SOURCES`, under
-`WRITTEN_ENTRIES`).** What the pilot found missing is mostly a sense of a word the stores already know, an expression
-or a form, so with this switch on a head's written entries are read even where a source gave it English. Its file
-has the database's fourteen columns, read by the header's names: `head kind parts pos form_of meanings when
-own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells), and a file of the first
-seven still reads. Each row is a sense of origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its tag
-the labels, its checked example the example; where `own_sense` names an own sense the word holds, its meanings go
-to that sense instead. Each meaning is an equivalent of trust 8 with one proof of kind `written`, ref `<proof.ref>
-<check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
-parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
-and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
-both lines, byte-equal). `tests/test_written.py`, `tests/smart/fn/glosses-lexicon.py`.
+What an entry may do in a gloss:
+
+- **Fill an absence.** A head no source gives in English has the entry's meanings; a unit of several words only where a
+  translation of the sentence says one of them (else it is read in its words: موفق شود is no "to manage").
+- **Correct a meaning a source gives** (a0.8.11, `glossing._written_first`, after the vote). The written meaning is the
+  word's only where a translation of the sentence says it, in words no other unit says, and none says a meaning of the
+  sources; never where the entry itself begins with the source's meaning (it confirms it: رفتن "to go ; to get
+  (somewhere)"), nor where its part of speech is not the parse's. A meaning of small words alone (هیچ کس "no one") is
+  said where they stand together as written. In every other case the written meanings come after the sources', among the
+  word's other meanings.
+- **Make one unit of several words** (قرار داشتن "to be located"), only where a translation says one of its meanings:
+  `glossing._units_confirmed` gives `glossunits` a `Guard(gloss, refused)`, and a head no translation says is refused and
+  the sentence read again without it, so its words are read as if the entry were not there. A read with no translation
+  (the chunker's, the Words door's) joins none, whatever the switch.
+
+In the lexicon each row is a sense of its own, origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its
+tag the labels, its checked example the example; each meaning an equivalent of trust 8 with one proof of kind
+`written`, ref `<proof.ref> <check>[:<checker>]`. A word whose meaning is a written one alone is named in the chunk's
+stored doubt (`written_sense`). The stamp's `written=` holds the file's name, time and size and the batches read, so a
+new band compiles that pair's heads again. The database's columns are read by the header's names: `head kind parts pos
+form_of meanings when own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells;
+`own_sense` names a row of the own dictionary as it was built then, so nothing is read by it here); a trial file's
+first seven columns still read. `written.entries(code, gloss, head)` gives a head's rows, `written.heads` the whole
+table, `written.units` a unit from any of its parts. `tests/smart/fn/glosses-written.py`, `tests/test_written.py`,
+`tests/smart/fn/glosses-lexicon.py`.
 
 ### C. The compiled lexicon (`core`)
 
@@ -1261,10 +1263,11 @@ after a number other than یک (بیست بار به شما خواهند گفت)
 tells a noun's ezafe glide (پای چاشت: پا), and names the homograph it belongs to (لای: لا «fold»). The
 dictionary's spoken participle (اومده, وایساده) with بود is the pluperfect; a placeholder (کسی, چیزی) is never
 filled by an adverb (به اینجا آمد is no به کسی آمدن); a participle written onto the noun before it is the compound
-adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lane dict's trial, lib/written.py): with its switch on, the
-written heads of several words are one more list of entries, read as a dictionary's (split forms, را, the ezafe's
-complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with the
-switch off, or no lib/written.py, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
+adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lib/written.py): under a `Guard` (the
+caller confirms each against a translation) the pair's written heads of several words are one more list of entries,
+the last (a head another source gives is read as it was), read as a dictionary's (split forms, را, the ezafe's
+complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with none, or
+the pair's switch off, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
 of several words English Wiktionary's translation tables give and no entry table holds (به نظر رسیدن, بعد از ظهر)
 are one more list, read the same way; a head whose last word is a verb of the dictionary is a compound verb, the
 rest a phrase; the unit's `source` "translation table". They join only in a read whose caller confirms each such

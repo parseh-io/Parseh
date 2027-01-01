@@ -13,7 +13,7 @@ starting, units, multiword, the resolver) reads it unchanged.
 
 TWO FACTS, KEPT APART.  *Shown as a source* is this module: the shipped file, read from SHIPPED, asked for by name
 (owndict's written=True) by the Dictionary door, the word panel and Vocabulary of books and videos, and the Words
-door's pack builder.  *Used by the glossing engine* is lib/written.py's WRITTEN_ENTRIES and DIR, off, untouched here:
+door's pack builder.  *Used by the glossing engine* is lib/written.py's, by the pair's own switch, untouched here:
 owndict's default sources never include this one, so the engine, which never asks for it, reads nothing of it.
 
 WHAT IS DATA.  Which languages have the source, and in which gloss language: the files' names.  Its name, what it is,

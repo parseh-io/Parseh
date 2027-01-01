@@ -4,9 +4,9 @@
 `lib/writtensource.py`, credited as an AI model's and never shown as a dictionary's, in the Dictionary door, the
 readers' dictionary panel and Vocabulary list, and in the Words door for words and expressions its dictionary does not have (its meanings for
 words the dictionary has are built and off; "Where they are shown", below). *Used by the
-glossing engine*: the entries reach the reading glosses only while `written.WRITTEN_ENTRIES` (`lib/written.py`) is
-on, and it is **off**. It is turned on per language only after the measure under "Before the switch" has passed
-for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
+glossing engine* (since a0.8.11): a pair's entries reach the reading glosses only where its row of
+`lib/glosspairs.json` says `"written": true`. It is set per language, only after the measure under "Before the switch"
+has passed for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
 
 This page is the developer's runbook. It says what was done once for every language. It gives the
 steps to make one language's database larger, in a release that does only that. Parseh calls no model
@@ -159,7 +159,7 @@ A release that enlarges one language (say Persian) touches only that language's 
    page's checklist is followed as for any release; only its suites step is narrowed, as below.
    - **What the release writes:** `data/written/fa-en.written.tsv`; the `tools/written/state/fa-en.*` files; one CHANGELOG line ("Persian written database: N more entries"); the What's new line; and `data/written/README.md` only if a collection was added.
    - **Nothing in `lib/` changes.** The entries are read by their file name. A file for a language that had none, or for a new gloss language (`fa-it.written.tsv`), is taken the same way: no list of languages names it.
-   - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch is off.
+   - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch was off then.
    - **A Words pack built before the release** keeps what it was built with.
 
 9. **What each place does by itself, once the file has grown.** Nothing to press, except for a Words pack:
@@ -186,19 +186,39 @@ A later band's example must name, in its `id`, a collection of `examples_from` a
 The coordinator decides the switch per language, on this measure. Persian is measured first, then Arabic.
 
 - **The set.** A development draw of the language's own sentences, from no band. Never a held-out set.
-- **The two arms.** The draw is glossed with `WRITTEN_ENTRIES` off, then on, on the engine as it will ship, with the joint glossing on.
+- **The two arms.** The draw is glossed with the pair's switch off, then on (a tool sets `written.WRITTEN_ENTRIES` to False and True), on the engine as it will ship, with the joint glossing on.
 - **The readers.** Two blind low-effort readers judge each changed meaning line and vocabulary entry.
-- **The bar.** The arm with the entries must be preferred two to one, and *wrong* may rise nowhere.
+- **The bar.** The arm with the entries must be preferred two to one, and *wrong*, counted over the whole set, may not
+  rise (the owner's bar for every change of a0.8.11); each place where it rose is named. Measured with one translator
+  installed, as most computers have, and with two.
 
-What a0.8.7 measured. The switch ships off for every language:
+What a0.8.7 measured, with the switch as it was then; it shipped off for every language:
 
 - **Persian, its own 60 development sentences.** 14 changed. The readers preferred the entries 11 to 3 and 9 to 3, with 2 alike. Their *wrong* fell from 9 to 4 for each reader, but rose in 3 sentences (rows 22, 24 and 49), so the bar is not met.
 - **Arabic, its own 60 development sentences.** 2 changed (في الغالب "mostly", إنتاج ضخم "mass production"). Both readers preferred the entries in both, and *wrong* fell from 2 to 0 for each. On the Arabic prose row, 0 meaning lines and 1 vocabulary entry changed in 1,181 chunks.
-- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.9 must change before the switch is measured again.
+- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English.
+
+What a0.8.11 measured. An entry may now correct a meaning the dictionary gives (`docs/glossing.md`, "Written entries").
+Fresh public sentences, read by no lane before; only what changed was read, blind, by Claude Opus 5.6 at low effort;
+*wrong* counts the word notes that would mislead. Most changes are in the word notes, because a chunk's line comes from
+the translation.
+
+| pair | installed | sentences | chunks changed | better / worse / same | wrong before → after | rose in | switch |
+|---|---|---|---|---|---|---|---|
+| fa-en | one translator, reader 1 | 395 | 47 | 37 / 3 / 7 | 24 → 6 | 1 | on |
+| fa-en | one translator, reader 2 | 395 | 46 | 32 / 2 / 12 | 18 → 7 | 2 | on |
+| ar-en | one translator, reader 1 | 160 | 16 | 11 / 0 / 5 | 8 → 3 | 0 | on |
+| ar-en | one translator, reader 2 | 160 | 16 | 11 / 0 / 5 | 7 → 2 | 0 | on |
+| fa-en | two translators | 150 | 17 | 12 / 2 / 3 | 11 → 7 | 1 | on |
+| ar-en | two translators | 60 | 5 | 4 / 0 / 1 | 2 → 0 | 0 | on |
+
+Where it rose: مدام "unending" became "keep" (the entry says only the light-verb use; a matter for the entry),
+به خوبی "goodness" became "well" where it was "as good as", پیشخدمت "waiter" became "waitress", as the translation said.
+90 of the Persian sentences read with two translators are a development set.
 
 ## Where they are shown
 
-**Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart and unchanged. It reads the entries only while `WRITTEN_ENTRIES` is on. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
+**Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart. It reads a pair's entries only where the pair's row of `lib/glosspairs.json` says so. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
 
 One record says what the source is: `data/written/source.json` (its name, *Written entries (AI model)*; its
 credit, word for word; its licence, GPL-3.0-or-later as part of Parseh; the collections whose sentences the

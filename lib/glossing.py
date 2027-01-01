@@ -600,7 +600,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
                        for pid, d in shares.items() if isinstance(d, dict)}}
     if j == 0:                          # the sentence's translations ONCE, on its first chunk (the coordinator, 12-25)
         doubt["tl"] = dict(joint.get("translations") or {})
-    ws = _written_sense(words, mine)
+    ws = _written_sense(code, gloss, words, mine)
     if ws is not None:
         doubt["written_sense"] = ws
     judge = globals().get("judge")
@@ -755,15 +755,12 @@ def _phrase_unknown(code, gloss, sentence, s, e, words, mine, translations):
         return None
 
 
-def _written_sense(words, mine):
-    """The chunk's words whose chosen equivalent's only proof is a written sense (dict 49380a57, written.py beside
-    the sourced senses): their sentence indexes, [] none; None while written.BESIDE_SOURCES is off (not known, and
-    the stored doubt is as before)."""
-    try:
-        import written
-    except ImportError:
-        return None
-    if not getattr(written, "BESIDE_SOURCES", False):
+def _written_sense(code, gloss, words, mine):
+    """The chunk's words whose chosen equivalent's only proof is a written sense (lib/written.py): their sentence
+    indexes, [] none; None where the pair's entries do not stand beside the sources (not known, and the stored doubt
+    is as before)."""
+    import written
+    if not written.beside(code, gloss):
         return None
     return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
 
@@ -990,7 +987,9 @@ def _define(code, gloss, variety, us, translations):
         if u.get("kind") in ("grammar", "name") or u.get("sort") == "name":
             continue
         try:
-            eqs = [c["eq"]["text"] for c in _candidates(code, gloss, variety, u) if c["eq"].get("text")]
+            cands = [c for c in _candidates(code, gloss, variety, u) if c["eq"].get("text")]
+            # a written entry (lib/written.py) leaves the question as it was, unless it is all there is
+            eqs = [c["eq"]["text"] for c in [c for c in cands if not _by_written(c)] or cands]
         except Exception:               # noqa: BLE001  a word with no candidates
             eqs = []
         shown = False
@@ -1212,6 +1211,60 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en",
     return cands
 
 
+def _by_written(c):
+    return {p["kind"] for p in c["eq"]["proof"]} == {"written"}
+
+
+def _said_by(gloss, text, tws, taken=()):
+    """Does a translation of the sentence (tws: each one's folded words) say the meaning `text`, in words no other
+    unit says?  A meaning of small words alone (no one, each other) is said where they stand together as written;
+    one small word (as, is) says nothing."""
+    want = _content(gloss, text)
+    small = re.findall(r"[^\W_]+(?:['’][^\W_]+)?", clean(text).casefold()) if not want else []
+    for tw in tws:
+        if want:
+            hit = _found_together(gloss, text, tw) if len(want) > 1 else _found(gloss, text, tw)
+            if hit and not any(tw[k] in taken for k in hit):
+                return True
+        elif len(small) > 1 and any(tw[k:k + len(small)] == small for k in range(len(tw))):
+            return True
+    return False
+
+
+def _written_first(gloss, u, upos, cands, ctx):
+    """WHERE A WRITTEN ENTRY CORRECTS THE DICTIONARY (lib/written.py): `cands` in the vote's order, given back with a
+    written meaning first only where a translation of the sentence says it and says none of the sources', the entry does
+    not itself begin with the source's meaning (رفتن "to go ; to get (somewhere)": it confirms it), and its part of
+    speech is not another than the parse's; else every written one after the sources'.  A unit of several words no
+    translation says has no written meaning: it is read in its words (موفق شود "be successful", never "to manage")."""
+    wr = [c for c in cands if _by_written(c)]
+    src = [c for c in cands if not _by_written(c)]
+    if not wr:
+        return cands
+    mine = next((i for i, x in enumerate(ctx.get("units") or ()) if x is u or x.get("span") == u.get("span")), None)
+    taken = {x for i, x in ctx.get("defined_said") or () if i != mine}
+    tws = ctx.get("tws") or []
+    if not src:
+        unit = len(u.get("words") or ()) > 1 and (u.get("entry") or {}).get("dict") != "written"
+        return cands if not unit or any(_said_by(gloss, c["eq"]["text"], tws) for c in wr) else []
+
+    def fits(c):
+        want = UPOS.get(upos, ())
+        return not want or not c["sense"]["pos"] or c["sense"]["pos"].lower() in want
+    first = None
+    best = clean(src[0]["eq"]["text"]).casefold()
+    if not any(_said_by(gloss, c["eq"]["text"], tws) for c in src) and \
+            not any(c["eq"]["rank"] == 0 and best in re.split(r",\s*", clean(c["eq"]["text"]).casefold()) for c in wr):
+        first = next((c for c in wr if fits(c) and _said_by(gloss, c["eq"]["text"], tws, taken)), None)
+    if first is None:
+        return src + wr
+    if not any(x[0] in ("translation", "links") for x in first["witnesses"]) and \
+            _said_by(gloss, first["eq"]["text"], tws, taken):
+        first["witnesses"].append(("translation", WEIGHTS["translation"], first["eq"]["text"]))
+    first["score"] = max(first["score"], src[0]["score"] + MODEL_TIE)
+    return [first] + src + [c for c in wr if c is not first]
+
+
 ALTS_MAX = 4        # the other meanings a word keeps beside its chosen one (the writing model is shown at most four)
 
 
@@ -1378,7 +1431,7 @@ def _choose_word(code, gloss, variety, u, ctx):
     cands = _candidates(code, gloss, variety, u)
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
-    cands += _defined_candidates(code, gloss, variety, u, ctx, cands)
+    cands += _defined_candidates(code, gloss, variety, u, ctx, [c for c in cands if not _by_written(c)])
     if u["kind"] == "grammar":
         cands = [c for c in cands if len(clean(c["eq"]["text"]).split()) <= 2 and c["eq"]["trust"] <= 4]
     if not cands and fallback is not None:
@@ -1390,6 +1443,9 @@ def _choose_word(code, gloss, variety, u, ctx):
         return _word(u, None, [], "none", endings, upos), endings
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss, ctx.get("translation") or "")
     cands.sort(key=lambda c: -c["score"])
+    cands = _written_first(gloss, u, upos, cands, ctx)
+    if not cands:
+        return _word(u, None, [], "none", endings, upos), endings
     if PARSE_CLASS and upos in CLOSED_POS and cands and (cands[0]["sense"].get("pos") or "") == "verb":
         level = [c for c in cands if (c["sense"].get("pos") or "") in CLOSED_POS[upos] and
                  c["score"] >= cands[0]["score"] - 1e-6]
@@ -3978,17 +4034,50 @@ def _common_word(word):
         return False
 
 
-def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None):
+def _written_confirmed(code, gloss, head, translations):
+    """Does a translation of the sentence say a meaning the pair's written entries give `head`?"""
+    import written
+    said = [m for r in written.entries(code, gloss, head) for m in r["meanings"] if _content(gloss, m)]
+    return bool(said) and _table_confirmed(code, gloss, head, translations, said) is not None
+
+
+def _units_confirmed(code, gloss, translations, read):
+    """The sentence's units by `read(guard)`, the pair's written entries of several words among them (lib/written.py)
+    where a translation of the sentence says one of their meanings: one no translation says is refused and the
+    sentence read again without it, so that its words are read as if the entry were not there -> (units, guard)."""
+    import glossunits
+    import written
+    texts = [t for t in translations if t and t.strip()]
+    if not texts or not written.on(code, gloss):
+        return read(True), True
+    refused = frozenset()
+    while True:
+        guard = glossunits.Guard(gloss, refused)
+        us = read(guard)
+        bad = set()
+        for u in us[0]:
+            head = (u.get("entry") or {}).get("headword")
+            if (u.get("entry") or {}).get("dict") == "written" and head not in refused:
+                form = any(r.get("form_of") for r in written.entries(code, gloss, head))
+                if form and _fold_any("".join(u.get("words") or ())) != _fold_any(head.replace(" ", "")) or \
+                        not _written_confirmed(code, gloss, head, texts):       # (an inflected form's entry is its alone)
+                    bad.add(head)
+        if not bad:
+            return us, guard
+        refused |= bad
+
+
+def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None, guard=True):
     """units, groups and the sound line read the sentence AS WRITTEN (a reading edition's kasra is the ezafe), their
     spans given back on the bare sentence the rest reads."""
     import glossunits
     if written is None:
         return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names,
-                                register=register, bounds=bounds, translation_guard=True) or [], None
+                                register=register, bounds=bounds, translation_guard=guard) or [], None
     text, to_bare, to_text = written
     wa = _on_written(analysis, to_text, text)
     us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register,
-                          bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
+                          bounds=_bounds_on(bounds, to_text), translation_guard=guard) or []
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
@@ -4041,10 +4130,11 @@ _SLOT = {"one's": "possessive", "someone's": "possessive", "oneself": "self", "o
 _POSSESSIVE = {"my", "your", "his", "her", "its", "our", "their"}
 
 
-def _table_confirmed(code, gloss, lemma, translations):
+def _table_confirmed(code, gloss, lemma, translations, meanings=None):
     """The meaning of the table head `lemma` that a translation of its sentence holds every word of, by lemma, or
     None: a head the translation does not say is no head here (نمایش دادن "flaunt" in "was screened").  A
-    dictionary's slot (one's, oneself, someone) stands for any word of its kind."""
+    dictionary's slot (one's, oneself, someone) stands for any word of its kind.
+    `meanings`: another source's of the head (a written entry's), in place of the tables'."""
     texts = [_en_said(t) for t in translations if t and t.strip()]
     sets = []
     for t in texts:
@@ -4061,7 +4151,7 @@ def _table_confirmed(code, gloss, lemma, translations):
         if slot == "self":
             return any(y.endswith(("self", "selves")) for y in toks)
         return x in got or bool(_lemmas_of(gloss, x) & got)
-    for m in _table_meanings(code, lemma):
+    for m in _table_meanings(code, lemma) if meanings is None else meanings:
         ws = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", _en_said(re.sub(r"\([^)]*\)", "", m)))
         if ws[:1] == ["to"] and len(ws) > 1:
             ws = ws[1:]
@@ -4194,7 +4284,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     names = sorted(set(names) | _latin_names(gloss, translation, code, sentence))   # units hears them in the sentence (Tom: تام)
     if not_names:                       # nor the translation's names
         names = [n for n in names if lookup_fold(n, languages.get_or_default(code)) not in not_names]
-    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
+    table_ts = [translation]            # the translations that confirm a unit of several words
+    if TWO_TRANSLATORS and translation and "translator" in use and not context.get("translation"):
+        import glosstranslate
+        table_ts += [glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
+                     for pid in glosstranslate.others(code, gloss)]
+    (us, wa), guard = _units_confirmed(code, gloss, table_ts, lambda g: _units_as_written(
+        code, sentence, analysis, variety, written, names or None, register, bounds, guard=g))
     _mark_not_names(code, us, not_names)
     spans = chunks or [[0, len(sentence)]]
     try:
@@ -4216,7 +4312,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         else:
             text, to_bare, to_text = written
             wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
-                                   register=register, bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
+                                   register=register, bounds=_bounds_on(bounds, to_text), translation_guard=guard) or []
             _mark_not_names(code, wus, not_names)
             line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
                                    chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
@@ -4247,17 +4343,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     ctx["defined"], ctx["defined_said"] = _define(code, gloss, variety, us, ctx["tws"]) if "translator" in use \
         else ({}, [])
     words, of_unit = [], []
-    table_ts = None
     for u in us:
         refused = False
         if u.get("source") == "translation table":      # kept only where a translation says one of its meanings
-            if table_ts is None:
-                table_ts = [translation]
-                if TWO_TRANSLATORS and translation and "translator" in use and not context.get("translation"):
-                    import glosstranslate
-                    table_ts += [glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
-                                 for pid in glosstranslate.others(code, gloss)]
-            refused = _table_confirmed(code, gloss, u.get("lemma") or "", table_ts) is None
+            refused = _table_confirmed(code, gloss, u.get("lemma") or "", table_ts) is None and \
+                not _written_confirmed(code, gloss, u.get("lemma") or "", table_ts)
         w, _end = _choose(code, gloss, variety, u, ctx)
         if refused:
             subs = _split(code, gloss, variety, u, ctx, always=True)
@@ -4288,12 +4378,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     try:
         if written is None:
             groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
-                                       names=names or None, bounds=bounds, translation_guard=True) or []
+                                       names=names or None, bounds=bounds, translation_guard=guard) or []
         else:
             groups = [_to_bare_spans(g, written[1]) for g in
                       glossunits.groups(code, written[0], analysis=wa, variety=variety, register=register,
                                         names=names or None, bounds=_bounds_on(bounds, written[2]),
-                                        translation_guard=True) or []]
+                                        translation_guard=guard) or []]
     except Exception:                   # noqa: BLE001
         groups = []
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])

@@ -85,8 +85,8 @@ EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را f
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
          "written": 8}
-# Trust 8: a written entry (dict's trial, written.WRITTEN_ENTRIES): an LLM's entry, read only where no source gave
-# the word English; below every source, marked "written" in every count.
+# Trust 8: a written entry (lib/written.py, the pair's own switch): an LLM's entry, below every source, marked "written"
+# in every count; glossing._written_first says when it is the word's meaning over a source's.
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
 ORIGINS = ("own", "bilingual", "en", "pack", "corpus", "written")
@@ -269,7 +269,7 @@ def sources_stamp(code, gloss):
         pass
     try:
         import written
-        if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
+        if written.on(languages.get_or_default(code).code, gloss):  # off: the stamp as it was, nothing compiled again
             parts.append("written=" + written.stamp_part(languages.get_or_default(code).code, gloss))
     except ImportError:
         pass
@@ -808,22 +808,15 @@ def _lemmas_in(lang, word):
 
 # ------------------------------------------------------------------ compiling one word
 def _written_sense(w, L, G, r):
-    """One row of the written-senses database as a sense (written.DATABASE): the own sense its `own_sense` names
-    where the word holds it, else a sense of origin "written", entry "<pair>:<batch>"; `when` its gov, the tag its
-    labels, the checked example its example.  Each meaning an equivalent of proof "written", ref "<proof.ref>
-    <check>[:<checker>]" (trust 8: last in its sense)."""
-    s = None
-    # distil writes the own dictionary's file name (tr.own.wiktionary:104694:0), owndict's ids its key (tr.wiktionary:104694)
-    own = (r.get("own_sense") or "").replace(".own.", ".", 1).rsplit(":", 1)
-    if len(own) == 2 and own[1].isdigit():
-        s = next((x for x in w.senses if x["origin"] == "own" and x["entry"] == own[0] and x["line"] == int(own[1])),
-                 None)
-    if s is None:
-        ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
-        s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
-                    pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
-                    examples=[ex] if ex else [],
-                    kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
+    """One row of the written-senses database as a sense of its own, origin "written", entry "<pair>:<batch>"; `when`
+    its gov, the tag its labels, the checked example its example (its `own_sense` names a row of the own dictionary as it
+    was built when the entry was written, so no sense of today's is taken for it).  Each meaning an equivalent of proof
+    "written", ref "<proof.ref> <check>[:<checker>]" (trust 8)."""
+    ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
+    s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
+                pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
+                examples=[ex] if ex else [],
+                kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
     pr = r.get("proof") if isinstance(r.get("proof"), dict) else {}
     ref = pr.get("ref") or "written:%s-%s" % (L.key, G)
     if pr.get("check"):
@@ -1006,11 +999,11 @@ def _compile(code, gloss, text):
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
-    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning --
-    # unless written.BESIDE_SOURCES is on (the written-senses database): then beside them, last, trust 8
+    # a written entry (lib/written.py): beside the sources' senses, last, trust 8 (under a test's override with
+    # BESIDE_SOURCES off: only where no source gave the word English)
     try:
         import written
-        beside = written.beside()
+        beside = written.beside(L.code, G)
     except ImportError:
         written, beside = None, False
     if written is not None and (beside or not any(s["eq"] for s in w.senses)):

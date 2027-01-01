@@ -1,11 +1,12 @@
 {
- "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division, where as many translators are installed as the row's \"translators\" (absent: 2; else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). doubt = what the old line records of a chunk's doubt, for a pair kept on it by measure (glossing.OLD_DOUBT names each kind; every kind named ranks the review, true: it is marked on the page too, for a kind seen on at most about a fifth of the chunks; absent: nothing is recorded). A pair not named keeps the old line. A later release changes a row.",
+ "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division, where as many translators are installed as the row's \"translators\" (absent: 2; else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). doubt = what the old line records of a chunk's doubt, for a pair kept on it by measure (glossing.OLD_DOUBT names each kind; every kind named ranks the review, true: it is marked on the page too, for a kind seen on at most about a fifth of the chunks; absent: nothing is recorded). written = the pair's written entries (data/written) may correct the dictionary's meaning in the glosses, set only where docs/written-database.md \"Before the switch\" passed. A pair not named keeps the old line. A later release changes a row.",
  "format": 1,
  "rows": [
   {
    "pair": "fa-en",
    "joint": true,
    "similar": true,
+   "written": true,
    "why": "measured with both translators; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 35/26/5"
   },
@@ -34,6 +35,7 @@
    "pair": "ar-en",
    "joint": true,
    "similar": true,
+   "written": true,
    "why": "measured with both translators; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 38/38/16"
   },

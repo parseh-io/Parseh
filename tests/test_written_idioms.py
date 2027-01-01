@@ -55,7 +55,7 @@ class Idioms(unittest.TestCase):
             make_dict(lookup.path_for(code), rows)
 
     def heads(self, code, text):
-        got = glossunits.read(code, text, analysis=False)
+        got = glossunits.read(code, text, analysis=False, translation_guard=glossunits.Guard("en", frozenset()))
         return [u["head"] for u in got["units"] if u.get("source") == "written"]
 
     def test_fa_the_written_ezafe(self):

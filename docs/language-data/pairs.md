@@ -54,6 +54,7 @@ again.
 | `joint` | true: the joint line, where a translator is there |
 | `similar` | true: the sentence model has its say in the choice |
 | `translators` | how many translators the joint line was measured with and wants (one is enough to run it); absent means 2 |
+| `written` | true: the pair's written entries (`data/written/`) are read by the glossing engine; set only where their measure passed ([the written database](../written-database.md), "Before the switch"); absent: they are shown in the Dictionary door and the panels, and change no gloss |
 | `doubt` | for a pair kept on the old line by measure: what that line records of a chunk's doubt, of `glossing.OLD_DOUBT` (`refused`, `unfound`, `left`, `thin`), each true (marked on the page too) or false (it ranks the review only); absent: nothing is recorded |
 | `why`, `measured` | for a person; no code reads them, a test does (part 4) |
 

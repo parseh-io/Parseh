@@ -372,15 +372,15 @@ def _(t):
     t.eq(len({off, absent, on}), 3, 'each setting its own stamp')
     look.has('fa-en.written.tsv', on)
     ss = LX.senses('fa', 'en', 'شیر')
-    t.eq([s['origin'] for s in ss], [s['origin'] for s in plain] + ['written'], 'last, a sense more')
-    w = ss[-1]
+    t.eq([s['origin'] for s in ss], [s['origin'] for s in plain] + ['written'] * 2, 'last, a sense each')
+    w = ss[-2]
     look.eq((w['entry'], w['gov'], w['labels'], w['examples']), ('fa-en:fa-b01', 'of a person', 'literary', ['او شیر است']))
     look.eq(me.eq(w), [('brave man', 8, ['written']), ('hero', 8, ['written'])])
     look.eq(w['equivalents'][0]['proof'][0]['ref'], 'written:w-model:fa-b01 kept')
-    own0 = me.by(ss, 'own', 0)
-    t.eq(me.eq(own0), [('big cat', 8, ['written'])], 'the own sense it renders holds it')
-    look.eq(own0['equivalents'][0]['proof'][0]['ref'], 'written:w-model:fa-b02 mended:c-model')
-    t.eq(strip([s for s in ss if s['origin'] not in ('own', 'written')]), strip([s for s in plain if s['origin'] != 'own']), 'every sourced sense as it was')
+    look.eq(me.eq(ss[-1]), [('big cat', 8, ['written'])])
+    look.eq(ss[-1]['equivalents'][0]['proof'][0]['ref'], 'written:w-model:fa-b02 mended:c-model')
+    t.eq(me.eq(me.by(ss, 'own', 0)), me.eq(me.by(plain, 'own', 0)), 'the own sense it names is as it was: its rows are of an older build')
+    t.eq(strip([s for s in ss if s['origin'] != 'written']), strip(plain), 'every sourced sense as it was')
     written.WRITTEN_ENTRIES = False
     look.eq(LX.sources_stamp('fa', 'en'), off)
     look.eq(strip(LX.senses('fa', 'en', 'شیر')), strip(plain))

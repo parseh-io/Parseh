@@ -1329,6 +1329,14 @@ class HindiReport(Base):
         note = [u.get("note") for u in glossunits.units("hi", "उड़ने लगेंगे")]
         self.assertEqual(note[1], "begin")
 
+    def test_an_auxiliary_after_a_compound_verb(self):
+        # (इस्तीफ़ा देना पड़ा "had to resign": the compound keeps its own entry, and पड़ा is still "have to")
+        _add("hi", [(1040, "इस्तीफ़ा देना", "verb", "to resign", []), (1041, "इस्तीफ़ा", "noun", "resignation", []),
+                    (1042, "पड़ना", "verb", "to fall", ["पड़ा"], "perfective"),
+                    (1043, "देना", "verb", "to give", ["देना"], "infinitive")])
+        self.assertEqual(self.got("इस्तीफ़ा देना पड़ा"), [(["इस्तीफ़ा", "देना"], "इस्तीफ़ा देना", "compound-verb"),
+                                                     (["पड़ा"], "-ना पड़ना", "grammar")])
+
     def test_forms_by_their_place(self):
         self.assertEqual(self.got("पहुँचा रहा")[0], (["पहुँचा"], "पहुँचाना", "word"))
         self.assertIn((["चाहे"], "चाहे", "grammar"), self.got("कि चाहे"))
@@ -4450,11 +4458,13 @@ class WrittenEntryPos(unittest.TestCase):
 
     def test_ud_tags(self):
         rows = [("जान बचाना", "VERB"), ("अच्छी तरह", "ADV"), ("काम करना", "verb"), ("एक दम", "")]
-        with mock.patch.object(glossunits, "_written_multiword", lambda code: rows):
+        with mock.patch.object(glossunits, "_written_multiword", lambda code, gloss: rows):
             glossunits._ENTRIES.clear()
+            token = glossunits._GUARD.set(glossunits.Guard("en", frozenset()))
             try:
                 e = glossunits._entries("hi").entry
             finally:
+                glossunits._GUARD.reset(token)
                 glossunits._ENTRIES.clear()
         got = {k[1]: e[k][1] for k in e if isinstance(k, tuple) and k[0] == "written"}
         self.assertEqual({h: got.get(h) for h, _p in rows if h in got},
@@ -4650,7 +4660,8 @@ class APeelTheParseContests(unittest.TestCase):
         self.addCleanup(glossunits._ENTRIES.clear)
 
     def joined(self, s):
-        return [u["lemma"] for u in glossunits.units("fa", s, analysis="auto") if len(u["words"]) > 1]
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis="auto", translation_guard=glossunits.Guard("en", frozenset()))
+                if len(u["words"]) > 1]
 
     def test_a_noun_is_no_peeled_piece(self):
         self.assertEqual(self.joined("او در گروه مراقبت بود."), [])
