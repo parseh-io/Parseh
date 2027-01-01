@@ -97,6 +97,9 @@ minutes, once:
 
 (measured on one computer; yours may be slower.)
 
+Above the button, the card says how long the build takes **on your computer**: as long as the last build of this
+pack took there, with as many sentences as there are now. Before the first build it says that the time is not known yet.
+
 A build stopped by a restart starts again on its own. When it is done the
 card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
 Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
@@ -215,6 +218,16 @@ across the new pack: a word keeps its schedule and its answers when a
 sentence of it moves, is ranked lower or goes, when a meaning is added or
 taken away, or when the word loses its picture, and a sentence you marked
 bad stays bad.
+**A pack made before Parseh changed.** A pack built since a0.8.11 remembers what it was made with. When a new
+version of Parseh has other tables for the language, other rules, or other lists of everyday speech, the card says
+which of them changed, with **Build it again**. Only the computer that built the pack says this.
+
+**Chinese and Japanese sentences cut by an older Parseh.** These languages write no spaces, so Parseh cuts each
+sentence into words. Since a0.8.11 it cuts them better: *都知道*, "all know", is no longer read as *都知*, a title, and
+*道*. This needs the word cutters of the two languages, which Parseh's installation brings. Where the sentences
+were cut the old way, the card says so, with **Cut them again**. Nothing is downloaded. **Stop** keeps what is done, and the pack is built again
+after.
+
 **Words no source reads.** The pair's page of a Persian or Arabic pack
 says how many of its sentences have a word that no source reads and, for a
 pack built since a0.8.5, what share of its words that is. The
@@ -261,6 +274,24 @@ learner would notice).
 Either way the entries themselves are shown under their own heading,
 *Written entries (AI model) — not a published dictionary*, after the
 dictionary's.
+
+## Having the meanings reviewed {#meanings-reviewed}
+
+Parseh chooses each word's meanings by rules, and some come out wrong. Under the pack, the card says how many meanings
+it is unsure of: those the dictionary does not give, or gives late, and that hardly any sentence shows. An AI
+assistant of yours can read them and correct them.
+
+1. Press **Have an AI assistant review the meanings…**.
+2. Choose how much it reads: only the doubtful meanings a word is taught with **first**, or **every** doubtful one. Each
+   choice says how many they are and about how many tokens they cost.
+3. Go on as in a [review of a book's glosses](../studio/skills.md#a-review-of-parsehs-glosses): prepare the folder, give
+   the request to the assistant, and take the answers in.
+
+A meaning may come back corrected, or taken away where the word's right meaning is taught already. The page lists each
+change with **Take back**, and so does the word's own page.
+
+**The corrections are yours.** They stay when the pack is built again or deleted, they go to your other devices with
+the sync, and what you learned of the word does not change.
 
 ## Deleting the pack
 

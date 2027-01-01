@@ -65,7 +65,16 @@ When the word on the page is not the headword, a line says how it was
 reached (*found without the marks and the case*, for instance), which is
 the line that teaches. A verb carries a line of its
 principal parts. A word it cannot find says what it tried: *not found
-(tried …)*. At the foot, the source and its licence. **Open in the Dictionary**
+(tried …)*. At the foot, the source and its licence.
+
+**How the word is read here** is beside the word: the sound this form has in this sentence. Persian *مرد*
+is *mard*, "man", in one sentence and *mord*, "died", in another. Where the sentence does not settle it, the sound is
+followed by *most likely* and the others it may be; a word no source gives is read by its letters, and says *a guess,
+by its letters*. English is given in the phonetic alphabet. The other languages in Latin letters have no such line. The same line is in the
+panel of a video, in a phrase's card in [Texts](../texts/_index.md), and under a word you tap in
+[Words](../words/studying.md#after-the-answer).
+
+ **Open in the Dictionary**
 under a word opens that word in Parseh's Dictionary with its sentence, so it can
 tell which word it is: a new tab on a computer, a sheet over the book in the app.
 A book made before Parseh a0.8.7 has it too, with no new reader made; only the

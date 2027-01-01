@@ -76,9 +76,9 @@ assistant](../books/glossing-with-parseh.md#a-review-by-an-ai-assistant)).
 
 ## The other buttons {#buttons}
 
-- **Make it a book….** Opens **Add a book** with the text as its first chapter. The text stays here too.
-- **Change the language….** For a text whose language was guessed wrong, or to have the meanings in another language.
-- **Delete….** Asks first. It deletes the text on every device of yours that syncs.
+- **Make it a book…** opens **Add a book** with the text as its first chapter. The text stays here too.
+- **Change the language…** is for a text whose language was guessed wrong, or to have the meanings in another language.
+- **Delete…** asks first. It deletes the text on every device of yours that syncs.
 
 ## On another device {#devices}
 
