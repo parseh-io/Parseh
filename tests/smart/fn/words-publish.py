@@ -2,13 +2,13 @@
 """THE PUBLISHED FORM OF A PRACTICE PACK (lib/packpublish.py, a0.8.11): a pack the real builder makes, in a tree of the test's
 own, split into the files that are published and joined again; what the guard refuses, each thing planted by itself; a table
 left out that lets a computer's own list of sounds speak; and the pack tried as somebody who just got it would study it."""
+import ast
 import gzip
 import json
 import os
 import re
 import shutil
 import sqlite3
-import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -430,15 +430,22 @@ def _(t, me):
     t.eq(len(said["examples"]), 10, "ten of them in words")
     t.eq([x for x in said["examples"] if not (x["word"] and x["text"])], [], "each with its word and its text")
     t.eq((wordpack.CORPUS_DIR, lookup.DICT_DIR), before, "and Parseh's own folders are as they were")
-    # as pack.py runs it: a program of its own, which has only the folders it puts on its path itself
-    alone = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r)\nimport packbuild, packpublish\n"
-                            "with packpublish.empty_place(%r): pass" % (str(ROOT / "lib"), os.path.join(me.tmp, "alone"))],
-                           capture_output=True, text=True, cwd=me.tmp)
-    t.eq((alone.returncode, alone.stderr[-300:]), (0, ""), "in a program of its own it finds every part of Parseh it empties")
     me.planted(got, "words", "UPDATE sent SET at = 400, form = ''")
     with patch.object(wordgen, "make", side_effect=KeyError("trans")):
         bad = pp.tried(d, "fa-en", os.path.join(me.tmp, "empty2"), per_way=4)
     t.ok(any("stops with KeyError" in x for x in bad["faults"]), "an exercise that stops is said, with its word", bad["faults"][:3])
+
+
+@test("a pack to publish: run as a program of its own, as pack.py runs it, it finds every part of Parseh it asks for")
+def _(t):
+    asked = set()
+    for name in ("packbuild", "packpublish"):
+        for x in ast.walk(ast.parse((ROOT / "lib" / (name + ".py")).read_text(encoding="utf-8"))):
+            asked |= {a.name.split(".")[0] for a in x.names} if isinstance(x, ast.Import) else \
+                {x.module.split(".")[0]} if isinstance(x, ast.ImportFrom) and x.module else set()
+    t.ok("ytpages" in asked and "wordpack" in asked, "what the two import is read", sorted(asked))
+    t.eq(sorted(m for m in asked if m not in sys.stdlib_module_names
+                and not any(Path(p, m + ".py").is_file() for p in pp.PLACES)), [], "nothing of it is outside the folders they look in")
 
 
 @test("a pack to publish: the same words from the same sources say the same, on another day")

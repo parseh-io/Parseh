@@ -37,8 +37,8 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-sys.path.append(os.path.join(ROOT, "youtube", "lib"))          # empty_place: where the videos are looked for
+PLACES = (HERE, os.path.join(ROOT, "youtube", "lib"))      # all that is imported here and in packbuild.py is in these two
+sys.path[:] = [p for p in PLACES if p not in sys.path] + sys.path
 import languages                                               # noqa: E402
 
 FORM = 1                       # the form of the published files: raised when join() of today could not read them
