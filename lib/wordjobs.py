@@ -149,6 +149,9 @@ def _behind(code, gloss, meta, pack_time):
     if os.path.isfile(cpath):
         built = (corpus.about(code, gloss) or {}).get("built", "")
         t = _mtime(cpath)
+        # CUT INTO WORDS AGAIN where they are (lib/recut.py, Chinese and Japanese): the same sentences, other words
+        if corpus.cut_rules(code, gloss) != int(meta.get("corpus_cut") or 1) and built == meta.get("corpus_built", ""):
+            return "the sentences were cut into words again after the pack was built"
         if built != meta.get("corpus_built", "") or (t and pack_time and t > pack_time + SLACK):
             return "the sentences (the corpus) were fetched again after the pack was built"
     try:

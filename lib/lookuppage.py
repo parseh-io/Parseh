@@ -223,7 +223,7 @@ def held_sentences(code, gloss, meta):
     except SystemExit:
         news = {"new": [], "older": []}
     return {"parts": parts, "total": sum(x["n"] for x in parts if x["kind"] == "pairs"),
-            "new": news["new"], "older": news["older"]}
+            "new": news["new"], "older": news["older"], "cut_older": corpus.cut_older(code, gloss)}
 
 
 def corpus_credits(keys):
@@ -418,7 +418,7 @@ def glosses():
 # (lib/download.py's interface).  serve.py starts them through these.
 MODULES = {"dict": "getdict", "components": "getdecomposition", "corpus": "getcorpus",
            "model": "translators", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
-           "freq": "getfreq", "sounds": "soundlist", "own": "owndict"}
+           "freq": "getfreq", "sounds": "soundlist", "own": "owndict", "cut": "recut"}
 
 
 def module_for(kind):
@@ -429,7 +429,7 @@ def module_for(kind):
 def args_for(kind, key):
     if kind == "model":
         return tuple(key.partition("~")[0].split("-", 1))
-    if kind == "corpus":
+    if kind in ("corpus", "cut"):
         return tuple(key.split("-", 1))
     return () if kind == "synonyms" else (key,)
 
@@ -1079,7 +1079,7 @@ SCRIPT = r"""
                'for': 'A real sentence and a person’s translation, sharing the chunk’s rare words.',
                have: !!c, credits: (S.corpus_credits || {})[L.code + '-' + gl], credit: lic.corpus, pair: pair,
                facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
-               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
+               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [], cutOlder: c ? c.cut_older || '' : '',
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: L.code, gloss: gl},
                gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code + '-' + gl};
       if (!c && gl === L.code) { r.na = true; r.naWord = 'Not available';
@@ -1098,7 +1098,7 @@ SCRIPT = r"""
                       '’s own in a book or a video written in it (each says which it is).',
                have: !!c, credits: (S.corpus_credits || {})[cv.key + '-' + g], credit: lic.corpus, pair: pair,
                facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
-               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
+               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [], cutOlder: c ? c.cut_older || '' : '',
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: cv.key, gloss: g},
                anchorId: 'sentences-' + cv.key + '-' + g};
       if (!c && !(n && n.offered)) {
@@ -1151,7 +1151,11 @@ SCRIPT = r"""
       }
       ts.forEach(function (r) { rows.push(r); });
     });
-    rows.forEach(function (r) { r.job = r.kind === 'head' ? null : r.kind === 'model' && r.provider ? modelJob(r) : job(r.kind, r.key); });
+    rows.forEach(function (r) { r.job = r.kind === 'head' ? null : r.kind === 'model' && r.provider ? modelJob(r) : job(r.kind, r.key);
+      // the sentences here being cut into words again (lib/recut.py) is this row's work too, with its own Stop
+      var cut = r.kind === 'corpus' ? job('cut', r.key) : null;
+      r.stopKind = cut && (cut.running || cut.waiting || !(r.job && (r.job.running || (r.job.finished || 0) > (cut.finished || 0)))) ? 'cut' : r.kind;
+      if (r.stopKind === 'cut') r.job = cut; });
     return rows;
   }
 
@@ -1355,7 +1359,15 @@ SCRIPT = r"""
       if (oc.length) note += '<div class="note" data-coll-older>' + names(oc) + (oc.length > 1 ? ' were' : ' was') +
         ' fetched by an older Parseh, which got ' + (oc.length > 1 ? 'them' : 'it') + ' differently: Rebuild to have ' +
         (oc.length > 1 ? 'them' : 'it') + ' as this one does.</div>';
-      if (j.error) note += '<div class="note bad">The last rebuild stopped: ' + esc(j.error) + ' The one here still works.</div>';
+      // AN INDEX CUT BY AN OLDER PARSEH (lib/corpus.py cut_older): its sentences still read, cut as it cut them; they are
+      // cut again where they are, with nothing to download (lib/recut.py)
+      if (r.cutOlder) {
+        note += '<div class="note" data-corpus-cut>' + esc(r.cutOlder) + '</div>';
+        act += '<button class="go" type="button" data-cut="' + esc(id) + '">Cut them again</button>';
+      }
+      if (r.stopKind === 'cut' && (j.error || j.stopped)) note += '<div class="note' + (j.error ? ' bad' : '') + '">' + (j.error ? 'The cutting stopped: ' + esc(j.error) :
+        'You stopped it: Cut them again goes on from there.') + ' The words here still work.</div>';
+      else if (j.error) note += '<div class="note bad">The last rebuild stopped: ' + esc(j.error) + ' The one here still works.</div>';
       else if (j.stopped) note += '<div class="note">You stopped the rebuild; the one here still works.</div>';
       if (!r.norebuild) act += '<button class="' + (r.older || (r.newColls || []).length || (r.olderColls || []).length ? 'go' : 'plain') +
         '" type="button" data-get="' + esc(id) + '">Rebuild</button>';
@@ -1874,6 +1886,11 @@ SCRIPT = r"""
     if ((id = b.getAttribute('data-open'))) { opened[id] = true; draw(); return; }
     if ((id = b.getAttribute('data-close'))) { delete opened[id]; draw(); return; }
     if ((id = b.getAttribute('data-get'))) { b.disabled = true; getRow(id); return; }
+    if ((id = b.getAttribute('data-cut'))) {
+      b.disabled = true;
+      start({kind: 'corpus', key: ROWS[id].key, get: 'getcut', body: ROWS[id].body});
+      return;
+    }
     if ((id = b.getAttribute('data-remove'))) { removeRow(id); return; }
     if ((id = b.getAttribute('data-prefer'))) { b.disabled = true; prefer(id); return; }
     if ((id = b.getAttribute('data-all'))) { getAll(id); return; }
@@ -1881,7 +1898,7 @@ SCRIPT = r"""
     if ((id = b.getAttribute('data-stop'))) {
       var r = ROWS[id] || {kind: id.split(':')[0], key: id.split(':').slice(1).join(':')};
       b.disabled = true;
-      post('stop', {kind: r.kind, key: r.jobKey || r.key}).then(kick);
+      post('stop', {kind: r.stopKind || r.kind, key: r.jobKey || r.key}).then(kick);
       return;
     }
     if ((id = b.getAttribute('data-stopall'))) { b.disabled = true; post('stop', {all: id}).then(kick); return; }

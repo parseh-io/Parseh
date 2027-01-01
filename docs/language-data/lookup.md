@@ -88,6 +88,7 @@ the word. The code makes every combination a row.
 | `bare_stem` | notes of a stem that is no word alone. An entry reached only so goes last (Persian در is "in", not a stem of "to tear") |
 | `also_peel` | entries that are only a spelling of two words (`pos`, `note_has`): the affixes are tried as well (*n'avait*) |
 | `join_next` | words written apart from the verb they belong to (`words`), and what the two must be together (`pos`): Persian می and نمی |
+| `fewest_words` | a collection's sentences are cut by the cutter and by the dictionary's longest match, and where the two differ the cut of fewer words is taken, the cutter's where they are equal (Chinese) |
 | `infix_joins` | what may stand between a verb and its complement in one word (Chinese 不, 得) |
 | `text_marks` | marks a text may carry and the dictionary need not: `drop`, `map`, and `restore` (try the word with the mark put back). Tried only after the spelling as written finds nothing |
 

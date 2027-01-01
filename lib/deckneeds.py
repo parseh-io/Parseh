@@ -37,6 +37,7 @@ def needs(s, plan=_plan):
     row("sentences", cs.get("installed"), ("corpus", s["pair"]),
         cs.get("installed") and (cs.get("old") or cs.get("changed") or cs.get("new") or cs.get("older")
                                  or any(x.get("state") in ("could not be had", "cannot be had") for x in cs.get("collections") or ())),
+        cut=bool(cs.get("cut_older")),        # here, and to be cut into words again where they are (lib/recut.py)
         after="" if here or languages.get_or_default(code).spaced else "dictionary",        # (cut into words by it: serve.py)
         size=None if cs.get("installed") else size("corpus", s["pair"], s.get("corpus_plan")))
     bridge = s.get("bridge_plan") or s.get("bridge_ahead") or {}

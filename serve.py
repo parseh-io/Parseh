@@ -2449,10 +2449,11 @@ def update_daily():
 #   stopped              True when the person stopped it (not a failure)
 #   queue                the language whose "get everything" it is a step of
 #   waiting              True while it waits its turn in that queue
-READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds", "own")
+READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds", "own", "cut")
 WORDS_JOBS = {}                 # a word analyzer's own models (lib/getwords.py, TO-DO §5.10)
 FREQ_JOBS = {}                  # a language's frequency list (lib/getfreq.py, a0.8.0: the Words door's ranks)
 SOUNDS_JOBS = {}                # a language's list of sounds, "fa.kaamel" (lib/soundlist.py, a0.8.5)
+CUT_JOBS = {}                   # a pair's sentences cut into words again, "ja-en" (lib/recut.py, a0.8.11)
 OWN_JOBS = {}                   # a language's dictionary in its own language, "fa.wiktionary" (lib/owndict.py, a0.8.7)
 CANCELS = {}                    # (kind, key) -> the Event its Stop button sets
 SPEECH_START_LOCKS = {}         # validated catalogue parts; one start per part
@@ -2475,7 +2476,7 @@ def reading_table(kind):
         return {"": SYN_JOB} if SYN_JOB else {}
     return {"dict": DICT_JOBS, "corpus": CORPUS_JOBS, "model": MT_JOBS,
             "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS,
-            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS, "own": OWN_JOBS}[kind]
+            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS, "own": OWN_JOBS, "cut": CUT_JOBS}[kind]
 
 
 def reading_job(kind, key):
@@ -2549,6 +2550,12 @@ def reading_check(kind, key):
             return "no such language", 404
         if not x or key != "%s.%s" % (code, x["key"]):
             return "there is no such list of sounds for %s" % languages.LANGS[code].name, 400
+    elif kind == "cut":
+        code, _, gloss = (key or "").partition("-")
+        if languages.get_or_default(code).key != code or gloss not in languages.LANGS:
+            return "no such language", 404
+        if not corpus.available(code, gloss):
+            return "there are no such sentences here", 404
     elif kind == "own":
         code, x = owndict.declared(key)
         if code not in languages.LANGS:
@@ -2587,7 +2594,8 @@ def reading_folder(kind):
     return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": translators.MT_DIR,
             "synonyms": translators.MT_DIR, "components": str(decomposition.DATA_DIR),
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
-            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR, "own": lookup.DICT_DIR}[kind]
+            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR, "own": lookup.DICT_DIR,
+            "cut": corpus.CORPUS_DIR}[kind]
 
 
 disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
@@ -2632,6 +2640,8 @@ def reading_named(kind, key):
     if kind == "sounds":
         code, x = soundlist.declared(key)
         return "%s, the sounds of %s words" % ((x or {}).get("name") or key, languages.get_or_default(code).name)
+    if kind == "cut":
+        return "the %s sentences' words" % _lang_pair(key)
     what = {"dict": "dictionary", "corpus": "translated sentences",
             "model": "translation model"}[kind]
     if kind == "model" and "~" in str(key):
@@ -2683,6 +2693,12 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
                 QUEUE.remove((kind, key))
             elif _import_cancel is None and (QUEUE_TASK["now"] or ())[:2] == (kind, key):
                 return {"ok": True, "already": True}, 200       # the queue has just taken it
+    if kind in ("corpus", "cut"):
+        # the same file: one of the two at a time
+        other = reading_job("cut" if kind == "corpus" else "corpus", key)
+        if other and other.get("running"):
+            return {"ok": False, "error": "these sentences are being %s: wait until that has ended"
+                    % ("cut into words" if kind == "corpus" else "fetched")}, 409
     if kind == "corpus":
         code = key.split("-", 1)[0]
         if not languages.LANGS[code].spaced and not lookup.available(code):
@@ -2728,7 +2744,8 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
     # record on disk names it, and a start after a kill goes on from the .part and its sidecar (lib/download.py)
     tid = tasks.start("lookup", reading_named(kind, key), lambda t: _reading_task(t, kind, key, state, cancel),
                       resume={"kind": "reading", "what": kind, "key": key}, act=None,
-                      label="Getting " + reading_named(kind, key), unit="bytes",
+                      label=("Cutting the %s sentences into words" % _lang_pair(key)) if kind == "cut" else
+                      "Getting " + reading_named(kind, key), unit="bytes",
                       shown_as=_reading_entry(kind, key, state))
     state["task"] = tid
     if wait:
@@ -2785,7 +2802,7 @@ def _reading_work(kind, key, state, cancel, heard=None):
             CANCELS.pop((kind, key), None)
         state["finished"] = time.time()
         state["running"] = False
-    if kind == "corpus" and not state.get("error") and not state.get("stopped"):
+    if kind in ("corpus", "cut") and not state.get("error") and not state.get("stopped"):
         _words_after_corpus(key, state)
 
 
@@ -3561,6 +3578,7 @@ def long_work(method, path, query, length=0):
 LOOKUP_WORK = (
     ("dict", lambda: DICT_JOBS, "Getting the %s dictionary"),
     ("corpus", lambda: CORPUS_JOBS, "Getting the %s parallel sentences"),
+    ("cut", lambda: CUT_JOBS, "Cutting the %s sentences into words"),
     ("model", lambda: MT_JOBS, "Getting the %s translation model"),
     ("components", lambda: DECOMPOSITION_JOBS, "Getting the %s component pack"),
     ("synonyms", lambda: {"": SYN_JOB} if SYN_JOB else {}, "Getting the synonym table"),
@@ -6354,7 +6372,7 @@ class Handler(SimpleHTTPRequestHandler):
         if what == "corpora":
             return self.send_json({"ok": True,
                                    "corpora": lookuppage.corpora(),
-                                   "jobs": dict(CORPUS_JOBS)})
+                                   "jobs": dict(CORPUS_JOBS), "cuts": dict(CUT_JOBS)})
         if what == "syn":
             return self.send_json({"ok": True, "syn": lookuppage.synonym_table(),
                                    "job": dict(SYN_JOB)})
@@ -6402,6 +6420,7 @@ class Handler(SimpleHTTPRequestHandler):
         gloss = str(body.get("gloss") or "en").strip()
         for kind, get, drop in (("dict", "getdict", "dropdict"),
                                 ("corpus", "getcorpus", "dropcorpus"),
+                                ("cut", "getcut", None),
                                 ("model", "getmodel", "dropmodel"),
                                 ("components", "getdecomposition", "dropdecomposition"),
                                 ("synonyms", "getsyn", "dropsyn"),

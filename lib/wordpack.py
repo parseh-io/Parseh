@@ -1408,7 +1408,10 @@ class _Builder:
         self.download.check(self.cancel)
 
     def words_of(self, text):
-        return self.corpus.words_of(self.L.code, text)
+        # cut as the pair's index was (lib/corpus.py cut_rules): a pack's sentences meet the corpus's own words
+        if not hasattr(self, "_cut"):
+            self._cut = self.corpus.cut_rules(self.L.key, self.G.code)
+        return self.corpus.words_of(self.L.code, text, cut=self._cut)
 
     def level_by_count(self, n):
         """The level of a form that is no word of the pack (a word the
@@ -1680,7 +1683,7 @@ class _Builder:
         c.executemany("UPDATE temp.%s SET grp = ? WHERE id = ?" % table, regroup)
         for pid, text in retok.items():
             old = [w for (w,) in c.execute("SELECT word FROM temp.tok WHERE pair_id = ? ORDER BY rowid", (pid,))]
-            new = self.corpus.words_of(self.L.code, text)
+            new = self.words_of(text)
             if new == old:
                 continue
             # the pair's words as one run again (scan reads a pair's words by its first rowid and their number)
@@ -8884,6 +8887,7 @@ class _Builder:
         for k, v in (("lang", self.L.key), ("gloss", self.G.code),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("corpus_built", cmeta.get("built", "")),
+                     ("corpus_cut", str(self.corpus.cut_rules(self.L.key, self.G.code))),
                      ("dict_built", dmeta.get("built", "")),
                      ("bands", json.dumps(bands)),
                      ("lengths", json.dumps(self.lens, sort_keys=True)),

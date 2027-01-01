@@ -1589,7 +1589,7 @@ def _is_word(c, piece, L):
     return False
 
 
-def _segment(c, text, L, cutter=False):
+def _segment(c, text, L, cutter=False, alone=False):
     """Cut a chunk of an unspaced language into words.
 
     JAPANESE HAS NO WORD SEPARATOR, so `split_words` hands back the whole
@@ -1610,6 +1610,7 @@ def _segment(c, text, L, cutter=False):
     here costs an entry the reader can see is wrong, not a silent one.
     """
     cut = _cutter_words(text, L) if cutter else []
+    most = 10 ** 6 if alone else MAX_PIECES     # (an index has a long sentence's last words too)
     if cut:
         # THE LINE'S OWN CUTTER, where it is installed and the caller asks for it (`cutter`: lib/glossunits.py's
         # reading of a sentence; the look-up itself keeps the dictionary's own longest match, which is what finds
@@ -1619,13 +1620,17 @@ def _segment(c, text, L, cutter=False):
         # nobody knows; where every piece longest match finds is a word and the cutter's word is not (a long
         # compound, an inflection the rules do not reach), those pieces are asked instead.
         cut = _infix_joined(c, cut, L)
+        names = getattr(_CUTTING, "names", ())
         out = []
         for word in cut:
-            if len(out) >= MAX_PIECES:
+            if len(out) >= most:
                 break
             if not any(_keeps(ch) for ch in word):
                 continue
-            if word in _CUT_NAMES or _known(c, word):
+            # `alone` (an index of sentences, lib/corpus.py words_of): the names of THIS text and no other's, so that a
+            # sentence is cut the same whatever was cut before it (汤姆会 tagged a name once was one in every sentence
+            # after); and a word in Latin letters is not cut into the letters the dictionary has (Bob: b|o)
+            if word in (names if alone else _CUT_NAMES) or _known(c, word) or (alone and word.isascii()):
                 out.append(word)                # a name the cutter tagged is one word, known or not
                 continue
             # a word the dictionary has only through a rule (昨日本, by a counter's 本) or not at all: longest
@@ -1639,8 +1644,42 @@ def _segment(c, text, L, cutter=False):
                 return edges is not None and end not in edges
             out.extend(inner if inner and all(_is_word(c, p, L) and not (_only_name(c, p) and crosses(k))
                                               for k, p in enumerate(inner)) else [word])
-        return out[:MAX_PIECES]
-    return _greedy(c, text, L)
+        if alone and rules(L).get("fewest_words"):
+            out = _fewest(c, out, _greedy(c, text, L, most=most), L, names)
+        return out[:most]
+    return _greedy(c, text, L, most=most)
+
+
+def _fewest(c, cut, greedy, L, names=()):
+    """Two cuts of one text, the cutter's and longest match's, made one: between two places where both end a word, the one
+    that leaves fewer pieces unknown, then the one of fewer words, and the cutter's where they are equal (`fewest_words` of
+    lib/lang/<code>.lookup.json).  Longest match mends what the cutter made of words it did not know (修洗|衣機, so
+    修|洗|衣|機: 修|洗衣機); the cutter, what longest match took from the next word (不知|道: 不|知道).  Chinese only, as read blind
+    on 1,800 sentences: in Japanese the cutter alone is right more often."""
+    if "".join(cut) != "".join(greedy):
+        return cut
+
+    def spans(words):
+        n, out = 0, []
+        for w in words:
+            n += len(w)
+            out.append((n, w))
+        return out
+    a, b = spans(cut), spans(greedy)
+    out, i, j = [], 0, 0
+    for end in sorted({n for n, _w in a} & {n for n, _w in b}):
+        x, y = [], []
+        while i < len(a) and a[i][0] <= end:
+            x.append(a[i][1])
+            i += 1
+        while j < len(b) and b[j][0] <= end:
+            y.append(b[j][1])
+            j += 1
+        if x != y:
+            kx, ky = ((sum(1 for w in ws if w not in names and not _is_word(c, w, L)), len(ws)) for ws in (x, y))
+            x = y if ky < kx else x
+        out += x
+    return out
 
 
 def _infix_joined(c, cut, L):
@@ -1720,6 +1759,7 @@ def _cutter_words(text, L):
                     tagged = words.tagger_available(L.code)
                     raw = [(w, tag in ("nr", "ns", "nt", "nz")) for w, tag in words._chinese_words(text, R, tagged)]
             got = [w for w, _n in raw]
+            _CUTTING.names = {w for w, name in raw if name}
             for w, name in raw:
                 if name:
                     _CUT_NAMES.add(w)
@@ -1754,10 +1794,10 @@ def cut_name(word):
     return word in _CUT_NAMES
 
 
-def _greedy(c, text, L, longest=None):
+def _greedy(c, text, L, longest=None, most=MAX_PIECES):
     """Longest match, left to right (above), of at most `longest` characters a piece."""
     out, i, n = [], 0, len(text)
-    while i < n and len(out) < MAX_PIECES:
+    while i < n and len(out) < most:
         # punctuation is passed over, not emitted: a chunk's text is verbatim
         # and carries the source's own stops, and `、` reported as a word
         # nobody could find is noise in every Japanese cloud

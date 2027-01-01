@@ -349,7 +349,7 @@ class Solo(Case):
 
     def test_the_length_range_is_the_corpus_own(self):
         # a corpus whose pairs measure their own range keeps only what that range holds
-        with patch.object(getcorpus.corpus, "words_of", side_effect=lambda code, text: text.split()), \
+        with patch.object(getcorpus.corpus, "words_of", side_effect=lambda code, text, cut=1: text.split()), \
                 patch("wordpack.lengths_from", return_value={"short": 7, "max": 9}):
             self.build()
         self.assertEqual(self.rows("SELECT src_no FROM solo"), [(15,)], "4 and 16 have six words, 15 seven")

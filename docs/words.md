@@ -202,6 +202,36 @@ format 2):
 English learnt is where the size goes (Tatoeba's English is huge and little of it is translated into a given
 language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
+## How an unspaced language's sentences are cut (a0.8.11; `lib/corpus.py`, `lib/recut.py`)
+
+`corpus.words_of(code, text, cut)` cuts a sentence of Chinese or Japanese into the words its `tok`, `ptok`, `stok` and
+`xtok` rows hold. `cut=1` is the dictionary's longest match (every corpus before a0.8.11); `cut=2` is the language's
+cutter (pkuseg, SudachiPy: `lookup._segment(cutter=True, alone=True)`), its word kept where the dictionary knows it and
+the dictionary's pieces taken where it does not. Longest match made 大家都知道 into 大家|都知|道, and 都知 (a title) was then
+"found" in every 都知道.
+
+- **Which rules cut a corpus** is its meta `cut_rules` (none written: 1). `CUT_RULES_FOR` is today's number per language;
+  a computer with no cutter of the language goes by 1 (`_cut_here`).
+- **A question is cut as its index was** (`look_up`, `wordpack`): an older corpus goes on matching its own words, and an older
+  Parseh reads a newer corpus with its longest match, finding a little less.
+- **A sentence is cut by itself** (`alone`): only the names the cutter tagged in this sentence are kept whole, not those of the
+  sentences before it, so the same collection gives the same index in whatever order it is read. A word in Latin letters is
+  never cut into letters.
+- **Two cuts of Chinese made one** (`fewest_words` of `lib/lang/zh.lookup.json`, `lookup._fewest`): between two places where the
+  cutter and longest match both end a word, the cut of fewer words is taken, and the cutter's where they are equal. The
+  cutter breaks what it does not know (修洗|衣機, then 修|洗|衣|機: 修|洗衣機); longest match takes from the next word (不知|道:
+  不|知道). Measured on 1,800 sentences a language of public text, Tatoeba alone, by a reader who did not know which cut a word came from
+  (60 words of each difference), against longest match: Chinese +122 words rightly found and 116 fewer wrong ones, Japanese,
+  by the cutter alone, +525 and 770 fewer. With `fewest_words` Japanese would find about as many right ones and 150 more wrong.
+- **Cut again where they are.** `corpus.cut_older` says so of a corpus under today's number, only where a cutter is here.
+  `recut.build` (job kind `cut`, `/lookup/api/getcut`) cuts every sentence again into `corpus/<pair>.db.cut`, a thousand at
+  a time, each kept as it is done: stopped, or ended with the program, it goes on from there. Then a copy of the corpus gets
+  the new rows, `df` and `cut_rules`, and takes its place whole. Until then the old one is read. Nothing is downloaded. Sentences
+  got again meanwhile (another stamp) begin it anew. One of the two jobs, fetching and cutting, runs for a pair at a time.
+- **Where it is asked for**: Settings, Reading help (*Cut them again*, beside the pair's sentences; the app's page too) and the
+  pair's page in Words, in *What this deck needs*. A pack records the cut it was made from (meta `corpus_cut`), and is called
+  behind when its sentences were cut again; it is built again by itself after, as after a fetch.
+
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
 
 **What it was made with** (a0.8.11, meta `made_of`): the digests of the language's sounds (`ipa.json`, `romaji.json`) and

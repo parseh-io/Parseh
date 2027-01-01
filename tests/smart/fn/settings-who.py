@@ -37,7 +37,7 @@ def answered():
         for c in ast.walk(f):
             if f.name in ("_lookup_api", "_likelihood_api") and isinstance(c, ast.Compare) and isinstance(c.left, ast.Name) and c.left.id == "what":
                 out.update({"_lookup_api": "/lookup/api/", "_likelihood_api": "/settings/api/lm-likelihood/"}[f.name] + w for x in c.comparators for w in words(x))
-            if f.name == "_reading_key" and isinstance(c, ast.Tuple) and len(c.elts) == 3 and len(words(c)) == 3:
+            if f.name == "_reading_key" and isinstance(c, ast.Tuple) and len(c.elts) == 3 and len(words(c)) >= 2:        # (a kind with nothing to delete says None)
                 out.update("/lookup/api/" + w for w in words(c)[1:])
     return out
 

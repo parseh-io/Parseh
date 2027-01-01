@@ -92,5 +92,7 @@
     "沒有": {"class": "AUX", "en": "did not, have not", "it": "non (non ha)", "only_before_verb": true}
   },
   "_infix_joins": "A verb and its complement across 不 or 得 (说不清, 听得懂, 看不见), which the cutter parts: made one word where the dictionary has the whole and the join ends where a cutter's word ends (lookup._infix_joined).",
-  "infix_joins": ["不", "得"]
+  "infix_joins": ["不", "得"],
+  "_fewest_words": "A sentence of a collection (the index of the translated sentences, not a tap nor a gloss) cut by the cutter and by the dictionary's longest match: where the two differ, the cut of fewer words is taken, and the cutter's where they are equal (修|洗衣機, 不|知道).",
+  "fewest_words": true
 }

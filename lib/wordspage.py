@@ -370,7 +370,7 @@ def corpus_state(code, gloss):
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
             "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
             "collections": colls, "changed": bool(gone),
-            "new": news.get("new") or [], "older": news.get("older") or []}
+            "new": news.get("new") or [], "older": news.get("older") or [], "cut_older": c.cut_older(code, gloss)}
 
 
 def pack_state(code, gloss, corpus_built=""):

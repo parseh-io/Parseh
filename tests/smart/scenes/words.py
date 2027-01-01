@@ -118,6 +118,7 @@ def stand(s, app=False, turkish=None):
         c = {"it": words_fixture.italian, "fa": words_fixture.persian, "ca": words_fixture.italian,
              "tr": words_fixture.italian}.get(code, words_fixture.japanese)(path)
         meta = {"lang": code, "built": time.strftime("%Y-%m-%d"), "core": json.dumps(CORE), "corpus_built": (corpus.about(code, gloss) or {}).get("built", ""),
+                "corpus_cut": str(corpus.cut_rules(code, gloss)),
                 "dict_built": (lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else ""}
         c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", meta.items())
         c.commit()
