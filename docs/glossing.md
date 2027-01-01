@@ -720,7 +720,8 @@ text's language and the learner's, `lib/langstamp.py`, and the lookup in force f
 
 How each rung is read, for one headword (a word, or a unit's lemma):
 
-1. **human**: a Words pack of the pair (`corpus/<key>-<gloss>.words.db`): each `trans` row with sentences (`n > 0`),
+1. **human**: a Words pack of the pair (`corpus/<key>-<gloss>.words.db`), and since a0.8.11 the person's own glosses in
+   the file beside it (`lib/wordown.py` `said_of`, added to `n`; docs/words.md): each `trans` row with sentences (`n > 0`),
    by its `shown` text, put with the bilingual sense its `meaning` row names (entry, line), else the sense already
    holding it (or its lemma in the learner's dictionary: mani → mano), else a `pack` sense. `seen` is its sentences;
    `neighbour` counts the content words within three of the word in those sentences (grammar words left out). A

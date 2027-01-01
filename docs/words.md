@@ -353,8 +353,9 @@ meta(key TEXT PRIMARY KEY, value TEXT)
    -- lengths (JSON: the sentence lengths this corpus's pack used, {short, min, max, mid: [lo, hi], by: corpus|default,
    --          pairs}; about() decodes it; a pack built before it has none: read as 4, 6-15)
    -- core (JSON: the basic-concept check, C8; '' or absent in a pack built before)
-   -- shelf (JSON {topic: title}: the books and videos whose chunks and topics it holds)
-   -- shelf_off (JSON {topic: title}: those the pair's `shelf_build` left out; a0.8.3, additive, absent before)
+   -- shelf, shelf_off, shelf_read, shelf_kept: in a pack built before a0.8.11 only, which held the person's books and
+   --   videos ("Your books and videos beside a pack"); what stands there is not read any more
+   -- kept (JSON: words and meanings taken from the pack this one replaced, because they were being studied; a0.8.11)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
@@ -554,16 +555,17 @@ As built (lane C, 3 December 2026), in more detail:
   set of its words). A sentence with a second harder word (`HELP_FALLBACK = 2`) goes into the pool too,
   `HELP_FALLBACK_COST = 100` worse, so after every sentence with one. `words` is
   the count of the sentence's distinct words, as `tok` holds them.
-- **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
-  penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
+- **Source 2** (Wiktionary examples) is scarce, so its band is a score penalty, not a filter; so is that of **source
+  3**, the learner's chunks, which since a0.8.11 are not in the pack but in a file beside it ("Your books and videos
+  beside a pack"). A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
   the shelf in this language glossed in this gloss language, of 3–15 words; `whole = 1` when it ends a
   sentence and starts one (the first of its subparagraph or segment, or after a chunk that ended one)
   and has 4 words or more. Its `ref` is `chunk:<book slug | video id>:<n | segment.chunk>`; its origin
   `{"source": "chunk", "kind": "book"|"video", "book": title, "slug", "place"}`. Source 4 (pivots) is read
-  for a word that sources 1–3 leave short of three (`short_of_three`: what `choose` would keep of them),
+  for a word that sources 1 and 2 leave short of three (`short_of_three`: what `choose` would keep of them),
   keeps the band rule with the one harder word a direct pair may hold (glossed and scored as a direct
   pair's), `whole = 0`, two routes or more preferred.
-- **What `choose` takes, in order**: the direct pairs, examples and chunks of 6–15 words, then their 4–5
+- **What `choose` takes, in order**: the direct pairs and examples of 6–15 words, then their 4–5
   word ones while the word has fewer than three; then the pivoted pairs the same way; last, a direct pair
   with a second harder word, while the word still has fewer than three. A sentence whose harder word's
   meaning is still a guess does not count towards the three (`sure`).
@@ -594,7 +596,7 @@ As built (lane C, 3 December 2026), in more detail:
   head word (a verb's first, "to move swiftly": move; a noun's last, "a small dog": dog); the class of
   the word's part of speech where the dictionary gives one (bark, verb: `verb.communication`, not
   `noun.plant`); generic classes (`noun.Tops`, `adj.all`, `verb.stative` …) are left out; `noun.` is taken
-  off. `book:<slug>` / `video:<id>` for every word of a book or video on the shelf.
+  off. `book:<slug>` / `video:<id>`, for every word of a book or video, are the own file's (a0.8.11).
 - **Pictograms**: word by word (owner, C9, 2026-12-03): the target language's own ARASAAC list by the
   word's forms, and for a word it does not name (or for a language with no list) the English list
   through the head of the word's English gloss (the dictionary's first meaning when the gloss language
@@ -3800,15 +3802,7 @@ without it, 188 before a0.8.4), then one in every ten new words until level 1 ha
   `book:`/`video:` topic): the word's chunks of that book (`ref chunk:<slug|id>:…`) are its only candidates where it
   has some (only off), or always (only on: none -> None, and never the word alone; `wordstore.shelf_keys` keeps the
   words with none out of the new words and the reviews, and counts them).
-- **The builder keeps one chunk of each book or video that holds the word** (a0.8.1; since a0.8.5 up to `OWN_KEEP`
-  apart from the caps: "Your own books first", below) (`_Builder.choose`, before the Tatoeba group, within the caps): before, a chunk (source 3) came after every Tatoeba pair and lost its place in a word
-  Tatoeba fills. Fixture (`tests/test_wordfilter.py Builder`): of a video's two words, 1 had its chunk kept before
-  (gatto), 2 after (cane too). The owner's fa-en pack (built 2026-12-06, read only): 12,612 chunks read, 131 kept;
-  of بوف کور's 2,201 topic words 53 have a chunk; of the other 18 shelf topics 0–16 each. It takes a rebuild.
-- **Chunks added later** reach the pack only when it is built again: there is no "own chunks" side file; the builder
-  reads the shelf (`load_chunks`) at build time. Since a0.8.5 the pack records what it read (`meta.shelf_read`) and
-  `wordjobs._behind` says it is behind when a book gains, changes or loses glossed chunks ("Your own books first",
-  below). A device gets them with the rebuilt pack by the sync.
+- **Chunks reach the deck by themselves** since a0.8.11, with no build ("Your books and videos beside a pack").
 
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
@@ -3895,24 +3889,15 @@ The owner (2026-12-17): "the own books ... should have higher priority
 in the proposed sentences, still the given sentence is random with lower likelihood the lower one goes in the
 priority"; "the words extracted from the deck should be extracted at random", his choice "Random, commoner likelier".
 Until a0.8.4 a word's chunks were kept inside the caps and then asked only where no Tatoeba pair was, and the next
-word was the one that made the most sentences readable. No format raise; `PACK_RULES` stays 5 (a pack built before
-asks its chunks first too: it has fewer).
+word was the one that made the most sentences readable.
 
-- **The builder: his chunks have places of their own** (`wordpack.RULE_OWN_APART`, `_Builder.choose_own`). The
-  word's collection sentences are chosen as if it had no chunk (the same with or without a shelf: the a0.8.1 "one
-  chunk of each book first" goes); then up to **`OWN_KEEP` = 5** of its chunks are kept beside them, counted in
+- **His chunks have places of their own** (since a0.8.11 `wordown.Deck.choose_own`, in the own file). The
+  word's collection sentences are chosen as if it had no chunk; then up to **`OWN_KEEP` = 5** of its chunks are kept beside them, counted in
   neither `KEEP_PER_SENSE` nor the word's three: the best of each book or video before a second of any (whole before
   not whole, then of the pack's length, then the score), none the same sentence or a near-duplicate
-  (`NEAR_DUP`) of one kept, none that cannot be placed or holds a name. A book or video the pair's `shelf_build` leaves
-  out gives none, as before. The chunks come first in the word's sentences.
-- **What the pack read** (`meta.shelf_read`, JSON `{topic: [glossed chunks, hash]}`, made with the count
-  `shelf_list` makes; `meta.shelf_kept`, `{topic: chunks kept}`). **Behind its shelf** (`wordjobs._behind`,
-  `wordpack.shelf_moved`, `wordpack.shelf_fingerprint`): a book or video the build read that changed or lost its
-  chunks, or one glossed since that the pair's choice does not leave out, makes the pack behind: "your books and
-  videos changed after the pack was built (بوف کور, …)". A book or video the choice took in or out is not counted
-  (the page's "The pack does not follow this choice yet"). A pack built before has no `shelf_read` and is not called
-  behind for it. The shelf is read again only when one of its `.tex`/`.json` files changed (about 0.5 s for the
-  owner's twenty, a few ms to look).
+  (`NEAR_DUP`) of one kept (the same clip glossed twice is asked once, by one of its two titles, and by the other when
+  that one goes), none that cannot be placed or holds a name. A book or video the pair's choice leaves
+  out gives none. The chunks come first in the word's sentences.
 - **The sentence: one list, a falling draw** (`wordgen.RULE_PICK_DRAWN`, `sentence_order`, `_pick_sentence`, the
   same signature): the unit's candidates (after the meaning, the book's topic, `shelf_off`, recall and its usual
   equivalents first, the blocked list, as before) in one order -- the sentences not shown in the last `RECENT`
@@ -3955,8 +3940,6 @@ rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstor
   follow, each a little less often." on the card Your books and videos and under the setting; "New words come at
   random, the commoner ones more often; reviews come in a random order." under New words a day and in the levels'
   line.
-- **Behind its shelf**: the pack's line says `why`, naming the books; Build it again is offered as for any reason
-  other than the sentences (X2's `otherBehind`).
 - **The word's page** (`wordspage.sentences_in_order`): its sentences in `wordgen.sentence_order`'s order, with the
   word's history and the words met; `wordstore.word_page` returns them as before.
 - **`wordspage.types_left_out`** counts source 3 at every `lowest_source`, as the draw asks it.
@@ -3967,50 +3950,83 @@ rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstor
 Tests: `tests/smart/page/words-study.mjs`, `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
 first new word (`tests/smart/scenes/words.py`, `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
 
-### Which books and videos a pack uses (a0.8.3, item 8)
+### Your books and videos beside a pack (a0.8.11; `lib/wordown.py`)
 
-The owner (2026-12-08): a badly glossed video teaches wrong meanings, and videos are often glossed worse than books. A
-pair chooses which of its glossed books and videos the pack uses, at the build and afterwards. Both choices are the
-pair's settings (`pair.json`), so they are kept per pair and synced with the pair's other settings (`wordpair:`, the
-newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
+The owner (2027-01-01): "make the building of the decks modular so that one can for instance later add a book without
+rebuilding everything from scratch, as well as in the future for instance download a pre-made pack and then add a book".
 
-- **A choice** (`wordpack.shelf_choice`, `wordpack.shelf_left_out(choice, topic)`): `{"off": [topic, …], "videos":
-  true|false}`. A topic is the pack's own `book:<slug>` / `video:<id>`. `videos: false` is **Books only**: every video
-  is left out, one added later too, whatever `off` says; its opposite (**Use every video**) sets `videos: true` and
-  takes every `video:` out of `off`. A book or video not named is used: for a new pair everything glossed is ticked
-  (the owner, 2026-12-09: "Books only" is not the default). `wordstore._check` keeps the topics sorted, once each.
-- **At the build: `shelf_build`** (default `{"off": [], "videos": true}`). `_Builder.load_chunks` reads it
-  (`wordstore.settings`) and skips a left-out book or video whole: none of its chunks is a sentence of the pack, and
-  it gives no topic. Every build reads it, the automatic rebuild after the sentences are fetched again
-  (`wordspage.rebuild_after_corpus`) included. The pack says what it left out: `meta.shelf_off` (JSON `{topic: title}`,
-  additive; a pack built before has none, read as nothing left out). Changing the choice does not make the pack
-  behind (`wordjobs._behind` leaves a book or video the choice took in or out to this line; a0.8.5 counts only the
-  shelf moving): the page offers **Build it again** ("The pack does not follow this
-  choice yet.") while a book or video ticked is not in the pack or one unticked is (a video glossed later under Books
-  only is out either way).
-- **Afterwards: `shelf_study`** (default the same). A filter at study time over the pack as it is, as the bad-sentence
-  list is: no rebuild, and it holds from the next exercise. For each book or video the pack holds (`meta.shelf` and its
-  `book:`/`video:` topics) that the choice leaves out (`wordstore.shelf_off(c, cfg)`): its chunks (`ref
-  chunk:<slug|id>:…`) are never asked (`wordgen.make`'s `cfg["shelf_off"]`, the names), and shown on the word's page
-  as "Left out: <title>" (not as an example); its topic is not offered (`wordstore.topics`), is no topic of a match,
-  and a filter naming it is read as no topic (`wordstore.next`). Switching it back on returns all of it.
-- **What it leaves** (`wordstore.shelf_gone(c, cfg, choice)`): a word whose every sentence the pair may use (within
-  its lowest source) came from left-out books or videos falls back to its other sentences, or, with none, is asked as
-  any word with no sentence: alone where the pair's lowest source allows the word alone, else not at all (it is not
-  brought in as new: `_new_candidates`). The page counts these words: "12 words have no sentence left".
-- **The page** (`words.js shelfCard`, a folded card "Your books and videos" after the topics on the pair's page; its
-  data from `GET /words/api/shelf`, `wordspage.shelf_view`): **In the pack now** lists the books and videos the pack
-  holds, a box each (ticked = used), with the sentences it gives in the pack, **Books only: leave out every video now** /
-  **Use every video**, and the count of words with no sentence left; a change is saved at once (`settings`
-  `shelf_study`) and counted again. On a computer, **At the next build** lists the glossed books and videos on the
-  shelf in this pair (`wordpack.shelf_list`: each with its glossed chunks, and whether the pack holds it), a box each,
-  the same two buttons (its own **Books only: leave out every video at the next build**), saved at once
-  (`shelf_build`), and **Build it again** when the pack does not follow it; while a build runs, a line that it will
-  follow the choice instead. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
-  gloss later is left out too."
-- Tests: `tests/test_wordshelf.py` (the choice, the build, the filter, the count, `pair.json` through the sync),
-  `tests/words_shelf.mjs` (`tests/words_shelf_harness.py`: Italian–English built by the real builder with a book and
-  two videos, one badly glossed; each step read in the study page's exercises).
+A deck is a **base**, the practice pack (`corpus/<pair>.words.db`: the dictionary and the sentence collections, built
+here, come from another computer, or ready-made), and beside it **one file of the person's books and videos**,
+`corpus/<pair>.chunks.db`, one part a title. A book or video glossed, changed, added, removed or brought by the sync is in
+the deck shortly after, by itself: no build, no button. Everywhere: on a computer, on a device, with a dictionary or none.
+
+- **Made here only.** Not synced, not exported, not in a backup, not published: each Parseh makes it from the books and
+  videos on its own shelf, and it can be deleted at any time (it is made again). `packpublish` refuses a pack that holds
+  anything of a book (source 3, or meta `kept`).
+- **The file** (`wordown.SCHEMA`): `title` (one row a title: its glossed chunks, a print of their text, a stamp of its
+  files, why it could not be read, and whether the choice uses it), `chunk` (its glossed chunks), `has` (which words a
+  chunk holds), and, shaped as the pack's own tables, `sent` (source 3), `topic` and `compound`, and `lacks` (the words
+  of each title the pack does not have), `vote` (below), and `cut`: a text in a language written without spaces, cut into
+  words once, good while the dictionary that cut it is the same.
+- **Joined in one place** (`wordown.onto(c, code, gloss)`, called by `wordstore._open_pack`): the file is attached read
+  only to the pack's connection, and temporary views named `sent`, `topic`, `word`, `meta` and `compound` stand over
+  the pack's, so every reader of the deck sees both and none knows of it. `main.sent` is the pack alone. Sentences of
+  books still inside a pack built before are not read: nothing is asked twice.
+- **Which word, which meaning** (`wordown.Deck`): a chunk's word is looked for in the pack's `form`, then its `dform`,
+  then in this computer's dictionary where there is one; its meaning is the one of the pack's meanings its gloss names
+  (`wordsense.assign`, as in the builder). Where no meaning is named, the sentence is kept and says no meaning. For a
+  gloss language written without spaces (Chinese, Japanese) and no dictionary here, the pack's own translations are
+  looked for inside the gloss, the longest first (`_meaning_uncut`); two words that both fit leave it without one.
+- **Two tables every base carries for it** (`_Builder.beside_rows`, a0.8.11): `also(form, word)`, another word the
+  dictionary gives for a form, and `phrase(form, keys)`, the set phrases of the dictionary and what they mean: the
+  words inside one ("at once", "black sheep") are not asked there as themselves. A pack without them is read all the
+  same, with this computer's dictionary where there is one. `PACK_RULES` stays 8.
+- **When** (`wordown.start`, a thread of the server's at a low priority; `wanted`, `shelf_changed`): at the start, for
+  every pack; after anything that writes on the shelf (any request that changed something, a task that ended
+  (`tasks.AFTER_END`), a sync that brought something (`syncexchange.AFTER_PULL`)); after a pack is built, comes or is
+  replaced. Under these, a pair being studied is compared with its shelf every 20 s (`LOOK_EVERY`). Only a title whose
+  files changed is read, and only the words of its chunks that changed are chosen again; the new file takes the old one's place whole. Two
+  Parseh on one folder take turns (`lib/onewriter.py`).
+- **Nothing learned goes with a pack** (`wordown.keep_words`): when a pack takes another's place (a build,
+  `wordjobs.install`), a word being studied, or with a sentence of a book, that the new one lacks is copied into it with
+  its meanings and sentences (meta `kept`), and so is a meaning studied by itself. A ready-made pack is therefore put in
+  place by `wordjobs.install`, never by copying the file over. A pack *deleted* and built anew has nothing to take from:
+  the schedule of such a word stays, and it is asked again when a pack has it.
+- **A deck already there** gains the file at the first start; no build is asked, and the "your books and videos changed"
+  reason of a pack behind is gone (`wordjobs._behind`). An older Parseh given a new pack finds no sentence of a book in it
+  until it builds its own.
+- **The glosses** (`lib/glosslexicon.py`) hear the person's books as they did when the chunks were inside the pack:
+  `vote` counts the glossed chunks that give a word each of the pack's meanings, and `wordown.said_of` adds them to the
+  pack's own counts (from `VOTES_FROM` = 30 on). A word is compiled again when the votes have grown or shrunk by about
+  a half (`votes_step`), not at each meaning saved. A meaning or a word the pack does not have gets no vote.
+- **Not here**: a chunk has no analyzer's rows (`reading`, `ezafe`, `role`): those stay the base's.
+
+**The choice** (the owner, 2026-12-08: a badly glossed video teaches wrong meanings). One choice a pair: `{"off":
+[topic, …], "videos": true|false}`, a topic being `book:<slug>` or `video:<id>`; `videos: false` is **Books only**,
+which leaves out every video, one added later too. Everything glossed is used by default. It is kept in the pair's
+settings (`pair.json`, synced) under the two names an older Parseh reads, `shelf_study` and `shelf_build`; where the
+two differ (chosen before a0.8.11), what either left out is out (`wordown.choice_of`). A title left out is asked at
+once no more, its topic is not offered, and its sentences stand on a word's page as "Left out: <title>"; taken back,
+all of it returns. A word left with no sentence is asked alone where the pair allows it, else not at all
+(`wordstore.shelf_gone`).
+
+**The page** (`words.js shelfCard` over `wordown.state`, `missing`, `wanted` and `choose`; `/words/api/shelf`,
+`shelf-words`, `shelf-read`, `shelf-choice`): one row a title with what the deck can ask of it, whether it is being read,
+and the words the deck does not have, each added from its own button with the title's line as its sentence.
+
+**Measured** (2027-01-01; made books of public sentences, about 700 chunks a pair; packs built with and without them).
+Words a pack had only because of a book: 1 to 4 of 3,576 to 12,504 (hi-en 3, en-hi 3, zh-en 4, en-zh 1, en-ja 3).
+Sentences given a wrong meaning, estimated from a blind reading, the old builder against this file: with a dictionary
+hi-en 28 → 17, zh-en 29 → 24, en-hi 15 → 9, en-zh 12 → 6, en-ja 18 → 15; with none, hi-en 27 → 14, zh-en 30 → 24, en-hi
+15 → 9, en-zh 14 → 16, en-ja 27 → 12; more sentences right in all but en-zh with none (428 → 406).
+The glosses, on sentences the book does not hold (746, 1,017, 710 and 739 pieces), the pack with the book inside against
+the pack and this file, blind where they differ: wrong hi-en 9 → 4, zh-en 42 → 2, en-hi 2 → 6, en-zh 1 → 3; better 56,
+worse 20 in all.
+@@TIME@@
+Tests: `tests/smart/fn/words-own-file.py`, `tests/test_words_own_first.py`, `tests/test_wordshelf.py`,
+`tests/test_words_no_dictionary_shelf.py`, `tests/smart/page/words-shelf.mjs`, `tests/smart/page/words-titles.mjs`, and
+`tests/app_words_own.mjs` (a device with no dictionary and a computer, paired: a video read by itself, a meaning changed
+and asked, a word added from the list, the sync, the video removed; no pack built).
 
 ## The types of exercise (a0.8.1, lane D: workstream 6)
 
