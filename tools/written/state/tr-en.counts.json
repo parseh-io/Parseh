@@ -345,6 +345,130 @@
     3,
     3
    ]
+  },
+  {
+   "id": "tr-20270101-1353",
+   "made": "2027-01-01T13:53+01:00",
+   "engine_commit": "20f39e1abec4c914f2d5b87f93b55de78422599e",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 649
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-tr.xml.gz",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 1784
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 718779
+    }
+   ],
+   "left_out": [],
+   "pairs": 721212,
+   "heads": 4061,
+   "list_sha256": "e8bd9bfd862ca04e327f925f52282f3fd1b20236f175878801690f313e4c53e4",
+   "dictionaries": [
+    {
+     "name": "tr.db",
+     "bytes": 308903936,
+     "sha256": "878474042a2ab3a7b7117b7477077dd7824a59da51fdef06c7358769c4d90bc2",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "tr.own.wiktionary.db",
+     "bytes": 66273280,
+     "sha256": "4220b17a9213e693b92ddfd76a9727fb6f8d577af0b132a48f0955353a715c17",
+     "modified": "2026-12-22T13:52+01:00"
+    },
+    {
+     "name": "tr.own.kenet.db",
+     "bytes": 45502464,
+     "sha256": "d1afa923ba090908850f985f6d525450d13e69b3f8a6fb44e06619efbfbd397c",
+     "modified": "2026-12-25T23:07+01:00"
+    }
+   ],
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "English words met by the English dictionary's forms (keys.ekeys)"
+    },
+    {
+     "step": "the words tried for a form are the app's own look-up's (headwords.answers)"
+    },
+    {
+     "step": "a form of several words counted under the one its sentences mean (forms.by_meaning)",
+     "forms": 20237,
+     "changed": 761
+    },
+    {
+     "step": "a headword that is another word's form tested against both, counted where its sentences mean it",
+     "changed": 306
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 48
+    },
+    {
+     "step": "expressions",
+     "named by a dictionary": 43047,
+     "met in the sentences": 8733,
+     "with English already": 3262,
+     "with a gap": 3014,
+     "with a grammar word, their English scattered": 5,
+     "occurrences that say a meaning known": 8792,
+     "occurrences that say what the words say": 37314,
+     "added": 1008,
+     "gaps taken from single words": 9101,
+     "single words that leave the list": 114,
+     "gaps of single words an expression with English answers": 52649,
+     "single words that leave the list by it": 158
+    },
+    {
+     "step": "grammar",
+     "removed": 51
+    }
+   ],
+   "band_end_gaps": [
+    75,
+    34,
+    22,
+    15,
+    11,
+    8,
+    7,
+    6,
+    5,
+    4,
+    3,
+    3,
+    3
+   ],
+   "engine_note": "the checkout of lane db-ca (branch claude/a0811-db-ca-bdc8da, a0.8.11), on the shared set closed at 75307ee2",
+   "moved": "All 721,212 pairs; tr-20261225-0117 and the three before it were on 200,000 of them: the two are NOT comparable (4,480 and 4,061 heads, a keep rule of 3 gaps on 3.6 times the sentences). Counted and registered only, nothing written. Several causes, not separated: more sentences, English words met by en.db's forms, the words tried for a form are the app's own look-up's, a form of several words counted under the one its sentences mean, expressions a dictionary names without English as heads (1,008 of them), and known expressions answering the gaps of their words."
   }
  ]
 }

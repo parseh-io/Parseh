@@ -116,7 +116,9 @@ model judged each entry:
 - **A kept row with a fault found later: `mend.py`.** `ask` gives the row, with its sentences, to a checker again, told
   the fault as a rule to look for; `take` applies its mend to that row alone. The row keeps its id, and its proof
   and the record say so. First used on Japanese 昔: its "used to" was how English says the whole sentence, and a
-  gloss showed it as the word's own meaning.
+  gloss showed it as the word's own meaning. A row of the last release judged "thrown" as "too free" cannot leave,
+  since a learner's card may point at it: `take` with `"<head>=<meaning>"` takes out that one meaning where the same
+  verdict calls the rest right, puts nothing in its place, and keeps the verdict as it was (Turkish eskiden).
 - **A lost verdict.** An entry without one is carried into the next band's check (`bands.py carry`), never dropped.
 
 **5. The rule for stopping.**
@@ -138,9 +140,9 @@ No translator's quality is measured here.
 | language | bands | heads considered | entries | kept share | tokens | state |
 |---|---|---|---|---|---|---|
 | Persian | 12 | 3,600 | 2,574 | 0.715 | 11.1 M | finished at the ruler |
-| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
-| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
-| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
+| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
+| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands on 200,000 pairs, a sixth written as a measure; the newest count (2027-01-01, all 721,212 pairs) holds 281 heads above the ruler not yet met |
+| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
