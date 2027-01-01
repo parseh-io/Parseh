@@ -514,8 +514,8 @@
    "heads": 300,
    "own_definitions_given": 285,
    "written": 266,
-   "kept": 214,
-   "mended": 24,
+   "kept": 196,
+   "mended": 23,
    "kept_share": 0.793,
    "thrown": {
     "adds nothing": 26,
@@ -542,7 +542,8 @@
     "writers": 414003,
     "checkers": 476726,
     "total": 890729
-   }
+   },
+   "taken_out_since": 19
   },
   {
    "band": 14,
@@ -554,8 +555,8 @@
    "heads": 300,
    "own_definitions_given": 256,
    "written": 273,
-   "kept": 216,
-   "mended": 12,
+   "kept": 207,
+   "mended": 10,
    "kept_share": 0.76,
    "thrown": {
     "adds nothing": 43,
@@ -581,7 +582,8 @@
     "writers": 396580,
     "checkers": 409606,
     "total": 806186
-   }
+   },
+   "taken_out_since": 11
   },
   {
    "band": 15,
@@ -593,8 +595,8 @@
    "heads": 300,
    "own_definitions_given": 224,
    "written": 250,
-   "kept": 193,
-   "mended": 30,
+   "kept": 189,
+   "mended": 27,
    "kept_share": 0.743,
    "thrown": {
     "adds nothing": 25,
@@ -622,7 +624,8 @@
     "writers": 370255,
     "checkers": 375189,
     "total": 745444
-   }
+   },
+   "taken_out_since": 7
   },
   {
    "band": 16,
@@ -634,7 +637,7 @@
    "heads": 300,
    "own_definitions_given": 223,
    "written": 271,
-   "kept": 192,
+   "kept": 187,
    "mended": 36,
    "kept_share": 0.76,
    "thrown": {
@@ -662,7 +665,8 @@
     "writers": 367506,
     "checkers": 395091,
     "total": 762597
-   }
+   },
+   "taken_out_since": 5
   },
   {
    "band": 17,
@@ -674,7 +678,7 @@
    "heads": 300,
    "own_definitions_given": 220,
    "written": 258,
-   "kept": 176,
+   "kept": 172,
    "mended": 18,
    "kept_share": 0.647,
    "thrown": {
@@ -704,7 +708,8 @@
     "writers": 366099,
     "checkers": 374185,
     "total": 740284
-   }
+   },
+   "taken_out_since": 4
   },
   {
    "band": 18,
@@ -716,7 +721,7 @@
    "heads": 300,
    "own_definitions_given": 215,
    "written": 251,
-   "kept": 184,
+   "kept": 180,
    "mended": 28,
    "kept_share": 0.707,
    "thrown": {
@@ -743,7 +748,8 @@
     "writers": 358601,
     "checkers": 359827,
     "total": 718428
-   }
+   },
+   "taken_out_since": 4
   },
   {
    "band": 19,
@@ -755,8 +761,8 @@
    "heads": 300,
    "own_definitions_given": 217,
    "written": 242,
-   "kept": 185,
-   "mended": 25,
+   "kept": 183,
+   "mended": 23,
    "kept_share": 0.7,
    "thrown": {
     "adds nothing": 31,
@@ -784,7 +790,8 @@
     "writers": 369067,
     "checkers": 353966,
     "total": 723033
-   }
+   },
+   "taken_out_since": 4
   },
   {
    "band": 20,
@@ -796,8 +803,8 @@
    "heads": 300,
    "own_definitions_given": 204,
    "written": 251,
-   "kept": 188,
-   "mended": 37,
+   "kept": 181,
+   "mended": 34,
    "kept_share": 0.75,
    "thrown": {
     "adds nothing": 22,
@@ -825,7 +832,8 @@
     "writers": 359509,
     "checkers": 363275,
     "total": 722784
-   }
+   },
+   "taken_out_since": 10
   },
   {
    "band": 21,
@@ -837,8 +845,8 @@
    "heads": 300,
    "own_definitions_given": 217,
    "written": 261,
-   "kept": 172,
-   "mended": 38,
+   "kept": 169,
+   "mended": 37,
    "kept_share": 0.7,
    "thrown": {
     "adds nothing": 49,
@@ -867,7 +875,8 @@
     "writers": 363679,
     "checkers": 377876,
     "total": 741555
-   }
+   },
+   "taken_out_since": 4
   },
   {
    "band": 22,
@@ -879,8 +888,8 @@
    "heads": 300,
    "own_definitions_given": 214,
    "written": 246,
-   "kept": 179,
-   "mended": 27,
+   "kept": 174,
+   "mended": 25,
    "kept_share": 0.687,
    "thrown": {
     "adds nothing": 38,
@@ -907,7 +916,8 @@
     "writers": 362924,
     "checkers": 357579,
     "total": 720503
-   }
+   },
+   "taken_out_since": 7
   },
   {
    "band": 23,
@@ -919,8 +929,8 @@
    "heads": 300,
    "own_definitions_given": 200,
    "written": 231,
-   "kept": 186,
-   "mended": 28,
+   "kept": 182,
+   "mended": 27,
    "kept_share": 0.713,
    "thrown": {
     "adds nothing": 16,
@@ -948,7 +958,8 @@
     "writers": 358524,
     "checkers": 326386,
     "total": 684910
-   }
+   },
+   "taken_out_since": 5
   },
   {
    "band": 24,
@@ -960,8 +971,8 @@
    "heads": 300,
    "own_definitions_given": 186,
    "written": 259,
-   "kept": 188,
-   "mended": 22,
+   "kept": 182,
+   "mended": 21,
    "kept_share": 0.7,
    "thrown": {
     "adds nothing": 47,
@@ -990,7 +1001,8 @@
     "writers": 348865,
     "checkers": 358081,
     "total": 706946
-   }
+   },
+   "taken_out_since": 7
   },
   {
    "band": 25,
@@ -1002,8 +1014,8 @@
    "heads": 300,
    "own_definitions_given": 194,
    "written": 254,
-   "kept": 194,
-   "mended": 18,
+   "kept": 188,
+   "mended": 17,
    "kept_share": 0.707,
    "thrown": {
     "adds nothing": 40,
@@ -1031,7 +1043,8 @@
     "writers": 357580,
     "checkers": 360857,
     "total": 718437
-   }
+   },
+   "taken_out_since": 7
   },
   {
    "band": 26,
@@ -1043,7 +1056,7 @@
    "heads": 300,
    "own_definitions_given": 194,
    "written": 228,
-   "kept": 177,
+   "kept": 172,
    "mended": 30,
    "kept_share": 0.69,
    "thrown": {
@@ -1072,7 +1085,8 @@
     "writers": 341076,
     "checkers": 323650,
     "total": 664726
-   }
+   },
+   "taken_out_since": 5
   },
   {
    "band": 27,
@@ -1084,8 +1098,8 @@
    "heads": 300,
    "own_definitions_given": 178,
    "written": 232,
-   "kept": 173,
-   "mended": 34,
+   "kept": 165,
+   "mended": 33,
    "kept_share": 0.69,
    "thrown": {
     "adds nothing": 23,
@@ -1113,7 +1127,8 @@
     "writers": 348913,
     "checkers": 329642,
     "total": 678555
-   }
+   },
+   "taken_out_since": 9
   },
   {
    "band": 28,
@@ -1125,8 +1140,8 @@
    "heads": 300,
    "own_definitions_given": 193,
    "written": 226,
-   "kept": 177,
-   "mended": 24,
+   "kept": 172,
+   "mended": 23,
    "kept_share": 0.67,
    "thrown": {
     "adds nothing": 24,
@@ -1154,7 +1169,8 @@
     "writers": 348903,
     "checkers": 322773,
     "total": 671676
-   }
+   },
+   "taken_out_since": 6
   },
   {
    "band": 29,
@@ -1166,8 +1182,8 @@
    "heads": 300,
    "own_definitions_given": 164,
    "written": 244,
-   "kept": 193,
-   "mended": 27,
+   "kept": 186,
+   "mended": 25,
    "kept_share": 0.733,
    "thrown": {
     "adds nothing": 23,
@@ -1194,7 +1210,8 @@
     "writers": 344842,
     "checkers": 340150,
     "total": 684992
-   }
+   },
+   "taken_out_since": 9
   },
   {
    "band": 30,
@@ -1206,8 +1223,8 @@
    "heads": 300,
    "own_definitions_given": 185,
    "written": 250,
-   "kept": 186,
-   "mended": 34,
+   "kept": 181,
+   "mended": 32,
    "kept_share": 0.733,
    "thrown": {
     "adds nothing": 27,
@@ -1235,7 +1252,8 @@
     "writers": 340309,
     "checkers": 348165,
     "total": 688474
-   }
+   },
+   "taken_out_since": 7
   },
   {
    "band": 31,
@@ -1247,8 +1265,8 @@
    "heads": 300,
    "own_definitions_given": 176,
    "written": 226,
-   "kept": 182,
-   "mended": 19,
+   "kept": 173,
+   "mended": 18,
    "kept_share": 0.67,
    "thrown": {
     "adds nothing": 25
@@ -1275,7 +1293,8 @@
     "writers": 347389,
     "checkers": 322900,
     "total": 670289
-   }
+   },
+   "taken_out_since": 10
   },
   {
    "band": 32,
@@ -1287,8 +1306,8 @@
    "heads": 300,
    "own_definitions_given": 155,
    "written": 236,
-   "kept": 176,
-   "mended": 34,
+   "kept": 171,
+   "mended": 31,
    "kept_share": 0.7,
    "thrown": {
     "adds nothing": 25,
@@ -1315,7 +1334,8 @@
     "writers": 338827,
     "checkers": 329128,
     "total": 667955
-   }
+   },
+   "taken_out_since": 8
   },
   {
    "band": 33,
@@ -1327,7 +1347,7 @@
    "heads": 300,
    "own_definitions_given": 169,
    "written": 224,
-   "kept": 191,
+   "kept": 183,
    "mended": 14,
    "kept_share": 0.683,
    "thrown": {
@@ -1356,7 +1376,8 @@
     "writers": 344036,
     "checkers": 309940,
     "total": 653976
-   }
+   },
+   "taken_out_since": 8
   },
   {
    "band": 34,
@@ -1368,8 +1389,8 @@
    "heads": 300,
    "own_definitions_given": 137,
    "written": 243,
-   "kept": 189,
-   "mended": 22,
+   "kept": 182,
+   "mended": 20,
    "kept_share": 0.703,
    "thrown": {
     "adds nothing": 29,
@@ -1396,7 +1417,8 @@
     "writers": 320183,
     "checkers": 327225,
     "total": 647408
-   }
+   },
+   "taken_out_since": 9
   },
   {
    "band": 35,
@@ -1408,7 +1430,7 @@
    "heads": 50,
    "own_definitions_given": 26,
    "written": 29,
-   "kept": 25,
+   "kept": 23,
    "mended": 2,
    "kept_share": 0.54,
    "thrown": {
@@ -1432,7 +1454,8 @@
     "writers": 90820,
     "checkers": 79443,
     "total": 170263
-   }
+   },
+   "taken_out_since": 2
   }
  ],
  "differs_from_the_method": [
@@ -1466,16 +1489,16 @@
   "note": "Finished at the owner's level of 2027-01-01 (the rule): bands 1 to 12 went to the ruler 0.05 of a0.8.7 on the earlier counts; bands 13 to 35 (6,650 heads, the last band 50) went to rank 9,361 of the recount, which is rank 10,200 of the count the owner chose on. The bands are more than the ruler's own on the newest count mainly because 829 heads considered before are no longer a gap in it."
  },
  "totals": {
-  "kept_or_mended": 7293,
-  "rows_in_data_file": 7293,
-  "kept_share": 0.712,
+  "kept_or_mended": 7126,
+  "rows_in_data_file": 7126,
+  "kept_share": 0.695,
   "tokens": 27010129,
-  "tokens_per_kept_entry": 3704
+  "tokens_per_kept_entry": 3790
  },
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "4a92f2fbff15a7c350e82923d6eadb73adbecba255fd07d2b503fc42df2accc9"
+   "sha256": "3555d5e14189baa49188eb8973175dbc379acb4801e7ee290a5b5328264a76ee"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",

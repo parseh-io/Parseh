@@ -451,6 +451,19 @@ itself only while its bar is folded away); the kit's row *inside* a header never
 that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
 cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
 
+**Held sideways, the page keeps out of the notch by one rule** (a0.8.11): `lib/devkit.css` gives `<html data-app>` the two side
+insets as its padding, so no page's column says it and a page added later has it. The bars in the page's flow run up under
+the notch again, their insides clear of it. What is fixed to the window takes `--dk-safe-l` and `--dk-safe-r` itself, the
+one pair every rule uses: never `env()` alone, which is 0 in the app (`tests/smart/fn/app-edges.py`). The player beside its
+video measures its two columns from the window's edges, so each keeps clear at its own. `tests/smart/page/app-notch.mjs`
+walks every page, and every page those lead to, with the notch at the left and at the right. The guide loads none of Parseh's
+own scripts, so `html-guide/assets/guide.js` has a small `window.ParsehPage` of its own (the edges, back, resume) and
+`guide.css` takes the edges as `--g-in-*`; until a0.8.11 its bar lay under the clock, where Android takes every touch.
+
+**What is asked and what it is asked about share a short screen** (a0.8.11): the panel of a job sent to another computer
+(`.pj-panel`, `lib/jobs.js`) takes 45 % of the height at most, 120 px held sideways, and scrolls inside; "gloss a stretch"
+ends above it (`--pj-room`) and never has less than 9rem (11 in a video held upright).
+
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
 own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/smart/page/app-pages.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink

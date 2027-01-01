@@ -33,8 +33,8 @@ needs no row here. A word the learner should never get an entry for goes in neit
   `lib/glossunits.py` calls grammar, or that the analyzer tags ADP, DET, PRON, CCONJ, SCONJ or PART. A name never gets
   the table's entry. With `GLOSSGRAMMAR` (off) `_choose_word` would also ask `glossgrammar.grammar` for the word on
   the line.
-- `lib/glossunits.py`, `_grammar_compounds`: takes the rows marked `compound` as entries of several words, only while
-  `GRAMMAR_COMPOUNDS` is on. It is off.
+- `lib/glossunits.py`, `_grammar_compounds`: takes the rows marked `compound` as entries of several words, while
+  `GRAMMAR_COMPOUNDS` is on. It is on since a0.8.11.
 - `tools/written/clean.py`, `grammar_words`: a tool of the [written database](../written-database.md). It drops every
   word and form of the table from the words to write entries for.
 
@@ -47,8 +47,9 @@ rule and otherwise the dictionary. English as the *text* has no file: its gramma
 **A language without the file** gets an empty table. The Never gloss list still holds; every other grammar word gets
 the entry the dictionary's senses give, which for a particle is often wrong. Nothing fails and nothing is said.
 
-**Varieties.** `table` cuts the code at the dot, so `ar.egy` reads `ar.gloss.json`. A variety cannot have a file of its
-own: one would never be opened.
+**Varieties.** A variety may have a file of its own (`ar.egy.gloss.json`; none is there today). Its rows are read first and
+its language's after them, joined as the chunk files are (`chunker.variety_first`), and the engine asks with the variety's
+code wherever it asks for grammar words (a0.8.11). The Never gloss list is the language's.
 
 **When a change takes effect.** After a restart: the table is kept in memory (a test calls `glossgrammar.clear()`).
 Nothing built holds the table's words, and no stamp covers the file: a gloss already written in a book stays as it is
@@ -67,6 +68,9 @@ until it is asked for again.
 | `reflexive_verbs` | verb lemmas whose reflexive pronoun English leaves unsaid (German *sich erinnern*, remember). Used by the condition `reflexive` |
 | `persons` | nouns that are people (*Arzt*, *amigo*). Used by the condition `ante_person`, to choose "who" over "that" |
 | `proclitics` | small words written onto the next one (Arabic و, ف). A word with no row is looked up again without them |
+| `holds` | a compound postposition's first word and the forms that hold it in themselves (Hindi `"के"`: मेरे, उनके …), so that उनके बारे में is found as के बारे में |
+| `future` | the lemma of the verb that makes the future (Persian `"خواستن"`, to want): beside another verb its future form says only "will" (خواهم رفت, I will go), and its "not" and its person are the other verb's. A language whose future is an ending, or a verb of another meaning, has no such row |
+| `passive` | the lemma of the verb of becoming that makes the passive of the participle before it (Persian `"شدن"`): کشته شد is "was killed" |
 
 The keys that begin with an underscore are notes for people and are never read.
 
@@ -194,7 +198,7 @@ also an AI model** that knows the language and judges without knowing which vers
 | `ca.gloss.json` | 177 | drafted at f9fb3ce4 | a whole reading; one held-out sample; no census | 85c5c705 |
 | `ar.gloss.json` | 252 | drafted at e7b0bb23 | a whole reading; the census of Arabic; one held-out sample | f895d7b5 |
 | `ja.gloss.json` | 134 | drafted at 3cadba23 | a whole reading; one held-out sample. Switched off the same day (d909e41a) | d909e41a |
-| `zh.gloss.json` | 164 | drafted at 8b0aae65 | a whole reading; one held-out sample | 7abdd9e8 |
+| `zh.gloss.json` | 176 | drafted at 8b0aae65 | a whole reading; one held-out sample | 7abdd9e8 |
 | `fa.gloss.json` | 136 | 59 rows of `glossphrase.GRAMMAR` | the census of Persian; a reader last | f895d7b5 |
 | `tr.gloss.json` | 136 | 40 rows of `glossphrase.GRAMMAR` | the census of Turkish; a reader last | af690614 |
 | `hi.gloss.json` | 195 | 81 rows of `glossphrase.GRAMMAR` | the census of Hindi; a reader | 86f17dfe |
@@ -301,14 +305,15 @@ rows in `glossphrase.GRAMMAR`, `ByteEqual` demands that without a parse those wo
 
 - **All:** the meaning line. `GLOSSGRAMMAR` is off for every language. What it needs: a switch per language (it is one for
   all), and a new measure on the glossing line in use now. fa, hi, de and fr had passed.
-- **All:** compound prepositions are in the files and unused. Mend: turn `GRAMMAR_COMPOUNDS` on after its measure on the
-  present line. Heads written but met in no sentence, so not in the files: fa 5 (به وسیله, به همراه, غیر از, علاوه بر,
-  با توجه به), ar 9, ca *lluny de*, it *di fronte a, vicino a, prima di*, de *im Hinblick auf, zusammen mit*.
-  Measured wrong and left out: fa در برابر, در مقابل, در پی; ar إلى جانب.
+- **All:** compound prepositions: one meaning a head, so a second use is missed (به صورت دیگری is "in another way", not
+  "in the form of"). Measured wrong and left out: fa در برابر, در مقابل, در پی; ar إلى جانب.
 - **Arabic:** أن said "to" or nothing where "that" was right; prepositions a verb governs beyond the 27 verbs listed; حتى
   "even"; بالمناسبة "by the way" is in no dictionary and has no row.
 - **Catalan:** *que* "who" where "that" was right; "than" after a superlative whose article stands further back. The
   same two in **Spanish**, and "who" in **Italian** *che*.
+- **Chinese:** the words of place and time after a noun (里, 上, 下, 中, 外, 内, 前, 后, 时, 间), 去 and 却 have rows since a0.8.11, from the
+  lane's own knowledge, with no grammar read against; they also say which of a character's meanings comes first
+  (`docs/glossing.md`, `_character_words`). 像 "like", 到 "arrive" and 次 "time" have none, and the page's first meaning wins (image, second).
 - **Chinese:** 把 right after a pronoun (我把书…) gives the entry of the measure word, because the row takes any word the
   tagger marks `r`, and personal pronouns are marked so too (seen on 2026-12-26; mend: the demonstratives by `prev`).
   Other measure words with the same condition should be looked at with it. 与 between nouns the tagger does not know (traditional script), and with a pronoun before it: the entry

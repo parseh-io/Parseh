@@ -1721,8 +1721,11 @@ def _part_gloss(code, gloss, mine, words, order, said, translation, tspans, tw, 
     said_own = dict(said)           # _compose_parts writes the borrowed words into said
     parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                     claimed_all)
-    if (VERB_FITS or PERSON_AGREES) and changed and gloss == "en" and \
-            not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS):
+    import glossing
+    if changed and ((VERB_FITS or PERSON_AGREES) and gloss == "en" and
+                    not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS) or
+                    glossing._in_pieces(code, gloss, words, mine, " ".join(parts), least=1)):
+        # (or an expression's place taken by one of its words' meanings: گرگ و میش "the wolf", a twilight)
         global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
         keep_b, BORROW = BORROW, False    # composed from the chunk's own words, as said before any borrowing
         try:

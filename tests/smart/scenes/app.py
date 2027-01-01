@@ -109,6 +109,11 @@ def app(s):
     import nastaliqwords
     s.note("nastaliq", [w for _k, w in nastaliqwords.WORDS])
     s.note("at", everywhere(s))
+    # the kinds of page the app may show (lib/appframe.py), those it sends to a mobile page of their own and the guide aside
+    import appframe
+    plain = lambda x: re.sub("[()]", "", x)
+    sent = [plain(rx.pattern) for rx, _to in appframe._TO_MOBILE]
+    s.note("kinds", [p for p in appframe.PAGES if plain(p) not in sent and "/guide" not in p])
     s.opens("/")
 
 

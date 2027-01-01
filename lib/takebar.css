@@ -34,7 +34,7 @@
             text-decoration: underline; cursor: pointer; }
 .tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--tb-accent); color: var(--tb-on); font: inherit;
               font-weight: 600; font-size: 1.02rem; padding: 0 1rem; cursor: pointer;
-              margin-bottom: env(safe-area-inset-bottom, 0px); }
+              margin-bottom: var(--dk-safe-b, 0px); }
 .tb-tasks:empty { display: none; }
 
 /* the list: one column on a phone, two from a tablet upright, three sideways; the headings across */

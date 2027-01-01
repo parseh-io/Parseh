@@ -16,7 +16,8 @@ entries can explain.  Those whose English meets one of the ENTRY's meanings are 
 counted as explaining a sentence translated "even so", and two words of one stem are taken for one.  Where a count takes
 the written entries as known (cutcount.py), its own list no longer holds what they explain: give `keep` the file it
 writes beside it, count-<code>.dictionary.json, the same count as if no entry had been written.  A head of the ledger that the newest count no longer lists (the dictionary, or the way of
-counting, improved) is counted apart and covers nothing.  What further bands add is a forecast: the gaps of the
+counting, improved) is counted apart and covers nothing; one whose row was taken out because another row of its word says the same
+(takeout.py --repeats) is covered by that row.  What further bands add is a forecast: the gaps of the
 frontier's next heads, times the language's own kept share (and its own share of explained in covered)."""
 import json
 import os
@@ -43,6 +44,8 @@ def explained(code, english):
     for r in ledger.ledger(code):
         if r["fate"] in ledger.KEPT:                    # a head asked again has two entries: what either says
             said.setdefault(r["head"], set()).update(keys.text_keys(data["%s-b%02d" % (code, int(r["band"])), r["entry_head"]]))
+        elif r["fate"].startswith(ledger.REPEATS):      # its word is answered by the row that stays
+            said.setdefault(r["head"], set()).update(keys.text_keys(data[tuple(r["fate"][len(ledger.REPEATS):].split(" ", 1))]))
     for h, have in said.items():
         out[h] = 0
         for en, k in (english.get(h) or {}).items():
@@ -115,7 +118,7 @@ def figures(code):
     covered = {"heads": 0, "gaps": 0}
     says, unread = 0, 0                                 # gaps explained; kept heads taken in since `keep` last ran
     gone = {"heads": 0, "with_an_entry": 0}
-    kept_heads = {r["head"] for r in L if r["fate"] in ledger.KEPT}
+    kept_heads = {r["head"] for r in L if r["fate"] in ledger.KEPT or r["fate"].startswith(ledger.REPEATS)}
     for r in {r["head"]: r for r in L}.values():        # a head once, whether or not it was asked again
         g = before[r["head"]] if r["head"] in before else int(r["gaps"] or 0) if r["count"] == c["id"] else 0
         kept = r["head"] in kept_heads

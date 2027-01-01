@@ -4,9 +4,9 @@
 `lib/writtensource.py`, credited as an AI model's and never shown as a dictionary's, in the Dictionary door, the
 readers' dictionary panel and Vocabulary list, and in the Words door for words and expressions its dictionary does not have (its meanings for
 words the dictionary has are built and off; "Where they are shown", below). *Used by the
-glossing engine*: the entries reach the reading glosses only while `written.WRITTEN_ENTRIES` (`lib/written.py`) is
-on, and it is **off**. It is turned on per language only after the measure under "Before the switch" has passed
-for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
+glossing engine* (since a0.8.11): a pair's entries reach the reading glosses only where its row of
+`lib/glosspairs.json` says `"written": true`. It is set per language, only after the measure under "Before the switch"
+has passed for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
 
 This page is the developer's runbook. It says what was done once for every language. It gives the
 steps to make one language's database larger, in a release that does only that. Parseh calls no model
@@ -139,13 +139,13 @@ No translator's quality is measured here.
 
 | language | bands | heads considered | entries | kept share | tokens | state |
 |---|---|---|---|---|---|---|
-| Persian | 35 | 10,250 | 7,293 | 0.712 | 27.0 M | finished at the owner's level (2027-01-01): rank 9,361 of the recount |
+| Persian | 35 | 10,250 | 7,126 | 0.695 | 27.0 M | finished at the owner's level (2027-01-01): rank 9,361 of the recount; 167 more were kept and taken out again, each repeating another entry of its word |
 | Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands on 200,000 pairs, a sixth written as a measure; the newest count (2027-01-01, all 721,212 pairs) holds 281 heads above the ruler not yet met |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
-| Chinese | 8 | 1,842 | 730 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 34 more were kept and taken out again when the look-up was mended |
-| Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
+| Chinese | 8 | 1,842 | 729 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 35 more were kept and taken out again, 34 when the look-up was mended and one that repeated another |
+| Catalan | 6 | 1,503 (16 of them twice) | 1,042 | 0.693 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724; 11 more repeated another entry and were taken out again |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
 2027-01-01). Each record says what to do first under `status`.
@@ -162,7 +162,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 2. **Reuse the frontier, or recount.**
    - **When to reuse.** `fa-en.frontier.tsv` holds the newest count's heads that no band has met, in its order. Reuse it if the engine and the collections are still those the newest count names in `fa-en.counts.json`: its `engine_commit`, its `collections` and `dictionaries` (with their sha256).
    - **How to recount.** Run `count.py fa`, then `clean.py fa`. The dictionary folder must hold `en.db` beside the language's own files: the lexicon takes senses from it, and a count without it fills with false gaps and says nothing. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
-   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept does not leave the data because of a recount. It leaves in one case only: the program's own look-up was mended, and the dictionary now shows what the entry says (`takeout.py`, two counts of the same sentences, before and with the mend). Its ledger row then says `taken out:` and why, and the head is not asked again. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
+   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept does not leave the data because of a recount. It leaves in two cases only, both by `takeout.py`: the program's own look-up was mended, and the dictionary now shows what the entry says (two counts of the same sentences, before and with the mend); or it is not released yet and repeats another entry (step 6). Its ledger row then says `taken out:` and why, and the head is not asked again. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
    - **The new frontier.** It is the new count's heads that are not in the ledger, in the new count's order and with its ranks. A head that is no longer a gap is simply not in it.
    - **The new stop.** The ruler is read on the new count.
 
@@ -170,15 +170,16 @@ A release that enlarges one language (say Persian) touches only that language's 
    - the rank it reaches, and the heads and bands it adds;
    - the expected entries and tokens, from Persian's own kept share and tokens per kept entry.
 
-   A language with no band written uses the pooled measures of the others, and says so. Today, for Persian:
+   A language with no band written uses the pooled measures of the others, and says so. Today (2027-01-01) it says nothing is left
+   for Persian at any ruler it prints, from 0.05 down to 0.01: every head above them has been met. Below them the newest
+   count still lists 4,357 heads, of 3 or 4 gaps each in 523,094 pairs; what they would add is `coverage.py fa`'s to say:
 
-   | ruler | through rank | bands added | heads added | expected entries | expected tokens |
+   | bands more | heads | through rank | expected entries | expected tokens | covered, of the list's gaps |
    |---|---|---|---|---|---|
-   | 0.04 | 4,200 | 2 | 600 | 429 | 1.9 M |
-   | 0.03 | 5,100 | 5 | 1,500 | 1,072 | 4.6 M |
-   | 0.02 | 6,600 | 10 | 3,000 | 2,145 | 9.3 M |
-   | 0.01 | 10,200 | 22 | 6,600 | 4,719 | 20.4 M |
-
+   | 0 | – | 9,361 | – | – | 67.3 % |
+   | 5 | 1,500 | 10,865 | 1,043 | 4.0 M | 68.1 % |
+   | 10 | 3,000 | 12,368 | 2,086 | 7.9 M | 68.8 % |
+   | 15 (to the list's end) | 4,357 | 13,726 | 3,029 | 11.5 M | 69.3 % |
    Write the chosen ruler into the record's `rule` before the first band.
 
 4. **Cut the bands.** Run `python3 tools/written/bands.py write fa <band>` for each new band, numbered on from the last band in the record. It takes the frontier's next 300 heads and resolves each one's own definition.
@@ -192,6 +193,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 6. **Take in each band.** Run `python3 tools/written/intake.py fa <band> --tokens writers=N,checkers=M` as soon as its checkers have answered.
    - It prints the band's kept share.
    - Under the floor: stop and ask.
+   - After the last band, take out what only repeats: writers file a head under its dictionary form, so two heads can give one word the same entry, and the page shows both. `python3 tools/written/takeout.py fa --repeats <the last release's fa-en.written.tsv>` lists the unreleased entries whose every meaning another row of the same word and part of speech has; `--write` takes them out. A released row always stays, and the head still counts as covered, by the row that stays. On 2027-01-01 that was 167 in Persian, 11 in Catalan, 1 in Chinese and none in Japanese.
 
 7. **Run the checks.** Run `python3 tests/test_written_database.py`. It checks that:
    - every data row is a kept or mended head of the ledger, and every such head has its row;
@@ -206,7 +208,7 @@ A release that enlarges one language (say Persian) touches only that language's 
    page's checklist is followed as for any release; only its suites step is narrowed, as below.
    - **What the release writes:** `data/written/fa-en.written.tsv`; the `tools/written/state/fa-en.*` files; one CHANGELOG line ("Persian written database: N more entries"); the What's new line; and `data/written/README.md` only if a collection was added.
    - **Nothing in `lib/` changes.** The entries are read by their file name. A file for a language that had none, or for a new gloss language (`fa-it.written.tsv`), is taken the same way: no list of languages names it.
-   - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch is off.
+   - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch was off then.
    - **A Words pack built before the release** keeps what it was built with.
 
 9. **What each place does by itself, once the file has grown.** Nothing to press, except for a Words pack:
@@ -220,12 +222,12 @@ An example is shown only when it quotes a collection named in `data/written/sour
 
 | language | rows | left out | pilot:prose | pilot:tatoeba | `<code>:pair` | `<code>:xpair` |
 |---|---|---|---|---|---|---|
-| fa | 2,574 | 52 | 9 | 3 | 6 | 34 |
+| fa (2027-01-01) | 7,126 | 52 | 9 | 3 | 6 | 34 |
 | ar | 2,247 | 9 | 2 | 1 | 6 | 0 |
 | hi | 493 | 19 | 9 | 2 | 7 | 1 |
 | tr | 999 | 55 | 28 | 1 | 26 | 0 |
 | ja | 355 | 0 | 0 | 0 | 0 | 0 |
-| zh (2027-01-01) | 730 | 0 | 0 | 0 | 0 | 0 |
+| zh (2027-01-01) | 729 | 0 | 0 | 0 | 0 | 0 |
 
 A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
@@ -234,19 +236,58 @@ A later band's example must name, in its `id`, a collection of `examples_from` a
 The coordinator decides the switch per language, on this measure. Persian is measured first, then Arabic.
 
 - **The set.** A development draw of the language's own sentences, from no band. Never a held-out set.
-- **The two arms.** The draw is glossed with `WRITTEN_ENTRIES` off, then on, on the engine as it will ship, with the joint glossing on.
+- **The two arms.** The draw is glossed with the pair's switch off, then on (a tool sets `written.WRITTEN_ENTRIES` to False and True), on the engine as it will ship, with the joint glossing on.
 - **The readers.** Two blind low-effort readers judge each changed meaning line and vocabulary entry.
-- **The bar.** The arm with the entries must be preferred two to one, and *wrong* may rise nowhere.
+- **The bar.** The arm with the entries must be preferred two to one, and *wrong*, counted over the whole set, may not
+  rise (the owner's bar for every change of a0.8.11); each place where it rose is named. Measured with one translator
+  installed, as most computers have, and with two.
 
-What a0.8.7 measured. The switch ships off for every language:
+What a0.8.7 measured, with the switch as it was then; it shipped off for every language:
 
 - **Persian, its own 60 development sentences.** 14 changed. The readers preferred the entries 11 to 3 and 9 to 3, with 2 alike. Their *wrong* fell from 9 to 4 for each reader, but rose in 3 sentences (rows 22, 24 and 49), so the bar is not met.
 - **Arabic, its own 60 development sentences.** 2 changed (في الغالب "mostly", إنتاج ضخم "mass production"). Both readers preferred the entries in both, and *wrong* fell from 2 to 0 for each. On the Arabic prose row, 0 meaning lines and 1 vocabulary entry changed in 1,181 chunks.
-- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.9 must change before the switch is measured again.
+- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English.
+
+What a0.8.11 measured. An entry may now correct a meaning the dictionary gives (`docs/glossing.md`, "Written entries").
+Fresh public sentences, read by no lane before; only what changed was read, blind, by Claude Opus 5.6 at low effort;
+*wrong* counts the word notes that would mislead. Most changes are in the word notes, because a chunk's line comes from
+the translation.
+
+| pair | installed | sentences | chunks changed | better / worse / same | wrong before → after | rose in | switch |
+|---|---|---|---|---|---|---|---|
+| fa-en | one translator, reader 1 | 395 | 47 | 37 / 3 / 7 | 24 → 6 | 1 | on |
+| fa-en | one translator, reader 2 | 395 | 46 | 32 / 2 / 12 | 18 → 7 | 2 | on |
+| ar-en | one translator, reader 1 | 160 | 16 | 11 / 0 / 5 | 8 → 3 | 0 | on |
+| ar-en | one translator, reader 2 | 160 | 16 | 11 / 0 / 5 | 7 → 2 | 0 | on |
+| fa-en | two translators | 150 | 17 | 12 / 2 / 3 | 11 → 7 | 1 | on |
+| ar-en | two translators | 60 | 5 | 4 / 0 / 1 | 2 → 0 | 0 | on |
+| tr-en | one translator, reader 1 | 120 | 20 | 16 / 0 / 4 | 14 → 7 | 0 | on |
+| tr-en | one translator, reader 2 | 120 | 20 | 16 / 0 / 4 | 13 → 6 | 0 | on |
+| tr-en | two translators | 30 | 4 | 3 / 0 / 1 | 2 → 0 | 0 | on |
+| hi-en | one translator, reader 1 | 120 | 10 | 6 / 0 / 4 | 4 → 2 | 0 | on |
+| hi-en | one translator, reader 2 | 120 | 10 | 6 / 0 / 4 | 4 → 2 | 0 | on |
+| ja-en | one translator, reader 1 | 120 | 14 | 11 / 2 / 1 | 8 → 8 | 2 | on |
+| ja-en | one translator, reader 2 | 120 | 14 | 10 / 2 / 2 | 8 → 8 | 2 | on |
+| ca-en | one translator | 150 | 16 | 12 / 4 / 0 | 8 → 0 | 0 | on |
+| fa-en | one translator, 7,293 entries | 400 | 56 | 40 / 7 / 9 | 23 → 10 | 3 | on |
+| fa-en | two translators, 7,293 entries | 160 | 28 | 20 / 3 / 5 | 10 → 5 | 2 | on |
+| zh-en | one translator | 460 | 49 | 33 / 8 / 8 | 21 → 9 | 1 | on |
+| zh-en | two translators | 380 | 41 | 29 / 4 / 8 | 17 → 8 | 1 | on |
+
+Where it rose: مدام "unending" became "keep" (the entry says only the light-verb use; a matter for the entry),
+به خوبی "goodness" became "well" where it was "as good as", پیشخدمت "waiter" became "waitress", as the translation said;
+昔 "once" became "used to", twice (the entry again; mended since, and read again: 11 better, 2 worse, wrong 4 → 4). With
+Persian's 7,293 entries: سکان "rudder" became "wheel", as both translations said (both readings), رضایت "consent" became
+"satisfaction", حضرت "honorific" became "Highness", and اینکه had an ezafe named that is not there. Chinese: 幾乎 "almost"
+became "barely" beside 無法 "unable to". Its sentences are two draws put together: the first
+(160, one translator) changed only 14 passages, 7 better and 4 worse, too few to judge, so 300 more were drawn (26 / 4). The Turkish, Hindi, Japanese, Catalan and Chinese sentences were drawn among those that
+hold a word with a written entry, or almost nothing would have changed; the others were drawn by chance. Hindi,
+Japanese and Catalan were not read with two translators.
+90 of the Persian sentences read with two translators are a development set.
 
 ## Where they are shown
 
-**Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart and unchanged. It reads the entries only while `WRITTEN_ENTRIES` is on. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
+**Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart. It reads a pair's entries only where the pair's row of `lib/glosspairs.json` says so. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
 
 One record says what the source is: `data/written/source.json` (its name, *Written entries (AI model)*; its
 credit, word for word; its licence, GPL-3.0-or-later as part of Parseh; the collections whose sentences the
