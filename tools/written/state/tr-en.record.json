@@ -39,8 +39,8 @@
    "heads": 300,
    "own_definitions_given": 204,
    "written": 259,
-   "kept": 194,
-   "mended": 10,
+   "kept": 193,
+   "mended": 11,
    "kept_share": 0.68,
    "thrown": {
     "adds nothing": 52,
@@ -65,6 +65,15 @@
     "writers": 494529,
     "checkers": 509625,
     "total": 1004154
+   },
+   "mended_since": [
+    "eskiden"
+   ],
+   "taken_out": {
+    "eskiden": {
+     "verdict": "thrown: too free",
+     "taken_out": "used to"
+    }
    }
   },
   {
@@ -306,7 +315,7 @@
  "files": {
   "data": {
    "name": "data/written/tr-en.written.tsv",
-   "sha256": "8f7a62ec76033d1502f783c79e63143a21405d3dde8abdfd9fe9e7d6e146027b"
+   "sha256": "e139bedf483c6a5c13298592575f5379b0d7bab23b0d177be3f931e9e370ac79"
   },
   "ledger": "tools/written/state/tr-en.ledger.tsv",
   "frontier": "tools/written/state/tr-en.frontier.tsv",
