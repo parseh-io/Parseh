@@ -550,7 +550,7 @@ or `keys`), those written in the headword's language. On a computer a press take
   whole sentence now, not word by word" (the page never says "line": the word is ours, not the reader's).
 
 - **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
-  split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,
+  split into its sentences by `texts.split`, by the abbreviations of the language it is written in, and handed to `texts.gloss_sentences(code, to, sentences,
   "dictionary:<entry id>")`. The store cuts them (`texts.chunks`, the cut a book added and glossed by Parseh gets),
   glosses them one a call on the engine's own line, writes each sentence's translation where a translator is
   installed, and stamps each record with what made it (`made`: levels, line, lexicon stamp). **The door cuts nothing
