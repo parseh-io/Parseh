@@ -239,8 +239,8 @@
    "heads": 300,
    "own_definitions_given": 209,
    "written": 276,
-   "kept": 191,
-   "mended": 19,
+   "kept": 190,
+   "mended": 20,
    "kept_share": 0.7,
    "thrown": {
     "adds nothing": 63,
@@ -266,7 +266,10 @@
     "writers": 447385,
     "checkers": 492620,
     "total": 940005
-   }
+   },
+   "mended_since": [
+    "مدام"
+   ]
   },
   {
    "band": 7,
@@ -535,7 +538,7 @@
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "f3c344c6399a1bebfe6bc8034a8f87f708a3347a1fa74f1f6c4f429076b7bc7f"
+   "sha256": "0c711e29e1b8a7b281d75f29810dc37338b6d8d5e3be7dc0226461e4f9aa259a"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",
