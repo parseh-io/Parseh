@@ -82,6 +82,10 @@ Body: the raw bytes -- a shared file's content, or a shared text (EXTRA_TEXT) en
   pages waiting for an answer: every draft whose value says `"waiting": {"href", "title"}` (an add flow on its
   prompt or answer step, a region sheet whose prompt went out). One waiting → the answer is given to it. Several or
   none → it is given to nobody yet.
+* **A text that is no answer** (a0.8.11): every page that waits asked for JSON, so what holds no JSON object or list
+  and is no `.json` file is given to nobody by itself, also with one page waiting. The page that opens asks what to do
+  with it: **Read it in Texts** (`docs/texts.md`), or the page that waits. An answer that no page waits for is offered
+  the same, after the ways of an answer. A text longer than Texts takes is not offered there, and the page says so.
 * **The answer** (`200`, JSON):
 
   ```json
@@ -89,7 +93,7 @@ Body: the raw bytes -- a shared file's content, or a shared text (EXTRA_TEXT) en
    "waiting": 1, "open": "/m/videos/add/?answer=a1b2c3…"}
   ```
 
-  `open` is a path on the same engine: with one waiting page, that page with `answer=<token>` added; with several,
+  `open` is a path on the same engine: with one waiting page (and an answer), that page with `answer=<token>` added; with several,
   `/__answers/choose?token=<token>`, a short page listing them ("Which page is it for?"), each a link that gives
   the answer to that page and opens it; with none, the same page saying that no page is waiting, and that the
   answer is kept: the next page that asks for an answer offers it ("An answer arrived … Use it").

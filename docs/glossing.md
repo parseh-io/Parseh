@@ -2007,8 +2007,8 @@ with its explanation, up to six other equivalents, and a ready `voc` line (TeX `
 out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
 language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
 chooser fails.  A device in the app mode has no analyzer and no models to read a sentence with: `glosspage.ask` asks a
-paired computer that accepts jobs (the quick job `choose`, docs/sync.md) and waits for it inside the page's request,
-30 s at most; with none, `choices` is empty and `why` says so in words.  The Vocabulary list, which offers a button, first asks
+paired computer that accepts jobs (the direct call `jobs.choose`, docs/sync.md) and waits for it inside the page's
+request, 30 s at most; with none, `choices` is empty and `why` says so in words.  The Vocabulary list, which offers a button, first asks
 the door `{can: true}` (`glosspage.can`): a device never offers what it cannot get done.  A cloud or a sheet on a
 device asks the same as its page opens, and where a computer can, `ParsehChoice.wait` says at once "Asking your computer…"
 in a place kept at the top for the answer: what does not fit is behind "show the other …", and nothing under it moves
@@ -2027,7 +2027,9 @@ piece, where the job writes its meaning (a later piece is glossed in its own for
 drawn) asks `POST /words/api/chose` `{text, sentence, at, hidden, closed, card}`; `glosspage.for_word` answers the one
 unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: where nothing chose, where a piece
 touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
-(`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
+(`closed`, or the card's key with a meaning the card's translations already give), and where the cloud's own entry
+already gives that one meaning (`glosspage.said_already`, a0.8.11: an entry that lists several, endings to name or an
+explanation keep the block; on a device the kept place says "<computer> chose the meaning below.").  Never a learned equivalent:
 `choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
 sentence", first in the cloud.  In the app mode a paired computer reads it (the same `glosspage.ask`);
 with none at hand the pack's stored gloss stays the answer.

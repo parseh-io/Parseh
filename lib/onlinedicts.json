@@ -6,7 +6,7 @@
      "kind": "json", "ask": "https://sozluk.gov.tr/gts?ara={word}", "page": "https://sozluk.gov.tr/",
      "read": {"absent": "error", "headword": "madde", "senses": "anlamlarListe", "definition": "anlam",
               "labels": "ozelliklerTek", "label": "tam_adi", "examples": "orneklerListe", "example": "ornek",
-              "example_by": "yazar"}},
+              "example_by": "yazar", "example_by_name": "tam_adi"}},
     {"key": "tlfi", "lang": "fr", "name": "Trésor de la langue française informatisé", "by": "ATILF (CNRS, Université de Lorraine)",
      "credit": "TLFi, ATILF - CNRS & Université de Lorraine (cnrtl.fr)",
      "kind": "page", "ask": "https://www.cnrtl.fr/definition/{word}", "page": "https://www.cnrtl.fr/definition/{word}",

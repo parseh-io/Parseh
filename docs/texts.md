@@ -146,11 +146,24 @@ be done with it.
 - **Review later.** A flag of the kind `text` (`lib/later.js`, `lib/later.py`; `docs/sync.md`), kept and synced as
   every flag is. A flagged chunk wears the dotted line, and the ▶ on `/later/` opens the text on that chunk
   (`#later=<id>`), its sheet open.
-- **Add to your words.** The Words door's *Add a word* on that chunk: `/words/<code>-<gloss>/#add=<the chunk>`.
+- **Add to your words** (a0.8.11: a word's, no longer the chunk's). Each word's row has its own, beside *Open in the
+  Dictionary*: the Words door's *Add a word* on that word, `/words/<code>-<gloss>/#add=<the word>`. The word under the
+  finger (or the mouse) when the chunk was tapped is marked among them. A chunk of several words goes whole only by a
+  button of its own, *Add the whole chunk to your words*.
 - **Make it a book…** (on the text's tools). *Add a book* (`/books/add/?path=new&from=text`) with the language, the
   gloss, the title and the whole text as the first chapter, handed over once in `sessionStorage`
   (`parseh_book_from_text`); the person makes the book there with its own buttons, and the text stays on the shelf.
   On another device, *Add a book* is the same page and drafts the book there, as every device let in may.
+- **Have an AI assistant review the glosses…**, the whole text's; and **Review a part…** (a0.8.11): the first sentence of
+  the part is tapped and the last, in either order, and the review (`docs/glossing.md`, *The review by an AI assistant*)
+  opens on them with the whole text beside it. The part is `{first, last}`, sentences counted from 0 over the whole text.
+
+### A text another app shares
+
+What is shared to the app as text arrives at the door for a chatbot's answers (`docs/chatbot-round-trip.md`, section 3).
+Its page offers **Read it in Texts**: `/texts/?shared=<token>`, the paste box with the text in it and the language
+guessed, for the person to see before *Keep it and gloss it*. Kept, it is claimed, so no page offers it as an answer;
+until then it stays with what was shared.
 
 ## What the app must do itself
 
