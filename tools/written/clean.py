@@ -190,6 +190,7 @@ def register(code, raw, L, steps, made=None):
     ledger.add_count(code, {"id": cid, "made": made, "engine_commit": raw.get("engine_commit") or commit,
                             "collections": colls, "left_out": list(common.SKIP_COLL.get(code, ())), "pairs": pairs, "heads": len(L),
                             "list_sha256": digest,
+                            **({"dictionaries": raw["dictionaries"]} if raw.get("dictionaries") else {}),
                             "steps": raw.get("steps", []) + steps,
                             "band_end_gaps": [L[k - 1]["gaps"] for k in range(common.BAND, len(L) + 1, common.BAND)]})
     ledger.write_frontier(code, cid, L, pairs)
@@ -200,5 +201,5 @@ if __name__ == "__main__":
     code = sys.argv[1]
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(common.work(code), "count-%s.json" % code)
     raw = json.load(open(src, encoding="utf-8"))
-    L, steps = clean(code, raw["heads"])
+    L, steps = (raw["heads"], []) if raw.get("cleaned") else clean(code, raw["heads"])   # cutcount.py cleans as it counts
     print(code, "count", register(code, raw, L, steps), "heads", len(L), json.dumps(steps, ensure_ascii=False))

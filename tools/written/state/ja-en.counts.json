@@ -114,6 +114,93 @@
     3,
     3
    ]
+  },
+  {
+   "id": "ja-20270101-1144",
+   "made": "2027-01-01T11:44+01:00",
+   "engine_commit": "85dcbcccec24d3eb8bd3b98c1a03d1bac731c12e",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-07",
+     "pairs_in_corpus": 119
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-jp.xml.gz",
+     "fetched": "2026-12-07",
+     "pairs_in_corpus": 7409
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/jpn/jpn_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-07",
+     "pairs_in_corpus": 280541
+    }
+   ],
+   "left_out": [],
+   "pairs": 288069,
+   "heads": 3502,
+   "list_sha256": "6e68964c6e6779a7e5253ec37203495c5a68a067803aabe1d0e8057ec91f30ff",
+   "dictionaries": [
+    {
+     "name": "ja.db",
+     "bytes": 95526912,
+     "sha256": "483e546e78f3210daf5ba94d863057169228b07b02ddef425adf0e44e5d38988"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15"
+    },
+    {
+     "name": "ja.own.wiktionary.db",
+     "bytes": 90808320,
+     "sha256": "c2001cf89be41f9a172c5bfa92384d44557266686685d299f3dd90c50e1b5a46"
+    }
+   ],
+   "steps": [
+    {
+     "step": "cut by the line's cutter, counted by lemma (cutcount.py)",
+     "lemmas_with_english": 17672
+    },
+    {
+     "step": "a kana spelling counted with its kanji word, the same English going to both",
+     "changed": 418
+    },
+    {
+     "step": "the dictionary's senses cover it (under 3 gaps, or a gap share under 0.15)",
+     "removed": 13546
+    },
+    {
+     "step": "grammar: the table's words, particles and auxiliaries by the cutter",
+     "removed": 118
+    },
+    {
+     "step": "a name",
+     "removed": 88
+    }
+   ],
+   "band_end_gaps": [
+    27,
+    14,
+    9,
+    7,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3
+   ]
   }
  ]
 }

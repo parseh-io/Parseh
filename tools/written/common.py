@@ -52,6 +52,9 @@ OWN = {"tr": ("wiktionary", "kenet")}
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
 UNSPACED = ("ja", "zh")
+# languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
+CUTTER = ("ja",)
+WORKERS = 8         # processes cutcount.py works in
 
 
 def corpus(code):

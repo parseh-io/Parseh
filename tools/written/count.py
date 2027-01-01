@@ -30,6 +30,10 @@ lookup.DICT_DIR = common.DICT_DIR
 code = sys.argv[1]
 out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].isdigit() else os.path.join(common.work(code), "count-%s.json" % code)
 MAXP = int(sys.argv[-1]) if len(sys.argv) > 2 and sys.argv[-1].isdigit() else 10 ** 9   # the whole of each collection
+if code in common.CUTTER:             # a language the line's cutter cuts (DATA): its own count, the rest of this file's not run
+    import cutcount
+    cutcount.main(code, out, MAXP)
+    sys.exit(0)
 glosslexicon.LEXICON_DIR = os.path.join(common.work(code), "lex")   # compiled here, from DICT_DIR's dictionaries
 SKIP_COLL = set(common.SKIP_COLL.get(code, ()))
 UNSPACED = code in common.UNSPACED

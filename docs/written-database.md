@@ -53,6 +53,12 @@ model judged each entry:
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
 - **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once. Each step is written into the count's record with what it removed.
+- **A language whose text the line's cutter cuts** (`common.CUTTER`; Japanese since a0.8.11) is counted by
+  `cutcount.py`, which `count.py` hands it to. The commands are the same. What differs is at the head of that file:
+  the words are the cutter's and counted by dictionary form; the gap is tested against the lemma's senses, the
+  dictionary's expressions that hold the word in that sentence, and the entries already written; English is taken to
+  its headword first; a word in kana joins a kanji headword only when the same English goes to both. It cleans as it
+  counts, so `clean.py` only registers it. The other languages' count is unchanged.
 - **Registration.** `clean.py` then registers the count and writes the frontier.
 
 **2. The bands: `bands.py write`.**
