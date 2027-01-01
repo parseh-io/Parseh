@@ -2532,18 +2532,16 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     place_all = R.get("_place", ())
     cands = set()
     refused = getattr(_GUARD.get(), "refused", ())      # the written heads no translation of the sentence says (Guard)
-    if R.get("ezafe"):
-        # (the ezafe's object, below, holds a noun by spellings no key carries: there every entry with a piece in
-        # the sentence is asked)
-        for ks in keys:
-            for k in ks:
-                cands.update(ents.by_piece.get(k, ()))
-    else:
-        # ONLY THE ENTRIES ONE OF WHOSE SPELLINGS HAS EVERY PIECE IN THE SENTENCE, found by each spelling's rarest
-        # piece: a piece as common as le, de, la made every entry holding it a candidate (18,000 a French sentence)
-        rare = ents.rarest()
-        for p in present:
-            cands.update(e for e, n in rare.get(p, ()) if n <= present)
+    # ONLY THE ENTRIES ONE OF WHOSE SPELLINGS HAS EVERY PIECE IN THE SENTENCE, found by each spelling's rarest
+    # piece: a piece as common as le, de, la made every entry holding it a candidate (18,000 a French sentence)
+    rare = ents.rarest()
+    for p in present:
+        cands.update(e for e, n in rare.get(p, ()) if n <= present)
+    if R.get("ezafe") and any(w["fold"] in markers for w in words):
+        # (the ezafe's object, below, holds a noun by spellings no key carries: where the object marker stands, every
+        # verb entry whose verb is in the sentence is asked too)
+        for k in set().union(*keys):
+            cands.update(e for e in ents.by_piece.get(k, ()) if ents.entry[e][1] == "verb" and ents.entry[e][2][-1] == k)
     # in a fixed order, the bilingual dictionary's first: of two entries equal in everything (hoşuna gitmek, the
     # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
     for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):

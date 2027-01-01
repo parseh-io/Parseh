@@ -267,8 +267,8 @@ the translation.
 | ja-en | one translator, reader 1 | 120 | 14 | 11 / 2 / 1 | 8 → 8 | 2 | on |
 | ja-en | one translator, reader 2 | 120 | 14 | 10 / 2 / 2 | 8 → 8 | 2 | on |
 | ca-en | one translator | 150 | 16 | 12 / 4 / 0 | 8 → 0 | 0 | on |
-| fa-en, its 7,293 entries | one translator | 400 | 56 | 40 / 7 / 9 | 23 → 10 | 3 | on |
-| fa-en, its 7,293 entries | two translators | 160 | 28 | 20 / 3 / 5 | 10 → 5 | 2 | on |
+| fa-en | one translator, 7,293 entries | 400 | 56 | 40 / 7 / 9 | 23 → 10 | 3 | on |
+| fa-en | two translators, 7,293 entries | 160 | 28 | 20 / 3 / 5 | 10 → 5 | 2 | on |
 | zh-en | one translator | 460 | 49 | 33 / 8 / 8 | 21 → 9 | 1 | on |
 | zh-en | two translators | 380 | 41 | 29 / 4 / 8 | 17 → 8 | 1 | on |
 
