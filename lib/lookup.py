@@ -736,6 +736,31 @@ def _peel(form, rule):
     return None
 
 
+_BY_EDGE = {}
+
+
+def _may_peel(form, affixes):
+    """The rules of `affixes` whose ending or beginning `form` has, in their own order: the only ones _peel can take off
+    it.  Turkish has six thousand, and asking each of them was most of the time a word took to look up (13 ms; a practice
+    pack asks for every word of its sentences)."""
+    got = _BY_EDGE.get(id(affixes))
+    if got is None or got[0] is not affixes or got[1] != len(affixes):
+        ends, starts = {}, {}
+        for i, rule in enumerate(affixes):
+            if rule.get("suffix"):
+                ends.setdefault(rule["suffix"], []).append(i)
+            if rule.get("prefix"):
+                starts.setdefault(rule["prefix"], []).append(i)
+        if len(_BY_EDGE) > 64:
+            _BY_EDGE.clear()
+        got = _BY_EDGE[id(affixes)] = (affixes, len(affixes), ends, starts,
+                                       sorted({len(x) for x in ends}), sorted({len(x) for x in starts}))
+    _rules, _n, ends, starts, e_lens, s_lens = got
+    at = {i for n in e_lens if n < len(form) for i in ends.get(form[-n:], ())}
+    at.update(i for n in s_lens if n < len(form) for i in starts.get(form[:n], ()))
+    return [affixes[i] for i in sorted(at)]
+
+
 def _letters(stem):
     """How long a stem is for a rule's `min_stem_length`: as the TEXT wrote it.  The nuqta the dictionary's spelling
     adds (_folded_variants: जातें tried as ज़ातें) is not counted, so ज़ात keeps the three letters of जात and is no
@@ -831,7 +856,7 @@ def _routes(word, L, depths=None):
             break
         nxt = []
         for form, why, path, prefixed, slot in frontier:
-            for rule in affixes:
+            for rule in _may_peel(form, affixes):
                 if rule.get("surface_only") and path:
                     continue
                 # FROM THE OUTSIDE IN.  A rule may carry a "slot", its place counted from the word's end
