@@ -45,7 +45,7 @@ class Published(W.Tree):
         super().setUp()
         self.corpus("fa", "en", [r + (100 + i, 900 + i, "ann", "bob") for i, r in enumerate(
             TW.KAR + FA + TW.BA + NAMES + [("اه، این کار خیلی سخت است.", "Ugh, this work is very hard."), ("من هر روز کتاب می‌خوانم.", "I read a book every day.")])], numbers=True)
-        self.dictionary("fa", TW.KAR_DICT + FA_DICT[6:7] + [(60, "دهکده", "noun", "village", []),
+        self.dictionary("fa", TW.KAR_DICT + FA_DICT[6:7] + [(60, "دهکده", "noun", "village", ["دهکده‌هایمان"]),
                                                            (61, "اتومبیل", "noun", "car", []),
                                                            (62, "تهران", "name", "Tehran", []), (63, "اه", "intj", "ugh", [])])
         shutil.copy(str(ROOT / "data" / "written" / "source.json"), os.path.join(self.dirs["written"], "source.json"))
@@ -130,8 +130,8 @@ def _(t, me):
     t.ok(a["pict"] and a["listed"] and a["dsound"] and a["wentry"] and a["leftout"],
          "the pack of this test holds pictures, a list's sounds, written entries and words left out",
          {k: len(v) for k, v in a.items()})
-    for name in pp.ASK_TABLES:
-        t.ok(b.pop(name), "%s: the places a list may be asked about are in the published one alone" % name)
+    for name in pp.MADE_HERE:
+        t.ok(b.pop(name), "%s: what a device with no dictionary could not know is in the published one alone" % name)
     for name in sorted(set(a) | set(b)):
         if name != "meta":
             t.eq(b.get(name), a.get(name), "the table %s is the same, row by row" % name)
@@ -255,6 +255,33 @@ def _(t, me):
     said = pp.unsaid_said(w)
     t.has(said, "%d have none: %d, the list does not have it" % (w["without"], w["why"]["not_in_list"]), "said in words, each reason with its number")
     t.has(said, w["examples"][0], "and the commonest of them named")
+
+
+@test("a pack to publish: what a device with no dictionary could not know of its words and sentences is in it")
+@on(Published)
+def _(t, me):
+    _d, got = me.split()
+    dest, _said = me.joined(got, sounds=1)
+    c = sqlite3.connect(dest)
+    form = wordgen.fold("دهکده‌هایمان", "fa")
+    t.eq(c.execute("SELECT 1 FROM form WHERE form = ?", (form,)).fetchone(), None, "a form no sentence of the pack has")
+    t.eq(c.execute("SELECT key FROM dform WHERE form = ?", (form,)).fetchall(), [("دهکده",)], "is still known to be the word's")
+    t.eq(c.execute("SELECT COUNT(*) FROM dform d JOIN form f ON f.form = d.form AND f.key = d.key").fetchone()[0], 0,
+         "and none is there twice")
+    n = 0
+    for (src,) in c.execute("SELECT DISTINCT src FROM sent ORDER BY src").fetchall():
+        drawn = wordgen._sentence_reading("fa", src, readings=wordgen.pack_readings(c, src), ezafe=wordgen.pack_ezafe(c, src),
+                                          choice=wordgen.pack_choice(c, src), listed=wordgen.NO_LIST,
+                                          other=wordpack.other_sides("fa", c).get(src))[1]
+        row = c.execute("SELECT words FROM line WHERE src_h = ?", (wordgen.sentence_hash(src),)).fetchone()
+        want = [[a, b - a, said or ""] for a, b, said in drawn]
+        if any(w[2] for w in want):
+            n += 1
+            t.eq(json.loads(row[0]), want, "the line under “%s” is the one a card draws" % src[:20])
+        else:
+            t.eq(row, None, "no line where nothing says a word")
+    t.ok(n > 3, "some sentences have a line", n)
+    c.close()
 
 
 # ---------------------------------------------------------------- the guard: each forbidden thing, by itself

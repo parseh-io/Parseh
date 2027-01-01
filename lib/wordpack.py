@@ -762,6 +762,11 @@ CREATE INDEX wmeaning_ix ON wmeaning(key);
 -- a pack's own tables cannot tell from a word it simply lacks, and a page must, before it offers to add one.  A form
 -- of a word of the pack is never here.  A pack built before has no such table, and nothing is then known of a form
 CREATE TABLE leftout (form TEXT PRIMARY KEY, why TEXT NOT NULL);
+-- a0.8.11 (the ready-made packs): the other words of the gloss language a translation is recognised by in a sentence
+-- (wordsense.Translation.variants: its forms by that language's dictionary, a synonym that stands for it), so that a
+-- sentence of somebody's own book can be given its meaning later, where no dictionary is (wordsense.assign)
+CREATE TABLE variant (key TEXT NOT NULL, trans TEXT NOT NULL, word TEXT NOT NULL);
+CREATE INDEX variant_ix ON variant(key);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -6749,7 +6754,7 @@ class _Builder:
         rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
         rows_span = []
         rows_register = []
-        rows_meaning, rows_entry = [], []
+        rows_meaning, rows_entry, rows_variant = [], [], []
         rows_wentry, rows_wmeaning = [], []
         self.written_table()             # read once, and its stamp recorded, whatever the words reach
         self.trans_of = {}
@@ -6971,6 +6976,7 @@ class _Builder:
                     continue
                 split = split_of.get(t.trans, 0)
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
+                rows_variant += [(w.key, t.trans, v) for v in sorted(t.variants - {t.trans}) if v]
                 place = places.get(t.dict_sense) if t.dict_sense >= 0 else None
                 rows_meaning.append((w.key, t.trans, place[0] if place else -1, place[1] if place else -1,
                                      self.meaning_via(t, place), unit_of.get(t.trans, ""), t.kind or ""))
@@ -7072,6 +7078,8 @@ class _Builder:
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
             self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?,?)", rows_register)
+        if rows_variant:
+            self.out.executemany("INSERT INTO variant VALUES (?,?,?)", rows_variant)
         if rows_meaning:
             self.out.executemany("INSERT INTO meaning VALUES (?,?,?,?,?,?,?)", rows_meaning)
         if rows_entry:

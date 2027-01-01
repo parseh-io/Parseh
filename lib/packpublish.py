@@ -101,8 +101,8 @@ TOOLS = ("analyzer", "model")
 
 # the tables of lib/wordpack.py's SCHEMA, each put in one of the two: test words-publish is red when one is in neither
 WORDS_TABLES = ("meta", "word", "form", "trans", "syn", "topic", "sent", "alt", "span", "register", "reading", "ezafe",
-                "choice", "compound", "role", "meaning", "dentry", "wentry", "wmeaning", "leftout")
-ASK_TABLES = ("ask", "ask_entry")          # made here, not by the builder (ASK, below)
+                "choice", "compound", "role", "meaning", "dentry", "wentry", "wmeaning", "leftout", "variant")
+MADE_HERE = ("ask", "ask_entry", "dform", "line")    # made by split, not by the builder (ASK, FORMS and LINE, below)
 LEFT_TABLES = {"pict": "the pictograms belong in the file of pictures",
                "listed": "the sounds of a list belong in the file of sounds",
                "dsound": "the sounds of a list belong in the file of sounds",
@@ -322,11 +322,17 @@ def split(pack, folder, build, parseh="", inputs=(), tools=(), sounds=True, say=
         if asks is not None:
             say("the places a list of sounds may be asked about")
             tables += [(sql, name, cols, rows) for (name, sql, cols), rows in zip(ASK, asks)]
+        say("the dictionary's other forms of the words")
+        tables.append((FORMS[1], FORMS[0], FORMS[2], _forms(c, meta)))
+        lines = _lines(c, meta, say)
+        if lines:
+            tables.append((LINE[1], LINE[0], LINE[2], lines))
         kept = {t[1] for t in tables}
         for name, tbl, sql in c.execute("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL "
                                         "ORDER BY name"):
             if tbl in kept:
                 indexes.append(sql)
+        indexes += ["CREATE INDEX dform_ix ON dform(form)"] + (["CREATE INDEX line_ix ON line(src_h)"] if lines else [])
         words = os.path.join(folder, pair + ".words.db")
         say("the words, the meanings and the sentences")
         _write_db(words, tables, indexes)
@@ -371,6 +377,61 @@ SAID = ("said", "CREATE TABLE said (key TEXT NOT NULL, entry INTEGER NOT NULL, s
 NO_SOUND = {"no_list": "no list of sounds is here", "not_in_list": "the list does not have it",
             "two_words": "it is more than one word, and the list has single words",
             "no_entry": "no dictionary has it", "by_rule": "its ending is read by a rule, and the rest by nothing"}
+
+
+# WHAT A DEVICE WITH NO DICTIONARY COULD NOT KNOW OF THE PACK'S OWN WORDS AND SENTENCES, written while the dictionary and the
+# analyzers are here (a pack already published cannot be given it later).
+#   dform   the forms the dictionary gives the words of the pack, beside those its sentences have (`form`): a sentence of
+#           somebody's own book may hold one of these.  A form of several words only for a word that is several
+#   line    the reading or transliteration of each sentence, in a script that has one: [[at, len, said], ...], "" where
+#           nothing says the word.  The line a card draws is made afresh where it can be (wordgen.sentence_reading: the
+#           choice by the word studied, the other sounds, the spoken line); this is what there is where it cannot
+FORMS = ("dform", "CREATE TABLE dform (form TEXT NOT NULL, key TEXT NOT NULL)", ["form", "key"])
+LINE = ("line", "CREATE TABLE line (src_h INTEGER NOT NULL, words TEXT NOT NULL)", ["src_h", "words"])
+
+
+def _forms(c, meta):
+    import lookup
+    import wordgen
+    L = languages.get_or_default(meta.get("lang") or "")
+    d = lookup._conn(L.code)
+    if d is None:
+        return []
+    have, keys = set(c.execute("SELECT form, key FROM form")), {}
+    for key, entry in c.execute("SELECT key, entry FROM dentry"):
+        keys.setdefault(entry, set()).add(key)
+    got = set()
+    for entry in sorted(keys):
+        for (f,) in d.execute("SELECT DISTINCT form FROM form WHERE entry_id = ?", (entry,)):
+            f = wordgen.fold(f, L.key)
+            got |= {(f, k) for k in keys[entry] if f and f != k and (" " not in f or " " in k or not L.spaced)}
+    return [(i,) + x for i, x in enumerate(sorted(got - have), 1)]
+
+
+def _lines(c, meta, say):
+    import wordgen
+    import wordpack
+    L = languages.get_or_default(meta.get("lang") or "")
+    if L.script == "latin":
+        return []
+    say("the line under each sentence, as a card draws it")
+    sides, out = wordpack.other_sides(L.code, c), []
+    for i, (h, src) in enumerate(_sentences(c).items(), 1):
+        if i % 5000 == 0:
+            say("    %d sentences" % i)
+        try:
+            args = dict(readings=wordgen.pack_readings(c, src), choice=wordgen.pack_choice(c, src), other=sides.get(src),
+                        listed=wordgen.NO_LIST)
+            if L.reading_label:
+                words = [(t[0], t[1], t[2]) for t in wordgen.sentence_tokens(L.key, src, **args)]
+            else:
+                words = wordgen._sentence_reading(L.key, src, ezafe=wordgen.pack_ezafe(c, src), **args)[1]
+        except Exception:                                      # noqa: BLE001 -- a line is a help, never a fault
+            continue
+        words = [[a, b - a, said or ""] for a, b, said in words]
+        if any(w[2] for w in words):
+            out.append((len(out) + 1, h, _dump(words)))
+    return out
 
 
 def _sentences(c):
@@ -753,7 +814,7 @@ def _licensed(key, licence, where):
 def _guard_words(c, meta, never):
     bad = []
     tables = set(_tables(c))
-    for t in sorted(tables - set(WORDS_TABLES) - set(ASK_TABLES)):
+    for t in sorted(tables - set(WORDS_TABLES) - set(MADE_HERE)):
         bad.append("it holds the table `%s`: %s." % (t, LEFT_TABLES.get(
             t, "a table nobody has read for a published pack (lib/packpublish.py WORDS_TABLES)")))
     for t in ("word", "form", "trans", "sent", "topic", "dentry"):
