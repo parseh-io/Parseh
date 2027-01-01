@@ -33,6 +33,14 @@ def _(t):
     t.eq(busy(path), False, "let go at the outer end")
 
 
+@test("one writer: one lock for a path, however it is written")
+def _(t):
+    (t.tmp / "real").mkdir()
+    os.symlink(t.tmp / "real", t.tmp / "link")
+    with onewriter.of(str(t.tmp / "real" / ".store.lock")), onewriter.of(str(t.tmp / "link" / ".store.lock")) as lock:
+        t.eq(lock._deep, 2, "a thread that takes both waits for nobody")
+
+
 @test("one writer: with no folder yet the lock makes none, and refuses nobody")
 def _(t):
     folder = os.path.join(str(t.tmp), "not-made")

@@ -25,12 +25,12 @@ import json
 import os
 import re
 import secrets
-import threading
 import time
 import traceback
 
 import draft
 import languages
+import onewriter
 import tasks
 
 STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "texts")   # a harness points it
@@ -38,7 +38,8 @@ TEXT_V = 1
 SENTENCE_V = 1
 KIND = "textgloss"      # the task that glosses sentences here
 UNNAMED_DAYS = 30       # a sentence nothing names is removed after this many days (docs/texts.md)
-_LOCK = threading.RLock()
+# one writer at a time of the shelf and its sentences, of this process and of any other Parseh on the folder
+_LOCK = onewriter.At(lambda: os.path.join(STORE, ".texts.lock"))
 
 WAY = "phrase"          # sense groups (chunker.WAYS); a book's own default is one chunk a sentence
 
