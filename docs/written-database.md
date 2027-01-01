@@ -208,7 +208,8 @@ What a0.8.7 measured. The switch ships off for every language:
 **Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart and unchanged. It reads the entries only while `WRITTEN_ENTRIES` is on. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
 
 One record says what the source is: `data/written/source.json` (its name, *Written entries (AI model)*; its
-credit, word for word; its licence, GPL-3.0-or-later as part of Parseh; the collections whose sentences the
+credit, word for word; its licence, GPL-3.0-or-later as part of Parseh and CC BY-SA 4.0 as well, so that a
+ready-made practice pack may carry the entries; the collections whose sentences the
 examples quote; `placeholders`, the words of a head that stand for any word, per language). `lib/writtensource.py` reads it and each file, and compiles the file in memory into
 the schema of the own dictionaries (`lib/owndict.py`): one entry per row, one sense holding its meanings, its
 `when` as the sense's note, its example only when it quotes a named collection. Each file is one source,

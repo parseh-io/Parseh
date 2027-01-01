@@ -242,7 +242,8 @@ def carried():
         "The written entries' example sentences",
         "In <code>data/written/</code>: meanings in English of Persian, Arabic, Turkish, Hindi and Japanese words, "
         "phrases and compound verbs, written for %s by an AI model (Claude Sonnet) and checked by a second (Claude "
-        "Opus); not a published dictionary. The entries are %s&rsquo;s own, under its licence. Each quotes one "
+        "Opus); not a published dictionary. The entries are %s&rsquo;s own, under its licence and "
+        "under CC BY-SA 4.0 as well. Each quotes one "
         "example sentence, with its translation, from a collection of human translations, named in the entry and "
         "kept under that collection&rsquo;s licence. The Dictionary door, the readers&rsquo; dictionary panel and "
         "Vocabulary list show them as written entries, never as a dictionary&rsquo;s."

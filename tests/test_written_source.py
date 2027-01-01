@@ -42,7 +42,7 @@ class TheSource(Sandbox):
         last = owndict.sources("fa", written=True)[-1]
         self.assertEqual((last["id"], last["format"], last["name"]), ("fa.written-en", "written",
                                                                      "Written entries (AI model)"))
-        self.assertEqual(last["licence"], "GPL-3.0-or-later (part of Parseh)")
+        self.assertEqual(last["licence"], "GPL-3.0-or-later (part of Parseh); also CC BY-SA 4.0")
         self.assertIn("AI model (Claude Sonnet)", last["credit"]["by"])
         self.assertIn("Not a published dictionary", last["credit"]["by"])
         self.assertEqual(last["entries"], len(writtensource.rows("fa", "en")))
@@ -174,7 +174,7 @@ class TheReadersDoor(Sandbox):
         got = h._lookup_answer("fa", {"written": ["جرئت داشتن", "تا حدی", "نیستان‌نیست"]}, "en")
         self.assertEqual(sorted(got["written"]), ["تا حدی", "جرئت داشتن"])
         self.assertEqual(got["written"]["تا حدی"][0]["meaning"], "to some extent; to a certain degree; partly")
-        self.assertEqual(got["written_source"]["licence"], "GPL-3.0-or-later (part of Parseh)")
+        self.assertEqual(got["written_source"]["licence"], "GPL-3.0-or-later (part of Parseh); also CC BY-SA 4.0")
 
 
 class TheReadersDoorWithTheDictionary(unittest.TestCase):
