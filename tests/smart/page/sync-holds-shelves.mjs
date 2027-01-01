@@ -149,12 +149,12 @@ page('holds: a document no computer has yet', at('/studio/'), async t => {
   t.eq([r['only here'], r['docs in the bin']], [1, 0], 'and Put back puts it back');
 });
 
-page('holds: a book with no reader yet, deleted and put back', at('/m/books/'), async t => {
+page('holds: a book whose reader could not be made, deleted and put back', at('/m/books/'), async t => {
   const card = `.m-book[data-unbuilt][data-book="${t.notes.unbuilt}"]`;
   await t.move(3000);
   await t.press(card);
   const c = await says(t, SHEET);
-  t.ok(/built yet/.test(c) && /This device does not build a reader/.test(c) && /Where it is/.test(c), 'its card opens a sheet: what this device cannot do, and where the book is', c);
+  t.ok(/This device could not make its reader/.test(c) && /Where it is/.test(c), 'its card opens a sheet: what this device cannot do, and where the book is', c);
   t.has(c, 'cannot build it either', 'and that its computer, which accepts no jobs, cannot build it either');
   await fits(t, 'the sheet');
   await t.back();
@@ -181,7 +181,7 @@ page('holds: a book with no reader yet, deleted and put back', at('/m/books/'), 
   t.eq([r.here.unbuilt, await t.count(card)], [true, 1], 'Put back: it is on the shelf again');
 });
 
-page('holds: a book with no reader yet, and a computer that builds one', {...at('/m/books/'), scene: 'holds/its computer builds readers'}, async t => {
+page('holds: a book whose reader could not be made, and a computer that builds one', {...at('/m/books/'), scene: 'holds/its computer builds readers'}, async t => {
   await t.move(3000);
   await t.press(`.m-book[data-unbuilt][data-book="${t.notes.unbuilt}"]`);
   t.has(await says(t, SHEET), 'Have Study desk build it', 'the sheet offers to have it built there');

@@ -213,6 +213,8 @@ def bin_restore(kind, name):
     if kind == "book":
         import books as booklib
         got = booklib.restore_trash(name)
+        import readerpass
+        readerpass.soon()                               # one that never had its reader
         _rebuild_library()
         return got
     if kind == "doc":

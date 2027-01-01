@@ -1080,6 +1080,11 @@ def put_back(kept_id):
         return {"ok": False, "error": "it is open in an editor; close it and try again"}
     except (KeyError, OSError) as e:
         return {"ok": False, "error": "nothing kept by that name (%s)" % e}
+    u = syncunits.locate(uid)
+    if u.kind == "book":                                    # on a device: a reader of this text (lib/readerpass.py)
+        import readerpass
+        readerpass.behind(u.where)
+        readerpass.soon()
     syncexchange.request(None, "a version put back")
     return {"ok": True, "unit": uid}
 

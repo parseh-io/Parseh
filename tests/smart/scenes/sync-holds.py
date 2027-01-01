@@ -64,6 +64,8 @@ def device(s, desk=None):
     made = s.made()
     s.note("doc", made["docs"][1]["id"])
     s.note("unbuilt", made["unbuilt"].removeprefix("/books/").strip("/"))
+    import readerpass
+    readerpass.paid(str(s.tree / "root/books" / s.notes["unbuilt"]), "ValueError: line 3 is not closed")      # its reader: this device tried
     import re
     name = next(json.loads(p.read_text()).get("channel") for p in sorted((s.tree / "root/youtube/videos/english").glob("*/video.json")) if "far-" not in str(p)) or "Unknown channel"
     s.note("channel", re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60])
