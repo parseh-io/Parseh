@@ -1199,3 +1199,303 @@ ja-20270101-1151	494	ご飯	17	83	4	thrown: adds nothing	ご飯
 ja-20270101-1151	495	しれる	17	60	4	thrown: adds nothing	かもしれない
 ja-20270101-1151	496	もと	17	37	4	kept	もとにする
 ja-20270101-1151	497	万一	17	21	4	kept	万一
+ja-20270101-1151	499	八	17	51	5	kept	一か八か
+ja-20270101-1151	500	大半	17	20	5	skipped: dictionary has it	
+ja-20270101-1151	501	弱い	17	96	5	kept	弱い
+ja-20270101-1151	502	打ち明ける	17	23	5	skipped: dictionary has it	
+ja-20270101-1151	505	授業中	17	69	5	skipped: dictionary has it	
+ja-20270101-1151	507	法	17	102	5	kept	法
+ja-20270101-1151	508	用心	17	25	5	thrown: adds nothing	用心
+ja-20270101-1151	509	異常	17	25	5	thrown: adds nothing	異常
+ja-20270101-1151	510	蔵書	17	19	5	thrown: adds nothing	蔵書
+ja-20270101-1151	511	見込み	17	88	5	thrown: adds nothing	見込み
+ja-20270101-1151	512	訴える	17	68	5	kept	訴える
+ja-20270101-1151	513	貴社	17	17	5	skipped: dictionary has it	
+ja-20270101-1151	514	造る	17	20	5	kept	造る
+ja-20270101-1151	515	養う	17	71	5	thrown: adds nothing	養う
+ja-20270101-1151	516	いろんな	16	35	5	thrown: adds nothing	いろんな
+ja-20270101-1151	517	かねる	16	18	5	kept	かねない
+ja-20270101-1151	518	かまう	16	76	5	thrown: adds nothing	かまわない
+ja-20270101-1151	519	ざっ	16	18	5	kept	ざっと
+ja-20270101-1151	520	一般	16	84	5	kept	一般
+ja-20270101-1151	521	会場	16	22	5	thrown: adds nothing	会場
+ja-20270101-1151	523	区別	16	97	5	skipped: dictionary has it	
+ja-20270101-1151	524	危ない	16	78	5	kept	危ない橋を渡る
+ja-20270101-1151	526	否	16	17	5	thrown: adds nothing	か否か
+ja-20270101-1151	527	咎める	16	19	5	kept	咎める
+ja-20270101-1151	528	売り物	16	16	5	thrown: adds nothing	売り物
+ja-20270101-1151	529	安定	16	22	5	kept	安定
+ja-20270101-1151	530	屈する	16	16	5	skipped: dictionary has it	
+ja-20270101-1151	531	巣	16	37	5	kept	巣
+ja-20270101-1151	532	愛想	16	16	5	kept	愛想がいい
+ja-20270101-1151	533	招く	16	80	5	skipped: dictionary has it	
+ja-20270101-1151	537	暖房	16	32	5	kept	暖房
+ja-20270101-1151	538	無罪	16	64	5	kept	無罪
+ja-20270101-1151	539	生物	16	33	5	kept	生物
+ja-20270101-1151	540	行き	16	44	5	skipped: dictionary has it	
+ja-20270101-1151	541	衝突	16	51	5	skipped: dictionary has it	
+ja-20270101-1151	542	被害	16	78	5	kept	被害に遭う
+ja-20270101-1151	543	運動会	16	23	5	skipped: dictionary has it	
+ja-20270101-1151	544	違反	16	25	5	kept	違反
+ja-20270101-1151	545	部門	16	21	5	kept	部門
+ja-20270101-1151	546	おかげさま	15	15	5	mended	おかげさまで
+ja-20270101-1151	547	たび	15	90	5	skipped: dictionary has it	
+ja-20270101-1151	548	だらけ	15	52	5	skipped: dictionary has it	
+ja-20270101-1151	549	つながる	15	27	5	kept	つながる
+ja-20270101-1151	550	ひと	15	17	5	kept	ひと
+ja-20270101-1151	551	やむない	15	15	5	kept	やむなく
+ja-20270101-1151	552	よろしい	15	67	5	kept	よろしい
+ja-20270101-1151	553	ポスト	15	63	5	kept	ポストに入れる
+ja-20270101-1151	554	一時	15	15	5	thrown: adds nothing	一時解雇
+ja-20270101-1151	555	不安	15	85	5	thrown: adds nothing	不安
+ja-20270101-1151	556	両替	15	31	5	skipped: dictionary has it	
+ja-20270101-1151	557	今回	15	92	5	skipped: dictionary has it	
+ja-20270101-1151	559	仲	15	61	5	kept	仲がいい
+ja-20270101-1151	560	伝わる	15	15	5	kept	伝わる
+ja-20270101-1151	561	好き嫌い	15	20	5	skipped: dictionary has it	
+ja-20270101-1151	562	字	15	54	5	skipped: dictionary has it	
+ja-20270101-1151	563	容態	15	15	5	thrown: adds nothing	容態
+ja-20270101-1151	564	幅	15	23	5	skipped: dictionary has it	
+ja-20270101-1151	565	座り心地	15	17	5	kept	座り心地
+ja-20270101-1151	566	当惑	15	30	5	thrown: adds nothing	当惑
+ja-20270101-1151	567	様々	15	69	5	skipped: dictionary has it	
+ja-20270101-1151	569	流行	15	78	5	thrown: adds nothing	流行
+ja-20270101-1151	570	神経	15	38	5	thrown: adds nothing	運動神経
+ja-20270101-1151	571	精通	15	25	5	skipped: dictionary has it	
+ja-20270101-1151	572	絶滅	15	36	5	kept	絶滅の危機
+ja-20270101-1151	573	締める	15	26	5	kept	財布のひもを締める
+ja-20270101-1151	574	繰り返す	15	78	5	mended	繰り返し
+ja-20270101-1151	575	表す	15	94	5	kept	敬意を表して
+ja-20270101-1151	576	議員	15	21	5	mended	議員
+ja-20270101-1151	577	高級	15	18	5	thrown: adds nothing	高級
+ja-20270101-1151	578	お前ら	14	14	5	kept	お前ら
+ja-20270101-1151	579	お菓子	14	61	5	kept	お菓子
+ja-20270101-1151	580	かわり	14	17	5	kept	かわりに
+ja-20270101-1151	581	きっかけ	14	14	5	mended	きっかけ
+ja-20270101-1151	582	きる	14	25	5	kept	きる
+ja-20270101-1151	583	そっと	14	42	5	kept	そっと
+ja-20270101-1151	584	ぴったり	14	27	5	kept	ぴったり
+ja-20270101-1151	586	ヨット	14	40	5	mended	ヨット
+ja-20270101-1151	587	乗れる	14	63	5	kept	乗れる
+ja-20270101-1151	588	代表	14	49	5	kept	代表して
+ja-20270101-1151	589	何十	14	14	5	thrown: adds nothing	何十
+ja-20270101-1151	590	依頼人	14	14	5	kept	依頼人
+ja-20270101-1151	591	入力	14	18	5	thrown: adds nothing	入力
+ja-20270101-1151	592	厳守	14	15	5	kept	時間厳守
+ja-20270101-1151	593	収容	14	20	5	thrown: adds nothing	収容
+ja-20270101-1151	594	取り組む	14	15	5	thrown: adds nothing	取り組む
+ja-20270101-1151	595	同士	14	14	5	kept	同士
+ja-20270101-1151	596	多数	14	30	5	skipped: dictionary has it	
+ja-20270101-1151	597	定刻	14	16	5	kept	定刻
+ja-20270101-1151	598	寮	14	31	5	skipped: dictionary has it	
+ja-20270101-1151	599	差別	14	36	5	thrown: adds nothing	人種差別
+ja-20270101-1151	600	帰り	14	54	5	kept	帰りに
+ja-20270101-1151	601	弁論	14	15	5	kept	弁論大会
+ja-20270101-1151	602	忠実	14	40	5	skipped: dictionary has it	
+ja-20270101-1151	603	散らかる	14	18	5	thrown: adds nothing	散らかる
+ja-20270101-1151	604	昼	14	59	5	kept	昼
+ja-20270101-1151	605	昼間	14	22	5	skipped: dictionary has it	
+ja-20270101-1151	607	果たす	14	40	5	kept	果たす
+ja-20270101-1151	608	機嫌	14	68	5	kept	機嫌が悪い
+ja-20270101-1151	609	生憎	14	57	5	thrown: adds nothing	あいにく
+ja-20270101-1151	610	稀	14	39	5	thrown: adds nothing	まれ
+ja-20270101-1151	611	自信	14	77	5	thrown: adds nothing	自信がある
+ja-20270101-1151	612	自惚れる	14	23	5	kept	自惚れる
+ja-20270101-1151	613	要素	14	36	5	kept	要素
+ja-20270101-1151	614	見晴らし	14	15	5	skipped: dictionary has it	
+ja-20270101-1151	615	記念	14	21	5	thrown: adds nothing	記念
+ja-20270101-1151	616	逃げ出す	14	60	5	thrown: adds nothing	逃げ出す
+ja-20270101-1151	617	連続	14	25	5	thrown: adds nothing	連続して
+ja-20270101-1151	618	部長	14	24	5	thrown: adds nothing	部長
+ja-20270101-1151	619	部隊	14	15	5	thrown: adds nothing	部隊
+ja-20270101-1151	620	霧	14	83	5	skipped: dictionary has it	
+ja-20270101-1151	621	食器	14	16	5	thrown: adds nothing	食器
+ja-20270101-1151	622	食後	14	31	5	skipped: dictionary has it	
+ja-20270101-1151	623	これら	13	13	5	skipped: dictionary has it	
+ja-20270101-1151	624	しびれる	13	13	5	skipped: dictionary has it	
+ja-20270101-1151	625	もっとも	13	37	5	skipped: dictionary has it	
+ja-20270101-1151	626	イライラ	13	33	5	skipped: dictionary has it	
+ja-20270101-1151	627	一足	13	13	5	kept	一足
+ja-20270101-1151	630	余儀	13	13	5	kept	余儀なくされる
+ja-20270101-1151	631	分解	13	16	5	skipped: dictionary has it	
+ja-20270101-1151	632	取り戻す	13	20	5	kept	遅れを取り戻す
+ja-20270101-1151	633	取り除く	13	49	5	thrown: adds nothing	取り除く
+ja-20270101-1151	634	可能	13	73	5	kept	可能にする
+ja-20270101-1151	635	合図	13	50	5	thrown: adds nothing	合図
+ja-20270101-1151	636	土砂降り	13	27	5	skipped: dictionary has it	
+ja-20270101-1151	637	大家族	13	43	5	kept	大家族
+ja-20270101-1151	638	害	13	40	5	kept	害がある
+ja-20270101-1151	639	巨大	13	43	5	skipped: dictionary has it	
+ja-20270101-1151	640	広さ	13	16	5	thrown: adds nothing	広さ
+ja-20270101-1151	641	当て	13	69	5	thrown: adds nothing	当てにする
+ja-20270101-1151	642	恩	13	13	5	kept	恩
+ja-20270101-1151	643	意志	13	16	5	skipped: dictionary has it	
+ja-20270101-1151	644	手間	13	17	5	thrown: adds nothing	手間
+ja-20270101-1151	645	抜ける	13	24	5	kept	気が抜ける
+ja-20270101-1151	646	抱える	13	29	5	kept	腹を抱えて笑う
+ja-20270101-1151	647	押し入る	13	14	5	thrown: adds nothing	押し入る
+ja-20270101-1151	648	控える	13	38	5	thrown: adds nothing	控える
+ja-20270101-1151	649	携わる	13	13	5	thrown: adds nothing	携わる
+ja-20270101-1151	650	晴天	13	13	5	kept	晴天
+ja-20270101-1151	651	有利	13	36	5	thrown: adds nothing	有利
+ja-20270101-1151	652	本棚	13	36	5	skipped: dictionary has it	
+ja-20270101-1151	653	検討	13	38	5	kept	検討
+ja-20270101-1151	654	機内	13	13	5	skipped: dictionary has it	
+ja-20270101-1151	655	欠かせる	13	13	5	kept	欠かせない
+ja-20270101-1151	656	注目	13	65	5	kept	注目に値する
+ja-20270101-1151	657	熱中	13	30	5	thrown: adds nothing	熱中
+ja-20270101-1151	658	申し上げる	13	13	5	skipped: dictionary has it	
+ja-20270101-1151	660	考え方	13	50	5	thrown: adds nothing	考え方
+ja-20270101-1151	661	著名	13	18	5	thrown: adds nothing	著名
+ja-20270101-1151	662	蓄える	13	25	5	thrown: adds nothing	蓄える
+ja-20270101-1151	663	見事	13	31	5	kept	お見事
+ja-20270101-1151	664	視力	13	49	5	thrown: adds nothing	視力
+ja-20270101-1151	665	請求	13	19	5	thrown: adds nothing	請求する
+ja-20270101-1151	666	負かす	13	15	5	thrown: adds nothing	負かす
+ja-20270101-1151	667	金銭	13	31	5	thrown: adds nothing	金銭
+ja-20270101-1151	668	陣	13	13	5	thrown: adds nothing	陣
+ja-20270101-1151	669	かげん	12	13	5	kept	いい加減にする
+ja-20270101-1151	670	かなう	12	48	5	thrown: adds nothing	かなう
+ja-20270101-1151	671	ござる	12	20	5	thrown: adds nothing	ございます
+ja-20270101-1151	672	そこなう	12	12	5	kept	そこなう
+ja-20270101-1151	673	ただいま	12	13	5	thrown: adds nothing	ただいま
+ja-20270101-1151	674	ばらばら	12	12	5	kept	ばらばら
+ja-20270101-1151	675	めちゃくちゃ	12	25	5	thrown: adds nothing	めちゃくちゃ
+ja-20270101-1151	676	やつ	12	57	5	thrown: adds nothing	やつ
+ja-20270101-1151	677	ガラス	12	63	5	kept	ガラス
+ja-20270101-1151	678	ジリ	12	12	5	skipped: name	
+ja-20270101-1151	679	パック	12	29	5	thrown: adds nothing	パック
+ja-20270101-1151	680	一面	12	13	5	thrown: adds nothing	一面
+ja-20270101-1151	681	不器用	12	22	5	thrown: adds nothing	不器用
+ja-20270101-1151	684	偉い	12	14	5	thrown: adds nothing	偉そう
+ja-20270101-1151	685	出かかる	12	12	5	kept	喉まで出かかる
+ja-20270101-1151	686	出世	12	13	5	kept	出世
+ja-20270101-1151	687	切れる	12	77	5	kept	切れる
+ja-20270101-1151	688	制限	12	61	5	kept	食事制限
+ja-20270101-1151	689	前方	12	12	5	thrown: adds nothing	前方
+ja-20270101-1151	690	台無し	12	28	5	kept	台無し
+ja-20270101-1151	691	唱える	12	12	5	kept	唱える
+ja-20270101-1151	692	地下	12	20	5	kept	地下
+ja-20270101-1151	693	報う	12	21	5	kept	報われる
+ja-20270101-1151	694	大目	12	12	5	thrown: adds nothing	大目に見る
+ja-20270101-1151	695	好み	12	49	5	thrown: adds nothing	好み
+ja-20270101-1151	696	富む	12	31	5	thrown: adds nothing	富む
+ja-20270101-1151	697	対	12	14	5	kept	対
+ja-20270101-1151	698	小遣い	12	12	5	kept	小遣い
+ja-20270101-1151	699	幾ら	12	31	5	thrown: adds nothing	幾ら
+ja-20270101-1151	700	快い	12	16	5	thrown: adds nothing	快く
+ja-20270101-1151	701	恥ずかしさ	12	13	5	kept	恥ずかしさ
+ja-20270101-1151	702	戦死	12	18	5	thrown: adds nothing	戦死する
+ja-20270101-1151	703	承知	12	18	5	kept	承知の上
+ja-20270101-1151	704	掲示	12	12	5	kept	掲示
+ja-20270101-1151	705	握る	12	35	5	thrown: adds nothing	握る
+ja-20270101-1151	706	施行	12	13	5	thrown: adds nothing	施行する
+ja-20270101-1151	707	最低	12	20	5	thrown: adds nothing	最低
+ja-20270101-1151	708	構内	12	13	5	kept	構内
+ja-20270101-1151	709	機関	12	24	5	thrown: adds nothing	機関
+ja-20270101-1151	710	欠く	12	17	5	kept	欠くことができない
+ja-20270101-1151	711	気取る	12	14	5	thrown: adds nothing	気取る
+ja-20270101-1151	712	治まる	12	25	5	thrown: adds nothing	おさまる
+ja-20270101-1151	713	活気	12	14	5	thrown: adds nothing	活気
+ja-20270101-1151	714	混乱	12	67	5	kept	混乱させる
+ja-20270101-1151	715	済む	12	68	5	mended	気が済む
+ja-20270101-1151	716	無口	12	12	5	thrown: adds nothing	無口
+ja-20270101-1151	717	独り言	12	18	5	thrown: adds nothing	独り言を言う
+ja-20270101-1151	718	皮	12	33	5	kept	皮
+ja-20270101-1151	719	監督	12	56	5	kept	監督
+ja-20270101-1151	720	真っ赤	12	43	5	thrown: adds nothing	真っ赤
+ja-20270101-1151	721	私ども	12	12	5	kept	私ども
+ja-20270101-1151	722	立てる	12	63	5	kept	立てる
+ja-20270101-1151	723	笑い事	12	19	5	kept	笑い事
+ja-20270101-1151	724	範囲	12	33	5	thrown: adds nothing	範囲
+ja-20270101-1151	725	組む	12	15	5	kept	組む
+ja-20270101-1151	726	診る	12	17	5	kept	診てもらう
+ja-20270101-1151	727	警戒	12	16	5	thrown: adds nothing	警戒
+ja-20270101-1151	728	轟く	12	12	5	thrown: adds nothing	轟く
+ja-20270101-1151	729	迫る	12	19	5	kept	迫る
+ja-20270101-1151	730	遠回し	12	12	5	kept	遠回しに言う
+ja-20270101-1151	731	陰口	12	12	5	kept	陰口をたたく
+ja-20270101-1151	732	非番	12	12	5	kept	非番
+ja-20270101-1151	733	預ける	12	25	5	thrown: adds nothing	預ける
+ja-20270101-1151	734	お湯	11	40	5	kept	お湯
+ja-20270101-1151	735	かっこ	11	15	5	thrown: adds nothing	かっこいい
+ja-20270101-1151	736	きける	11	11	5	thrown: adds nothing	口を利く
+ja-20270101-1151	737	くだる	11	29	5	kept	くだらない
+ja-20270101-1151	738	さっ	11	17	5	thrown: adds nothing	さっと
+ja-20270101-1151	739	しっかり	11	57	5	kept	しっかりしろ
+ja-20270101-1151	740	じみる	11	12	5	thrown: adds nothing	じみる
+ja-20270101-1151	741	すなわち	11	13	5	thrown: adds nothing	すなわち
+ja-20270101-1151	742	その後	11	17	5	thrown: adds nothing	その後
+ja-20270101-1151	743	つい	11	22	5	thrown: adds nothing	つい
+ja-20270101-1151	745	はしっぽ	11	11	5	skipped: not a word	
+ja-20270101-1151	746	ふざける	11	19	5	thrown: adds nothing	ふざける
+ja-20270101-1151	747	ぶらぶら	11	17	5	kept	ぶらぶら
+ja-20270101-1151	748	まとめる	11	25	5	kept	まとめる
+ja-20270101-1151	749	まるで	11	29	5	thrown: adds nothing	まるで
+ja-20270101-1151	750	わぁ	11	13	5	kept	わぁ
+ja-20270101-1151	751	イラつく	11	13	5	kept	イラつく
+ja-20270101-1151	752	カンカン	11	11	5	thrown: adds nothing	カンカン
+ja-20270101-1151	753	ソーシャル	11	11	5	kept	ソーシャル
+ja-20270101-1151	754	ダメ	11	15	5	kept	ダメ
+ja-20270101-1151	755	ピン	11	20	5	kept	ピンとくる
+ja-20270101-1151	756	不愉快	11	15	5	kept	不愉快
+ja-20270101-1151	757	世間	11	45	5	thrown: adds nothing	世間知らず
+ja-20270101-1151	758	中身	11	24	5	thrown: adds nothing	中身
+ja-20270101-1151	759	乗務員	11	11	5	thrown: adds nothing	乗務員
+ja-20270101-1151	760	予期	11	21	5	kept	予期せぬ
+ja-20270101-1151	762	全身	11	29	5	thrown: adds nothing	全身
+ja-20270101-1151	763	具体的	11	26	5	thrown: adds nothing	具体的に
+ja-20270101-1151	764	内	11	34	5	thrown: adds nothing	内
+ja-20270101-1151	765	処理	11	50	5	kept	処理する
+ja-20270101-1151	766	前進	11	29	5	thrown: adds nothing	前進する
+ja-20270101-1151	767	包む	11	47	5	kept	包まれる
+ja-20270101-1151	768	半ば	11	23	5	kept	半ば
+ja-20270101-1151	769	危うい	11	60	5	thrown: adds nothing	危うく
+ja-20270101-1151	770	及ぼす	11	11	5	kept	影響を及ぼす
+ja-20270101-1151	771	取り扱う	11	16	5	kept	取り扱う
+ja-20270101-1151	772	取れる	11	26	5	kept	取れる
+ja-20270101-1151	773	地域社会	11	11	5	kept	地域社会
+ja-20270101-1151	774	場	11	56	5	mended	場
+ja-20270101-1151	776	大気	11	47	5	thrown: adds nothing	大気
+ja-20270101-1151	777	失明	11	12	5	thrown: adds nothing	失明する
+ja-20270101-1151	778	守れる	11	12	5	kept	守る
+ja-20270101-1151	779	師	11	14	5	kept	師
+ja-20270101-1151	780	幾つ	11	12	5	thrown: adds nothing	幾つか
+ja-20270101-1151	781	建て	11	12	5	thrown: adds nothing	建て
+ja-20270101-1151	782	弱者	11	11	5	kept	弱者
+ja-20270101-1151	783	撥ねる	11	44	5	thrown: adds nothing	はねる
+ja-20270101-1151	784	日差し	11	20	5	thrown: adds nothing	日差し
+ja-20270101-1151	785	有効	11	43	5	thrown: adds nothing	有効
+ja-20270101-1151	786	村中	11	11	5	kept	村中
+ja-20270101-1151	787	極めて	11	30	5	thrown: adds nothing	極めて
+ja-20270101-1151	788	欠ける	11	59	5	thrown: adds nothing	欠ける
+ja-20270101-1151	789	汚い	11	54	5	thrown: adds nothing	汚い
+ja-20270101-1151	790	治安	11	31	5	kept	治安
+ja-20270101-1151	791	流れる	11	64	5	kept	流れる
+ja-20270101-1151	792	犯人	11	65	5	thrown: adds nothing	犯人
+ja-20270101-1151	793	現場	11	70	5	kept	現場を押さえる
+ja-20270101-1151	794	界	11	27	5	thrown: adds nothing	界
+ja-20270101-1151	795	番目	11	11	5	thrown: adds nothing	番目
+ja-20270101-1151	796	立候補	11	14	5	thrown: adds nothing	立候補する
+ja-20270101-1151	798	筋	11	33	5	thrown: adds nothing	筋が通る
+ja-20270101-1151	799	粗末	11	13	5	thrown: adds nothing	粗末
+ja-20270101-1151	801	要する	11	39	5	thrown: adds nothing	急を要する
+ja-20270101-1151	802	誓う	11	45	5	thrown: adds nothing	誓う
+ja-20270101-1151	804	通ずる	11	58	5	kept	通じる
+ja-20270101-1151	806	遺体	11	11	5	thrown: adds nothing	遺体
+ja-20270101-1151	807	都合	11	56	5	kept	都合がいい
+ja-20270101-1151	808	高所	11	11	5	thrown: adds nothing	高所恐怖症
+ja-20270101-1151	809	鳴らす	11	22	5	kept	鳴らす
+ja-20270101-1151	810	あがる	10	23	5	kept	あがる
+ja-20270101-1151	811	いい加減	10	18	5	kept	いい加減にする
+ja-20270101-1151	812	うなり声	10	11	5	kept	うなり声
+ja-20270101-1151	813	かっか	10	13	5	kept	かっかする
+ja-20270101-1151	814	くよくよ	10	19	5	mended	くよくよする
+ja-20270101-1151	815	ぐっすり	10	66	5	thrown: adds nothing	ぐっすり
+ja-20270101-1151	816	こっそり	10	18	5	thrown: adds nothing	こっそり
+ja-20270101-1151	817	ごく	10	18	5	thrown: adds nothing	ごく
+ja-20270101-1151	818	ごちそう	10	19	5	thrown: adds nothing	ごちそう
+ja-20270101-1151	819	じっくり	10	14	5	thrown: adds nothing	じっくり
+ja-20270101-1151	820	それら	10	10	5	thrown: adds nothing	それら
+ja-20270101-1151	821	そろえる	10	10	5	kept	そろえる
+ja-20270101-1151	822	たてる	10	12	5	kept	音をたてる

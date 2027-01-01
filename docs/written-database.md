@@ -65,7 +65,9 @@ model judged each entry:
   the words are the cutter's and counted by dictionary form; the gap is tested against the lemma's senses, the
   dictionary's expressions that hold the word in that sentence, and the entries already written; English is taken to
   its headword first; a word in kana joins a kanji headword only when the same English goes to both. It cleans as it
-  counts, so `clean.py` only registers it. The other languages' count is unchanged.
+  counts, so `clean.py` only registers it. Since that list takes the written entries as known, it writes a second file
+  beside it, `count-<code>.dictionary.json`, the same count as if no entry had been written: that one is given to
+  `coverage.py keep`. The other languages' count is unchanged.
 - **Registration.** `clean.py` then registers the count and writes the frontier.
 
 **2. The bands: `bands.py write`.**
@@ -111,7 +113,7 @@ No translator's quality is measured here.
 | Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
-| Japanese | 3 | 900 | 355 | 0.394 | 2.6 M | three bands as a first measure; two mends named before band 4 |
+| Japanese | 5 | 1,500 | 634 | 0.423 | 4.5 M | finished at the ruler (2027-01-01); the last two bands, on the recount, 0.465 |
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 
