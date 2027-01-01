@@ -3185,7 +3185,7 @@
       chh = cloud.offsetHeight;
     }
     var top = below ? r.bottom + 10 : r.top - chh - 10;
-    top = Parseh.holdIn ? Parseh.holdIn(top, chh, edge.top, floor) : Math.max(8, top);
+    top = Parseh.holdIn ? Parseh.holdIn(top, chh, edge.top, floor) : Math.max(edge.top + 8, Math.min(top, floor - chh - 8));
     if (below) cloud.classList.add('below');
     var left = Math.min(Math.max(edge.left + 8, r.left + r.width / 2 - cw / 2),
                         vw - edge.right - cw - 8);

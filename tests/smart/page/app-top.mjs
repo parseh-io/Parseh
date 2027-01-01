@@ -129,15 +129,18 @@ for (const [what, box] of [['book', '#rgbox'], ['video', '#rgpanel']]) for (cons
   t.eq([await t.count('.pj-panel'), await t.shown(box)], [0, true], '«Not now» closes the question, and the sheet is still there');
 });
 
-/* THE CLOUD AT EVERY ZOOM, wherever its phrase stands: between the clock and the gesture bar, its foot no less than its head */
-for (const [form, edge] of Object.entries(EDGES)) for (const [what, where, sel, off] of [['a video', 'the player', '#segs .seg .w', [NO_WAVE]], ['a book', 'a reader (fa)', 'main .p1 .w[data-c="0"]', NO_SOUND]])
+/* THE CLOUD AT EVERY ZOOM, wherever its phrase stands: between the clock and the gesture bar, its foot no less than its head.
+   A built reader travels by sync (lib/syncbuilds.py), so it meets a parseh.js older than itself too, one with no holdIn: there 8px are
+   kept off each edge, and 200 % sideways has not that much to spare */
+for (const [form, edge] of Object.entries(EDGES)) for (const [what, where, sel, off] of [['a video', 'the player', '#segs .seg .w', [NO_WAVE]], ['a book', 'a reader (fa)', 'main .p1 .w[data-c="0"]', NO_SOUND], ['a book on an older Parseh', 'a reader (fa)', 'main .p1 .w[data-c="0"]', NO_SOUND]])
   page(`the cloud inside the screen at every zoom: ${what}, ${form}`, {scene: 'app', form, refusals: [off].flat()}, async t => {
     await t.open(t.notes.at[where]);
     await insets(t, edge);
-    if (what === 'a book' && !await t.see(() => document.body.classList.contains('hovermode'))) { await flip(t, 'hover'); await shut(t); }
+    const older = what === 'a book on an older Parseh'; if (older) await t.see(() => { delete Parseh.holdIn; });
+    if (what !== 'a video' && !await t.see(() => document.body.classList.contains('hovermode'))) { await flip(t, 'hover'); await shut(t); }
     const zooms = await t.see(() => ParsehZoom.STEPS.filter(z => z <= ParsehZoom.allowedMax()));
     t.eq(zooms.at(-1), form === 'phone' ? 110 : 200, 'up to the largest this width takes');
-    for (const zoom of zooms) {
+    for (const zoom of zooms.filter(z => !older || z < 200)) {
       const out = await t.see(([s, zoom, e]) => {
         ParsehZoom.set(zoom);
         const w = document.querySelector(s), c = document.querySelector('#cloud'), de = document.documentElement, bad = [];
