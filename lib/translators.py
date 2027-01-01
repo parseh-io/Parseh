@@ -422,10 +422,10 @@ def translate(provider_id, a, b, texts):
 
 def cut(lang, texts):
     """[[sentence, ...] per text]: each text cut into sentences by the cutter the books are cut with
-    (lib/draft.py `sentences`, the same for every script), for a translator that takes one sentence at a time.
+    (lib/draft.py `sentences`, with the language's own abbreviations), for a translator that takes one sentence at a time.
     A text with nothing in it is no sentence."""
     import draft
-    return [draft.sentences(t or "") for t in texts]
+    return [draft.sentences(t or "", lang) for t in texts]
 
 
 def join(lang, sentences):

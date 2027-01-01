@@ -33,7 +33,9 @@ WHAT THIS DOES ABOUT IT, and it is a guess and says so:
      transcript cannot do for itself.  (Read by _stops and not by
      lib/draft.py's `sentences`: that reads prose, where a lower-case letter
      after a stop proves an abbreviation, and an automatic transcript is
-     written in one case throughout.  Its other guard is kept.)
+     written in one case throughout.  Its other guards are kept: an
+     initial's full stop, and a title's or an abbreviation's -- "Mr. | Brown"
+     is one rule and one list for books and videos, chunker.never_ends.)
   3  THE VERB ENDS THE SENTENCE where the language puts it last and nothing
      is punctuated -- Persian, Turkish (chunker.verb_final).  lib/chunker.py
      already knows which words those are: its function-word lists give the
@@ -50,6 +52,13 @@ WHAT THIS DOES ABOUT IT, and it is a guess and says so:
      the transcript wants them where they happened and not glued to a
      sentence, and the glosser wants them out of its way.  They are kept --
      nothing here deletes a word -- but they are their own caption.
+     NO LINE ENDS INSIDE ONE THING.  Cues 3 and 4 and the cut of a line that
+     has grown too long are guesses, and a guess never parts an expression
+     the dictionary knows ("de vez | en cuando", "به سر | برد"), a name of
+     several words, a title from its name, or -- without spaces -- a word:
+     lib/chunker.py's `wholes`, the same rule the phrases are cut by, asked
+     about the words round each place a line would end.  A stop the
+     transcript printed and a tag on its own line are no guess and stand.
   6  EACH SENTENCE BECOMES ONE CAPTION, starting at the time of its first
      word, and ending with a full stop -- or the language's question mark
      where the sentence opens with one of its question words.
@@ -289,6 +298,10 @@ def _stream(captions, L, dur=None, word_times=None, pause_mode="text"):
                         # round it there would strand the words on both sides
                         "lone": len(words) == 1 and bool(TAG.match(w))})
             at += span * sizes[k] / total
+    if L.spaced:
+        for before, after in zip(out, out[1:]):
+            if before["hard"] and not after["lone"] and chunker.never_ends(before["word"], after["word"], L):
+                before["hard"] = False
     if pause_mode == "recording":
         for before, after in zip(out, out[1:]):
             end, start = before.get("end"), after.get("at")
@@ -296,6 +309,43 @@ def _stream(captions, L, dur=None, word_times=None, pause_mode="text"):
                     and start is not None and start - end >= AUDIO_PAUSE_LEAST:
                 before["audio_pause"] = True
     return out
+
+
+# how many words (characters, for a language without spaces) round a place where a line would end are read to see
+# whether it is inside one thing, and how far back from the limit a better place is looked for
+AROUND = 12
+AROUND_UNSPACED = 24
+
+
+class _Wholes:
+    """Is the place after word `i` inside an expression, a name, a title and its name, or a word?  (chunker.wholes.)
+    Asked only where a line would end, and each stretch of words is read once."""
+
+    def __init__(self, words, L, names=None):
+        self.words, self.L, self.names = words, L, names
+        self.sep = " " if L.spaced else ""
+        self.size = AROUND if L.spaced else AROUND_UNSPACED
+        self.read = {}
+
+    def _inside(self, block):
+        """The places inside one thing, of the stretch number `block`: each overlaps the next by half."""
+        if block not in self.read:
+            first = max(0, block * self.size - self.size // 2)
+            ws = self.words[first:(block + 1) * self.size + self.size // 2]
+            at, starts, ends = 0, [], []
+            for w in ws:
+                starts.append(at)
+                ends.append(at + len(w))
+                at += len(w) + len(self.sep)
+            got = set()
+            for one in chunker.wholes(self.sep.join(ws), self.L.key, self.names):
+                got.update(first + k for k in range(len(ws) - 1) if one["start"] <= starts[k] and ends[k] < one["end"]
+                           or starts[k] < one["start"] < ends[k] < one["end"])
+            self.read[block] = got
+        return self.read[block]
+
+    def parted(self, i):
+        return 0 <= i < len(self.words) - 1 and i in self._inside(i // self.size)
 
 
 def _ends_sentence(words, i, L, R):
@@ -336,7 +386,9 @@ def _stops(words, L):
     exactly wrong here, because an automatic transcript is written in one
     case throughout and the guard would then refuse every stop in it.  What
     IS kept from there is the other guard: a full stop after a single letter
-    or digit is an initial or a list number and ends nothing.
+    or digit is an initial or a list number and ends nothing.  A title's or
+    an abbreviation's (chunker.never_ends) needs the word after it, which may
+    be the next caption's: _stream asks that of the whole run of words.
     """
     out = set()
     for k, w in enumerate(words):
@@ -509,13 +561,14 @@ def _repeat(caps, L):
     return "no no no"
 
 
-def tidy(captions, lang, dur=None, word_times=None, pause_mode="text"):
+def tidy(captions, lang, dur=None, word_times=None, pause_mode="text", names=None):
     """The captions cut into sentences and timed again -> (captions, notes).
 
     `notes` is what to tell whoever pressed the button: how many captions
     there were and how many there are, and why nothing happened where
     nothing did.  The captions come back untouched, with a note, rather than
-    half-tidied.
+    half-tidied.  `names` is the video's own list of names where it has one:
+    no line ends inside one of them, as inside one the dictionary knows.
     """
     L = languages.get_or_default(lang)
     R = _rules(L.key)
@@ -535,6 +588,7 @@ def tidy(captions, lang, dur=None, word_times=None, pause_mode="text"):
         return list(captions), ["no words in the transcript"]
     words = [s["word"] for s in stream]
     questions = _question_words(L.key)
+    wholes = _Wholes(words, L, names or chunker.own_names([" ".join(words)], L.key))
     # a chapter belongs to the caption it opens, and travels to whatever
     # sentence starts there
     chapters = {i: c.get("chapter") for i, c in enumerate(caps) if c.get("chapter")}
@@ -575,6 +629,9 @@ def tidy(captions, lang, dur=None, word_times=None, pause_mode="text"):
         # would leave the colour and the verb behind.
         if s.get("last") and long_enough and chunker._key(s["word"], L) in questions[0]:
             end = True
+        # ...none of which ends a line inside one thing (the module's note); a stop that was printed is no guess
+        if end and not s.get("hard") and wholes.parted(i):
+            end = False
         # 5 -- a tag the transcript wrote on a line of its own keeps one
         if s.get("lone") or (i + 1 < len(stream) and stream[i + 1].get("lone")):
             end = True
@@ -586,10 +643,12 @@ def tidy(captions, lang, dur=None, word_times=None, pause_mode="text"):
             # "است" opening the next caption -- go back to the last edge the
             # transcript itself had.  It is where the speaker drew breath,
             # which is the best seam left when the words offer none.
-            back = next((k for k in range(i, held_from + LEAST_WORDS - 1, -1)
-                         if stream[k].get("last")), None)
-            emit(held_from, back if back is not None else i)
-            held_from = (back if back is not None else i) + 1
+            # An edge inside one thing is no seam; where no edge is left, the
+            # nearest place back from here that is not inside one.
+            free = [k for k in range(i, held_from + LEAST_WORDS - 1, -1) if not wholes.parted(k)]
+            back = next((k for k in free if stream[k].get("last")), free[0] if free else i)
+            emit(held_from, back)
+            held_from = back + 1
             continue
         if not end:
             continue
