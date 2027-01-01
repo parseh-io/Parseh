@@ -107,6 +107,10 @@ class Forms(unittest.TestCase):
     def test_two_spellings_written_as_one_lemma(self):
         self.assertEqual(self.forms.lemmas("havia", self.t, {"haver"}), ["haver", "heure"])
 
+    def test_a_form_of_several_words_goes_to_the_one_meant(self):
+        self.assertEqual(self.forms.by_meaning(["altro", "altre"], {"altre": 900, "altro": 2}), ["altre", "altro"])
+        self.assertEqual(self.forms.by_meaning(["estar", "ser"], {}), ["estar", "ser"], "the look-up's order where nothing tells")
+
     def test_the_other_word_only_where_the_sentences_mean_it(self):
         self.assertEqual(self.forms.meant(0, {"saber": 200}, 220), "saber")
         self.assertIsNone(self.forms.meant(0, {"desar": 6}, 618), "a few chance matches")

@@ -3,6 +3,8 @@
 written-use, a0.8.7).  Read from the SHIPPED files, data/written/<code>-<gloss>.written.tsv: what a person who has only
 the release sees.  The glossing engine's own switch (lib/written.py WRITTEN_ENTRIES) is not this, and stays off."""
 import builtins
+import glob
+import json
 import os
 import shutil
 import tempfile
@@ -51,11 +53,14 @@ class TheSource(Sandbox):
         self.assertEqual(owndict.declared("fa.written-en")[1]["format"], "written")
 
     def test_every_language_with_a_file_and_only_those(self):
-        self.assertEqual(writtensource.languages_with(), ["ar", "fa", "hi", "ja", "tr"])
+        # the files there are are the languages whose record (tools/written/state) says it has rows: none typed here
+        recs = {os.path.basename(p).split("-")[0]: json.load(open(p, encoding="utf-8")) for p in
+                glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "written", "state", "*-en.record.json"))}
+        self.assertEqual(writtensource.languages_with(), sorted(c for c in recs if recs[c]["totals"]["rows_in_data_file"]))
         for code in writtensource.languages_with():
             got = [x for x in owndict.sources(code, written=True) if x["format"] == "written"]
             self.assertEqual([x["entries"] for x in got], [len(writtensource.rows(code, "en"))], code)
-        for code in ("it", "zh", "ca", "en"):
+        for code in ("it", "fr", "en"):
             self.assertEqual([x for x in owndict.sources(code, written=True) if x["format"] == "written"], [], code)
 
     def test_a_head_only_the_written_database_has(self):
