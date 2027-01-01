@@ -86,8 +86,8 @@ the caption*):
   meaning landed: coloured and bold where the dictionary accounts for at
   least half of the chunk's words, in ordinary ink under a dotted underline
   where it accounts for fewer.
-- **A line under it says what the mark stands on**: *this chunk is likely:
-  “short hat” — کوتاه → short · کلاه → hat*, or *part of this chunk is
+- **A line under it says what the mark stands on**: ‘this chunk is likely:
+  “short hat” — کوتاه → short · کلاه → hat’, or *part of this chunk is
   likely: …*, or — where no word of the reading matches — *no word of this
   reading matches what the dictionary says of the chunk, so none is marked*.
   (The player says *phrase*.)

@@ -116,8 +116,8 @@ not named.
 **The pack is built from what is installed**, and gains from each:
 
 - **a dictionary** of the language (the reading help's) groups the forms of
-  a word under one headword (a Persian spoken form it does not hold — *نشیم*
-  — goes under the word the reading help's spoken pass reads in it, *شدن*,
+  a word under one headword (a Persian spoken form it does not hold — نشیم
+  — goes under the word the reading help's spoken pass reads in it, شدن,
   rather than under whatever taking its endings off would reach), gives its
   meaning, adds Wiktionary's example
   sentences and lets the senses of a word be told apart. For the commonest
@@ -317,7 +317,7 @@ it builds, the build gets:
   English–Italian, got as **Get the sentences** gets them on those pairs' own pages: a collection you left out there
   is left out here too.
 - **The English dictionary.** Its translation tables list the words of many languages under one English meaning
-  (*سفارش دادن* and *ordinare* under *to order*), so they name a word's meanings in the other language.
+  (سفارش دادن and *ordinare* under *to order*), so they name a word's meanings in the other language.
 - **The dictionary of the language of the meanings.** For Persian glossed in Italian, the Italian dictionary: its
   word forms let a translation's *devo*, *mani* or *libri* count as forms of the meanings the English tables name.
 

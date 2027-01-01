@@ -41,6 +41,19 @@ def _(t):
     t.eq(sorted({k for k, v in json.loads((LOADED["settings_guide"].ROOT / "lib" / "languages.json").read_text(encoding="utf-8")).items() if isinstance(v, dict) and v.get("folder")} - there), [], "each of the languages Parseh teaches is shown with its transliteration")
 
 
+@test("no star of the sources is left round a word on a page")
+def _(t):
+    # the dialect puts no word of the target language in italics (dialect/paragraphs-and-emphasis.html says so, and shows it)
+    t.shelf("guide")
+    out = []
+    for p in (t.tmp / "html-guide" / "site").rglob("*.html"):
+        if p.name in ("paragraphs-and-emphasis.html", "whats-new.html"):
+            continue
+        h = re.sub(r"<(pre|code|script|style|textarea)\b.*?</\1>", "", p.read_text(encoding="utf-8"), flags=re.S)
+        out += [(p.name, x) for x in re.findall(r"\*[^*\n]{0,110}[\u0600-\u06ff][^*\n]{0,110}\*", re.sub(r"<[^>]+>", "", h))]
+    t.eq(out, [], "written bare, or in quotation marks")
+
+
 @test("what the guide's address gives")
 def _(t):
     d = door(t)

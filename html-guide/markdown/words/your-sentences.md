@@ -25,7 +25,7 @@ The page has three parts.
   it** writes a translation for you to correct; Parseh never checks a
   translation you wrote.
 - **The words it counts for.** **Show the words** cuts the sentence into
-  its words by the language's own rules: Persian's *می کنم* is one word,
+  its words by the language's own rules: Persian's می کنم is one word,
   Japanese and Chinese are cut as the cards cut them. A word with a dot is
   in the practice pack. Click or tap a word to say whether the sentence
   counts for it, what it means here — one of the pack's meanings, or one

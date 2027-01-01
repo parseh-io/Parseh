@@ -111,9 +111,9 @@ only ever uses a whole sentence translated directly, never one that went
 through a third language or a passage cut from a longer text. A picture is
 always one of **the meaning the card teaches**: ARASAAC files a picture by
 its words, and a word of several meanings names the pictures of all of them,
-so a word whose pictures all show another of its meanings — *پیش* taught as
+so a word whose pictures all show another of its meanings — پیش taught as
 "ago" has only two discs side by side, "next to" — is not asked by picture,
-and a picture of another meaning (*پر*'s feather, where the card teaches
+and a picture of another meaning (پر's feather, where the card teaches
 "full") is never shown on its card. The picture
 cards leave out the pictograms ARASAAC marks as violence or sex, or files
 under a category of them, and no meaning, option or answer is a word the
@@ -158,7 +158,7 @@ languages.
 **Tap a word** of the sentence (click it, on a computer) and a small cloud
 opens on it with what the reading help says of it: the headword, its part
 of speech, and its meanings. They come from the practice pack and, for a
-word the pack does not teach (*il*, *sul*, *که*), from the dictionary
+word the pack does not teach (*il*, *sul*, که), from the dictionary
 installed on this computer or device — so it works on a device whose
 computer is away. An inflected form is found under its headword (*dorme*
 under *dormire*); a word of a Japanese or Chinese sentence is found inside
@@ -171,40 +171,40 @@ you have answered.
 **The meaning the word has here comes first.** Where the practice pack
 knows which of a word's meanings a sentence uses, the cloud opens on it,
 marked **Here**, and lists the others under **Elsewhere it also means**:
-*در* in *من در خانه هستم* is *in* here, and elsewhere *door*. Where the pack
+در in من در خانه هستم is *in* here, and elsewhere *door*. Where the pack
 does not know, the meanings come commonest first, with nothing said to be
 the one here. A pack built with the word analyzer (Settings → Linguistic
 analysis) also says what the word is in this sentence — **Here: a
 preposition.** — where the analyzer's reading agreed with the pack; a word
-such as *را* says it has **no translation of its own**. It all comes from
+such as را says it has **no translation of its own**. It all comes from
 the pack, so a device with no analyzer shows the same. The pair's page says
 whether its pack was built with the analyzer.
 
 **A piece written apart opens its word.** Persian writes the verb's prefix
-apart (*می دانم*, "I know"): a tap on *می* or on *دانم* opens *دانستن*, both
-pieces lit, and says the two are one word written in two pieces — never *می*
+apart (می دانم, "I know"): a tap on می or on دانم opens دانستن, both
+pieces lit, and says the two are one word written in two pieces — never می
 "wine".
 
 **A word of several pieces is one word wherever it stands**: a Persian
-compound verb (*سفارش دادم*), a German separable verb, an English phrasal
+compound verb (سفارش دادم), a German separable verb, an English phrasal
 verb. When the sentence marks it for its meaning, every piece is marked
 and the meaning is the one this sentence gives it.
 
 **A tap on a piece opens the whole word first, then the word alone.** In
-*من سه ساعت پیش با شما تماس گرفتم* ("I called you three hours ago") a tap
-on *تماس* or on *گرفتم* opens *تماس گرفتن*, "to call", with both words
-lit, and under it, smaller, **The word alone**: *تماس*, a call, or
-*گرفتن*, to take — what the compound means, and how it is built. It is the
+من سه ساعت پیش با شما تماس گرفتم ("I called you three hours ago") a tap
+on تماس or on گرفتم opens تماس گرفتن, "to call", with both words
+lit, and under it, smaller, **The word alone**: تماس, a call, or
+گرفتن, to take — what the compound means, and how it is built. It is the
 same before and after you answer, except for the word the exercise asks
 and, on a card whose options could name the compound, the compound itself:
-those open after the answer. A piece written in two (*فکر می کنم*) is
+those open after the answer. A piece written in two (فکر می کنم) is
 marked on both. Where the practice pack has no note of the compound in that
 sentence — a sentence of your own, a compound the pack does not teach —
 the dictionary finds it from the words around the one you tapped. Where the
 pack's translation of that sentence does not carry the compound, the word
 alone comes first and the compound under it, **Also, with …**. A whole
 expression is never offered for one word when its other words are not in
-the sentence: *گرفتم* in this sentence is never *اندازه گرفتن*, to measure.
+the sentence: گرفتم in this sentence is never اندازه گرفتن, to measure.
 **Add to my words…** adds the whole word.
 
 ![A tap on گرفتم opens تماس گرفتن, “to call”, both words lit, and The word alone, گرفتن, under it](shots/words-compound-tap.png){width=60 align=center}
@@ -220,7 +220,7 @@ Nothing opens that would give the answer away. Before you answer:
 **What Parseh chose in this sentence.** A moment after the cloud opens, a block comes in at its top: what Parseh itself chooses for the
 word in this sentence, as a book's dictionary cloud shows it
 ([What Parseh chose in this sentence](../books/unglossed.md#what-parseh-chose-in-this-sentence)).
-It gives the unit the word belongs to, a compound verb whole (*خفه شد*, *one
+It gives the unit the word belongs to, a compound verb whole (خفه شد, *one
 unit of 2 words*). It gives the meaning with its endings named (*to shut up ·
 he, she, past*), what chose it, the definition, and the other meanings. It says
 nothing of a unit that touches the word the exercise hides before the answer,
@@ -236,7 +236,7 @@ hand, the app shows the pack's own answer only.
 (see [Settings](settings.md)) says each word's sound, from the dictionary,
 with a prefix or an ending put back where the dictionary holds the word
 without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). A word written alike for
-several words — *کنارت*, *kenārat* "next to you" or *konārat* "your jujube
+several words — کنارت, *kenārat* "next to you" or *konārat* "your jujube
 tree" — shows the most plausible: the meaning the card teaches, else the one
 the sentence calls for where the analyzer of
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) is
@@ -271,7 +271,7 @@ its vowels taken from that spelling. Under an Arabic line drawn without the word
 analyzer, the page says once a visit that Arabic is written without its short
 vowels, so a verb may be in another person. Persian says the ezafe (*ketāb-e xub*,
 *xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and after a
-preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e sar*),
+preposition such as بین or پشت before a word (*beyn-e mā*, *pošt-e sar*),
 never before a verb. Where the Persian analyzer of
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) found an
 ezafe when the pack was assembled, the line says it as a guess: its sheet says
@@ -279,7 +279,7 @@ ezafe when the pack was assembled, the line says it as a guess: its sheet says
 without it. In every language, a sound the line guesses is drawn in italic —
 only the ezafe's *-e* where only the ezafe is guessed (*kār-e*) — and its
 sheet says **A guess:** and why. An ending is said
-with its word (*xāne-i*, *ketāb-hā*), and *تو* before a place is *tu*, "in",
+with its word (*xāne-i*, *ketāb-hā*), and تو before a place is *tu*, "in",
 not *to*, "you". Numbers and words in Latin letters are written as they are.
 Hindi reads a word the dictionary does not hold by its letters, as a guess
 (*kampyūṭar*), and says *liye*, *āī*, *bahneṁ* as they are said; the spoken line
@@ -443,7 +443,7 @@ counts as right, and the page says *Right — mind the spelling* with the
 answer as it is written.
 
 **A spoken form is another word, not a wrong one.** The spoken form of a
-written Persian word (*کارخونه* for *کارخانه*), or the other way round, and
+written Persian word (کارخونه for کارخانه), or the other way round, and
 a Turkish verb in its spoken -yor (*geliyom* for *geliyorum*), get
 *Right, but another word is wanted here*: try again.
 

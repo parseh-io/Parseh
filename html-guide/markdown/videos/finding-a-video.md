@@ -36,12 +36,12 @@ the videos, the books, and on a phone or tablet too:
 
 - **The search field** filters as you type. It looks in a video's titles —
   in its own language and in Latin letters —, its channel, its language (by
-  its English name and by its own: *persian* and *فارسی* both find every
+  its English name and by its own: *persian* and فارسی both find every
   Persian video) and its blurb. Every word you type must be found, in any
   order. Case, accents and vowel marks do not matter (*cafe creme* finds
   *Café crème*), nor do the two spellings of a Persian or Arabic letter
-  (*کتاب علی* typed on a Persian keyboard finds *كتاب علي* written with
-  Arabic letters), a missing half-space (*میخواهم* finds *می‌خواهم*), or
+  (کتاب علی typed on a Persian keyboard finds كتاب علي written with
+  Arabic letters), a missing half-space (میخواهم finds می‌خواهم), or
   the script of a digit. A search looks through every channel, open or
   shut: the videos it finds show under their channels, and the other
   channels and languages step aside until it is cleared. **Clear the

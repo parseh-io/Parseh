@@ -307,12 +307,12 @@ A card made this way is not an entry, and does not look like one:
   page*.
 - **The word as written, an arrow, and the word it was read as**: خونه → خانه,
   with the senses of the formal entry under it.
-- **The reason, in words.** *spoken for خانه (ā said u before a nasal)*. For a
+- **The reason, in words.** "spoken for خانه (ā said u before a nasal)". For a
   word made of several parts the pieces are listed in the order they were read:
-  *خانه + شان + است*.
+  "خانه + شان + است".
 - **A piece that has no formal word is named, not dropped.** The emphatic *-ā*
-  of *نریا*, the redundant *-sh* on a verb, the helper of the progressive in
-  *داره میاد*, which is not offered as "to have".
+  of نریا, the redundant *-sh* on a verb, the helper of the progressive in
+  داره میاد, which is not offered as "to have".
 - **How it is said.** The spoken sound where a rule gives one (*said xune*), or
   where it is known: the commonest verbs are said from their stem, prefix and
   ending (میام, *said mi-yām*), and the commonest words have theirs written down
@@ -322,8 +322,8 @@ A card made this way is not an entry, and does not look like one:
 **Where a word can be read two ways, both are shown**, numbered under a header
 that says so, the likelier first: بده is the verb دادن ("let him give") and بد
 + ه ("it is bad"). Where the two readings are the same verb, it is one card with a second
-line: رفتن is the infinitive, and, *also read as رفتند*, "they went". On a page
-that is speech, رفتم is also *رفته‌ام*, because a perfect is said like its
+line: رفتن is the infinitive, and, "also read as رفتند", "they went". On a page
+that is speech, رفتم is also رفته‌ام, because a perfect is said like its
 simple past.
 
 **What comes first** turns on the page. A word the dictionary knows keeps its
@@ -331,7 +331,7 @@ place: خون stays *blood*, first, in a page of formal prose, and what else it
 could be is one small closed row under the entry, which opens when you press it. The video player
 says its captions are speech, and the review of a transcript says so of what it
 reviews; a book says nothing of its narration. On a page that says it is
-speech, or beside a word that only speech writes (*اونا میگن خون بود*), the
+speech, or beside a word that only speech writes (اونا میگن خون بود), the
 spoken reading is shown as well, and first where the neighbours leave no doubt.
 The one-letter words of chats (ب for به, ک for که, ن for نه) are read only in
 that company: anywhere else a letter is a letter.
@@ -439,15 +439,15 @@ language does not need:
   Arabic*, and so on): Wiktionary's pages for that dialect, through the
   same source and under the same licence as the Arabic one, and small —
   a few megabytes each. It has the words standard Arabic has not:
-  *دلوقتي*, *هلق*, *بزاف*, *شو*, *وين*. Its entries come first and say
+  دلوقتي, هلق, بزاف, شو, وين. Its entries come first and say
   which dialect they are from; the standard dictionary's follow.
 - **with the dialect's own rules**, before Arabic's: what a dialect writes
   onto a word standard Arabic also has — Egyptian and Levantine *b-* of the
-  present (*بيكتب* is *يكتب*), the future's *ha-* or *ḥa-*, Moroccan *ka-*
-  and *ġa-*, the negation's *ma- … -š* (*ماكنعرفش* is *عرف*), the article
-  fused with a preposition or a demonstrative (*عالبيت*, *هالكتاب*,
-  *فالدار*), a pronoun written on with *-l-* (*قولّي*) and a hamza written
-  as a plain letter (*تاكل*, *تقرا*). These work even without the dialect's
+  present (بيكتب is يكتب), the future's *ha-* or *ḥa-*, Moroccan *ka-*
+  and *ġa-*, the negation's *ma- … -š* (ماكنعرفش is عرف), the article
+  fused with a preposition or a demonstrative (عالبيت, هالكتاب,
+  فالدار), a pronoun written on with *-l-* (قولّي) and a hamza written
+  as a plain letter (تاكل, تقرا). These work even without the dialect's
   dictionary, against the standard one.
 
 Measured on sentences written for the purpose and held out from the work
@@ -459,14 +459,14 @@ the order that is right more often: the other way round, the same sets
 give 53–67%.
 
 - **Phrases.** New text in a dialect is cut into phrases with the
-  dialect's own small words — its negation (*مش*, *مو*, *ماشي*), its
-  pronouns and demonstratives (*ده*, *هاد*), *اللي*, the possessive *بتاع*,
-  *تبع*, *مال* or *ديال*, Levantine *عم* and *رح*, Moroccan *غادي* — as
-  well as standard Arabic's, so *مش عارف* stays together and *اللي* opens
+  dialect's own small words — its negation (مش, مو, ماشي), its
+  pronouns and demonstratives (ده, هاد), اللي, the possessive بتاع,
+  تبع, مال or ديال, Levantine عم and رح, Moroccan غادي — as
+  well as standard Arabic's, so مش عارف stays together and اللي opens
   the clause it begins. Whether a word is a verb, a noun or a preposition
   is read from the dialect's dictionary first and the standard one after
-  it, and a word made a verb by the dialect's own prefix (*كيخدم*,
-  *بيشتغل*) is read as a verb. On longer sentences cut by hand, the seams
+  it, and a word made a verb by the dialect's own prefix (كيخدم,
+  بيشتغل) is read as a verb. On longer sentences cut by hand, the seams
   fall in the right place 8 times of 11 in Egyptian, 5 of 9 in Levantine,
   3 of 9 in Gulf and 4 of 8 in Moroccan (standard Arabic's rules alone: 5,
   2, 3 and 0): a help to start from, not a finished cut.
@@ -495,7 +495,7 @@ the dialect has may come back wrong or untranslated.
 
 **The linguistic analysis is not used for a dialect.** Its programs read
 standard Arabic, and their reading of a dialect word is often another
-word's (Gulf *أبي*, *I want*, read as *أب*, *father*): the panel does not
+word's (Gulf أبي, *I want*, read as أب, *father*): the panel does not
 mark a reading *fits this sentence* in a text written in a dialect, new
 text in a dialect is cut into phrases by the rules alone, and its gloss
 prompts carry no analysis.

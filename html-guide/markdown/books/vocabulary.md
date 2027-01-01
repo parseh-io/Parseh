@@ -53,7 +53,7 @@ At the top, two buttons choose what the list is made of:
 Each row is one word:
 
 - **The word** in its own script — a verb with its other forms, as the book
-  prints it (*دیدن didan · pres. بین bin · past دید did*), with the
+  prints it ("دیدن didan · pres. بین bin · past دید did"), with the
   language's own names for them. A right-to-left word stands at the right of its row.
 - **Its romanisation**, in italics, where the line gives one.
 - **×3**: how many times the word is in the vocabulary lines listed.
@@ -62,19 +62,19 @@ Each row is one word:
 
 **The same word, written the same way, is one row.** Capitals do not count, nor do
 vowel marks, nor the half-space of Persian, nor the two ways of typing the Persian
-letters ی and ک on an Arabic keyboard: *كتاب* and *کِتاب* are one word. A verb is
+letters ی and ک on an Arabic keyboard: كتاب and کِتاب are one word. A verb is
 listed under its first form, the one the line names it by.
 
 **What counts as a word** is what the vocabulary line marks as one: each word,
 verb or compound written with the vocabulary buttons (`\dw`, `\vb`, `\bw`), and a
 word (`\pw`) that starts the line or comes after a `;`. A word mentioned inside
-another word's meaning — *fox, pl. ثعالب* — stays in that meaning. The meaning
+another word's meaning — "fox, pl. ثعالب" — stays in that meaning. The meaning
 is everything after the word up to the next `;`.
 
 A video whose vocabulary lines are plain text, written before the vocabulary
 buttons existed, is read by the shape of its lines: *word romanisation
-meaning; next word …*, a verb as *دیدن didan · pres. بین bin · past دید did ·
-to see*.
+meaning; next word …*, a verb as "دیدن didan · pres. بین bin · past دید did ·
+to see".
 
 - **A language with its own script.** In Persian, Arabic, Hindi, Japanese
   and Chinese, the word is what is written in that script at the start of each

@@ -183,7 +183,7 @@ Its state is a pill with a sign and a word, never a colour alone:
 Persian's card has one more row: **Sounds of words the dictionary lacks · KaamelDict**, about 10 MB to download and
 12 MB once built. KaamelDict is a list of how 116,000 Persian words are said, made at Sharif University of
 Technology; it has no meanings. With it, a word Parseh's dictionary does not hold, or holds without its sound —
-*ادوارد*, *حیفا* — is said all the same:
+ادوارد, حیفا — is said all the same:
 
 - **in a book's and a video's dictionary panel**, and on a phone's sheet: the sound, then a small outlined label,
   **sound from KaamelDict**, then *no meaning: not in Parseh's dictionary*. A word it says two ways gives the first,

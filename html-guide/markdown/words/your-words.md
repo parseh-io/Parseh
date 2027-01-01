@@ -37,8 +37,8 @@ A word is a link to [its own page](word-page.md).
 
 Type in the search bar: a part of the word, its sound or one of its
 meanings, and the list follows as you type. Accents, case and the letters
-keyboards write differently do not matter: *citta* finds *città*, *كتاب*
-finds *کتاب*, *dog* finds *cane*. `/` puts the cursor in the search bar,
+keyboards write differently do not matter: *citta* finds *città*, كتاب
+finds کتاب, *dog* finds *cane*. `/` puts the cursor in the search bar,
 and Escape empties it.
 
 The filters choose **How far**, a **Level** or a **Topic** (*Added by me*
