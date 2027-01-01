@@ -82,3 +82,40 @@ def _(t):
                                                 line='I write a letter')
     t.eq(engine(True)[0], 'to write a letter', 'through the engine, where the caller says it is an item')
     t.eq(engine(False), None, 'and not where it says nothing: 手紙を書く is also a sentence')
+
+
+@test("glosses: an item: the texts store says which texts are a dictionary's items, and the engine hears it")
+def _(t):
+    # a text of a dictionary's entry (source "dictionary:<id>") is an item: «手紙を書く» says nobody wrote, whatever
+    # subject the translator made up; the same words on a page of texts are a sentence and keep the translator's line
+    import languages
+    import texts
+    import types
+    door(t, True)
+    back(texts, glossing)
+    heard = []
+    made = {'chunks': [{'fa': '手紙を書く', 'en': 'to write a letter', 'evidence': {}}]}
+
+    def units(code, gloss, us, variety=None, context=None):
+        heard.append(dict(context or {}))
+        return [made]
+    kept = {}
+    for name, fn in (('gloss_units', units), ('_levels', lambda *a, **k: ({}, ['dictionary']))):
+        mock.patch.object(glossing, name, fn).start()
+    for name, fn in (('chunks', lambda ss, *a: [[x] for x in ss]), ('sentence', lambda *a: None), ('_stamp', lambda *a: ''),
+                     ('_translation', lambda *a: None), ('name_sentences', lambda *a: None),
+                     ('keep_sentence', lambda c, g, x, rec, source: kept.update({source: rec}))):
+        mock.patch.object(texts, name, fn).start()
+
+    class Task:
+        cancelled = staticmethod(lambda: False)
+
+        def __call__(self, *a, **k):
+            pass
+    sources = ('dictionary:書く', 'text:1', None)
+    for source in sources:
+        task = Task()
+        task.args = {'code': 'ja', 'gloss': 'en', 'sentences': ['手紙を書く'], 'source': source}
+        texts._work(task)
+    t.eq(heard, [{'item': True}, {}, {}], 'an item only where the text is a dictionary\'s')
+    t.eq(sorted(str(k) for k in kept), sorted(str(k) for k in sources), 'each kept under its source')
