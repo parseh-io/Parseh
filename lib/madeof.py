@@ -30,7 +30,7 @@ PACK_FILES = {
     "lookup": ("lookup.json", "verbs.json", "words.json", "simplified.json", "unihan.json"),
     "spoken": ("spoken.words.tsv", "spoken.verbs.tsv", "spoken.say.json"),
     "sounds": ("ipa.json", "romaji.json"),
-    "grammar": ("chunk.json", "grammar.json"),
+    "grammar": ("chunk.json", "grammar.json", "gloss.json"),
 }
 DICT_FILES = {"sounds": ("ipa.json", "romaji.json")}
 NAMES = {

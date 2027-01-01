@@ -1,12 +1,8 @@
 """The pack builder never reads the corpus's word table once a sentence (a0.8.11): `tok` has no index by pair, and for Japanese,
 2.2 million rows and 150,000 pairs, the alignment alone was hours.  Counted in statements, never in seconds."""
-import os
-import sys
 import unittest
 from unittest import mock
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]
 import wordpack                       # noqa: E402
 from test_wordpack import Tree        # noqa: E402
 

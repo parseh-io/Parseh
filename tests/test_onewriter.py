@@ -8,7 +8,6 @@ import tempfile
 import unittest
 
 LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")
-sys.path.insert(0, LIB)
 import onewriter                                                                    # noqa: E402
 
 HOLDS = ("import sys; sys.path.insert(0, %r); import onewriter\n"
