@@ -456,7 +456,9 @@ insets as its padding, so no page's column says it and a page added later has it
 the notch again, their insides clear of it. What is fixed to the window takes `--dk-safe-l` and `--dk-safe-r` itself, the
 one pair every rule uses: never `env()` alone, which is 0 in the app (`tests/smart/fn/app-edges.py`). The player beside its
 video measures its two columns from the window's edges, so each keeps clear at its own. `tests/smart/page/app-notch.mjs`
-walks every page, and every page those lead to, with the notch at the left and at the right.
+walks every page, and every page those lead to, with the notch at the left and at the right. The guide loads none of Parseh's
+own scripts, so `html-guide/assets/guide.js` has a small `window.ParsehPage` of its own (the edges, back, resume) and
+`guide.css` takes the edges as `--g-in-*`; until a0.8.11 its bar lay under the clock, where Android takes every touch.
 
 **What is asked and what it is asked about share a short screen** (a0.8.11): the panel of a job sent to another computer
 (`.pj-panel`, `lib/jobs.js`) takes 45 % of the height at most, 120 px held sideways, and scrolls inside; "gloss a stretch"

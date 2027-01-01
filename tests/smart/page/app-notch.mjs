@@ -47,7 +47,8 @@ async function walk(t, b, name, open) {
   if (OPENED[name] || !await t.count('.dk-bar-gear')) return;
   await t.turn(FORMS[0]); await shownIn(t, '.dk-bar-gear'); await bothSides(t, b, `${name}, its ⚙`);
 }
-/* what is no page of Parseh's own frame: a licence's text, a font's, and the guide (it has no bridge to be told by) */
+/* what is no page of Parseh's own frame: a licence's text, a font's, and the guide, which is told by a
+   ParsehPage of its own (html-guide/assets/guide.js; page/settings-guide.mjs, "in the app") */
 const NOT_OURS = /^\/(guide\/|lib\/|licences\/LICENSE)/;
 
 for (const [group, names] of Object.entries(GROUPS)) page(`under the notch: ${group}`, {scene: 'app', form: 'phone-sideways', refusals: REFUSED}, async t => {
