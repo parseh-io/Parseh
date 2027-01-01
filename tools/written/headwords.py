@@ -57,6 +57,6 @@ def names(G):
             gone.append(h)
     for h in gone:
         del heads[h]
-    G["NAMES"] = {"step": "names no dictionary has", "removed": len(gone)}
+    G["NAMES"] = {"step": "names no dictionary has", "removed": len(gone), "such as": sorted(gone, key=lambda h: -G["gap"][h])[:10]}
     G["NAMES_OUT"] = gone
     return G["NAMES"]

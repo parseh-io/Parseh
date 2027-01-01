@@ -65,7 +65,8 @@ model judged each entry:
   bilingual dictionary or the English tables (زیر پا گذاشتن) is a head like any other, in the same list and by the same
   measure. It is found as the reading finds its units (`lib/glossunits.py`): inflected, and for a verb with words
   between its parts where its English is one the expression has side by side. An occurrence is no gap when its English meets a meaning known for
-  the expression, or only says what its words say. The gaps an expression explains are taken from its single words.
+  the expression, or only says what its words say. The gaps an expression explains are taken from its single words, and so
+  are those inside an expression the dictionaries do give English for, where the sentence's English is that meaning.
 - **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
