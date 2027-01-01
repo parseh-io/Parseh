@@ -55,6 +55,7 @@ see that the word was looked for and not found rather than assume the
 dictionary has nothing to say about the language.
 """
 import collections
+import functools
 import itertools
 import json
 import os
@@ -1025,6 +1026,90 @@ def _zh_twin_of(code):
         return None
 
 
+# RULE_ZH_TWINS (a0.8.11): a simplified spelling leads to every traditional headword it writes, also where the
+# dictionary's own rows do not say so.  Wiktionary points 后 at 後 only from a page with nothing else to say, and 后 has
+# one ("queen"), so 203 common characters (里 后 种 听 远 万 机 ...) showed a rare word and never the one the text means,
+# and as many more (仅, 业, 园) led to another word or to nothing.  Off: the rows alone, as before.
+RULE_ZH_TWINS = True
+TWIN_TRIES = 64                          # the most traditional spellings one word is tried in
+
+
+def _twin_first(code):
+    """The characters whose traditional word comes before their own page (`twin_first`, lib/lang/<code>.lookup.json),
+    or None for a language that is written in one script."""
+    return rules(code).get("twin_first") if RULE_ZH_TWINS else None
+
+
+@functools.lru_cache(maxsize=65536)
+def _twin_spellings(form):
+    """The traditional spellings a simplified word may have (后 -> 後; 干 -> 乾 幹), itself left out.  In a word that
+    already writes a traditional character only what no traditional text writes is turned (時间 is 時間; 這只 is not
+    這隻, in 這只不過)."""
+    import words
+    back = words.zh_back_chars()
+    mixed = any(words.zh_twin(ch) != ch for ch in form)
+    turn = [back.get(ch, ()) if not mixed or words.zh_simple_only(ch) else () for ch in form]
+    if not any(turn):
+        return ()
+    out = [""]
+    for ch, others in zip(form, turn):
+        out = [o + x for o in out for x in (ch,) + others][:TWIN_TRIES]
+    return tuple(o for o in out if o != form)
+
+
+def twin_entries(c, form):
+    """{entry id: headword} of the traditional headwords `form` is the simplified spelling of ({} elsewhere)."""
+    if c is None or not form or _twin_first(_code_of(c)) is None:
+        return {}
+    tries = _twin_spellings(form)
+    if not tries:
+        return {}
+    return {r[0]: r[1] for r in c.execute("SELECT id, headword FROM entry WHERE headword IN (%s) ORDER BY id"
+                                          % ",".join("?" * len(tries)), tries)}
+
+
+def page_sounds(code, word):
+    """The romanisations of the pages `word` has as a headword, in the order the look-up shows them: the dictionary's,
+    and for a simplified character its traditional word's where that one comes first (听: 聽 tīng, then yǐn)."""
+    c = _conn(code)
+    if c is None:
+        return []
+    own = [r[0] for r in c.execute("SELECT translit FROM entry WHERE headword = ? ORDER BY id", (word,)) if r[0]]
+    twins = twin_entries(c, word)
+    if not twins:
+        return own
+    sound = {r[0]: r[1] for r in c.execute("SELECT id, translit FROM entry WHERE id IN (%s)"
+                                           % ",".join("?" * len(twins)), list(twins))}
+    full = [sound[h["entry"]] for h in headwords(code, word) if sound.get(h["entry"])]
+    return full + own if word in (_twin_first(_code_of(c)) or "") or not own else own + full
+
+
+def _each_head_once(ids, head, most):
+    """`ids` cut to `most`, every headword keeping its first entry while there is room: 台's four pages do not push 臺
+    off the answer, nor 臺's the other way."""
+    firsts = []
+    for i in ids:
+        if head(i) not in [head(x) for x in firsts]:
+            firsts.append(i)
+    keep = firsts[:most]
+    keep += [i for i in ids if i not in keep][:most - len(keep)]
+    return [i for i in ids if i in keep]
+
+
+def _own_script_first(code, words_, text):
+    """A text in traditional characters means the character it writes: there 后 is the queen, and 後 is written 後.  The
+    hits of such a word are put back with its own page first, the others after."""
+    first = _twin_first(code)
+    if not first:
+        return
+    some = [w for w in words_ or () if (w.get("word") or "") in first and len(w.get("hits") or ()) > 1]
+    if some:
+        import words
+        if words.zh_traditional(text):
+            for w in some:
+                w["hits"].sort(key=lambda h: h.get("headword") != w["word"])
+
+
 def _hits_for(c, form, prefer=(), geminate=False):
     """Every entry that names this form, best first, once each.
 
@@ -1116,9 +1201,13 @@ def _hits_for(c, form, prefer=(), geminate=False):
         "ORDER BY pref DESC, max(note = '' OR %s) DESC, entry_id LIMIT ?"
         % (own_q, pref_q, stem_q, own_q),
         own_a + pref_a + stem_a + [form] + own_a + [MAX_HITS * 16]).fetchall()
-    if not cand:
+    twins = twin_entries(c, form)
+    if not cand and not twins:
         return []
     got = {r[0]: r for r in cand}
+    linked = set(got)
+    for i in twins:                        # the word itself in its other script, whatever its row says (or has none)
+        got[i] = {"bare": 1, "noted": 0, "named": 1, "stem": 0, "pref": got[i]["pref"] if i in got else 0}
     ents = {r["id"]: r for r in c.execute(
         "SELECT id, headword, pos, translit FROM entry WHERE id IN (%s)"
         % ",".join("?" * len(got)), list(got))}
@@ -1149,7 +1238,7 @@ def _hits_for(c, form, prefer=(), geminate=False):
     if spelt_rows and len(ids) > 1:
         other = {r[0] for r in c.execute(
             "SELECT DISTINCT entry_id FROM form WHERE form = ? AND note IN (%s)" % ",".join("?" * len(spelt_rows)),
-            [form] + spelt_rows)} & {i for i in ids if (ents[i]["headword"] or "") != form}
+            [form] + spelt_rows)} & {i for i in ids if (ents[i]["headword"] or "") != form} | set(twins)
     if len(other) > 1:
         freq = _freq_ranks(code)
         twin = _zh_twin_of(code)
@@ -1159,13 +1248,17 @@ def _hits_for(c, form, prefer=(), geminate=False):
         def common(i):
             h = ents[i]["headword"] or ""
             r = min(freq.get(h, 10 ** 9), freq.get(twin(h), 10 ** 9) if twin else 10 ** 9)
-            return (r, -size.get(i, 0))
+            if i in twins:       # a traditional word's pages together, the one its rows name first (鹽 yán, not yàn)
+                return (r, False, -sum(size.get(j, 0) for j in other if (ents[j]["headword"] or "") == h),
+                        i not in linked, -size.get(i, 0))
+            return (r, bool(twins), -size.get(i, 0))
         order = {i: common(i) for i in other}
     else:
         order = {}
-    ranked = sorted(ids, key=lambda i: (tiers[i], i in single, ents[i]["headword"] != form, order.get(i, (0, 0)),
-                                        i))
-    chosen = ranked[:MAX_HITS]
+    lead = bool(twins) and form in (_twin_first(code) or "")       # 后: 後 "after" before 后 "queen" (twin_first)
+    ranked = sorted(ids, key=lambda i: (tiers[i], i in single, (i not in twins) if lead else
+                                        ents[i]["headword"] != form, order.get(i, (0, 0)), i))
+    chosen = _each_head_once(ranked, lambda i: ents[i]["headword"], MAX_HITS) if twins else ranked[:MAX_HITS]
     # ONE PLACE FOR THE VERB IT IS A FORM OF, in a language with spaces, when
     # the word is itself four entries and none of them a verb: `left` is two
     # adjectives, an adverb and a noun, and leave, whose past it is, was the
@@ -1201,6 +1294,10 @@ def _hits_for(c, form, prefer=(), geminate=False):
     ipas = {i: [] for i in chosen}
     spelled = set()
     spelt = set(R.get("spelled") or ())
+    for i in chosen:
+        if i in twins:
+            spelled.add(i)
+            notes[i].append("Simplified-Chinese")
     # through the entries' own rows where the dictionary can (form_entry_ix:
     # four entries are a few hundred rows, `haben` is 9 249); `+form` stops
     # SQLite choosing the form index, and is asked for only where the other
@@ -1549,7 +1646,7 @@ def _sound_code(c):
 def _known(c, form):
     """Is this string in the dictionary at all?  One indexed row, no columns."""
     return c.execute("SELECT 1 FROM form WHERE form = ? LIMIT 1",
-                     (form,)).fetchone() is not None
+                     (form,)).fetchone() is not None or bool(twin_entries(c, form))
 
 
 def known(code, form):
@@ -1790,6 +1887,17 @@ _CLOSED = ("particle", "postp", "prep", "conj", "det", "article", "pron",
            "aux", "num", "intj")
 
 
+def _twin_pos(c, form, got):
+    """The parts of speech of a Chinese word's traditional pages put with its own (twin_entries)."""
+    twins = twin_entries(c, form)
+    if twins:
+        for (p,) in c.execute("SELECT DISTINCT pos FROM entry WHERE pos != '' AND id IN (%s)"
+                              % ",".join("?" * len(twins)), list(twins)):
+            if p not in got:
+                got.append(p)
+    return got
+
+
 def pos_of(code, word, short=3, dictionary=None):
     """What part of speech this word is, best first -- [] where the language
     has no dictionary or the word is in none of it.
@@ -1810,7 +1918,7 @@ def pos_of(code, word, short=3, dictionary=None):
         rows = c.execute(
             "SELECT DISTINCT e.pos FROM form f JOIN entry e ON e.id = f.entry_id "
             "WHERE f.form = ? AND e.pos != ''", (form,)).fetchall()
-        got = [r[0] for r in rows if r[0]]
+        got = _twin_pos(c, form, [r[0] for r in rows if r[0]])
         if got:
             closed = [p for p in got if p in _CLOSED]
             open_ = [p for p in got if p not in _CLOSED]
@@ -1839,6 +1947,7 @@ def pos_weights(code, word, dictionary=None):
             "FROM form f JOIN entry e ON e.id = f.entry_id "
             "WHERE f.form = ? AND e.pos != '' GROUP BY e.pos", (form,)).fetchall()
         got = [(r[0], int(r[1] or 0)) for r in rows if r[0]]
+        got += [(p, 1) for p in _twin_pos(c, form, [p for p, _n in got])[len(got):]]
         if got:
             return sorted(got, key=lambda pw: -pw[1])
     return []
@@ -1992,6 +2101,7 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
         if len(words) >= CHUNK_WORDS and not whole:     # a chunk is 2-6 words; this is a guard
             break
     _by_use(L.code, words)
+    _own_script_first(L.code, words, text)
     for w in words:
         w.pop("_rule", None)
         for h in w.get("hits") or []:
@@ -2187,9 +2297,10 @@ def _by_use(code, words):
     n = corpus.counts(code, gloss, need)
     if not n:
         return
+    settled = _twin_first(code) or ""      # the corpus is in simplified characters: it counts 后 and never 後
     for w in words:
         hits = w.get("hits") or []
-        if len(hits) > 1:
+        if len(hits) > 1 and w.get("word") not in settled:
             # A TIEBREAK AND NEVER AN OVERRIDE.  _hits_for already puts the
             # entry the word IS above the entries it merely inflects to, and
             # that rule outranks any count: بنده is a servant, and بستن (to
@@ -2692,6 +2803,7 @@ def in_context(code, result, text, sentence):
     L = languages.get_or_default(code)
     sentence = unicodedata.normalize("NFC", sentence)
     text = unicodedata.normalize("NFC", text or "")
+    _own_script_first(L.code, result.get("words"), sentence)
     base = sentence.find(text) if text else -1
     start = 0
     for w in result.get("words") or ():
@@ -2823,6 +2935,29 @@ def translations(code, entry_id, lang=None):
             for r in _table_rows(code, q + " ORDER BY rowid", args)]
 
 
+def _with_twins(c, word, rows):
+    """headwords()'s rows with the traditional pages a simplified word writes (twin_entries): before its own page
+    where its common word is there (`twin_first`), after it elsewhere; the rest of the rows last, and the first four
+    never one headword's alone, since that is as far as a caller reads."""
+    twins = twin_entries(c, word)
+    if not twins:
+        return rows
+    lead = word in (_twin_first(_code_of(c)) or "")
+    full = [(r[0], r[1], r[2], r[3], "Simplified-Chinese") for r in c.execute(
+        "SELECT id, headword, pos, sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(twins)), list(twins))]
+    linked = {r[0] for r in rows}
+    size, of = {r[0]: len((r[3] or "").split("\n")) for r in full}, collections.Counter()
+    for r in full:
+        of[r[1]] += size[r[0]]
+    full.sort(key=lambda r: (-of[r[1]], r[1], r[0] not in linked, -size[r[0]], r[0]))
+    own = [r for r in rows if r[1] == word and r[0] not in twins]
+    rest = [r for r in rows if r[1] != word and r[0] not in twins]
+    out = (full + own if lead else own + full) + rest
+    head = {r[0]: r[1] for r in out}
+    top = _each_head_once([r[0] for r in out], head.get, MAX_HITS)
+    return [r for r in out if r[0] in top] + [r for r in out if r[0] not in top]
+
+
 def headwords(code, word):
     """The entries a FOLDED surface form belongs to, through the form table
     alone: [{"entry", "headword", "pos", "senses", "note"}], by entry, the
@@ -2840,7 +2975,7 @@ def headwords(code, word):
     q = ("SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
          "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
          "ORDER BY (f.note = '') DESC, e.id")
-    rows = c.execute(q, (word,)).fetchall()
+    rows = _with_twins(c, word, c.execute(q, (word,)).fetchall())
     if not rows:
         # THE TEXT'S MARKS, only once the spelling as written found nothing (text_marks below)
         L = languages.get_or_default(code)

@@ -2379,11 +2379,10 @@ def _reading_rows(code, head):
     c = lookup._conn(code)
     if c is None:
         return []
-    own = c.execute("SELECT translit FROM entry WHERE headword = ? ORDER BY id", (head,)).fetchall()
-    got = [r[0] for r in own if r[0]]
+    got = own = lookup.page_sounds(code, head)
     try:
         # another spelling's entry only for a head with no row of its own (门 of 門; 渠's rows, never 伊's yī)
-        got += [] if own else [r[0] for r in c.execute(
+        got = own if own else [r[0] for r in c.execute(
             "SELECT e.translit FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.translit != '' "
             "AND length(e.headword) = length(?) ORDER BY e.id", (head, head))]
     except Exception:                                           # noqa: BLE001  no form table: the headword's rows
@@ -2489,8 +2488,7 @@ def head_sound(code, lemma, said, word=None):
         return _lemma_reading(code, lemma)[0] if by_line else ""
     try:
         import lookup                                           # noqa: E402
-        rows = [r[0] for r in lookup._conn(code).execute(
-            "SELECT translit FROM entry WHERE headword = ? ORDER BY id", (lemma,)).fetchall() if r[0]]
+        rows = lookup.page_sounds(code, lemma)
     except Exception:                                           # noqa: BLE001  no dictionary: nothing to say
         return ""
     pieces = said.strip().split("-")

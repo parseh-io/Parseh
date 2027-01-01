@@ -242,7 +242,12 @@ def _sources(code, sources):
 
 
 def _engine_heads(c, word):
-    return [(eid, h) for eid, h in c.execute("SELECT id, headword FROM entry WHERE headword = ? ORDER BY id", (word,))]
+    """The dictionary's pages of `word`; a simplified Chinese word's traditional pages are its own too (后: 後)."""
+    import lookup
+    own = [(eid, h) for eid, h in c.execute("SELECT id, headword FROM entry WHERE headword = ? ORDER BY id", (word,))]
+    twins = [(h["entry"], h["headword"]) for h in lookup.headwords(lookup._code_of(c), word)
+             if h["entry"] in lookup.twin_entries(c, word)] if lookup.twin_entries(c, word) else []
+    return twins + own if word in (lookup._twin_first(lookup._code_of(c)) or "") else own + twins
 
 
 _ONLY_A_SPELLING = r"(?i)(?:|canonical|alternative(?: spelling| form)?)"     # a bilingual form row's note: no form

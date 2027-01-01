@@ -10,6 +10,9 @@
   "_spelled": "WHAT THE TEXT WROTE, where the entry is spelt another way. A hit reached through one of these rows carries `spelled`, the text's own spelling, and a vocabulary line writes spelled || headword -- so a book printed in Simplified characters is never handed a Traditional \\dw.",
   "spelled": ["Simplified-Chinese", "another spelling"],
 
+  "_twin_first": "A SIMPLIFIED CHARACTER THAT IS ALSO AN OLD OR RARE CHARACTER OF ITS OWN. 后 has a page that says 'queen', and its common word is under 後 'after'; 里 is a distance and 裡 'inside'. lib/lookup.py reaches every traditional headword whose simplified spelling the word is (lib/lang/zh.simplified.json), whether or not the dictionary's own rows say so, and shows both readings. These are the characters whose traditional word comes first in a simplified text; every other keeps its own page first (家, 出, 玩, 千). Worked out from the dictionary by tools/langdata/twins.py, never by hand: it says how.",
+  "twin_first": "万丑丰于云亘亿仆价优体余佣党冢准几划医占厂台叹后吓吨听咸唇喂圣坏复夸姜宁尸岭帘干并广庄异征忏忧怀怜惊愿扑挂据斗朴机杆杠杰极柜栖样沟泄洁洒洼涂涌淀游灯炖烟犹猎痒确碱离种筑羡肮肴胜胶腊腌范荐虮蚕蚝蜡蝎袜触踪蹰达运远适邮郁采里陕雇",
+
   "_regional": "ANOTHER LECT'S SENSE IS A REGIONAL SENSE. Wiktionary's Chinese is one entry for every variety written in characters, and a sense said only in Cantonese or Hokkien carries its lect as a tag and none of the register tags lib/lookup.py demotes: 生日 'to have one's birthday' is `Cantonese,informal` and was printed as plain Mandarin. A sense with one of these tags, or a tag ending in one of `suffixes`, and none of `unless` (or a tag ending in one of `unless_suffixes`), ranks with the dialectal and regional ones. The list is lib/verbs/zh.py's _LECTS without Classical, which is a register of the written language and not another lect.",
   "regional": {
     "tags": ["Cantonese", "Hokkien", "Min", "Hakka", "Wu", "Teochew", "Xiang", "Gan", "Jin", "Pinghua",

@@ -84,6 +84,7 @@ the word. The code makes every combination a row.
 | `fold` | `"deva-iast"` turns a word in Devanagari into Latin letters before it is looked for. It is the only value the code knows, and every file has it empty |
 | `own` | notes that make a form row the word itself (Chinese: 帮忙 is 幫忙) |
 | `spelled` | notes that say the text spells the entry another way; the answer keeps the text's spelling |
+| `twin_first` | (zh) the simplified characters that are also an old or rare character of their own, and whose common word is under the traditional one: 后 shows 後 "after" before its own "queen". Both are always shown; a character not listed keeps its own page first (家, 千). Worked out from the dictionary by `tools/langdata/twins.py`, which also checks it (`--check`) |
 | `regional` | labels that mark a sense as another region's, and those that take the mark away: `tags`, `suffixes`, `unless`, `unless_suffixes` |
 | `bare_stem` | notes of a stem that is no word alone. An entry reached only so goes last (Persian در is "in", not a stem of "to tear") |
 | `also_peel` | entries that are only a spelling of two words (`pos`, `note_has`): the affixes are tried as well (*n'avait*) |
@@ -168,7 +169,7 @@ it. Nearly everything after was written by AI agents working for the owner, who 
 | `it.lookup.json` | before 2026-09-21 | elisions, pronouns, participles; classes 2026-12-25 (f631c9ff), *dille* and its kind 12-26 | below | on |
 | `ja.lookup.json` | before 2026-09-21 | auxiliaries after a stem; grammar words 2026-12-23 | not recorded | off |
 | `tr.lookup.json` | 2026-12-24 (05b4d46d) | 2,225 affixes written out from the grammar by a program 12-25 (86400ec0), 2,385 now | below | on where the analyzer is installed |
-| `zh.lookup.json` | before 2026-09-21 | what the rows mean, other regions' senses; grammar words 12-23, `infix_joins` 12-25 (e693c667) | not recorded | off |
+| `zh.lookup.json` | before 2026-09-21 | what the rows mean, other regions' senses; grammar words 12-23, `infix_joins` 12-25 (e693c667), `twin_first` 2027-01-01 | `twin_first`: 319 characters read blind by two readers; first answer wrong 82 → 7 of 219 that have a page of their own, 97 → 3 of 100 that have none | new lookup off |
 
 **Arabic's varieties.** The figures are `tests/dialect_bench.py` on sentences written after the rules and never used to write
 one. Read as standard Arabic, the same words gave 53, 64, 57 and 33 % (Egyptian, Gulf, Levantine, Moroccan). One person
