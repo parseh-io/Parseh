@@ -1300,7 +1300,7 @@ def _script(ch):
     return "other"
 
 
-def build_pieces(pack, code, text):
+def build_pieces(pack, code, text, known=None):
     """The pieces "build the sentence" (form 3) shuffles: a spaced language's words; an unspaced
     script's segments, which rejoin the sentence with nothing between them.
 
@@ -1312,7 +1312,8 @@ def build_pieces(pack, code, text):
     piece before it (a 。 alone is no word to place) -- within one script: kanji, hiragana and
     katakana that no word starts part where the script changes (庭 | で | ています), the
     boundary a reader of Japanese sees first.  "Short" is then BUILD_MAX_WORDS segments,
-    the same count as a spaced sentence's words: a segment is what the corpus counts as a word."""
+    the same count as a spaced sentence's words: a segment is what the corpus counts as a word.
+    `known(piece)`: the word list asked where there is no dictionary, in place of the pack's forms."""
     text = _clean(text)
     L = languages.get_or_default(code)
     if L.spaced:
@@ -1328,8 +1329,8 @@ def build_pieces(pack, code, text):
     if is_word is None:
         if pack is None:
             return [text] if text else []
-        is_word = lambda piece: pack.execute(                  # noqa: E731
-            "SELECT 1 FROM form WHERE form = ? LIMIT 1", (fold(piece, code),)).fetchone() is not None
+        is_word = known or (lambda piece: pack.execute(
+            "SELECT 1 FROM form WHERE form = ? LIMIT 1", (fold(piece, code),)).fetchone() is not None)
     out, unknown, i, n = [], False, 0, len(text)
     while i < n:
         ch = text[i]

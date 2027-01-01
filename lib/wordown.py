@@ -1,0 +1,1002 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""YOUR BOOKS AND VIDEOS BESIDE A PRACTICE PACK (a0.8.11; docs/words.md "Your books and videos, in a file of their own").
+
+A deck is a base, the pack (corpus/<pair>.words.db: a dictionary and the sentence collections, lib/wordpack.py), and beside
+it one part for each glossed book and video of this install:
+
+    corpus/<pair>.chunks.db     made here, by itself, from the shelf and the pack; never synced, exported or backed up
+
+A book glossed, changed, added, removed or brought by a sync is read again ALONE, in the background, and the deck asks its
+sentences shortly after: the pack is not built again, whoever built it, and nobody presses anything.
+
+    onto(c, code, gloss)          a pack just opened, with the books' sentences in it (wordstore._open_pack): THE ONE PLACE
+                                  where the two files meet.  Every reader goes on asking `sent`, `topic`, `word` ...
+    refresh(code, gloss)          what changed on the shelf, read; what the background does
+    shelf_changed()               something on the shelf may have changed: looked at shortly, at no cost to who says it
+    state, missing, wanted, choose   what the pair's page shows and asks
+
+HOW A CHUNK IS READ, with no dictionary needed.  Its words are found in the pack's own forms (`form`), then in the
+dictionary's other forms where the pack carries them (`dform`), then in this computer's dictionary where there is one; its
+meaning among the pack's translations of the word (`trans`, `variant`; wordsense.assign).  A word the pack does not have
+gets no row: it is listed (`missing`).  A chunk whose meaning is none of the word's stays unsorted: it reviews the word and
+never introduces it.
+
+Standard library only."""
+import bisect
+import contextlib
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import sys
+import threading
+import time
+import urllib.parse
+
+LIB = os.path.dirname(os.path.abspath(__file__))
+if LIB not in sys.path:
+    sys.path.insert(0, LIB)
+
+import languages                                              # noqa: E402
+import onewriter                                              # noqa: E402
+import wordpack                                               # noqa: E402
+
+FORMAT = 1
+# how a chunk is read: raised when the reading changes, and every file is then made again by itself
+RULES = 1
+FIRST_ID = 1 << 40              # the ids of these sentences, far from any pack's
+_KINDS = ("book", "video")
+_LETTER = re.compile(r"[^\W\d_]")
+
+SCHEMA = """
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- a book or a video read: `print` what its glossed chunks say (wordpack.shelf_print), `stamp` its files' times, `why`
+-- why it could not be read ('' when it was), `used` 1 where the pair's choice has it in
+CREATE TABLE title (topic TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, title TEXT NOT NULL,
+                    chunks INTEGER NOT NULL DEFAULT 0, print TEXT NOT NULL DEFAULT '', stamp TEXT NOT NULL DEFAULT '',
+                    why TEXT NOT NULL DEFAULT '', used INTEGER NOT NULL DEFAULT 1);
+-- every chunk that may be asked, and each word of the pack it holds (`form` as it stands there, folded; `sure` 0 where
+-- the form is another word's too)
+CREATE TABLE chunk (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, place TEXT NOT NULL, src TEXT NOT NULL,
+                    dst TEXT NOT NULL, whole INTEGER NOT NULL, n INTEGER NOT NULL, words TEXT NOT NULL);
+CREATE TABLE has (chunk INTEGER NOT NULL, key TEXT NOT NULL, form TEXT NOT NULL, sure INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE lacks (topic TEXT NOT NULL, form TEXT NOT NULL, word TEXT NOT NULL, times INTEGER NOT NULL,
+                    heads TEXT NOT NULL DEFAULT '[]', src TEXT NOT NULL, dst TEXT NOT NULL, ref TEXT NOT NULL,
+                    at INTEGER NOT NULL, len INTEGER NOT NULL);
+-- what a pack's readers see (onto): the rows of the pack's own tables of the same names
+CREATE TABLE sent (id INTEGER PRIMARY KEY, key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', source INTEGER NOT NULL,
+                   src TEXT NOT NULL, dst TEXT NOT NULL, form TEXT NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL,
+                   hit TEXT NOT NULL DEFAULT '', level INTEGER NOT NULL, words INTEGER NOT NULL,
+                   whole INTEGER NOT NULL DEFAULT 1, ref TEXT NOT NULL, origin TEXT NOT NULL DEFAULT '{}',
+                   others TEXT NOT NULL DEFAULT '[]', help TEXT NOT NULL DEFAULT '');
+CREATE TABLE topic (key TEXT NOT NULL, topic TEXT NOT NULL, source TEXT NOT NULL);
+CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
+                       at INTEGER NOT NULL, len INTEGER NOT NULL);
+-- what to add to a word's `nsent`: its sentences here, less the chunks an older pack carries inside
+CREATE TABLE more (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
+CREATE INDEX chunk_ix ON chunk(topic);
+CREATE INDEX has_ix ON has(key);
+CREATE INDEX has_chunk_ix ON has(chunk);
+CREATE INDEX lacks_ix ON lacks(topic);
+CREATE INDEX sent_ix ON sent(key);
+CREATE INDEX sent_ref_ix ON sent(ref);
+CREATE INDEX topic_ix ON topic(key);
+CREATE INDEX topic_name_ix ON topic(topic);
+CREATE INDEX compound_ix ON compound(sent);
+"""
+
+
+def path_for(code, gloss):
+    """corpus/<pair>.chunks.db, beside the pack it goes with."""
+    return wordpack.path_for(code, gloss)[:-len(".words.db")] + ".chunks.db"
+
+
+def _ro(path):
+    return sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path)), uri=True,
+                           check_same_thread=False)
+
+
+def _meta(c, schema="main"):
+    return dict(c.execute("SELECT key, value FROM %s.meta" % schema))
+
+
+# ------------------------------------------------------------------ which pack a file was made for
+_PRINTS = {}                    # a pack's path -> (its time and size, its print)
+# what is written into a pack after it is made, and changes no word of it
+_CARRIED = ("assembled_at", "fetched_from", "fetched_from_id", "fetched_at", "made_at", "source_sha")
+
+
+def _stat(path):
+    try:
+        st = os.stat(path)
+        return st.st_mtime_ns, st.st_size
+    except OSError:
+        return None
+
+
+def pack_print(c, path):
+    """WHICH PACK THIS IS, whatever its file's time: machine readings written into it (lib/wordmachine.py) or the name of
+    the computer it came from change the file and no word, and its books stay as they are."""
+    mark = _stat(path)
+    got = _PRINTS.get(path)
+    if got and got[0] == mark:
+        return got[1]
+    h = hashlib.sha1()
+    for k, v in sorted(_meta(c).items()):
+        if k not in _CARRIED and not k.startswith("machine"):
+            h.update(("%s\t%s\n" % (k, v)).encode("utf-8"))
+    for q in ("SELECT COUNT(*), TOTAL(rank * length(key)), TOTAL(level) FROM main.word",
+              "SELECT COUNT(*), TOTAL(length(form)) FROM main.form",
+              "SELECT COUNT(*), TOTAL(length(shown)), TOTAL(n * length(key)) FROM main.trans",
+              "SELECT COUNT(*) FROM main.sent"):
+        h.update(repr(tuple(c.execute(q).fetchone())).encode("ascii"))
+    out = h.hexdigest()[:20]
+    _PRINTS[path] = (mark, out)
+    return out
+
+
+def _with(code):
+    """What else a chunk is read with: this version's rules, and this computer's dictionary of the language."""
+    import lookup
+    return "%d.%d|%s" % (FORMAT, RULES, _stat(lookup.path_for(languages.get_or_default(code).code)))
+
+
+# ------------------------------------------------------------------ the two files read as one
+_OWN_META = ("shelf", "shelf_off", "shelf_read", "shelf_kept")
+
+
+def onto(c, code, gloss):
+    """A PACK JUST OPENED FOR READING, given its books' and videos' sentences -> the same connection.  The file beside it is
+    attached and temporary views take the place of the pack's tables of the same names, so that every reader of `sent`,
+    `topic`, `word`, `compound` and `meta` sees both files as one; `main.sent` is still the pack alone.  The chunks a pack of
+    a0.8.10 or older carries inside are out of sight once the file is there: nothing is asked twice.  `c.own` says which
+    file it was (for whoever keeps what it read).  A file made for another pack is not read: the pack is as it is until the
+    background has made it again, which is asked here."""
+    path = path_for(code, gloss)
+    mark = _stat(path)
+    if mark is None:
+        if any_title(code, gloss):
+            wanted(code, gloss)
+        return c
+    try:
+        c.execute("ATTACH DATABASE ? AS own", ("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path)),))
+        m = _meta(c, "own")
+    except sqlite3.Error:
+        with contextlib.suppress(sqlite3.Error):
+            c.execute("DETACH DATABASE own")
+        wanted(code, gloss)
+        return c
+    if m.get("format") != str(FORMAT) or m.get("pack") != pack_print(c, wordpack.path_for(code, gloss)):
+        c.execute("DETACH DATABASE own")
+        wanted(code, gloss)
+        return c
+    have = {r[1] for r in c.execute("PRAGMA main.table_info(sent)")}
+    cols = [r[1] for r in c.execute("PRAGMA own.table_info(sent)")]
+    tables = {r[0] for r in c.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    sql = ["CREATE TEMP VIEW sent AS SELECT %s FROM main.sent WHERE source != 3 UNION ALL SELECT %s FROM own.sent" % (
+               ", ".join(x if x in have else "'' AS %s" % x for x in cols), ", ".join(cols)),
+           "CREATE TEMP VIEW topic AS SELECT key, topic, source FROM main.topic WHERE topic NOT GLOB 'book:*' "
+           "AND topic NOT GLOB 'video:*' UNION ALL SELECT key, topic, source FROM own.topic",
+           "CREATE TEMP VIEW word AS SELECT w.key AS key, w.head AS head, w.pos AS pos, w.rank AS rank, w.level AS level, "
+           "w.multi AS multi, w.gloss AS gloss, w.nsent + COALESCE(m.n, 0) AS nsent "
+           "FROM main.word w LEFT JOIN own.more m ON m.key = w.key",
+           "CREATE TEMP VIEW meta AS SELECT key, value FROM main.meta WHERE key NOT IN (%s) "
+           "UNION ALL SELECT key, value FROM own.meta WHERE key IN (%s)" % ((", ".join("'%s'" % k for k in _OWN_META),) * 2)]
+    if "compound" in tables:
+        sql.append("CREATE TEMP VIEW compound AS SELECT sent, key, nth, at, len FROM main.compound "
+                   "UNION ALL SELECT sent, key, nth, at, len FROM own.compound")
+    for q in sql:
+        c.execute(q)
+    c.own = mark
+    return c
+
+
+# ------------------------------------------------------------------ a finished pack, read as the builder reads a corpus
+class _Of(dict):
+    """A dictionary filled as it is asked."""
+
+    def __init__(self, ask):
+        super().__init__()
+        self._ask = ask
+
+    def __missing__(self, k):
+        got = self[k] = self._ask(k)
+        return got
+
+    def get(self, k, default=None):
+        got = self[k]
+        return default if got is None else got
+
+    def __contains__(self, k):
+        return self[k] is not None
+
+
+class _Names:
+    def __init__(self, deck):
+        self.deck = deck
+
+    def __contains__(self, f):
+        return self.deck.left_out(f) == "name"
+
+
+class _Word:
+    __slots__ = ("key", "head", "pos", "rank", "level", "multi", "gloss", "forms")
+
+
+class Deck(wordpack._Placing):
+    """The tables of a pack, asked as the builder asks its corpus (wordpack._Placing): where a word stands in a chunk, how
+    hard the chunk is, and which chunks a word takes."""
+
+    def __init__(self, c, code, gloss):
+        import lookup
+        import wordsense
+        self.c, self.L, self.G = c, languages.get_or_default(code), languages.get_or_default(gloss)
+        self.code, self.lookup, self.ws = self.L.key, lookup, wordsense
+        self.gx = wordsense.GlossIndex(self.G.code)
+        m = _meta(c)
+        try:
+            self.lens = json.loads(m.get("lengths") or "null") or wordpack.lengths_from({})
+        except ValueError:
+            self.lens = wordpack.lengths_from({})
+        self.cut = int(m.get("corpus_cut") or 1)
+        self.tables = {r[0] for r in c.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+        self._char_cache, self._fold_cache, self.apart, self.why = {}, {}, {}, None
+        self.dict_here = lookup.available(self.L.code)
+        self.gloss_cut = self.G.spaced or lookup.available(self.G.code)
+        self.words = _Of(self._word)
+        self.keys = _Of(self._keys)             # a folded form -> (the pack's words it is, whether it is surely theirs)
+        self.form_key = _Of(lambda f: (self.keys[f][0] or (None,))[0])
+        self.flevel = _Of(lambda f: 0 if self.left_out(f) == "name" else
+                          self.words[self.form_key[f]].level if self.form_key[f] is not None else None)
+        self.frank = _Of(lambda f: 1 if self.left_out(f) == "name" else
+                         self.words[self.form_key[f]].rank if self.form_key[f] is not None else None)
+        self.names = _Names(self)
+        self._left, self._looked, self._trs = {}, {}, {}
+        self.multi_first = {}                   # the first word of each expression's forms -> its longest form's words
+        for (f,) in c.execute("SELECT f.form FROM main.form f JOIN main.word w ON w.key = f.key "
+                              "WHERE w.multi = 1 AND f.form LIKE '% %'"):
+            first, n = f.split(" ", 1)[0], f.count(" ") + 1
+            self.multi_first[first] = max(n, self.multi_first.get(first, 0))
+
+    # -- the words
+    def _word(self, key):
+        r = self.c.execute("SELECT key, head, pos, rank, level, multi, gloss FROM main.word WHERE key = ?",
+                           (key,)).fetchone()
+        if r is None:
+            return None
+        w = _Word()
+        w.key, w.head, w.pos, w.rank, w.level, w.multi, w.gloss = tuple(r)
+        w.forms = {f for (f,) in self.c.execute("SELECT form FROM main.form WHERE key = ?", (key,))} | {key}
+        return w
+
+    def left_out(self, f):
+        """Why the builder left this form out on purpose (the pack's `leftout`), or ""."""
+        if f not in self._left:
+            r = self.c.execute("SELECT why FROM main.leftout WHERE form = ?", (f,)).fetchone() \
+                if "leftout" in self.tables else None
+            self._left[f] = r[0] if r else ""
+        return self._left[f]
+
+    def _single(self, keys):
+        got = [k for k in dict.fromkeys(keys) if self.words[k] is not None]
+        one = [k for k in got if not self.words[k].multi]
+        return one or got
+
+    def _keys(self, f):
+        """([the pack's words this form is], sure): by the pack's forms, then the dictionary's other forms it carries,
+        then this computer's dictionary.  Not `sure`: the form is more than one of them."""
+        got = self._single(k for (k,) in self.c.execute("SELECT key FROM main.form WHERE form = ?", (f,)))
+        if got:
+            return got[:1], not self._others(f, got[0])
+        if self.left_out(f):
+            return [], True
+        if "dform" in self.tables:
+            got = self._single(k for (k,) in self.c.execute("SELECT key FROM main.dform WHERE form = ? ORDER BY rowid", (f,)))
+        if not got and self.words[f] is not None:
+            got = [f]
+        if not got:
+            got = self._single(h for h, _name in self.heads(f))
+        return got[:3], len(got) < 2
+
+    def _others(self, f, key):
+        """Is a form of the pack's word `key` also another word's (by what the pack or this computer knows)?"""
+        if "dform" in self.tables and self.c.execute("SELECT 1 FROM main.dform WHERE form = ? AND key != ? LIMIT 1",
+                                                     (f, key)).fetchone():
+            return True
+        return f != key and any(h != key and not name and " " not in h for h, name in self.heads(f))
+
+    def heads(self, f):
+        """[(a headword the dictionary here gives for a word, folded, whether it is only a name's)]; [] with none."""
+        if not self.dict_here or not f:
+            return []
+        if f not in self._looked:
+            out = {}
+            with contextlib.suppress(Exception):    # a lookup's fault is a word not found
+                rows = (self.lookup.look_up(self.L.code, f) or {}).get("words") or []
+                for h in (rows[0].get("hits") or ()) if len(rows) == 1 else ():
+                    k = self.fold_head(h.get("headword") or "")
+                    if k:
+                        out[k] = out.get(k, True) and h.get("pos") == "name"
+            self._looked[f] = list(out.items())
+        return self._looked[f]
+
+    def _known_piece(self, piece):
+        f = self.fold(piece)
+        return bool(f) and (self.c.execute("SELECT 1 FROM main.form WHERE form = ? LIMIT 1", (f,)).fetchone() is not None
+                            or "dform" in self.tables and self.c.execute(
+                                "SELECT 1 FROM main.dform WHERE form = ? LIMIT 1", (f,)).fetchone() is not None)
+
+    def words_of(self, text):
+        """The folded words of a text as the pair's corpus was cut, each once, in order; in a language written without
+        spaces and with no dictionary here, by the pack's own forms."""
+        import corpus
+        if self.L.spaced or self.dict_here:
+            return corpus.words_of(self.L.code, text, cut=self.cut)
+        import wordgen
+        got = (self.fold(p) for p in wordgen.build_pieces(self.c, self.L.code, text, known=self._known_piece))
+        return list(dict.fromkeys(f for f in got if f))
+
+    def tokens(self, src):
+        """A sentence's words, folded, in order and as often as they stand there (a language with spaces)."""
+        return [self.fold(t) for t in self.L.split_words(src)] if self.L.spaced else []
+
+    def joined(self, src, ws):
+        """A word the text writes in two (Persian می کنم, کتاب ها) read as one, where the two together are a word of the
+        pack; its pieces are then none (wordpack.joined_words, asked of the pack)."""
+        nxt, suf = self._join_rules()
+        firsts = set(nxt[0]) if nxt and nxt[0] else set()
+        if not (firsts or suf) or not any(x in firsts or x in suf for x in ws):
+            return ws
+        fs, used, add, i = self.tokens(src), set(), [], 0
+        while i + 1 < len(fs):
+            a, b = fs[i], fs[i + 1]
+            jf = a + b if a and b and (a in firsts or (b in suf and a not in suf)) and self.keys[a + b][0] else None
+            if jf:
+                add.append(jf)
+                used |= {i, i + 1}
+                self.apart.setdefault(jf, set()).add(a + " " + b)
+                i += 2
+            else:
+                i += 1
+        if not add:
+            return ws
+        rest = {fs[k] for k in range(len(fs)) if k not in used}
+        drop = {fs[k] for k in used if fs[k] not in rest}
+        return [x for x in ws if x not in drop] + [x for x in dict.fromkeys(add) if x not in ws]
+
+    def expressions(self, src):
+        """[(an expression of the pack, [the places (at, len) of its words])] standing whole in a sentence, the longest
+        first, no word in two."""
+        fs, out, i = self.tokens(src), [], 0
+        if not self.multi_first:
+            return out
+        while i < len(fs):
+            n = min(self.multi_first.get(fs[i], 0), len(fs) - i)
+            while n > 1:
+                r = self.c.execute("SELECT f.key FROM main.form f JOIN main.word w ON w.key = f.key WHERE f.form = ? "
+                                   "AND w.multi = 1", (" ".join(fs[i:i + n]),)).fetchone()
+                if r:
+                    out.append((r[0], i, n))
+                    break
+                n -= 1
+            i += max(1, n)
+        if not out:
+            return []
+        at, start = [], 0
+        for f in fs:
+            got = self.locate(src, f, None, start=start) if f else None
+            at.append(got)
+            start = got[0] + got[1] if got else start
+        return [(k, at[i:i + n]) for k, i, n in out if None not in at[i:i + n]]
+
+    # -- the meanings
+    def translations(self, key):
+        """The pack's translations of a word as the builder's sorter takes them, in their order."""
+        got = self._trs.get(key)
+        if got is None:
+            by = {}
+            if "variant" in self.tables:
+                for t, v in self.c.execute("SELECT trans, word FROM main.variant WHERE key = ?", (key,)):
+                    by.setdefault(t, []).append(v)
+            got = []
+            for trans, shown, n, sense in self.c.execute(
+                    "SELECT trans, shown, n, dict_sense FROM main.trans WHERE key = ? ORDER BY rowid", (key,)):
+                t = self.ws.Translation(trans, sense, by.get(trans, ()))
+                t.shown, t.n = shown, n
+                got.append(t)
+            self._trs[key] = got
+        return got
+
+    def meaning(self, key, dst):
+        """(the translation of the word this chunk's gloss holds, the gloss's own word for it), or ('', '')."""
+        trs = self.translations(key)
+        if not trs:
+            return "", ""
+        if not self.gloss_cut:
+            return self._meaning_uncut(trs, dst)
+        w = self.words[key]
+        negative = self.gx.english and w.pos != "verb" and (any(t.trans == "do not" for t in trs)
+                                                            or bool(self.ws._EN_DO_NOT.search(w.gloss or "")))
+        t, hit = self.ws.assign(dst, trs, self.gx, None, negative=negative)
+        # (the sorter's rule A: the word marked in the gloss is the meaning's own)
+        return (t, hit) if t and self.ws.own_hit(t, hit, self.gx) else ("", "")
+
+    def _meaning_uncut(self, trs, dst):
+        """A GLOSS WRITTEN WITHOUT SPACES AND NO DICTIONARY TO CUT IT (Japanese, Chinese): the word's own translations
+        looked for in it as they are written, the longest first.  One character alone is found inside other words, and
+        names a meaning only where it is the whole gloss."""
+        best = ("", "")
+        for t in trs:
+            for v in {t.trans, t.shown or t.trans} | t.variants:
+                v = (v or "").strip()
+                at = dst.find(v) if v else -1
+                if at >= 0 and (len(v) > 1 or dst.strip("。、，．.!?！？ ") == v) and len(v) > len(best[1]):
+                    best = (t.trans, v)
+        return best
+
+    def no_sentence(self, key, form, sure, src, dst, trans, inside):
+        """WHY A CHUNK IS NO SENTENCE OF THIS WORD although it holds it, or "" (the builder's rules, wordpack
+        keep_to_meaning, as far as a finished pack tells them): a piece of an expression, which the gloss does not give a
+        meaning of its own; a helper of another verb; a form that is another word's too, with a gloss that names neither."""
+        for ek in inside.get(form, ()):
+            if not trans or trans in {t.trans for t in self.translations(ek)}:
+                return "inside an expression"
+        if trans:
+            return ""
+        mine = {t.trans for t in self.translations(key)}
+        if mine & self.ws.helper_keys(dst, self.gx):
+            return "a helper of another verb"
+        if self.L.code == "en" and self.en_helper_here({"form_f": form, "src": src}):
+            return "a helper of another verb"
+        if not sure and not (self.gx.keys(re.sub(r"\([^()]*\)", " ", self.words[key].gloss or ""))
+                             - self.gx.closed()) & self.gx.keys(dst):
+            return "another word's form"
+        return ""
+
+    # -- a word's chunks
+    def place(self, s, w):
+        """_Placing.place, and the chunk's meaning: False too where the chunk is no sentence of the word's."""
+        s["trans"], s["hit"] = self.meaning(w.key, s["dst"])
+        ex = self.expressions(s["src"])
+        inside = {}
+        if ex:
+            for ek, places in ex:
+                for at, n in places:
+                    inside.setdefault(self.fold(s["src"][at:at + n]), []).append(ek)
+        if self.no_sentence(w.key, s["form_f"], s["sure"], s["src"], s["dst"], s["trans"], inside):
+            return False
+        if not super().place(s, w):
+            return False
+        s["compounds"] = ex
+        helps = []
+        for h in s["help"]:             # a harder word is glossed with what this chunk says it is, or not at all
+            t, _hit = self.meaning(h["key"], s["dst"])
+            shown = next((x.shown or x.trans for x in self.translations(h["key"]) if x.trans == t), "") if t else ""
+            if shown:
+                helps.append(dict(h, gloss=shown))
+        s["help"] = helps
+        return True
+
+    def chosen(self, key, chunks):
+        """The chunks a word takes of these, [(form, sure, topic, place, src, dst, whole, n, words)]: the builder's choice
+        (choose_own: up to OWN_KEEP, the best of each title before a second of any), beside the pack's own sentences."""
+        w = self.words[key]
+        w.forms |= {x[0] for x in chunks}
+        cands = []
+        for form, sure, topic, place, src, dst, whole, n, words in chunks:
+            lv, ranks, _keys = self.level_of_words(words, w)
+            cands.append({"src": src, "dst": dst, "form_f": form, "sure": sure, "n": n, "level": lv,
+                          "score": self.score(ranks, n) + (1.0 if lv > w.level else 0.0), "dup": hash(frozenset(words)),
+                          "source": wordpack.SOURCE_CHUNK, "whole": whole, "words": words, "hard": self.harder(words, w),
+                          "hard_optional": True, "ref": "chunk:%s:%s" % (topic.partition(":")[2], place), "topic": topic,
+                          "place": place})
+        kept = [{"src": src, "words": ws, "dup": hash(frozenset(ws))} for src, ws in (
+            (src, self.words_of(src)) for (src,) in self.c.execute(
+                "SELECT src FROM main.sent WHERE key = ? AND source != 3", (key,)))]
+        return self.choose_own(cands, w, kept)
+
+
+# ------------------------------------------------------------------ the shelf
+def _files_stamp(folder):
+    h = hashlib.sha1()
+    for d, dirs, files in os.walk(folder):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith((".tex", ".json")):
+                with contextlib.suppress(OSError):
+                    st = os.stat(os.path.join(d, f))
+                    h.update(("%s %d %d\n" % (f, st.st_mtime_ns, st.st_size)).encode("utf-8", "replace"))
+    return h.hexdigest()[:16]
+
+
+def choice_of(cfg):
+    """THE ONE CHOICE of a pair's books and videos, from the two an older Parseh kept (`shelf_build`, `shelf_study`): what
+    either leaves out is left out."""
+    a, b = (cfg or {}).get("shelf_study") or wordpack.SHELF_ALL, (cfg or {}).get("shelf_build") or wordpack.SHELF_ALL
+    return {"off": sorted(set(a.get("off") or ()) | set(b.get("off") or ())),
+            "videos": a.get("videos") is not False and b.get("videos") is not False}
+
+
+def _choice(code, gloss):
+    import wordstore
+    return choice_of(wordstore.settings(code, gloss))
+
+
+def any_title(code, gloss):
+    """Is there a book or a video of this pair here?  (Names and languages only: nothing is read.)"""
+    L, G = languages.get_or_default(code), languages.get_or_default(gloss)
+    return next(iter(wordpack.shelf_titles(L.code, G.code)), None) is not None
+
+
+# ------------------------------------------------------------------ one title read
+def _ref(topic, place):
+    return "chunk:%s:%s" % (topic.partition(":")[2], place)
+
+
+def _read_title(deck, o, topic, items):
+    """A book's or a video's glossed chunks written into the file `o` as they are now, its older rows gone first
+    -> the words of the pack whose sentences may change by it."""
+    touched = _forget(o, topic)
+    lacks, seen, prev_end = {}, set(), True
+    lens, L = deck.lens, deck.L
+    cased = not L.noun_capitals
+    for place, src, dst, first in items:
+        src = (src or "").strip()
+        raw = deck.words_of(src) if src else []
+        ws = deck.joined(src, raw) if raw else []
+        ends = bool(wordpack._SENT_END.search(src))
+        opens, whole = prev_end or first, (prev_end or first) and ends
+        prev_end = ends
+        dst = wordpack._TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
+        here = []
+        for f in ws:
+            keys, sure = deck.keys[f]
+            if keys:
+                here += [(k, f, sure) for k in keys]
+            elif dst and _LETTER.search(f) and not deck.left_out(f):
+                r = lacks.get(f)
+                if r is None:
+                    r = lacks[f] = [0, None, 0]
+                r[0] += 1
+                at = deck.locate(src, f, ws)
+                if at is None:
+                    continue
+                word = src[at[0]:at[0] + at[1]]
+                # (a name, in a script with capitals: written with one in the middle of a sentence, and never small)
+                if cased and word[:1] != word[:1].lower():
+                    before = src[:at[0]].strip()
+                    r[2] |= not wordpack._SENT_END.search(before) if before else not opens
+                else:
+                    r[2] |= 2
+                if r[1] is None:
+                    r[1] = (word, src, dst, _ref(topic, place)) + tuple(at)
+        here += [(k, "", True) for k, _places in deck.expressions(src)]
+        for k, _f, _s in here:
+            seen.add(k)
+        if not dst or not (min(3, lens["short"]) <= len(raw) <= lens["max"]):
+            continue
+        cid = o.execute("INSERT INTO chunk (topic, place, src, dst, whole, n, words) VALUES (?,?,?,?,?,?,?)",
+                        (topic, str(place), src, dst, 1 if whole and len(raw) >= lens["short"] else 0, len(ws),
+                         json.dumps(ws, ensure_ascii=False, separators=(",", ":")))).lastrowid
+        for k, f, sure in here:
+            if f:
+                o.execute("INSERT INTO has VALUES (?,?,?,?)", (cid, k, f, 1 if sure else 0))
+                touched.add(k)
+    for f, (times, where, name) in lacks.items():
+        if where is None or name == 1:
+            continue
+        heads = deck.heads(f)
+        if heads and all(only_name for _h, only_name in heads):
+            continue
+        o.execute("INSERT INTO lacks VALUES (?,?,?,?,?,?,?,?,?,?)",
+                  (topic, f, where[0], times, json.dumps([h for h, n in heads if not n], ensure_ascii=False)) + where[1:])
+    o.executemany("INSERT INTO topic VALUES (?,?,?)", ((k, topic, topic) for k in sorted(seen)))
+    return touched
+
+
+def _forget(o, topic):
+    touched = {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
+                                       "WHERE c.topic = ?", (topic,))}
+    o.execute("DELETE FROM has WHERE chunk IN (SELECT id FROM chunk WHERE topic = ?)", (topic,))
+    for t in ("chunk", "lacks", "topic"):
+        o.execute("DELETE FROM %s WHERE topic = ?" % t, (topic,))
+    return touched
+
+
+def _choose_again(deck, o, keys, titles):
+    """The sentences of these words chosen again among every title in use."""
+    old = {k: n for k, n in o.execute("SELECT key, n FROM main.more")}
+    for n, key in enumerate(sorted(keys)):
+        if n % 50 == 0:
+            time.sleep(0.001)               # (a server answers meanwhile)
+        ids = [i for (i,) in o.execute("SELECT id FROM sent WHERE key = ?", (key,))]
+        for i in ids:
+            o.execute("DELETE FROM compound WHERE sent = ?", (i,))
+        o.execute("DELETE FROM sent WHERE key = ?", (key,))
+        w = deck.words[key]
+        chunks = [(form, bool(sure), topic, place, src, dst, whole, n_, tuple(json.loads(words)))
+                  for form, sure, topic, place, src, dst, whole, n_, words in o.execute(
+                      "SELECT h.form, h.sure, c.topic, c.place, c.src, c.dst, c.whole, c.n, c.words FROM has h "
+                      "JOIN chunk c ON c.id = h.chunk JOIN title t ON t.topic = c.topic WHERE h.key = ? AND t.used = 1 "
+                      "ORDER BY c.id", (key,))] if w is not None else []
+        kept = deck.chosen(key, chunks) if chunks else []
+        for s in kept:
+            others, comp = deck.others_of(s, w), []
+            for ek, places in s["compounds"]:
+                comp += [(ek, sum(1 for e in s["compounds"][:s["compounds"].index((ek, places))] if e[0] == ek), a, m)
+                         for a, m in places]
+                if ek not in others and ek != key:
+                    others.append(ek)
+            sid = o.execute("SELECT COALESCE(MAX(id), ?) + 1 FROM sent", (FIRST_ID,)).fetchone()[0]
+            o.execute("INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+                sid, key, s["trans"], wordpack.SOURCE_CHUNK, s["src"], s["dst"], s["form"], s["at"], s["len"], s["hit"],
+                s["level"], s["n"], s["whole"], s["ref"],
+                json.dumps({"source": "chunk", "kind": s["topic"].partition(":")[0], "book": titles[s["topic"]],
+                            "slug": s["topic"].partition(":")[2], "place": str(s["place"])},
+                           ensure_ascii=False, separators=(",", ":")),
+                json.dumps(others, ensure_ascii=False, separators=(",", ":")),
+                json.dumps(s["help"], ensure_ascii=False, separators=(",", ":")) if s["help"] else ""))
+            o.executemany("INSERT INTO compound VALUES (?,?,?,?,?)", ((sid,) + x for x in comp))
+        inside = deck.inside.get(key, 0)
+        if len(kept) - inside != old.get(key, 0):
+            o.execute("DELETE FROM more WHERE key = ?", (key,))
+            if len(kept) != inside:
+                o.execute("INSERT INTO more VALUES (?,?)", (key, len(kept) - inside))
+
+
+# ------------------------------------------------------------------ the file brought to what the shelf holds
+_NOW = {}                       # (code, gloss) -> the topic being read
+
+
+def _lock_of(path):
+    return onewriter.of(os.path.join(os.path.dirname(path), ".%s.lock" % os.path.basename(path)))
+
+
+def forget(code, gloss):
+    """The file taken away with its pack (wordjobs.delete)."""
+    path = path_for(code, gloss)
+    with _lock_of(path), contextlib.suppress(OSError):
+        os.remove(path)
+
+
+def _pair(code, gloss):
+    return languages.get_or_default(code).key, languages.get_or_default(gloss).code
+
+
+def refresh(code, gloss, again=(), say=None):
+    """The file made to say what the shelf holds: each title whose text is not the one last read, read again alone, one that
+    is gone taken out, the pair's choice followed; the whole file where the pack is another.  Written beside the old one and
+    put in place at once.  `again`: titles read whatever their files say.  -> the topics that changed.  One writer at a
+    time, of every Parseh on this folder (lib/onewriter.py)."""
+    code, gloss = _pair(code, gloss)
+    say = say or (lambda *_a: None)
+    path, pack = path_for(code, gloss), wordpack.path_for(code, gloss)
+    with _lock_of(path):
+        try:
+            return _refresh(code, gloss, path, pack, set(again), say)
+        finally:
+            _NOW.pop((code, gloss), None)
+
+
+def _refresh(code, gloss, path, pack, again, say):
+    if not os.path.isfile(pack):
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        return []
+    c = _ro(pack)
+    tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".part")
+    o = None
+    try:
+        if _meta(c).get("format") != str(wordpack.PACK_FORMAT):
+            return []
+        want = {"format": str(FORMAT), "pack": pack_print(c, pack), "with": _with(code)}
+        have, whole, choice_was = {}, True, None
+        if os.path.isfile(path):
+            with contextlib.suppress(sqlite3.Error):
+                r = _ro(path)
+                try:
+                    if {k: v for k, v in _meta(r).items() if k in want} == want:
+                        have = {t[0]: t for t in r.execute("SELECT topic, print, stamp, why, used, title FROM title")}
+                        choice_was = json.loads(_meta(r).get("choice") or "null")
+                        whole = False
+                finally:
+                    r.close()
+        choice = _choice(code, gloss)
+        titles = {"%s:%s" % (t["kind"], t["name"]): t for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss)}
+        todo = []
+        for topic, t in titles.items():
+            t["stamp"] = _files_stamp(t["folder"])
+            was = have.get(topic)
+            if was is None or topic in again or was[2] != t["stamp"] or was[5] != (t["title"] or t["name"]):
+                todo.append(topic)
+        gone = [t for t in have if t not in titles]
+        if not whole and not todo and not gone and choice == choice_was:
+            return []
+        if whole and not titles:
+            with contextlib.suppress(OSError):
+                os.remove(path)
+            return []
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        if whole:
+            o = sqlite3.connect(tmp)
+            o.executescript(SCHEMA)
+            o.executemany("INSERT INTO meta VALUES (?,?)", sorted(want.items()))
+        else:
+            shutil.copyfile(path, tmp)
+            o = sqlite3.connect(tmp)
+        deck = Deck(c, code, gloss)
+        deck.inside = dict(c.execute("SELECT key, COUNT(*) FROM main.sent WHERE source = 3 GROUP BY key"))
+        touched, changed = set(deck.inside) if whole else set(), list(gone)
+        for topic in gone:
+            touched |= _forget(o, topic)
+            o.execute("DELETE FROM title WHERE topic = ?", (topic,))
+        for topic in todo:
+            t, was = titles[topic], have.get(topic)
+            _NOW[(code, gloss)] = topic
+            name = t["title"] or t["name"]
+            used = 0 if wordpack.shelf_left_out(choice, topic) else 1
+            try:
+                items = [x for x in wordpack.shelf_read(t)]
+            except Exception as e:                            # noqa: BLE001 -- said on the title's row; what was read stays
+                say("    (%s not read: %s)" % (name, e))
+                o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,COALESCE((SELECT chunks FROM title WHERE topic = ?), "
+                          "0),?,?,?,?)", (topic, t["kind"], t["name"], name, topic, was[1] if was else "", t["stamp"],
+                                          str(e)[:300] or type(e).__name__, used))
+                changed.append(topic)
+                continue
+            n, fp = wordpack.shelf_print(items)
+            if was is None or topic in again or was[1] != fp or was[3]:
+                say("    %s (%d chunks)" % (name, n))
+                touched |= _read_title(deck, o, topic, items)
+                changed.append(topic)
+            elif was[5] != name:
+                touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
+                                                    "WHERE c.topic = ?", (topic,))}
+                changed.append(topic)
+            o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,?,?,?,'',?)",
+                      (topic, t["kind"], t["name"], name, n, fp, t["stamp"], used))
+        for topic, used in o.execute("SELECT topic, used FROM title").fetchall():
+            now = 0 if wordpack.shelf_left_out(choice, topic) else 1
+            if now != used or (have.get(topic) and have[topic][4] != now):
+                o.execute("UPDATE title SET used = ? WHERE topic = ?", (now, topic))
+                touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
+                                                    "WHERE c.topic = ?", (topic,))}
+                if topic not in changed:
+                    changed.append(topic)
+        _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")})
+        _say_shelf(o, choice)
+        o.commit()
+        o.close()
+        o = None
+        _put(tmp, path)
+        return changed
+    finally:
+        if o is not None:
+            o.close()
+        c.close()
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+
+
+def _say_shelf(o, choice):
+    """The pack's own records of its books and videos (meta shelf, shelf_read, shelf_kept, shelf_off), as its readers
+    know them."""
+    rows = o.execute("SELECT topic, title, chunks, print, used FROM title ORDER BY topic").fetchall()
+    kept = dict(o.execute("SELECT c.topic, COUNT(DISTINCT s.ref) FROM sent s JOIN chunk c ON s.ref = "
+                          "'chunk:' || substr(c.topic, instr(c.topic, ':') + 1) || ':' || c.place GROUP BY c.topic"))
+    for k, v in (("choice", choice), ("shelf", {t: n for t, n, _c, _p, u in rows if u}),
+                 ("shelf_off", {t: n for t, n, _c, _p, u in rows if not u}),
+                 ("shelf_read", {t: [c, p] for t, _n, c, p, u in rows if u and c}),
+                 ("shelf_kept", {t: kept.get(t, 0) for t, _n, _c, _p, u in rows if u}),
+                 ("made", time.strftime("%Y-%m-%d %H:%M:%S"))):
+        o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)",
+                  (k, v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, sort_keys=True)))
+
+
+def _put(tmp, path):
+    """The new file in the old one's place.  On Windows a reader's open file holds its name for the moment it reads."""
+    for n in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if os.name != "nt" or n == 39:
+                raise
+            time.sleep(0.05 * (1 + n // 10))
+
+
+# ------------------------------------------------------------------ the background
+_CV = threading.Condition()
+_ASKED = {}                     # (code, gloss) -> the titles to read whatever their files say
+_LOOK = [0.0, False]            # when to look at the whole shelf; whether that is asked
+_STATE = {"on": False, "busy": None}
+SETTLE = 1.0                    # seconds of quiet before the shelf is looked at: a save writes several files
+
+
+def start():
+    """The background of a server: looks at the shelf once now, and whenever it is asked.  A program that only reads packs
+    starts none."""
+    with _CV:
+        if _STATE["on"]:
+            return
+        _STATE["on"] = True
+        _LOOK[:] = [time.monotonic(), True]
+    threading.Thread(target=_work, name="words-own", daemon=True).start()
+
+
+def shelf_changed():
+    """SOMETHING ON THE SHELF MAY HAVE CHANGED: every pair with a pack is compared with it shortly, and what moved is read
+    again.  Costs the caller nothing."""
+    with _CV:
+        _LOOK[:] = [time.monotonic() + SETTLE, True]
+        _CV.notify_all()
+
+
+def wanted(code, gloss, topic=None):
+    """A title, or every title of a pair, read again in the background; returns at once."""
+    with _CV:
+        _ASKED.setdefault(_pair(code, gloss), set()).update([topic] if topic else ())
+        _CV.notify_all()
+
+
+def packs():
+    """[(code, gloss)] of every pack here."""
+    out = []
+    with contextlib.suppress(OSError):
+        for n in sorted(os.listdir(wordpack.CORPUS_DIR)):
+            if n.endswith(".words.db") and not n.startswith("."):
+                key, _s, gloss = n[:-len(".words.db")].rpartition("-")
+                with contextlib.suppress(KeyError):
+                    out.append((languages.get(key).key, languages.get(gloss).code))
+    return out
+
+
+def _work():
+    while True:
+        with _CV:
+            while not _ASKED and not (_LOOK[1] and _LOOK[0] <= time.monotonic()):
+                _CV.wait(max(0.01, _LOOK[0] - time.monotonic()) if _LOOK[1] else None)
+            if _ASKED:
+                pair = next(iter(_ASKED))
+                todo = [(pair, _ASKED.pop(pair))]
+            else:
+                _LOOK[1] = False
+                todo = [(p, set()) for p in packs()]
+            _STATE["busy"] = {p for p, _t in todo}
+        for pair, again in todo:
+            try:
+                refresh(pair[0], pair[1], again)
+            except Exception as e:                            # noqa: BLE001 -- asked again by the next event or page
+                print("words: the books of %s-%s were not read: %s: %s" % (pair + (type(e).__name__, e)), flush=True)
+        with _CV:
+            _STATE["busy"] = None
+            _CV.notify_all()
+
+
+def settle(timeout=60):
+    """Waits until the background has nothing left to do -> whether it has (the tests', and a stop's)."""
+    end = time.monotonic() + timeout
+    with _CV:
+        while _ASKED or _LOOK[1] or _STATE["busy"]:
+            left = end - time.monotonic()
+            if left <= 0 or not _STATE["on"]:
+                return False
+            _CV.wait(left)
+    return True
+
+
+# ------------------------------------------------------------------ what the pair's page shows
+def _added(code, gloss):
+    """The words of the pair the learner studies or has added, folded as the pack folds them."""
+    import wordstore
+    d = wordstore.pair_dir(code, gloss)
+    with wordstore._lock(d):
+        scheds = wordstore._active(wordstore._schedules(d))
+    import wordgen
+    out = set()
+    for k, s in scheds.items():
+        for x in (wordstore._base(k), s.get("head") or ""):
+            out |= {x, wordgen.fold(x, code)}
+    return out - {""}
+
+
+def _lacking(c, code, gloss, topic=None):
+    """{topic: [the words the pack has not, as `missing` gives them]}, the ones the learner has added left out."""
+    mine = _added(code, gloss)
+    by = {}
+    for t, form, word, times, heads, src, dst, ref, at, n in c.execute(
+            "SELECT topic, form, word, times, heads, src, dst, ref, at, len FROM lacks%s ORDER BY rowid" % (
+                " WHERE topic = ?" if topic else ""), (topic,) if topic else ()):
+        heads = json.loads(heads)
+        if form in mine or any(h in mine for h in heads):
+            continue
+        # the forms of one word are one line: the dictionary's headword where there is one
+        r = by.setdefault(t, {}).setdefault(heads[0] if heads else form, {
+            "word": word, "times": 0, "most": 0, "chunk": None})
+        r["times"] += times
+        if times > r["most"]:
+            r.update(word=word, most=times, chunk={"src": src, "dst": dst, "ref": ref, "start": at, "end": at + n})
+    out = {}
+    for t, rows in by.items():
+        out[t] = sorted(({k: v for k, v in r.items() if k != "most"} for r in rows.values()),
+                        key=lambda r: (-r["times"], r["word"]))
+    return out
+
+
+def _open(code, gloss):
+    """The file as it is, read-only, or None."""
+    path = path_for(code, gloss)
+    if not os.path.isfile(path):
+        return None
+    c = None
+    try:
+        c = _ro(path)
+        if _meta(c).get("format") == str(FORMAT):
+            return c
+    except sqlite3.Error:
+        pass
+    if c is not None:
+        c.close()
+    return None
+
+
+def state(code, gloss):
+    """{"titles": [{"topic", "kind", "title", "chunks", "asked", "missing", "on", "state", "why"}], "busy"}: every glossed
+    book and video of the pair, books first.  `asked`: its sentences the deck can ask; `missing`: how many words the deck
+    has not; `state`: "ready", "waiting" (its text is newer than what was read, or the pair has no pack), "reading", or
+    "failed" with `why`."""
+    code, gloss = _pair(code, gloss)
+    choice = _choice(code, gloss)
+    read, asked, lacking = {}, {}, {}
+    c = _open(code, gloss) if os.path.isfile(wordpack.path_for(code, gloss)) else None
+    if c is not None:
+        try:
+            read = {r[0]: r[1:] for r in c.execute("SELECT topic, chunks, stamp, why FROM title")}
+            for (ref,) in c.execute("SELECT DISTINCT ref FROM sent"):
+                n = ref[6:].rpartition(":")[0]
+                asked[n] = asked.get(n, 0) + 1
+            lacking = {t: len(x) for t, x in _lacking(c, code, gloss).items()}
+        finally:
+            c.close()
+    now = _NOW.get((code, gloss))
+    rows = []
+    for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss):
+        topic = "%s:%s" % (t["kind"], t["name"])
+        chunks, stamp, why = read.get(topic, (0, None, ""))
+        st = "reading" if topic == now else "waiting" if stamp != _files_stamp(t["folder"]) else "failed" if why else "ready"
+        on = not wordpack.shelf_left_out(choice, topic)
+        rows.append({"topic": topic, "kind": t["kind"], "title": t["title"] or t["name"], "chunks": chunks,
+                     "asked": asked.get(t["name"], 0) if on else 0, "missing": lacking.get(topic, 0), "on": on,
+                     "state": st, "why": why if st == "failed" else ""})
+    rows = [r for r in rows if r["chunks"] or r["state"] != "ready"]         # (nothing glossed yet: not a title to study)
+    rows.sort(key=lambda r: (r["kind"] != "book", r["title"].casefold()))
+    with _CV:
+        busy = now is not None or (code, gloss) in _ASKED or (code, gloss) in (_STATE["busy"] or ())
+    return {"titles": rows, "busy": busy}
+
+
+def missing(code, gloss, topic):
+    """[{"word", "times", "chunk": {"src", "dst", "ref", "start", "end"}}]: the words of a title the deck has not, most
+    frequent first, each where it stands."""
+    code, gloss = _pair(code, gloss)
+    c = _open(code, gloss)
+    if c is None:
+        return []
+    try:
+        return _lacking(c, code, gloss, topic).get(topic, [])
+    finally:
+        c.close()
+
+
+def choose(code, gloss, choice):
+    """The one choice of the pair's books and videos, kept where an older Parseh reads its two (`shelf_study`,
+    `shelf_build`), and followed by the deck -> the choice as it is stored."""
+    import wordstore
+    choice = wordpack.shelf_choice(choice)
+    wordstore.set_settings(code, gloss, {"shelf_study": choice, "shelf_build": choice})
+    wanted(code, gloss)
+    return choice
