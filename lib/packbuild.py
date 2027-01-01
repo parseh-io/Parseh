@@ -339,6 +339,25 @@ def needs(code, gloss, without=()):
             "version": version.VERSION, "rules": wordpack.PACK_RULES, "format": wordpack.PACK_FORMAT}
 
 
+@contextlib.contextmanager
+def _roomy():
+    """A dictionary is written with its pages kept in memory (up to 800 MB) and not read again from the disk one by one:
+    the last pass of the English one asks for its pages in no order, and on a disk that turns it took longer than all the
+    rest.  The file is the same."""
+    import lookup
+    was = lookup.create
+
+    def create(path):
+        c = was(path)
+        c.execute("PRAGMA cache_size = -800000")
+        return c
+    lookup.create = create
+    try:
+        yield
+    finally:
+        lookup.create = was
+
+
 def get(code, gloss, piece, without=()):
     """Fetch one piece -> its files with their sha256, as they arrived: the sentence model later writes what it thinks
     of each sentence into the sentences' own file."""
@@ -348,7 +367,8 @@ def get(code, gloss, piece, without=()):
     p = next((x for x in _pieces(code, gloss, without) if x["id"] == piece), None)
     if p is None:
         raise Stop("%s is no piece of the pack %s %s." % (piece, code, gloss))
-    p["get"](_Progress())
+    with _roomy():
+        p["get"](_Progress())
     q = next((x for x in _pieces(code, gloss, without) if x["id"] == piece), None)
     if q is None or not q["here"]:
         raise Stop("%s did not arrive." % p["title"].capitalize())
