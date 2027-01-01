@@ -67,6 +67,9 @@ class FirstGloss(unittest.TestCase):
         self.assertEqual(b.first_gloss([(0, "to want, desire"), (1, "to ask for")], ["I want it.", "They want tea.", "He asked for tea.", "We want you."]), "to want, desire")
         # "be" is in every other sentence and pushes no first line out (Persian شدن)
         self.assertEqual(b.first_gloss([(0, "to become"), (1, "to be")], ["He is old.", "It was dark.", "They are here.", "It became late."]), "to become")
+        # a line counts by its best part (Hindi देना: a "lie" here and a "give" there made two of one)
+        give = ["Give it to me.", "Who can give it?", "They lie there."] + ["It is late now."] * 9
+        self.assertEqual(b.first_gloss([(0, "to give, grant"), (1, "to lay (eggs), give birth to")], give), "to give, grant")
         self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
 
 

@@ -6089,12 +6089,15 @@ class _Builder:
             need = max(2, 0.2 * len(docs))
 
             def hits(t, content_only):
-                keys = set()
+                parts = []
                 for part in re.split(r"[,;]", t):
                     pk = gx.keys(part) - _ARTICLES
                     content = {k for k in pk if k not in stop and not (RULE_GLOSS_WHOLE and gx.english and k in _EN_HELPERS)}
-                    keys |= content if content_only else pk
-                return sum(1 for d in docs if keys & d) if keys else 0
+                    parts.append(content if content_only else pk)
+                if not RULE_GLOSS_WHOLE:
+                    parts = [set().union(*parts)]
+                # by its best part (देना "to give" was "to lay (eggs), give birth to": a "lie" here and a "give" there)
+                return max(sum(1 for d in docs if p & d) for p in parts)
 
             def whole(t, first=False):
                 # (common words alone say a gloss only together: every other sentence has the "you" of şey's "uh, you

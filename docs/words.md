@@ -1321,8 +1321,10 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
     as "uh, you know", whose *you* is in every other sentence.
     *be*, *have* and *do* push no first line out (شدن "to become", never its "to be").
     The dictionary's first line is held to it too: رجل is "man", not "to go on foot" (*go*); *bir* "one", not "briefly, for a
-    minute". Of the public decks' words 883 change in Arabic, 196 in Turkish, 43 in Hindi; 150 read blind: 92 better, 29
-    worse, 29 as good, the wrong ones 40 before and 11 after.
+    minute". Of the public decks' words 888 change in Arabic, 201 in Turkish, 194 in Persian, 45 in Hindi; 150 read blind: 88 better, 27
+    worse, the wrong ones 40 before and 10 after. A line counts by its best part, not by all its parts together (देना was "to
+    lay (eggs), give birth to"). To ask the other lines for a part whole too was read blind as well, and is worse (120: 41
+    better, 52 worse): a long line is seldom in a sentence whole.
     The part of speech written with the word (the tapped word's panel, the word's page, which words its wrong answers come
     from) is that meaning's entry's (`RULE_POS_OF_GLOSS`, `shown_pos`): رجل "man" is a noun, where its first entry is a verb.
     Tests: tests/test_words_own_verbs.py.
