@@ -773,7 +773,9 @@ These run in `load_words`, where the words and their ranks are made, before any 
   sentence reads the capitalised spelling through `rejoin`, and `df` counts it apart. Each word ranks by
   its own count; the list's line goes to whichever has more of the form's sentences, and the other ranks
   by the corpus (below). Only a noun is split (Ihnen and Sie are pronouns), and only where the two are
-  different words. `has.split_by_case` counts the sentences given to the noun.
+  different words. `has.split_by_case` counts the sentences given to the noun. A noun headed as the
+  form is comes before one that only has it as a form (a0.8.11): *Scheiß* and *Scheiße* had each other's sentences, and
+  where neither is written small the build ended with an error. Tests: tests/test_words_own_verbs.py.
 - **A page that is only another word's spelling** (2.5, `spelling_pages`): an entry whose every meaning
   says "… form of X" or "… spelling of X" stands for X (Hindi जरूरत, फोन, काफी, Italian bel), so its form,
   sentences and rank are X's. Not a person's female form (German Gattin) and not a page whose X is no word
@@ -2270,7 +2272,8 @@ As built (lane D):
   gloss word only when the line shows neither.
 - A wrong meaning is never one the asked word's own dictionary line names (a0.8.11, `_named`: Hindi मत, "not, do not", had
   "not" among its wrong answers); and a word that is no verb and that its dictionary gives as "do not" is shown "don't",
-  never "do" (`wordpack.says_do_not`, `wordsense.shown_forms(negative=)`). Tests: tests/test_words_character_page.py.
+  never "do" (`wordpack.says_do_not`, `wordsense.shown_forms(negative=)`), on the sentences whose translation has it
+  (`assign(negative=)`: there "do" is everyone else's helper, and the sentence counted for no meaning). Tests: tests/test_words_character_page.py.
 - Distractors (`_distractors`): similar rarity (a window of 200 ranks, widened when short), the same topic,
   the same part of speech where known. A mature word's (form 5, and form 1 with typed answers off) are
   harder: the same part of speech first, then the words that look most like it (`difflib` ratio of the

@@ -52,6 +52,22 @@ class DoNot(Tree):
         self.assertEqual([says(1), says(1, 2), says(2), says(3), says(4), says()], [True, True, False, False, False, False])
         c.close()
 
+    def test_a_built_deck_says_dont(self):
+        # ("Don't go": "do" is the helper of "go", so the sentence was no one's; and the dictionary's own spelling, "do"
+        # of "do not", is put in after the sentences')
+        self.dictionary("hi", [(1, "मत", "particle", "not, do not; prohibitive particle", []), (2, "मत", "noun", "opinion\nvote", []),
+                               (3, "जाना", "verb", "to go", ["जाओ"]), (4, "पढ़ना", "verb", "to read", ["पढ़ो"])])
+        self.corpus("hi", "en", [("यहाँ मत जाओ %s।" % n, "Don't go here, %s." % n) for n in ("राम", "टॉम", "मैरी", "अली")]
+                    + [("यह मत पढ़ो %s।" % n, "Don't read this, %s." % n) for n in ("राम", "टॉम", "मैरी", "अली")])
+        c = self.build("hi", "en", sentence_model=False)
+        self.assertEqual([tuple(r) for r in c.execute("SELECT trans, shown FROM trans WHERE key = 'मत'")], [("do", "don't")])
+        self.assertEqual({r[0] for r in c.execute("SELECT hit FROM sent WHERE key = 'मत'")}, {"Don't"})
+        import wordsense as ws
+        gx, do, go = ws.GlossIndex("en"), ws.Translation("do"), ws.Translation("go")
+        at = lambda dst, negative: ws.assign(dst, [do, go], gx, negative=negative)
+        self.assertEqual([at("Please do not go.", True), at("Don't start doing that.", True), at("What are you doing?", True), at("Don't go.", False)],
+                         [("do", "do not"), ("do", "Don't"), ("", ""), ("go", "go")])
+
     def test_a_meaning_its_own_line_names_is_no_wrong_answer(self):
         import random
         import wordgen

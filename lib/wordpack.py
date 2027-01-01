@@ -1936,6 +1936,10 @@ class _Builder:
                            != entries[en[0]][0][:1]]
                 nouns = [en for en in capital if small and entries[en[0]][1] == "noun"
                          and self.fold_head(entries[en[0]][0]) != self.fold_head(entries[small[0][0]][0])]
+                if any(entries[en[0]][1] == "noun" and self.fold_head(entries[en[0]][0]) == f for en in capital):
+                    # the noun headed so, before one that only has it as a form; one word with the small one (scheiß
+                    # and Scheiß: one key), it leaves nothing to tell apart, and is not given Scheiße's sentences
+                    nouns = [en for en in nouns if self.fold_head(entries[en[0]][0]) == f]
                 if L.noun_capitals and small and nouns:
                     # CASE SAYS WHICH, SENTENCE BY SENTENCE (2.2), in a language that writes its nouns with a
                     # capital: German's macht is a form of machen where the text writes it small, and Macht
@@ -2294,6 +2298,9 @@ class _Builder:
             df[spelt] = df.get(spelt, 0) + len(pids)
             apart.setdefault(spelt, set()).add(f)
             nw.forms.add(spelt)
+            # (the noun of one form may be the small word of another, which has just lost its last form and gone:
+            # Scheiß and Scheiße are each the noun of the other's spelling, and the build ended there)
+            words.setdefault(nw.key, nw)
             form_key[spelt] = nw.key
             self.split_case[spelt] = f
         self.has["split_by_case"] = sum(len(p) for p in noun_pids.values())
@@ -6992,11 +6999,11 @@ class _Builder:
                     wnamed[t.trans] = wids.get(t.dict_sense, "")
                     t.dict_sense, t.kind = -1, "written"
                     self.rule_counts["written entry: meaning earned"] += 1
-            hits = []
+            hits, negative = [], self.says_do_not(w)
             for s in cands:
-                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
+                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]), negative=negative)
                 hits.append((s["trans"], s["hit"]))
-            ws_mod.shown_forms(hits, trs, gx, negative=self.says_do_not(w))
+            ws_mod.shown_forms(hits, trs, gx, negative=negative)
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not w.multi and self.said_as_interjection(w, trs, cands):

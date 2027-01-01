@@ -1156,7 +1156,7 @@ def helper_keys(dst, gx):
     return frozenset(helper - other)
 
 
-def assign(dst, translations, gx, aligned=None):
+def assign(dst, translations, gx, aligned=None, negative=False):
     """(trans, hit) for one sentence: the first translation it holds and the
     gloss word as the sentence writes it (what the page highlights), or
     ('', '') for an unsorted sentence.  With `aligned` (keys, phrases,
@@ -1164,7 +1164,14 @@ def assign(dst, translations, gx, aligned=None):
     a sentence that holds `beach` because it is about spiaggia is not
     novello's `beach`; a translation a dictionary sense named is then still
     looked for in the whole sentence.  A translation standing in the sentence
-    only as a helper of another verb (helper_keys) is not found there."""
+    only as a helper of another verb (helper_keys) is not found there.  `negative`: the word is "do not" (shown_forms):
+    the sentence's "don't" is its translation, there the helper of every other word, and a "do" without it is not."""
+    own = next((t.trans for t in translations if t.trans in ("do", "do not")), "") if negative and gx.english else ""
+    if own:
+        at = _EN_DO_NOT.search(dst)
+        if at:
+            return own, at.group(0)
+        translations = [t for t in translations if t.trans != "do"]
     helpers = helper_keys(dst, gx)
     if helpers:
         translations = [t for t in translations if t.trans not in helpers]
@@ -1212,7 +1219,7 @@ def assign(dst, translations, gx, aligned=None):
 
 
 _EN_DO_NOT = re.compile(r"\b(?:do not|don['\u2019]t)\b", re.I)
-_EN_DO_NOT_HIT = frozenset(("don't", "doesn't", "didn't"))
+_EN_DO_NOT_HIT = frozenset(("don't", "do not", "doesn't", "didn't"))
 
 
 def shown_forms(dsts_hits, translations, gx=None, negative=False):
@@ -1350,7 +1357,8 @@ def dictionary_spelling(translations, several=True):
     if not RULE_SHOWN_DICTIONARY:
         return
     for t in translations:
-        if t.dict_sense >= 0 and t.spelled and t.kind in ("gloss", "head"):
+        if t.dict_sense >= 0 and t.spelled and t.kind in ("gloss", "head") and (t.trans, t.shown) != ("do", "don't"):
+            # (a negative word's "don't", shown_forms, is its "do not": the line's own "do" is the verb's)
             t.shown = t.spelled if several else " ".join(_PAREN.sub(" ", t.spelled).split()) or t.shown
 
 

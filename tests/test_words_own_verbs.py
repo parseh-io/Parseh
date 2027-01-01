@@ -64,6 +64,21 @@ class FirstGloss(unittest.TestCase):
         self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
 
 
+class NounsOfEachOther(Tree):
+    """German Lieb and Liebe here are each the noun of the other's spelling, never written small: the first to leave took the
+    word the second needed, and the build ended with a KeyError (Scheiß, Scheiße; one sixth of Tatoeba's German)."""
+
+    def test_each_keeps_its_own_sentences(self):
+        self.dictionary("de", [(3, "lieb", "adj", "nice", []), (4, "liebe", "adj", "nice one", []),
+                               (1, "Liebe", "noun", "love", ["lieb"]), (2, "Lieb", "noun", "darling", ["liebe"]),
+                               (5, "die", "det", "the", ["das"]), (6, "mein", "det", "my", []), (7, "sein", "verb", "to be", ["ist"])])
+        self.corpus("de", "en", [("Das ist mein Lieb, %s." % n, "That is my darling, %s." % n) for n in ("Tom", "Maria", "Anna")]
+                    + [("Das ist die Liebe, %s." % n, "That is love, %s." % n) for n in ("Tom", "Maria", "Anna")])
+        c = self.build("de", "en", sentence_model=False)
+        self.assertEqual(sorted(tuple(r) for r in c.execute("SELECT key, form, count(*) FROM sent WHERE key LIKE 'lieb%' GROUP BY 1, 2")),
+                         [("lieb", "Lieb", 3), ("liebe", "Liebe", 3)])
+
+
 class OwnTense(Tree):
     """Hindi गाड़ी is "car", and a participle of गाड़ना "to bury"; सोच is "thought", and the stem of सोचना "to think"."""
     PAIRS = [("यह मेरी एक गाड़ी है।", "This is a car of mine."), ("मेरी नई गाड़ी लाल है।", "My new car is red."),
