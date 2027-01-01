@@ -477,6 +477,9 @@
     document.documentElement.style.setProperty('--vidh',
       (opts.pin && !sideOn() ? $('#playerwrap').offsetHeight : 0) + 'px');
   }
+  // and when its own height changes with the window as it was: the clock's strip comes and goes as its border (a0.8.11)
+  if (window.ResizeObserver)
+    new ResizeObserver(measure).observe(document.querySelector('header'), { box: 'border-box' });
   /* ---------------- the video's own size ---------------- */
   /* The grip resizes whichever thing is resizable in the layout in force.
      Stacked, it sits under the video and drags VERTICALLY: down for
@@ -3149,10 +3152,11 @@
     // header rather than flipping below (below runs off the page's
     // bottom edge).  Flip below only when the phrase itself is hugging
     // the top of the viewport, so the cloud would otherwise bury it.
+    // -- but never under the phone's clock, its notch or its gesture bar (Parseh.insets, a0.8.11)
+    var edge = Parseh.insets ? Parseh.insets() : { top: 0, right: 0, bottom: 0, left: 0 };
     var top = r.top - chh - 10;
-    var below = r.top < chh + 18;
+    var below = r.top - edge.top < chh + 18;
     if (below) top = r.bottom + 10;
-    else if (top < 8) top = 8;
     // A CLOUD WITH THE PANEL IN IT CAN FIT NEITHER SIDE.  At 1280x800 the
     // panel (44vh of it, style.css) makes the cloud 488px, and the phrase
     // just under the pinned video, at y 430, has 412px above it: the rule
@@ -3162,17 +3166,17 @@
     // on whichever side has more of it, above when that is the larger, the
     // cloud kept whole inside the window and off the phrase.  A gloss with
     // no panel is small and always fits; this never touches it.
-    if (panel && top + chh > vh - 8) {
-      var up = r.top - 18, down = vh - r.bottom - 18;
+    if (panel && top + chh > vh - edge.bottom - 8) {
+      var up = r.top - edge.top - 18, down = vh - edge.bottom - r.bottom - 18;
       below = down > up;
       panel.style.maxHeight = Math.max(PANEL_MIN,
         panel.offsetHeight - (chh - (below ? down : up))) + 'px';
       chh = cloud.offsetHeight;
-      top = below ? r.bottom + 10 : Math.max(8, r.top - chh - 10);
+      top = below ? r.bottom + 10 : Math.max(edge.top + 8, r.top - chh - 10);
     }
     if (below) cloud.classList.add('below');
-    var left = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2),
-                        vw - cw - 8);
+    var left = Math.min(Math.max(edge.left + 8, r.left + r.width / 2 - cw / 2),
+                        vw - edge.right - cw - 8);
     cloud.style.top = top + 'px';
     cloud.style.left = left + 'px';
     var ar = cloud.querySelector('.arrow');

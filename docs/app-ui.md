@@ -443,6 +443,14 @@ only handler, which goes up to the parent.
 Where the WebView does not give `env()` the insets, the app gives them through the bridge
 (`ParsehPage.setInsets`, `--app-inset-*`): the kit's `--dk-safe-*` and `lib/mobile.css` take the larger of the two.
 
+**The top edge is taken once, and followed at once** (a0.8.11). The insets come a moment after the page is drawn, and go
+with a turn or a full screen, the bar's buttons as they were. So whoever measures a page's bar watches its whole box
+(`ResizeObserver` with `box: 'border-box'`): the strip is the bar's border or padding, which the content box never shows.
+One element keeps it: a page's own header, or the kit's bar where the bar is the page's (the editor's page keeps it
+itself only while its bar is folded away); the kit's row *inside* a header never does, nor does it fold away without
+that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
+cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
+
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
 own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/smart/page/app-pages.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink

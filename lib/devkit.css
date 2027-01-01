@@ -331,7 +331,9 @@ html:not([data-keyboard]) .dk-keybar{padding-bottom:calc(4px + var(--dk-safe-b))
 /* ---------------- bars that fold: on short, while typing or reading down */
 html[data-form=short] [data-dk-fold]{transition:transform .18s ease}
 html[data-form=short][data-keyboard=up] [data-dk-fold]{display:none!important}
-html[data-form=short].dk-folded [data-dk-fold]{transform:translateY(-110%)}
+/* not the row inside a page's own header: it goes when that header does, and the player's stays (sideways it was left an empty
+   strip with the foot of the title in it, a0.8.11) */
+html[data-form=short].dk-folded [data-dk-fold]:not(.dk-bar-in){transform:translateY(-110%)}
 
 /* ---------------- progress drawn from the server's state */
 .dk-progress{display:flex;flex-direction:column;gap:4px}
@@ -526,7 +528,9 @@ html[data-form=short] .dk-pickbar{left:auto;width:min(60vw,520px)}
   background:var(--dk-bg);color:var(--dk-ink);border-bottom:1px solid var(--dk-rule);
   font:15px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;direction:ltr;text-align:left;
   writing-mode:horizontal-tb;text-orientation:mixed}
-html[data-form=short] .dk-bar{min-height:48px;padding-top:calc(0px + var(--dk-safe-t));padding-bottom:0}
+html[data-form=short] .dk-bar{min-height:48px}
+/* not the row inside a page's own header: that header keeps clear of the clock already, and sideways it did so twice (a0.8.11) */
+html[data-form=short] .dk-bar:not(.dk-bar-in){padding-top:calc(0px + var(--dk-safe-t));padding-bottom:0}
 /* inside a page's own header (the reader's, the player's): a row of that header, which slides away with it */
 .dk-bar.dk-bar-in{position:static;flex:1 1 100%;order:-100;padding:0;border:0;background:transparent;min-width:0}
 .dk-bar-start,.dk-bar-lead,.dk-bar-acts,.dk-bar-end{display:flex;align-items:center;gap:4px;flex:none}

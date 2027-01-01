@@ -18,7 +18,10 @@ body.ae{--dk-bg:var(--card,var(--chrome-panel,#fff));--dk-ink:var(--ink,var(--ch
 body.ae[data-theme=dark]{--dk-hl:#4a2a35}
 body.ae[data-theme=sepia]{--dk-hl:#efdcc8}
 body.ae{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
-  padding:var(--dk-safe-t,0) var(--dk-safe-r,0) 0 var(--dk-safe-l,0);background:var(--dk-page)}
+  padding:0 var(--dk-safe-r,0) 0 var(--dk-safe-l,0);background:var(--dk-page)}
+/* the clock's strip and the notch are the bar's own (devkit.css .dk-bar), which runs up under them: kept by the page too,
+   the bar stood a clock's height too low (a0.8.11).  The bar folded away, or not there yet, the page keeps the strip */
+body.ae:not(:has(> .dk-bar)),html[data-form=short][data-keyboard=up] body.ae{padding-top:var(--dk-safe-t,0)}
 /* what a device does not have: the computer's bar (its buttons are worked from the device's), the preview's own tab,
    the hover pencils (a tap marks a block instead), the layout panels */
 body.ae > header.topbar,body.ae #editor-livebar,body.ae .pv-own-tab,body.ae .rtl-edit-btn,
@@ -26,7 +29,7 @@ body.ae .img-panel,body.ae .la-panel{display:none!important}
 
 /* ---------------- the bar: the kit's app bar (Devkit.bar, the review's lane C, F4): ← · the title · Preview/Text ·
    Save · ⋯, one row on every form; Layout and ＋ are in ⋯.  The state ("Not saved") is the line under the title */
-body.ae > .dk-bar{flex:none;position:relative}
+body.ae > .dk-bar{flex:none;position:relative;width:auto;margin-left:calc(-1*var(--dk-safe-l,0px));margin-right:calc(-1*var(--dk-safe-r,0px))}
 .ae-bar .ae-title{cursor:pointer}
 .ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ae-state:empty{display:none}

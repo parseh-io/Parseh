@@ -4565,8 +4565,10 @@ function anchorAgain(ev) {
 }
 fitHeader();
 addEventListener('resize', fitHeader);
+// the header's whole box, its border too: what the phone keeps for the clock is its border, and it can come or go with the
+// window as it was and the buttons as they were (a0.8.11: the page stayed 32px too high under the bar)
 if (window.ResizeObserver)
-  new ResizeObserver(fitHeader).observe(document.querySelector('header'));
+  new ResizeObserver(fitHeader).observe(document.querySelector('header'), {box: 'border-box'});
 
 /* ---------- the header, put away by hand ----------------------------------
    THREE ROWS STAND OVER THE TEXT: play controls, the book's own tools, and
@@ -5781,7 +5783,12 @@ function placeCloud(target, again) {
   const vh = document.documentElement.clientHeight || innerHeight;
   const cw = cloud.offsetWidth;
   let chh = cloud.offsetHeight;
-  const up = r.top - 18, down = vh - r.bottom - 18;
+  // THE ROOM IS THE PAGE'S OWN (a0.8.11): what the top bar stands over while it is there, and what the phone keeps for its
+  // clock, its notch and its gesture bar, are none of it -- over the first line the cloud lay on the bar and the clock
+  const edge = window.Parseh && Parseh.insets ? Parseh.insets() : {top: 0, right: 0, bottom: 0, left: 0};
+  const roof = Math.max(edge.top, document.body.classList.contains('barhidden') ? 0 : document.querySelector('header').offsetHeight);
+  const floor = vh - edge.bottom;
+  const up = r.top - 18 - roof, down = floor - r.bottom - 18;
   // the least the cloud can be made, its panel cut but not below a slit
   const least = chh - (panel ? Math.max(0, panel.offsetHeight - PANEL_LEAST) : 0);
   // open towards the top of the page, and below only when the chunk hugs
@@ -5812,10 +5819,10 @@ function placeCloud(target, again) {
   }
   // a window too short for it on either side: inside the window, over the
   // chunk, rather than beside the chunk and out of reach
-  const top = Math.max(8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, vh - chh - 8));
+  const top = Math.max(roof + 8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, floor - chh - 8));
   if (below) cloud.classList.add('below');
-  const left = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2),
-                        vw - cw - 8);
+  const left = Math.min(Math.max(8 + edge.left, r.left + r.width / 2 - cw / 2),
+                        vw - edge.right - cw - 8);
   cloud.style.top = top + 'px';
   cloud.style.left = left + 'px';
   const ar = cloud.querySelector('.arrow');
