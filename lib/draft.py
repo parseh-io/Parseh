@@ -435,8 +435,9 @@ def _cut_all(texts, code, how, variety=None):
     assist = chunker.assisting(code, variety) if how != "sentence" else None
     if variety and languages.get_or_default(code).variety_of(variety):
         code = "%s.%s" % (languages.get_or_default(code).code, variety.strip().lower())
-    names = {"names": chunker.own_names(texts, code) or None} if how == "phrase" else {}
-    return chunker.chunk_all(texts, code, how, assist, **names)
+    more = {"names": chunker.own_names(texts, code)} if how == "phrase" else {}
+    more = {k: v for k, v in dict(more, assist=assist).items() if v}
+    return chunker.chunk_all(texts, code, how, **more)
 
 
 def _how_used(cuts, code, how, variety=None):

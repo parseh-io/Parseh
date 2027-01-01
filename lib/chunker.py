@@ -1101,9 +1101,6 @@ def _spaced(text, L, R, have_dict, analysis=None, names=None):
         cls.append(_in_context(c, cls[i - 1] if i else None, nxt, after, parts[i]))
     seams, known = _assist(toks, analysis) if analysis is not None else ({}, {})
     held, edges = _unit_seams(toks, text, L, R, analysis, names, after)
-    for k, v in held.items():
-        if seams.get(k) != "join" and v == "hold":
-            seams[k] = v
     cls = [known.get(i, c) if c == "OTHER" else c for i, c in enumerate(cls)]
     left, right, lead = list(cls), list(cls), []
     for i, (pre, post, key) in enumerate(pieces):
@@ -1115,30 +1112,40 @@ def _spaced(text, L, R, have_dict, analysis=None, names=None):
         lead.append(pre or key)
     whole = _preposition_seams([key for _pre, _post, key in pieces], L, R, lambda k: "ADP" in cands[k]) \
         if have_dict and not after else ()
-    marked = [toks[0] + (CUT, right[0], False)]     # (tok, start, end, gap-before, class, at a held unit's edge)
-    for i in range(1, len(toks)):
-        gap = _gap(toks, left, right, lead, i, L, R, have_dict)
-        if i in seams and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
-            gap = JOIN if seams[i] == "join" else HOLD if seams[i] == "hold" else max(gap, CUT)
-        if i in whole and _mark_gap(toks[i - 1][0]) is None:
-            gap = JOIN
-        if held.get(i) == "title":
-            gap = JOIN                       # Mr. | Brown: the full stop is the title's
-        if gap >= edges.get(i, CUT + 1) and i not in held:
-            gap = max(gap, CUT)
-        marked.append(toks[i] + (gap, right[i], analysis is None and i not in held and (i + 1 in held or i - 1 in held)))
-    groups, cur = [], [marked[0]]
-    for m in marked[1:]:
-        if m[3] >= CUT_AT:
-            groups.append(cur)
-            cur = [m]
-        else:
-            cur.append(m)
-    groups.append(cur)
     lo = int(R.get("min") or (2 if L.spaced else 1))
     hi = int(R.get("max") or (5 if L.spaced else 4))
-    groups = _sized(groups, lo, hi)
-    return [text[g[0][1]:g[-1][2]] for g in groups if g]
+
+    def cut(held, edges):
+        said = dict(seams)
+        said.update((k, v) for k, v in held.items() if v == "hold" and seams.get(k) != "join")
+        marked = [toks[0] + (CUT, right[0], False)]     # (tok, start, end, gap-before, class, at a held unit's edge)
+        for i in range(1, len(toks)):
+            gap = _gap(toks, left, right, lead, i, L, R, have_dict)
+            if i in said and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
+                gap = JOIN if said[i] == "join" else HOLD if said[i] == "hold" else max(gap, CUT)
+            if i in whole and _mark_gap(toks[i - 1][0]) is None:
+                gap = JOIN
+            if held.get(i) == "title":
+                gap = JOIN                       # Mr. | Brown: the full stop is the title's
+            if gap >= edges.get(i, CUT + 1) and i not in held:
+                gap = max(gap, CUT)
+            marked.append(toks[i] + (gap, right[i], analysis is None and i not in held and (i + 1 in held or i - 1 in held)))
+        groups, cur = [], [marked[0]]
+        for m in marked[1:]:
+            if m[3] >= CUT_AT:
+                groups.append(cur)
+                cur = [m]
+            else:
+                cur.append(m)
+        groups.append(cur)
+        return [g for g in _sized(groups, lo, hi) if g]
+
+    # With no analyzer the cut stays what it was unless it parts something: cut again there, readers preferred the new
+    # one 109 times to 14; where nothing was parted, moving the cut helped as often as it hurt (22 to 20).
+    groups = cut({}, {}) if analysis is None else None
+    if groups is None or {g[0][1] for g in groups[1:]} & {toks[i][1] for i in held if i < len(toks)}:
+        groups = cut(held, edges)
+    return [text[g[0][1]:g[-1][2]] for g in groups]
 
 
 def _weight(s):

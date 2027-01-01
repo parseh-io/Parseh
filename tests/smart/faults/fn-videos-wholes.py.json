@@ -230,5 +230,16 @@
   "reddens": [
    "a word misheard is still listed"
   ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "phrases without an analyzer",
+  "file": "lib/chunker.py",
+  "from": "    groups = cut({}, {}) if analysis is None else None",
+  "to": "    groups = None",
+  "why": "every sentence with an expression in it is cut anew",
+  "reddens": [
+   "where nothing was parted the cut is left as it was"
+  ]
  }
 ]

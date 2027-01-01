@@ -86,7 +86,8 @@ def _(t):
     t.ok(inside("the man waits near the other old traffic light near the station", "en", "traffic light"), "so does traffic light", repr(cut("the man waits near the other old traffic light near the station", "en")))
     t.eq(cut("टॉम अगले शुक्रवार भारत के लिए रवाना हुआ", "hi")[-2:], ["भारत के लिए", "रवाना हुआ"], "a postposition of two words closes its phrase as one of one word does")
     t.ok(inside("كانت كبيرة جدا غرفة نوم زيري تلمع", "ar", "غرفة نوم"), "Arabic's compounds stay whole", repr(cut("كانت كبيرة جدا غرفة نوم زيري تلمع", "ar")))
-    t.eq([c for c in cut("They said that Mr. Brown waits near the station", "en") if c.endswith("Mr.")], [], "a title stays with its name")
+    t.eq(cut("an old station look at traffic light near the other old station", "en"), ["an old station", "look at traffic light", "near the other old station"], "where nothing was parted the cut is left as it was")
+    t.eq([c for c in cut("they said that Mr. Arthur Brown waits near the station", "en") if c.endswith("Mr.")], [], "a title stays with its name")
 
 
 @test("a full stop that ends no sentence")
