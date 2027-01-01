@@ -3702,9 +3702,11 @@ How the builder writes the three sections above (`lib/wordpack.py`; every rule o
   (*गाड़ी चला*, "drive the car", was गाड़ना, "to bury").
   Measured on Tatoeba, no analyzer, the finds only one side has read blind: Hindi, in 8,136 sentences, 1,300 gained and 301
   lost (of 60 gained 55 right, none wrong, 5 a single word; of 60 lost 23, 14, 23); Turkish, in 64,811 sentences, 7,001
-  gained and 365 lost (of 240 gained 224 right, 16 wrong; of 60 lost 48, 11, 1). The wrong ones left are set phrases meant
-  word by word (*bunun için* "for this", not "therefore"). To ask the translation to name those too would lose 85 right
-  finds for 5 wrong ones.
+  gained and 365 lost (of 240 gained 224 right, 16 wrong; of 60 lost 48, 11, 1); Persian, in 81,391 sentences (most of them its
+  outside collections'), 20,769 gained and 1,755 lost (of 60 gained 54 right, 6 wrong; of 60 lost 44, 12, 4); German, in
+  34,992 sentences of a sixth of Tatoeba, 1,442 gained and 45 lost (of 60 gained 46 right, 14 wrong; of 45 lost 12, 27, 6).
+  The wrong ones left are set phrases meant word by word (*bunun için* "for this", not "therefore"; *sehr gut* as the school
+  mark). To ask the translation to name those too would lose 85 right finds for 5 wrong ones in Turkish, 24 for 11 in German.
 - **Is it there? (`cpd_carried`)** A find is the compound only where the sentence carries it: a sentence nobody
   translated where its pieces stand together; a translated one where the translation holds a word naming one of the
   compound's meanings (its dictionary gloss, or English's tables for a pair without English: `cpd_named`), a form of
