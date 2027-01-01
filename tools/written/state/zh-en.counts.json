@@ -97,6 +97,99 @@
     3,
     3
    ]
+  },
+  {
+   "id": "zh-20270101-1124",
+   "made": "2027-01-01T11:24+01:00",
+   "engine_commit": "85dcbcccec24d3eb8bd3b98c1a03d1bac731c12e",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 224
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-zhs.xml.gz",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 11262
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 78106
+    }
+   ],
+   "left_out": [],
+   "pairs": 89592,
+   "heads": 3795,
+   "list_sha256": "6f82631b4fb80ae6b49e60169d725dcf7d6876f8b365ccee438550e646d472a3",
+   "steps": [
+    {
+     "step": "grammar",
+     "removed": 195
+    },
+    {
+     "step": "joined",
+     "removed": 37
+    },
+    {
+     "step": "twins",
+     "merged": 414,
+     "scripts": {
+      "met in both": 414,
+      "paired": 1445,
+      "a guess": 305,
+      "the same in both, or none known": 1631
+     }
+    }
+   ],
+   "band_end_gaps": [
+    26,
+    14,
+    10,
+    8,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ],
+   "dictionaries": [
+    {
+     "name": "zh.db",
+     "bytes": 67276800,
+     "sha256": "68d279c499ace17504bd12ff2bc9830589bc55ba778e5191cec808a41a591f34",
+     "note": "the bilingual dictionary, byte for byte the one of zh-20261225-0941"
+    },
+    {
+     "name": "zh.own.wiktionary.db",
+     "bytes": 52625408,
+     "sha256": "010e1e97c041eb6ec3b157384e3e170e1869d583b516311b698856aee329d381",
+     "note": "the own-language dictionary, byte for byte the one of zh-20261225-0941"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "note": "the English tables (English words with their translations): the lexicon takes senses from them. The count of 2026-12-25 had this file too and did not name it. Without it 141 false heads came over the ruler."
+    }
+   ],
+   "engine_note": "counted on the engine of 85dcbccc with this lane's pairing of the two scripts (tools/written/scripts.py, committed after the count). zh.moe was not in the folder.",
+   "list_file": "not kept in the repository; the frontier holds what a band needs",
+   "log": "zh gap list 4441 alignment 4441 pilot 0 pilot units 0 closed-class noise set aside 171 dict-silent 0",
+   "against_the_count_before": "2,047 heads over the ruler in both counts; 28 left and 28 came, most of them spellings that the count before had merged on a guess (時, 開, 壞) and that now stand alone; the engine moved few gaps."
   }
  ]
 }

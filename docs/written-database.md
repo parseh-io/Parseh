@@ -52,7 +52,7 @@ model judged each entry:
 - **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
-- **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once. Each step is written into the count's record with what it removed.
+- **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once, where the pair is sure (`scripts.py`). Each step is written into the count's record with what it removed.
 - **Registration.** `clean.py` then registers the count and writes the frontier.
 
 **2. The bands: `bands.py write`.**
@@ -115,7 +115,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 
 2. **Reuse the frontier, or recount.**
    - **When to reuse.** `fa-en.frontier.tsv` holds the newest count's heads that no band has met, in its order. Reuse it if the engine and the collections are still those the newest count names in `fa-en.counts.json`: its `engine_commit`, its `collections` and `dictionaries` (with their sha256).
-   - **How to recount.** Run `count.py fa`, then `clean.py fa`. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
+   - **How to recount.** Run `count.py fa`, then `clean.py fa`. The dictionary folder must hold `en.db` beside the language's own files: the lexicon takes senses from it, and a count without it fills with false gaps and says nothing. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
    - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept **never** leaves the data. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
    - **The new frontier.** It is the new count's heads that are not in the ledger, in the new count's order and with its ranks. A head that is no longer a gap is simply not in it.
    - **The new stop.** The ruler is read on the new count.

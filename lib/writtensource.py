@@ -28,6 +28,8 @@ compound-verb; its pos in UD's lower case), ONE sense whose definition is the me
 form (form_of), "form of <lemma>: <tags>" as labels; the example sentence with its human translation, credited to
 its collection, only where that collection is one the record names (a sentence of the pilot's prose or of an unnamed
 table is left out, the entry kept).  An entry of several words has its parts, so the units of a word find it.
+A head whose proof names its spelling in another script (Chinese) is found by that one too: a redirect to the head,
+as a dictionary's page that only sends to another.
 """
 import hashlib
 import json
@@ -221,6 +223,13 @@ def entry_of(r, code, named):
                         "examples": _example(r, named)}]}
 
 
+def other_spellings(r):
+    """The row's head in the language's other scripts, as its proof says them (`scripts`: a Chinese word's traditional
+    and simplified spellings, written only where the pair is sure: tools/written/scripts.py); [] for every other row."""
+    got = (r.get("proof") or {}).get("scripts") if isinstance(r.get("proof"), dict) else None
+    return [v for v in (got or {}).values() if isinstance(v, str) and v and v != r["head"]] if isinstance(got, dict) else []
+
+
 def _compile(code, gloss, p):
     import owndict
     named = record().get("examples_from") or {}
@@ -234,6 +243,8 @@ def _compile(code, gloss, p):
             continue
         if w.add(e):
             seen[e["id"]] = r["line"]
+            for other in other_spellings(r):
+                w.redirect(other, r["head"])
         else:
             dropped.append({"line": r["line"], "head": r["head"], "why": "nothing left of its head once folded"})
     c = w.close({"name": record().get("name") or "", "format": "written", "rules": str(owndict.OWN_RULES),

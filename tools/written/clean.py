@@ -7,8 +7,8 @@ Steps, in this order, each with the heads it removed or merged (all DATA-driven;
                several words found -> a joined piece, out; one kana -> a piece the cut left, out; a 1-2 kana particle
                of the grammar table stuck before or after a word -> the word; heads of one lemma merged
   joined       Chinese and Japanese: a head no dictionary of the language has that splits into two pieces that are, out
-  twins        Chinese: the same word in the two scripts counted once (lib/lang/zh.simplified.json); the head keeps
-               `scripts` {traditional, simplified} where the table pairs every character one to one
+  twins        Chinese: the same word in the two scripts counted once, where scripts.py pairs the two spellings surely
+               (lib/letters.py variants without a label); two spellings it only guesses at (发: 發 髮) stay two heads
   cut note     Japanese: a head of 1-2 kana, or one met only as 1-2 kana, is MARKED (`cut_note`) for the writer's skip
                rule, never thrown here
 Then: ranks, the count's record (ledger.add_count: id, when, engine commit, collections, pairs, steps, the gaps of
@@ -136,30 +136,20 @@ def clean(code, heads):
         j = [h for h in out if not (len(h["head"]) >= 2 and h["head"] not in ent and simp(h["head"]) not in ent and any(
             h["head"][:i] in ent and h["head"][i:] in ent for i in range(1, len(h["head"]))))]
         steps.append({"step": "joined", "removed": len(out) - len(j)})
-        groups, order = {}, []
+        import scripts
+        listed = {h["head"]: h for h in j}
+        out, done, pair = [], set(), {"met in both": 0, "paired": 0, "a guess": 0, "the same in both, or none known": 0}
         for h in j:
-            k = simp(h["head"])
-            if k not in groups:
-                groups[k] = []
-                order.append(k)
-            groups[k].append(h)
-        out, pair = [], {"met in both": 0, "by the table": 0, "same in both": 0, "no pair": 0}
-        for k in order:
-            hs = groups[k]
-            m = merged(hs[0]["head"], hs)
-            trad = [h["head"] for h in hs if h["head"] != k]
-            if trad:
-                m["scripts"] = {"traditional": trad[0], "simplified": k}
-                pair["met in both"] += 1
-            elif all(not rev.get(ch) for ch in k):
-                pair["same in both"] += 1
-            elif all(len(rev.get(ch, ())) <= 1 for ch in k):
-                m["scripts"] = {"traditional": "".join(next(iter(rev[ch])) if rev.get(ch) else ch for ch in k), "simplified": k}
-                pair["by the table"] += 1
-            else:
-                pair["no pair"] += 1
-            out.append(m)
-        steps.append({"step": "twins", "merged": sum(len(v) - 1 for v in groups.values()), "scripts": pair})
+            w = h["head"]
+            if w in done:
+                continue
+            got = scripts.of(w)
+            other = [v for v in (got.get("scripts") or {}).values() if v != w and v in listed and v not in done]
+            done.update([w] + other)
+            out.append(merged(w, [h] + [listed[v] for v in other]))
+            pair["met in both" if other else "paired" if "scripts" in got else "a guess" if "scripts_guess" in got
+                 else "the same in both, or none known"] += 1
+        steps.append({"step": "twins", "merged": len(j) - len(out), "scripts": pair})
     return out, steps
 
 

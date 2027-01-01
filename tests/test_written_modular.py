@@ -97,6 +97,20 @@ class AFileIsTheWholeDeclaration(MadeUp):
             v = self.answer(code, {"written": [r["head"] for r in rows]})
             self.assertEqual(sorted(v["written"]), sorted(r["head"] for r in rows), code)
 
+    def test_a_chinese_entry_is_found_by_either_script(self):
+        """The row's proof names the word in the two scripts: the one it is not written in finds it too, in the
+        source, the panel and the Vocabulary list; a row that names none answers to its head alone."""
+        two = json.dumps({"scripts": {"traditional": "看不慣", "simplified": "看不惯"}}, ensure_ascii=False)
+        write(self.data, "zh-en.written.tsv", [dict(row("看不惯", "cannot stand the sight of", 7, "zh-b01", pos="VERB"),
+                                                    proof=two)] + ZH)
+        for w in ("看不惯", "看不慣"):
+            got = owndict.entries("zh", w, written=True)
+            self.assertEqual([x["headword"] for x in got], ["看不惯"], w)
+            a = self.answer("zh", {"text": "我" + w + "他", "sentence": "我" + w + "他"})
+            self.assertEqual([(r["word"], r["written"][0]["headword"]) for r in a["written_rows"]], [(w, "看不惯")])
+            self.assertEqual(sorted(self.answer("zh", {"written": [w]})["written"]), [w])
+        self.assertEqual(owndict.entries("zh", "馬馬虎虎", written=True), [])
+
     def test_the_door_lists_it(self):
         import dictdoor
         write(self.data, "de-en.written.tsv", DE)

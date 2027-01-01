@@ -106,6 +106,8 @@ def bilingual(code, words):
         except Exception:  # noqa: BLE001
             ss = []
         for s in ss:
+            if s.get("origin") == "own":      # the own dictionary's, in the language itself: given as `own_dictionary`
+                continue
             d = (s.get("definition") or "")[:160]
             if (w, d) in seen:
                 continue
@@ -144,10 +146,19 @@ def heads(code, b):
     return [dict(h, count=cid) for h in L if h["head"] not in done][:BAND]
 
 
+def two_scripts(code, head):
+    """Chinese: {"scripts": ...} or {"scripts_guess": ...} of a head (scripts.py), worked out here: the frontier file
+    does not hold it, and the head written may be another than the head asked; {} for every other language"""
+    if code != "zh":
+        return {}
+    import scripts
+    return scripts.of(head)
+
+
 RESOLVED = {}
 CARRY = {}   # (code, band, file) -> items of earlier bands that lost their verdict, checked again here
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
-         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
+         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 
 
 def write(code, b):
@@ -172,7 +183,7 @@ def write(code, b):
                       "gaps": h["gaps"], "occ": h.get("occ"),
                       "sentences": [{"id": x["id"], "text": x["text"][:400], "trans": (x.get("trans") or "")[:400]}
                                     for x in sents],
-                      **({"note": h["cut_note"]} if h.get("cut_note") else {}), **({"scripts": h["scripts"]} if h.get("scripts") else {}),
+                      **({"note": h["cut_note"]} if h.get("cut_note") else {}), **two_scripts(code, h["head"]),
                       "dictionary": bilingual(code, words), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
     brief = open(os.path.join(common.PROMPTS, "writer.md"), encoding="utf-8").read()
     for k in range(0, len(items), PER):
@@ -345,8 +356,7 @@ def score(code, b):
             exs = None
         proof = {"ref": "written:%s:%s-b%02d" % (WRITER, code, b), "check": verdict, "checker": CHECKER,
                  "writer_effort": "low", "checker_effort": "low"}
-        if it.get("scripts"):
-            proof["scripts"] = it["scripts"]
+        proof.update({k: x for k, x in two_scripts(code, head).items() if k == "scripts"})   # of the head as written
         teach = x.get("teach") if x.get("teach") in ms else ms[0]
         rows.append([head, kind, parts, x.get("pos") or "", x.get("form_of") or "", " ; ".join(ms), x.get("when") or "",
                      x.get("own_sense") or "", proof, x.get("tag") or "", teach,
