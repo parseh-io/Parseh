@@ -1525,6 +1525,18 @@ WordChoice for a span.
 - **Grammar words** take a setting of the language (`MARKERS`: را → "(obj.)", the indefinite ی → nothing), or a
   candidate of at most two words from rung 1–3; never a definition. **Names** (Unit `sort` "name", or PROPN) are
   written by their sound, capitalised.
+- **The reading a translation says** (a0.8.11, `glossing._readings_said`, before the chooser). One spelling is often two
+  words (بکشید "pull", "kill"; الأم "respire thirstily", "mother"). Where no translation of the sentence says any meaning
+  of the word chosen, and one says a meaning of another word of the same spelling, in words no other unit says, the
+  sentence is read again with that word (`Guard.readings`, `glossunits.other_readings`: the look-up's and the parse's
+  readings, of the parse's part of speech). Where the look-up has only verbs and the parse has a noun of its own, or the
+  other way, the parse's word is taken (سرش: سر "head", no سرشتن "knead"). Nothing is changed where the two are of one
+  family (آزادی, آزاد), where the chosen word is said, or with no translation or no parse. A small word that is a meaning by
+  itself (also, why: `meant_alone` in the learner's language's row) counts as said where the translation has it; an
+  English comparative is said by its adjective. Read blind, what changed beside a0.8.11's written entries, on sentences
+  the rule was not made on (160 ar, 180 tr/hi/ja with one translator; 149 fa/ar/tr with two): 21 chunks, 17 better, 3
+  worse, 1 the same; wrong notes 19 → 7, and it rose in none. Most of it is Arabic (11 better, 2 worse; 12 → 3).
+  `READINGS = False` turns it off. Tests: `tests/smart/fn/glosses-readings.py`.
 - A sense whose label is in `STALE` loses to any other.
 - **The translator and the sentence model** (`lib/glosstranslate.py`). Only a translator that runs on the computer is
   asked (NLLB, quickmt: `runs: "server"`); each sentence once, kept in `lexicon/<key>-<gloss>.mt.db` with the

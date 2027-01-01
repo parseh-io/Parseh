@@ -662,6 +662,7 @@
     ],
     "new_lookup": false,
     "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"]},
+    "meant_alone": ["also", "too", "why", "how", "who", "when", "where", "all", "some", "just", "very"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
       "dict": ["bank", "", "noun", ["an institution that keeps money", "the land along a river"]],

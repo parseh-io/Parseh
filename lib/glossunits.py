@@ -669,7 +669,9 @@ def _sources_stamp(code):
 _GUARD = contextvars.ContextVar("glossunits_translation_guard", default=False)
 # A Guard given as `translation_guard` lets the pair's written entries of several words join too (lib/written.py), less
 # the heads in `refused`: those the caller found no translation of the sentence to say.  A plain True joins none of them.
-Guard = collections.namedtuple("Guard", "gloss refused")
+# `readings`: {(word index, headword)} a word is read as, where a translation of the sentence decides between the
+# readings of its spelling (other_readings, glossing._units_confirmed)
+Guard = collections.namedtuple("Guard", "gloss refused readings", defaults=(frozenset(), frozenset()))
 
 
 def _entries(code):
@@ -2375,6 +2377,11 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             _choose_lemma(code, w, words, R, L, gram, register)
             if w.get("_vowels"):
                 _ar_vowels_choose(w, strict)
+    for i, head in sorted(getattr(_GUARD.get(), "readings", ())):
+        if i < len(words) and not words[i].get("_name"):
+            hit = _reading_hit(code, words[i], head, register, L)
+            if hit is not None:
+                _front(words[i], hit, L)
     if L.script == "devanagari":
         for w in words:
             _nuqta_first(w)
@@ -3873,6 +3880,53 @@ def _front(w, h, L):
     if head:
         w["lemmas"] = [head] + [x for x in w["lemmas"] if x != head]
     w["pos"] = h.get("pos") or ""
+
+
+NOMINAL = ("noun", "adj")
+
+
+def _reading_hit(code, w, head, register, L):
+    """The look-up's hit of the word that has the headword `head`, else the dictionary's own entry of `head` (a lemma
+    only the parse gives), of the parse's part of speech first; None where the dictionary has none."""
+    fold = lookup._fold(head, L)
+    want = UPOS_POS.get(((w.get("_parse") or [None])[0] and w["_parse"][0].upos) or "", ())
+    for hits, own in ((w.get("_hits") or (), True), (_looked_up(code, head, register).get("hits") or (), False)):
+        got = [h for h in hits if lookup._fold(h.get("headword") or "", L) == fold and
+               (h.get("pos") or "") not in NAME_POS + ("character",)]
+        if got:
+            best = next((h for h in got if (h.get("pos") or "") in want), got[0])
+            return best if own else dict(best, note="", spoken={})
+    return None
+
+
+def other_readings(code, sentence, unit, analysis=None, variety=None, register=None, names=None, bounds=None, guard=False):
+    """THE OTHER READINGS OF A WORD that is a unit alone -> (its index, [(headword, contested)]): the headwords of one
+    word the look-up or the parse gives its spelling beside the one chosen, of the parse's part of speech (a noun and an
+    adjective are one here: خوشبخت, خوشبختی).  `contested`: the look-up's own readings are all verbs where the parse
+    has none (or the other way) and this one is the parse's own lemma (سرش: سرشتن's form by the table, سر + his by the
+    parse)."""
+    L = languages.get_or_default(code)
+    r = _kept(code, sentence, analysis, variety, register, names, bounds, guard)
+    w = next((w for w in (r or {}).get("words") or () if w["at"] == unit["span"][0]), None)
+    if w is None or not w.get("_parse") or w.get("_name") or w["grammar"] or w["never_gloss"]:
+        return None, []
+    want = UPOS_POS.get(w["_parse"][0].upos if w["_parse"][0].upos in ("NOUN", "ADJ", "VERB", "ADV", "PRON") else "", ())
+    want = NOMINAL if set(want) & set(NOMINAL) else want
+    hits = w.get("_hits") or []
+    mine = unit.get("lemma") or ""
+    plem = {lookup._fold(x, L) for x in _parse_lemmas(code, w)}
+    other = NOMINAL if "verb" in want else ("verb",)
+    none_fits = bool(hits) and all((h.get("pos") or "") in other for h in hits)
+    out = []
+    for head in dict.fromkeys(w["lemmas"]):
+        if not head or head == mine or " " in head:
+            continue
+        hit = _reading_hit(code, w, head, register, L)
+        if hit is None or (hit.get("pos") or "") not in want:
+            continue
+        fold = lookup._fold(hit.get("headword") or "", L)
+        out.append((hit["headword"], none_fits and fold in plem and fold[:2] == w["fold"][:2]))
+    return w["i"], out
 
 
 def _stem_fits(form, verb):

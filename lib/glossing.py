@@ -278,6 +278,10 @@ def _variants(gloss, word):
                     out.add(f.casefold())
         base = word[:-1] if word.endswith("e") else word
         out |= {word + "s", word + "es", word + "ed", word + "d", base + "ing", word + "ing"}
+        for want in ({"comparative"}, {"superlative"}):        # slower, slowest: slow
+            f = _form(gloss, word, "adj", want)
+            if f and " " not in f:
+                out.add(f.casefold())
         if word.endswith("y"):
             out |= {word[:-1] + "ies", word[:-1] + "ied"}
     else:                           # another learner's language: every form its own dictionary lists (dìssi, détto)
@@ -1182,6 +1186,9 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en",
             elif e["text"] in used:     # USES_VOTE: the translation uses it, by lemma («طول کشيد» طول کشیدن)
                 n = len([p for p in re.split(r"[\s\u200c]+", e["text"]) if p])
                 w.append(("translation", WEIGHTS["translation"] + 0.3 * (n - 1), e["text"] + " (by lemma)"))
+            elif upos in ("ADV", "ADJ", "PRON", "DET", "SCONJ", "CCONJ") and u.get("kind") != "grammar" and \
+                    _small_said(use_gloss, e["text"], [translation]):
+                w.append(("translation", WEIGHTS["translation"], e["text"]))    # نیز "also", چرا "why"
             linked = (u.get("_links") or set())
             if not (linked and set(hit) & linked):      # the links show one of its words, the rest beside it
                 hit = _found(use_gloss, e["text"], translation, linked) if linked else []
@@ -1213,6 +1220,18 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en",
 
 def _by_written(c):
     return {p["kind"] for p in c["eq"]["proof"]} == {"written"}
+
+
+READINGS = True         # a word's reading decided by what a translation says (_readings_said)
+
+
+def _small_said(gloss, text, tws):
+    """Does a translation say a meaning made only of small words: one that is a meaning alone (the learner's
+    language's row, `meant_alone`: also, why; an article or a preposition says nothing alone), or several standing together as written (no one, each other)?"""
+    small = re.findall(r"[^\W_]+(?:['’][^\W_]+)?", clean(text).casefold())
+    if not small or _content(gloss, text) or len(small) == 1 and small[0] not in languages.get_or_default(gloss).meant_alone:
+        return False
+    return any(tw[k:k + len(small)] == small for tw in tws for k in range(len(tw)))
 
 
 def _said_by(gloss, text, tws, taken=()):
@@ -4041,17 +4060,17 @@ def _written_confirmed(code, gloss, head, translations):
     return bool(said) and _table_confirmed(code, gloss, head, translations, said) is not None
 
 
-def _units_confirmed(code, gloss, translations, read):
+def _units_confirmed(code, gloss, translations, read, others=None):
     """The sentence's units by `read(guard)`, the pair's written entries of several words among them (lib/written.py)
     where a translation of the sentence says one of their meanings: one no translation says is refused and the
     sentence read again without it, so that its words are read as if the entry were not there -> (units, guard)."""
     import glossunits
     import written
     texts = [t for t in translations if t and t.strip()]
-    if not texts or not written.on(code, gloss):
+    if not texts:
         return read(True), True
     refused = frozenset()
-    while True:
+    while written.on(code, gloss):
         guard = glossunits.Guard(gloss, refused)
         us = read(guard)
         bad = set()
@@ -4063,8 +4082,62 @@ def _units_confirmed(code, gloss, translations, read):
                         not _written_confirmed(code, gloss, head, texts):       # (an inflected form's entry is its alone)
                     bad.add(head)
         if not bad:
-            return us, guard
+            break
         refused |= bad
+    else:
+        guard = True
+        us = read(guard)
+    got = _readings_said(code, gloss, us[0], texts, guard, others) if others else frozenset()
+    if got:
+        guard = glossunits.Guard(gloss if guard is not True else "", refused, got)
+        us = read(guard)
+    return us, guard
+
+
+def _meanings_of(code, gloss, head, variety=None):
+    import glosslexicon
+    return [e["text"] for s in glosslexicon.senses(code, gloss, head, variety) for e in s["equivalents"] if e.get("text")]
+
+
+def _kin(gloss, mine, other):
+    """Are two words' meanings of one family (freedom, free; beautiful, beauty)?"""
+    a, b = ({x[:4] for m in ms for x in _content(gloss, m) if len(x) >= 4} for ms in (mine, other))
+    return bool(a & b)
+
+
+def _readings_said(code, gloss, us, texts, guard, others):
+    """THE READING A TRANSLATION SAYS, {(word index, headword)}: a word whose chosen reading no translation of the
+    sentence says, in any of its meanings, is read as another reading of its spelling that one does say, in words no
+    other unit says (بکشید: کشتن "kill", no کشیدن "pull"); or as the parse's own word, where every reading of the
+    look-up's is another part of speech than the parse's (سرش: سر "head", no سرشتن "knead").  A reading whose meaning
+    is of the chosen one's family corrects nothing (آزادی "freedom", آزاد "free")."""
+    tws = [[re.sub(r"['’]s$", "", t[a:b].casefold()) for a, b in _tspans(t)] for t in texts]
+    alts, said = {}, {}
+    for i, u in enumerate(us):
+        if not u.get("lemma") or u.get("sort") == "name" or u.get("kind") in ("name", "grammar"):
+            continue
+        said[i] = [m for m in _meanings_of(code, gloss, u["lemma"], others["variety"]) if
+                   _said_by(gloss, m, tws) or _small_said(gloss, m, tws)]
+        if not said[i] and len(u.get("words") or ()) == 1:
+            at, more = others["of"](u, guard)
+            if more:
+                alts[i] = (at, more)
+    got = set()
+    for i, (at, more) in alts.items():
+        mine = _meanings_of(code, gloss, us[i]["lemma"], others["variety"])
+        taken = {tw[k] for j, ms in said.items() if j != i for m in ms for tw in tws for k in _found(gloss, m, tw)}
+        pick = None
+        for head, contested in more:
+            theirs = _meanings_of(code, gloss, head, others["variety"])
+            hit = [m for m in theirs if _said_by(gloss, m, tws, taken)]
+            if hit and not _kin(gloss, mine, hit):
+                pick = head
+                break
+            if contested and theirs and pick is None:
+                pick = head
+        if pick:
+            got.add((at, pick))
+    return frozenset(got)
 
 
 def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None, guard=True):
@@ -4290,7 +4363,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         table_ts += [glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
                      for pid in glosstranslate.others(code, gloss)]
     (us, wa), guard = _units_confirmed(code, gloss, table_ts, lambda g: _units_as_written(
-        code, sentence, analysis, variety, written, names or None, register, bounds, guard=g))
+        code, sentence, analysis, variety, written, names or None, register, bounds, guard=g),
+        {"variety": variety, "of": lambda u, g: glossunits.other_readings(
+            code, sentence, u, analysis, variety, register, names or None, bounds, g)} if READINGS and written is None
+        else None)
     _mark_not_names(code, us, not_names)
     spans = chunks or [[0, len(sentence)]]
     try:

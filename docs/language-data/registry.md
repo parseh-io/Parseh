@@ -28,6 +28,7 @@ What the language is called and how it is written:
 | `strip` | the marks a plain line leaves out (Arabic's and Persian's vowels) |
 | `vertical` | may be set in columns |
 | `noun_capitals` | every noun has a capital (German), so a capital is no sign of a name |
+| `meant_alone` | where this is the learner's language: its small words that are a meaning by themselves (*also*, *why*), so that a translation which says one says it; left out, a small word alone is no sign |
 | `verb_phrase` | how a verb phrase in its dictionary form looks (`verb`: the verb first or last; `ends`: how the form ends; `mark`: the word before it, English *to*; `same_as_finite`: German's infinitive is also a finite form; `carrier`: the words the translators are asked it in; `lead`: words an answer may open with): it is glossed as one, or marked as doubtful |
 | `duration_units`, `chapter_words` | its words for hours and minutes, and for *chapter* |
 

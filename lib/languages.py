@@ -272,6 +272,7 @@ class Lang:
         # that is a noun and a verb's form both (Macht, macht) is told apart by its capital, sentence by
         # sentence.  A language without the key writes its nouns small.
         self.noun_capitals = bool(d.get("noun_capitals"))
+        self.meant_alone = frozenset(d.get("meant_alone") or ())
         # the related language it was started from (newlang.py --like): whose
         # files the prompts for its prose show as the model
         self.like = d.get("like") or None
