@@ -9,7 +9,7 @@ says only what the others say, and where to find it there.
 ## 1. What it is, and who reads it
 
 Two readers, kept apart. `lib/writtensource.py` serves every place that *shows* an entry (the Dictionary door, the reader's panel, the
-Vocabulary list). `lib/written.py` serves the glossing engine, and is switched off (`WRITTEN_ENTRIES`). The file's name is its whole
+Vocabulary list). `lib/written.py` serves the glossing engine, for the pairs whose row of `lib/glosspairs.json` says `"written": true`. The file's name is its whole
 declaration: `fa-en.written.tsv` is Persian explained in English. No list of languages names it.
 
 A language with no file has no such source: no heading, no row, no request. A changed file is read afresh the next time it is asked; a Words
@@ -64,11 +64,11 @@ by language.
 
 ### What is left, language by language
 
-- **All**: an entry acts in the glossing only where no source gave any English, so it cannot correct the misfit it was written for. This is
-  the first thing to change before any switch is measured again.
-- **Persian, Arabic**: complete to the rule. Measured with the switch on, and off: the bar was not met for Persian (*wrong* rose in 3
-  of 60 sentences), and Arabic's changed too little to matter.
-- **Turkish, Hindi**: complete to the rule; not measured with the switch on.
+- **Persian, Arabic, Turkish, Hindi, Japanese, Catalan**: the switch is on since a0.8.11: an entry corrects a meaning of the
+  dictionary where a translation of the sentence says it. The numbers are in the runbook, "Before the switch".
+- **The others**: the switch is off until the pair's own measure has passed. An entry is shown in the Dictionary door and the panels all
+  the same.
+- **Persian, Arabic, Turkish, Hindi**: complete to the rule.
 - **Japanese**: written to the ruler in a0.8.11, on a word list cut and counted again.
 - **Chinese**: complete to the rule (a0.8.11); not measured with the switch on. Its phrases are in the Dictionary and the reading help,
   not in a Words pack: a sentence written without spaces is cut by the dictionary's words, and a phrase it lacks is never one.

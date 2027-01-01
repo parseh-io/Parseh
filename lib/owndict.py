@@ -181,7 +181,7 @@ def _bilingual_sources(code):
 # gets it -- written=True every file of the language, written="<gloss>" the file of that pair alone -- (sources,
 # entries, units, starting, entry of its ids): the Dictionary door, the word panel and Vocabulary,
 # the Words door's pack builder.  Every other caller -- the glossing engine above all -- sees the sources exactly as
-# before; the engine's own use of the file is lib/written.py's WRITTEN_ENTRIES, a separate switch, off.
+# before; the engine's own use of the file is lib/written.py's, a separate switch, the pair's.
 # within a call that asks for the written database's own part (entries, starting, units with written=True): every
 # other source is left out, so its part is read once, by itself, and the others' as without the flag
 _ONLY_WRITTEN = contextvars.ContextVar("owndict_only_written", default=False)

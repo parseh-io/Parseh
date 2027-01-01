@@ -155,7 +155,9 @@ its next write. Sync carries the file with the book (`lib/syncunits.py`).
 
 `lib/glosslexicon.py` (schema and signatures now, built by `core` after `dict`). One SQLite file per language and
 learner's language, `lexicon/<key>-<gloss>.db`, made on the computer, never synced, a word compiled the first time a
-book, a video or a pack needs it. `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
+book, a video or a pack needs it. One Parseh at a time makes the file or writes a word in it (`lib/onewriter.py`: a
+lock the system itself takes back when a process ends, killed or not, on Windows too; `words/<pair>` is written under
+one as well). `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
 `meta` when compiling changes, so a word compiled before is compiled again when next asked. The folder is the
 install's own, like `dict/`: never shipped, never updated over. A launcher running Parseh from a copy (a test's server)
 points it with one variable, `PARSEH_LEXICON_DIR`, and every file of it follows: the lexicon, the translations'
@@ -672,36 +674,38 @@ none does (it points past it at times: cattle's table at the figurative "people 
 fa 21, tr 59, ar 46, hi 28, de 106, fr 147, es 219, it 97, ca 45, mostly the vulgar and the slurs, with some
 plain terms the tables label derogatory (banana republic, police state).
 
-**Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
-from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
-an LLM wrote ONCE, for heads no source on the computer gives in English, shipped as plain data. Two classes: (a) a
-head a dictionary defines in its own language only (Persian Wiktionary), where the writer translates that
-definition's sense; (b) a pair no source lists (a noun or adjective with a light verb, a preposition with a word),
-drawn from the sentence collections by count and by how tightly the two go together. The writer sees the head,
-the definition where there is one and four collection sentences with their English, never a sentence of a book
-or video of the owner's. Two writers answer apart; an entry is kept only where both call it a unit, both say the
-head in those sentences is mostly this word (not a name, not a piece of another word), and each one's first
-meaning is among the other's. A written meaning fills an ABSENCE only (a head or unit with no English from any
-source), never displaces or reorders one a source gives, and carries the mark `written`. The file, one per pair,
-`<code>-<gloss>.written.tsv` in `written.DIR` (None until the integration decides where they ship): a header, then
-one row a head, tab-separated `head pos meanings tag class agreement`; meanings joined by " ; ", commonest first;
-tag colloquial | vulgar | literary | empty; class a | b; agreement "same first" | "first among". The head is
-written as a dictionary writes it (the infinitive «دست کردن», a preposition pair with the ezafe unwritten, کسی /
-چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
-head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
+**Written entries (`lib/written.py`, a pair's own switch).** The one exception to "a meaning comes from a source,
+never from us", reopened by the owner on condition it is measured before anything is kept: entries an LLM wrote ONCE,
+shipped as plain data (`data/written/<code>-<gloss>.written.tsv`; how they are made and checked:
+[written-database.md](written-database.md)). The switch is `"written": true` in the pair's row of
+`lib/glosspairs.json`, set only where the measure of written-database.md "Before the switch" passed; a pair without it
+reads none of them. `written.WRITTEN_ENTRIES`, `DIR` and `BESIDE_SOURCES` are a test's or a tool's override.
 
-**A written sense beside sourced ones (the written-senses database, OFF: `written.BESIDE_SOURCES`, under
-`WRITTEN_ENTRIES`).** What the pilot found missing is mostly a sense of a word the stores already know, an expression
-or a form, so with this switch on a head's written entries are read even where a source gave it English. Its file
-has the database's fourteen columns, read by the header's names: `head kind parts pos form_of meanings when
-own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells), and a file of the first
-seven still reads. Each row is a sense of origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its tag
-the labels, its checked example the example; where `own_sense` names an own sense the word holds, its meanings go
-to that sense instead. Each meaning is an equivalent of trust 8 with one proof of kind `written`, ref `<proof.ref>
-<check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
-parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
-and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
-both lines, byte-equal). `tests/test_written.py`, `tests/smart/fn/glosses-lexicon.py`.
+What an entry may do in a gloss:
+
+- **Fill an absence.** A head no source gives in English has the entry's meanings; a unit of several words only where a
+  translation of the sentence says one of them (else it is read in its words: موفق شود is no "to manage").
+- **Correct a meaning a source gives** (a0.8.11, `glossing._written_first`, after the vote). The written meaning is the
+  word's only where a translation of the sentence says it, in words no other unit says, and none says a meaning of the
+  sources; never where the entry itself begins with the source's meaning (it confirms it: رفتن "to go ; to get
+  (somewhere)"), nor where its part of speech is not the parse's. A meaning of small words alone (هیچ کس "no one") is
+  said where they stand together as written. In every other case the written meanings come after the sources', among the
+  word's other meanings.
+- **Make one unit of several words** (قرار داشتن "to be located"), only where a translation says one of its meanings:
+  `glossing._units_confirmed` gives `glossunits` a `Guard(gloss, refused)`, and a head no translation says is refused and
+  the sentence read again without it, so its words are read as if the entry were not there. A read with no translation
+  (the chunker's, the Words door's) joins none, whatever the switch.
+
+In the lexicon each row is a sense of its own, origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its
+tag the labels, its checked example the example; each meaning an equivalent of trust 8 with one proof of kind
+`written`, ref `<proof.ref> <check>[:<checker>]`. A word whose meaning is a written one alone is named in the chunk's
+stored doubt (`written_sense`). The stamp's `written=` holds the file's name, time and size and the batches read, so a
+new band compiles that pair's heads again. The database's columns are read by the header's names: `head kind parts pos
+form_of meanings when own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells;
+`own_sense` names a row of the own dictionary as it was built then, so nothing is read by it here); a trial file's
+first seven columns still read. `written.entries(code, gloss, head)` gives a head's rows, `written.heads` the whole
+table, `written.units` a unit from any of its parts. `tests/smart/fn/glosses-written.py`, `tests/test_written.py`,
+`tests/smart/fn/glosses-lexicon.py`.
 
 ### C. The compiled lexicon (`core`)
 
@@ -732,7 +736,11 @@ How each rung is read, for one headword (a word, or a unit's lemma):
    equivalent (`head`, "God" of "God, seen as…", is left alone), `equivalents` gives its pieces; an own definition's
    synonyms are `glossline.synonyms(definition, code)`. `RULES = 2 + glossline.RULES`: a new reading compiles again.
 4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
-   looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
+   looked up in the bilingual dictionary (its first live line), depth one. A word of the definition that is only a form
+   of a verb there gives nothing to a head that is no verb (a0.8.11, `_explains`), unless the two end alike (برخاسته «ایستاده»: stood up): Turkish explains an adverb by a converb
+   (nöbetleşe «Değişerek»), and "to change" is another meaning. Read blind, on 140 fresh sentences that hold such a word
+   (tr 83 heads, hi 8, fa 6, de 2, es and fr 1; one translator): 27 passages changed, 17 better, 4 worse, wrong 25 → 12.
+   With two translators: 25 passages, 16 better, 6 worse, wrong 24 → 13. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
 
 5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 is the translator's
@@ -765,6 +773,14 @@ lost; the doubt's judgement keeps `lost`.
 
 **A word nothing explains** (`glossing.GAP_SHOWN`) stands in a composed line as `[…]`, and the chunk is `unread` and weak. Its
 sound is never printed for it (`SOUND_NEVER_MEANING`); until a0.8.10 it was left out with no mark.
+
+**An expression said word for word** (`glossing._in_pieces`, a0.8.11). گرگ و میش is twilight, and a translator may say "the wolf
+and the sheep"; شیر آب is a tap, not "water with milk". A line that says none of the meanings of a dictionary's expression and the
+meanings of two of its words is refused like one that lost a word: the other translator's line stands where it says the
+meaning, else the chunk's own words do. Never for a verb, whose light verb's own meaning is often said. Fresh sentences that
+hold an expression, 220 in five languages: two lines changed, both better (böses Erwachen "a bad wake-up call", now "a rude
+awakening"; rat de bibliothèque "a library rat", now "a bookworm"). A composed English line says "a" or "an" by the word after it
+(`_articles`).
 
 ### D. Units and endings (`units`)
 
@@ -907,6 +923,13 @@ written in two words is the same name (विश्व मोहन). **For core
 video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or
 video and pass it to every `units(..., names=)` of it, adding the translation's own Latin names as before. Run it
 again when sentences are added. A word taken as a name so is a name in every sentence of that book.
+
+**A dictionary's word the translation has as a name (a0.8.11).** تام is an adjective of the dictionary ("complete") and
+مری a noun ("oesophagus"): beside "Tom" and "Mary" they were glossed so. Where no meaning of the word is said by a
+translation, and a capitalised word there is a name of the learner's dictionary with the word's own consonants, the
+word is that name. Never a verb or a pronoun (کن is no Ken), nor a capital that only opens the sentence, unless the
+word written small is a mere noun or verb (Tom). Over public pairs' own translations it makes about 86 words of 15,000
+Persian ones names, 82 of them rightly, and 238 of 14,100 Arabic ones, 237 rightly. Fresh sentences that hold such a word: 49 passages better, 0 worse, wrong 49 to 3 with one translator; 48 and 0, wrong 48 to 4 with two.
 
 **A capital with a common meaning is a word (S-day-names).** A capitalised word whose dictionary entry, spelled so,
 gives first a day, a month, a language, a people or a festival (January, June, English, French, Christmas; Natale,
@@ -1082,6 +1105,14 @@ and obj, the third person only where it says an owner's Nom and no obj, and both
 on the participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the
 past subjunctive; بودن names nothing. A participle before شدن is `passive`, شدن naming its own tense (نوشته شده
 بود). ب and a present stem with no person's ending is the imperative (بگیر), not the subjunctive the note merges in.
+
+**Persian's future, passive and «not» (a0.8.11).** The future's verb (`future` in the language's data) is no «want»: من خواهم
+رفت is "I will go", نخواهم توانست بیایم "I will not be able to come", and the verb it parts is found whole (بر خواهم گشت:
+برگشتن). A participle and شدن (`passive` in the data) are one passive verb with شدن's tense, person and «not»: کشته خواهد
+شد "will be killed", می‌تواند خورده شود "can be eaten"; until then they were "is killed became". A noun and شدن that only شدن's future parts are still one verb (انتخاب خواهیم شد "we will be
+chosen"). The participle's own «not» was lost in every perfect (ندیده بودم: "had seen", its opposite), and a present whose form the dictionary gives without a person
+was always «they» (می‌تواند). Fresh Persian sentences, blind readers, passages changed: the future and the passive
+with no translator 83 better, 0 worse, wrong 69 to 16, with one 65 and 1, wrong 25 to 10, with two 76 and 2, wrong 34 to 9; the negative participles and the persons with none 74 and 1, wrong 75 to 23, with one 97 and 1, wrong 96 to 14, with two 95 and 2, wrong 95 to 14.
 
 **Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
 of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written
@@ -1260,10 +1291,11 @@ after a number other than یک (بیست بار به شما خواهند گفت)
 tells a noun's ezafe glide (پای چاشت: پا), and names the homograph it belongs to (لای: لا «fold»). The
 dictionary's spoken participle (اومده, وایساده) with بود is the pluperfect; a placeholder (کسی, چیزی) is never
 filled by an adverb (به اینجا آمد is no به کسی آمدن); a participle written onto the noun before it is the compound
-adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lane dict's trial, lib/written.py): with its switch on, the
-written heads of several words are one more list of entries, read as a dictionary's (split forms, را, the ezafe's
-complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with the
-switch off, or no lib/written.py, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
+adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lib/written.py): under a `Guard` (the
+caller confirms each against a translation) the pair's written heads of several words are one more list of entries,
+the last (a head another source gives is read as it was), read as a dictionary's (split forms, را, the ezafe's
+complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with none, or
+the pair's switch off, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
 of several words English Wiktionary's translation tables give and no entry table holds (به نظر رسیدن, بعد از ظهر)
 are one more list, read the same way; a head whose last word is a verb of the dictionary is a compound verb, the
 rest a phrase; the unit's `source` "translation table". They join only in a read whose caller confirms each such
@@ -1479,7 +1511,16 @@ same, and 20 of 20 hyphen partings better.
 
 **Entries and grammar from other lanes.** A written entry's part of speech, a UD tag as lib/written.py writes it
 (VERB, ADV), is read as the dictionary's (verb, adv). The grammar lane's compound prepositions
-(glossgrammar.compounds) are kept whole even where they end in a preposition (Catalan davant de). A grammar word
+(glossgrammar.compounds) are one unit since a0.8.11 (`GRAMMAR_COMPOUNDS`): بالرغم من is "despite", not "to force" and
+"of". They are kept whole even where they end in a preposition (Catalan davant de). Read blind on 146 fresh sentences
+that hold one (ar, fa, hi, de, fr, ca, it; one translator): 72 passages changed, 71 better, 1 worse, wrong notes 44 → 13. With two translators: 71
+changed, 48 better, 2 worse (both به صورت before an adjective: "in a … way", never "in the form of"), wrong 41 → 14.
+A possessive holds the first word of one in itself (Hindi उनके is "of them"; the grammar data's `holds`), so what stands
+after उनके, मेरे, अपनी is the compound postposition the dictionary has with के or की before it, and not its words one by one:
+उनके बारे में is "about them", never "time", and मेरे लिए "for me", never "to take" (`_held_compounds`). Read blind on 90 fresh
+Hindi sentences that hold one: one translator, 86 passages changed, 84 better, 1 worse, wrong notes 15 → 5; two translators, 86
+changed, 85 better, 1 worse, wrong 16 → 5.
+A grammar word
 whose own rows are a character's never takes for its class another word's alternative spelling (才, never 儕).
 
 **What I would change in the contract** (lane `core` decides):
@@ -1521,6 +1562,19 @@ WordChoice for a span.
 - **Grammar words** take a setting of the language (`MARKERS`: را → "(obj.)", the indefinite ی → nothing), or a
   candidate of at most two words from rung 1–3; never a definition. **Names** (Unit `sort` "name", or PROPN) are
   written by their sound, capitalised.
+- **The reading a translation says** (a0.8.11, `glossing._readings_said`, before the chooser). One spelling is often two
+  words (بکشید "pull", "kill"; الأم "respire thirstily", "mother"). Where no translation of the sentence says any meaning
+  of the word chosen, and one says a meaning of another word of the same spelling, in words no other unit says, the
+  sentence is read again with that word (`Guard.readings`, `glossunits.other_readings`: the look-up's and the parse's
+  readings, of the parse's part of speech). Where the look-up has only verbs and the parse has a noun of its own, or the
+  other way, the parse's word is taken (سرش: سر "head", no سرشتن "knead"). Nothing is changed where the two are of one
+  family (آزادی, آزاد), where the chosen word is said, or with no translation or no parse. A small word that is a meaning by
+  itself (also, why: `meant_alone` in the learner's language's row) counts as said where the translation has it; an
+  English comparative is said by its adjective. Read blind, what changed beside a0.8.11's written entries, on sentences
+  the rule was not made on (160 ar, 180 tr/hi/ja with one translator; 149 fa/ar/tr with two): 21 chunks, 17 better, 3
+  worse, 1 the same; wrong notes 19 → 7, and it rose in none. Most of it is Arabic (11 better, 2 worse; 12 → 3). Read again on 360 fresh
+  Persian and Arabic sentences drawn by chance (one translator): 13 chunks changed, 11 better, 2 worse, wrong 14 → 5.
+  `READINGS = False` turns it off. Tests: `tests/smart/fn/glosses-readings.py`.
 - A sense whose label is in `STALE` loses to any other.
 - **The translator and the sentence model** (`lib/glosstranslate.py`). Only a translator that runs on the computer is
   asked (NLLB, quickmt: `runs: "server"`); each sentence once, kept in `lexicon/<key>-<gloss>.mt.db` with the
@@ -1664,6 +1718,16 @@ translated wrongly too often.
   its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
   character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
   suffix's or a prefix's where it has a word's (本 book, never "falcons").
+- **A word of one character is its page** (a0.8.11, `_character_words`). The Chinese dictionary files 你, 三, 走, 會 under
+  "character", so the rule above threw their meanings away, and what was left came from the English tables alone (你
+  "thee", 三 "statues"). Where the language's row says `characters_are_words`, that page's senses are the word's, in this
+  order: the one the grammar data says the word has (會 "can", on a page that begins with "union"), then one it only allows (讓 "let", then "by"), the one both
+  dictionaries give, the page's own order, and last what is regional, literary or old. Which of the page's entries the
+  line's cutter met first is no witness there. Read blind on fresh Chinese sentences, 120 a set,
+  together with a0.8.11's other Chinese change, a simplified word's traditional pages: one translator, 121 passages changed, 84
+  better, 12 worse, wrong notes 126 → 63; two translators, 122 changed, 83 better, 7 worse, wrong 103 → 51 (this set had been
+  read once while the order was being made). Still wrong: a character whose first meaning is the rare one (次
+  "second", 像 "image"), and 有 "many" where the translation says "many" for 很多.
 - **The voc line and the verb group** (turn 9). A verb's form is named in the voc line only beside a verb's meaning
   (درود greeting, never "greeting (he, she, past)"); a compound verb no entry heads takes its words' sounds (گردن زدن
   gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
@@ -1939,21 +2003,40 @@ A joint pair with no translator here still records nothing: its page says which 
 form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in
 `lib/languages.json` says where the verb stands and how the form ends), it is glossed as one verb phrase if
 
-1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; or
-2. two translators, each asked for it inside the language's carrier («برای {}», "for …"), both answer with an infinitive
-   phrase that names one of its words, and agree on the verb and on half of their content words or more.
+1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; else
+2. two answers that name one of its words agree on the verb and on half of their content words or more. The answers are
+   the line as it was made, the sentence's translations, and each translator asked once more with the phrase inside the
+   language's carrier («برای {}», "for …"), one by one and only while no two agree; else
+3. (glosses in English) the first such answer alone, or the line's own words. The chunk is then marked as doubtful; else
+4. (glosses in English) where the caller says the text is a dictionary's item (`context["item"]`: the pages that gloss a
+   dictionary, `lib/texts.py`) and the line says somebody did it: no line.
 
-"They complained." is then "to complain". Read blind on 400 fresh items of dictionary text (20 changed): 15 better,
-none worse, 5 the same, wrong 4 → 0. Two forms measured before it, which also put the phrase together from its words'
-meanings, failed (the second: 13 better, 16 worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off
-for a run. The record says `spoke: "verbphrase"` and `verb_phrase: {"verb", "way", "by"}`.
+**Nobody is in the phrase** (`subjectless`). A translator makes a subject up for an item that has none, so for a gloss
+language whose row says how to tell one (English: `subjects`, `possessives`, `persons`, `be`, `ahead`, `modals`, `light`,
+`not`) every answer is read without it: "They fell in love." and "I'm going to fall in love." are "to fall in love",
+"Close your eyes" is "to close one's eyes". What has no verb there ("It's a great way to …") or denies ("I'm not going to
+…") is no answer. The verb's base comes from the English dictionary; where that is not installed, from the irregular
+forms' table and the endings, a base only if a dictionary here names it ("to write").
+For a gloss language whose row says nothing of it, two translators must agree, as before.
 
-Where neither knows the phrase and the sentence's own translations do not agree either (پی افکندن), the line is as it
-was made and the doubt keeps `phrase: {"verb"}`. The page marks it ("no dictionary here has this verb phrase, and no two
-translations agree on it"), also where the division fell back, and the review by an AI assistant reads it before every
-other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line is not asked this, so
-this mark is never drawn there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
-finite one, or has no mark of its own.
+**Arabic, Japanese, Chinese**: their dictionary form is a finite one or has no mark of its own, so `verb_phrase` has
+`"item": true`: read only where the caller says it is an item, and not where a word of `subject` (は, が, も) stands in it.
+
+Read blind by two readers on 264 fresh items of dictionary text, 24 a language, one translator installed (a0.8.11): 169
+lines changed. Where an invented "they" counts as wrong: 125 better, 3 worse, wrong 99 → 45; by the meaning alone: 117
+better, 11 worse, wrong 57 → 44. They rose by one in one language for each reader
+(Spanish 1 → 2; Catalan 4 → 5). Two translators, one reader: 172 passages changed, 133 better, 12 worse, wrong 89 → 44, and
+in no language more. What is still wrong is the translator's word
+("to prepare the urine" for *preparare l'ordito*), which one translator alone cannot show.
+Two forms measured before, which also put the phrase together from its words' meanings, failed (the second: 13 better, 16
+worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off for a run. The record says
+`spoke: "verbphrase"` and `verb_phrase: {"verb", "way", "by"}`, `way` being entry, translators, translator, translation
+or none.
+
+The mark ("no dictionary here has this verb phrase, and no two translations agree on it", the doubt's
+`phrase: {"verb"}`) is on every line of 3 and 4, and on a phrase whose line stayed as it was made; also where the
+division fell back. The review by an AI assistant reads it before every other doubt. A right gloss can be marked so. A pair
+on the old line is not asked this, so this mark is never drawn there.
 
 ### I. The pages (`pages`)
 

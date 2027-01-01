@@ -33,6 +33,7 @@ if HERE not in sys.path:
 import glossline                                                # noqa: E402
 import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
+import onewriter                                                # noqa: E402
 import langstamp                                                # noqa: E402
 
 LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or os.path.join(ROOT, "lexicon")   # a launcher's copy points it (docs/glossing.md)
@@ -85,8 +86,8 @@ EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را f
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
          "written": 8}
-# Trust 8: a written entry (dict's trial, written.WRITTEN_ENTRIES): an LLM's entry, read only where no source gave
-# the word English; below every source, marked "written" in every count.
+# Trust 8: a written entry (lib/written.py, the pair's own switch): an LLM's entry, below every source, marked "written"
+# in every count; glossing._written_first says when it is the word's meaning over a source's.
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
 ORIGINS = ("own", "bilingual", "en", "pack", "corpus", "written")
@@ -269,7 +270,7 @@ def sources_stamp(code, gloss):
         pass
     try:
         import written
-        if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
+        if written.on(languages.get_or_default(code).code, gloss):  # off: the stamp as it was, nothing compiled again
             parts.append("written=" + written.stamp_part(languages.get_or_default(code).code, gloss))
     except ImportError:
         pass
@@ -279,6 +280,16 @@ def sources_stamp(code, gloss):
 # ------------------------------------------------------------------ the store
 _LOCK = threading.RLock()
 _CONNS = {}
+_WRITERS = {}
+
+
+def _writer(path):
+    """The lock of a lexicon's file against another Parseh on this folder (lib/onewriter.py): held while the file is
+    made and while a word is written, always inside _LOCK."""
+    got = _WRITERS.get(path)
+    if got is None:
+        got = _WRITERS[path] = onewriter.Lock(os.path.join(os.path.dirname(path), ".%s.lock" % os.path.basename(path)))
+    return got
 
 
 INDEXES = """
@@ -295,6 +306,13 @@ def _open(code, gloss):
         if c is not None and os.path.isfile(path):
             return c
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        with _writer(path):
+            return _opened(path, code, gloss)
+
+
+def _opened(path, code, gloss):
+    """_open's making and opening of the file, with its lock held."""
+    while True:
         new = not os.path.isfile(path)
         c = sqlite3.connect(path, check_same_thread=False)
         c.row_factory = sqlite3.Row
@@ -308,7 +326,7 @@ def _open(code, gloss):
         elif (c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() or ["0"])[0] != str(LEXICON_FORMAT):
             c.close()                   # another shape: made again, it is only a cache of the sources
             os.unlink(path)
-            return _open(code, gloss)
+            continue
         if not new:                     # a file of before the two indexes gets them once (seconds on a big one)
             c.executescript(INDEXES)
         _CONNS[path] = c
@@ -485,6 +503,20 @@ def _bilingual_entries(code, text):
         out.append((r["id"], r["headword"], r["pos"] or "", [(ln, tags[i] if i < len(tags) else "")
                                                              for i, ln in enumerate(lines)]))
     return out
+
+
+def _explains(code, text, pos, syn):
+    """May `syn`, a word of `text`'s own definition that the bilingual dictionary has only as a form of a verb, give the
+    head that verb's meaning?  Where the head is a verb (its entry says so, or, giving no part of speech, every bilingual
+    entry it is a form of), or ends as `syn` does, two words made alike (برخاسته «ایستاده»: stood up).  Else AN INFLECTED
+    VERB IS NO SYNONYM (a0.8.11): Turkish explains an adverb by a converb (nöbetleşe «Değişerek») and an adjective by a
+    participle (takılı «Takılmış»), and the verb they belong to (to change, to stumble) is another meaning."""
+    if pos == "verb" or text[-1:] == syn[-1:]:
+        return True
+    if pos:
+        return False
+    import lookup
+    return {h.get("pos") for h in lookup.headwords(code, text)[:4]} == {"verb"}
 
 
 _LABEL_STOP = {"a", "an", "the", "of", "to", "in", "on", "or", "and", "for", "with", "as", "by", "at", "from", "that",
@@ -791,22 +823,15 @@ def _lemmas_in(lang, word):
 
 # ------------------------------------------------------------------ compiling one word
 def _written_sense(w, L, G, r):
-    """One row of the written-senses database as a sense (written.DATABASE): the own sense its `own_sense` names
-    where the word holds it, else a sense of origin "written", entry "<pair>:<batch>"; `when` its gov, the tag its
-    labels, the checked example its example.  Each meaning an equivalent of proof "written", ref "<proof.ref>
-    <check>[:<checker>]" (trust 8: last in its sense)."""
-    s = None
-    # distil writes the own dictionary's file name (tr.own.wiktionary:104694:0), owndict's ids its key (tr.wiktionary:104694)
-    own = (r.get("own_sense") or "").replace(".own.", ".", 1).rsplit(":", 1)
-    if len(own) == 2 and own[1].isdigit():
-        s = next((x for x in w.senses if x["origin"] == "own" and x["entry"] == own[0] and x["line"] == int(own[1])),
-                 None)
-    if s is None:
-        ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
-        s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
-                    pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
-                    examples=[ex] if ex else [],
-                    kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
+    """One row of the written-senses database as a sense of its own, origin "written", entry "<pair>:<batch>"; `when`
+    its gov, the tag its labels, the checked example its example (its `own_sense` names a row of the own dictionary as it
+    was built when the entry was written, so no sense of today's is taken for it).  Each meaning an equivalent of proof
+    "written", ref "<proof.ref> <check>[:<checker>]" (trust 8)."""
+    ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
+    s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
+                pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
+                examples=[ex] if ex else [],
+                kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
     pr = r.get("proof") if isinstance(r.get("proof"), dict) else {}
     ref = pr.get("ref") or "written:%s-%s" % (L.key, G)
     if pr.get("check"):
@@ -959,10 +984,10 @@ def _compile(code, gloss, text):
         got = None
     src_pos = {(p or "").split()[0] for _e, _h, p, _l in entries if p}
     for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
-        text = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))
-        held = w.find(text) or [x for lem in _lemmas_in(G, text) for x in w.find(lem)]
-        s = held[0] if held else w.sense("corpus", "", -1, definition=text)
-        w.give(s, text, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
+        said = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))     # (never `text`: the head)
+        held = w.find(said) or [x for lem in _lemmas_in(G, said) for x in w.find(lem)]
+        s = held[0] if held else w.sense("corpus", "", -1, definition=said)
+        w.give(s, said, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
         s["seen"] += e["count"]
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
@@ -984,16 +1009,18 @@ def _compile(code, gloss, text):
                 if syn == text:
                     continue
                 for _eid, _h, _p, lines in _bilingual_entries(code, syn)[:1]:
+                    if _p == "verb" and _h != syn and not _explains(code, text, s["pos"], syn):
+                        continue
                     live = [(ln, tg) for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
                     ln0, tg0 = live[0] if live else ("", "")
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
-    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning --
-    # unless written.BESIDE_SOURCES is on (the written-senses database): then beside them, last, trust 8
+    # a written entry (lib/written.py): beside the sources' senses, last, trust 8 (under a test's override with
+    # BESIDE_SOURCES off: only where no source gave the word English)
     try:
         import written
-        beside = written.beside()
+        beside = written.beside(L.code, G)
     except ImportError:
         written, beside = None, False
     if written is not None and (beside or not any(s["eq"] for s in w.senses)):
@@ -1093,7 +1120,7 @@ def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, forc
         kind = k or (row[1] if row else None) or next(
             (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
             "word" if len(t.split()) == 1 else "phrase")
-        with _LOCK:
+        with _LOCK, _writer(path_for(key, gloss)):
             _write(c, key, gloss, t, kind if kind in KINDS else "phrase", w, stamp)
             c.commit()
         done += 1
