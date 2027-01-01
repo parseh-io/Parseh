@@ -186,7 +186,7 @@ books and videos. A pack that came from another computer takes your titles in to
 
 The pair's page has a folded card, **Your books and videos**, with a line for each title:
 
-![The card Your books and videos of an Italian pair: two books and a video, each ticked, with its glossed chunks and the sentences the deck can ask, and under the book a button that names the words the deck does not have](shots/words-your-books.png){width=80 align=center}
+![The card Your books and videos of an Italian pair: two books and a video, each ticked, with its glossed chunks and the sentences the deck can ask, and under each a button that counts the words the deck does not have](shots/words-your-books.png){width=80 align=center}
 
 - **The tick.** A book or video glossed badly teaches wrong meanings, and videos are often glossed in a hurry. Every title
   is ticked until you untick it; then its sentences are neither asked nor shown, and its topic goes. Tick it again to

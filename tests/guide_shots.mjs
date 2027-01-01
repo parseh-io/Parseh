@@ -215,6 +215,8 @@ if not tag:
     if not (tmp / 'corpus' / 'it-en.words.db').exists():
         words_fixture.italian(str(tmp / 'corpus' / 'it-en.words.db')).close()
 import mobile_harness
+import serve
+serve.words_own_start()                 # the decks follow the shelf, as in a Parseh that is running
 mobile_harness.serve_it(tmp, port)
 `;
 // a hub whose own process binds its port first and keeps it (tests/lib/bindfree.py, THE PORT HELD) -> {proc, port}
@@ -1080,6 +1082,7 @@ import words_shelf_fixture as SF
 SF.book(sys.argv[1] + '/root/books')
 SF.video(sys.argv[1] + '/root/youtube/videos', *SF.GOOD, SF.GOOD_CHUNKS)`;
     await run([PY, '-c', PUT, WORK]);
+    await (await post('/words/api/shelf-read', {code: 'it', gloss: 'en', topic: 'book:cane-gatto'})).body?.cancel();
     const ctx = await context(DESK(900));
     try {
       const page = await newPage(ctx, {width: 900, height: 1200});
