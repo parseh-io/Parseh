@@ -22,7 +22,7 @@
   },
   "tools": "the agents had Read and Write only; each agent's tool record was read after it ended",
   "measures": "kept share (kept + mended over a band's heads) and tokens per kept entry, on the language's own bands: a development set, not a held-out one; no translator's quality is measured",
-  "recount": "ja-20270101-1151, by tools/written/cutcount.py: every pair (288,069), the words cut by the engine's cutter (SudachiPy, lib/words.py) and counted by dictionary form, the gap tested against the lemma's senses, the dictionary's expressions and the entries already written, English by headword (dict/en.db). The list moved from 4,252 heads to 3,521, and from 891 to 369 heads not yet asked above the ruler: what left are words the dictionary covers once the lemma is asked (住む: 520 gaps of 821 before), and pieces of other words (of the 141 heads once skipped as not a word, 3 are above the ruler). The count ja-20270101-1144, made a few minutes before with an earlier English key, was never drawn from."
+  "recount": "ja-20270101-1151, by tools/written/cutcount.py: every pair (288,069), the words cut by the engine's cutter (SudachiPy, lib/words.py) and counted by dictionary form, the gap tested against the lemma's senses, the dictionary's expressions and the entries already written, English by headword (dict/en.db). The list moved from 4,252 heads to 3,521, and from 891 to 369 heads not yet asked above the ruler: what left are words the dictionary covers once the lemma is asked (住む: 520 gaps of 821 before), and pieces of other words (of the 141 heads once skipped as not a word, 3 are above the ruler). The count ja-20270101-1144, made a few minutes before with an earlier English key, was never drawn from. Counted again as ja-20270101-1226, the same with the expressions a dictionary names without English (lane db-fa's rules on the cutter's lemmas: 55 listed, 2 above the ruler not asked yet)."
  },
  "rule": {
   "words": "Write bands of 300 heads in rank order. Stop at the first band whose last head has fewer than 0.05 gaps per 1,000 sentence pairs (the ruler). Stop a language early, and ask, if a band keeps under 0.3 of its heads (the floor).",
@@ -219,6 +219,73 @@
     "checkers": 463160,
     "total": 921938
    }
+  },
+  {
+   "band": 6,
+   "count": "ja-20270101-1226",
+   "ranks": [
+    262,
+    138
+   ],
+   "heads": 33,
+   "own_definitions_given": 33,
+   "written": 26,
+   "kept": 18,
+   "mended": 1,
+   "kept_share": 0.576,
+   "thrown": {
+    "adds nothing": 7
+   },
+   "skipped": {
+    "dictionary has it": 7
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ja-b06.c0.txt": "d0462b1dc5d490ab",
+    "ja-b06.w0.txt": "94332ca993a96f8d"
+   },
+   "asked_again": [
+    "できる",
+    "ところ",
+    "ほう",
+    "良い",
+    "中",
+    "気",
+    "一人",
+    "事",
+    "たち",
+    "とる",
+    "目",
+    "よる",
+    "度",
+    "みたい",
+    "関係",
+    "かなり",
+    "入れる",
+    "便り",
+    "いただける",
+    "当然",
+    "受ける",
+    "行う",
+    "困る",
+    "身",
+    "具合",
+    "腹",
+    "あげる",
+    "体",
+    "相手",
+    "役",
+    "点"
+   ],
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 111656,
+    "checkers": 101408,
+    "total": 213064
+   }
   }
  ],
  "differs_from_the_method": [
@@ -231,46 +298,47 @@
   "a0.8.11: the rules of the recount were tuned on the 900 heads of bands 1 to 3, a development set: of those the new list still holds above the ruler (the written entries not counted as known), 156 of 266 had been kept (0.586).",
   "a0.8.11: the checker of band 4 and on is Claude Opus 5.6. Of 40 items judged in a0.8.7 (24 kept or mended, 16 thrown; seed 8811) judged again blind, 34 fell on the same side; 6 of the 24 were now thrown, all as adding nothing, and 1 of the 16 kept: it is stricter on what adds.",
   "a0.8.11: a few heads of bands 1 to 3 skipped or thrown for a wrong cut are words on the recount (似る, 似合う, 得る, メール, 述べる, 加える, 引き起こす); they were not asked again.",
+  "a0.8.11: band 6 asks 31 heads a second time (its `asked_again`), those with 50 gaps or more of which their entry explained under a tenth: 17 got a second entry, the first ones stay.",
   "a0.8.11: two writers of band 4 started on an earlier list were stopped unanswered: about 480,000 tokens, in no band's tally."
  ],
  "stopped": {
-  "heads_considered": 1500,
-  "bands": 5,
+  "heads_considered": 1533,
+  "bands": 6,
   "ruler_on_newest_count": {
-   "count": "ja-20270101-1151",
+   "count": "ja-20270101-1226",
    "ruler": 0.05,
    "bands": 2
   },
   "frontier_heads_above_the_ruler": 0,
   "finished_on_newest_count": true,
-  "note": "Bands 1 to 3 were drawn from an earlier count; on the newest the ruler falls in its 2nd band of 300, and the ledger holds every head above it. What counts is frontier_heads_above_the_ruler, 0."
+  "note": "Bands 1 to 3 were drawn from an earlier count; on the newest the ruler falls within its first bands of 300, and the ledger holds every head above it. What counts is frontier_heads_above_the_ruler, 0."
  },
  "status": {
   "written": "to the ruler",
-  "line": "finished at the ruler 0.05 on 2027-01-01 (a0.8.11): bands 4 and 5 on the recount ja-20270101-1151, kept shares 0.473 and 0.457",
-  "expected": "nothing above the ruler; below it stops.py gives the cost of a lower one (at 0.03 one band more, about 127 entries and 0.9 M tokens)",
+  "line": "finished at the ruler 0.05 on 2027-01-01 (a0.8.11): bands 4 and 5 on the recount ja-20270101-1151, kept shares 0.473 and 0.457; band 6, a short one on ja-20270101-1226: the 2 expressions above the ruler and 31 heads asked once more, 0.576",
+  "expected": "nothing above the ruler; stops.py gives the cost of a lower one",
   "mended_before_band_4": [
    "The commonest verbs and adjectives are in the list (いる, ある, 言う, ない, する, 思う): the gap there is the dictionary's English against a free translation, not a meaning the dictionary lacks; most were thrown as adding nothing. Measure which of them the bilingual dictionary gives in full, and set those aside at the count, by a measured rule and not a list of the words.",
    "The lemma step takes a kana string the word cut left for the kanji word the dictionary files it under (になった → 担う, はあ, にな): a kana-only head may be lemmatised to a kanji headword only where the dictionary says the kana spelling is that word's own reading AND the sentence's English meets that word's sense."
-  ],
-  "next_time": "the expressions of several words an installed dictionary names without an English meaning are not counted yet for Japanese (the step of lane db-fa, tools/written/expressions.py)"
+  ]
  },
  "counts": [
   "ja-20261225-0941",
   "ja-20270101-1144",
-  "ja-20270101-1151"
+  "ja-20270101-1151",
+  "ja-20270101-1226"
  ],
  "totals": {
-  "kept_or_mended": 634,
-  "rows_in_data_file": 634,
-  "kept_share": 0.423,
-  "tokens": 4515294,
-  "tokens_per_kept_entry": 7122
+  "kept_or_mended": 653,
+  "rows_in_data_file": 653,
+  "kept_share": 0.426,
+  "tokens": 4728358,
+  "tokens_per_kept_entry": 7241
  },
  "files": {
   "data": {
    "name": "data/written/ja-en.written.tsv",
-   "sha256": "8efdb81b2ad4195e6ed745c570c30e3fa30affee845c747bdc1af4ebba89e428"
+   "sha256": "7b1f233f24d3895164c97cc8aa6b7917f133bbe6249c1078c5527d7e7dc4f59d"
   },
   "ledger": "tools/written/state/ja-en.ledger.tsv",
   "frontier": "tools/written/state/ja-en.frontier.tsv",

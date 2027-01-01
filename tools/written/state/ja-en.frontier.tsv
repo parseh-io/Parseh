@@ -1,6 +1,4 @@
 rank	head	gaps	occ	per1000	source	forms	examples
-262	誰一人	27	32	0.0937	expression	誰一人	tatoeba:pair:200633 tatoeba:pair:210187 tatoeba:pair:10718 tatoeba:pair:272573 tatoeba:pair:54506 tatoeba:pair:216038
-426	一年中	16	20	0.0555	expression	一年中	tatoeba:pair:108873 tatoeba:pair:133391 tatoeba:pair:144588 tatoeba:pair:108878 tatoeba:pair:164015 tatoeba:pair:127278
 604	何にも	11	13	0.0382	expression	何にも	tatoeba:pair:185255 tatoeba:pair:93592 tatoeba:pair:104500 tatoeba:pair:193232 tatoeba:pair:183756 tatoeba:pair:81105
 654	だいぶ	10	13	0.0347	alignment	だいぶ	tatoeba:pair:228468 tatoeba:pair:144953 tatoeba:pair:49656 tatoeba:pair:217128 tatoeba:pair:123431 tatoeba:pair:109607
 655	ちゃん	10	10	0.0347	alignment	ちゃん	tatoeba:pair:245520 tatoeba:pair:11416 tatoeba:pair:3138 tatoeba:pair:172892 tatoeba:pair:218578 tatoeba:pair:165751
