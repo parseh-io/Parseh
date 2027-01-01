@@ -54,9 +54,9 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
 - **Time.** Hours. Two pairs were built to measure it, on a fast desktop computer that was busy with other work too: Japanese took 2 hours,
   Turkish 4 and a half, and the first downloads some 15 minutes more. [The times of each step](#time) are below. A slower computer takes longer; how
   much was not measured. Persian was not built whole yet: its sentences are a larger download (314 MB, and Turkish's are 80), so give it a whole night.
-- **The internet**, for the first part, and again to publish. The first pair downloads about 7 GB: half of it is the English dictionary,
+- **The internet.** For the first part, and again to publish. The first pair downloads about 7 GB: half of it is the English dictionary,
   a third the sentence model. The next pairs use both again.
-- **For Turkish**, a C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
+- **For Turkish.** A C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
   Ubuntu, `xcode-select --install` on a Mac, on Windows
   Microsoft's free [C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with *Desktop development with C++* ticked. Only Linux
   was tried: if it does not work elsewhere, `--without analyzer` builds the pack without it.
