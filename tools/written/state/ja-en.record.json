@@ -145,6 +145,42 @@
     "checkers": 255440,
     "total": 777191
    }
+  },
+  {
+   "band": 4,
+   "count": "ja-20270101-1151",
+   "ranks": [
+    5,
+    497
+   ],
+   "heads": 300,
+   "own_definitions_given": 288,
+   "written": 300,
+   "kept": 122,
+   "mended": 20,
+   "kept_share": 0.473,
+   "thrown": {
+    "adds nothing": 157,
+    "invented": 1
+   },
+   "skipped": {},
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ja-b04.c0.txt": "ce5a0d0a1994276a",
+    "ja-b04.c1.txt": "12cce3f40aa5ca4d",
+    "ja-b04.w0.txt": "1c9d430f973e4f21",
+    "ja-b04.w1.txt": "c54331b405b74365"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 486527,
+    "checkers": 543508,
+    "total": 1030035
+   },
+   "checker_note": "judged by Claude Opus 5.6; bands 1 to 3 by Claude Opus 5.5. On 40 items of bands 1 to 3 judged by both (blind), 34 fell on the same side, 5.6 kept 19 where 5.5 had kept 24: a share judged by 5.6 reads a little lower than the same band judged by 5.5."
   }
  ],
  "differs_from_the_method": [
@@ -156,24 +192,25 @@
   "a0.8.11: bands 1 to 3 were drawn from count ja-20261225-0941, whose faults the recount mends; their kept share (0.394) is not comparable with the later bands'.",
   "a0.8.11: the rules of the recount were tuned on the 900 heads of bands 1 to 3, a development set: of those the new list still holds above the ruler (the written entries not counted as known), 156 of 266 had been kept (0.586).",
   "a0.8.11: the checker of band 4 and on is Claude Opus 5.6. Of 40 items judged in a0.8.7 (24 kept or mended, 16 thrown; seed 8811) judged again blind, 34 fell on the same side; 6 of the 24 were now thrown, all as adding nothing, and 1 of the 16 kept: it is stricter on what adds.",
-  "a0.8.11: a few heads of bands 1 to 3 skipped or thrown for a wrong cut are words on the recount (似る, 似合う, 得る, メール, 述べる, 加える, 引き起こす); they were not asked again."
+  "a0.8.11: a few heads of bands 1 to 3 skipped or thrown for a wrong cut are words on the recount (似る, 似合う, 得る, メール, 述べる, 加える, 引き起こす); they were not asked again.",
+  "a0.8.11: two writers of band 4 started on an earlier list were stopped unanswered: about 480,000 tokens, in no band's tally."
  ],
  "stopped": {
-  "heads_considered": 900,
-  "bands": 3,
+  "heads_considered": 1200,
+  "bands": 4,
   "ruler_on_newest_count": {
    "count": "ja-20270101-1151",
    "ruler": 0.05,
    "bands": 2
   },
-  "frontier_heads_above_the_ruler": 369,
+  "frontier_heads_above_the_ruler": 69,
   "finished_on_newest_count": false,
   "note": "Bands 1 to 3 were drawn from an earlier count; on the newest the ruler falls in its 2nd band of 300, most of whose heads the ledger holds already. What counts is frontier_heads_above_the_ruler."
  },
  "status": {
   "written": "not all",
-  "line": "recounted on 2027-01-01 (a0.8.11) with the two mends below as measured rules; bands 4 and 5 finish it at the ruler 0.05",
-  "expected": "369 heads not yet asked above the ruler: bands 4 and 5",
+  "line": "recounted on 2027-01-01 (a0.8.11) with the two mends below as measured rules; band 4 written; band 5 finishes it at the ruler 0.05",
+  "expected": "69 heads not yet asked above the ruler: band 5",
   "mended_before_band_4": [
    "The commonest verbs and adjectives are in the list (いる, ある, 言う, ない, する, 思う): the gap there is the dictionary's English against a free translation, not a meaning the dictionary lacks; most were thrown as adding nothing. Measure which of them the bilingual dictionary gives in full, and set those aside at the count, by a measured rule and not a list of the words.",
    "The lemma step takes a kana string the word cut left for the kanji word the dictionary files it under (になった → 担う, はあ, にな): a kana-only head may be lemmatised to a kanji headword only where the dictionary says the kana spelling is that word's own reading AND the sentence's English meets that word's sense."
@@ -185,16 +222,16 @@
   "ja-20270101-1151"
  ],
  "totals": {
-  "kept_or_mended": 355,
-  "rows_in_data_file": 355,
-  "kept_share": 0.394,
-  "tokens": 2563321,
-  "tokens_per_kept_entry": 7221
+  "kept_or_mended": 497,
+  "rows_in_data_file": 497,
+  "kept_share": 0.414,
+  "tokens": 3593356,
+  "tokens_per_kept_entry": 7230
  },
  "files": {
   "data": {
    "name": "data/written/ja-en.written.tsv",
-   "sha256": "d8cb420e2fadc84ddfb807d8967a725dc1a2201b57d4885facaac6251802d71b"
+   "sha256": "bbc94136e1eac80befb757431d98b745ad1dfb6d1d6317450541c066553f8b4c"
   },
   "ledger": "tools/written/state/ja-en.ledger.tsv",
   "frontier": "tools/written/state/ja-en.frontier.tsv",

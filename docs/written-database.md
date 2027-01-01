@@ -79,6 +79,7 @@ model judged each entry:
 **3. Writers and checkers.** `tools/written/prompts/dispatch.md` says how each agent is started.
 - **Writers.** One writer per file: `claude-sonnet-5-6`, effort low, following `writer.md`. A writer may skip a head and must say why (a name, a sense the dictionary already has, not a word).
 - **Checkers.** One checker per file: `claude-opus-5-6` (`claude-opus-5-5` for the bands written in a0.8.7; each later band's record entry names its `models`), effort low, strict and blind, following `checker.md`. A checker sees numbered items (k = 1…N) and gives a verdict for each number.
+- **Two checkers compared.** 40 Japanese items `claude-opus-5-5` had judged (24 kept, 16 thrown) were judged again, blind, by `claude-opus-5-6`: 34 on the same side, 6 of the 24 now thrown as adding nothing, 1 of the 16 now kept. A kept share judged by 5.6 reads a little lower than one judged by 5.5.
 - **Tools.** Both have Read and Write only. Each agent's tool record is read when it ends.
 - **Pace.** At most four writers and two checkers at once.
 
