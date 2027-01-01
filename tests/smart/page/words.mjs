@@ -129,11 +129,9 @@ page('words: the sentences fetched again', at('it-en'), async t => {
   t.lacks(core, /Basic concepts|1 more are/, 'in plain words: no "Basic concepts", no "1 more are"');
   t.eq(await t.count('[data-core] li'), 2, 'each meaning without a word is listed');
 });
-page('words: a pack behind its shelf', at('it-en, shelf moved'), async t => {
-  t.eq(await t.text('[data-pack-state="behind"]'), 'The pack is behind: your books and videos changed after the pack was built (\u2068Un video\u2069). It still works; build it again to bring it up to date.',
-    'a pack whose shelf moved is behind and names the video');
-  t.ok(await t.shown('[data-wd-build]'), 'Build it again is offered');
-  t.has(await t.text('[data-wd-build]'), /^Build it again/, 'and says so');
+// (until a0.8.11 this pack was behind: the books and videos are in a file of their own beside it now, lib/wordown.py)
+page('words: a pack that recorded its shelf is not behind for it', at('it-en, shelf moved'), async t => {
+  t.eq([await t.count('[data-pack-state="behind"]'), await t.count('[data-wd-build]')], [0, 0], 'books and videos that moved since ask for no build');
 });
 
 /* ---------------- the dictionary, fetched again, fetched first, refused */
