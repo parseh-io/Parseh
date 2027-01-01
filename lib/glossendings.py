@@ -463,6 +463,15 @@ def _fa_tense_by_shape(word, head):
     return None
 
 
+def _fa_not(word, head):
+    """A participle without its «not» (ندیده: دیده, نیامده: آمده), or the word itself: the head's own past stem has to
+    follow the ن, so that نوشته of نوشتن keeps its letter."""
+    past = head[:-1] if head.endswith("ن") else ""
+    if past and word.startswith("نیا") and past.startswith("آ"):
+        return "آ" + word[3:] if ("آ" + word[3:]).startswith(past) else word
+    return word[1:] if past and word.startswith("ن") and word[1:].startswith(past) else word
+
+
 def _fa_verb_form(note, table, word="", head="", tense=None):
     note = note or ""
     who = next((k for a, b, k in FA_PERSON if a in note and b in note), None)
@@ -505,6 +514,10 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
         w2 = w[2:] if w.startswith("می") else w
         stem_end = w2[len(head) - 1:] if tense in ("past", "past continuous") and w2.startswith(head[:-1]) else None
+        if tense == "present":          # می‌تواند: توان + د, he, never «they» (the stem's own ن before the د)
+            import glossforms
+            stem = glossforms._fa_stems(head)
+            stem_end = w2[len(stem[0]):] if stem and stem[0] and w2.startswith(stem[0]) else None
         for end, k in (("یم", "we"), ("ید", "you-pl"), ("ند", "they"), ("م", "I"), ("ی", "you"), ("د", "he")):
             if (stem_end if stem_end is not None else w).endswith(end) and len(w) > len(end) + 1:
                 who = k
@@ -512,6 +525,16 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         else:
             if tense in ("past", "past continuous") and stem_end == "":
                 who = "he"
+    if tense == "subjunctive" and word and word.startswith("ب") and not head.startswith("ب"):
+        # THE PERSON A SUBJUNCTIVE'S ENDING SPELLS, where its stem is known: the note merges several (بیاید: he, never
+        # «you»; بیایید: you)
+        import glossforms
+        stem, said = (glossforms._fa_stems(head) or ("", ""))[:2]
+        w = "آ" + word[3:] if word.startswith("بیا") and stem.startswith("آ") else word[1:]
+        rest = w[len(stem):] if stem and w.startswith(stem) else ""
+        if len(rest) > 1 and rest[0] == "ی" and glossforms._fa_vowel_end(stem, said):
+            rest = rest[1:]             # (the glide: بیا-ی-د he comes, بیا-ی-ید you come)
+        who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -608,6 +631,9 @@ def _persian(L, w, table):
     if perf:
         out["base"] = next((x.get("headword") for x in hits if (x.get("pos") or "") == "verb"), out.get("base"))
         out["form"] = ", ".join(table.get(x, x) for x in (perf[1], perf[0]) if x)
+        verb = lookup._fold(out["base"] or "", L).split(" ")[-1]
+        if _fa_not(word.replace(ZWNJ, ""), verb) != word.replace(ZWNJ, ""):
+            out["pieces"].append(_piece("-na-", "negative", table, written="ن"))    # ندیده بودم: I had NOT seen
         out["source"] = "rule"
         return out
     if (h.get("pos") or "") == "verb":
@@ -651,7 +677,8 @@ def _persian(L, w, table):
         joined = [lookup._fold(x, L) for x in w["word"].split(ZWNJ)]
         if len(joined) == 2 and joined[1] in FA_PERFECT_PERSON and joined[0].endswith("ه") and not prog and \
                 not w.get("_ezafe") and \
-                any(joined[0].lstrip("ن")[:-1] == p for p in _fa_past_stems(lookup._fold(h.get("headword") or "", L))):
+                any(joined[0].lstrip("ن")[:-1] == p or _fa_not(joined[0], p + "ن")[:-1] == p
+                    for p in _fa_past_stems(lookup._fold(h.get("headword") or "", L))):
             # A PERFECT WRITTEN WITH ITS ENDING APART (رفته‌اند, spoken اومده‌م, گفته‌ن): the ending's person, perfect
             form = ", ".join(table.get(x, x) for x in (FA_PERFECT_PERSON[joined[1]], "perfect"))
         sw = shape.replace(ZWNJ, "")

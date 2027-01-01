@@ -1366,6 +1366,7 @@ def _fa_light_glued(code, w, L):
 
 FA_MARKS = re.compile("[\u064b-\u0652\u0670]")     # the vowel marks, tanwin, tashdid and sukun a Persian book writes
 FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
+FA_FUTURE_PREVERBS = ("بر", "باز", "در", "فرو", "فرا", "وا")     # a verb's own first part, before its future's خواهم
 FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
 چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
 
@@ -1431,8 +1432,8 @@ def _fa_prep_glued(code, w, L, got):
         k = letters[n][0] if n < len(letters) else len(w)
         return k
 
-    cut = None
-    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True):
+    cut = next((len(p) for p in FA_FUTURE_PREVERBS if re.fullmatch(p + "ن?خواه(م|ی|د|یم|ید|ند)", bare)), None)
+    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True) if cut is None else ():      # (برخواهم گشت: بر + خواهم)
         if bare.startswith(p):
             rest = w[at(len(p)):].lstrip("\u200c")
             if len(bare) - len(p) >= (3 if p == "ب" else 2) and nominal(rest, p):
@@ -2399,6 +2400,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                     w["lemmas"] = list(dict.fromkeys([own[0]["headword"]] + list(w.get("lemmas") or ())))
                     w["pos"] = own[0].get("pos") or w.get("pos")
         _fa_glide_nouns(code, words, register)
+    _future_verbs(code, words, register, L)
+    _participle_verbs(code, words, register, L)
     for w in words:
         if w["never_gloss"] and L.code == "fa" and w["fold"] == "دیگر" and any(
                 re.match(r"ن(?!ه$)\S{2,}", x["fold"]) and (x.get("pos") == "verb" or any(h.get("pos") == "verb" for h in x.get("_hits") or ())) or x["fold"].startswith("نمی")
@@ -2627,6 +2630,17 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             fit = 1 if not R.get("stem_fit") or pos != "verb" else \
                 int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_pieces[-1], L)))
             pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", _attested(head, packs, words, chosen, L)), u))
+
+    if L.code == "fa":              # THE FUTURE PARTS A VERB FROM ITS OWN FIRST PART (بر خواهم گشت: برگشتن, to return)
+        for a, b, v in zip(words, words[1:], words[2:]):
+            if a["fold"] in FA_FUTURE_PREVERBS and re.fullmatch("ن?خواه(م|ی|د|یم|ید|ند)", b["fold"]) and not (
+                    a.get("_stop") or b.get("_stop")):
+                hit = _reading_hit(code, dict(v, _hits=[], _parse=None), a["fold"] + v["fold"] + "ن", register, L)
+                if hit is not None and (hit.get("pos") or "") == "verb":
+                    got = _unit(_kind("verb"), "lexical", [a["i"], v["i"]], words, head=hit["headword"],
+                                entry=hit.get("entry"), pos="verb", source="dictionary", check="written", sure=True,
+                                apart=True, note="parted by its future")
+                    pool.append(((3, True, 1, 1, 0, True, False), got))
 
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
@@ -3746,6 +3760,54 @@ def _tr_longest(w, hits, L):
         return None
     best = min(scored, key=lambda x: (x[0], x[1]))
     return best[2] if first is None or best[0] < first else None
+
+
+def _participle_verbs(code, words, register, L):
+    """THE PARTICIPLE BEFORE ITS AUXILIARY (the grammar data's `passive`, Persian شدن, or a form of بودن) is its verb's,
+    also where the dictionary has it as a noun (نوشته شد «was written», no «writing»; نوشته است «has written»); never
+    one it has as an adjective (خسته شد «became tired»; before بودن the parse says which: گذشته است «has passed»), one
+    the parse calls a noun before بودن, or one counted (یک نوشته است «is a writing»)."""
+    import glossgrammar
+    become = glossgrammar.table(code)["data"].get("passive")
+    for w in words if become else ():
+        k = w["i"] + 1
+        if k < len(words) and re.match("ن?خواه(م|ی|د|یم|ید|ند)$", words[k]["fold"]):
+            k += 1
+        hits = w.get("_hits") or []
+        if k >= len(words) or w["_stop"] or w.get("_name") or not w["fold"].endswith("ه") or not hits or \
+                (hits[0].get("pos") or "") not in ("noun", "adj", "verb"):
+            continue
+        heads = {h.get("headword") or "" for h in words[k].get("_hits") or ()}
+        if (hits[0].get("pos") or "") == "verb":
+            w["_participle"] = bool({become, "بودن"} & heads) or words[k]["fold"] in FA_COPULA
+            continue
+        if any((h.get("pos") or "") == "adj" for h in hits) and (become in heads or not any(
+                (x.upos or "") == "VERB" for x in w.get("_parse") or ())):
+            continue
+        if become not in heads and ("بودن" not in heads and words[k]["fold"] not in FA_COPULA or any(
+                (x.upos or "") == "NOUN" for x in w.get("_parse") or ()) or w["i"] and words[w["i"] - 1]["fold"] == "یک"):
+            continue
+        verb = _reading_hit(code, dict(w, _parse=None), w["fold"][:-1] + "ن", register, L)
+        if verb is not None and (verb.get("pos") or "") == "verb":
+            _front(w, verb if verb in hits else dict(verb, note="participle past"), L)
+            w["_participle"] = True
+
+
+def _future_verbs(code, words, register, L):
+    """THE VERB OF A FUTURE MADE WITH A VERB OF WANTING (the grammar data's `future`, Persian خواستن): after خواهم the
+    past stem is the verb, also where the dictionary has those letters as a noun only (خواهم برگشت «I will return», no
+    «return»; دریافت «receipt», درگذشت «death»).  Never after می‌خواهم, whose خواه is no first letter."""
+    import glossgrammar
+    wanting = glossgrammar.table(code)["data"].get("future")
+    for a, w in zip(words, words[1:]) if wanting else ():
+        if a.get("_stop") or w.get("_name") or not re.match("ن?خواه", a["fold"]) or \
+                ((a.get("_hits") or [{}])[0].get("headword") or "") != wanting or \
+                any((h.get("pos") or "") == "verb" for h in w.get("_hits") or ()):
+            continue
+        hit = _reading_hit(code, dict(w, _hits=[], _parse=None), w["fold"] + "ن", register, L)
+        if hit is not None and (hit.get("pos") or "") == "verb":
+            _front(w, hit, L)
+            w["never_gloss"] = False
 
 
 def _fa_glide_nouns(code, words, register):
@@ -5216,27 +5278,33 @@ def _fa_shodan(code, words, by_id, L, gram):
     """A FORM OF شدن ON THE WORD BEFORE IT (خاموش شد, مجبور شده, تقویت شود: the parse's copula, its lemma wrongly
     کرد#کن): one compound verb X شدن where a dictionary has X شدن, or X کردن (then X شدن as its passive,
     _fa_passive_of); a word no dictionary has with either stays itself and شدن «become» (معلم شد)."""
+    import glossgrammar
+    wanting = glossgrammar.table(code)["data"].get("future")
     out = []
     for w in words:
         i = w["i"]
         if i == 0 or not any((h.get("headword") or "") == "شدن" for h in w.get("_hits") or ()):
             continue
-        prev = words[i - 1]
+        k = i - 1
+        if i > 1 and wanting and re.match("ن?خواه", words[k]["fold"]) and any(
+                (h.get("headword") or "") == wanting for h in words[k].get("_hits") or ()):
+            k = i - 2                               # (the future's word between them: انتخاب خواهیم شد)
+        prev = words[k]
         if prev.get("_stop") or not prev["_parse"] or gram.get(prev["fold"]) or not _a_word_of(prev, L):
             continue
-        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == i - 1
+        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == k
                    for pw in w["_parse"]):
             continue
         if not any((x.upos or "") in ("ADJ", "NOUN") for x in prev["_parse"]):
             continue
-        head, eid = _parse_head(code, words, [i - 1, i], by_id)
+        head, eid = _parse_head(code, words, [k, i], by_id)
         if not head.endswith(" شدن"):
             continue
         if eid is None:
             eid = _fa_entry_id(code, head)          # (the own Wiktionary's X شدن)
         if eid is None and _fa_entry_id(code, head[:-len("شدن")] + "کردن") is None:
             continue
-        u = _unit("compound verb", "lexical", [i - 1, i], words, head=head, entry=eid, pos="verb",
+        u = _unit("compound verb", "lexical", [k, i], words, head=head, entry=eid, pos="verb",
                   source="parse" if eid is None else "parse+dictionary", check="parse", relation="cop",
                   sure=eid is not None)
         out.append(_fa_passive_of(code, u))
@@ -5517,6 +5585,8 @@ def _perfect(code, words):
         if k >= len(words) or w["_stop"]:
             continue
         g = words[k]["fold"].replace("\u200c", "")
+        if re.match("ن?خواه(م|ی|د|یم|ید|ند)$", g) and k + 1 < len(words):
+            k += 1              # کشته خواهد شد: the future's word between
         if any((h.get("headword") or "") == "شدن" for h in words[k].get("_hits") or ()) and head != "شدن":
             w["_perf"] = ("passive", None)
             continue        # شدن's own form names the tense: شده بود, below
@@ -5529,6 +5599,8 @@ def _perfect(code, words):
             tense, who = "perfect", FA_COPULA[g]
         if tense is None:
             continue
+        if (w["_hits"][0].get("pos") or "") in ("noun", "adj"):
+            continue        # (یک نوشته است: a writing, and «is»; خسته است: is tired)
         w["_perf"] = (tense, who)
         words[k]["_perf"] = ("aux", None)
         out.append(_unit("verb group", "phrase", [i, k], words, head=head, pos="verb", source="rule",
@@ -5933,6 +6005,8 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             out[-1]["note"] = w.get("_via") or ""
         elif hit and w.get("_via", "").endswith("(no dictionary lists the form)"):
             out[-1]["note"] = w["_via"]
+        if w.get("_participle"):
+            out[-1]["participle"] = True    # (its verb's, whatever noun is spelled the same: نوشته شد)
         if _passive(w, words, L):
             # THE PASSIVE (`voice`): the gloss says the lemma's meaning in the passive; the entry stays the lemma's.
             # Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»), `voice_in_entry`: its

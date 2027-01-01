@@ -1,5 +1,7 @@
 {
  "_comment": "Persian grammar words said in English by their place (a0.8.7, lane grammar; loader lib/glossgrammar.py): the rows glossphrase.GRAMMAR['fa'] held, byte-equal without a parse, with readings by place before them (UDPipe persian-perdt) and the rows the checklist and the fa-en census (diag-c) found missing: the reflexive by its person (خودم myself), این/آن with a plural noun, نه … نه, از میان 'through', دیگر 'anymore', the question and indefinite words.",
+ "future": "خواستن",
+ "passive": "شدن",
  "persons": ["آدم", "استاد", "افسر", "انسان", "برادر", "بچه", "بیمار", "بیوه", "تاجر", "جادوگر", "خاله", "خدا", "خدمتکار", "خواننده", "خواهر", "دانشجو", "دانش‌آموز", "دایی", "دختر", "دزد", "دشمن", "دهقان", "دوست", "دکتر", "رئیس", "راننده", "زن", "زندانی", "سرباز", "سردار", "شاعر", "شاه", "شاهزاده", "شاگرد", "شخص", "شهروند", "شوهر", "شیخ", "شیطان", "صاحب", "عضو", "عمه", "عمو", "غریبه", "غول", "فرشته", "قاتل", "قاضی", "قهرمان", "مادر", "مادربزرگ", "مالک", "مرد", "مردم", "مریض", "مشتری", "معلم", "ملا", "ملکه", "مهمان", "نقاش", "نوزاد", "نوکر", "نویسنده", "همسایه", "همسر", "همکار", "هنرمند", "وکیل", "پادشاه", "پدر", "پدربزرگ", "پزشک", "پسر", "پلیس", "پهلوان", "پیرزن", "پیرمرد", "کارگر", "کس", "کشاورز", "کشیش", "کودک", "گدا", "یتیم"],
  "rows": [
   {"word": "را", "class": "case", "say": [{"en": [], "label": "(obj.)"}]},

@@ -774,6 +774,14 @@ lost; the doubt's judgement keeps `lost`.
 **A word nothing explains** (`glossing.GAP_SHOWN`) stands in a composed line as `[…]`, and the chunk is `unread` and weak. Its
 sound is never printed for it (`SOUND_NEVER_MEANING`); until a0.8.10 it was left out with no mark.
 
+**An expression said word for word** (`glossing._in_pieces`, a0.8.11). گرگ و میش is twilight, and a translator may say "the wolf
+and the sheep"; شیر آب is a tap, not "water with milk". A line that says none of the meanings of a dictionary's expression and the
+meanings of two of its words is refused like one that lost a word: the other translator's line stands where it says the
+meaning, else the chunk's own words do. Never for a verb, whose light verb's own meaning is often said. Fresh sentences that
+hold an expression, 220 in five languages: two lines changed, both better (böses Erwachen "a bad wake-up call", now "a rude
+awakening"; rat de bibliothèque "a library rat", now "a bookworm"). A composed English line says "a" or "an" by the word after it
+(`_articles`).
+
 ### D. Units and endings (`units`)
 
 `lib/glossunits.py`, `lib/glossendings.py`, `tests/test_glossunits.py`. Built for Persian, Turkish and Italian; every
@@ -915,6 +923,13 @@ written in two words is the same name (विश्व मोहन). **For core
 video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or
 video and pass it to every `units(..., names=)` of it, adding the translation's own Latin names as before. Run it
 again when sentences are added. A word taken as a name so is a name in every sentence of that book.
+
+**A dictionary's word the translation has as a name (a0.8.11).** تام is an adjective of the dictionary ("complete") and
+مری a noun ("oesophagus"): beside "Tom" and "Mary" they were glossed so. Where no meaning of the word is said by a
+translation, and a capitalised word there is a name of the learner's dictionary with the word's own consonants, the
+word is that name. Never a verb or a pronoun (کن is no Ken), nor a capital that only opens the sentence, unless the
+word written small is a mere noun or verb (Tom). Over public pairs' own translations it makes about 86 words of 15,000
+Persian ones names, 82 of them rightly, and 238 of 14,100 Arabic ones, 237 rightly. Fresh sentences that hold such a word: 49 passages better, 0 worse, wrong 49 to 3 (one translator).
 
 **A capital with a common meaning is a word (S-day-names).** A capitalised word whose dictionary entry, spelled so,
 gives first a day, a month, a language, a people or a festival (January, June, English, French, Christmas; Natale,
@@ -1089,6 +1104,14 @@ and obj, the third person only where it says an owner's Nom and no obj, and both
 on the participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the
 past subjunctive; بودن names nothing. A participle before شدن is `passive`, شدن naming its own tense (نوشته شده
 بود). ب and a present stem with no person's ending is the imperative (بگیر), not the subjunctive the note merges in.
+
+**Persian's future, passive and «not» (a0.8.11).** The future's verb (`future` in the language's data) is no «want»: من خواهم
+رفت is "I will go", نخواهم توانست بیایم "I will not be able to come", and the verb it parts is found whole (بر خواهم گشت:
+برگشتن). A participle and شدن (`passive` in the data) are one passive verb with شدن's tense, person and «not»: کشته خواهد
+شد "will be killed", می‌تواند خورده شود "can be eaten"; until then they were "is killed became". A noun and شدن that only شدن's future parts are still one verb (انتخاب خواهیم شد "we will be
+chosen"). The participle's own «not» was lost in every perfect (ندیده بودم: "had seen", its opposite), and a present whose form the dictionary gives without a person
+was always «they» (می‌تواند). Fresh Persian sentences, blind readers, passages changed: the future and the passive
+with no translator 83 better, 0 worse, wrong 69 to 16, with one 65 and 1, wrong 25 to 10; the negative participles and the persons with none 74 and 1, wrong 75 to 23, with one 97 and 1, wrong 96 to 14.
 
 **Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
 of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written

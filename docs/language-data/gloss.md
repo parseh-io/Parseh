@@ -69,6 +69,8 @@ until it is asked for again.
 | `persons` | nouns that are people (*Arzt*, *amigo*). Used by the condition `ante_person`, to choose "who" over "that" |
 | `proclitics` | small words written onto the next one (Arabic و, ف). A word with no row is looked up again without them |
 | `holds` | a compound postposition's first word and the forms that hold it in themselves (Hindi `"के"`: मेरे, उनके …), so that उनके बारे में is found as के बारे में |
+| `future` | the lemma of the verb that makes the future (Persian `"خواستن"`, to want): beside another verb its future form says only "will" (خواهم رفت, I will go), and its "not" and its person are the other verb's. A language whose future is an ending, or a verb of another meaning, has no such row |
+| `passive` | the lemma of the verb of becoming that makes the passive of the participle before it (Persian `"شدن"`): کشته شد is "was killed" |
 
 The keys that begin with an underscore are notes for people and are never read.
 
