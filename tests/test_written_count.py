@@ -90,28 +90,36 @@ class Steps(unittest.TestCase):
         self.assertEqual((G["heads"]["b"]["gaps"], G["heads"]["b"]["occ"]), (5, 8))      # twice side by side, once apart
         self.assertEqual(G["eng"]["b"], {"sometimes": 1, "went": 4})
 
-    def test_headword_only_by_a_step_that_does_not_guess(self):
-        import common
+    def test_the_words_tried_for_a_form_are_the_look_up_s(self):
+        """what a reader would be shown, in every language: a guess can meet a gap, the word is not counted under it"""
         import headwords
         answer = {}
         real = headwords.glossunits._looked_up
         headwords.glossunits._looked_up = lambda code, w, register: answer
+
+        def ask(code, w, via, *heads, met=2):
+            headwords._ANSWERS.clear()
+            answer.clear()
+            answer.update(hits=[{"headword": h} for h in heads], via=via)
+            return headwords.answers(code, w, {w: met})
         try:
-            answer.update(hits=[{"headword": "شنیدن"}], via="the negative na- taken off")
-            self.assertEqual(headwords.more("fa", "نشنیدم", [], {"نشنیدم": 2}), ["شنیدن"])
-            self.assertEqual(headwords.more("xx", "نشنیدم", [], {"نشنیدم": 2}), [])              # a language that has not joined
-            self.assertEqual(headwords.more("fa", "نشنیدم", [], {"نشنیدم": 1}), [])          # met once: never aligned
-            self.assertEqual(headwords.more("fa", "نشنیدم", ["شنید"], {"نشنیدم": 2}), ["شنید", "شنیدن"])
-            answer.update(hits=[{"headword": "استر"}], via="by reading it as spoken Persian: -n")
-            self.assertEqual(headwords.more("fa", "استرن", [], {"استرن": 2}), [])
-            answer.update(hits=[{"headword": "جر"}], via="the possessive ending taken off")
-            self.assertEqual(headwords.more("fa", "جراتی", [], {"جراتی": 2}), [])                # a stem of two letters
-            answer.update(hits=[], via="")
-            self.assertEqual(headwords.more("fa", "ژانرهای", [], {"ژانرهای": 2, "ژانر": 4}), ["ژانر"])
-            self.assertEqual(headwords.more("fa", "ژانرهای", [], {"ژانرهای": 2}), [])              # never met without its ending
+            self.assertEqual(ask("fa", "نشنیدم", "the negative na- taken off", "شنیدن"), (False, ["شنیدن"], False))
+            self.assertIsNone(ask("fa", "نشنیدم", "the negative na- taken off", "شنیدن", met=1), "met once: never aligned")
+            self.assertEqual(ask("fa", "استرن", "by reading it as spoken Persian: -n", "استر"), (False, ["استر"], True))
+            self.assertEqual(ask("fa", "جراتی", "the possessive ending taken off", "جر"), (False, ["جر"], True), "a stem of two letters")
+            self.assertEqual(ask("ar", "لأبي", "the preposition li- taken off", "أَب"), (False, ["أب"], False), "a word in Arabic, without its signs")
+            self.assertEqual(ask("hi", "जा", "as written", "जा", "जाना", "जाना"), (True, ["जाना"], False), "a rare noun, and the stem of to go")
+            self.assertIsNone(ask("hi", "जा", ""))
+            self.assertIsNone(ask("ja", "行っ", "as written", "行く"), "its cut already chose the word")
         finally:
             headwords.glossunits._looked_up = real
-        self.assertIn("fa", common.HEADWORDS)
+            headwords._ANSWERS.clear()
+
+    def test_a_word_nothing_finds_goes_without_its_ending(self):
+        import headwords
+        self.assertEqual(headwords.bare("fa", "ژانرهای", {"ژانرهای": 2, "ژانر": 4}), ["ژانر"])
+        self.assertEqual(headwords.bare("fa", "ژانرهای", {"ژانرهای": 2}), [], "never met without its ending")
+        self.assertEqual(headwords.bare("ca", "ژانرهای", {"ژانرهای": 2, "ژانر": 4}), [])
 
 
 if __name__ == "__main__":

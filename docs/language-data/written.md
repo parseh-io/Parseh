@@ -45,6 +45,7 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
 | `ja-en.written.tsv` | 355 | after 3 bands, a first measure; not at the ruler |
+| `ca-en.written.tsv` | 182 | being written in a0.8.11: 1 band of 300 |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language
@@ -69,12 +70,13 @@ by language.
   of 60 sentences), and Arabic's changed too little to matter.
 - **Turkish, Hindi**: complete to the rule; not measured with the switch on.
 - **Japanese**: its word list needs mending before a fourth band.
-- **Chinese, Catalan**: prepared only.
+- **Catalan**: being written in a0.8.11.
+- **Chinese**: prepared only.
 - **German, French, Spanish, Italian**: not planned, because the dictionaries' English fits.
 
 ## 6. Which languages have it
 
-Six languages with no file have none by decision or because their turn has not come; part 5 says which. English is the language the
+Five languages with no file have none by decision or because their turn has not come; part 5 says which. English is the language the
 meanings are written in.
 
 <!-- languages:begin -->
@@ -91,7 +93,7 @@ meanings are written in.
 | Hindi | `hi` | `data/written/hi-en.written.tsv` |
 | Spanish | `es` | — |
 | Chinese | `zh` | — |
-| Catalan | `ca` | — |
+| Catalan | `ca` | `data/written/ca-en.written.tsv` |
 
-Without one: `it`, `fr`, `de`, `en`, `es`, `zh`, `ca`.
+Without one: `it`, `fr`, `de`, `en`, `es`, `zh`.
 <!-- languages:end -->

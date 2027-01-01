@@ -30,6 +30,12 @@ def lemmas(w, forms, known):
     return [l for l in ls if l in known] + [l for l in ls if l not in known]
 
 
+def by_meaning(candidates, met):
+    """the words a form can be of, the one its sentences mean most often first (Catalan altres is listed under altro before
+    altre); `met`: how often each one's meanings are met; the look-up's own order where they are met alike"""
+    return sorted(candidates, key=lambda l: -met.get(l, 0))
+
+
 def meant(met_own, met_lemmas, occ):
     """the other word a headword's sentences mean, or None: met more often than the word's own meanings, and in MEANT of
     the occurrences (Catalan des, "since", met desar "to save" a few times in 600 by chance)"""

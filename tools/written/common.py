@@ -53,8 +53,7 @@ OWN = {"tr": ("wiktionary", "kenet")}
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
 UNSPACED = ("ja", "zh")
-# languages whose count takes a word to the headword the engine's lookup gives, and sets aside the names no dictionary has
-# (headwords.py); another language joins once its own list was looked at
+# languages whose count sets aside the names no dictionary has (headwords.py); another joins once its own list was looked at
 HEADWORDS = ("fa",)
 
 
