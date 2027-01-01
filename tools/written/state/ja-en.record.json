@@ -344,5 +344,16 @@
   "frontier": "tools/written/state/ja-en.frontier.tsv",
   "counts": "tools/written/state/ja-en.counts.json",
   "right_no_new_sense": "tools/written/state/ja-en.right-no-new-sense.tsv"
+ },
+ "tokens_in_no_band": {
+  "two writers of band 4 on an earlier list, stopped unanswered": {
+   "tokens": 480000,
+   "exact": false
+  },
+  "40 items judged again by the new checker": {
+   "tokens": 114520,
+   "exact": true
+  },
+  "note": "spent on Japanese in a0.8.11 and in neither `totals` nor the tokens per kept entry"
  }
 }
