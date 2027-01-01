@@ -33,8 +33,8 @@ needs no row here. A word the learner should never get an entry for goes in neit
   `lib/glossunits.py` calls grammar, or that the analyzer tags ADP, DET, PRON, CCONJ, SCONJ or PART. A name never gets
   the table's entry. With `GLOSSGRAMMAR` (off) `_choose_word` would also ask `glossgrammar.grammar` for the word on
   the line.
-- `lib/glossunits.py`, `_grammar_compounds`: takes the rows marked `compound` as entries of several words, only while
-  `GRAMMAR_COMPOUNDS` is on. It is off.
+- `lib/glossunits.py`, `_grammar_compounds`: takes the rows marked `compound` as entries of several words, while
+  `GRAMMAR_COMPOUNDS` is on. It is on since a0.8.11.
 - `tools/written/clean.py`, `grammar_words`: a tool of the [written database](../written-database.md). It drops every
   word and form of the table from the words to write entries for.
 
@@ -302,10 +302,8 @@ rows in `glossphrase.GRAMMAR`, `ByteEqual` demands that without a parse those wo
 
 - **All:** the meaning line. `GLOSSGRAMMAR` is off for every language. What it needs: a switch per language (it is one for
   all), and a new measure on the glossing line in use now. fa, hi, de and fr had passed.
-- **All:** compound prepositions are in the files and unused. Mend: turn `GRAMMAR_COMPOUNDS` on after its measure on the
-  present line. Heads written but met in no sentence, so not in the files: fa 5 (به وسیله, به همراه, غیر از, علاوه بر,
-  با توجه به), ar 9, ca *lluny de*, it *di fronte a, vicino a, prima di*, de *im Hinblick auf, zusammen mit*.
-  Measured wrong and left out: fa در برابر, در مقابل, در پی; ar إلى جانب.
+- **All:** compound prepositions: one meaning a head, so a second use is missed (به صورت دیگری is "in another way", not
+  "in the form of"). Measured wrong and left out: fa در برابر, در مقابل, در پی; ar إلى جانب.
 - **Arabic:** أن said "to" or nothing where "that" was right; prepositions a verb governs beyond the 27 verbs listed; حتى
   "even"; بالمناسبة "by the way" is in no dictionary and has no row.
 - **Catalan:** *que* "who" where "that" was right; "than" after a superlative whose article stands further back. The

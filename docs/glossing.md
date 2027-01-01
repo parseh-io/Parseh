@@ -1483,7 +1483,9 @@ same, and 20 of 20 hyphen partings better.
 
 **Entries and grammar from other lanes.** A written entry's part of speech, a UD tag as lib/written.py writes it
 (VERB, ADV), is read as the dictionary's (verb, adv). The grammar lane's compound prepositions
-(glossgrammar.compounds) are kept whole even where they end in a preposition (Catalan davant de). A grammar word
+(glossgrammar.compounds) are one unit since a0.8.11 (`GRAMMAR_COMPOUNDS`): بالرغم من is "despite", not "to force" and
+"of". They are kept whole even where they end in a preposition (Catalan davant de). Read blind on 146 fresh sentences
+that hold one (ar, fa, hi, de, fr, ca, it; one translator): 72 passages changed, 71 better, 1 worse, wrong notes 44 → 13. A grammar word
 whose own rows are a character's never takes for its class another word's alternative spelling (才, never 儕).
 
 **What I would change in the contract** (lane `core` decides):

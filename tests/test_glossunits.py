@@ -4509,7 +4509,7 @@ class CharacterTwinIsTheWord(unittest.TestCase):
 
 class GrammarCompounds(unittest.TestCase):
     """The grammar lane's compound prepositions (glossgrammar.compounds) are one more list of heads behind
-    GRAMMAR_COMPOUNDS: on, «به صورت» before its object is one unit and its object stays out; off, nothing changes."""
+    GRAMMAR_COMPOUNDS: on, «به صورت» before its object is one unit and its object stays out; off, two words."""
 
     ROWS = [{"head": "به صورت", "pieces": ["به", "صورت"], "pos": "prep", "gloss": "in the form of", "ezafe": True,
              "governs": None}]
@@ -4554,11 +4554,9 @@ class GrammarCompounds(unittest.TestCase):
                     glossunits._ENTRIES.clear()
             self.assertIn(want, got, code)
 
-    def test_off_the_same(self):
-        glossunits._ENTRIES.clear()
-        plain = [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]
-        self.assertEqual(self.units(False), plain)
-        self.assertNotIn((["به", "صورت"], "phrase"), plain)
+    def test_off_no_unit_of_several_words(self):
+        self.assertEqual([ws for ws, _k in self.units(False) if len(ws) > 1], [])
+        self.assertTrue(glossunits.GRAMMAR_COMPOUNDS, "on since its measure (a0.8.11)")
 
 
 class NounUnderAVerbForm(unittest.TestCase):

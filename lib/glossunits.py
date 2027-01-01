@@ -607,8 +607,8 @@ def _written_multiword(code, gloss):
 
 # THE GRAMMAR LANE'S COMPOUND PREPOSITIONS (glossgrammar.compounds: به صورت, در مورد, के लिए, على الرغم من, à cause
 # de), rows of the language's own grammar data where no dictionary gives the unit: one more list of heads, keyed
-# ("grammar", head).  Off until the grammar lane's rows are measured; off, byte for byte the same.
-GRAMMAR_COMPOUNDS = False
+# ("grammar", head).  On since a0.8.11 (docs/glossing.md: 72 passages, 71 better, 1 worse); off, as before.
+GRAMMAR_COMPOUNDS = True
 
 
 def _grammar_compounds(code):
