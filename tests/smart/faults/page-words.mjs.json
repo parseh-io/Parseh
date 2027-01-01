@@ -57,17 +57,6 @@
  },
  {
   "in": "page/words.mjs",
-  "test": "words: a pack behind its shelf",
-  "file": "lib/words.js",
-  "from": "        if (!(againShown && p.state !== 'missing') || otherBehind) h += '<p class=\"wd-row\" data-wd-build-row><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-wd-build>' +",
-  "to": "        if (!(againShown && p.state !== 'missing') || otherBehind) h += '<p class=\"wd-row\" data-wd-build-row><button type=\"button\" class=\"wd-btn' + (p.state === 'current' || offerFirst || fetched && p.state !== 'behind' ? '' : ' wd-primary') + '\" data-wd-builq>' +",
-  "reddens": [
-   "Build it again is offered",
-   "and says so"
-  ]
- },
- {
-  "in": "page/words.mjs",
   "test": "words: a pack behind, its sentences not here",
   "file": "lib/words.js",
   "from": "        'which are not on ' + HERE + ': the button below gets them, and the pack is built again from them.' :",

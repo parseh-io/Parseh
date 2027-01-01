@@ -17,6 +17,11 @@ def tree(tree):
     H.build(tree)
 
 
+# sentences no other title says: one that two say is asked by one of them alone
+LATER = [("Il cane del treno aspetta la partenza.", "The dog on the train waits for the departure."),
+         ("Il gatto del treno ascolta il rumore.", "The cat on the train listens to the noise.")]
+
+
 def stand(s, app=False):
     import wordpack
     import words_shelf_harness as H
@@ -28,10 +33,12 @@ def stand(s, app=False):
     sc.LOADED["words"].later("every exercise")(lambda: study(s, {}))
     sc.LOADED["words"].later("the bad video")(lambda: study(s, {"topic": "video:vbad", "only": 1}))
     sc.LOADED["words"].later("the good video")(lambda: study(s, {"topic": "video:vgood", "only": 1}))
+    sc.LOADED["words"].later("the new video")(lambda: study(s, {"topic": "video:vlater", "only": 1}))
+    sc.LOADED["words"].later("the book")(lambda: study(s, {"topic": "book:cane-gatto", "only": 1}))
     import words_shelf_fixture as SF
     books_dir, videos_dir = H.shelf(s.tree)
     sc.LOADED["words"].later("everything is read")(lambda: read(s))
-    sc.LOADED["words"].later("one more video is glossed")(lambda: SF.video(videos_dir, "vlater", "Un film nuovo", SF.GOOD_CHUNKS) and None)
+    sc.LOADED["words"].later("one more video is glossed")(lambda: SF.video(videos_dir, "vlater", "Un film nuovo", LATER) and None)
     sc.LOADED["words"].later("the video is removed")(lambda: shutil.rmtree(os.path.join(videos_dir, "italian", "vlater")))
     sc.LOADED["words"].later("the book is changed")(lambda: changed(books_dir))
     sc.LOADED["words"].later("the pack's file")(lambda: (s.tree / "corpus" / "it-en.words.db").stat().st_mtime_ns)

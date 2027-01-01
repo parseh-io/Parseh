@@ -63,10 +63,10 @@ page('shelf: glossed, changed and removed with the page open', at('pair'), async
   await t.later('one more video is glossed');
   await read(t);
   t.eq((await rows(t)).find(r => r[0] === LATER)?.[3], 'Un film nuovo video · 2 glossed chunks · 2 sentences the deck can ask', 'a video glossed comes into the card, and the deck');
-  t.ok(from(await t.later('every exercise'), 'vlater') >= 1, 'it is asked from');
+  t.ok(from(await t.later('the new video'), 'vlater') >= 2, 'it is asked from');
   await t.later('the book is changed');
   await read(t);
-  const got = await t.later('every exercise');
+  const got = await t.later('the book');
   t.eq([holds(got, ['watches the cows']) >= 1, holds(got, ['watches the sheep'])], [true, 0], 'a meaning changed in the book is the one asked');
   await t.later('the video is removed');
   await read(t);
