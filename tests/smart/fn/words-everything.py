@@ -284,6 +284,26 @@ def _(t):
         t.has(mine.read_text(encoding="utf-8"), '"ciao"', "with Replace, the backup's")
 
 
+@test("everything: a name that is no file's on another system stops no backup, and leads nowhere")
+def _(t):
+    with at(t, "one") as one:
+        waiting(one, A, **film(t.tmp / "mine" / "Act 1: the forest?.mp4"))
+        raw, _n = packed("transcripts")
+        write(one / "cards" / "italian" / "deck" / "one.json", "{}")
+        write(one / "cards" / "italian" / "deck" / "a: b.json", "{}")
+        path, _name, notes = wholebackup.pack(wholebackup.Env({}, {}, str(one / "cards"), str(one / "clips")))
+    os.rename(t.tmp / "mine", t.tmp / "elsewhere")
+    try:
+        with wholebackup.check(path)[0] as zf:
+            t.eq([n for n in zf.namelist() if n.startswith("cards/")], ["cards/italian/deck/one.json"], "the backup of everything can be read again")
+    finally:
+        os.unlink(path)
+    t.has(" ".join(notes), "cards/italian/deck/a: b.json is not in this backup", "and says which card's file is not in it")
+    with at(t, "two"):
+        put_back("transcripts", raw)
+        t.eq(os.path.basename(asrpending.load(A)["job"]["source"]["path"]), "Act 1_ the forest_.mp4", "the film is put where it waits, under a name every system takes")
+
+
 @test("everything: a film that is where it was is not copied")
 def _(t):
     path = t.tmp / "mine" / "Rome.mp4"

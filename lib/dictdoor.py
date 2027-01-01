@@ -44,7 +44,6 @@ import json
 import os
 import re
 import sys
-import threading
 import time
 import unicodedata
 
@@ -52,6 +51,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import languages                                               # noqa: E402
+import onewriter                                               # noqa: E402
 
 BASE = "/dictionary"
 STORE = None            # where the kept translations and glosses are: <the server's root>/dictionary, unless set
@@ -67,7 +67,8 @@ ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 600         # the longer entries a word belongs to: the page shows the first few, then all on a press
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
-_LOCK = threading.RLock()
+# one writer at a time of what is kept with the entries, of this process and of any other Parseh on the folder
+_LOCK = onewriter.At(lambda: os.path.join(os.path.dirname(_kept_dir("x")), ".dictionary.lock"))
 
 
 class DoorError(Exception):

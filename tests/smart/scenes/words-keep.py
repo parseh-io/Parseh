@@ -93,7 +93,45 @@ def stand(s, app, empty):
         wordstore.answer("it", "en", known, {"form": 2, "result": "right"}, datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5))
         return True
     sc.LOADED["words"].later("one word answered since")(since)
+
+    def broken():
+        """A word's file here that cannot be read."""
+        (s.tree / "words/it-en/schedule/rotto.json").write_text('{"history": [1, ', encoding="utf-8")
+        return True
+    sc.LOADED["words"].later("a file here that cannot be read")(broken)
+
+    def refuses(on):
+        """A folder that takes the first file and then refuses: the set cannot go, and the word's file cannot go back."""
+        import os
+        real = refuses.__dict__.setdefault("real", (os.replace, os.unlink))
+        os.replace, os.unlink = real
+        if not on:
+            import wordsbackup
+            wordsbackup.recover()
+            return sc.LOADED["words-keep"].answers(s)
+        put = []
+
+        def replace(a, b, **k):
+            if "/it-en/schedule/" in str(b) and "/.swap-" not in str(b):
+                if put:
+                    raise PermissionError(13, "Permission denied", str(b))
+                put.append(b)
+            return real[0](a, b, **k)
+
+        def unlink(p, **k):
+            if "/it-en/sets/" in str(p) and "/.swap-" not in str(p):
+                raise PermissionError(13, "Permission denied", str(p))
+            return real[1](p, **k)
+        os.replace, os.unlink = replace, unlink
+        return sc.LOADED["words-keep"].answers(s)
+    sc.LOADED["words"].later("the folder refuses")(lambda: refuses(True))
+    sc.LOADED["words"].later("the next start")(lambda: refuses(False))
     return s
+
+
+def answers(s):
+    """How often each word was answered."""
+    return sorted([f.stem, len(json.loads(f.read_text())["history"])] for f in (s.tree / "words/it-en/schedule").glob("*.json"))
 
 
 def at(name, path, empty=False, app=False, look=""):

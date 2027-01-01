@@ -201,7 +201,7 @@ def _(t, me):
                 left[0] -= 1
                 return fn(*a, **k)
             return go
-        storeswap._undo = lambda *_a: 0                     # a process killed does not clean up
+        storeswap._undo = lambda *_a: storeswap.Undone()    # a process killed does not clean up
         os.replace, os.unlink = cut(real[0]), cut(real[1])
         try:
             wordsbackup.put_back(got, now=T0 + timedelta(days=1))
@@ -341,7 +341,7 @@ def _(t, me):
             fh.write("before")
 
     def holds():
-        return {os.path.relpath(os.path.join(d, n), root): open(os.path.join(d, n)).read() for d, _s, ns in os.walk(root) for n in ns}
+        return {os.path.relpath(os.path.join(d, n), root): open(os.path.join(d, n)).read() for d, _s, ns in os.walk(root) for n in ns if not n.endswith(".lock")}
     was, real = holds(), os.replace
 
     def full(a, b):
@@ -352,7 +352,7 @@ def _(t, me):
     with mock.patch("os.replace", full), me.look.raises(OSError, "no space left"):
         storeswap.apply(root, new, ["it-en/sets/ab/two.json"])
     t.eq(holds(), was, "an error on the way: what was there is there at once, with no start of Parseh's between")
-    t.eq(os.listdir(root), ["it-en"], "and nothing of the work is left")
+    t.eq(sorted(os.listdir(root)), [".swap.lock", "it-en"], "and nothing of the work is left")
     told = []
     with mock.patch.object(storeswap.synctouch, "touch", told.append):
         storeswap.apply(root, new, ["it-en/sets/ab/two.json"])

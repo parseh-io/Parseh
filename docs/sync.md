@@ -214,8 +214,9 @@ the backup brings back is a change of its `wordprog`, one it has not is a deleti
 takes any change of a unit it has not changed since. A word answered on the partner since the two last agreed keeps
 that answer (the newest answer wins), and the page says so before the button is pressed. Two computers of one person
 that take in the same export write the same files by the same names (ids are made from what a thing is). What was there
-before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. Tested in
-`tests/smart/fn/words-backup.py`.
+before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. What sync brings while a backup is
+put back waits for it, and is then judged against what the backup left. Tested in `tests/smart/fn/words-backup.py` and
+`words-restore.py`.
 
 #### On this device only, for a word or a pair (a0.8.4)
 
@@ -502,12 +503,16 @@ keep(token) -> bool                   # renew the lease (LEASE = 120 s); False: 
 close_editor(token) -> uid | None
 on_close(callback)                    # callback(uid) when the last editor lets go (lane C: a waiting change becomes a choice)
 editing(uid) -> [holders], writing(uid) -> bool, state(uid)
-with sync_write(uid): ...             # Busy when an editor holds it; for a book or a video it also holds the route's pathlock
+with sync_write(uid): ...             # Busy when an editor holds it; for a book or a video it also holds the route's pathlock,
+                                      # for a thing of the Words or a text its store's own lock (store_lock(uid), a0.8.11)
 ```
 
 The editors that take a lease are the studio editor, a transcript's editor, a
 note, an exercise's form and a deck's options. The pages and routes that open and
-renew leases are lane E's work. The locks are in-process, like `lib/pathlock.py`.
+renew leases are lane E's work. The leases are in-process, like `lib/pathlock.py`; `store_lock` is
+`lib/onewriter.py`'s, so an answer, or a backup put back, by this Parseh or another on the folder never falls between
+what sync read and what it writes. Whoever holds several units of the Words at once has them of one pair; only a
+backup takes several pairs' locks, in the order of their names.
 
 ### `lib/synckeep.py`: undo for one day, and the diff files
 

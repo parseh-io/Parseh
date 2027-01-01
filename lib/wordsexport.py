@@ -303,6 +303,19 @@ def pack(code, gloss, choice, now=None):
                               key=lambda x: (x["key"], x["trans"]))}
     if not any(doc.values()):
         raise BackupError("Nothing is ticked: tick at least one thing to export.")
+    # what Parseh writes, Parseh reads: each thing by the very reader of the other side
+    readers = {"sentences": lambda x: _read_sentence(x, gloss), "sets": _read_set, "words": _read_word, "meanings": _read_meaning}
+    for g, read_ in readers.items():
+        good = []
+        for x in doc[g]:
+            try:
+                read_(x)
+                good.append(x)
+            except (ValueError, KeyError, TypeError, AttributeError, wordstore.WordsError):
+                notes = notes + ["“%s” is not in the file: Parseh could not read it back" % str(x.get("name") or x.get("src") or x.get("key"))[:60]]
+        doc[g] = good
+    if sum(len(v) for v in doc.values()) > MAX_ITEMS:
+        raise BackupError("An export holds at most %d things: tick fewer." % MAX_ITEMS)
     raw = json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
     L, G = languages.get(code), languages.get(gloss)
     man = {"format": FORMAT, "software": "Parseh", "version": version.VERSION, "exported": now.strftime("%Y-%m-%d"),
@@ -380,6 +393,10 @@ def _with_credit(out, x):
     return out
 
 
+def _read_set(x):
+    return {"name": wordstore._clean_name(x["name"]), "words": [_read_word(w) for w in x["words"]]}
+
+
 def _read_sentence(x, gloss):
     src, dst = _str(x.get("src"), wordsentences.MAX_TEXT, False), _str(x.get("dst"), wordsentences.MAX_TEXT, False)
     links = []
@@ -421,8 +438,7 @@ def read(source):
         if not all(isinstance(v, list) for v in lists.values()) or sum(len(v) for v in lists.values()) > MAX_ITEMS:
             raise ValueError("not lists")
         out = {"sentences": [_read_sentence(x, gloss) for x in lists["sentences"]],
-               "sets": [{"name": wordstore._clean_name(x["name"]), "words": [_read_word(w) for w in x["words"]]}
-                        for x in lists["sets"]],
+               "sets": [_read_set(x) for x in lists["sets"]],
                "words": [_read_word(w) for w in lists["words"]],
                "meanings": [_read_meaning(x) for x in lists["meanings"]]}
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
@@ -589,8 +605,8 @@ def take_in(got, now=None):
     """What is not here is added, all of it or none -> the counts."""
     now = wordstore._clock(now)
     d = wordstore.pair_dir(got.code, got.gloss)
-    with wordstore._lock(d):
+    pair = os.path.basename(d)
+    with wordsbackup.changing(pair):
         w, n = _work_out(got, now)
-        pair = os.path.basename(d)
         storeswap.apply(wordstore.WORDS_DIR, {"%s/%s" % (pair, rel): b for rel, b in w.items()})
     return n

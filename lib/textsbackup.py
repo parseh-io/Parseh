@@ -24,6 +24,7 @@ import zipfile
 import languages
 import otherstores
 import scratch
+import storeguard
 import storeswap
 import texts
 import wordsbackup
@@ -124,6 +125,7 @@ def pack():
            "texts": sum(_kind(r) == "text" for r in files), "sentences": sum(_kind(r) == "sentence" for r in files),
            "files": {"texts/" + r: {"sha256": wordsbackup._sha(b), "size": len(b)} for r, (b, _d) in files.items()},
            "notes": notes}
+    wordsbackup.fits((len(b) for b, _d in files.values()), "A backup of your Texts")
     fd, path = scratch.mkstemp(prefix="parseh-texts-", suffix=".zip")
     os.close(fd)
     try:
@@ -163,9 +165,15 @@ def read(source):
 
 def restore(path, replace=False):
     got = read(path)
-    restored, kept, warnings, writes = [], [], [], {}
+    restored, kept, warnings, writes, seen = [], [], [], {}, {}
     with texts._LOCK:
+        storeswap.ready(texts.STORE)
         here, _notes = _read_all()
+        for rel in got:
+            seen[rel] = here[rel][0] if rel in here else storeswap._read(os.path.join(texts.STORE, *rel.split("/")))
+            if rel not in here and seen[rel] is not None:       # here, and cannot be read: its bytes stay beside the backup's
+                writes[rel + storeguard.SUFFIX + time.strftime(storeguard.STAMP)] = seen[rel]
+                warnings.append("texts/%s could not be read here: what it was is kept beside it" % rel)
         where = {rel.rpartition("/")[2]: rel for rel in here if _kind(rel) == "text"}      # an id, and its folder now
         deletes = []
         for rel, (raw, doc) in got.items():
@@ -179,6 +187,7 @@ def restore(path, replace=False):
                     continue
                 if at and at != rel:
                     deletes.append(at)
+                    seen[at] = here[at][0]
                 if mine is None or mine[0] != raw:
                     writes[rel] = raw
                 restored.append(title)
@@ -192,7 +201,7 @@ def restore(path, replace=False):
                         continue
                     if not replace and (a.get("chunks") or not b.get("chunks")):
                         continue
-                    if a.get("translation") and not b.get("translation"):
+                    if a.get("translation") and not (b.get("translation") and replace):      # one made here stays
                         raw = json.dumps(dict(b, translation=a["translation"]), ensure_ascii=False,
                                          separators=(",", ":"), sort_keys=True).encode("utf-8")
                 writes[rel] = raw
@@ -207,9 +216,10 @@ def restore(path, replace=False):
                 if new != cur:
                     writes[rel] = json.dumps(new, ensure_ascii=False, separators=(",", ":"),
                                              sort_keys=True).encode("utf-8")
-        storeswap.apply(texts.STORE, writes, deletes)
+        storeswap.apply(texts.STORE, writes, deletes, seen)
     return {"restored": restored, "kept": kept, "warnings": warnings}
 
 
 def recover():
-    return storeswap.recover(texts.STORE)
+    with texts._LOCK:
+        return storeswap.recover(texts.STORE)

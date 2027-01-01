@@ -21,10 +21,14 @@ Two holders, and they exclude each other:
 
 For a unit that is a folder a route writes under lib/pathlock.py (a book, a
 video), `sync_write` also holds that folder's pathlock, so a save already on
-its way finishes before sync writes, and none starts while it does.
+its way finishes before sync writes, and none starts while it does.  For one of
+the words door or of the Texts shelf it holds that store's own lock
+(lib/onewriter.py; a0.8.11): an answer, or a backup put back, is never written
+between what sync read here and what it writes, nor the other way round.  A
+caller that holds several units of the door at once has them of one pair.
 
-In-process only, like lib/pathlock.py: the server is one process, and so is
-the sync inside it.  Standard library only.
+Leases are in-process only, like lib/pathlock.py: the server is one process, and
+so is the sync inside it.  Standard library only.
 
     tok = synclock.open_editor("doc:persian/the-bell-3f2a1c", "studio")
     synclock.keep(tok); ...; synclock.close_editor(tok)
@@ -147,6 +151,19 @@ def _folder(unit):
         return None
 
 
+def store_lock(unit):
+    """The lock its own writers hold, for a unit of the words door (its pair's, lib/wordstore.py) or of Texts
+    (lib/texts.py); nothing for another."""
+    import onewriter
+    import syncunits
+    kind, _s, rest = unit.partition(":")
+    if kind.startswith("word"):
+        return onewriter.beside(os.path.join(syncunits.SHELVES["words"], rest.partition("/")[0]))
+    if kind in ("text", "textsent"):
+        return onewriter.of(os.path.join(syncunits.SHELVES["texts"], ".texts.lock"))
+    return contextlib.nullcontext()
+
+
 @contextlib.contextmanager
 def sync_write(unit):
     """Sync writes `unit` inside this.  Busy when an editor holds it."""
@@ -165,7 +182,8 @@ def sync_write(unit):
             with pathlock.held(folder):
                 yield
         else:
-            yield
+            with store_lock(unit):
+                yield
     finally:
         with _LOCK:
             n = _WRITING.get(unit, 1) - 1

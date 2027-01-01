@@ -29,6 +29,7 @@ import zipfile
 from datetime import datetime
 
 import scratch
+import storeguard
 import storeswap
 import wordpack
 import wordstore
@@ -38,8 +39,8 @@ MANIFEST = "parseh-words-backup.json"
 SAVED_DIR = "saved"            # words/saved/<name>.zip: what was here before a backup was put back.  No pair's name
 SAVED_KEEP = 5
 MAX_ENTRIES = 500000
-MAX_FILE = 32 * 1024 * 1024    # one word's history, one undo copy of a whole pair
-MAX_TOTAL = 2 * 1024 * 1024 * 1024
+MAX_TOTAL = 2 * 1024 * 1024 * 1024         # of all the files of a list, unpacked: what is packed is held to it too (fits())
+MAX_LIST = 256 * 1024 * 1024
 
 _PAIR = re.compile(r"[a-z][a-z0-9.-]{1,30}-[a-z][a-z0-9]{1,15}")
 _STEM = r"(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2})+"
@@ -71,6 +72,15 @@ STORES = (
 
 class BackupError(Exception):
     """A backup refused, in words for the person who chose it."""
+
+
+def fits(sizes, what="A backup of your Words"):
+    """WHAT PARSEH WRITES, PARSEH READS: the same limits stand where a zip of ours is made and where it is read, and one
+    that would pass them is not made."""
+    sizes = list(sizes)
+    if len(sizes) >= MAX_ENTRIES or sum(sizes) > MAX_TOTAL:
+        raise BackupError("%s would hold %d files of %d MB, and one can be read again up to %d files and %d MB: it was not "
+                          "made." % (what, len(sizes), sum(sizes) >> 20, MAX_ENTRIES, MAX_TOTAL >> 20))
 
 
 def store_of(rel):
@@ -112,7 +122,7 @@ def _files(pair):
         dirs[:] = sorted(x for x in dirs if not x.startswith("."))
         rel = os.path.relpath(here, d).replace(os.sep, "/")
         for n in sorted(files):
-            if n.startswith(".") or n.endswith(".tmp"):
+            if n.startswith(".") or n.endswith(".tmp") or storeguard.SUFFIX in n:      # (damaged(): said when it was set aside)
                 continue
             r = n if rel == "." else rel + "/" + n
             if store_of(r):
@@ -128,6 +138,15 @@ def _locks(pairs):
     with contextlib.ExitStack() as held:
         for p in sorted(set(pairs)):
             held.enter_context(wordstore._lock(os.path.join(wordstore.WORDS_DIR, p)))
+        yield
+
+
+@contextlib.contextmanager
+def changing(*pairs):
+    """Around every change of several files at once, from reading what is here to the end: every pair's lock, and what a
+    change cut off before this one left undone first (it may be of any pair)."""
+    with _locks({*pairs, *pairs_here()}):
+        storeswap.ready(wordstore.WORDS_DIR)
         yield
 
 
@@ -230,6 +249,7 @@ def pack(now=None, to=None):
                 notes.append("words/%s/%s is not a file this Parseh knows, and is not in this backup" % (p, rel))
     if not files:
         return None
+    fits(len(b) for b in files.values())
     for p in pairs:
         if docs[p]:
             about[p] = dict(_numbers(docs[p]), pack=_pack_built(p))
@@ -285,7 +305,7 @@ def manifest_of(zf, name, fmt, what):
     infos = {i.filename: i for i in zf.infolist() if not i.is_dir()}
     if name not in infos:
         raise BackupError("That zip is not %s." % what)
-    if len(infos) > MAX_ENTRIES or infos[name].file_size > 256 * 1024 * 1024:
+    if len(infos) > MAX_ENTRIES or infos[name].file_size > MAX_LIST:
         raise BackupError("That zip is far larger than %s can be." % what)
     try:
         man = json.loads(zf.read(infos[name]).decode("utf-8"))
@@ -305,11 +325,11 @@ def manifest_of(zf, name, fmt, what):
     return man, listed, infos
 
 
-def member(zf, infos, name, said, most=MAX_FILE):
-    """One listed file's bytes, held against its checksum."""
+def member(zf, infos, name, said):
+    """One listed file's bytes, held against its checksum (how big they may be together: manifest_of)."""
     info = infos.get(name)
     try:
-        if info is None or info.file_size > most:
+        if info is None:
             raise ValueError("missing")
         data = zf.read(info)
     except (zipfile.BadZipFile, OSError, EOFError, ValueError, RuntimeError, NotImplementedError):
@@ -347,7 +367,7 @@ def read(source):
 
 # ------------------------------------------------------------------ what each button would do
 def _here(pair):
-    """{rel: (bytes, doc)} of a pair on this disk; an unreadable file is there with doc None."""
+    """{rel: (bytes, doc)} of a pair on this disk; a file that is not what such a file is, is there with doc None."""
     out = {}
     for rel, path in _files(pair)[0].items():
         try:
@@ -359,8 +379,13 @@ def _here(pair):
             doc = json.loads(data.decode("utf-8"))
         except (ValueError, RecursionError):
             doc = None
-        out[rel] = (data, doc if isinstance(doc, dict) else None)
+        out[rel] = (data, doc if _shape_ok(rel, doc) else None)
     return out
+
+
+def _unread(pair, here):
+    """The files of a pair here that cannot be read, as the page names them."""
+    return ["%s/%s" % (pair, rel) for rel, (_raw, d) in sorted(here.items()) if d is None]
 
 
 def _dump(doc):
@@ -420,8 +445,8 @@ def _add_pair(here, theirs, now):
                 sid = ids.get(d["added"]["set"], d["added"]["set"])
                 if sid != d["added"]["set"]:
                     new = dict(d, added=dict(d["added"], set=sid))
-            for k in ("added", "form1"):                       # a choice made here on a word not studied here stays
-                if at.get(rel) and k in at[rel] and k not in new:
+            for k in ("added", "form1"):        # what was typed or chosen here of a word not answered here stays
+                if at.get(rel) and k in at[rel]:
                     new = dict(new, **{k: at[rel][k]})
             w[rel] = raw if new is d else _dump(new)
         n["words"] += 1
@@ -470,6 +495,7 @@ def _add_pair(here, theirs, now):
             if new != cur:
                 w["pair.json"] = _dump(new)
                 n["settings"] = 1
+    w.update({damaged(rel, now): here[rel][0] for rel in w if rel in here and here[rel][1] is None})
     return w, n
 
 
@@ -480,10 +506,17 @@ def _until(doc, now):
 
 def _put_back_pair(here, theirs, now):
     """PUT BACK AS IT WAS in one pair -> ({rel: bytes}, [rel]).  The copies of what was forgotten lately stay beside
-    the backup's: they change nothing of the door, and each can still be brought back."""
+    the backup's: they change nothing of the door, and each can still be brought back.  A file here that cannot be read
+    is in no saved copy: it stays where it is, or, where the backup has one of its name, beside it."""
     w = {rel: raw for rel, (raw, d) in theirs.items()
          if (here.get(rel) or (None, None))[0] != raw and (store_of(rel) != "forgotten" or _until(d, now))}
-    return w, [rel for rel in here if rel not in theirs and store_of(rel) != "forgotten"]
+    w.update({damaged(rel, now): here[rel][0] for rel in w if rel in here and here[rel][1] is None})
+    return w, [rel for rel, (_raw, d) in here.items() if rel not in theirs and d is not None and store_of(rel) != "forgotten"]
+
+
+def damaged(rel, now=None):
+    """The name a file that cannot be read keeps its bytes under, beside the one put in its place: lib/storeguard.py's."""
+    return "%s%s%s" % (rel, storeguard.SUFFIX, wordstore._clock(now).strftime(storeguard.STAMP))
 
 
 def _unknown(pair):
@@ -504,11 +537,13 @@ def _learned(side):
 def plan(got, whole=True, now=None):
     """What the two buttons would do -> {"made", "pairs": [{"pair", the backup's numbers, "here": this door's numbers,
     "add": counts, "lose": words learned here that the backup does not have, "older": words answered here since, "pack": a pack was there, "pack_here",
-    "unknown"}], "only_here": [pairs the backup has not], "nothing": add would change nothing, "same": put back would}."""
+    "unknown"}], "only_here": [pairs the backup has not], "unread": [files here that cannot be read], "nothing": add
+    would change nothing, "same": put back would}."""
     now = wordstore._clock(now)
-    rows, nothing, same = [], True, True
+    rows, nothing, same, unread = [], True, True, []
     for pair in sorted(got.pairs):
         here, theirs = _here(pair), got.pairs[pair]
+        unread += _unread(pair, here)
         adds, counts = _add_pair(here, theirs, now)
         w, gone = _put_back_pair(here, theirs, now)
         nothing, same = nothing and not adds, same and not w and not gone
@@ -519,91 +554,120 @@ def plan(got, whole=True, now=None):
                          here=_numbers({r: d for r, (_b, d) in here.items() if d}), unknown=_unknown(pair),
                          pack=about.get("pack") is not None, pack_here=_pack_built(pair) is not None))
     only = [p for p in pairs_here() if p not in got.pairs and _files(p)[0]] if whole else []
-    return {"made": got.made, "version": str(got.manifest.get("version") or ""), "pairs": rows, "only_here": only,
+    unread += [x for p in only for x in _unread(p, _here(p))]
+    return {"made": got.made, "version": str(got.manifest.get("version") or ""), "pairs": rows, "only_here": only, "unread": unread,
             "nothing": nothing, "same": same and not only, "notes": [str(x) for x in got.manifest.get("notes") or ()][:20]}
 
 
 # ------------------------------------------------------------------ the two buttons
-def _apply(changes):
-    """{pair: ({rel: bytes}, [rel])} put in place, all or none."""
+def _apply(changes, here):
+    """{pair: ({rel: bytes}, [rel])} put in place, all or none.  `here`: {pair: _here()}, what they were worked out from."""
     writes, deletes = {}, []
     for pair, (w, gone) in changes.items():
         writes.update(("%s/%s" % (pair, rel), b) for rel, b in w.items())
         deletes += ["%s/%s" % (pair, rel) for rel in gone]
-    return storeswap.apply(wordstore.WORDS_DIR, writes, deletes)
+    return storeswap.apply(wordstore.WORDS_DIR, writes, deletes,
+                           seen={"%s/%s" % (pair, rel): raw for pair, files in here.items() for rel, (raw, _d) in files.items()})
 
 
 def add(got, now=None):
     """ADD WHAT IS MISSING -> {"changed": files, "pairs": {pair: counts}}."""
     now = wordstore._clock(now)
-    with _locks(got.pairs):
-        changes, counts = {}, {}
+    with changing(*got.pairs):
+        changes, counts, here = {}, {}, {p: _here(p) for p in got.pairs}
         for pair, theirs in got.pairs.items():
-            w, counts[pair] = _add_pair(_here(pair), theirs, now)
+            w, counts[pair] = _add_pair(here[pair], theirs, now)
             changes[pair] = (w, [])
-        return {"changed": _apply(changes), "pairs": counts}
+        return {"changed": _apply(changes, here), "pairs": counts}
 
 
 def put_back(got, whole=True, now=None):
     """PUT BACK AS IT WAS -> {"changed": files, "saved": the name under words/saved/ of what was here, or None where
-    there was nothing}.  `whole`: a pair the backup has not goes too (the door becomes the backup's); False leaves such
+    there was nothing, "unread": the files here that cannot be read, which are in no copy and stay}.  `whole`: a pair the backup has not goes too (the door becomes the backup's); False leaves such
     a pair alone (the backup of everything, whose Replace is about what it holds).  What is here is saved BEFORE the
     first change; where that fails nothing is changed."""
     now = wordstore._clock(now)
     pairs = set(got.pairs) | (set(pairs_here()) if whole else set())
-    with _locks(pairs | set(pairs_here())):
-        changes = {p: _put_back_pair(_here(p), got.pairs.get(p, {}), now) for p in pairs}
+    with changing(*pairs):
+        here = {p: _here(p) for p in pairs}
+        changes = {p: _put_back_pair(here[p], got.pairs.get(p, {}), now) for p in pairs}
         changes = {p: x for p, x in changes.items() if x[0] or x[1]}
+        unread = [x for p in sorted(pairs) for x in _unread(p, here[p])]
         if not changes:
-            return {"changed": 0, "saved": None}
-        saved_as = _save(now)
-        return {"changed": _apply(changes), "saved": saved_as}
+            return {"changed": 0, "saved": None, "unread": unread}
+        name, made = _save(now)
+        try:
+            n = _apply(changes, here)
+        except Exception as e:
+            if made and not isinstance(e, storeswap.Stuck):  # all is as it was: nothing to go back to
+                with contextlib.suppress(OSError):
+                    os.unlink(os.path.join(_saved_dir(), name))
+            raise
+        _prune()
+        return {"changed": n, "saved": name, "unread": unread}
 
 
 # ------------------------------------------------------------------ what was here before
-_SAVED = re.compile(r"parseh-words-before-[0-9]{8}-[0-9]{6}(?:-[0-9]{1,3})?\.zip")
+# ordered by the number, never by the day: a clock set back, or the end of summer time, would make the newest the oldest
+_SAVED = re.compile(r"parseh-words-before-([0-9]{1,9})-([0-9]{8}-[0-9]{6})\.zip")
 
 
 def _saved_dir():
     return os.path.join(wordstore.WORDS_DIR, SAVED_DIR)
 
 
+def _holds(path):
+    """{file: checksum} of a copy, by its own list."""
+    with contextlib.suppress(OSError, ValueError, KeyError, AttributeError, zipfile.BadZipFile), zipfile.ZipFile(path) as zf:
+        return {n: x["sha256"] for n, x in json.loads(zf.read(MANIFEST).decode("utf-8"))["files"].items()}
+
+
 def _save(now):
-    if not present():
-        return None
+    """-> (the name of a copy of what is here, or None where there is nothing; whether it was made now).  One that holds
+    just this already is that copy: presses that failed or were cut make no more of them."""
     os.makedirs(_saved_dir(), exist_ok=True)
-    stem = "parseh-words-before-" + now.strftime("%Y%m%d-%H%M%S")
-    name, n = stem + ".zip", 1
-    while os.path.exists(os.path.join(_saved_dir(), name)):
-        n += 1
-        name = "%s-%d.zip" % (stem, n)
-    tmp = os.path.join(_saved_dir(), "." + name + ".tmp")
-    if pack(now, to=tmp) is None:
-        return None
-    storeswap._fsync(tmp)
-    os.replace(tmp, os.path.join(_saved_dir(), name))
+    have = saved()
+    name = "parseh-words-before-%d-%s.zip" % (have[0]["n"] + 1 if have else 1, now.strftime("%Y%m%d-%H%M%S"))
+    for n in os.listdir(_saved_dir()):                       # a copy whose making was cut
+        if n.startswith(".") and n.endswith(".tmp"):
+            with contextlib.suppress(OSError):
+                os.unlink(os.path.join(_saved_dir(), n))
+    tmp, to = os.path.join(_saved_dir(), "." + name + ".tmp"), os.path.join(_saved_dir(), name)
+    try:
+        if pack(now, to=tmp) is None:
+            return None, False
+        if have and _holds(tmp) == _holds(os.path.join(_saved_dir(), have[0]["name"])):
+            return have[0]["name"], False
+        storeswap._fsync(tmp)
+        os.replace(tmp, to)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+    storeguard._sync_dir(_saved_dir())
+    return name, True
+
+
+def _prune():
+    """The first made go, once a backup IS put back: never for a press that failed (the one just made has the last number)."""
     for old in saved()[SAVED_KEEP:]:
         with contextlib.suppress(OSError):
             os.unlink(os.path.join(_saved_dir(), old["name"]))
-    return name
 
 
 def saved():
-    """What was here before each backup put back, the newest first -> [{"name", "at", "size"}]."""
+    """What was here before each backup put back, the last made first -> [{"n", "name", "at", "size"}]."""
     out = []
     try:
         names = os.listdir(_saved_dir())
     except OSError:
         return out
     for n in names:
-        if _SAVED.fullmatch(n):
-            p = os.path.join(_saved_dir(), n)
-            with contextlib.suppress(OSError):
-                st = os.stat(p)
-                when = datetime.strptime(n[20:35], "%Y%m%d-%H%M%S")
-                out.append({"name": n, "at": when.isoformat(), "size": st.st_size, "mtime": st.st_mtime_ns})
-    out.sort(key=lambda x: (x["at"], x.pop("mtime")), reverse=True)
-    return out
+        m = _SAVED.fullmatch(n)
+        if m:
+            with contextlib.suppress(OSError, ValueError):
+                out.append({"n": int(m.group(1)), "name": n, "at": datetime.strptime(m.group(2), "%Y%m%d-%H%M%S").isoformat(),
+                            "size": os.path.getsize(os.path.join(_saved_dir(), n))})
+    return sorted(out, key=lambda x: x["n"], reverse=True)
 
 
 def saved_path(name):
@@ -621,6 +685,7 @@ def restore(path, replace=False):
     if replace:
         out = put_back(got, whole=False)
         warn = ["what was here before is saved as words/%s/%s" % (SAVED_DIR, out["saved"])] if out["saved"] else []
+        warn += ["words/%s could not be read here: it is in no backup, and is left on this computer" % x for x in out["unread"]]
         return {"restored": sorted(got.pairs), "kept": [], "warnings": warn}
     counts = add(got)["pairs"]
     new = [p for p, n in counts.items() if any(v for k, v in n.items() if not k.endswith("_kept"))]
@@ -628,5 +693,7 @@ def restore(path, replace=False):
 
 
 def recover():
-    """At the server's start: a backup being put back when Parseh was stopped is undone whole."""
-    return storeswap.recover(wordstore.WORDS_DIR)
+    """At the server's start: a backup being put back when Parseh was stopped is undone whole -> storeswap.Undone.  One
+    that another Parseh is putting back now is waited for."""
+    with _locks(pairs_here()):
+        return storeswap.recover(wordstore.WORDS_DIR)

@@ -75,6 +75,7 @@ from datetime import datetime
 import configbackup
 import otherstores
 import scratch
+import storeswap
 
 FORMAT = "parseh-everything/1"
 MANIFEST = "parseh-everything.json"
@@ -205,6 +206,9 @@ def pack(env, version=""):
                 if not found:
                     empty.append(prefix)
                 for p, rel in found:
+                    if _safe(rel) is None:      # check() would refuse the whole backup for it
+                        notes.append("%s/%s is not in this backup: its name cannot be a file's on every computer" % (prefix, rel))
+                        continue
                     name = "%s/%s" % (prefix, rel)
                     sha, size = _sha_file(p)
                     zf.write(p, name, _compress(name))
@@ -225,14 +229,7 @@ def pack(env, version=""):
 
 
 # ------------------------------------------------------------------ reading it back
-def _safe(rel):
-    """A name inside cards/ or clips/ that may become a path -> its parts; None when it may not."""
-    if not rel or "\\" in rel or "\x00" in rel or rel.startswith("/") or len(rel) > 400:
-        return None
-    parts = rel.split("/")
-    if any(p in ("", ".", "..") or p.startswith(".") or ":" in p for p in parts):
-        return None
-    return parts
+_safe = storeswap.safe              # a name inside cards/ or clips/ that may become a path -> its parts; None when it may not
 
 
 def check(source):

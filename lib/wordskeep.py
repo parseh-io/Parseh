@@ -35,6 +35,7 @@ import time
 
 import languages
 import scratch
+import storeswap
 import wordsbackup
 import wordsexport
 import wordstore
@@ -50,6 +51,7 @@ TAGS = ('<link rel="stylesheet" href="/words/lib/wordskeep.css">\n'
 KEEP = 3600                     # a file looked at or made, and not used, is thrown away after an hour
 HELD_MOST = 8
 _HELD, _LOCK = {}, threading.Lock()
+_LEFT_OUT = []                  # what the last backup made here could not hold, for the card: a download says nothing
 
 
 def handles(path):
@@ -122,7 +124,8 @@ def state():
     import backupdays
     pairs = [dict(_pair_said(p)) for p in wordsbackup.pairs_here() if wordstore.pair_ok(p) and _has_own(p)]
     return {"ok": True, "size": wordsbackup.size(), "present": wordsbackup.present(),
-            "day": backupdays.view().get("words"), "saved": wordsbackup.saved(), "pairs": pairs}
+            "day": backupdays.view().get("words"), "saved": wordsbackup.saved(), "pairs": pairs,
+            "left_out": list(_LEFT_OUT), "stuck": storeswap.left(wordstore.WORDS_DIR)}
 
 
 def _has_own(pair):
@@ -166,9 +169,12 @@ def route(h, method, path):
         return h._not_found(str(e)) if e.status == 404 else h.send_json({"ok": False, "error": str(e)}, e.status)
     except (wordsbackup.BackupError, wordstore.WordsError) as e:
         return h.send_json({"ok": False, "error": str(e)}, 400)
+    except storeswap.Stuck as e:
+        return h.send_json({"ok": False, "stuck": e.left, "error": str(e)}, 500)
     except OSError as e:
-        return h.send_json({"ok": False, "error": "The file could not be written (%s): nothing was changed."
-                                                  % (e.strerror or e)}, 500)
+        what = e.filename2 or e.filename
+        return h.send_json({"ok": False, "error": "%s could not be written (%s): nothing was changed."
+                                                  % (os.path.basename(str(what)) if what else "The file", e.strerror or e)}, 500)
 
 
 def _send(h, made):
@@ -202,6 +208,7 @@ def _route(h, method, path, W):
             if made is None:
                 return h.send_json({"ok": False, "error": "There is nothing to back up yet: no word studied, no set and "
                                                           "no sentence of yours."}, 404)
+            _LEFT_OUT[:] = made[2]
             return _send(h, made)
         if what == "file-partners":
             return h.send_json(newer())

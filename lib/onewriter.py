@@ -10,6 +10,10 @@ ends, so a killed server leaves nothing to clean: the file may stay, and holds n
 Where the folder of `path` is not there yet, or its file system has no locks, it is the RLock alone: no store is made
 by asking for its lock, and no reader is refused.
 
+`of(path)` is the one Lock of a path in this process, however the path is written: two for one file would wait for each
+other for ever in a thread that takes both.  `At(where)` is a lock whose path is asked each time it is taken (a store
+whose folder a test moves).
+
 Standard library only.
 """
 import os
@@ -83,3 +87,45 @@ class Lock:
         self._deep -= 1
         self._mine.release()
         return False
+
+
+_ALL, _GUARD = {}, threading.Lock()
+
+
+def of(path):
+    """The one Lock of `path`."""
+    folder, name = os.path.split(path)
+    k = os.path.normcase(os.path.join(os.path.realpath(folder), name))
+    with _GUARD:
+        got = _ALL.get(k)
+        if got is None:
+            got = _ALL[k] = Lock(path)
+        return got
+
+
+def beside(folder):
+    """The Lock of a folder, a hidden file beside it (a pair of the words door)."""
+    return of(os.path.join(os.path.dirname(folder), ".%s.lock" % os.path.basename(folder)))
+
+
+class At:
+    """`with At(where):` the lock of where(), as it is at that moment; acquire() and release() are its two ends."""
+
+    def __init__(self, where):
+        self._where = where
+        self._held = threading.local()
+
+    def __enter__(self):
+        lock = of(self._where())
+        lock.__enter__()
+        self._held.__dict__.setdefault("on", []).append(lock)
+        return self
+
+    def __exit__(self, *exc):
+        return self._held.on.pop().__exit__(*exc)
+
+    def acquire(self):
+        self.__enter__()
+
+    def release(self):
+        self.__exit__()

@@ -31,6 +31,7 @@ import uuid
 import zipfile
 
 import scratch
+import storeguard
 import storeswap
 import wordsbackup
 from wordsbackup import BackupError
@@ -40,13 +41,13 @@ MANIFEST = "parseh-personal-backup.json"
 SAID = {"dictionary": "the translations and glosses of dictionary entries", "reviews": "the reviews by an AI assistant",
         "transcripts": "the transcripts waiting for a review", "drafts": "the drafts"}
 CHUNK = 1 << 20
-MOST = 1 << 30                  # one file of a list: a transcript may be 256 MB (asrpending.LIMIT), and the drafts are one file
 
 
 # ------------------------------------------------------------------ the zip
 def _pack(part, files, notes, media=None, **about):
     """{name: bytes} and {name: path} in one zip."""
     import version
+    wordsbackup.fits((len(b) for b in files.values()), "A backup of " + SAID[part])
     fd, path = scratch.mkstemp(prefix="parseh-%s-" % part, suffix=".zip")
     os.close(fd)
     try:
@@ -80,7 +81,7 @@ def _open(source, part):
         man, listed, infos = wordsbackup.manifest_of(zf, MANIFEST, FORMAT, "a backup of " + SAID[part])
         if man.get("part") != part:
             raise BackupError("That zip is not a backup of %s." % SAID[part])
-        yield zf, man, {n: wordsbackup.member(zf, infos, n, said, MOST) for n, said in sorted(listed.items())}
+        yield zf, man, {n: wordsbackup.member(zf, infos, n, said) for n, said in sorted(listed.items())}
 
 
 def _doc(raw):
@@ -123,7 +124,7 @@ def pack_dictionary():
     for code in sorted(os.listdir(root)) if os.path.isdir(root) else ():
         d = os.path.join(root, code)
         for n in sorted(os.listdir(d)) if os.path.isdir(d) and code != "online" else ():
-            if not _ENTRY.fullmatch("%s/%s" % (code, n)):
+            if not _ENTRY.fullmatch("%s/%s" % (code, n)) or not storeswap.safe("%s/%s" % (code, n)):
                 continue
             with contextlib.suppress(OSError, ValueError, BackupError):
                 with open(os.path.join(d, n), "rb") as fh:
@@ -143,13 +144,19 @@ def pack_dictionary():
 def restore_dictionary(path, replace=False):
     """An entry's texts are put together one by one: a text translated here keeps its translation, unless `replace`."""
     import dictdoor
-    root, restored, kept, writes = _dictionary(), [], [], {}
+    root, restored, kept, warnings, writes, seen = _dictionary(), [], [], [], {}, {}
     with _open(path, "dictionary") as (_zf, _man, files), dictdoor._LOCK:
+        storeswap.ready(root)
         for name, raw in files.items():
             theirs = _doc(raw)
-            if not _ENTRY.fullmatch(name) or stays_here(str(theirs.get("id") or "")):
+            if not _ENTRY.fullmatch(name) or not storeswap.safe(name) or stays_here(str(theirs.get("id") or "")):
                 raise BackupError("“%s” is not something a backup of %s holds: nothing was changed here." % (name, SAID["dictionary"]))
-            mine = dictdoor._load_kept(os.path.join(root, *name.split("/"))) or {}
+            at = os.path.join(root, *name.split("/"))
+            seen[name], mine = storeswap._read(at), dictdoor._load_kept(at)
+            if mine is None and seen[name] is not None:         # here, and cannot be read: its bytes stay beside the backup's
+                writes[name + storeguard.SUFFIX + time.strftime(storeguard.STAMP)] = seen[name]
+                warnings.append("dictionary/%s could not be read here: what it was is kept beside it" % name)
+            mine = mine or {}
             out, word = dict(theirs, **mine), str(theirs.get("headword") or name)
             for k in _KINDS:
                 box = {}
@@ -164,10 +171,8 @@ def restore_dictionary(path, replace=False):
                 restored.append(word)
             else:
                 kept.append(word)
-        if writes:
-            os.makedirs(root, exist_ok=True)
-            storeswap.apply(root, writes)
-    return {"restored": restored, "kept": kept, "warnings": []}
+        storeswap.apply(root, writes, seen=seen)
+    return {"restored": restored, "kept": kept, "warnings": warnings}
 
 
 # ------------------------------------------------------------------ the reviews
@@ -200,10 +205,11 @@ def _all_of(folder):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
         for n in sorted(names):
             p = os.path.join(here, n)
-            if n.startswith(".") or n.endswith(".tmp") or os.path.islink(p):
+            rel = os.path.relpath(p, folder).replace(os.sep, "/")
+            if n.endswith(".tmp") or os.path.islink(p) or not storeswap.safe(rel):
                 continue
             with open(p, "rb") as fh:
-                out[os.path.relpath(p, folder).replace(os.sep, "/")] = fh.read()
+                out[rel] = fh.read()
     return out
 
 
@@ -237,8 +243,11 @@ def pack_reviews():
 
 def restore_reviews(path, replace=False):
     import glossreview as R
-    restored, kept, warnings, writes, deletes = [], [], [], {}, []
+    restored, kept, warnings, writes, deletes, seen = [], [], [], {}, [], {}
     with _open(path, "reviews") as (_zf, man, files):
+        storeswap.ready(R.STORE)
+        if not all(storeswap.safe(n) for n in files):
+            raise BackupError("A file of that backup of the reviews has a name that is no place in a folder: nothing was changed here.")
         about = man.get("reviews") if isinstance(man.get("reviews"), dict) else {}
         for name, x in sorted(about.items()):
             mine = {n[len(name) + 1:]: b for n, b in files.items() if n.startswith(name + "/")}
@@ -250,8 +259,8 @@ def restore_reviews(path, replace=False):
                 continue
             to, shelf = name, _shelf(surface)
             if shelf:
-                parts = where.split("/")
-                if any(p in ("", ".", "..") or "\\" in p or ":" in p for p in parts):
+                parts = storeswap.safe(where)
+                if parts is None:
                     raise BackupError("That backup’s list of reviews is not what Parseh writes: nothing was changed here.")
                 folder = os.path.join(shelf, *parts)
                 if not os.path.isdir(folder):
@@ -267,15 +276,14 @@ def restore_reviews(path, replace=False):
                 kept.append(said)
                 continue
             deletes += ["%s/%s" % (to, rel) for rel in here if rel not in mine]
+            seen.update(("%s/%s" % (to, rel), b) for rel, b in here.items())
             mine["state.json"] = json.dumps(dict(st, where=where), ensure_ascii=False, indent=1).encode("utf-8")
             old = x.get("folder")
             if isinstance(old, str) and old and "folder/REVIEW.md" in mine:
                 mine["folder/REVIEW.md"] = mine["folder/REVIEW.md"].replace(old.encode("utf-8"), os.path.join(home, "folder").encode("utf-8"))
             writes.update(("%s/%s" % (to, rel), b) for rel, b in mine.items())
             restored.append(said)
-        if writes:
-            os.makedirs(R.STORE, exist_ok=True)
-            storeswap.apply(R.STORE, writes, deletes)
+        storeswap.apply(R.STORE, writes, deletes, seen)
     return {"restored": restored, "kept": kept, "warnings": warnings}
 
 
@@ -346,14 +354,16 @@ def _film(zf, man, name, path):
             return path
     import ytpages
     folder = os.path.join(filmkind.staging(str(ytpages.VIDEOS)), uuid.uuid4().hex[:16])
+    # (a film may be called "Act 1: the forest.mp4" where it comes from; on Windows a ":" would put it elsewhere)
+    dest = os.path.join(folder, re.sub(r'[<>:"|?*\x00-\x1f]', "_", name.rpartition("/")[2]))
     try:
-        _take_out(zf, man, name, os.path.join(folder, name.rpartition("/")[2]))
+        _take_out(zf, man, name, dest)
         with open(os.path.join(folder, filmkind.WAITS), "w", encoding="utf-8") as fh:
             json.dump({"transcript": name.split("/")[1]}, fh)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    return os.path.join(folder, name.rpartition("/")[2])
+    return dest
 
 
 def restore_transcripts(path, replace=False):
@@ -450,6 +460,13 @@ def restore_drafts(path, replace=False):
     if over:
         warnings.append("%s left out: this device keeps %d at most" % (_n(over, "draft was", "drafts were"), drafts.MAX_DRAFTS))
     return {"restored": restored, "kept": kept, "warnings": warnings}
+
+
+def recover(part, root):
+    """At the server's start, of the two whose files go in together -> storeswap.Undone."""
+    import dictdoor
+    with dictdoor._LOCK if part == "dictionary" else contextlib.nullcontext():
+        return storeswap.recover(root)
 
 
 PARTS = ("dictionary", "reviews", "transcripts", "drafts")      # in the order they go back: after the texts and the shelves

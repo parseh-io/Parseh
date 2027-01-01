@@ -115,6 +115,34 @@ page('keep: files that cannot be used', at("another's door", 'desk', {refusals: 
   t.has(await text(t, SHEET), 'This file is a backup, not an export', 'and so is a backup');
 });
 
+for (const [form, app] of [['desk', ''], ['phone', 'app/']]) page(`keep: a file here that cannot be read, ${form}`, at(app + 'the door', form), async t => {
+  await t.later('one word answered since'); await t.later('a file here that cannot be read');
+  await choose(t, '[data-wk-put]', 'backup');
+  t.has(await text(t, SHEET + ' .wk-body'), 'Parseh cannot read “it-en/schedule/rotto.json” here. Nothing of it is lost: it stays on this computer, in no backup.', 'it is named before anything is pressed');
+  await inside(t, 'the choice'); await looks(t, SHEET, 'the choice', !!app);
+  await t.press('[data-wk-put-back]');
+  t.has(await text(t, SHEET), 'Parseh could not read “it-en/schedule/rotto.json”, kept on this computer as it was', 'and when it is done');
+  await done(t);
+  await t.press('[data-wk-backup]'); await t.settle(); await t.move(3000); await t.settle(); await t.move(3000); await t.settle();
+  t.has(await text(t, CARD), 'Not in the last backup: 1 thing', 'a backup taken now says it is not in it');
+});
+
+for (const [form, app] of [['desk', ''], ['phone-sideways', 'app/']]) page(`keep: a file that cannot go back, ${form}`, at(app + 'the door', form, {refusals: [/file-do/]}), async t => {
+  await t.later('one word answered since'); await t.later('a set made here');
+  await choose(t, '[data-wk-put]', 'backup');
+  const was = await t.later('the folder refuses');
+  await t.press('[data-wk-put-back]');
+  const s = await text(t, SHEET);
+  t.ok(/The backup was not put in/.test(s) && /words\/it-en\/schedule\/[\w%]+\.json/.test(s) && !/Nothing was changed/.test(s), 'it was not put in, and the file that is not as it was is named', s);
+  await inside(t, 'the refusal'); await looks(t, SHEET, 'the refusal', !!app);
+  await t.press('[data-wk-cancel]'); await t.settle();
+  t.has(await text(t, CARD), /A backup that did not go in left “it-en\/schedule\/[\w%]+\.json” not as it was/, 'the card says it from then on');
+  await looks(t, CARD, 'the card', !!app);
+  t.eq(await t.later('the next start'), was, 'the next start puts it back');
+  await t.open('/words/?all');
+  t.lacks(await text(t, CARD), 'did not go in', 'and the card says nothing more');
+});
+
 for (const [form, app] of [['desk', ''], ['phone', 'app/']]) page(`keep: somebody's export taken in, ${form}`, at(app + "another's door", form), async t => {
   await choose(t, '[data-wk-take]', 'export');
   const s = await text(t, SHEET);

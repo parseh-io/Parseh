@@ -355,7 +355,7 @@ def _lock(d):
     with _LOCKS_GUARD:
         got = _LOCKS.get(d)
         if got is None:
-            got = _LOCKS[d] = onewriter.Lock(os.path.join(os.path.dirname(d), ".%s.lock" % os.path.basename(d)))
+            got = _LOCKS[d] = onewriter.beside(d)
         return got
 
 
