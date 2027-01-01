@@ -59,5 +59,49 @@
   "reddens": [
    "nor of ending the line before the expression"
   ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "transcript check: names, desk",
+  "file": "youtube/lib/asrreview.js",
+  "from": "return words[id].dictionary_state === 'name'; }).length;",
+  "to": "return false; }).length;",
+  "why": "the names are not counted",
+  "reddens": [
+   "desk: both are counted"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "transcript check: names, desk",
+  "file": "youtube/lib/asrreview.js",
+  "from": "if (w.dictionary_state === 'name') details",
+  "to": "if (false) details",
+  "why": "a name says nothing of itself",
+  "reddens": [
+   "desk: pressed, the name says what it was taken for"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "transcript check: names, desk",
+  "file": "youtube/lib/asrreview.js",
+  "from": "(w.near_name ? ",
+  "to": "(false ? ",
+  "why": "the other spelling is not said",
+  "reddens": [
+   "desk: and the other which name it may be"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "transcript check: names, desk",
+  "file": "youtube/lib/asrreview.js",
+  "from": "(w.dictionary_miss ? ' asr-dictionary' : '')",
+  "to": "(w.dictionary_state !== 'found' ? ' asr-dictionary' : '')",
+  "why": "a name is marked like a miss",
+  "reddens": [
+   "desk: the name is not marked; the one written otherwise and the word that is none are"
+  ]
  }
 ]

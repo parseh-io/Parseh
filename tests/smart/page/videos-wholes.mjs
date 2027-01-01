@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+/* global ParsehAsrReview */
 /* THE MOVE CARD SAYS WHAT A BOUNDARY WOULD PART (a0.8.11): an expression the dictionary knows, a name of the video's own list, a word where
-   no spaces are written; and the move can still be made.  Scenes: scenes/videos-wholes.py. */
+   no spaces are written; and the move can still be made.  And the names of the transcript check.  Scenes: scenes/videos-wholes.py. */
 import { page } from '../stage.mjs';
+import { ready } from '../scenes/review-hands.mjs';
 
 const card = t => t.see(() => [...document.querySelectorAll('#rfpop .rfgo')].map(b => {
   const one = b.querySelector('.rfone');
@@ -48,3 +50,31 @@ page('moving text: Chinese, no spaces', {scene: 'wholes/zh', form: 'desk', open:
   const all = [await at(t, 0, 0), await at(t, 0, 1)].flat();
   t.eq(all.map(x => x[2]).filter(Boolean), [], 'the text moves by whole phrases there: none of these places is inside a word');
 });
+
+/* a transcript of six words: a name the dictionary lacks, the same one written otherwise, a word that is none */
+const SHOW = () => {
+  const STATE = {Canelli: {dictionary_state: 'name'}, Kanelli: {dictionary_state: 'missing', dictionary_miss: true, near_name: 'Canelli'}, vvino: {dictionary_state: 'missing', dictionary_miss: true}};
+  const caption = 'Oggi Canelli parla con Kanelli, vvino', text = '0:00\n' + caption + '\n';
+  let at = 0;
+  const words = caption.split(' ').map((surface, i) => {
+    const a = caption.indexOf(surface, at); at = a + surface.length;
+    return {segment_id: 's0', word_id: 's0w' + i, text: surface, start: i, end: i + .5, asr_confidence: .95, low_asr_score: false, dictionary_miss: false, dictionary_state: 'found',
+      alternatives_available: false, asr_alternatives: [], reviewable: true, span_start: 5 + a, span_end: 5 + at, ...STATE[surface.replace(/\W/g, '')]};
+  });
+  const nothing = () => {};
+  ParsehAsrReview.mount(document.querySelector('#review'), {cancel: nothing, choose: nothing, select: nothing, use: nothing, save: () => Promise.resolve(), retry: nothing, external: () => new Promise(() => {})})
+    .show({text, model: 'large-v3', review: {choice: null, evidence: {source_sha256: 'src', language: 'it', low_score_threshold: .5, segments: [{segment_id: 's0', start: 0, end: 7, text: caption, words}]}}}, 'review', {likelihood: null});
+};
+for (const form of ['desk', 'mobile'])
+  page(`transcript check: names, ${form}`, {scene: 'speech-adding/installed', form, open: true, refusals: [/prompts\/list/]}, async t => {
+    await ready(t);
+    await t.see(SHOW);
+    await t.settle();
+    const marked = () => t.see(() => [...document.querySelectorAll('#review .asr-dictionary')].map(e => e.textContent.replace(/[^\p{L}]/gu, '')));
+    t.eq(await marked(), ['Kanelli', 'vvino'], `${form}: the name is not marked; the one written otherwise and the word that is none are`);
+    t.has(await t.text('#review'), '2 dictionary misses · 1 name the dictionary does not have (not listed)', `${form}: both are counted`);
+    await t.press('#review [data-review-word=s0w1]');
+    t.has(await t.text('#review .stt-review-details'), 'Read as a name', `${form}: pressed, the name says what it was taken for`);
+    await t.press('#review [data-review-word=s0w4]');
+    t.has(await t.text('#review .stt-review-details'), 'This transcript writes “Canelli” more often', `${form}: and the other which name it may be`);
+  });
