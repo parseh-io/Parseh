@@ -1830,6 +1830,8 @@ def trans_ok(t):
     share (a pack built before it, or 0 beside such tags) is hidden, whatever the threshold.  The
     sentences filed under a hidden row go with it (make, wordstore.word_page)."""
     t = t or {}
+    if t.get("dropped"):                # an assistant's review: the word is not taught with it (a0.8.11, lib/wordfixes.py)
+        return False
     if not RULE_BLOCK_TAGGED_GLOSS:
         return True
     ds = t.get("dict_sense")

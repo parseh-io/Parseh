@@ -1175,6 +1175,8 @@ def check(asked, live, a, L):
         return "drop", "the gloss was changed since the folder was made: the change made meanwhile stays"
     if a.get("keep") is True:
         return "keep", None
+    if a.get("drop") is True and live.get("drop"):      # a deck's alone (lib/wordreview.py): not taught with this meaning
+        return "change", {"en": ""}
     new = {}
     for f in FIELDS:
         if f not in a:

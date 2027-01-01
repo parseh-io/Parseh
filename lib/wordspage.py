@@ -1609,6 +1609,12 @@ def fixed_html(x, key, code, gloss):
     """A meaning an AI assistant's review corrected (a0.8.11): said so wherever the word's meanings stand, with what the
     pack says and its own Take back (words.js, [data-wd-fix-back])."""
     f = x["fixed"]
+    if f["outcome"] == "dropped":
+        return ('<p class="wd-dicts-notin wd-fixed" data-wd-fixed>The pack also says &ldquo;%s&rdquo;: an AI assistant found it '
+                'wrong, and it is not taught.%s <button type="button" class="wd-btn wd-small" data-wd-fix-back data-code="%s" '
+                'data-gloss="%s" data-key="%s" data-trans="%s">Take back</button></p>'
+                % (esc(f.get("was") or x["trans"]), ' <span class="wd-dim">%s</span>' % esc(f["why"]) if f.get("why") else "",
+                   esc(code), esc(gloss), esc(key), esc(x["trans"])))
     return ('<p class="wd-dicts-notin wd-fixed%s" data-wd-fixed>%s &ldquo;%s&rdquo; was corrected by an AI assistant: the '
             'pack says &ldquo;%s&rdquo;.%s <button type="button" class="wd-btn wd-small" data-wd-fix-back data-code="%s" '
             'data-gloss="%s" data-key="%s" data-trans="%s">Take back</button></p>'
@@ -2403,6 +2409,7 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             if s.get("fixed"):
                 parts.append("<li>%s</li>" % fixed_html(dict(s, this=False), w["key"], code, gloss))
         parts.append("</ul>")
+    parts += [fixed_html(t, w["key"], code, gloss) for t in w.get("dropped") or ()]
     parts.append('<h2 class="wd-h2">Schedule</h2>')
     units = w.get("units") or []
     if not units:

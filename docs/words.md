@@ -4401,7 +4401,7 @@ section for it ("A practice deck").
 **Where an answer is kept.** `words/<pair>/meanings/<file>.json`, named by `<key>|<the meaning as the pack folds it>`
 (`wordstore.file_of`):
 
-    {"key", "trans", "head", "was", "now", "outcome": "changed" | "kept" | "back", "by": "assistant", "level", "why", "class", "at"}
+    {"key", "trans", "head", "was", "now", "outcome": "changed" | "dropped" | "kept" | "back", "by": "assistant", "level", "why", "class", "at"}
 
 Never in the pack: a pack built again, fetched or deleted leaves it, and a pack whose word no longer has that meaning leaves
 it asleep. `kept` is not offered again at that level; `back` (Take back, in the review's list, on the word's page or
@@ -4412,7 +4412,16 @@ word's progress is not touched.
 **How it is read.** `wordstore._open_pack` opens the pack as `wordfixes.Pack`, a connection that carries the pair's
 corrections; the readers of `lib/wordgen.py` show them: the meanings (so the cards, the options, what is accepted), the
 word marked in a translation, a harder word's gloss, the dictionary's block. A correction to another meaning (no word in
-common) also takes away the old meaning's pictures and the words that shared it.
+common) also takes away the old meaning's pictures, the words that shared it, and each of its sentences whose translation
+does not say the new one: such a sentence is often another word's (मान "respect" had मानो "believe it").
+
+`dropped` is the answer `{"drop": true}`, for a wrong meaning whose right one has a card already (की तरफ़ "looked" beside
+"toward"): `wordgen.trans_ok` hides the row and its sentences as it hides a vulgar one. It is refused for a word with no
+other meaning and no gloss.
+
+*Tried by an assistant* (Claude Opus 5.6, low effort, 2027-01-01): the 40 commonest first meanings of the Hindi folder,
+about 23,000 tokens by Parseh's count; all 40 answered and taken in, 21 changed. It asked what to do where the right
+meaning is already taught, and whether an inflected form is wrong: `dropped` and a line of REVIEW.md are the answers.
 
 ## Sync
 

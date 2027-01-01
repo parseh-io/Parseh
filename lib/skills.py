@@ -1159,8 +1159,9 @@ def _build_review():
         "meanings, or under none. A sentence may hold another word of the same spelling: the meaning it gave is then wrong.",
         "- `en` is a flash card's meaning: a word or two in the dictionary form (`to put`, `respect`), at most 120 "
         "characters, never a sentence's translation, no note. There is no `tr`, `voc` or `kana` to answer.",
-        "- A word whose meaning is wrong and whose right one is among `others` already: give the next commonest meaning "
-        "it has; where it has none, `keep`.",
+        "- A card teaches its meaning as it stands: another part of speech than the word's, or an inflected form, is WRONG.",
+        "- A meaning that is wrong where the right one is among `others` already: `{\"id\": \"r7\", \"drop\": true, \"why\": \"…\"}`. "
+        "The word is then not taught with that meaning. Not for a word with no other.",
         "",
         "## The answer",
         "",

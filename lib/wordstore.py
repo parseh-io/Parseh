@@ -2127,7 +2127,7 @@ def add_word(code, gloss, text):
                                    "GROUP BY key ORDER BY max(n) DESC LIMIT 12", (g, g2, text.lower())):
                 hits.append((k2, "meaning"))
             hits += [(k2, "meaning") for k2, fx in sorted((getattr(c, "fixes", None) or {}).items())
-                     if any(wordgen.fold_text(d["now"], gloss) == g for d in fx.values())]
+                     if any(d.get("now") and wordgen.fold_text(d["now"], gloss) == g for d in fx.values())]
             for k2, by in hits:
                 if k2 in seen:
                     continue
@@ -3428,6 +3428,8 @@ def word_page(code, gloss, key, now=None):
                # a0.8.5 (the meanings brief G): the dictionary's entries the pack keeps, and where each meaning
                # comes from ({"entries": [], "meanings": []} for a pack built before)
                "dictionary": wordgen.entries(c, word)}
+        # the meanings the word is not taught with any more (a0.8.11, lib/wordfixes.py), for the page's way back
+        out["dropped"] = [t for t in rows if t.get("dropped")]
         out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
         if w is not None and not wordgen.gloss_ok(w):
             out["gloss"] = ""

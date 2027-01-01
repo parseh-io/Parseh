@@ -105,15 +105,17 @@ def units(where):
         chunks = []
         for i, t in enumerate(bare.get(key) or ()):
             doc = fixed.get((key, t["trans"])) or {}
-            now = doc["now"] if doc.get("outcome") == "changed" else t["shown"]
+            now = {"changed": doc.get("now"), "dropped": ""}.get(doc.get("outcome"), t["shown"])
             sign = why_doubted(t, wgloss, kinds.get((key, t["trans"]), ""))
-            chunks.append({"j": t["trans"], "fa": head, "vals": {"en": now}, "glossable": True, "first": i == 0,
+            chunks.append({"j": t["trans"], "fa": head, "vals": {"en": now}, "glossable": True, "first": i == 0, "drop": True,
                            "was": t["shown"], "sign": sign, "n_sent": t["n"]})
             mark = {"reviewed": {k: doc[k] for k in ("by", "outcome", "level") if doc.get(k)}} \
-                if doc.get("outcome") in ("changed", "kept") else {}
+                if doc.get("outcome") in ("changed", "dropped", "kept") else {}
+            if mark.get("reviewed", {}).get("outcome") == "dropped":
+                mark["reviewed"]["outcome"] = "changed"         # (to the review, a change)
             recs["%s#%s" % (key, t["trans"])] = {"fa": head, "en": now, "by": "parseh", "evidence": {"en": mark}}
         if chunks:
-            us.append({"key": key, "address": {"key": key}, "chunks": chunks, "sentence": head, "pos": pos})
+            us.append({"key": key, "address": {"key": key}, "chunks": chunks, "sentence": head, "pos": pos, "gloss": wgloss})
     return us, recs, {"names": [], "book_names": {}}
 
 
@@ -155,7 +157,7 @@ def line(where, c, rid, conn):
     key, trans = c["unit"]["key"], c["chunk"]["j"]
     out = {"id": rid, "fa": c["chunk"]["fa"], "pos": c["unit"]["pos"], "now": {"en": c["chunk"]["vals"]["en"]},
            "why": [k for k, _w in c["why"]]}
-    others = [x["vals"]["en"] for x in c["unit"]["chunks"] if x is not c["chunk"]]
+    others = [x["vals"]["en"] for x in c["unit"]["chunks"] if x is not c["chunk"] and x["vals"]["en"]]
     if others:
         out["others"] = others
     got = wordgen.entries(conn, key)
@@ -188,11 +190,16 @@ def write(where, items, level):
             if got is not None:
                 if "en" not in got:
                     raise ValueError("a word of a deck has a meaning alone: the answer gives none")
-                doc.update(outcome="changed", now=wordfixes.clean(got["en"]),
-                           why=re.sub(r"\s+", " ", str(a.get("why") or "")).strip()[:300])
+                if got["en"]:
+                    doc.update(outcome="changed", now=wordfixes.clean(got["en"]))
+                else:                   # {"drop": true}
+                    if not u["gloss"] and not any(x["vals"]["en"] for x in u["chunks"] if x is not c):
+                        raise ValueError("it is the word's only meaning: it cannot be left out")
+                    doc["outcome"] = "dropped"
+                doc.update(why=re.sub(r"\s+", " ", str(a.get("why") or "")).strip()[:300])
                 if isinstance(a.get("class"), str):
                     doc["class"] = a["class"][:20]
-                got = {"en": doc["now"]}
+                got = {"en": doc.get("now", "")}
         except ValueError as e:
             dropped.append({"where": "«%s»" % q["fa"], "id": rid, "why": str(e)})
             continue
@@ -229,7 +236,7 @@ def summary(where):
     except glossreview.Refused:
         return None
     out = {k: len(candidates(us, recs, k)[0]) for k in LEVELS}
-    out["corrected"] = sum(1 for d in wordfixes.every(*pair_of(where)).values() if d["outcome"] == "changed")
+    out["corrected"] = sum(1 for d in wordfixes.every(*pair_of(where)).values() if d["outcome"] in wordfixes.TAKEN)
     return out
 
 
@@ -250,7 +257,11 @@ def review_md(head, L, G, variety, n, part_level, left, signs):
             "- Right means: a meaning the word really has, and not a rare one where a common one is missing. Look at "
             "`sentences` (the word between ⟦ and ⟧) and at `dict`; a sentence may hold another word of the same spelling, "
             "or a form of another word: then the meaning it gave is wrong.",
-            "- `others` are the word's other meanings in the deck, each with its own card: do not say one of them again.",
+            "- A card teaches the meaning as it stands: another part of speech than the word's (a noun taught as `intend`) or an "
+            "inflected form (`workers`, `reached`) is WRONG, not only usable.",
+            "- `others` are the word's other meanings in the deck, each with its own card: do not say one of them again. Where the "
+            "meaning is wrong and the right one is there already, answer `{\"id\": \"r7\", \"drop\": true, \"why\": \"…\"}`: the "
+            "word is then not taught with this meaning.",
             "- Give the meaning in %s." % G.name, "",
             "Follow the skill/SKILL.md of this folder, its section \"A practice deck\". Write your answers into "
             "answers.jsonl, one JSON object a line, then say so to the person: they take the answers in from Parseh's "

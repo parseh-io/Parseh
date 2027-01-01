@@ -117,6 +117,28 @@ def _(t, me):
     t.eq([r.get("unit"), r["exercise"]["accept"], r["exercise"]["near"]], ["acciuga", ["anchovy"], []], "its card takes the new meaning, and not the old")
 
 
+@test("corrected: a wrong meaning whose right one is taught already is not taught any more")
+@on(Deck)
+def _(t, me):
+    got = {l["fa"]: l["id"] for l in me.asked("odd")}
+    r = me.answers({"id": got["banca"], "drop": True, "why": "It is panca."})
+    t.eq([r["line"], r["changed"][0]["after"]], ["1 changed, 0 found right, 0 not taken in", {"en": ""}], "it is a change")
+    page = wordstore.word_page(*me.pair, "banca")
+    t.eq([[x["shown"] for x in page["senses"]], [x["trans"] for x in page["sentences"]]], [["bank"], ["bank", "bank", ""]], "the word keeps its other meaning, without the sentences of that one")
+    t.has(wordspage.word_page(*me.pair, "banca"), "The pack also says &ldquo;bench&rdquo;: an AI assistant found it wrong, and it is not taught.", "its page says so")
+    wordfixes.take_back(*me.pair, "banca", "bench")
+    t.eq(me.shown("banca"), ["bank", "bench"], "and it is taken back as any other")
+
+
+@test("corrected: a sentence of the old meaning that does not say the new one is not shown for it")
+@on(Deck)
+def _(t, me):
+    me.corrected("salt")
+    t.eq([wordgen._sentences(me.pack(), "acciuga"), me.shown()], [[], ["salt"]], "another meaning: neither sentence says it")
+    wordfixes.save(*me.pair, [{"key": "banca", "trans": "bench", "head": "banca", "was": "bench", "now": "bench (to sit on)", "outcome": "changed", "by": "assistant"}])
+    t.eq(len([s for s in wordgen._sentences(me.pack(), "banca") if s["trans"] == "bench"]), 2, "the same meaning better said keeps its sentences")
+
+
 @test("corrected: a pack built again has the correction, and the assistant is not asked again")
 @on(Deck)
 def _(t, me):
