@@ -4,6 +4,7 @@ each was last taken.
 
     Everything        one zip for a new computer (lib/wholebackup.py): Backup, Load
     Your settings     config/ without what is the computer's (lib/configbackup.py): Backup, Load
+    Your words        the card of the Words door (lib/wordskeep.js): its backup, put back in two ways, and its export
     The four shelves  each shelf's own Backup button, and its day; its Load is on its page
 
 WHY A DOOR OF SETTINGS.  The four shelves keep their buttons on their own
@@ -18,7 +19,9 @@ download one (it is that device's person's own things).  LOADING one is the
 computer's alone (lib/settingspage.py, "backups.load"): it writes the
 person's LaTeX themes and a language's LaTeX file -- what Parseh will run --
 and puts whole shelves in place.  A phone sees the page, the days and the
-download buttons, and a lock where the Load buttons are.
+download buttons, and a lock where the Load buttons are.  The words' backup is
+the exception: it is data only, a device that may study may put it back, and
+what was there is saved first (lib/wordsbackup.py).
 """
 import html
 import json
@@ -31,6 +34,7 @@ if LIB not in sys.path:
 import backupdays                                            # noqa: E402
 import configbackup                                          # noqa: E402
 import settingspage                                          # noqa: E402
+import wordskeep                                             # noqa: E402
 
 PAGE = "/settings/backups/"
 GUIDE = "/guide/site/getting-started/backups.html"
@@ -75,14 +79,15 @@ Loading one is done on the computer %(name)s runs on.</span></p>
 
 <section id="everything"><h2>Everything, for a new computer</h2>
 <p class="why">One zip holding the four shelves &mdash; books, videos, studio documents, exercise decks &mdash; your
-settings, the Anki card store and the clip tray. On the new computer, install %(name)s and load it here: your settings
+Words with how far you have learned them, your Texts, your settings, the Anki card store and the clip tray. On the new computer, install %(name)s and load it here: your settings
 go back first, then each shelf, each through its own Load from backup.</p>
 <div class="actions"><a class="go" href="%(api)severything" download data-get="everything">Backup everything</a>
 %(day_everything)s</div>
 <div class="actions"><button type="button" class="plain" data-load="everything"%(disabled)s>Load everything from a backup&hellip;</button>
 <label class="door"><input type="checkbox" data-replace%(disabled)s> <b>Replace</b> what is already here
 <span class="said">A book, a video, a document, a deck or a card deck already here is kept and named, unless this is
-ticked. Your settings are merged either way.</span></label></div>
+ticked. Your Words get what they lack; with this ticked they become the backup&rsquo;s, and what was here is saved first. Your
+settings are merged either way.</span></label></div>
 %(lock)s
 <div class="doing" data-said="everything" role="status"></div>
 </section>
@@ -99,6 +104,11 @@ ticked. Your settings are merged either way.</span></label></div>
 <details><summary>What is left out, and why</summary><ul class="stores">%(left)s</ul></details>
 </section>
 
+<section id="words"><h2>Your Words</h2>
+<p class="why">On this page and on the <a href="/words/?all">Words</a> page alike.</p>
+%(words)s
+</section>
+
 <section id="shelves"><h2>Each shelf</h2>
 <p class="why">The same backups as the button on each shelf&rsquo;s page; loading one is done there.</p>
 <table class="devices">%(shelves)s</table>
@@ -106,12 +116,12 @@ ticked. Your settings are merged either way.</span></label></div>
 <input type="file" data-file accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <p class="foot"><a href="%(guide)s">Backups</a>, in the guide.</p>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(settingspage.door_keys(PAGE)),
-              "name": settingspage.NAME, "api": API, "day_everything": day("everything"),
+              "name": settingspage.NAME, "api": API, "words": wordskeep.card(), "day_everything": day("everything"),
               "day_settings": day("settings"), "disabled": disabled, "lock": lock, "stores": stores,
               "left": left, "shelves": shelves, "guide": esc(GUIDE)}
     return settingspage.frame("Backups &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; backups', "Backups", GUIDE, main,
-                              style=STYLE, script='<script src="/lib/backupday.js" defer></script><script>%s</script>'
+                              style=STYLE, script=wordskeep.TAGS + '<script src="/lib/backupday.js" defer></script><script>%s</script>'
                               % SCRIPT.replace("__API__", json.dumps(API)))
 
 
@@ -229,16 +239,17 @@ SCRIPT = r"""
       s.appendChild(el('p', '', 'Loaded from a backup made ' + (j.made || 'at some point') + '.'));
       var ul = el('ul');
       (j.parts || []).forEach(function (p) {
-        var t = p.part + ': ';
+        var t = p.part + ': ', kept = p.part === 'words' ? ' with nothing missing' : ' already here and kept';
         if (p.error) t += 'not loaded — ' + p.error;
         else {
           t += p.restored.length + ' put back';
-          if (p.kept.length) t += ', ' + p.kept.length + ' already here and kept (' + p.kept.slice(0, 8).join(', ') + (p.kept.length > 8 ? ', …' : '') + ')';
+          if (p.kept.length) t += ', ' + p.kept.length + kept + ' (' + p.kept.slice(0, 8).join(', ') + (p.kept.length > 8 ? ', …' : '') + ')';
           if (p.warnings.length) t += '; ' + p.warnings.join('; ');
         }
         ul.appendChild(el('li', p.error ? 'bad' : '', t));
       });
       s.appendChild(ul);
+      if ((j.unknown || []).length) s.appendChild(el('p', 'bad', 'Not loaded, because a newer Parseh made it: ' + j.unknown.join(', ') + '. Update Parseh, then load the backup again.'));
       if ((j.empty || []).length) s.appendChild(el('p', '', 'Empty in the backup: ' + j.empty.join(', ') + '.'));
       var choose = [];
       ((j.settings && j.settings.stores) || []).forEach(function (st) { choose = choose.concat(st.choose || []); });

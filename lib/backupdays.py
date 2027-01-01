@@ -4,7 +4,7 @@
     backupdays.mark("book")          a backup of every book was just downloaded
     backupdays.days()                {"book": 1763900000.0, "video": None, ...}
 
-One moment per thing that can be backed up -- the four shelves, the settings,
+One moment per thing that can be backed up -- the four shelves, the words, the settings,
 and the backup of everything -- written when the server has SENT the backup
 whole (serve.py marks it after the answer, never when the button is pressed:
 a download that failed half way is not a backup).  The backup of everything
