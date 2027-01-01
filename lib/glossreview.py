@@ -168,7 +168,7 @@ def _entry_said(where):
     # the texts written in the headword's language (a bilingual dictionary's English definitions are not this
     # surface's: they are glossed, where a reader asks, as English)
     lang = dictdoor.base_code(code)
-    out = [x for t in dictdoor._work(e, code, gloss) if t["lang"] == lang for x in dictdoor._parts(t["text"])]
+    out = [x for t in dictdoor._work(e, code, gloss) if t["lang"] == lang for x in dictdoor._parts(t["text"], t["lang"])]
     return code, gloss, src, e.get("headword") or "", list(dict.fromkeys(out))
 
 
