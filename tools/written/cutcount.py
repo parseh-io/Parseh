@@ -203,9 +203,10 @@ def expressions_met(code, many, silent, rows, S, pool, lex):
 
 def stands(head, text, toks, places):
     """is the expression there, and not only its lemmas: particles and names alone are none; only its last word inflects
-    (する|ぬ|の of しないの is not しろぬの, "white cloth"); one written in kana does not begin with a particle (は|あり is
-    not はあり, "winged ant")"""
-    if all(toks[i][2] or toks[i][3] for i in places) or KANA.match(head) and toks[places[0]][2]:
+    (する|ぬ|の of しないの is not しろぬの, "white cloth"); one in kana alone is its words as written, none left out, and
+    does not begin with a particle (いる|か of いたか is not いたか, "a beggar monk"; は|あり is not はあり, "winged ant")"""
+    if all(toks[i][2] or toks[i][3] for i in places) or KANA.match(head) and (
+            toks[places[0]][2] or head != "".join(toks[i][1] for i in places)):
         return False
     return head.startswith("".join(toks[i][1] for i in places[:-1])) and joined(text, toks, places)
 
