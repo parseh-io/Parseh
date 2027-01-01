@@ -45,7 +45,6 @@ again.
 | key | what it is |
 |---|---|
 | `_` | a note, read by no code |
-| `format` | 1; read by no code |
 | `rows` | the pairs, each an object as below |
 
 | field of a row | what the code does with it |

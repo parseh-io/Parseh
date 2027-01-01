@@ -1,5 +1,4 @@
 {
- "format": 1,
  "about": "Sentences never used by the Words door, whatever pack is built: the ones the a0.8.3 evaluation's readers settled to block (fixes.md 29, report/findings/sentences/s5-issues.md). Matched by language and text (wordpack.blocked_key: case, width and spaces folded), so a rebuilt pack or another collection holding the same sentence leaves it out too.",
  "sentences": [
   {

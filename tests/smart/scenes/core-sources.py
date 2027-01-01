@@ -100,3 +100,22 @@ def synonyms(s):
     Path(getsyn.OUT).parent.mkdir(parents=True, exist_ok=True)
     Path(getsyn.OUT).write_text(json.dumps({"source": "WordNet", "licence": "none", "built": "2026-01-02", "stem": 2, "synonyms": {"begin": ["start"], "start": ["begin"]}}), encoding="utf-8")
     s.opens("/settings/reading-help/")
+
+
+def only(s, *kept):
+    """`kept` of dictionary, sentences, translator; the written entries ship with Parseh, so they are always there."""
+    import corpus
+    import lookup
+    import translators
+    for what, where in (("dictionary", "dict/fa.db"), ("sentences", "corpus/fa-en.db")):
+        here, away = s.tree / where, s.tree / (where + ".away")
+        if (what in kept) != here.exists():
+            (away if what in kept else here).rename(here if what in kept else away)
+    was = s.__dict__.setdefault("_describe", translators.describe)
+    translators.describe = was if "translator" in kept else lambda a, b: None
+    return [lookup.available("fa"), corpus.available("fa", "en")]
+
+
+for _sc in (book, video):
+    for _kept in (("dictionary", "sentences", "translator"), ("sentences",), ("translator",), ()):
+        _sc.later("installed: " + (", ".join(_kept) or "nothing"))(lambda s, kept=_kept: only(s, *kept))

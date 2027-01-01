@@ -173,7 +173,7 @@
   };
   // what the switch has behind it, filled by the question asked once at the
   // foot of this file
-  var DICT = { ready: false, asked: false, src: null, words: false, pairs: false,
+  var DICT = { ready: false, asked: false, src: null, words: false, pairs: false, written: false,
                corpus: null, cache: {}, defines: false };
   // how far ahead the preparing loop looks, in captions
   var AHEAD = 10;
@@ -377,7 +377,7 @@
     DICT.asked = true;
     if (!j || !j.help) { noHelp(); refillCloud(); return; }
     DICT.ready = true; DICT.src = j.source || {};
-    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
+    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available; DICT.written = !!j.written_available;
     DICT.corpus = j.corpus || {};
     DICT.defines = !!j.definitions;
     // THE VARIETY THE VIDEO IS WRITTEN IN (lib/parseh.js variety): a row under the dictionary block, for a
@@ -397,17 +397,13 @@
 
   /* The header button, and what it says it is for -- which depends on which
      of the three this reader has actually got. */
+  function looksIn() { return Parseh.lookIn({ words: DICT.words, written: DICT.written, pairs: DICT.pairs, mt: MT.ready }); }
   function noHelp() { if (!MT.ready) $('#dictmode').hidden = true; }      // the page was written when there was some
   function showHelp() {
     if (!(DICT.ready || MT.ready)) return;
-    var has = [];
-    if (DICT.words) has.push('look the words up');
-    if (DICT.pairs) has.push('show a sentence somebody translated');
-    if (MT.ready) has.push('translate the line');
     $('#dictmode').hidden = false;
-    $('#dictmode').title = has.length
-      ? has.join(', ') + ' — where nothing is glossed'
-      : 'reading help where nothing is glossed';
+    $('#dictmode').textContent = looksIn().name;
+    $('#dictmode').title = looksIn().title();
     paintButtons();
   }
   if (typeof ParsehMT !== 'undefined')
@@ -8738,7 +8734,8 @@
          when: function () { return !!(window.ParsehMobilePlayer && ParsehMobilePlayer.lines); },
          get: function () { return ParsehMobilePlayer.lines.get(); },
          set: function (v) { ParsehMobilePlayer.lines.set(v); },
-         watch: function (cb) { return ParsehMobilePlayer.lines.onChange(cb); }}
+         // (the gear can be opened before the layer, a script of its own, is here)
+         watch: function (cb) { return window.ParsehMobilePlayer && ParsehMobilePlayer.lines ? ParsehMobilePlayer.lines.onChange(cb) : null; }}
       ]
     };
 
@@ -8763,9 +8760,8 @@
     var looking = {
       id: 'looking', title: 'Looking a word up', caption: DEVICE,
       rows: [
-        {id: 'dict', kind: 'switch', label: 'Look words up in a dictionary', short: 'dictionary',
-         help: 'Where a phrase has not been glossed, its cloud looks its words up in the dictionary installed for this ' +
-               'language. Remembered on this device.',
+        {id: 'dict', kind: 'switch', label: function () { return looksIn().label; }, short: 'dictionary',
+         help: function () { return looksIn().help('phrase') + ' Remembered on this device.'; },
          when: function () { return !$('#dictmode').hidden; },
          get: function () { return opts.dict; },
          set: function (v) { press('#dictmode', v, function () { return opts.dict; }); }},
@@ -8797,8 +8793,8 @@
     // nothing installed ("get one"), installed and not used, or what it is used for
     looking.summary = function () {
       if ($('#dictmode').hidden) return 'get one \u2192';
-      if (!opts.dict) return 'no dictionary';
-      var out = ['dictionary'];
+      if (!opts.dict) return looksIn().state(false);
+      var out = [looksIn().state(true)];
       if (opts.defs && !$('#defmode').hidden) out.push('definitions');
       if (opts.defs && opts.defsMt && !$('#defmt').hidden) out.push('translated');
       return out.join(' \u00b7 ');

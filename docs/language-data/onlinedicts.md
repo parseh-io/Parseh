@@ -42,7 +42,9 @@ page the person opened in their own browser. `lib/dictdoor.py` calls them for th
 **The kinds**, and the names each looks for in `read`:
 
 - `json` (`read_json`): the site answers JSON. The names are the answer's own fields: `absent`, `headword`, `senses`, `definition`, `labels`, `label`,
-  `examples`, `example`. The Turkish row also has `example_by`, which no code reads: the author of an example is not shown.
+  `examples`, `example`. `example_by` (the Turkish row) names the
+  field that says who wrote an example, and `example_by_name` the field of each of its records that holds the name: shown after the
+  example.
 - `page` (`read_page`): a web page. The names are the page's CSS classes: `entry`, `entry_tag`, `headword`, `pos`, `item`, `definition`, `example`, `phrase`, `notes`,
   `notes_from`. `split` is the mark between senses, `absent_text` the site's words for "no such entry". `embedded` says where the entry is
   when the page carries it inside a script.

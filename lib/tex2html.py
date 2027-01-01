@@ -4765,7 +4765,7 @@ function fillCloud(d) {
    the chunk it was asked for and dropped if the cloud has moved on, which it
    will have. */
 const DICT = { on: localStorage.getItem(MINE('dict')) === '1', ready: false, asked: false, src: null,
-               words: false, pairs: false, corpus: null, cache: new Map(),
+               words: false, pairs: false, written: false, corpus: null, cache: new Map(),
                // English's definitions, and their translation: switches of
                // their own (see "English, explained in English" below)
                defines: false, defs: localStorage.getItem(MINE('defs')) === '1',
@@ -4972,7 +4972,7 @@ pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
     DICT.asked = true;
     if (!j || !j.help) { cloudAgain(); return; }
     DICT.ready = true; DICT.src = j.source || {};
-    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
+    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available; DICT.written = !!j.written_available;
     DICT.corpus = j.corpus || {};
     DICT.defines = !!j.definitions;
     showHelp();
@@ -4988,15 +4988,12 @@ function cloudAgain() { if (cloudFor) { const sp = cloudFor; cloudFor = null; op
    the three a reader has actually got. */
 function showHelp() {
   if (!(DICT.ready || MT.ready)) return;
-  const has = [];
-  if (DICT.words) has.push('look the words up');
-  if (DICT.pairs) has.push('show a sentence somebody translated');
-  if (MT.ready) has.push('translate the line');
   dictBtn.hidden = false;
   dictBtn.classList.toggle('on', DICT.on);
-  dictBtn.title = has.length
-    ? has.join(', ') + ' — where nothing is glossed'
-    : 'reading help where nothing is glossed';
+  if (window.Parseh && Parseh.lookIn) {
+    const at = Parseh.lookIn({words: DICT.words, written: DICT.written, pairs: DICT.pairs, mt: MT.ready});
+    dictBtn.textContent = at.name; dictBtn.title = at.title();
+  }
   showDefs();
 }
 if (typeof ParsehMT !== 'undefined')
@@ -11726,7 +11723,7 @@ __BY__
   <a id="lookupset" href="__HUB__settings/reading-help/" title="get a dictionary for this language, to look words up where nothing is glossed">reading help</a>
   <span class="sp"></span>
   <span id="warn" style="display:none;font-size:12px;color:var(--danger)">
-    audio not seekable — <label style="text-decoration:underline;cursor:pointer">
+    the recording did not load — <label style="text-decoration:underline;cursor:pointer">
     pick the file<input id="pick" type="file" accept="audio/*" hidden></label></span>
   <span id="pos">0:00 / 0:00</span>
   <span id="build" style="font-size:11px;color:var(--faint)" title="build id"></span>

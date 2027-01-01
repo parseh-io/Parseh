@@ -10,6 +10,10 @@
 .ah-gline{font-size:14px;color:var(--dk-dim,#635358)}
 .ah-gbtns{display:flex;flex-wrap:wrap;gap:8px}
 
+/* the reader's line where the book is held without the recording it opens with: a thing to do, not an error */
+.ah-recline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 10px 6px;color:var(--dim,var(--dk-dim,#635358));font-size:14px}
+.ah-recline > span{flex:1 1 12em}
+
 /* the recordings sheet: rows four fifths wide, the strip (the last fifth) free to scroll */
 .ah-recsheet .dk-sheet-body{overscroll-behavior:contain}
 .ah-switch,.ah-switchrow{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}

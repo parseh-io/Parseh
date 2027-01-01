@@ -61,6 +61,23 @@ for (const form of ['phone', 'phone-sideways', 'split', 'tablet', 'tablet-sidewa
   t.ok(!await t.shown(SHEET), 'back closes it');
 });
 
+const WARN = '#warn';
+for (const form of ['phone', 'phone-sideways', 'tablet'])
+  page(`holds: a book without its recording says where it is, ${form}`, {...at(BOOK), form}, async t => {
+    await t.move(500);
+    const was = await t.text(WARN) || '';
+    t.ok(/^The recording of .* is on Study desk\./.test(was) && /Fetch it · /.test(was), 'the reader says where the recording is', was);
+    t.lacks(was, /seekable|pick the file|did not load/, 'and nothing of a fault, or of a file to pick');
+    t.eq(await t.small(WARN), [], 'the button is a finger\'s size');
+    await fits(t, 'the line', WARN);
+    await t.press(WARN + ' .ah-recfetch');
+    await t.move(4000);
+    t.eq([(await where(t)).here, await t.shown(WARN)], [['audio/part1.mp3'], false], 'fetched from there, and the line is gone');
+    await t.press('.nc-play');
+    await t.move(1000);
+    t.ok((await t.heard()).some(([f, a, b]) => /part1\.mp3/.test(f) && b > a), 'and it plays', await t.heard());
+  });
+
 page('holds: a narration meets a recording that is not here', at(BOOK), async t => {
   await t.press('.nc-play');
   await t.move(1000);

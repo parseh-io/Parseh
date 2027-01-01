@@ -38,7 +38,7 @@ Most values are regular expressions. Those for headings are matched after icons,
 
 | key | what it is |
 |---|---|
-| `edition` | the edition's name. No code reads it: the dump's name is in the language's row |
+| `edition` | the edition's name, whose language code the entries' templates are read by; the dump's name is in the language's row |
 | `script` | a letter of the language's script |
 | `redirect` | the line of a page that only sends to another. Must be there |
 | `lang` | the headings that open the language's part. Must be there |

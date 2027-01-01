@@ -2970,6 +2970,11 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             q = {k: body.get(k) for k in ("text", "sentence", "at", "hidden", "closed", "card", "translation")}
             got, why = glosspage.ask(dict(q, word=True, code=code, gloss=gloss))
             got = (got or {}).get("chose")
+            if got:                                # the meaning the cloud gives already is not said again above it
+                shown = look_word(code, gloss, q["text"] or "", closed=str(q["closed"] or ""), sentence=str(q["sentence"] or ""),
+                                  at=q["at"], compound=str(body.get("compound") or ""), read=bool(body.get("read")))
+                if glosspage.said_already(got, shown.get("entries")):
+                    got, why = None, "%s chose the meaning below." % got["on"] if got.get("on") else None
         except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
             sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
             got = None

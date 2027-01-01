@@ -1476,8 +1476,8 @@ def for_page(answer):
     def walk(x, in_hits=False):
         if isinstance(x, dict):
             y = {k: walk(v, k == "hits") for k, v in x.items()}
-            if in_hits and isinstance(y.get("note"), str) and "error-" in y["note"]:
-                y["note"] = ", ".join(_shown_notes([y["note"]]))
+            if in_hits and isinstance(y.get("note"), str) and y["note"]:
+                y["note"] = ", ".join(said_once(_shown_notes(y["note"].split(","))))
             return y
         if isinstance(x, list):
             return [walk(v, in_hits) for v in x]
@@ -1486,6 +1486,19 @@ def for_page(answer):
 
 
 _ERROR_TAG = re.compile(r"(?:(?<=^)|(?<=[ ,]))error-[\w-]+")
+
+
+# A note of one word that is a reading of its own beside a longer one that holds it: the plain plural and the
+# genitive plural are two forms, where "imperfect" beside "imperfect indicative third-person singular" says nothing new
+_OWN_READING = {"plural", "singular"}
+
+
+def said_once(notes):
+    """`notes` without those whose every word another note already says, whatever the order of its words; of two that say
+    the same words the first stays.  The tags are the dictionaries' own, so for every language."""
+    bags = [frozenset(n.split()) for n in notes]
+    return [n for i, n in enumerate(notes) if bags[i] not in bags[:i]
+            and (n in _OWN_READING or not any(bags[i] < b for b in bags))]
 
 
 def _shown_notes(notes):

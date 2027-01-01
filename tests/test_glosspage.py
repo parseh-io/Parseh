@@ -204,6 +204,18 @@ class WordsTap(unittest.TestCase):
         finally:
             EQ["برداشت"] = "picked up"
 
+    def test_a_meaning_the_cloud_gives_already_is_said_once(self):
+        c = glosspage.for_word("fa", "en", "من خانه را دیدم.", 3, "خانه")
+        said = lambda entry, **more: glosspage.said_already(dict(c, **more), [entry] if entry else [])    # noqa: E731
+        self.assertTrue(said({"head": "خانه", "meanings": ["house; home"]}), "its only meaning")
+        self.assertTrue(said({"head": "خانه", "here": "house", "meanings": ["house", "household"]}), "the one it has here")
+        self.assertFalse(said({"head": "خانه", "meanings": ["house", "household"]}), "of several the choice says which")
+        self.assertFalse(said({"head": "خانه", "meanings": ["cell"]}), "another meaning")
+        self.assertFalse(said({"head": "خان", "meanings": ["house"]}), "another word")
+        self.assertFalse(said({"head": "خانه", "meanings": ["house"]}, endings=["his"]), "its ending is news")
+        self.assertFalse(said({"head": "خانه", "meanings": ["house"]}, explanation="where one lives"), "so is an explanation")
+        self.assertFalse(said(None), "an empty cloud")
+
     def test_the_sentences_translation_reaches_the_reading(self):
         # a name no dictionary has (هرمیون) is read as one only where the translation's names reach the reading
         s = "من کتاب را خواندم."

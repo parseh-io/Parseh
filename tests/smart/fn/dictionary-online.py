@@ -25,7 +25,8 @@ back, Look = scene.LOADED["dictionary-fn"].back, scene.LOADED["dictionary-fn"].L
 
 TDK = json.dumps([{"madde": "kalem", "anlamlarListe": [
     {"anlam": "Yazı yazmaya yarayan uzun araç.", "ozelliklerTek": [{"tam_adi": "isim"}],
-     "orneklerListe": [{"ornek": "Kalemini masada unuttu.", "yazar": [{"tam_adi": "Uydurma Yazar"}]}]},
+     "orneklerListe": [{"ornek": "Kalemini masada unuttu.", "yazar": [{"tam_adi": "Uydurma Yazar"}]},
+                       {"ornek": "Kalem kırıldı.", "yazar": [{"tam_adi": ""}]}, {"ornek": "Bir kalem aldı."}]},
     {"anlam": "Bir işin bölümü.", "orneklerListe": []}]}], ensure_ascii=False)
 
 
@@ -131,7 +132,8 @@ def _(t):
     e = d['entries'][0]
     look.eq(e['headword'], 'kalem')
     look.eq([s['definition'] for s in e['senses']], ['Yazı yazmaya yarayan uzun araç.', 'Bir işin bölümü.'])
-    look.eq(e['senses'][0]['examples'], ['Kalemini masada unuttu.'])
+    look.eq([(c['text'], c['ref']) for c in onlinedict.as_entry('tr', 'tdk', d)['senses'][0]['cited']],
+            [('Kalemini masada unuttu.', 'Uydurma Yazar'), ('Kalem kırıldı.', ''), ('Bir kalem aldı.', '')])      # who wrote it, where the site says
     look.eq(e['senses'][0]['labels'], ['isim'])
     look.eq(d['source']['name'], 'Güncel Türkçe Sözlük')
     look.ok(d['day'] and d['link'])
@@ -299,7 +301,7 @@ def _(t):
     look.ok(e['source']['online'])
     look.has('Türk Dil Kurumu', e['source']['credit'])
     hs = [s['hash'] for s in e['sentences']]
-    look.eq(len(hs), 3)
+    look.eq(len(hs), 5)
     look.eq(dictdoor.keep('tr', eid, 'en', 'translation', {hs[0]: {'text': 'A long tool for writing.'}}), 1)
     def store(code, gloss, sentences, source, variety=None, again=False):
         for x in sentences:

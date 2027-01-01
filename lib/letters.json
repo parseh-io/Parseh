@@ -1,6 +1,5 @@
 {
  "_comment": "THE LETTERS OF EACH LANGUAGE, the one table every fold reads (a0.8.7, the lookup mend; read by lib/letters.py only). Per language: `same`, a one-to-one fold applied to BOTH sides and also to output, so ONLY letters never right in the language's own spelling; `drop`, characters removed before comparing; `variants`, other spellings to TRY, each with its why, never applied to output -- {from, to, why, optional both (two ways), before (a class of letters that must follow), at ('end')}, `from` may be a sequence; `provider`, a name for variants answered by code (zh: the installed bilingual dictionary's form rows pairing traditional and simplified spellings). A variety (ar-eg) falls back to its base. The marks (harakat, tanwin) stay in languages.json's strip; the zero-width joiners stay lookup's _ZW.",
- "v": 1,
  "classes": {
   "_comment": "Named classes of letters for `before`: the Devanagari stops by their place, for the anusvara written as the class nasal with a virama.",
   "deva_velar": "कखगघ",

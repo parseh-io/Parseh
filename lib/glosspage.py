@@ -183,6 +183,20 @@ def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, v
     return out
 
 
+def said_already(c, entries):
+    """Does the cloud the choice is put in already say it (a0.8.11)?  `entries`: the Words cloud's own, as
+    wordspage.look_word gives them.  Its first entry is the unit chosen, and the meaning it has here (`here`), or the
+    only one it has, is the one chosen: the block would say the same meaning twice.  Not where the entry lists several
+    (the choice says which), nor where the choice says more: the endings, an explanation, a definition of its own."""
+    e = entries[0] if entries else None
+    if not c or not e or c.get("endings") or c.get("explanation") \
+            or (c.get("definition") and c.get("source") not in (None, "", "bilingual")):
+        return False
+    means = [e["here"]] if e.get("here") else list(e.get("meanings") or ())
+    heads = {_fold(c.get("lemma")), _fold(c.get("written")), _fold((c.get("unit") or {}).get("lemma"))} - {""}
+    return len(means) == 1 and _fold(e.get("head")) in heads and bool(_meanings(means[0]) & _meanings(c.get("equivalent")))
+
+
 LACKS = "%s cannot read this pair: it needs the dictionary, in its Settings \u2192 Reading help."
 
 

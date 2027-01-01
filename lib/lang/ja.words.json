@@ -33,7 +33,6 @@
     ]
   ],
   "_tail": "[part of speech, subtype] pairs that continue an inflected word, * matching anything: the auxiliaries (住んでいまし|た), the conjunctive particle て/で (住ん|で), and the dependent verbs and adjectives (て|いる, たく|なかっ). So 住んでいました and 食べたくなかった are one word each, and their readings are the readings of their parts run together.",
-  "reading": "hiragana",
   "_reading": "Sudachi's reading_form is katakana, and docs/lang/ja.md writes readings in hiragana, particles and long vowels as written -- which reading_form already does (は stays は). Only a word holding a kanji is given a reading: a kana word needs no ruby, and a katakana word read back as hiragana (テレビ as てれび) would be wrong.",
   "alone": {
     "私": "わたし"

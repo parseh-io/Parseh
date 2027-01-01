@@ -1025,11 +1025,7 @@
         },
         "licence": "MIT",
         "repo": "kotoba-tech/kotoba-whisper-v2.0-faster",
-        "revision": "f44edd35eaeb2274e85ac7b31fb2c6f59ff1c4bc",
-        "upstream_config": {
-          "sha256": "a9306624f5ec14270a014b647e5c316b6e03a662c369758d1b90697a7b0655b9",
-          "size": 2394
-        }
+        "revision": "f44edd35eaeb2274e85ac7b31fb2c6f59ff1c4bc"
       },
       "revision": "7eb575277d18909a4af8a24e3ae8cce2e99794ae",
       "source": "kotoba-tech/kotoba-whisper-v2.0",
@@ -2388,6 +2384,5 @@
       "source": "BELLE-2/Belle-whisper-large-v3-turbo-zh",
       "tag": "Language-specific"
     }
-  ],
-  "verified_on": "2026-10-04"
+  ]
 }

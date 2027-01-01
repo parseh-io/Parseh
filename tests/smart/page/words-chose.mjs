@@ -31,6 +31,14 @@ page('chose: a word in its sentence', at('words, reads'), async t => {
   t.eq([await small(t, CLOUD), await kept(t)], [[], []], 'every button is a finger\'s size, and nothing of the sentence is kept');
 });
 
+page('chose: the meaning the cloud gives already', at('words, reads'), async t => {
+  await t.later('it chooses the meaning the cloud has');
+  const w = await word(t);
+  const said = await t.text(CLOUD);
+  t.eq([await t.count(CLOUD + ' .pch'), said.split('a word').length - 1], [0, 1], `${w}: its meaning is said once`);
+  t.has(said, 'study-pc chose the meaning below.', 'and that the computer chose it');
+});
+
 /* ---------------- the Vocabulary list, and the sheet of a phrase, in a book and in a video */
 for (const what of ['book', 'video']) {
   page(`chose: the list, no computer, ${what}`, at(`${what}, none`), async t => {

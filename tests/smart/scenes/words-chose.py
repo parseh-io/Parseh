@@ -36,6 +36,12 @@ def computer(s, how):
     sc.LOADED["words"].later("it accepts no more jobs")(lambda: (said.update(accepts=False), caps()) and None)
     sc.LOADED["words"].later("the jobs")(lambda: jobs)
 
+    def same():
+        """It chooses for a word the one meaning the device's dictionary has (words.py's: "a word")."""
+        real = glosspage.for_word
+        glosspage.for_word = lambda *a, **k: (lambda c: c and dict(c, equivalent="a word", definition="", explanation="", endings=[], alts=[]))(real(*a, **k))
+    sc.LOADED["words"].later("it chooses the meaning the cloud has")(lambda: same() and None)
+
 
 def dictionary(s):
     """The device's own dictionary, which knows a few words of the book and the video."""

@@ -3308,6 +3308,9 @@ channel pattern took `/m/videos/add/` for a channel).
 * The narration meets a missing recording at the **tap**: the reader's ▶ (or a paragraph's number) on an element
   in error never asks it to play (its seek waits for metadata), so a tap is looked at 350 ms later; `play()` of a
   missing recording is caught too. *Fetch and go on* fetches it, loads it and plays.
+  Before any tap (a0.8.11) the reader's own line about a sound that did not load (`#warn`) says where it is, with the
+  fetch there: *Its recording is on Study desk.* [*Fetch it · 3 MB*]; of a book of several, *The recording of chapter 1
+  is on …*; the computer away, *…, which cannot be reached now.*; with no computer paired, *… is not on this device.*
 * A whole thing's Fetch has no *Stop* (it is a pull of that owner; a cut pull goes on from its parts at the next
   try): *Try now* after a failure. The card's progress is the bytes arriving in `incoming/`.
 * Fetched cards become ordinary by reloading the shelf at the same scroll, not by a swap in place.
