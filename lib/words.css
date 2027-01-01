@@ -534,6 +534,8 @@ html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-trans
 .wd-dent-sound{color:var(--dim,#6b5f65);font-style:italic;margin-inline-start:6px}
 .wd-dent-pos{color:var(--dim,#6b5f65);margin-inline-start:6px}
 .wd-dent-pos::before{content:"· "}
+.wd-dent-pos:first-child{margin-inline-start:0}
+.wd-dent-pos:first-child::before{content:none}
 .wd-dent-parts{margin:0 0 4px;color:var(--dim,#6b5f65);font-size:.92em}
 .wd-dent-lines{margin:2px 0 4px;padding-inline-start:1.6em}
 .wd-dent-lines li{margin:2px 0;padding:1px 6px;border-inline-start:3px solid transparent;line-height:1.4}
