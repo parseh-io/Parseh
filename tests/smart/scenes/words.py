@@ -100,6 +100,7 @@ def stand(s, app=False, turkish=None):
     import wordpack
     import words_fixture
     import words_harness
+    import writtensource
     s.door(app=app)
     words_harness.point(s.tree)
     later("what was learnt")(lambda: {d.parent.name: {doc["head"] + ("|" + doc["trans"] if doc.get("trans") else ""): doc for doc in
@@ -119,6 +120,9 @@ def stand(s, app=False, turkish=None):
              "tr": words_fixture.italian}.get(code, words_fixture.japanese)(path)
         meta = {"lang": code, "built": time.strftime("%Y-%m-%d"), "core": json.dumps(CORE), "corpus_built": (corpus.about(code, gloss) or {}).get("built", ""),
                 "dict_built": (lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else ""}
+        row = c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()
+        written = writtensource.stamp(code, gloss)             # as the real builder records the pair's written entries
+        meta["has"] = json.dumps(dict(json.loads(row[0]) if row else {}, **({"written": written} if written else {})))
         c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", meta.items())
         c.commit()
         c.close()
