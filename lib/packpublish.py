@@ -109,7 +109,7 @@ LEFT_TABLES = {"pict": "the pictograms belong in the file of pictures",
                "dsound": "the sounds of a list belong in the file of sounds",
                "machine": "readings made by a translator are never published"}
 META = ("format", "rules", "lang", "gloss", "built", "corpus_built", "dict_built", "bands", "lengths", "has", "core",
-        "check", "model", "bridge", "line_words", "published", "credits")
+        "check", "model", "bridge", "line_words", "published", "credits", "made_of", "corpus_cut")
 # what the builder writes of the person's own shelf, and what Parseh writes into a pack it fetched or read by machine
 LEFT_META = ("shelf", "shelf_off", "shelf_read", "shelf_kept", "fetched_from", "fetched_from_id", "fetched_at",
              "made_at", "source_sha", "assembled_at", "machine", "parts", "built_by", "built_on")
@@ -846,6 +846,13 @@ def _guard_words(c, meta, never):
             bad.append("it says which books and videos somebody has (its record `%s`)." % k)
         else:
             bad.append("it holds the record `%s`: nobody has read it for a published pack (lib/packpublish.py META)." % k)
+    # what it was made with (a0.8.11, lib/madeof.py): a digest a part, of Parseh's own files and rules, and nothing else
+    stamp = _json(meta.get("made_of"), None) if "made_of" in meta else {}
+    if not isinstance(stamp, dict) or not all(re.fullmatch(r"[a-z_]+", k) and re.fullmatch(r"([0-9a-f]{12})?", str(v))
+                                              for k, v in stamp.items()):
+        bad.append("its record `made_of` holds something else than the digests of what it was made with.")
+    if not re.fullmatch(r"[0-9]*", meta.get("corpus_cut") or ""):
+        bad.append("its record `corpus_cut` is not the number of a rule.")
     L = languages.LANGS.get(meta.get("lang") or "") or languages.get_or_default(meta.get("lang") or "")
     if not meta.get("lang") or L.key != meta.get("lang"):
         bad.append("it is of a language this Parseh does not know (%s)." % (meta.get("lang") or "none named"))
