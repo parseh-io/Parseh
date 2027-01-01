@@ -104,6 +104,55 @@ class Mend(unittest.TestCase):
         with open(self.data(), encoding="utf-8") as f:
             self.assertEqual(f.read(), was)
 
+    def test_a_published_row_loses_only_the_meaning_its_verdict_faults(self):
+        with open(self.data(), encoding="utf-8") as f:
+            was = f.read()
+        free = {"verdict": "thrown", "cause": "too free", "right": "partly"}
+        here = []
+        self.mend.published = lambda code, row: here.append((code, row["head"])) or True
+        for v, o in ((dict(free, cause="adds nothing"), "used to"), (dict(free, right="no"), "used to"), (dict(free, verdict="kept"), "used to"),
+                     (free, "never said")):
+            self.answer(**v)
+            with self.assertRaises(SystemExit):
+                self.mend.take("ja", ["long ago=" + o])
+        self.answer(**free)
+        self.assertEqual(self.mend.take("ja"), [], "nobody named the meaning")
+        self.mend.published = lambda code, row: False
+        with self.assertRaises(SystemExit):
+            self.mend.take("ja", ["long ago=used to"])
+        with open(self.data(), encoding="utf-8") as f:
+            self.assertEqual(f.read(), was)
+        self.mend.published = lambda code, row: here.append((code, row["head"])) or True
+        with open(os.path.join(self.work, "ja-mend.in.json"), encoding="utf-8") as f:
+            asked = json.load(f)
+        asked["items"][0]["entry"]["when"] = "with a habit: used to"
+        with open(os.path.join(self.work, "ja-mend.in.json"), "w", encoding="utf-8") as f:
+            json.dump(asked, f)
+        self.assertEqual(self.mend.take("ja", ["long ago=used to"]), ["long ago"])
+        self.assertIn(("ja", "long ago"), here)
+        row, left = self.ledger.read_tsv(self.data())
+        self.assertEqual((row["meanings"], row["teach"], row["when"], json.loads(row["example"])), ("formerly", "formerly", "", SAID[1]))
+        self.assertEqual([row[k] for k in ("head", "kind", "pos", "batch", "rank")], ["long ago", "word", "ADV", "ja-b01", "1"])        # its id
+        self.assertEqual(left["meanings"], "formerly ; used to")
+        gone = {"verdict": "thrown: too free", "taken_out": "used to"}
+        self.assertLessEqual(gone.items(), json.loads(row["proof"])["mended_since"].items())
+        self.assertEqual(self.record.load("ja")["bands"][0]["taken_out"], {"long ago": gone})
+
+    def test_published_is_what_the_last_release_held(self):
+        with open(os.path.join(ROOT, "data", "written", "tr-en.written.tsv"), encoding="utf-8") as f:
+            cols, first = f.readline().rstrip("\n").split("\t"), f.readline().rstrip("\n").split("\t")
+        row, seen = dict(zip(cols, first)), []
+
+        class Git:
+            def __init__(self, a, **_):
+                seen.append(a[3])
+                self.stdout = "a9.9.9\n" if a[3] == "describe" else "\t".join(cols) + "\n" + "\t".join(first) + "\n"
+        real, self.mend.subprocess.run = self.mend.subprocess.run, Git
+        self.addCleanup(setattr, self.mend.subprocess, "run", real)
+        self.assertTrue(self.mend.published("tr", row))
+        self.assertFalse(self.mend.published("tr", dict(row, batch="tr-b99")))
+        self.assertEqual(seen, ["describe", "show"] * 2)
+
 
 if __name__ == "__main__":
     unittest.main()

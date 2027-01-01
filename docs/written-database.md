@@ -116,7 +116,9 @@ model judged each entry:
 - **A kept row with a fault found later: `mend.py`.** `ask` gives the row, with its sentences, to a checker again, told
   the fault as a rule to look for; `take` applies its mend to that row alone. The row keeps its id, and its proof
   and the record say so. First used on Japanese 昔: its "used to" was how English says the whole sentence, and a
-  gloss showed it as the word's own meaning.
+  gloss showed it as the word's own meaning. A row of the last release judged "thrown" as "too free" cannot leave,
+  since a learner's card may point at it: `take` with `"<head>=<meaning>"` takes out that one meaning where the same
+  verdict calls the rest right, puts nothing in its place, and keeps the verdict as it was (Turkish eskiden).
 - **A lost verdict.** An entry without one is carried into the next band's check (`bands.py carry`), never dropped.
 
 **5. The rule for stopping.**
