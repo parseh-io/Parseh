@@ -8368,6 +8368,8 @@ class Handler(SimpleHTTPRequestHandler):
             {video, action: "restore", pair, expect, to}  -> the same, put back
             {video, action: "marks"}                      -> the pauses of the word times,
                                                              for a transcript with no full stops
+            {video, action: "splits", seg}                -> where a boundary in that line would part
+                                                             an expression or a name
 
         A page that is showing something the file no longer holds is refused
         with 409, as the divide sheet is, and told to reload."""
@@ -8395,9 +8397,14 @@ class Handler(SimpleHTTPRequestHandler):
                 r = reflow.restore(d, pair, body.get("expect"), body.get("to"))
             elif action == "marks":
                 r = reflow.marks(d)
+            elif action == "splits":
+                seg = body.get("seg")
+                if not isinstance(seg, int) or isinstance(seg, bool):
+                    return self.send_json({"ok": False, "error": "seg must be a number"}, 400)
+                r = reflow.splits(d, seg)
             else:
                 return self.send_json({"ok": False, "error":
-                                       "action must be move, restore or marks"}, 400)
+                                       "action must be move, restore, marks or splits"}, 400)
         except reflow.Stale as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)
         except ValueError as e:

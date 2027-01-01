@@ -4707,6 +4707,24 @@
       return 'a phrase of these lines is marked as departing from the transcript';
     return '';
   }
+  /* WHAT A BOUNDARY WOULD PART (a0.8.11): the server says where, in this line, one thing stands on both sides -- an
+     expression the dictionary knows, a name (youtube/lib/reflow.py splits).  Asked when a line's card is first opened
+     and kept while the line says the same; the card says it under the choice, and the choice stays the person's. */
+  function rfSplits(i) {
+    var text = segs[i].chunks.map(function (c) { return c.fa; }).join('\n'), had = rf.splits;
+    if (had && had.i === i && had.text === text) return had.at;
+    var mine = rf.splits = { i: i, text: text, at: {} };
+    rfPost({ action: 'splits', seg: i }).then(function (r) {
+      mine.at = r.splits || {};
+      if (rf.splits === mine && !RF.pop.hidden && rf.pick && rf.pick.i === i) rfPop();
+    }, function () {});                      // nothing to say: the choices stand as they are
+    return mine.at;
+  }
+  function rfParts(edge, p) {
+    var u = edge === 'end' ? p.units[p.at] : p.units[p.at - 1];
+    if (!u) return '';
+    return rfSplits(p.i)[u.j + '.' + (u.k === null ? (L.word_sep ? wordsOf(u.ch.fa).length - 1 : 0) : u.k)] || '';
+  }
   function rfPop() {
     var p = rf.pick, u = p.units[p.at];
     var before = p.units.slice(0, p.at), after = p.units.slice(p.at + 1);
@@ -4728,6 +4746,17 @@
         : (edge === 'end' ? 'moves the ' + n + ' ' + rfNoun(n) + ' after it down to the start of the next line.'
                           : 'moves the ' + n + ' ' + rfNoun(n) + ' before it up to the end of the line above.') +
           rfWhen(edge, p, before, after);
+      var one = why ? '' : rfParts(edge, p), says = b.querySelector('.rfone');
+      if (!says) { says = document.createElement('small'); says.className = 'rfone'; b.appendChild(says); }
+      says.textContent = '';
+      says.hidden = !one;
+      if (one) {
+        var said = document.createElement('bdi');
+        said.setAttribute('dir', L.dir); said.lang = L.code; said.textContent = one;
+        says.appendChild(document.createTextNode('This parts \u201c'));
+        says.appendChild(said);
+        says.appendChild(document.createTextNode('\u201d, which belongs together.'));
+      }
     });
     document.querySelectorAll('.rf-pick').forEach(function (e) { e.classList.remove('rf-pick'); });
     u.el.classList.add('rf-pick');

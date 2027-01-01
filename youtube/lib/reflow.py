@@ -54,6 +54,11 @@ tidy.AUDIO_PAUSE_LEAST between two heard words (the cue the add page's "tidy by
 the recording" uses), and which words have a heard time at all, so that the
 card can say before a move which of the two ways the new start will be found.
 
+A MOVE THAT WOULD PART ONE THING IS SAID, NOT REFUSED.  `splits` answers, for one line, the places inside an
+expression the dictionary knows or a name of several words, its own or this video's list's (chunker.wholes, the rule
+the lines of a transcript and the phrases are cut by): the card says it under the choice, and the choice stays the
+person's.
+
 EVERYTHING THAT NAMES A CAPTION BY ITS START follows the start that moved, as in
 captimes: transcript.txt, the batches a legacy video still carries under parts/
 (their starts only: they are the record of what an LLM answered, and nothing
@@ -301,6 +306,33 @@ def marks(video_dir):
             heard += sum(1 for t in range(first, last) if wordtimes.heard(atoms[t]))
         lines.append({"w": flags, "end": bool(last > first and pause_after(last - 1))})
     return {"words": heard > 0, "pause": tidy.AUDIO_PAUSE_LEAST, "lines": lines}
+
+
+def splits(video_dir, seg):
+    """The places of the line `seg` where a boundary would part one thing -> {"splits": {"j.k": what it would part}}:
+    the boundary after word k of phrase j (a phrase's words split at the language's separator, as the page draws
+    them; a language written without spaces: 0, the phrase as one)."""
+    import chunker
+    import glossjob
+    _ann, segs, L, _caps, _before = _load(video_dir)
+    seg = annwrite._index(seg, len(segs), "caption")
+    names = glossjob._names_current(glossjob.read_record(video_dir).get("names"))["names"]
+    key = annwrite._meta(video_dir).get("variety")
+    key = "%s.%s" % (L.code, key) if key and L.variety_of(key) else L.key
+    text, ends = "", []
+    for j, ch in enumerate(segs[seg].get("chunks") or []):
+        fa = ch.get("fa") if isinstance(ch, dict) and isinstance(ch.get("fa"), str) else ""
+        text += L.word_sep if text else ""
+        for k, part in enumerate(fa.split(L.word_sep) if L.spaced and L.word_sep else [fa]):
+            text += L.word_sep if k else ""
+            text += part
+            ends.append(("%d.%d" % (j, k), len(text)))
+    out = {}
+    for one in chunker.wholes(text, key, names):
+        for at, end in ends[:-1]:
+            if one["start"] < end < one["end"] and (at not in out or len(one["said"]) > len(out[at])):
+                out[at] = one["said"]
+    return {"splits": out}
 
 
 def _move_parts(video_dir, caps, starts, changed):

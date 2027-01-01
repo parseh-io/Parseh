@@ -1,0 +1,63 @@
+[
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "moving text: Spanish, an expression and a name",
+  "file": "youtube/lib/player.js",
+  "from": "      says.hidden = !one;",
+  "to": "      says.hidden = true;",
+  "why": "the card says nothing of it",
+  "reddens": [
+   "to end the line after «de» would part the expression: the card says so, and the choice can be pressed",
+   "the end of a phrase is no matter: the expression goes on in the next",
+   "the lines drawn anew are asked about anew: a name of the video’s own list",
+   "it is written in the ink of the text, inside the card, its words in their own language",
+   "to start a line at «Belén» would part the name the video’s own list has"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "moving text: Spanish, an expression and a name",
+  "file": "youtube/lib/player.js",
+  "from": "    var u = edge === 'end' ? p.units[p.at] : p.units[p.at - 1];",
+  "to": "    var u = p.units[p.at];",
+  "why": "both choices are read at the same place",
+  "reddens": [
+   "to start a line at «Belén» would part the name the video’s own list has",
+   "the lines drawn anew are asked about anew: a name of the video’s own list"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "moving text: Persian, written to the left",
+  "file": "youtube/lib/player.js",
+  "from": "        said.setAttribute('dir', L.dir); said.lang = L.code; said.textContent = one;",
+  "to": "        said.textContent = one;",
+  "why": "its words have no direction",
+  "reddens": [
+   "its words run their own way in the English sentence"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "moving text: Persian, written to the left",
+  "file": "youtube/lib/player.js",
+  "from": "      says.hidden = !one;",
+  "to": "      says.hidden = true;",
+  "why": "the card says nothing of it",
+  "reddens": [
+   "an expression of three words",
+   "and a name, where a line would start inside it"
+  ]
+ },
+ {
+  "in": "page/videos-wholes.mjs",
+  "test": "moving text: Spanish, an expression and a name",
+  "file": "youtube/lib/reflow.py",
+  "from": "            if one[\"start\"] < end < one[\"end\"] and",
+  "to": "            if one[\"start\"] - 2 < end < one[\"end\"] and",
+  "why": "the place before an expression is counted as inside it",
+  "reddens": [
+   "nor of ending the line before the expression"
+  ]
+ }
+]
