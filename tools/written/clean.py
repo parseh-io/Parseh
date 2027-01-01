@@ -78,6 +78,10 @@ def clean(code, heads):
         keep, order = {}, []
         for h in heads:
             w = h["head"]
+            if h.get("source") == "expression":         # several words on purpose (expressions.py)
+                keep.setdefault(w, []).append(dict(h, orig=w))
+                order += [w] * (len(keep[w]) == 1)
+                continue
             if KANA1.match(w):
                 n["one kana piece"] += 1
                 continue
