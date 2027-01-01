@@ -9,6 +9,7 @@ from the language's own dictionary.  cutcount.py counts with them.  A count that
                                        lemmas, never an inflected form, whose own line is only "past tense of ..."
     synonyms(code)                     English words the dictionary itself gives side by side
     expressions(code, lemmas)          its expressions as lemmas, and entries() the written ones; covered(): those in a sentence
+    named(), nameless()                its expressions whether or not they have English, and those without any
     top_english(), examples()          the meanings that are missing, commonest first, and a sentence of each"""
 import collections
 import os
@@ -18,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 import glosslexicon  # noqa: E402
+import glossunits  # noqa: E402
 import keys  # noqa: E402
 from keys import STOP, base, plain, text_keys  # noqa: E402
 import ledger  # noqa: E402
@@ -59,6 +61,20 @@ def known(a):
     return out
 
 
+def nameless(a):
+    """{head: its English texts} of the heads no bilingual or English sense gives a meaning for (an own dictionary's
+    equivalents are its texts), for a part of the heads"""
+    code, n, hs, lex = a
+    glosslexicon.LEXICON_DIR = os.path.join(lex, str(n))
+    os.makedirs(glosslexicon.LEXICON_DIR, exist_ok=True)
+    out = {}
+    for h in hs:
+        ss = glosslexicon.senses(code, "en", h)
+        if not any(s.get("origin") != "own" and (s.get("equivalents") or s.get("definition")) for s in ss):
+            out[h] = [q.get("text") or "" for s in ss for q in s.get("equivalents") or []]
+    return out
+
+
 def synonyms(code):
     """{key: {key}}: English words the dictionary gives side by side, one word each, under SYN headwords or more"""
     pair = collections.defaultdict(set)
@@ -92,6 +108,24 @@ def expressions(code, lemmas):
                           "length(f.form) > 2 AND f.note LIKE '%another spelling%'"):
         E[f].append(s)
     return _index(E, lemmas)
+
+
+def named(code, lemmas):
+    """({lemmas: the expression} of every headword of two lemmas or more, the bilingual dictionary's and the own ones',
+    those of them the bilingual one gives no sense for)"""
+    c = common.ro(os.path.join(common.DICT_DIR, "%s.db" % code))
+    H = {h for (h,) in c.execute("SELECT headword FROM entry")}
+    said = {h for (h,) in c.execute("SELECT headword FROM entry WHERE sense != ''")}
+    said |= {h for (h,) in c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.sense != '' AND "
+                                     "f.note LIKE '%another spelling%'")}
+    for p in common.own_paths(code):
+        H |= {h for (h,) in common.ro(p).execute("SELECT word FROM entry")}
+    H = sorted(h for h in H if len(h) > 2)
+    out = {}
+    for h, t in zip(H, lemmas(H)):
+        if 2 <= len(t) <= glossunits.MAX_PIECES:
+            out.setdefault(tuple(t), h)
+    return out, {h for h in out.values() if h not in said}
 
 
 def entries(code, lemmas):

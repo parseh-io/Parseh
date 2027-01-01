@@ -76,13 +76,13 @@ class CutCount(unittest.TestCase):
 
     def test_what_the_entries_explain_is_a_gap_of_the_dictionarys_own_count(self):
         """無罪's entry explains 15 of its 20: the list goes by the 5 left, the file coverage.py reads by all 20"""
-        oc = [(n, "", False, ["innocent"], n < 15, False, False) for n in range(20)]
-        kana = [(n, "", False, ["innocent"], False, False, False) for n in range(4)]
+        oc = [(n, "", False, ["innocent"], n < 15, False, False, 0) for n in range(20)]
+        kana = [(n, "", False, ["innocent"], False, False, False, 1) for n in range(4)]
         out = os.path.join(self.tmp, "count-ja.json")
         self.cc.ledger.considered = lambda code: set()
         self.common.dictionaries = lambda code: []
         for by, gaps in ((False, 9), (True, 24)):
-            self.cc.write("ja", out, self.rows, {"無罪": oc, "むざい": kana, "まで": [(0, "", True, ["until"], False, False, False)] * 5},
+            self.cc.write("ja", out, self.rows, {"無罪": oc, "むざい": kana, "まで": [(0, "", True, ["until"], False, False, False, 2)] * 5},
                           {"むざい": ["無罪"]}, by)
             with open(out, encoding="utf-8") as f:
                 r = json.load(f)
@@ -93,6 +93,46 @@ class CutCount(unittest.TestCase):
             self.assertEqual(st["gap_by_head"], {"無罪": gaps, "まで": 5})
             self.assertEqual(st["english_by_head"]["無罪"], {"innocent": gaps})
             self.assertEqual(st["occ_by_head"], {"無罪": 24, "まで": 5})
+
+    def units(self, X, O=None, grammar=()):
+        out, left, gone = self.cc.expression_heads(self.rows, X, O or {}, set(grammar))
+        return {h["head"]: h["gaps"] for h in out}, left, gone
+
+    def test_an_expression_is_a_head_by_the_words_own_rule(self):
+        def x(n, english, met, name=False, at=(0, 1)):
+            return [(k, "", False, english.split(), met, name, met, at) for k in range(n)]
+        scattered = [(k, "", False, [w], False, False, False, (0, 1)) for k, w in enumerate("pear apple fig date plum".split())]
+        got, _left, gone = self.units({"馬が合う": x(4, "along", False), "気にする": x(2, "mind", False), "手を貸す": x(4, "help", False) + x(30, "lend", True),
+                                       "東京都": x(6, "tokyo", False, name=True), "について": x(6, "about", False), "上の": scattered}, grammar=["について"])
+        self.assertEqual(got, {"馬が合う": 4})
+        self.assertEqual(sum(gone.values()), 5)
+
+    def test_its_gaps_leave_its_single_words(self):
+        """合う in row 1 stands in the expression, in row 2 alone; where its own English was met nothing is taken"""
+        X = {"馬が合う": [(k, "", False, ["along"], False, False, False, (0, 2)) for k in (1, 3, 4)]}
+        O = {"合う": [(1, "合う", False, ["along"], False, False, False, 2), (2, "合う", False, ["fit"], False, False, False, 2),
+                     (3, "合う", False, ["suit"], True, False, True, 2)], "馬": [(1, "馬", False, ["along"], False, False, False, 0)]}
+        got, left, _gone = self.units(X, O)
+        self.assertEqual(got, {"馬が合う": 3})
+        self.assertEqual({w: [o[0] for o in oc] for w, oc in left.items()}, {"合う": [2, 3]})
+
+    def test_an_expression_never_crosses_a_stop(self):
+        toks = [("馬", "馬", False, False), ("が", "が", True, False), ("合う", "合う", False, False)]
+        self.assertTrue(self.cc.joined("彼と馬が合う。", toks, (0, 1, 2)))
+        self.assertFalse(self.cc.joined("いい馬が。合う?", toks, (0, 1, 2)))
+        self.assertTrue(self.cc.joined("はい。馬が合う", [("はい", "はい", False, False)] + toks, (1, 2, 3)))
+
+    def test_an_expression_is_more_than_its_lemmas(self):
+        def s(head, text, *toks):
+            return self.cc.stands(head, text, [t + (False,) for t in toks], tuple(range(len(toks))))
+        self.assertTrue(s("気を失う", "気を失った", ("気", "気", False), ("を", "を", True), ("失う", "失っ", False)))
+        self.assertFalse(s("しろぬの", "しないの", ("する", "し", False), ("ぬ", "ない", False), ("の", "の", True)))
+        self.assertFalse(s("はあり", "犬はあり", ("は", "は", True), ("ある", "あり", False)))
+        self.assertTrue(s("たまには", "たまには", ("たまに", "たまに", False), ("は", "は", True)))
+        self.assertFalse(s("では", "では", ("で", "で", True), ("は", "は", True)))
+        self.assertFalse(s("気を失う", "気を。失った", ("気", "気", False), ("を", "を", True), ("失う", "失っ", False)))
+        names = [("東京", "東京", False, True), ("大阪", "大阪", False, True)]
+        self.assertFalse(self.cc.stands("東京大阪", "東京大阪", names, (0, 1)))
 
     def test_the_other_languages_keep_their_count(self):
         self.assertEqual(self.common.CUTTER, ("ja",))

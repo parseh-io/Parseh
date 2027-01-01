@@ -74,7 +74,9 @@ model judged each entry:
   `cutcount.py`, which `count.py` hands it to. The commands are the same. What differs is at the head of that file:
   the words are the cutter's and counted by dictionary form; the gap is tested against the lemma's senses, the
   dictionary's expressions that hold the word in that sentence, and the entries already written; English is taken to
-  its headword first; a word in kana joins a kanji headword only when the same English goes to both. It cleans as it
+  its headword first; a word in kana joins a kanji headword only when the same English goes to both. Its expressions
+  are `expressions.py`'s, by the cutter's lemmas: the words side by side, only the last one inflected, and one in kana
+  that begins with a particle is none (は and あり are not はあり, "winged ant"). It cleans as it
   counts, so `clean.py` only registers it. Since that list takes the written entries as known, it writes a second file
   beside it, `count-<code>.dictionary.json`, the same count as if no entry had been written: that one is given to
   `coverage.py keep`. The other languages' count is unchanged.

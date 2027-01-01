@@ -19,6 +19,9 @@ count.py hands such a language here; every other language's count is count.py's,
              not 担う).
   out        the grammar table's words, particles and auxiliaries by the cutter's tag, one kana, a name's English in
              half the occurrences, fewer than 3 gaps, a gap share under 0.15 (count.py's keep rule).
+  expressions  one a dictionary names and gives no English for (expressions.py's rules, on the cutter's lemmas): its words
+             side by side and only the last inflected, never across a stop, the one of more words first. A gap when the English aligned to all its
+             words is none known for it and not just what its words say; such a gap leaves its single words.
   examples   the shortest sentence of each of the commonest unmet English words first, so that a writer sees the
              meaning that is missing and not one chance translation.
 An alignment step trains both ways in two processes; the rest in common.WORKERS."""
@@ -33,7 +36,8 @@ from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
-from gapsteps import covered, entries, examples, expressions, known, synonyms, top_english  # noqa: E402
+from expressions import STOPS, find  # noqa: E402
+from gapsteps import covered, entries, examples, expressions, known, named, nameless, synonyms, top_english  # noqa: E402
 import keys  # noqa: E402
 from keys import STOP, base, ekeys, text_keys  # noqa: E402
 import ledger  # noqa: E402
@@ -97,8 +101,8 @@ def _train(a):
 
 
 def occurrences(code, maxp=10 ** 9, say=print):
-    """(rows, {lemma: [(row, surface, closed?, [English bases], met?, a name's English?, met without the written entries?)]},
-    {lemma: kanji headwords})"""
+    """(rows, {lemma: [(row, surface, closed?, [English bases], met?, a name's English?, met without the written entries?,
+    its place)]}, {lemma: kanji headwords}, {expression without English: the same, its places})"""
     t0 = time.time()
     c = common.ro(common.corpus(code))
     rows = [("tatoeba:pair:%d" % i, s, t) for i, s, t in c.execute("SELECT id, src, dst FROM pair")]
@@ -115,6 +119,7 @@ def occurrences(code, maxp=10 ** 9, say=print):
         def lemmas(H):
             return [[x[0] for x in t] for t in pool.map(_tokens, [(code, h) for h in H], chunksize=500)]
         expr, mine = expressions(code, lemmas), entries(code, lemmas)
+        many = named(code, lemmas)
         met = collections.Counter(x[0] for s in S for x in s if not x[3])
         ws = [w for w, k in sorted(met.items(), key=lambda x: (-x[1], x[0])) if k >= MINGAPS and not KANA1.match(w)]
         lex = os.path.join(common.work(code), "lex-count")
@@ -122,6 +127,8 @@ def occurrences(code, maxp=10 ** 9, say=print):
         n = common.WORKERS
         for r in pool.map(known, [(code, k, ws[k::n], lex) for k in range(n)], chunksize=1):
             KN.update(r)
+        at, own = expressions_met(code, *many, rows, S, pool, lex)
+        say("expressions without English", len(own), "%.0f s" % (time.time() - t0), flush=True)
         say("senses of", len(ws), "words %.0f s" % (time.time() - t0), flush=True)
     K = {w: set().union(*[text_keys(x) for x in v[1]] or [set()]) for w, v in KN.items()}
     syn = synonyms(code)
@@ -143,13 +150,24 @@ def occurrences(code, maxp=10 ** 9, say=print):
     with Pool(2) as pool:
         fwd, bwd = pool.map(_train, [(P, NS, NT), ([(b, a) for a, b in P], NT, NS)])
     say("trained %.0f s" % (time.time() - t0), flush=True)
-    O = collections.defaultdict(list)
+    O, X = collections.defaultdict(list), collections.defaultdict(list)
     for n, (a, b) in enumerate(P):
         by = collections.defaultdict(list)
         for i, j in wordalign.links(a, b, fwd, bwd, NS, NT):
             by[i].append(j)
         lem = [x[0] for x in S[n]]
         cover, more = covered(lem, expr), covered(lem, mine)
+        for h, places in at.get(n, ()):
+            en = [T[n][j] for j in sorted({j for i in places for j in by.get(i, ())}) if T[n][j] not in STOP and T[n][j] not in NEG]
+            if not en or all(x in AUX for x in en):
+                continue
+            ks = [set(ekeys(x)) for x in en]
+            ks = [k.union(*[syn[x] for x in k if x in syn]) for k in ks]
+            words = set().union(*[K.get(lem[i], set()) | set(cover.get(i, ())) for i in places])
+            new = set().union(*[more.get(i, set()) for i in places])
+            ok = any(k & own[h] for k in ks) or all(k & words for k in ks)
+            X[h].append((n, "".join(S[n][i][1] for i in places), False, [base(x) for x in en if x not in AUX],
+                         ok or any(k & new for k in ks), all(x in names for x in en), ok, places))
         for i, (w, sf, closed, name) in enumerate(S[n]):
             if name or w not in K or a[i] == US:
                 continue
@@ -160,9 +178,71 @@ def occurrences(code, maxp=10 ** 9, say=print):
             ks |= set().union(*[syn[x] for x in ks if x in syn])
             ok = not ks.isdisjoint(K[w]) or not ks.isdisjoint(cover.get(i, ()))
             O[w].append((n, sf, closed, [base(x) for x in en if x not in AUX], ok or not ks.isdisjoint(more.get(i, ())),
-                         all(x in names for x in en), ok))
+                         all(x in names for x in en), ok, i))
     say("linked %.0f s" % (time.time() - t0), flush=True)
-    return rows, O, {w: v[0] for w, v in KN.items()}
+    return rows, O, {w: v[0] for w, v in KN.items()}, X
+
+
+def expressions_met(code, many, silent, rows, S, pool, lex):
+    """({row: [(expression, its places)]}, {expression: its English keys}) of those met MINGAPS times with no English.
+    A known expression holds its words too: what it covers is no other's"""
+    ents = {t: (h, False, [t], h) for t, h in many.items()}
+    at, met = collections.defaultdict(list), collections.Counter()
+    one = {}
+    for n, t, places, _wide in find(ents, [([x[0] for x in s], ()) for s in S], lambda w: one.setdefault(w, frozenset({w})), 0, ()):
+        if many[t] not in silent or not stands(many[t], rows[n][1], S[n], places):
+            continue
+        at[n].append((many[t], places))
+        met[many[t]] += 1
+    hs = sorted(h for h, k in met.items() if k >= MINGAPS)
+    own = {}
+    for r in pool.map(nameless, [(code, k, hs[k::common.WORKERS], lex) for k in range(common.WORKERS)], chunksize=1):
+        own.update({h: set().union(*[text_keys(x) for x in v] or [set()]) for h, v in r.items()})
+    return {n: kept for n, v in at.items() if (kept := [x for x in v if x[0] in own])}, own
+
+
+def stands(head, text, toks, places):
+    """is the expression there, and not only its lemmas: particles and names alone are none; only its last word inflects
+    (する|ぬ|の of しないの is not しろぬの, "white cloth"); one written in kana does not begin with a particle (は|あり is
+    not はあり, "winged ant")"""
+    if all(toks[i][2] or toks[i][3] for i in places) or KANA.match(head) and toks[places[0]][2]:
+        return False
+    return head.startswith("".join(toks[i][1] for i in places[:-1])) and joined(text, toks, places)
+
+
+def joined(text, toks, places):
+    """do these words stand in the text with no stop between them"""
+    k, first, last = 0, 0, 0
+    for i, x in enumerate(toks[:places[-1] + 1]):
+        k = max(k, text.find(x[1], k))
+        if i == places[0]:
+            first = k
+        last = k
+        k += len(x[1])
+    return not STOPS.search(text[first:last])
+
+
+def expression_heads(rows, X, O, grammar):
+    """(the heads, the words' occurrences less the gaps they explain, what was left out), by expressions.py's rules"""
+    out, taken, gone = [], set(), collections.Counter()
+    for h in sorted(X):
+        oc, gap = X[h], [o for o in X[h] if not o[4]]
+        if len(gap) < MINGAPS or len(gap) / len(oc) < MINSHARE:
+            gone["covered, or under the keep rule"] += 1
+            continue
+        if h in grammar or sum(o[5] for o in oc) * 2 >= len(oc):
+            gone["a name, or a grammar word"] += 1
+            continue
+        said = collections.Counter(x for o in gap for x in set(o[3]))
+        if max(said.values()) < 0.3 * len(gap):         # its words' chance translations
+            gone["their English scattered"] += 1
+            continue
+        en = top_english(gap, 5)
+        out.append({"head": h, "source": "expression", "gaps": len(gap), "occ": len(oc), "english": en,
+                    "forms": [f for f, _k in collections.Counter(o[1] for o in gap).most_common(5)], "examples": examples(gap, rows, en)})
+        taken |= {(o[0], i) for o in gap for i in o[7]}
+    left = {w: [o for o in oc if o[4] or (o[0], o[7]) not in taken] for w, oc in O.items()}
+    return out, {w: oc for w, oc in left.items() if oc}, gone
 
 
 def heads(rows, O, twins, grammar, considered):
@@ -206,14 +286,20 @@ def heads(rows, O, twins, grammar, considered):
     return out, steps, noise, under
 
 
-def write(code, out, rows, O, twins, by_dictionary=False):
+def write(code, out, rows, O, twins, by_dictionary=False, X=None):
     """a count and what coverage.py reads of it (every word with a gap, before the keep rule).  by_dictionary: the gaps
     the dictionary leaves, as if no entry had been written; coverage.py measures the entries on those"""
     import clean
     if by_dictionary:
-        O = {w: [o[:4] + (o[6],) + o[5:] for o in oc] for w, oc in O.items()}
-    hs, steps, noise, under = heads(rows, O, twins, clean.grammar_words(code), ledger.considered(code))
-    steps = [{"step": "cut by the line's cutter, counted by lemma (cutcount.py)", "lemmas_with_english": len(O)}] + steps
+        O, X = ({w: [o[:4] + (o[6],) + o[5:] for o in oc] for w, oc in z.items()} for z in (O, X or {}))
+    grammar, n = clean.grammar_words(code), sum(not o[4] for oc in O.values() for o in oc)
+    units, O, gone = expression_heads(rows, X or {}, O, grammar)
+    hs, steps, noise, under = heads(rows, O, twins, grammar, ledger.considered(code))
+    steps = [{"step": "cut by the line's cutter, counted by lemma (cutcount.py)", "lemmas_with_english": len(O)},
+             dict({"step": "expressions a dictionary names without English", "met": len(X or {}), "added": len(units),
+                   "gaps taken from single words": n - sum(not o[4] for oc in O.values() for o in oc)}, **gone)] + steps
+    words_listed = [h["head"] for h in hs]
+    hs = sorted(hs + units, key=lambda x: (-x["gaps"], x["head"]))
     with open(out, "w", encoding="utf-8") as f:
         json.dump({"code": code, "pairs": len(rows), "cleaned": True, "by_dictionary": by_dictionary, "closed_noise": noise,
                    "dictionaries": common.dictionaries(code), "steps": steps, "heads": hs}, f, ensure_ascii=False, indent=0)
@@ -224,14 +310,15 @@ def write(code, out, rows, O, twins, by_dictionary=False):
     unmet = {w: g for w, g in unmet.items() if g}
     with open(out.replace(".json", ".stats.json"), "w", encoding="utf-8") as f:
         json.dump({"code": code, "pairs": len(rows), "gap_by_head": {w: len(g) for w, g in unmet.items()},
-                   "occ_by_head": {w: met[w] for w in unmet}, "listed": [h["head"] for h in hs],
-                   "english_by_head": {w: dict(collections.Counter(" ".join(o[3]) for o in g)) for w, g in unmet.items()}},
+                   "occ_by_head": {w: met[w] for w in unmet}, "listed": words_listed,
+                   "english_by_head": {w: dict(collections.Counter(" ".join(o[3]) for o in g)) for w, g in
+                                       list(unmet.items()) + [(u["head"], [o for o in X[u["head"]] if not o[4]]) for u in units]}},
                   f, ensure_ascii=False)
     return hs, steps
 
 
 def main(code, out, maxp):
-    rows, O, twins = occurrences(code, maxp)
-    hs, steps = write(code, out, rows, O, twins)
-    write(code, out.replace(".json", ".dictionary.json"), rows, O, twins, True)
+    rows, O, twins, X = occurrences(code, maxp)
+    hs, steps = write(code, out, rows, O, twins, False, X)
+    write(code, out.replace(".json", ".dictionary.json"), rows, O, twins, True, X)
     print(code, "gap list", len(hs), json.dumps(steps, ensure_ascii=False))
