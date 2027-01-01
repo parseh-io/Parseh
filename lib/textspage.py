@@ -71,11 +71,14 @@ def text_view(folder, tid):
     c = texts.code_of(t["code"], t.get("variety"))
     levels, stamp, can = _here(t["code"], t["gloss"], t.get("variety"))
     paras, n, glossed, again = [], 0, 0, 0
-    for para in texts.split(t["text"], c):
+    shown, which = texts.shown(t["text"], c, t["gloss"])
+    today = {x for para in texts.split(t["text"], c) for x in para}
+    for para in shown:
         row = []
         for s in para:
             rec = texts.sentence(c, t["gloss"], s)
-            b = bool(texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=(levels, stamp, can)))
+            b = bool(texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=(levels, stamp, can))) \
+                or (can and which == "before" and s not in today)       # Gloss again cuts it as today
             if rec and isinstance(rec.get("made"), dict):     # the levels in the words glossjob says them in
                 rec = dict(rec, made=dict(rec["made"], said=_level_words(rec["made"].get("levels"))))
             row.append({"h": texts.sentence_hash(c, t["gloss"], s), "s": s, "record": rec, "better": b})
@@ -232,12 +235,14 @@ def _gloss(h, body, lend):
     if t is None:
         return h.send_json({"ok": False, "error": "no such text"}, 404)
     c = texts.code_of(t["code"], t.get("variety"))
-    ss = [s for _h, s in texts.text_sentences(t)]
     again = bool(body.get("again"))
+    ss = [s for _h, s in texts.text_sentences(t, again)]
     if again:                           # Gloss again: only those this install could now do better, glossed afresh
         now = _here(t["code"], t["gloss"], t.get("variety"))
-        ss = [s for s in ss if texts.better(t["code"], t["gloss"], texts.sentence(c, t["gloss"], s), t.get("variety"),
-                                            now=now)]
+        recut = texts.shown(t["text"], c, t["gloss"])[1] == "before"        # its sentences of today have no gloss yet
+        recs = [(s, texts.sentence(c, t["gloss"], s) or {}) for s in ss]
+        ss = [s for s, rec in recs if (recut and not rec.get("chunks"))
+              or texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=now)]
     source = "text:%s/%s" % (folder, tid)
     why = ""
     args = {"surface": "text", "code": t["code"], "gloss": t["gloss"], "variety": t.get("variety")}

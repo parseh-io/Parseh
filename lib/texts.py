@@ -55,6 +55,62 @@ def split(text, code=None):
     return out
 
 
+# A TEXT GLOSSED BEFORE ITS SENTENCES WERE CUT OTHERWISE.  The store names a sentence by its words, so an update that
+# moves where one ends (a0.8.11: every language's abbreviations, not only these titles) hid the gloss kept for it, a
+# correction made in it too.  Up to a0.8.10 a text was cut by split_before(), frozen here: never add a word to it.
+_TITLES_BEFORE = frozenset("Mr Mrs Ms Messrs Dr St Prof Sig Sig.ra Sig.na Dott Dott.ssa Avv Ing Hr Fr Hrn MM Mme Mlle "
+                           "Sr Sra Srta Dra Sres Dña".split())
+RECUT = "its sentences are cut better now"                  # why Gloss again would do better (better())
+
+
+def split_before(text):
+    """The text as paragraphs of sentences, as a0.8.7 to a0.8.10 cut them: read, never used for a new gloss."""
+    out = []
+    for p in draft.paragraphs(text or ""):
+        ss, start = [], 0
+        for m in draft._SENT.finditer(p):
+            rest = p[m.end():].lstrip()
+            if rest[:1].islower():
+                continue
+            if m.group() == ".":
+                tok = draft._LAST_TOKEN.search(p[start:m.start()])
+                if tok and (len(tok.group()) == 1 and tok.group().isalnum() or rest[:1].isupper()
+                            and tok.group().lstrip("(\"'«“‘¿¡") in _TITLES_BEFORE):
+                    continue
+            ss.append(p[start:m.end()].strip())
+            start = m.end()
+        ss = [x for x in ss + [p[start:].strip()] if x]
+        out.append(ss or [p])
+    return out
+
+
+def shown(text, code, gloss):
+    """The sentences a text is shown by -> (paragraphs of sentences, which): `which` is "" for today's split; "before"
+    for a0.8.10's, where every sentence of it is glossed and not every one of today's (the two are never mixed in one
+    text); "held" for a0.8.10's where a sentence only it has was corrected, by a person or in a review: Gloss again
+    leaves that one, so the text stays as it is cut.  Nothing is written.  `code` as code_of gives it."""
+    now, before = split(text, code), split_before(text)
+    if now == before:
+        return now, ""
+    flat = lambda paras: [x for para in paras for x in para]        # noqa: E731
+    recs = {x: sentence(code, gloss, x) or {} for x in flat(now) + flat(before)}
+    whole = lambda paras: all(recs[x].get("chunks") for x in flat(paras))       # noqa: E731
+    fixed = lambda a, b: any(_corrected(recs[x]) for x in set(flat(a)) - set(flat(b)))      # noqa: E731
+    if not whole(before):
+        return now, ""
+    held = fixed(before, now)
+    if whole(now) and not (held and not fixed(now, before)):
+        return now, ""
+    return before, "held" if held else "before"
+
+
+def to_gloss(text, code, gloss, again=False):
+    """The sentences a press of Gloss acts on, as paragraphs: those shown, and for Gloss again today's split, unless a
+    correction holds the text to the one it has."""
+    paras, which = shown(text, code, gloss)
+    return split(text, code) if again and which == "before" else paras
+
+
 def chunks(sentences, code, variety=None):
     """Each sentence cut into its chunks, as a book added and glossed by Parseh is cut (draft._cut_all)."""
     return draft._cut_all(list(sentences), code, WAY, variety)
@@ -264,10 +320,20 @@ def list_texts():
     return out
 
 
-def text_sentences(rec):
-    """[(hash, sentence)] of a text, in order."""
+def text_sentences(rec, again=False):
+    """[(hash, sentence)] of a text, in order, as it is shown (shown()); `again`, as Gloss again glosses it."""
     c = code_of(rec["code"], rec.get("variety"))
-    return [(sentence_hash(c, rec["gloss"], x), x) for para in split(rec.get("text") or "", c) for x in para]
+    return [(sentence_hash(c, rec["gloss"], x), x) for para in to_gloss(rec.get("text") or "", c, rec["gloss"], again)
+            for x in para]
+
+
+def _named_by(rec):
+    """The hashes a text names: those in its file, and its sentences by today's split and by a0.8.10's.  Its file keeps
+    the split of the day it was kept: a gloss made since by another would be removed as nobody's."""
+    c = code_of(rec["code"], rec.get("variety"))
+    return {h for para in rec.get("paras") or () for h in para} | {
+        sentence_hash(c, rec["gloss"], x) for paras in (split(rec.get("text") or "", c), split_before(rec.get("text")))
+        for para in paras for x in para}
 
 
 # ------------------------------------------------------------------ the sentence store
@@ -354,7 +420,7 @@ def _text_refs():
     out = {}
     for r in list_texts():
         pair = "%s-%s" % (code_of(r["code"], r.get("variety")), r["gloss"])
-        out.setdefault(pair, set()).update(h for para in r.get("paras") or () for h in para)
+        out.setdefault(pair, set()).update(_named_by(r))
     return out
 
 
@@ -364,7 +430,7 @@ def sources(code, gloss, h):
     out = set(src for src, hs in _index(code, gloss)["sources"].items() if h in hs and not src.startswith("text:"))
     for r in list_texts():
         if "%s-%s" % (code_of(r["code"], r.get("variety")), r["gloss"]) == "%s-%s" % (code, gloss) and \
-                any(h in para for para in r.get("paras") or ()):
+                h in _named_by(r):
             out.add("text:%s/%s" % (r["folder"], r["id"]))
     return sorted(out)
 
@@ -479,7 +545,7 @@ def better(code, gloss, record, variety=None, now=None):
     if appmode.on():
         return []
     rec = record or {}
-    if not rec.get("chunks") or rec.get("by") == "person" or _reviewed_any(rec):
+    if not rec.get("chunks") or _corrected(rec):
         return []
     levels, stamp, can = now if now is not None else here(code, gloss, variety)
     if not can:
@@ -599,7 +665,12 @@ def _wanted(rec, again):
     """A sentence the task glosses: one with no chunks yet, and with `again` one Parseh glossed (never a person's)."""
     if not (rec or {}).get("chunks"):
         return True
-    return bool(again) and rec.get("by") != "person" and not _reviewed_any(rec)
+    return bool(again) and not _corrected(rec)
+
+
+def _corrected(rec):
+    """A sentence Gloss again leaves whole: a person's, or one with a reviewed chunk."""
+    return (rec or {}).get("by") == "person" or _reviewed_any(rec)
 
 
 def _reviewed_any(rec):
