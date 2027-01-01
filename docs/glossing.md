@@ -736,7 +736,10 @@ How each rung is read, for one headword (a word, or a unit's lemma):
    equivalent (`head`, "God" of "God, seen as…", is left alone), `equivalents` gives its pieces; an own definition's
    synonyms are `glossline.synonyms(definition, code)`. `RULES = 2 + glossline.RULES`: a new reading compiles again.
 4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
-   looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
+   looked up in the bilingual dictionary (its first live line), depth one. A word of the definition that is only a form
+   of a verb there gives nothing to a head that is no verb (a0.8.11, `_explains`), unless the two end alike (برخاسته «ایستاده»: stood up): Turkish explains an adverb by a converb
+   (nöbetleşe «Değişerek»), and "to change" is another meaning. Read blind, on 140 fresh sentences that hold such a word
+   (tr 83 heads, hi 8, fa 6, de 2, es and fr 1; one translator): 27 passages changed, 17 better, 4 worse, wrong 25 → 12. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
 
 5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 is the translator's

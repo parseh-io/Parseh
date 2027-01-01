@@ -462,6 +462,26 @@ def _(t):
     look.said(t, "the own dictionary senses by their definitions words")
 
 
+@test("glosses: lexicon: an inflected verb in a definition is no meaning of a word that is no verb")
+def _(t):
+    me = Compile(t)
+    c = sqlite3.connect(os.path.join(me.d, 'fa.db'))
+    c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (70, 'چرخیدن', 'verb', 'to turn', '')")
+    c.executemany("INSERT INTO form (form, entry_id) VALUES (?, 70)", [('چرخیدن',), ('چرخیده',)])
+    c.commit()
+    c.close()
+
+    def own(pos, definition, word='واژ'):
+        e = {'id': 'own:1', 'headword': word, 'pos': pos, 'kind': 'word', 'senses': [{'n': 0, 'definition': definition}]}
+        with mock.patch.object(owndict, 'available', lambda c: True), mock.patch.object(owndict, 'entries', lambda *a, **k: [e]):
+            LX.close_all() if hasattr(LX, 'close_all') else None
+            return [x['text'] for s in LX._compile('fa', 'en', word).senses for x in s['eq'].values()]
+    t.eq(own('adj', 'چرخیده.'), [], 'an adjective explained by a participle: the verb is another meaning')
+    t.eq(own('verb', 'چرخیده.'), ['to turn'], 'a verb is explained by it')
+    t.eq(own('adj', 'چرخیده.', 'برگشته'), ['to turn'], 'a participle explained by a participle: they end alike')
+    t.eq(own('adj', 'چرخیدن.'), ['to turn'], 'the verb as its dictionary writes it is a word of the definition like any other')
+
+
 @test("glosses: lexicon: a word the collection counted keeps its own dictionary and its written entry")
 def _(t):
     me = Compile(t)

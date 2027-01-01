@@ -504,6 +504,20 @@ def _bilingual_entries(code, text):
     return out
 
 
+def _explains(code, text, pos, syn):
+    """May `syn`, a word of `text`'s own definition that the bilingual dictionary has only as a form of a verb, give the
+    head that verb's meaning?  Where the head is a verb (its entry says so, or, giving no part of speech, every bilingual
+    entry it is a form of), or ends as `syn` does, two words made alike (برخاسته «ایستاده»: stood up).  Else AN INFLECTED
+    VERB IS NO SYNONYM (a0.8.11): Turkish explains an adverb by a converb (nöbetleşe «Değişerek») and an adjective by a
+    participle (takılı «Takılmış»), and the verb they belong to (to change, to stumble) is another meaning."""
+    if pos == "verb" or text[-1:] == syn[-1:]:
+        return True
+    if pos:
+        return False
+    import lookup
+    return {h.get("pos") for h in lookup.headwords(code, text)[:4]} == {"verb"}
+
+
 _LABEL_STOP = {"a", "an", "the", "of", "to", "in", "on", "or", "and", "for", "with", "as", "by", "at", "from", "that",
                "which", "who", "something", "someone", "one", "be", "is", "any", "see", "also"}
 
@@ -994,6 +1008,8 @@ def _compile(code, gloss, text):
                 if syn == text:
                     continue
                 for _eid, _h, _p, lines in _bilingual_entries(code, syn)[:1]:
+                    if _p == "verb" and _h != syn and not _explains(code, text, s["pos"], syn):
+                        continue
                     live = [(ln, tg) for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
                     ln0, tg0 = live[0] if live else ("", "")
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
