@@ -138,6 +138,13 @@ def _parse_wants(upos, feats):
     return None
 
 
+def _variety_key(code, variety):
+    """The code a language's grammar words and tables are asked with: the variety's own (ar.egy) where the text has
+    one, whose files are read before its language's; else the language's."""
+    import glossunits
+    return glossunits._key_of(languages.get_or_default(code).code, variety)
+
+
 def _content_folds(code, sentence):
     """The sentence's words a neighbour may be: not a grammar word, not one letter."""
     import glossunits
@@ -727,10 +734,10 @@ def _verb_phrase(code, gloss, sentence, s, e, words, mine):
         import glossverbphrase
         got = _phrase_words(sentence, s, e, words, mine)
 
-        def ask(item):                  # every translator on this computer, once each
+        def ask(item):                  # every translator on this computer, each asked only when its answer is wanted
             import glosstranslate
-            return [t for p in glosstranslate.server_providers(code, gloss) if p.get("have")
-                    for t in glosstranslate.translate(code, gloss, [item], provider=p["id"])]
+            return [lambda pid=p["id"]: (glosstranslate.translate(code, gloss, [item], provider=pid) or [""])[0]
+                    for p in glosstranslate.server_providers(code, gloss) if p.get("have")]
         return glossverbphrase.gloss_item(code, gloss, *got, ask) if got else None
     except Exception:                   # noqa: BLE001  the line as it was made
         return None
@@ -1253,8 +1260,8 @@ def _choose(code, gloss, variety, u, ctx):
     if f is not None and _on("GRAMMAR_VOC") and w is not None:
         try:
             import glossgrammar
-            base_code, surface, upos = f
-            w["voc_rule"] = glossgrammar.vocabulary(base_code, gloss, surface, u["lemma"], upos, ctx=glossgrammar.context(
+            gram_code, surface, upos = f
+            w["voc_rule"] = glossgrammar.vocabulary(gram_code, gloss, surface, u["lemma"], upos, ctx=glossgrammar.context(
                 ctx["analysis"], u["span"], ctx["sentence"], lemma=u["lemma"]))
         except (ImportError, AttributeError):
             pass
@@ -1275,6 +1282,7 @@ def _choose_word(code, gloss, variety, u, ctx):
     upos = _upos_at(analysis, u["span"])
     import glossphrase
     base_code = languages.get_or_default(code).code.split(".")[0]
+    gram_code = _variety_key(code, variety)
     surface = " ".join(u.get("words") or ()) or sentence[u["span"][0]:u["span"][1]]
     form_aux = glossphrase.AUX_FORMS.get(base_code, {}).get(surface.casefold())
     if form_aux and u["kind"] in ("grammar", "word") and len(u.get("words") or [surface]) == 1:
@@ -1286,7 +1294,7 @@ def _choose_word(code, gloss, variety, u, ctx):
         try:                                            # «به صورت»): no dictionary has it, its row says it
             import glossgrammar
             head = (u.get("entry") or {}).get("headword") or u["lemma"]
-            rule = glossgrammar.vocabulary(base_code, gloss, head, head, upos, ctx=glossgrammar.context(
+            rule = glossgrammar.vocabulary(gram_code, gloss, head, head, upos, ctx=glossgrammar.context(
                 analysis, u["span"], sentence, lemma=head))
         except (ImportError, AttributeError):
             rule = {}
@@ -1311,10 +1319,10 @@ def _choose_word(code, gloss, variety, u, ctx):
     function = periph or u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
     if function and _on("GRAMMAR_VOC"):     # the vocabulary rule (glossgrammar.vocabulary): read by the caller, _choose
-        ctx["_function"] = (base_code, surface, upos)
+        ctx["_function"] = (gram_code, surface, upos)
     if function and _on("GLOSSGRAMMAR"):    # the grammar tables (lib/glossgrammar.py), off by default
         import glossgrammar
-        mark = glossgrammar.grammar(base_code, gloss, surface, u["lemma"], upos,
+        mark = glossgrammar.grammar(gram_code, gloss, surface, u["lemma"], upos,
                                     ctx=glossgrammar.context(analysis, u["span"], sentence, lemma=u["lemma"]))
     else:
         mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
@@ -3262,7 +3270,7 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     if region is None:
         region = _repeated_names(code, variety, units, translation, gloss)
     if NAMES_BY_SIGN:                   # a list handed in (a page's, kept with a book) holds no grammar word, no digit
-        gram = _grammar_folds(code, L)
+        gram = _grammar_folds(_variety_key(code, variety), L)
         region = [n for n in region if _letters(n) and lookup_fold(n, L) not in gram]
     count, first, sounds, texts = {}, {}, {}, []
     for u in units:
@@ -3307,7 +3315,7 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 if second.get(n) != x:
                     del out[n]          # no spelling: the engine's own sound stands, never the best of bad ones
     if NAME_FREQUENT:
-        out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
+        out.update(_frequent_names(code, units, texts, set(out) | set(region), L, variety))
     if L.script == languages.get_or_default(gloss).script:
         # THE SAME SCRIPT: a gloss shows the learner the word, so a name is carried as the book writes it (Pere stays
         # Pere, Tereseta stays Tereseta; never the translation's Peter, Teresita) -- the coordinator, 12-25; across
@@ -3407,17 +3415,13 @@ def _capital_by_meaning(code, written, spelt):
     return spelt.casefold() in mean
 
 
-def _frequent_names(code, units, texts, known, L):
+def _frequent_names(code, units, texts, known, L, variety=None):
     """Part 2 (the owner's names, by their frequency in the book): a word of the dictionary that the book's
     translations spell as one name -> {as written: spelling}.  A word is a name OF THIS BOOK where, in at least
     FREQUENT_MIN of its sentences and FREQUENT_SHARE of those with a translation, exactly one capitalised word of
     the translation agrees with its sound, the same one; and that word stands capitalised away from a sentence's
     start at least once (Then, Rain at a sentence's head are no names).  ران: Ron in harry-potter-1 only."""
-    import glossunits
-    try:
-        grammar = {lookup_fold(g, L) for g in glossunits.grammar_words(code)}
-    except Exception:                   # noqa: BLE001
-        grammar = set()
+    grammar = _grammar_folds(_variety_key(code, variety), L)
     known = {lookup_fold(k, L) for k in known}
     uses, written = collections.defaultdict(list), {}
     for sentence, t in texts:
@@ -4226,7 +4230,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     for i, u in enumerate(us):
         u["_links"] = linked.get(i, set())
     ctx = {"sentence": sentence, "analysis": analysis, "use": use,
-           "folds": _content_folds(code, sentence),
+           "folds": _content_folds(_variety_key(code, variety), sentence),
            "translation": translation, "tw": tw,
            "earlier": earlier if earlier is not None else {},
            "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
@@ -4855,7 +4859,7 @@ def _repeated_names(code, variety, units, translation=None, gloss="en"):
     read_sentence hears it; and with no dictionary of the language installed repetition names nothing."""
     import glossunits
     L = languages.get_or_default(code)
-    gram = _grammar_folds(code, L) if NAMES_BY_SIGN else set()
+    gram = _grammar_folds(_variety_key(code, variety), L) if NAMES_BY_SIGN else set()
     if NAMES_BY_SIGN and not _has_dictionary(code):
         return []
     seen = {}
@@ -4923,7 +4927,7 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
             context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
                                                                                     context)))
     if NAMES_BY_SIGN and context.get("names"):           # a kept list glosses no grammar word, no digit as a name
-        gram = _grammar_folds(code, L)
+        gram = _grammar_folds(_variety_key(code, variety), L)
         context = dict(context, names=[n for n in context["names"] if _letters(n) and lookup_fold(n, L) not in gram])
     NAMES_USED[:] = list(context.get("names") or ())     # the list this book or video was glossed with, for the
     if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):     # page to keep beside it

@@ -133,16 +133,21 @@ WHOLE = False       # True: the tables as written (every reading, Japanese too):
 
 def table(code):
     """The language's table -> {"rows": [...], "by": {folded form: [row, ...]}, "reflexive_verbs": set, ...}; an
-    empty table where the file is not there."""
-    base = (code or "").split(".")[0]
+    empty table where the file is not there.  A variety (ar.egy) has its own file's rows first, its language's after
+    them, as its other files are joined (chunker.variety_first)."""
+    import chunker
+    base = code or ""
     with _LOCK:
         if base in _TABLES:
             return _TABLES[base]
-    try:
-        with open(_path(base), encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        data = {}
+
+    def read(key):
+        try:
+            with open(_path(key), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+    data = chunker.variety_first(base, read)
     rows = [r for r in data.get("rows") or [] if isinstance(r, dict) and r.get("word")]
     by = {}
     for r in rows:
@@ -171,7 +176,7 @@ def compounds(code):
     has the same pieces -> [{"head", "pieces": the words as the text writes them (no placeholder: the object is not
     part of it), "pos", "gloss": the row's entry or first English reading, "ezafe", "governs"}]; [] where there are
     none or no table.  Cached; never raises."""
-    base = (code or "").split(".")[0]
+    base = code or ""
     with _LOCK:
         if base in _COMPOUNDS:
             return list(_COMPOUNDS[base])
@@ -706,7 +711,7 @@ def grammar(code, gloss, word, lemma, upos=None, ctx=None):
     """What glossphrase.grammar answers for a text language glossed in English, from the tables: '' says nothing,
     None where no row holds it; where a row's `none` reading holds (the word is not the table's here), glossphrase's own
     mark, as the engine had it before the tables.  Another gloss language (and English as the text, the entext lane's) -> None."""
-    base = (code or "").split(".")[0]
+    base = code or ""
     if base == "en" or gloss != "en":
         return None
     r, why = _read(base, word, lemma, upos, ctx)
@@ -728,7 +733,7 @@ def never_gloss(code):
     if code not in _NEVER:
         try:
             import glossunits
-            words = glossunits._never_gloss_block(code)
+            words = glossunits._never_gloss_block(code.split(".")[0])     # (a variety has its language's list)
         except Exception:               # noqa: BLE001 -- no engine on the path: no list, every word keeps its entry
             words = []
         _NEVER[code] = {fold(w) for w in words}

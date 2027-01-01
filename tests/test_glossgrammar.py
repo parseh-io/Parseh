@@ -12,7 +12,9 @@ import glob
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import glossgrammar as G  # noqa: E402
@@ -1126,6 +1128,35 @@ class MissingRows(unittest.TestCase):
                 ('gesagt', 'gesagen', 'VERB', 'VVPP', {'VerbForm': 'Part'}, None, 'root'), ('.', '.', 'PUNCT', '$.', {}, 's0.w5', 'punct')]
         self.assertEqual(self._voc("de", "Ich habe nichts dergleichen gesagt.", rows, "dergleichen"), "of the kind")
         self.assertEqual(G.vocabulary("de", "en", "inmitten", "inmitten", "ADP", {})["gloss"], "in the midst of (+ gen.)")
+
+
+class AVarietysOwnRows(unittest.TestCase):
+    """ar.egy.gloss.json, where there is one, is read before ar.gloss.json and never in its place; none is there
+    today, so the test writes one."""
+
+    def test_its_rows_first_and_its_languages_after_them(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, rows in (("ar", [{"word": "هو", "readings": [{"say": "he"}]},
+                                       {"word": "في", "readings": [{"say": "in"}]}]),
+                               ("ar.egy", [{"word": "هو", "readings": [{"say": "it is"}]}])):
+                with open(os.path.join(d, name + ".gloss.json"), "w", encoding="utf-8") as f:
+                    json.dump({"rows": rows}, f)
+            G.clear()
+            self.addCleanup(G.clear)
+            with mock.patch.object(G, "LANG", d):
+                def first(code, word):
+                    return G.table(code)["by"][G.fold(word)][0]["readings"][0]["say"]
+                self.assertEqual([first("ar", "هو"), first("ar.egy", "هو"), first("ar.egy", "في")], ["he", "it is", "in"])
+
+    def test_the_engine_asks_with_the_varietys_code(self):
+        import glossing
+        self.assertEqual([glossing._variety_key("ar", None), glossing._variety_key("ar", "egy"),
+                          glossing._variety_key("fa", None)], ["ar", "ar.egy", "fa"])
+        asked = []
+        with mock.patch.object(G, "vocabulary", lambda code, *a, **k: asked.append(code) or None):
+            glossing.read_sentence("ar", "en", "هو", variety="egy", levels=("dictionary",))
+        self.assertEqual(set(asked), {"ar.egy"})
+        self.assertEqual(G.never_gloss("ar.egy"), G.never_gloss("ar"), "the Never gloss list is the language's")
 
 
 if __name__ == "__main__":

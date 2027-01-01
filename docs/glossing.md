@@ -155,7 +155,9 @@ its next write. Sync carries the file with the book (`lib/syncunits.py`).
 
 `lib/glosslexicon.py` (schema and signatures now, built by `core` after `dict`). One SQLite file per language and
 learner's language, `lexicon/<key>-<gloss>.db`, made on the computer, never synced, a word compiled the first time a
-book, a video or a pack needs it. `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
+book, a video or a pack needs it. One Parseh at a time makes the file or writes a word in it (`lib/onewriter.py`: a
+lock the system itself takes back when a process ends, killed or not, on Windows too; `words/<pair>` is written under
+one as well). `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
 `meta` when compiling changes, so a word compiled before is compiled again when next asked. The folder is the
 install's own, like `dict/`: never shipped, never updated over. A launcher running Parseh from a copy (a test's server)
 points it with one variable, `PARSEH_LEXICON_DIR`, and every file of it follows: the lexicon, the translations'
@@ -1940,7 +1942,9 @@ form with its words (a dictionary's item: شکایت کردن, *parler dans sa b
 
 1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; or
 2. two translators, each asked for it inside the language's carrier («برای {}», "for …"), both answer with an infinitive
-   phrase that names one of its words, and agree on the verb and on half of their content words or more.
+   phrase that names one of its words, and agree on the verb and on half of their content words or more. A translator is
+   asked only while two can still agree: with one installed none is asked, and the second of two only where the first
+   one's answer was such a phrase.
 
 "They complained." is then "to complain". Read blind on 400 fresh items of dictionary text (20 changed): 15 better,
 none worse, 5 the same, wrong 4 → 0. Two forms measured before it, which also put the phrase together from its words'

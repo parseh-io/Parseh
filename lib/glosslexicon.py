@@ -33,6 +33,7 @@ if HERE not in sys.path:
 import glossline                                                # noqa: E402
 import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
+import onewriter                                                # noqa: E402
 import langstamp                                                # noqa: E402
 
 LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or os.path.join(ROOT, "lexicon")   # a launcher's copy points it (docs/glossing.md)
@@ -278,6 +279,16 @@ def sources_stamp(code, gloss):
 # ------------------------------------------------------------------ the store
 _LOCK = threading.RLock()
 _CONNS = {}
+_WRITERS = {}
+
+
+def _writer(path):
+    """The lock of a lexicon's file against another Parseh on this folder (lib/onewriter.py): held while the file is
+    made and while a word is written, always inside _LOCK."""
+    got = _WRITERS.get(path)
+    if got is None:
+        got = _WRITERS[path] = onewriter.Lock(os.path.join(os.path.dirname(path), ".%s.lock" % os.path.basename(path)))
+    return got
 
 
 INDEXES = """
@@ -294,6 +305,13 @@ def _open(code, gloss):
         if c is not None and os.path.isfile(path):
             return c
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        with _writer(path):
+            return _opened(path, code, gloss)
+
+
+def _opened(path, code, gloss):
+    """_open's making and opening of the file, with its lock held."""
+    while True:
         new = not os.path.isfile(path)
         c = sqlite3.connect(path, check_same_thread=False)
         c.row_factory = sqlite3.Row
@@ -307,7 +325,7 @@ def _open(code, gloss):
         elif (c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() or ["0"])[0] != str(LEXICON_FORMAT):
             c.close()                   # another shape: made again, it is only a cache of the sources
             os.unlink(path)
-            return _open(code, gloss)
+            continue
         if not new:                     # a file of before the two indexes gets them once (seconds on a big one)
             c.executescript(INDEXES)
         _CONNS[path] = c
@@ -1092,7 +1110,7 @@ def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, forc
         kind = k or (row[1] if row else None) or next(
             (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
             "word" if len(t.split()) == 1 else "phrase")
-        with _LOCK:
+        with _LOCK, _writer(path_for(key, gloss)):
             _write(c, key, gloss, t, kind if kind in KINDS else "phrase", w, stamp)
             c.commit()
         done += 1

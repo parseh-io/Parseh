@@ -47,8 +47,9 @@ rule and otherwise the dictionary. English as the *text* has no file: its gramma
 **A language without the file** gets an empty table. The Never gloss list still holds; every other grammar word gets
 the entry the dictionary's senses give, which for a particle is often wrong. Nothing fails and nothing is said.
 
-**Varieties.** `table` cuts the code at the dot, so `ar.egy` reads `ar.gloss.json`. A variety cannot have a file of its
-own: one would never be opened.
+**Varieties.** A variety may have a file of its own (`ar.egy.gloss.json`; none is there today). Its rows are read first and
+its language's after them, joined as the chunk files are (`chunker.variety_first`), and the engine asks with the variety's
+code wherever it asks for grammar words (a0.8.11). The Never gloss list is the language's.
 
 **When a change takes effect.** After a restart: the table is kept in memory (a test calls `glossgrammar.clear()`).
 Nothing built holds the table's words, and no stamp covers the file: a gloss already written in a book stays as it is

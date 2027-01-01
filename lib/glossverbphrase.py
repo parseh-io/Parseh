@@ -269,8 +269,10 @@ def _lower_mark(gloss, a):
 
 def gloss_item(code, gloss, text, word_of, ask=None):
     """The line of a citation-form verb phrase, or None where `text` is not one.  -> (line, record).
-    `word_of`: token index -> the engine's word record or None.  `ask(text)`: every translator's answer to one text, or
-    None."""
+    `word_of`: token index -> the engine's word record or None.  `ask(text)`: the translators' answers to one text, each
+    an answer or a function that gives it, or None.  An answer not in the right form can agree with none, so a
+    translator is asked only while two good answers are still possible: with one translator never, and the second of
+    two only where the first one's answer has the right form (a0.8.11)."""
     if not on():
         return None
     found = citation(code, text, lambda i: (word_of(i) or {}).get("feats"))
@@ -289,17 +291,25 @@ def gloss_item(code, gloss, text, word_of, ask=None):
         return line, rec
     senses = {i: _senses_of(code, toks[i], word_of(i)) for i in rest}
     # way 2: the translators asked for the phrase in its language's carrier, two of them agreeing
-    asked = []
-    if ask is not None:
+    try:
+        asked = list(ask(carried(code, bare(text))) or ()) if ask is not None else []
+    except Exception:       # noqa: BLE001
+        asked = []
+    good = []
+    for n, one in enumerate(asked):
+        if len(good) + len(asked) - n < 2:
+            break
         try:
-            asked = [x for x in (ask(carried(code, bare(text))) or ()) if x]
-        except Exception:   # noqa: BLE001
-            asked = []
-    good = [t for t in asked if accepted(code, gloss, found, t, senses)]
-    for n, t in enumerate(good):
-        if any(agree(gloss, t, o) for o in good[n + 1:]):
+            t = one() if callable(one) else one
+        except Exception:   # noqa: BLE001  a translator that fails answers nothing
+            continue
+        if not t or not accepted(code, gloss, found, t, senses):
+            continue
+        first = next((o for o in good if agree(gloss, o, t)), None)
+        if first is not None:
             rec.update(way="translators", by="agreed")
-            return _lower_mark(gloss, as_gloss(gloss, t)), rec
+            return _lower_mark(gloss, as_gloss(gloss, first)), rec
+        good.append(t)
     return None             # nothing on this computer knows the phrase: the line stays as it was made
 
 

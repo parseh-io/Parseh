@@ -144,6 +144,16 @@ class TheTwoWays(Stand):
         self.assertEqual(asked, ["برای نامه نوشتن"])
         self.assertEqual((line, rec["way"]), ("to write a letter", "translators"))
 
+    def test_a_translator_is_asked_only_while_two_can_agree(self):
+        w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
+        good, bad = "To write a letter", "They wrote a letter."
+        for answers, want in (([good], []), ([bad, good], [0]), ([good, good], [0, 1]), ([bad, good, good], [0, 1, 2]),
+                              ([bad, bad, good], [0, 1])):
+            asked = []
+            vp.gloss_item("fa", "en", "نامه نوشتن.", w,
+                          ask=lambda t: [lambda n=n: asked.append(n) or answers[n] for n in range(len(answers))])
+            self.assertEqual(asked, want, answers)
+
     def test_off_for_a_run(self):
         os.environ["PARSEH_VERB_PHRASE"] = "off"
         self.addCleanup(os.environ.pop, "PARSEH_VERB_PHRASE", None)
