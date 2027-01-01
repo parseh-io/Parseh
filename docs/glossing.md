@@ -959,7 +959,7 @@ language. What differs is data: the units each language's dictionaries and recip
 `lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
 with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
 say on one chunk). `chunker.UNITS_HOLD` switches it off, `UNITS_HOLD_ALONE` where no analyzer helps: there only what the
-dictionary alone is sure of holds (`chunker.wholes`, a0.8.11), and the book's or the video's own list of names. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
+dictionary alone is sure of holds (`chunker.wholes`, a0.8.11; the sentence is cut anew only where its cut had parted something), and the book's or the video's own list of names. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
 name of several words needs no parse): «n’a connu encore que le succès» is ne … que, not encore que «although».
 
 **Two more seams from the parse, every language.** A negation particle stays with the verb it negates, one or two
