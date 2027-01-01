@@ -10720,6 +10720,7 @@ class Handler(SimpleHTTPRequestHandler):
         """The doors the backup of everything goes through (lib/wholebackup.py): each shelf's own packer and its own
         restore, as its page's buttons use them."""
         store, decks = studio.store, studio.decks
+        dictdoor._AT["root"] = ROOT         # (a backup may be asked for before any page of the dictionary)
 
         def books_or_videos(kind):
             return lambda: shelf.pack(kind) if shelf.items(kind) else None

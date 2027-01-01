@@ -171,7 +171,7 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     import tasks                                        # noqa: E402
     tasks.STORE = str(tmp / "config" / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
     # the glossing doors' and the texts door's data folders (a0.8.7): this tree's, never the checkout's
-    import glosscorpus, glosslexicon, texts  # noqa: E401,E402
+    import glosscorpus, glosslexicon, glossreview, texts  # noqa: E401,E402
     # only a store still on the checkout is moved; one its caller pointed itself is kept: named in KEEP (glossjob_harness's
     # --sentences and --lexicon, which may be the set-up copy's own corpus/, inside the checkout), or pointed outside it
     _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -182,6 +182,7 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     glosscorpus.LEXICON_DIR = _tree(glosscorpus.LEXICON_DIR, 'lexicon')
     glosslexicon.LEXICON_DIR = _tree(glosslexicon.LEXICON_DIR, 'lexicon')
     texts.STORE = _tree(texts.STORE, 'texts')
+    glossreview.STORE = _tree(glossreview.STORE, 'review')
     for _d in (glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosslexicon.LEXICON_DIR, texts.STORE):
         os.makedirs(_d, exist_ok=True)
     analysisconfig.STORE = str(tmp / "config" / "analysis.json")

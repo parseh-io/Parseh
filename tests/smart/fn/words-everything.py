@@ -363,7 +363,7 @@ def _(t):
 @test("everything: the four parts travel in the backup of everything and come back through its door")
 def _(t):
     d = t.door()
-    top = dictdoor._AT["root"]
+    top = d.serve.ROOT
     kept = write(Path(top) / "dictionary/it/aa.json", {"id": "kaikki:7", "headword": "cane", "lang": "it", "translation": {"en": {"h": {"text": "a dog", "at": 1}}}})
     review(Path(glossreview.STORE).parent, "text", "animals/abc123")
     p = waiting(Path(ytpages.VIDEOS).parents[1], B)

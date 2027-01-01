@@ -262,11 +262,11 @@ def restore_reviews(path, replace=False):
                 to = R.name_of(surface, where)
             said = "%s (%s)" % (os.path.basename(x["where"]), surface) if surface != "entry" else str(st.get("word") or "an entry")
             home = os.path.join(R.STORE, to)
-            if os.path.isdir(home):
-                if not replace:
-                    kept.append(said)
-                    continue
-                deletes += ["%s/%s" % (to, rel) for rel in _all_of(home) if rel not in mine]
+            here = _all_of(home)                         # (an empty folder is no review)
+            if here and not replace:
+                kept.append(said)
+                continue
+            deletes += ["%s/%s" % (to, rel) for rel in here if rel not in mine]
             mine["state.json"] = json.dumps(dict(st, where=where), ensure_ascii=False, indent=1).encode("utf-8")
             old = x.get("folder")
             if isinstance(old, str) and old and "folder/REVIEW.md" in mine:

@@ -19,7 +19,6 @@ def point(tree):
     import clips
     import corpus
     import decks
-    import dictdoor
     import getarasaac
     import getmt
     import getsyn
@@ -29,7 +28,6 @@ def point(tree):
     import latexdraw
     import latexthemes
     import lookup
-    import onlinedict
     import serve
     import store
     import stores
@@ -60,7 +58,6 @@ def point(tree):
     glosscorpus.LEXICON_DIR = glosslexicon.LEXICON_DIR = os.environ["PARSEH_LEXICON_DIR"] = at("lexicon")
     texts.STORE = at("texts")
     glossreview.STORE = at("review")
-    dictdoor._AT["root"] = onlinedict._AT["root"] = at("root")  # (before the first request too: a backup reads dictionary/)
     wordstore.WORDS_DIR = at("words")
     lookup.DICT_DIR = at("dict")
     getarasaac.ARASAAC_DIR = at("arasaac")
