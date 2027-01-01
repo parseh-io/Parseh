@@ -304,6 +304,7 @@ Turkish dictionary needs about 737 MB free while it is fetched and built, and
 | **Stop** | Stops a download on its way. What had come is kept: **Start again** fetches only the rest, where the source allows it. |
 | **Start again** | On a stopped or failed row: gets it again, from where it stopped when it can. |
 | **Rebuild** | Fetches it again and builds it afresh — Wiktionary's edits of the past year, the sentences Tatoeba has gained since, the index a newer Parseh writes. The new file is built **beside** the old one and moved over it only when it is whole, so a rebuild that stops half-way leaves the old one working. A translation model has none: it is a fixed version and would come back identical. |
+| **Cut them again** | On Chinese or Japanese sentences that an older Parseh cut into words: cuts them again as today's does, with nothing to download ([why](../words/practice-pack.md#when-the-pack-is-out-of-date)). |
 | **Remove…** | Asks first, in the row — *Remove the Turkish dictionary? It frees 306 MB; getting it back is a 431 MB download.* — then deletes the file (a model: its folder). It is refused while that same thing is being fetched. Nothing else changes: books, videos, glosses and cards never depended on it. |
 | **Get everything for Turkish** / **Get the rest** | Says first what it will fetch and what that costs in all, then fetches each thing the language can have and does not, one after another. |
 | **Stop getting everything** | Stops the one on its way and leaves the rest out. |

@@ -89,6 +89,7 @@ const FILES = {
   'hub-words':         'words/shots/hub-words.png',                      // the Words door (a0.8.0)
   'words-pair':        'words/shots/words-pair.png',                     // a pair's page: the pack ready, Study, the levels
   'words-keep':        'words/shots/words-keep.png',                     // the card Backup and export, with a set to export
+  'words-needs':       'words/shots/words-needs.png',                    // the card What this deck needs, open
   'hub-foot':          'getting-started/shots/hub-foot.png',             // the foot: the addresses, the version, the three links
   'modes-gif':         'getting-started/shots/modes.gif',                // a phone's hub: Mobile, the colours, Browser
   'dictionary-sheet':  'getting-started/shots/dictionary-sheet.png',     // a phone's dictionary sheet: a book and a video
@@ -1033,10 +1034,11 @@ for s, (whole, chunks) in json.loads(sys.argv[2]).items():
   },
   async 'words-pair'() {
     const ctx = await context(DESK(900));
-    const page = await newPage(ctx, {width: 900, height: 1000});
+    const page = await newPage(ctx, {width: 900, height: 1500});
     await page.goto(B + '/words/it-en/', {waitUntil: 'load'});
     await page.waitForSelector('[data-levels] li', {timeout: 15000});
-    await page.evaluate(() => document.fonts.ready);
+    // (What this deck needs has its own picture: folded here, so the levels are in this one)
+    await page.evaluate(() => { const n = document.querySelector('[data-wd-needs]'); if (n) n.open = false; return document.fonts.ready; });
     await sleep(500);
     // the pair, the pack, Study and the counts, the levels: down to the foot of the Levels card
     const top = await page.locator('h1.idx').first().boundingBox();
@@ -1060,13 +1062,24 @@ for s, (whole, chunks) in json.loads(sys.argv[2]).items():
     await save(page, 'words-keep', page.locator('.wk-card'));
     await ctx.close();
   },
+  async 'words-needs'() {
+    const ctx = await context(DESK(900));
+    const page = await newPage(ctx, {width: 900, height: 1400});
+    await page.goto(B + '/words/it-en/', {waitUntil: 'load'});
+    await page.waitForSelector('[data-wd-needs]', {timeout: 15000});
+    await page.evaluate(() => { document.querySelector('[data-wd-needs]').open = true; return document.fonts.ready; });
+    await sleep(600);
+    await save(page, 'words-needs', page.locator('[data-wd-needs]'));
+    await ctx.close();
+  },
   async 'hub-foot'() {
     const ctx = await context(DESK(1000));
     const page = await newPage(ctx, {width: 1000, height: 700});
     await page.goto(B + '/', {waitUntil: 'load'});
     await page.evaluate(() => document.fonts.ready);
     // the temporary toolbox listens on a free port; the picture says the address a person's own Parseh answers on
-    await page.evaluate(() => { const a = document.querySelector('.foot .addr'); if (a) a.textContent = 'https://localhost:7654/'; });
+    await page.evaluate(() => { const a = document.querySelector('.foot .addr'); if (a) a.textContent = 'https://localhost:7654/';
+      document.querySelectorAll('.foot code').forEach(c => { c.textContent = c.textContent.replace(/localhost:\d+/, 'localhost:7654'); }); });
     const foot = page.locator('.hub-browser .foot, .foot').first();
     await foot.scrollIntoViewIfNeeded();
     await sleep(400);

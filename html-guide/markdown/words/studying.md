@@ -387,6 +387,10 @@ accept jobs, or has no such translator, says so in place of its button.
 Only computers already paired are offered:
 [Several computers](../getting-started/several-computers.md) pairs them.
 
+**How a tapped word is read.** The panel of a word you tap in the sentence says how that word is read here, in this
+sentence. Where that is not certain it says *most likely*, or *a guess, by its letters*
+([How the word is read here](../books/unglossed.md#the-panel)).
+
 ### In the dictionary {#in-the-dictionary}
 
 Once an exercise is answered — every kind, the cards you grade yourself

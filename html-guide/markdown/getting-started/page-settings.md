@@ -13,7 +13,7 @@ saying what it does, and the control — a switch, a slider, a menu. Nothing is
 hidden in a tooltip. The buttons that stay on the page are the very same
 switches as the panel's rows: press either, and the other follows.
 
-![The ⚙ panel open on a Persian book: the group Levels & reading, with each level's tick, name and sentence, and Diacritics](shots/gear-reader.png)
+![The ⚙ panel open on a Persian book: the group Levels & reading, with Names, Vocabulary, and each level's tick, name and sentence](shots/gear-reader.png)
 
 ## What it is, and what it is not
 
@@ -80,7 +80,7 @@ and under each name one line that says **what it is set to now**: *With vowels, 
 *1×, skip 10 s · keeps going*; *English text 20 px*; *Mobile pages*. You see the whole list
 at once, without scrolling, and what you are looking for is usually the line itself.
 
-![A Persian book on a phone with the ⚙ sheet open on its list of themes: Levels & reading, Listening, Looking a word up, Text, Zoom, Colours and Interface, each with what it is set to](shots/gear-reader-phone.png){width=45 align=center}
+![A Persian book on a phone with the ⚙ sheet open on its list of themes: Levels & reading, Looking a word up, Text, Zoom, Colours and On this device, each with what it is set to](shots/gear-reader-phone.png){width=45 align=center}
 
 A tap on a theme slides the sheet to **that theme alone**: its rows, exactly as the tables
 below describe them, with the theme's name at the top and, under it, where its settings are kept.
@@ -127,7 +127,9 @@ the names are what the panel says.
 
 | Group | Row | What it does |
 |---|---|---|
-| **Levels & reading** — this device; the names follow you | **Levels** | one line for each level of the book: a tick that shows or hides it, a field for its name, and a sentence saying what it shows ([Levels and their names](../books/levels.md)) |
+| **Levels & reading** — this device; the names follow you | **Names** | opens the list of the names Parseh met while it glossed the book ([The names of a book](../books/glossing-with-parseh.md#the-names-of-a-book)) |
+| | **Vocabulary** | opens the list of the words of the chapter or the book, each with its meaning — the **V** key ([Vocabulary](../books/vocabulary.md)) |
+| | **Levels** | one line for each level of the book: a tick that shows or hides it, a field for its name, and a sentence saying what it shows ([Levels and their names](../books/levels.md)) |
 | | **Diacritics** | Persian and Arabic: shows or hides the small vowel marks on levels 1 and 2 ([Levels and their names](../books/levels.md#diacritics)) |
 | | **Glosses** | the meaning beside each chunk, on or off — the **G** key |
 | | **Chunks laid out** | **In rows**, each chunk on a row of its own with its gloss beside it, or **Side by side**, the chunks along the line with their gloss under them and the vocabulary below ([Chunks side by side](../books/reader.md#chunks-side-by-side)). Rests while the cloud is on |
@@ -170,11 +172,12 @@ panel. [The reader](../books/reader.md) lists the header.
 
 ## A video's gear
 
-![The ⚙ panel open on a Persian video: Watching & reading, with keep the playing caption in view, pause while a gloss is open, video beside the text, keep the video in view and the video's size](shots/gear-player.png)
+![The ⚙ panel open on a Persian video: Watching & reading, with Names, Vocabulary, keep the playing caption in view, pause while a gloss is open, and glosses below the line](shots/gear-player.png)
 
 | Group | Row | What it does |
 |---|---|---|
-| **Watching & reading** — this device | **Keep the playing caption in view** | the transcript scrolls so that the caption being said stays on screen; it waits a moment after you scroll yourself |
+| **Watching & reading** — this device | **Names**, **Vocabulary** | the same two lists as in a book, of the video |
+| | **Keep the playing caption in view** | the transcript scrolls so that the caption being said stays on screen; it waits a moment after you scroll yourself |
 | | **Pause while a gloss is open** | the video waits while a cloud is open, and goes on a moment after it closes |
 | | **Glosses below the line** | each phrase's gloss drawn as text in a row under its line, as a book does, instead of in a cloud when you point or tap ([The video player](../videos/the-player.md#glosses-below-the-line)); on a phone too |
 | | **Phrases laid out** | under *Glosses below the line*, and resting while that is off: **In rows**, a row for each phrase with its gloss beside it, or **Side by side**, the phrases one after another under the line, each with its transliteration and its meaning under it, and the vocabulary and the notes below them ([Side by side](../videos/the-player.md#phrases-side-by-side)); on a phone too |

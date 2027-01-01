@@ -80,6 +80,34 @@ While the card offers **Get the sentences again…** it does not offer
 too, and a line under the button says so. Once fetched, the page says how many sentences each collection gave, and
 the pack's card how many of them it uses.
 
+## What this deck needs {#what-this-deck-needs}
+
+The card **What this deck needs**, on the pair's page, lists every part a pack is made with. Each part says what it is
+for and whether it is here. One that is missing has its button, with its size.
+
+![The card What this deck needs of an Italian pack: Get everything and build again with the whole size, then the dictionary, the sentences, the frequency list and the pictures, each with what it is for and its button, and the analyzer and the sentence model as optional](shots/words-needs.png){width=70 align=center}
+
+| Part | What it is for |
+|---|---|
+| **The dictionary** | puts the forms of a word under one entry, and gives its meanings and examples |
+| **Sentences with a translation** | the words, their levels and the exercises are made from them. They are the only part a pack cannot do without |
+| **A frequency list** | ranks the words as people say them ([Levels and topics](levels-and-topics.md)) |
+| **A list of sounds** | says how a word is read where the dictionary does not. Only some languages have one |
+| **Pictures** | ARASAAC's pictograms. They are got once the pack is built, because the pack says which ones |
+| **The word analyzer**, **the sentence model** | each is a choice of yours, with a link to its page in Settings |
+
+A pair without English has some parts more ([A pair without English](#without-english)).
+
+**Get everything and build** gets all that is missing, one part after another, and then builds the pack. A sheet first
+says what it will get and how much that is. You can leave the page. **Stop** keeps what has come, and after a restart
+it goes on. Two things it does not do:
+
+- **It never gets again what is here.** A dictionary or sentences fetched by an older Parseh have a button of their own.
+- **It does not install the analyzer or the sentence model.** Those you choose yourself.
+
+What cannot be had is left out, and the part says so. On another device the card is not there, because packs are built
+on a computer.
+
 ## Building the practice pack
 
 The sentences of a large pair weigh a lot, and the door needs little of
@@ -88,19 +116,12 @@ word, its forms, its level, its topics, its translations, and the best few
 sentences that hold it, each with where it came from.
 
 Press **Build the practice pack**. A bar follows the build, and the
-**Working…** indicator shows it on every page. It takes seconds to a few
-minutes, once:
+**Working…** indicator shows it on every page.
 
-| Pair | Sentence pairs | Build | Pack |
-|---|---|---|---|
-| Italian–English | about 720,000 | 18 s | 29 MB |
-| Japanese–English | about 280,000 | 14 s | 48 MB |
-| Persian–English | about 8,500 | 2 s | 4 MB |
-
-(measured on one computer; yours may be slower.)
-
-Above the button, the card says how long the build takes **on your computer**: as long as the last build of this
-pack took there, with as many sentences as there are now. Before the first build it says that the time is not known yet.
+**How long it takes** depends on the pair and on what is installed: minutes for a small pair, hours for a large one
+built with the word analyzer and the sentence model. Above the button, the card says how long it takes **on your
+computer**: as long as the last build of this pack took there, with as many sentences as there are now. Before the
+first build it says that the time is not known yet.
 
 A build stopped by a restart starts again on its own. When it is done the
 card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
@@ -227,7 +248,7 @@ which of them changed, with **Build it again**. Only the computer that built the
 **Chinese and Japanese sentences cut by an older Parseh.** These languages write no spaces, so Parseh cuts each
 sentence into words. Since a0.8.11 it cuts them better: *都知道*, "all know", is no longer read as *都知*, a title, and
 *道*. This needs the word cutters of the two languages, which Parseh's installation brings. Where the sentences
-were cut the old way, the card says so, with **Cut them again**. Nothing is downloaded. **Stop** keeps what is done, and the pack is built again
+were cut the old way, the card says so, with **Cut them again**; the row of these sentences in **Settings → Reading help** has the same button. Nothing is downloaded. **Stop** keeps what is done, and the pack is built again
 after.
 
 **Words no source reads.** The pair's page of a Persian or Arabic pack
