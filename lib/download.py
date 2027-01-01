@@ -471,14 +471,23 @@ def _fetch_once(url, dest, *, say, progress, cancel, phase, headers, size,
     # empty read at the cut exactly as at the end.  Only the size the
     # server announced tells them apart.
     if total is not None and done < total:
-        raise Incomplete("the connection closed at %s of %s; what came "
-                         "is kept, and the next try carries on from there"
+        raise Incomplete("the connection closed at %s of %s"
                          % (size_text(done), size_text(total)))
     if progress:
         progress(done, done, phase)
     if say:
         say("    %s" % size_text(done))
     return resumed
+
+
+def said(e):
+    """A failed fetch in a person's words, for a page that shows the error
+    and adds nothing.  A downloader with a sentence of its own ("could not
+    download X (...). What came is kept: ...") puts the error itself, str(e),
+    in its brackets: what is kept is said once."""
+    if isinstance(e, Incomplete):
+        return "%s. What came is kept: the next try carries on from there." % e
+    return str(e)
 
 
 def probe(url, headers=None, timeout=30):

@@ -352,6 +352,39 @@ def _(t):
         t.eq(net.calls, [], "and nothing is fetched")
 
 
+@test("a download that breaks off says once that what came is kept")
+def _(t):
+    """Every downloader with a sentence of its own, and the error is the one the real lib/download.py gives when a server closes early."""
+    import corpus, ct2translate, download, getcorpus, getdict, getfreq, getmt, getopusmt, getstt, getsyn, lookup, opusmtpins, owndict, soundlist, translators
+    from fileserver import Served, Server
+    srv = Server()
+    fetch, here = download.fetch, str(t.tmp)
+    asked = iter(range(99))
+
+    def cut(_url, dest, **_k):                                 # (a server of the tests cuts one answer, once)
+        fetch(srv.serve("/cut%d" % next(asked), Served(b"x" * 3000, cut=1000)), dest)
+    lookup.DICT_DIR = corpus.CORPUS_DIR = getsyn.MT_DIR = translators.MT_DIR = here
+    sounds = next(k for k in ("%s.%s" % (c, x["key"]) for c in soundlist.languages_with() for x in soundlist.lists(c)) if soundlist.declared(k)[1])
+    own = next(k for k in ("%s.%s" % (c, x["key"]) for c in owndict.languages.LANGS for x in owndict.sources(c)) if owndict.declared(k)[1])
+    model = next(iter(next(iter(opusmtpins.PINS.values()))["directions"])).split("-")
+    at = str(t.tmp / "file")
+    ways = {"soundlist": lambda: soundlist.build(sounds, say=quiet), "getfreq": lambda: getfreq.build(next(iter(getfreq.FILES)), say=quiet),
+            "getopusmt": lambda: getopusmt.build(*model, say=quiet), "getstt": lambda: getstt._fetch_all([("u", at, "0" * 64, 3000)], quiet, None, None),
+            "ct2translate": lambda: ct2translate.build(str(t.tmp / "m"), "a/b", "main", {"model.bin": ("0" * 64, 3000)}, {}, say=quiet),
+            "owndict": lambda: owndict.build(own, say=quiet), "getmt": lambda: getmt._get("u", at, say=quiet), "getdict": lambda: getdict._fetch_one("u", at, quiet, None, None),
+            "getcorpus": lambda: getcorpus._fetch("u", at, say=quiet), "getsyn": lambda: getsyn._get("u", say=quiet)}
+    with mock.patch.object(download, "fetch", cut), mock.patch.object(ct2translate, "get_runtime", lambda *_a, **_k: None):
+        for name, way in ways.items():
+            said = ends(SystemExit, way)
+            t.eq((len(re.findall("kept", said)), len(re.findall("next try", said)), "the connection closed at" in said), (1, 1, True), "%s: %s" % (name, said))
+        try:
+            download.fetch("u", at + "2")
+        except download.Incomplete as e:
+            t.eq(len(re.findall("is kept: the next try carries on from there", download.said(e))), 1, "and so a page that adds nothing of its own: " + download.said(e))
+    t.eq(download.said(OSError("the line dropped")), "the line dropped", "another error is as it was")
+    srv.close()
+
+
 @test("the speech program, as pip is asked for it")
 def _(t):
     s = Speech(t, program=False)

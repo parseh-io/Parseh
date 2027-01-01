@@ -91,7 +91,7 @@ try {
       return s && Object.keys(want).every(k => s[k] === want[k]) ? s : null;
     }, what + ' (the bar keeps ' + JSON.stringify(want) + ')', {ms: 20000});
     // the list as drawn: the device's things, then the computer's added to the bar (lib/appholds.js shelves():
-    // BAR.add, drawn again 60 ms later), and a page that redraws its own list (the studio's, the decks', the Words')
+    // BAR.away), and a page that redraws its own list (the studio's, the decks', the Words')
     const drawnNow = () => page.evaluate(() => ({n: document.querySelectorAll('.tb-item').length,
       out: document.querySelectorAll('.tb-item.tb-out').length, folded: document.querySelectorAll('.tb-item.tb-folded').length,
       said: (document.querySelector('.tb-said') || {}).textContent || ''}));

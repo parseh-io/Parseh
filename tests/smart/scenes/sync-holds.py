@@ -90,6 +90,31 @@ def both(s):
     device(s)
 
 
+def many(tree):
+    """A computer with a shelf too long to stand open: thirty Italian books more."""
+    far(tree)
+    books = tree / "root/books"
+    for i in range(1, 31):
+        b = books / "italian" / ("far-%02d" % i)
+        shutil.copytree(books / "english/mini-en", b, ignore=shutil.ignore_patterns("audio", "reader"))
+        m = json.loads((b / "book.json").read_text())
+        m.update(title="Libro %d" % i, title_latin="Libro %d" % i, slug=b.name, lang="it")
+        m.pop("audio", None)
+        m.pop("narrations", None)
+        (b / "book.json").write_text(json.dumps(m))
+
+
+@scene("holds/a computer with a long shelf", shelf="device")
+def long(s):
+    """A few books here, many there, and nothing of them taken."""
+    LOADED["app"].phone(s)
+    LOADED["app"].here(s.tree)
+    s.desk = s.partner("Study desk", many, shelf="device")
+    s.doors.post("/m/holds/api/mode", {"mode": "chosen"})
+    s.sync()
+    s.opens("/m/books/")
+
+
 @scene("holds/its computer builds readers", shelf="device")
 def able(s):
     device(s, builds)

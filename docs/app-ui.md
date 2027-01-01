@@ -940,7 +940,9 @@ bar, built at once, the same control in the same words and place in every door t
 * **The list**: grouped by language in the registry's order, each group a 56 px heading (*▸ PERSIAN فارسی*, under it
   *2 here · 14 on Desk computer*) that folds it; within a language what is here first, then what is on the computer,
   and on the videos each channel's things together under its name (a link to the channel's page). A list of more
-  than 24 things starts folded; a search, a filter or a language chosen opens the groups that hold something. A
+  than 24 things starts folded, and is so from its first picture (a0.8.11: the computer's things join the device's in
+  one step, `bar.away`, and a list its page draws again is grouped at once: until then it stood open for 60 ms and closed
+  under the finger); a search, a filter or a language chosen opens the groups that hold something. A
   list where every language holds one thing (the Words pairs) stays flat. One column on a phone, two from 600 px,
   three from 1000 px.
 * **Kept per door on this device** (`localStorage parseh_takebar:<door>`): the search, the chips, the open groups,
