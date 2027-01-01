@@ -296,6 +296,31 @@ def _(t):
         t.eq([back(), record(t, tid)["state"], kept.exists()], [PARTS, "done", False], "every shelf is put back, each once, and the file goes")
 
 
+@test("a backup, killed in the last moment of its loading")
+def _(t):
+    d = A.door(t, app=True)
+    for gone in (False, True):
+        with slow_shelves(t, d) as back:
+            pages = []
+
+            def library(_self):                             # the shelf's page is written again, once every part is in
+                pages.append(1)
+                time.sleep(10)
+                dead()
+            with mock.patch.object(d.serve.Handler, "_write_library", library):
+                tid = load(d)
+                t.clock.move(10 * len(PARTS) + 5)
+                t.eq([back(), len(pages), record(t, tid)["state"]], [PARTS, 1, "running"], "every part is in, and it has not ended")
+                killed(t)
+                if gone:
+                    Path(record(t, tid)["resume"]["path"]).unlink()
+                started(d)
+                t.clock.move(100)
+                row = next(r for r in rows(d, "backup-load") if r["id"] == tid)
+                t.eq([back(), len(pages), row["state"], row["say"], row["offers"]], [PARTS, 2, "done", "Done — it went on after Parseh restarted", []],
+                     "it ends as loaded, nothing twice, nothing asked for, the shelf's page written" + (": its file gone" if gone else ""))
+
+
 @test("a backup, Cancel pressed and then killed")
 def _(t):
     d = A.door(t, app=True)

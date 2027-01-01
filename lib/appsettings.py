@@ -638,6 +638,10 @@ def _run(t, env, after):
     loaded = list(t.record.get("loaded") or [])
     if not path or not os.path.isfile(path):
         want = t.record.get("parts") or []
+        if want and all(p in loaded for p in want):      # ended in its last moment: all is in, and there is nothing to ask for
+            if after:
+                after(kind)
+            return {"line": "Loaded.", "said": {"said": "loaded before Parseh restarted"}}
         raise tasks.Stopped(_gone_line(loaded, [p for p in want if p not in loaded]), offer="choose",
                             loaded=loaded, missing=[p for p in want if p not in loaded])
     parts = _parts(kind, path)
@@ -665,9 +669,11 @@ def _run(t, env, after):
     except Exception as e:                              # noqa: BLE001 -- said on the page, in words
         _drop_file(path)
         raise RuntimeError("Not loaded: %s" % e)
-    _drop_file(path)
-    if after:
-        after(kind)
+    try:
+        if after:
+            after(kind)
+    finally:
+        _drop_file(path)                                # last: a start before this goes on from the file, with nothing left to load
     return {"line": "Loaded.", "said": _slim(out)}
 
 
