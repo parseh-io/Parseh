@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""English word keys, both sides alike: a word folded, a light stemmer, a 5-letter key (the gap count's match)."""
+"""English word keys, both sides alike: how the gap count tells that an aligned English word is one the dictionary
+gives.  A word is taken to every headword it is an inflection of, by the form table of the English dictionary
+(load_english: used -> use, lives -> life and live, children -> child, better -> good and well: nothing listed by hand),
+and each is cut to a light stem's first five letters without a last e (plain), which joins most derived words too.
+Until a0.8.11 the stem alone was the key: it kept the e of use and not of used, and the commonest words of a language
+were gaps the dictionary does not have."""
 import re
 import unicodedata
 
@@ -28,55 +33,64 @@ def key(w):
     return stem(w)[:5]
 
 
-# THE SECOND KEY (a0.8.11, Chinese first; common.KEYS2 names the languages counted with it).  The light stemmer above
-# never brings a word in -e or -y to one key with its own forms (stories / story, cities / city, apples / apple,
-# moved / move, used / use, stopped / stop): each was a false gap, and the commonest words of a language filled the list.
-IRR2 = {}
-for _base, _forms in [("lie", "lying"), ("die", "dying"), ("tie", "tying"), ("become", "became"), ("light", "lit"),
-                      ("feed", "fed"), ("lend", "lent"), ("bend", "bent"), ("stick", "stuck"), ("strike", "struck"),
-                      ("shake", "shook shaken"), ("freeze", "froze frozen"), ("blow", "blew blown"), ("dig", "dug"),
-                      ("shut", "shuts"), ("seek", "sought"), ("sweep", "swept"), ("weep", "wept"), ("shine", "shone"),
-                      ("good", "better best"), ("bad", "worse worst"), ("wife", "wives"), ("knife", "knives"),
-                      ("life", "lives"), ("leaf", "leaves"), ("half", "halves"), ("shelf", "shelves"), ("wolf", "wolves"),
-                      ("thief", "thieves"), ("goose", "geese")]:
-    for _f in _forms.split():
-        IRR2[_f] = _base
-_VOWEL = re.compile(r"[aeiouy]")
+# ---- the English dictionary's own forms (lane db-ja, a0.8.11) ---------------------------------------------------
+INFLECTION = re.compile(r"\b(plural|past|participle|gerund|comparative|superlative|third-person)\b")
+NOT_ONE = re.compile(r"spelling|alternative|abbreviation|obsolete|archaic|misspelling|dialectal")
+# English words that name no meaning in a dictionary's line: never what two texts are said to share
+STOP = set("the a an of to in on at by for with from is are was were be been am it its this that these those and or "
+           "but as so if than then there here he she they we you i me him her them us my your his our their s t d ll "
+           "m re ve".split())
+EN = {}                 # form -> {headword: how many of its entries say so}
 
 
-def stem2(w):
-    """one stem for a word and its regular forms: -s -es -ies -ed -ied -ing -ness off, a doubled last consonant
-    single, a last -e dropped, a last -y written i"""
-    w = IRR2.get(w, w)
-    if w.endswith("ness") and len(w) > 6:
-        w = w[:-4]
-    if w.endswith(("ies", "ied")):
-        w = w[:-1] if len(w) == 4 else w[:-3] + "y"           # dies, died -> die; cities, cried -> city, cry
-    elif w.endswith("s") and not w.endswith(("ss", "us", "is")) and len(w) > 3:
-        w = w[:-2] if w.endswith(("sses", "shes", "ches", "xes", "zes")) else w[:-1]
-    else:
-        for suf in ("ing", "ed"):
-            r = w[:-len(suf)]
-            if w.endswith(suf) and len(r) >= 2 and _VOWEL.search(r) and not w.endswith("eed"):
-                w = r[:-1] if len(r) > 3 and r[-1] == r[-2] and r[-1] not in "aeiouls" else r
-                break
-    if len(w) > 2 and w.endswith("e"):
-        w = w[:-1]
-    return w[:-1] + "i" if len(w) > 2 and w.endswith("y") else w
+def load_english(path):
+    """the forms of en.db (Settings' English dictionary), once; every key rests on them"""
+    import sqlite3
+    if EN:
+        return
+    c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+    try:
+        for f, h, n in c.execute("SELECT f.form, e.headword, f.note FROM form f JOIN entry e ON e.id = f.entry_id"):
+            if n and INFLECTION.search(n) and not NOT_ONE.search(n):
+                d = EN.setdefault(fold(f), {})
+                d[fold(h)] = d.get(fold(h), 0) + 1
+    finally:
+        c.close()
 
 
-def key2(w):
-    return stem2(w)[:5]
+def bases(w):
+    """every headword an English word is an inflection of, and itself (left: leave, left)"""
+    return set(EN.get(w) or ()) | {w}
 
 
-def same2(keys, pool):
-    """do any of the aligned words' keys meet the dictionary's?  Alike, or one the start of the other from four
-    letters up (math, mathe-matics)"""
-    return bool(keys & pool) or any(len(a) == 4 and any(b.startswith(a) for b in pool) or
-                                    len(a) == 5 and a[:4] in pool for a in keys)
+def base(w):
+    """the one most entries name, for a count by word"""
+    b = EN.get(w)
+    return max(sorted(b), key=b.get) if b else w
+
+
+def plain(w):
+    """the key of a headword: an -ly off, the light stem without its last e, five letters (the e before the cut: planet
+    is not plan)"""
+    if len(w) > 4 and w.endswith("ily"):
+        w = w[:-3] + "y"
+    elif len(w) > 4 and w.endswith("ly"):
+        w = w[:-2]
+    k = stem(w)
+    return (k[:-1] if len(k) > 3 and k.endswith("e") else k)[:5]
+
+
+def ekeys(w):
+    """every key of an English word: two words meet when their sets do"""
+    return {plain(b) for b in bases(w)}
 
 
 def joined2(text):
-    """the keys of two words of a dictionary's item written as one (cell phone -> cellphone)"""
+    """the keys of two words of a dictionary's line written as one (cell phone -> cellphone; lane db-zh)"""
     ws = words(text)
-    return {key2(a + b) for a, b in zip(ws, ws[1:])}
+    return {k for a, b in zip(ws, ws[1:]) for k in ekeys(a + b)}
+
+
+def text_keys(text):
+    """every key of a dictionary's line, or of an entry's meanings"""
+    return {k for w in words(text) if w not in STOP for k in ekeys(w)} | joined2(text)

@@ -185,7 +185,7 @@ def register(code, raw, L, steps, made=None):
              if kind == "pairs" or k == "tatoeba"]
     ledger.add_count(code, {"id": cid, "made": made, "engine_commit": raw.get("engine_commit") or commit,
                             "collections": colls, "left_out": list(common.SKIP_COLL.get(code, ())), "pairs": pairs, "heads": len(L),
-                            "list_sha256": digest,
+                            "list_sha256": digest, "dictionaries": raw.get("dictionaries") or common.dictionaries(code),
                             "steps": raw.get("steps", []) + steps,
                             "band_end_gaps": [L[k - 1]["gaps"] for k in range(common.BAND, len(L) + 1, common.BAND)]})
     ledger.write_frontier(code, cid, L, pairs)

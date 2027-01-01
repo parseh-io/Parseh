@@ -106,25 +106,11 @@ class Bookkeeping(unittest.TestCase):
 
 
 class TheListOfChinese(unittest.TestCase):
-    """what makes a head a gap that is none: an English word its own regular form does not meet, a word cut in the
-    wrong place, two spellings held to be one word on a guess"""
+    """what makes a head a gap that is none: a word cut in the wrong place, two spellings held to be one word on a guess
+    (an English word its own form does not meet: test_written_keys.py)"""
 
     def setUp(self):
         sys.path.insert(0, TOOLS)
-
-    def test_a_word_meets_its_regular_forms(self):
-        import keys
-        for a, b in (("stories", "story"), ("cities", "city"), ("apples", "apple"), ("shoes", "shoe"), ("moved", "move"),
-                     ("using", "use"), ("tried", "try"), ("stopped", "stop"), ("died", "die"), ("lying", "lie"),
-                     ("watches", "watch"), ("classes", "class"), ("passed", "pass"), ("happiness", "happy")):
-            self.assertEqual(keys.key2(a), keys.key2(b), (a, b))
-        for a, b in (("need", "near"), ("king", "kind"), ("bus", "but"), ("red", "read")):
-            self.assertNotEqual(keys.key2(a), keys.key2(b), (a, b))
-        self.assertTrue(keys.same2({keys.key2("math")}, {keys.key2("mathematics")}))
-        self.assertFalse(keys.same2({keys.key2("car")}, {keys.key2("carpet")}), "three letters are no start of a word")
-        self.assertIn(keys.key2("cellphone"), keys.joined2("cell phone"))
-        # the first key is what the other languages were counted with: it stays as it was
-        self.assertNotEqual(keys.key("stories"), keys.key("story"))
 
     def test_a_cut_is_set_aside_and_a_word_is_not(self):
         import clean

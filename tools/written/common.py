@@ -41,7 +41,7 @@ LEMMA = {"tr": "the infinitive in -mak/-mek for a verb", "fa": "the infinitive i
          "ca": "the infinitive for a verb, the masculine singular for a noun or adjective"}
 UNIT = {"tr": "Turkish «göz atmak», «kulak vermek»", "fa": "Persian «دست کردن», «به دنیا آمدن»",
         "hi": "Hindi «पसंद करना», «पता होना»", "ar": "Arabic «على الرغم من», «أخذ بعين الاعتبار»",
-        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «adonar-se de», «fer cas»"}
+        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «a través de», «en lloc de», «fer cas», «adonar-se de»"}
 SLOT = {"tr": "«birini», «bir şeyi», «birine»", "fa": "«کسی», «چیزی»", "hi": "«किसी», «कुछ», «किसी को»",
         "ar": "«شيئًا», «أحدًا»", "ja": "«何か», «誰か»", "zh": "«某人», «某事»", "ca": "«algú», «alguna cosa»"}
 # collections never read for a language: they are held out by the evaluation lanes (Arabic Global Voices)
@@ -52,8 +52,6 @@ OWN = {"tr": ("wiktionary", "kenet")}
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 UNSPACED = ("ja", "zh")
-# languages counted with the second English key (keys.py, key2): a count names it in its steps
-KEYS2 = ("zh",)
 # languages whose word cut joins a grammar word to the next word (我每 "I | every"): count.py counts, clean.py sets aside
 CUTS = ("zh",)
 
@@ -64,6 +62,37 @@ def corpus(code):
 
 def own_paths(code):
     return [os.path.join(DICT_DIR, "%s.own.%s.db" % (code, k)) for k in OWN.get(code, ("wiktionary",))]
+
+
+def dictionary_paths(code):
+    """every dictionary a count rests on: the pair's own, the English one (its tables of senses and of forms) and the
+    language's"""
+    return [os.path.join(DICT_DIR, "%s.db" % code), os.path.join(DICT_DIR, "en.db")] + own_paths(code)
+
+
+def need_dictionaries(code):
+    """a count with one of them missing gives a list full of false gaps and says nothing: refused, by name"""
+    gone = [p for p in dictionary_paths(code) if not os.path.exists(p)]
+    if gone:
+        raise SystemExit("no count of %s without %s (PARSEH_WRITTEN_DICT names the folder)" % (code, ", ".join(gone)))
+
+
+def dictionaries(code):
+    """what the record of a count says of each dictionary: its name, size, when it was built, its sha256"""
+    import datetime
+    import hashlib
+    out = []
+    for p in dictionary_paths(code):
+        if not os.path.exists(p):
+            continue
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for part in iter(lambda: f.read(1 << 20), b""):
+                h.update(part)
+        st = os.stat(p)
+        out.append({"name": os.path.basename(p), "bytes": st.st_size, "sha256": h.hexdigest(),
+                    "modified": datetime.datetime.fromtimestamp(st.st_mtime).astimezone().isoformat(timespec="minutes")})
+    return out
 
 
 def work(code):

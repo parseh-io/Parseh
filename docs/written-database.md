@@ -49,6 +49,13 @@ model judged each entry:
 - **What it reads.** Every pair of the language's collections of human translations, the corpus the Words door reads. Collections an evaluation holds out are left out (`SKIP_COLL` in `common.py`).
 - **The alignment.** The Words door's own IBM Model 1 aligner (`lib/wordalign.py`), both ways, says which English words each word went to.
 - **What a gap is.** An occurrence whose aligned English meets no sense the dictionary gives for the word or its lemma.
+  Two English words meet when one is a form of the other by the English dictionary's own form table (used and use, lives and
+  life; `keys.py`), or when they share a light stem's first five letters. A headword that is also a form of another word
+  (Catalan *sap*, a heather, and "knows", of *saber*) is tested against both and counted under the one its sentences
+  mean. Both since a0.8.11: before it, a word's `used` did not meet the dictionary's `use`.
+- **The dictionaries a count needs.** The pair's (`<code>.db`), the English one (`en.db`) and the language's own
+  (`<code>.own.*.db`), all in the folder `PARSEH_WRITTEN_DICT` names. `count.py` refuses to run without one of them, and
+  the count's record gives each one's sha256.
 - **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
@@ -59,7 +66,8 @@ model judged each entry:
 - **What a band is.** 300 heads in rank order from the frontier, in two writer files of 150.
 - **What each head carries:**
   - its forms met;
-  - up to eight sentences with their human translation;
+  - three sentences with their human translation, one of each of its commonest missing meanings (`examples.py`, since
+    a0.8.11; the first ones met before it);
   - what the bilingual dictionary has;
   - what the language's own dictionary defines, found through `lib/resolve.py` at depths that do not guess.
 
