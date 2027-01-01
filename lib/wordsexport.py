@@ -8,7 +8,8 @@
     wordsexport.take_in(got)                   adds what is not here; never overwrites, never deletes
 
 WHAT MAY BE IN IT: sentences of one's own with their translation and the words they count for; sets of one's own; words
-added by hand; the meanings typed.  ONLY THE FIELDS NAMED HERE ARE WRITTEN (SENT_FIELDS, LINK_FIELDS, WORD_FIELDS):
+added by hand; the meanings typed, and the pack's meanings corrected.  ONLY THE FIELDS NAMED HERE ARE WRITTEN
+(SENT_FIELDS, LINK_FIELDS, WORD_FIELDS, MEAN_FIELDS):
 nothing is copied from a file as it is, so what a later Parseh adds to those files never leaves by itself.  Never in
 it: an answer, a schedule, a date, how far a word is, a setting, a flagged sentence, an id of this computer, the name
 of a book or a video.  (The backup, which is for oneself, is lib/wordsbackup.py.)
@@ -46,10 +47,12 @@ MANIFEST = "parseh-words-export.json"
 WORDS = "words.json"
 WHAT = "an export of somebody's Words"
 FROM_OTHERS = "Words from others"
-GROUPS = ("sentences", "sets", "words")
+GROUPS = ("sentences", "sets", "words", "meanings")
 SENT_FIELDS = ("src", "dst", "words", "credit")
 LINK_FIELDS = ("at", "len", "form", "pieces", "key", "head", "meaning", "own", "word_own", "ties")
 WORD_FIELDS = ("key", "head", "meaning", "own", "sentence", "credit")
+# a meaning of the practice pack corrected (lib/wordfixes.py): `trans` is the meaning as the pack folds it
+MEAN_FIELDS = ("key", "head", "trans", "was", "now", "outcome", "why")
 # what of an origin is a credit; the book or video a sentence of one's own shelf comes from is none of them
 CREDIT_FIELDS = ("collection", "group", "name", "credit", "link", "link_other", "cite", "licence", "tatoeba", "via",
                  "mid", "entry", "source", "of")
@@ -157,6 +160,22 @@ def credit_said(credit):
 
 
 # ------------------------------------------------------------------ what this pair has
+def _fixes(d):
+    """{file name without .json: the correction} of a pair's folder."""
+    out = {}
+    try:
+        names = sorted(os.listdir(os.path.join(d, "meanings")))
+    except OSError:
+        return out
+    for n in names:
+        rel = "meanings/" + n
+        if wordsbackup.store_of(rel) == "meanings":
+            doc = wordstore._read_json(os.path.join(d, "meanings", n))
+            if wordsbackup._shape_ok(rel, doc):
+                out[n[:-5]] = doc
+    return out
+
+
 def _gather(code, gloss):
     """{"sentences": {id: item}, "sets": {id: item}, "words": {key: item}}, every item with the fields of an export
     only, and the notes of what is left out."""
@@ -165,6 +184,7 @@ def _gather(code, gloss):
         sents = {sid: wordsentences._doc(d, sid) for sid in wordsentences._ids(d)}
         sets = {sid: (wordstore._set_doc(d, sid), wordstore._set_members(d, sid)) for sid in wordstore._set_ids(d)}
         scheds = wordstore._active(wordstore._schedules(d))
+        fixes = _fixes(d)
     barred, left = _Barred(code, gloss), 0
     added, in_set = {}, {}
     for key, s in sorted(scheds.items()):
@@ -223,6 +243,14 @@ def _gather(code, gloss):
             if item:
                 rows.append(item)
         out["sets"][sid] = {"name": doc["name"], "words": rows}
+    for stem, x in fixes.items():
+        if not wordsbackup.corrected(x):
+            continue
+        item = {k: x[k] for k in MEAN_FIELDS if isinstance(x.get(k), str) and x[k]}
+        if names_barred(x) or any(barred.meaning(x.get("head") or x["key"], x.get(k)) for k in ("was", "now", "why")):
+            left += 1
+            continue
+        out["meanings"][stem] = item
     notes = []
     if left:
         notes.append("%s left out: %s text of a dictionary whose licence allows no altered version"
@@ -238,12 +266,15 @@ def survey(code, gloss):
     sets = [{"id": sid, "name": x["name"], "words": [w["head"] for w in x["words"]]} for sid, x in got["sets"].items()]
     words = [{"id": k, "head": x["head"], "meaning": x.get("meaning") or "", "own": bool(x.get("own")),
               "sentence": x.get("sentence") or ""} for k, x in got["words"].items()]
+    means = [{"id": k, "head": x.get("head") or x["key"], "was": x.get("was") or x["trans"], "now": x.get("now") or "",
+              "dropped": x["outcome"] == "dropped"} for k, x in got["meanings"].items()]
+    means.sort(key=lambda x: x["head"])
     sents.sort(key=lambda x: x["src"])
     sets.sort(key=lambda x: x["name"].casefold())
     words.sort(key=lambda x: x["head"])
     said = sum(1 for x in got["words"].values() if x.get("sentence")) + \
         sum(1 for x in got["sets"].values() for w in x["words"] if w.get("sentence"))
-    return {"sentences": sents, "sets": sets, "words": words, "said": said, "notes": notes,
+    return {"sentences": sents, "sets": sets, "words": words, "meanings": means, "said": said, "notes": notes,
             "pack": os.path.isfile(wordpack.path_for(code, gloss))}
 
 
@@ -262,7 +293,9 @@ def pack(code, gloss, choice, now=None):
                                key=lambda x: (x["src"], x["dst"])),
            "sets": sorted(({"name": x["name"], "words": [bare(w) for w in x["words"]]}
                            for i, x in got["sets"].items() if i in want["sets"]), key=lambda x: x["name"].casefold()),
-           "words": sorted((bare(x) for i, x in got["words"].items() if i in want["words"]), key=lambda x: x["key"])}
+           "words": sorted((bare(x) for i, x in got["words"].items() if i in want["words"]), key=lambda x: x["key"]),
+           "meanings": sorted((x for i, x in got["meanings"].items() if i in want["meanings"]),
+                              key=lambda x: (x["key"], x["trans"]))}
     if not any(doc.values()):
         raise BackupError("Nothing is ticked: tick at least one thing to export.")
     raw = json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
@@ -313,6 +346,17 @@ def _read_word(w):
     if w.get("sentence"):
         out["sentence"] = _str(w["sentence"], 400)
     return _with_credit(out, w)
+
+
+def _read_meaning(x):
+    out = {"key": _str(x.get("key"), 200, False), "trans": _str(x.get("trans"), 300, False)}
+    if "|" in out["key"] or out["key"].startswith(".") or x.get("outcome") not in ("changed", "dropped"):
+        raise ValueError("not a corrected meaning")
+    out.update(head=_str(x.get("head") or out["key"], 200, False), was=_str(x.get("was") or out["trans"], 300),
+               now=" ".join(_str(x.get("now") or "", 120).split()), outcome=x["outcome"], why=_str(x.get("why") or "", 600))
+    if out["outcome"] == "changed" and not out["now"]:
+        raise ValueError("no meaning")
+    return out
 
 
 def _with_credit(out, x):
@@ -374,7 +418,8 @@ def read(source):
         out = {"sentences": [_read_sentence(x, gloss) for x in lists["sentences"]],
                "sets": [{"name": wordstore._clean_name(x["name"]), "words": [_read_word(w) for w in x["words"]]}
                         for x in lists["sets"]],
-               "words": [_read_word(w) for w in lists["words"]]}
+               "words": [_read_word(w) for w in lists["words"]],
+               "meanings": [_read_meaning(x) for x in lists["meanings"]]}
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         raise BackupError(_DAMAGED)
     return Export(code, gloss, out, man)
@@ -398,7 +443,7 @@ def _work_out(got, now):
     code, gloss, doc = got.code, got.gloss, got.doc
     d, at = wordstore.pair_dir(code, gloss), wordstore._stamp(now)
     n = {"sentences": 0, "sentences_here": 0, "look": 0, "sets": 0, "sets_here": 0, "words": 0, "words_here": 0,
-         "from_others": 0, "bare": 0, "unchecked": 0}
+         "from_others": 0, "bare": 0, "unchecked": 0, "meanings": 0, "meanings_here": 0}
     w = {}
     scheds = {k: s for k, s in wordstore._active(wordstore._schedules(d)).items() if not wordstore._choice_only(s)}
     choices = {wordstore._base(k): s["form1"] for k, s in wordstore._schedules(d).items()
@@ -494,6 +539,15 @@ def _work_out(got, now):
             states = [wordsentences._found(c, gloss, y)["state"] for y in links]
             n["look"] += "look" in states
             n["unchecked"] += "unchecked" in states
+        # a correction goes beside the pack, never in it; what was decided here of the same meaning stays, a
+        # correction taken back too
+        for x in doc["meanings"]:
+            rel = "meanings/" + wordstore.file_of("%s|%s" % (x["key"], x["trans"]))
+            if rel in w or os.path.lexists(os.path.join(d, rel)):
+                n["meanings_here"] += 1
+                continue
+            w[rel] = wordsbackup._dump(dict(x, by="assistant", taken=True, at=at))
+            n["meanings"] += 1
         seen = set()
         for x in loose:
             key, _packed = key_of(x)

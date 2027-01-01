@@ -14,6 +14,7 @@ sheet, the export's page, the doors).
 | the same file's `added`: a word put in by hand, its meaning chosen or typed | yes | the word and its meaning; the sentence it was added with only when ticked |
 | `sets/*.json`, `sets/<id>/*.json` | yes | the name, the words in order, their typed meanings |
 | `sentences/*.json` | yes | the two texts, the words tied, their meanings, the credit |
+| `meanings/*.json`: the pack's meanings corrected (`lib/wordfixes.py`), and those read and kept or taken back | yes | those corrected or dropped: the word, what the pack says, what it says now, why |
 | `pair.json`: settings, the placement marker, a reset's mark | yes | never |
 | `blocked.json`: sentences flagged as bad | yes | never |
 | `undo/*.json`: forgotten words and resets that can be brought back | yes | never |
@@ -24,7 +25,7 @@ sheet, the export's page, the doors).
 `lib/syncunits.py` has a kind of the door that no row names.
 
 An export never holds a date of study, an id of the computer, a setting, or the name of a book or a video: only the
-fields named in `wordsexport` (`SENT_FIELDS`, `LINK_FIELDS`, `WORD_FIELDS`, `CREDIT_FIELDS`) are written, so a field a
+fields named in `wordsexport` (`SENT_FIELDS`, `LINK_FIELDS`, `WORD_FIELDS`, `MEAN_FIELDS`, `CREDIT_FIELDS`) are written, so a field a
 later Parseh adds to a store does not leave by itself. The day is in it, never the hour (the zip's own times included).
 
 ## The backup: `parseh-words-backup/1`
@@ -49,12 +50,15 @@ Putting it back is two buttons, each its own act:
 A zip, `parseh-words-<pair>-<yyyymmdd>.zip`, of one pair:
 
 - `parseh-words-export.json`: `format`, `software`, `version`, `exported` (a day), `pair` (codes and names), `files`.
-- `words.json`: `{"sentences": […], "sets": [{"name", "words": […]}], "words": […]}`.
+- `words.json`: `{"sentences": […], "sets": [{"name", "words": […]}], "words": […], "meanings": […]}`. A list
+  that is missing is an empty one.
 
 Taking it in asks nothing, because the rule decides: what is not here is added, nothing here is overwritten or
 deleted, and what is here already is counted and said. A set of the same name (whatever its capitals) gets the words it
 lacks. Words in no set go in the set **Words from others** and wait there: nobody's list fills another person's next
-session. A sentence whose word or meaning the pack here does not have comes in marked **needs a look**. The same file
+session. A sentence whose word or meaning the pack here does not have comes in marked **needs a look**. A
+corrected meaning is added beside the pack, never in it, unless the same meaning was already judged here (a correction
+taken back here stays taken back). The same file
 twice adds nothing, and two computers of one person give the same things the same ids.
 
 ### Credits and licences
@@ -65,7 +69,7 @@ twice adds nothing, and two computers of one person give the same things the sam
   tell, and the page says so before the file is made.
 - A sentence of a book or a video goes with nobody's name; the page says it may be one.
 - **A source with `"derive": false`** (`owndict.whole_only`, the one test; zh.moe today) gives nothing: no thing that
-  names it in any field, no sentence glossed from one of its entries, no meaning that is a piece of an entry. An entry
+  names it in any field, no sentence glossed from one of its entries, no meaning or correction that is a piece of an entry. An entry
   whole and unchanged with its credit would be allowed, but the door keeps none, so nothing of it is ever written. The
   Texts' backup leaves such a sentence's gloss out likewise. What is left out is counted on the page.
 
@@ -94,4 +98,4 @@ unless **Replace**, and a person's own gloss of a sentence is never written over
 `GET /words/api/backup` (the file), `file-state` (the card), `file-saved?name`, `export-list?code&gloss`,
 `export-file?token`; `POST file-look` (the file as the body: what it is and what it would do; held for an hour under a
 token), `file-look-saved {name}`, `file-do {token, do: "add" | "put-back" | "take-in"}`, `export-make {code, gloss,
-sentences, sets, words, said}`.
+sentences, sets, words, meanings, said}`.

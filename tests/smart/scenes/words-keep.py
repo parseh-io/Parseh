@@ -30,6 +30,12 @@ def fill(s):
         p = tuple(pair.split("-"))
         wordstore.add_confirm(*p, "xyzzy" if pair == "it-en" else "ققق", "a made-up word", sentence="From a book of mine: xyzzy.", own=True)
         sid = wordstore.make_set(*p, "Animals")["id"]
+        d = s.tree / "words" / pair / "meanings"
+        d.mkdir(parents=True, exist_ok=True)
+        head, trans, now = ("banca", "bench", "pew") if pair == "it-en" else ("سگ", "dog", "hound")
+        (d / wordstore.file_of(head + "|" + trans)).write_text(json.dumps(
+            {"key": head, "trans": trans, "head": head, "was": trans, "now": now, "outcome": "changed", "by": "assistant", "why": "Said better."},
+            ensure_ascii=False), encoding="utf-8")
         wordstore.put_in_set(*p, sid, "banca" if pair == "it-en" else "سگ", meaning=None if pair == "it-en" else "dog", own=pair != "it-en")
 
 

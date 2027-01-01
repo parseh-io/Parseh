@@ -25,6 +25,8 @@ on, T0 = W.on, W.T0
 PAIR = ("it", "en")
 OWN = {"src": "Il cane dorme qui.", "dst": "The dog sleeps here.", "words": [
     {"at": 3, "len": 4, "key": "cane", "meaning": "dog", "ties": [[4, 3]]}, {"at": 14, "len": 3, "meaning": "here", "ties": [[15, 4]]}]}
+FIX = {"key": "cane", "trans": "dog", "head": "cane", "was": "dog", "now": "hound", "outcome": "changed", "by": "assistant", "level": "doubted",
+       "why": "It is a hound.", "class": "choice", "at": "2026-01-01T10:20:30+00:00"}      # as lib/wordfixes.py writes them
 TATOEBA = {"src": "Mio fratello ha un cane piccolo.", "dst": "My brother has a small dog.",
            "words": [{"at": 19, "len": 4, "key": "cane", "meaning": "dog", "ties": [[23, 3]]}]}
 VIDEO = {"src": "un topo molto piccolo e grigio", "dst": "a very small grey mouse",
@@ -55,8 +57,17 @@ class Two(W.Store):
         for i, w in enumerate(("topo", "gatto")):
             wordstore.put_in_set(*PAIR, sid, w, now=T0 + timedelta(minutes=i))
         wordstore.put_in_set(*PAIR, sid, "gattaccio", meaning="ugly cat", own=True, now=T0 + timedelta(minutes=5))
+        self.fix(FIX)
+        self.fix(dict(FIX, key="topo", head="topo", trans="mouse", was="mouse", outcome="kept"))
         for doc in (OWN, TATOEBA, VIDEO):
             wordsentences.save(*PAIR, doc, now=T0)
+
+    def fix(self, doc):
+        p = os.path.join(wordstore.pair_dir(*PAIR), "meanings", wordstore.file_of("%s|%s" % (doc["key"], doc["trans"])))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        return p
 
     def export(self, **more):
         s = wordsexport.survey(*PAIR)
@@ -96,9 +107,9 @@ def _(t, me):
     me.ann()
     raw, name = me.export()
     doc, man = inside(raw)
-    t.eq({g: len(doc[g]) for g in doc}, {"sentences": 3, "sets": 1, "words": 3}, "three sentences, a set, three words added")
+    t.eq({g: len(doc[g]) for g in doc}, {"sentences": 3, "sets": 1, "words": 3, "meanings": 1}, "three sentences, a set, three words added, and the one meaning corrected")
     t.eq([w["head"] for w in doc["sets"][0]["words"]], ["topo", "gatto", "gattaccio"], "the set in its order")
-    ok = set(wordsexport.SENT_FIELDS + wordsexport.LINK_FIELDS + wordsexport.WORD_FIELDS + wordsexport.CREDIT_FIELDS +
+    ok = set(wordsexport.SENT_FIELDS + wordsexport.LINK_FIELDS + wordsexport.WORD_FIELDS + wordsexport.CREDIT_FIELDS + wordsexport.MEAN_FIELDS +
              wordsexport.GROUPS) | {"no", "by", "lang"}
     t.eq(sorted(set(fields(doc)) - ok), [], "no other field is in it")
     whole = json.dumps([doc, man], ensure_ascii=False)
@@ -129,7 +140,7 @@ def _(t, me):
     path, _n, _w = wordsexport.pack(*PAIR, {"words": [x["id"] for x in s["words"] if x["head"] == "zanzara"]}, now=T0)
     with open(path, "rb") as fh:
         doc = inside(fh.read())[0]
-    t.eq(doc, {"sentences": [], "sets": [], "words": [{"key": "zanzara", "head": "zanzara", "meaning": "mosquito", "own": True}]},
+    t.eq(doc, {"sentences": [], "sets": [], "words": [{"key": "zanzara", "head": "zanzara", "meaning": "mosquito", "own": True}], "meanings": []},
          "one word, without the sentence it was added with")
     with me.look.raises(wordsbackup.BackupError, "Nothing is ticked"):
         wordsexport.pack(*PAIR, {}, now=T0)
@@ -211,6 +222,35 @@ def _(t, me):
     t.ok(wordsexport.plan(got, now=T0)["nothing"], "the file has nothing more to give")
     wordsexport.take_in(got, now=T0 + timedelta(days=1))
     t.eq(door(), now, "and taken in again it changes nothing")
+
+
+@test("words export: a corrected meaning goes, and never over what was judged there")
+@on(Two)
+def _(t, me):
+    me.ann()
+    raw, _n = me.export()
+    t.eq(inside(raw)[0]["meanings"], [{k: FIX[k] for k in wordsexport.MEAN_FIELDS}], "the correction, with no day and no level")
+    for what, had in (("nothing judged", None), ("taken back there", dict(FIX, outcome="back")), ("corrected otherwise", dict(FIX, now="cur"))):
+        me.at("bob " + what, words_fixture.italian)
+        p = me.fix(had or FIX)
+        if had is None:
+            os.unlink(p)
+        n = wordsexport.take_in(wordsexport.read(raw), now=T0)
+        with open(p, encoding="utf-8") as fh:
+            got = json.load(fh)
+        t.eq(((n["meanings"], n["meanings_here"]), got["now"] if had is None else got), ((0, 1), had) if had else ((1, 0), "hound"), what)
+        if had is None:
+            t.eq((got["outcome"], got["by"], got["taken"]), ("changed", "assistant", True), "kept as such a correction is, and as taken in")
+    with me.look.raises(wordsbackup.BackupError, "not what Parseh writes"):
+        doc, man = inside(raw)
+        doc["meanings"][0]["now"] = ""
+        data = json.dumps(doc).encode()
+        man["files"][wordsexport.WORDS] = {"sha256": wordsbackup._sha(data), "size": len(data)}
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr(wordsexport.MANIFEST, json.dumps(man))
+            z.writestr(wordsexport.WORDS, data)
+        wordsexport.read(out.getvalue())
 
 
 @test("words export: a word that comes in a set and by itself is not said to be here already")
@@ -322,8 +362,14 @@ def _(t, me):
     me.put(mock.patch.object(owndict, "entries", lambda code, word, **k: [entry] if k.get("quoted") and word == "老師" else []))
     wordstore.add_confirm(*zh, "老師", "教導學生的人", now=T0, own=True)
     wordstore.add_confirm(*zh, "學生", "student", now=T0, own=True)
+    for w, now in (("老師", "教導學生"), ("學生", "pupil")):
+        d = os.path.join(wordstore.pair_dir(*zh), "meanings")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, wordstore.file_of(w + "|x")), "w", encoding="utf-8") as fh:
+            json.dump({"key": w, "trans": "x", "head": w, "was": "x", "now": now, "outcome": "changed"}, fh)
     got, notes = wordsexport._gather(*zh)
     t.eq([x["src"] for x in got["sentences"].values()], ["我是學生。"], "a sentence Parseh translated from one of its entries stays; one's own goes")
     t.ok("學生" in got["words"] and "老師" not in got["words"], "a piece of its entry given as a meaning stays", sorted(got["words"]))
-    t.has(" ".join(notes), re.compile("2 things were left out.*licence"), "and it is said that they were left out")
+    t.eq([x["now"] for x in got["meanings"].values()], ["pupil"], "and so does a correction made of it")
+    t.has(" ".join(notes), re.compile("3 things were left out.*licence"), "and it is said that they were left out")
     t.ok(wordsexport.names_barred({"meaning": "x", "from": ["zh.moe:3"]}), "whatever names it, in any field")

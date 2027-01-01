@@ -17,7 +17,7 @@ THE DOORS, under /words/api/ (serve.py hands them here before lib/wordspage.py):
     POST file-look-saved        {name}: the same, of a saved copy
     POST file-do                {token, do: "add" | "put-back" | "take-in"}
     GET  export-list?code&gloss what one pair has for others
-    POST export-make            {code, gloss, sentences, sets, words, said} -> {token, name}
+    POST export-make            {code, gloss, sentences, sets, words, meanings, said} -> {token, name}
     GET  export-file?token      the export made, as a download (the app saves it by its address: saveUrl)
 
     /words/<pair>/export        the page with the ticks
@@ -116,10 +116,12 @@ def state():
 
 
 def _has_own(pair):
-    """Could this pair have something for others?  Its files' names say it; a word added by hand is read."""
+    """Could this pair have something for others?  Its files' names say it; a correction and a word added by hand are read."""
     d = os.path.join(wordstore.WORDS_DIR, pair)
     have, _other = wordsbackup._files(pair)
     if any(wordsbackup.store_of(r) in ("sentences", "sets") for r in have):
+        return True
+    if any(wordsbackup.corrected(x) for x in wordsexport._fixes(d).values()):
         return True
     with wordstore._lock(d):
         return any(isinstance(s.get("added"), dict) for s in wordstore._schedules(d).values())

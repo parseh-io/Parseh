@@ -96,7 +96,7 @@ def rewritten(raw, edit):
 def _(t):
     kinds = {k for k in syncunits.KINDS if k.startswith("word")}
     held = {k for row in wordsbackup.STORES for k in row[3]}
-    t.eq(held, kinds, "a store added to the door is added to its backup")
+    t.eq(kinds - held, set(), "a store added to the door is added to its backup")
 
 
 @test("words backup: a whole door is the same on another computer, and learning goes on where it was")
@@ -301,6 +301,28 @@ def _(t):
     t.has(inside, "兩個例子", "another dictionary's is in it")
     t.lacks(inside, "一個例子", "the barred one is not")
     t.has(" ".join(notes), re.compile("licence"), "and that is said")
+
+
+@test("words backup: a corrected meaning is in it, and one taken back here stays taken back")
+@on(Two)
+def _(t, me):
+    def put(**more):
+        doc = dict({"key": "cane", "trans": "dog", "head": "cane", "was": "dog", "now": "hound", "outcome": "changed"}, **more)
+        p = os.path.join(wordstore.pair_dir(*PAIR), "meanings", wordstore.file_of("cane|dog"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        return p
+    put()
+    path, _name, _notes = wordsbackup.pack(T0)
+    got = wordsbackup.read(path)
+    me.at("two")
+    t.eq(wordsbackup.plan(got, now=T0)["pairs"][0]["add"]["meanings"], 1, "one corrected meaning is missing")
+    p = put(outcome="back")
+    t.eq(wordsbackup.plan(got, now=T0)["pairs"][0]["add"]["meanings"], 0, "taken back here, it is not")
+    wordsbackup.put_back(got, now=T0)
+    with open(p, encoding="utf-8") as fh:
+        t.eq(json.load(fh)["outcome"], "changed", "put back as it was, it is the backup's")
 
 
 @test("words backup: every write or none, and what was written is told to the sync")

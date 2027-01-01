@@ -99,7 +99,7 @@ page('keep: files that cannot be used', at("another's door", 'desk', {refusals: 
 for (const [form, app] of [['desk', ''], ['phone', 'app/']]) page(`keep: somebody's export taken in, ${form}`, at(app + "another's door", form), async t => {
   await choose(t, '[data-wk-take]', 'export');
   const s = await text(t, SHEET);
-  t.ok(/For Italian glossed in English/.test(s) && /To be added: 2 sentences, 1 set and \d+ words/.test(s), 'it says of which language it is and what comes in', s);
+  t.ok(/For Italian glossed in English/.test(s) && /To be added: 2 sentences, 1 set, \d+ words and 1 corrected meaning/.test(s), 'it says of which language it is and what comes in', s);
   await inside(t, 'the export'); await looks(t, SHEET, 'the export', !!app);
   await t.press('[data-wk-take-in]');
   t.has(await text(t, SHEET), 'Added to Italian · English', 'done, it says so');
@@ -128,10 +128,11 @@ page('keep: a language’s page with nothing of one’s own', at("another's pair
 });
 
 for (const [form, app] of [['desk', ''], ['phone', 'app/'], ['phone-sideways', 'app/'], ['mobile', '']]) for (const fa of [false, true]) page(`keep: what goes in an export, ${form}${fa ? ', Persian' : ''}`, at(app + 'the export' + (fa ? ', Persian' : ''), form), async t => {
-  t.has(await text(t, EX + ' .wk-bar'), fa ? /In the file: 1 sentence, 1 set and 1 word/ : /In the file: 2 sentences, 1 set and \d+ words/, 'all is ticked at first, and counted');
+  t.has(await text(t, EX + ' .wk-bar'), fa ? /In the file: 1 sentence, 1 set, 1 word and 1 corrected meaning/ : /In the file: 2 sentences, 1 set, \d+ words and 1 corrected meaning/, 'all is ticked at first, and counted');
   t.eq(await t.see(() => { const e = document.querySelector('.wk-src'); return [getComputedStyle(e).direction, e.lang]; }), fa ? ['rtl', 'fa'] : ['ltr', 'it'], 'a sentence is written its own way');
   await looks(t, EX, 'the page', !!app);
-  await t.press('[data-wk-all="words"]'); await t.press('[data-wk-item="sets"]');
+  t.has(await text(t, EX), fa ? /سگ dog hound/ : /banca bench pew/, 'a corrected meaning is shown beside what the pack says');
+  await t.press('[data-wk-all="words"]'); await t.press('[data-wk-item="sets"]'); await t.press('[data-wk-item="meanings"]');
   t.has(await text(t, EX + ' .wk-bar'), fa ? /In the file: 1 sentence\./ : /In the file: 2 sentences\./, 'what is unticked is not counted');
   await t.press('[data-wk-save]'); await t.settle();
   if (app) t.ok(new RegExp('^parseh-words-' + (fa ? 'fa' : 'it') + '-en-\\d{8}\\.zip$').test(t.app.saved[0].name), 'the file is saved, named by its language and the day', t.app.saved);

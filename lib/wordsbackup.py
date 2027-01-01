@@ -61,6 +61,9 @@ STORES = (
     ("set words", re.compile(r"sets/([0-9a-f]{8})/(%s)\.json" % _STEM), _dict, ("wordsetword",)),
     ("sentences", re.compile(r"sentences/([0-9a-f]{8})\.json"),
      lambda d: isinstance(d.get("src"), str) and isinstance(d.get("words"), list), ("wordsent",)),
+    # a meaning of the pack corrected, or the correction taken back (a0.8.11, lib/wordfixes.py)
+    ("meanings", re.compile(r"meanings/(%s)\.json" % _STEM),
+     lambda d: all(isinstance(d.get(k), str) for k in ("key", "trans", "outcome")), ("wordmean",)),
     ("forgotten", re.compile(r"undo/([0-9]{8}T[0-9]{6}-[0-9a-f]{8})\.json"), _dict, ()),     # this device's copies
     ("here", re.compile(r"here\.json"), _dict, ()),                                          # and its own mark
 )
@@ -149,10 +152,16 @@ def _only_choice(doc):
     return wordstore._choice_only(dict(doc, state=doc.get("state") or {}, history=doc.get("history") or []))
 
 
+def corrected(doc):
+    """Is this file of meanings/ a correction that changes what the cards show?  (Else the meaning was read and kept, or
+    the correction was taken back.)"""
+    return doc.get("outcome") == "dropped" or doc.get("outcome") == "changed" and isinstance(doc.get("now"), str)
+
+
 def _numbers(docs):
-    """{rel: doc} of a pair -> its words, those learned, its sets, sentences and forgotten words."""
+    """{rel: doc} of a pair -> its words, those learned, its sets, sentences, corrected meanings and forgotten words."""
     words, studied = set(), set()
-    out = {"sets": 0, "sentences": 0, "forgotten": 0}
+    out = {"sets": 0, "sentences": 0, "meanings": 0, "forgotten": 0}
     for rel, doc in docs.items():
         kind = store_of(rel)
         if kind == "progress" and not _only_choice(doc):
@@ -161,6 +170,8 @@ def _numbers(docs):
                 studied.add(_base(rel))
         elif kind in ("sets", "sentences"):
             out[kind] += 1
+        elif kind == "meanings":
+            out["meanings"] += corrected(doc)
         elif kind == "forgotten":
             out["forgotten"] += doc.get("kind") in ("forget", "reset")
     return dict(out, words=len(words), studied=len(studied))
@@ -372,7 +383,7 @@ def _add_pair(here, theirs, now):
     What was done here stays: a word answered here keeps its schedule whatever the backup says; a setting, a marker, a
     set's name, a sentence here stay; only what this door has not is written."""
     w, n = {}, {"words": 0, "words_kept": 0, "sets": 0, "sets_kept": 0, "sentences": 0, "sentences_kept": 0,
-                "blocked": 0, "forgotten": 0, "settings": 0}
+                "blocked": 0, "forgotten": 0, "settings": 0, "meanings": 0, "meanings_kept": 0}
     # the sets first: one of the same name here (case ignored) is the same set, and its id stands for the other's
     mine = {rel[5:13]: d for rel, (_b, d) in here.items() if store_of(rel) == "sets" and d}
     by_name = {d["name"].casefold(): sid for sid, d in mine.items() if isinstance(d.get("name"), str)}
@@ -428,6 +439,13 @@ def _add_pair(here, theirs, now):
             else:
                 w[rel] = raw
                 n["sentences"] += 1
+        elif store_of(rel) == "meanings":
+            # (a correction taken back here is a choice made here: it stays)
+            if rel in here:
+                n["meanings_kept"] += 1
+            else:
+                w[rel] = raw
+                n["meanings"] += corrected(d)
         elif store_of(rel) == "forgotten" and rel not in here and _until(d, now):
             w[rel] = raw
             n["forgotten"] += 1
