@@ -44,7 +44,7 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `ar-en.written.tsv` | 2,247 | at the ruler, 13 bands |
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
-| `ja-en.written.tsv` | 355 | after 3 bands, a first measure; not at the ruler |
+| `ja-en.written.tsv` | 653 | at the ruler, 6 bands |
 | `ca-en.written.tsv` | 1,053 | written to the ruler |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
@@ -69,7 +69,7 @@ by language.
 - **Persian, Arabic**: complete to the rule. Measured with the switch on, and off: the bar was not met for Persian (*wrong* rose in 3
   of 60 sentences), and Arabic's changed too little to matter.
 - **Turkish, Hindi**: complete to the rule; not measured with the switch on.
-- **Japanese**: its word list needs mending before a fourth band.
+- **Japanese**: written to the ruler in a0.8.11, on a word list cut and counted again.
 - **Catalan**: written to the ruler in a0.8.11.
 - **Chinese**: prepared only.
 - **German, French, Spanish, Italian**: not planned, because the dictionaries' English fits.
