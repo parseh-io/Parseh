@@ -899,3 +899,303 @@ zh-20270101-1134	897	机构	8	21	3	thrown: adds nothing	机构
 zh-20270101-1134	898	正常	8	28	3	kept	正常
 zh-20270101-1134	899	歲時	8	8	3	kept	岁时
 zh-20270101-1134	900	毁	8	8	3	thrown: adds nothing	毁
+zh-20270101-1134	901	沒問題	8	15	4	kept	沒問題
+zh-20270101-1134	902	沙	8	14	4	skipped: name	
+zh-20270101-1134	903	浑身	8	8	4	thrown: adds nothing	浑身
+zh-20270101-1134	904	海洋	8	22	4	kept	海洋
+zh-20270101-1134	905	游民	8	8	4	kept	游民
+zh-20270101-1134	906	無論如何	8	14	4	thrown: adds nothing	無論如何
+zh-20270101-1134	907	爆发	8	13	4	skipped: dictionary has it	
+zh-20270101-1134	908	爛透	8	8	4	kept	爛透
+zh-20270101-1134	909	物	8	9	4	skipped: other	
+zh-20270101-1134	910	状态	8	14	4	mended	状态
+zh-20270101-1134	911	现	8	11	4	thrown: adds nothing	现
+zh-20270101-1134	912	球	8	53	4	skipped: dictionary has it	
+zh-20270101-1134	913	用于	8	8	4	skipped: other	
+zh-20270101-1134	914	画一	8	8	4	skipped: not a word	
+zh-20270101-1134	915	画画	8	14	4	skipped: other	
+zh-20270101-1134	916	画面	8	9	4	kept	画面
+zh-20270101-1134	917	瘪	8	8	4	thrown: adds nothing	瘪
+zh-20270101-1134	918	直接	8	37	4	kept	直接
+zh-20270101-1134	919	示威	8	33	4	skipped: other	
+zh-20270101-1134	920	称为	8	16	4	skipped: other	
+zh-20270101-1134	921	穿过	8	26	4	kept	穿过
+zh-20270101-1134	922	竞选	8	16	4	kept	竞选
+zh-20270101-1134	923	第	8	14	4	skipped: dictionary has it	
+zh-20270101-1134	924	简直	8	8	4	skipped: other	
+zh-20270101-1134	925	管	8	9	4	kept	管他呢
+zh-20270101-1134	926	系统	8	44	4	skipped: other	
+zh-20270101-1134	927	絕不	8	12	4	thrown: adds nothing	絕不
+zh-20270101-1134	928	约会	8	35	4	kept	约会
+zh-20270101-1134	929	纷纷	8	8	4	skipped: other	
+zh-20270101-1134	930	网民	8	32	4	skipped: other	
+zh-20270101-1134	931	联合	8	8	4	kept	联合
+zh-20270101-1134	932	聚集	8	24	4	thrown: too free	聚集
+zh-20270101-1134	933	致力	8	12	4	skipped: other	
+zh-20270101-1134	934	虚构	8	9	4	kept	虚构
+zh-20270101-1134	935	装	8	16	4	kept	装
+zh-20270101-1134	936	装满	8	20	4	kept	装满
+zh-20270101-1134	937	誤認	8	11	4	skipped: other	
+zh-20270101-1134	938	謠言	8	27	4	skipped: other	
+zh-20270101-1134	939	请见	8	8	4	kept	请见
+zh-20270101-1134	940	诸多	8	8	4	skipped: other	
+zh-20270101-1134	941	谈	8	48	4	skipped: other	
+zh-20270101-1134	942	贊成	8	24	4	thrown: adds nothing	贊成
+zh-20270101-1134	943	负	8	8	4	kept	身负
+zh-20270101-1134	944	资源	8	23	4	skipped: other	
+zh-20270101-1134	945	走上	8	8	4	kept	走上
+zh-20270101-1134	946	跳	8	39	4	mended	跳
+zh-20270101-1134	947	车站	8	50	4	skipped: name	
+zh-20270101-1134	948	追求	8	9	4	kept	追求
+zh-20270101-1134	949	逐渐	8	10	4	skipped: other	
+zh-20270101-1134	950	速度	8	18	4	skipped: other	
+zh-20270101-1134	951	逾	8	8	4	kept	逾
+zh-20270101-1134	952	遵守	8	29	4	kept	遵守
+zh-20270101-1134	953	那是	8	8	4	kept	那是
+zh-20270101-1134	954	部门	8	16	4	skipped: other	
+zh-20270101-1134	955	采用	8	11	4	skipped: other	
+zh-20270101-1134	956	重大	8	14	4	kept	关系重大
+zh-20270101-1134	957	量	8	8	4	skipped: other	
+zh-20270101-1134	958	順利	8	13	4	kept	順利
+zh-20270101-1134	959	一聲	7	8	4	kept	说一声
+zh-20270101-1134	960	一连串	7	10	4	skipped: other	
+zh-20270101-1134	961	三小	7	7	4	skipped: not a word	
+zh-20270101-1134	962	上电	7	7	4	skipped: not a word	
+zh-20270101-1134	963	上面	7	15	4	skipped: dictionary has it	
+zh-20270101-1134	964	不停	7	14	4	kept	不停
+zh-20270101-1134	965	不大	7	12	4	kept	长不大
+zh-20270101-1134	966	不舒服	7	22	4	skipped: other	
+zh-20270101-1134	967	中有	7	7	4	skipped: not a word	
+zh-20270101-1134	968	事業	7	10	4	kept	事業
+zh-20270101-1134	969	产量	7	7	4	thrown: adds nothing	产量
+zh-20270101-1134	970	亲	7	24	4	skipped: other	
+zh-20270101-1134	971	今日	7	18	4	skipped: other	
+zh-20270101-1134	972	仍是	7	8	4	skipped: other	
+zh-20270101-1134	973	付出	7	13	4	kept	付出
+zh-20270101-1134	974	代	7	10	4	skipped: other	
+zh-20270101-1134	975	企图	7	21	4	skipped: other	
+zh-20270101-1134	976	伍	7	7	4	skipped: name	
+zh-20270101-1134	977	你我	7	7	4	skipped: not a word	
+zh-20270101-1134	978	來日	7	7	4	skipped: not a word	
+zh-20270101-1134	979	便是	7	7	4	skipped: other	
+zh-20270101-1134	980	促进	7	8	4	skipped: other	
+zh-20270101-1134	981	倾向	7	10	4	kept	倾向
+zh-20270101-1134	982	假	7	33	4	thrown: adds nothing	假
+zh-20270101-1134	983	停下来	7	26	4	thrown: too free	停下来
+zh-20270101-1134	984	先前	7	9	4	kept	先前
+zh-20270101-1134	985	入	7	15	4	skipped: other	
+zh-20270101-1134	986	入睡	7	11	4	skipped: other	
+zh-20270101-1134	987	全国各地	7	7	4	skipped: other	
+zh-20270101-1134	988	公开	7	27	4	kept	公开
+zh-20270101-1134	989	具	7	10	4	kept	具争议性
+zh-20270101-1134	990	军队	7	31	4	thrown: adds nothing	军队
+zh-20270101-1134	991	准	7	7	4	kept	准
+zh-20270101-1134	992	几位	7	7	4	kept	几位
+zh-20270101-1134	993	几号	7	7	4	kept	几号
+zh-20270101-1134	994	凡	7	7	4	skipped: name	
+zh-20270101-1134	995	凯	7	7	4	skipped: name	
+zh-20270101-1134	996	出席	7	29	4	skipped: other	
+zh-20270101-1134	997	创立	7	7	4	thrown: adds nothing	创立
+zh-20270101-1134	998	制造	7	9	4	thrown: adds nothing	制造
+zh-20270101-1134	999	前往	7	9	4	skipped: other	
+zh-20270101-1134	1000	医疗	7	24	4	kept	医疗
+zh-20270101-1134	1001	单身	7	26	4	skipped: other	
+zh-20270101-1134	1002	厄	7	7	4	skipped: name	
+zh-20270101-1134	1003	去死	7	9	4	thrown: adds nothing	去死
+zh-20270101-1134	1004	反映	7	15	4	skipped: other	
+zh-20270101-1134	1005	取代	7	16	4	skipped: name	
+zh-20270101-1134	1006	取消	7	33	4	thrown: adds nothing	取消
+zh-20270101-1134	1007	吃飽	7	23	4	skipped: other	
+zh-20270101-1134	1008	各国	7	13	4	skipped: other	
+zh-20270101-1134	1009	各项	7	7	4	kept	各项
+zh-20270101-1134	1010	含	7	8	4	skipped: other	
+zh-20270101-1134	1011	听见	7	24	4	kept	听见
+zh-20270101-1134	1012	呈现	7	9	4	kept	呈现
+zh-20270101-1134	1013	和人	7	7	4	skipped: not a word	
+zh-20270101-1134	1014	和政	7	7	4	skipped: not a word	
+zh-20270101-1134	1015	喜	7	9	4	skipped: name	
+zh-20270101-1134	1016	国外	7	33	4	thrown: adds nothing	国外
+zh-20270101-1134	1017	国民	7	10	4	skipped: other	
+zh-20270101-1134	1018	在生	7	7	4	skipped: not a word	
+zh-20270101-1134	1019	坏话	7	7	4	kept	说坏话
+zh-20270101-1134	1020	士	7	8	4	skipped: other	
+zh-20270101-1134	1021	声称	7	11	4	skipped: other	
+zh-20270101-1134	1022	处于	7	7	4	skipped: other	
+zh-20270101-1134	1023	处境	7	7	4	kept	处境
+zh-20270101-1134	1024	备	7	7	4	kept	以备不时之需
+zh-20270101-1134	1025	大三	7	7	4	skipped: not a word	
+zh-20270101-1134	1026	大众	7	23	4	skipped: other	
+zh-20270101-1134	1027	大樹	7	7	4	kept	大樹
+zh-20270101-1134	1028	大麻	7	12	4	skipped: other	
+zh-20270101-1134	1029	好得	7	7	4	kept	好得
+zh-20270101-1134	1030	家里	7	34	4	skipped: other	
+zh-20270101-1134	1031	寶寶	7	15	4	skipped: other	
+zh-20270101-1134	1032	对我来说	7	9	4	kept	对我来说
+zh-20270101-1134	1033	对方	7	17	4	mended	对方
+zh-20270101-1134	1034	对话	7	23	4	thrown: adds nothing	对话
+zh-20270101-1134	1035	小明	7	7	4	skipped: name	
+zh-20270101-1134	1036	小组	7	11	4	kept	小组
+zh-20270101-1134	1037	小雨	7	9	4	skipped: name	
+zh-20270101-1134	1038	尤	7	7	4	skipped: name	
+zh-20270101-1134	1039	展示	7	21	4	skipped: other	
+zh-20270101-1134	1040	年中	7	8	4	skipped: not a word	
+zh-20270101-1134	1041	年来	7	12	4	kept	年来
+zh-20270101-1134	1042	廢話	7	9	4	thrown: adds nothing	廢話
+zh-20270101-1134	1043	建	7	27	4	kept	建地
+zh-20270101-1134	1044	强	7	19	4	skipped: name	
+zh-20270101-1134	1045	往后	7	7	4	kept	往后
+zh-20270101-1134	1046	心意	7	7	4	kept	改变心意
+zh-20270101-1134	1047	怀	7	7	4	kept	怀
+zh-20270101-1134	1048	怎麼辦	7	13	4	kept	怎麼辦
+zh-20270101-1134	1049	情形	7	7	4	kept	情形
+zh-20270101-1134	1050	惊人	7	8	4	kept	语出惊人
+zh-20270101-1134	1051	手段	7	11	4	thrown: adds nothing	手段
+zh-20270101-1134	1052	投入	7	14	4	kept	投入
+zh-20270101-1134	1053	掌握	7	15	4	thrown: adds nothing	掌握
+zh-20270101-1134	1054	推动	7	9	4	thrown: adds nothing	推动
+zh-20270101-1134	1055	提	7	15	4	kept	提
+zh-20270101-1134	1056	搶劫	7	11	4	thrown: adds nothing	搶劫
+zh-20270101-1134	1057	撒	7	7	4	kept	撒謊
+zh-20270101-1134	1058	撕	7	12	4	thrown: adds nothing	撕
+zh-20270101-1134	1059	據說	7	29	4	thrown: adds nothing	據說
+zh-20270101-1134	1060	数量	7	23	4	thrown: adds nothing	数量
+zh-20270101-1134	1061	料理	7	8	4	thrown: adds nothing	料理
+zh-20270101-1134	1062	新一	7	7	4	kept	新一
+zh-20270101-1134	1063	族群	7	13	4	thrown: adds nothing	族群
+zh-20270101-1134	1064	时常	7	12	4	thrown: adds nothing	时常
+zh-20270101-1134	1065	有点儿	7	7	4	kept	有点儿
+zh-20270101-1134	1066	服	7	21	4	mended	服了你了
+zh-20270101-1134	1067	模式	7	7	4	thrown: adds nothing	模式
+zh-20270101-1134	1068	歐元	7	21	4	thrown: adds nothing	歐元
+zh-20270101-1134	1069	歡	7	7	4	thrown: adds nothing	喜歡
+zh-20270101-1134	1070	正好	7	9	4	thrown: adds nothing	正好
+zh-20270101-1134	1071	气氛	7	13	4	thrown: adds nothing	气氛
+zh-20270101-1134	1072	求	7	15	4	kept	难求
+zh-20270101-1134	1073	没想到	7	12	4	thrown: adds nothing	没想到
+zh-20270101-1134	1074	注	7	8	4	kept	注
+zh-20270101-1134	1075	派	7	25	4	kept	派
+zh-20270101-1134	1076	涌	7	7	4	kept	涌
+zh-20270101-1134	1077	深	7	39	4	mended	深
+zh-20270101-1134	1078	焦点	7	7	4	mended	焦点
+zh-20270101-1134	1079	牺牲	7	14	4	mended	以牺牲…为代价
+zh-20270101-1134	1080	现今	7	9	4	thrown: adds nothing	现今
+zh-20270101-1134	1081	画	7	27	4	kept	画
+zh-20270101-1134	1082	發	7	7	4	kept	發
+zh-20270101-1134	1083	相较	7	7	4	kept	相较于
+zh-20270101-1134	1084	眼中	7	11	4	thrown: adds nothing	眼中
+zh-20270101-1134	1085	破	7	11	4	kept	破
+zh-20270101-1134	1086	确保	7	25	4	thrown: adds nothing	确保
+zh-20270101-1134	1087	示威者	7	18	4	thrown: adds nothing	示威者
+zh-20270101-1134	1088	积极	7	16	4	thrown: adds nothing	积极
+zh-20270101-1134	1089	空间	7	38	4	thrown: adds nothing	空间
+zh-20270101-1134	1090	管理	7	15	4	thrown: adds nothing	管理
+zh-20270101-1134	1091	纪录	7	12	4	kept	纪录
+zh-20270101-1134	1092	给予	7	8	4	thrown: adds nothing	给予
+zh-20270101-1134	1093	罪	7	11	4	thrown: adds nothing	罪
+zh-20270101-1134	1094	老實說	7	13	4	thrown: adds nothing	老實說
+zh-20270101-1134	1095	联系	7	41	4	thrown: adds nothing	联系
+zh-20270101-1134	1096	背	7	34	4	kept	背
+zh-20270101-1134	1097	能否	7	8	4	thrown: adds nothing	能否
+zh-20270101-1134	1098	脸红	7	10	4	thrown: adds nothing	脸红
+zh-20270101-1134	1099	自行	7	7	4	thrown: adds nothing	自行
+zh-20270101-1134	1100	获	7	7	4	thrown: adds nothing	获
+zh-20270101-1134	1101	著急	7	9	4	kept	著急
+zh-20270101-1134	1102	藉	7	7	4	thrown: adds nothing	藉
+zh-20270101-1134	1103	行李	7	37	4	thrown: adds nothing	行李
+zh-20270101-1134	1104	被告	7	10	4	kept	被告知
+zh-20270101-1134	1105	裔	7	7	4	kept	裔
+zh-20270101-1134	1106	观点	7	31	4	thrown: adds nothing	观点
+zh-20270101-1134	1107	許	7	7	4	kept	許下
+zh-20270101-1134	1108	評價	7	8	4	thrown: adds nothing	評價
+zh-20270101-1134	1109	調低	7	10	4	thrown: adds nothing	調低
+zh-20270101-1134	1110	請問	7	10	4	thrown: adds nothing	請問
+zh-20270101-1134	1111	讯息	7	30	4	thrown: adds nothing	讯息
+zh-20270101-1134	1112	设立	7	8	4	thrown: adds nothing	设立
+zh-20270101-1134	1113	误	7	7	4	mended	误
+zh-20270101-1134	1114	谈论	7	23	4	thrown: adds nothing	谈论
+zh-20270101-1134	1115	财产	7	13	4	thrown: adds nothing	财产
+zh-20270101-1134	1116	达到	7	28	4	thrown: adds nothing	达到
+zh-20270101-1134	1117	透	7	7	4	kept	透
+zh-20270101-1134	1118	通	7	8	4	kept	说得通
+zh-20270101-1134	1119	部落	7	7	4	kept	部落
+zh-20270101-1134	1120	重感	7	7	4	kept	重感冒
+zh-20270101-1134	1121	長頭髮	7	7	4	kept	長頭髮
+zh-20270101-1134	1122	闆	7	7	4	thrown: adds nothing	老闆
+zh-20270101-1134	1123	陆续	7	7	4	thrown: adds nothing	陆续
+zh-20270101-1134	1124	難以置信	7	11	4	thrown: adds nothing	難以置信
+zh-20270101-1134	1125	需	7	8	4	thrown: adds nothing	需
+zh-20270101-1134	1126	霧	7	12	4	thrown: adds nothing	霧
+zh-20270101-1134	1127	顶	7	9	4	thrown: adds nothing	顶
+zh-20270101-1134	1128	鲜少	7	7	4	thrown: adds nothing	鲜少
+zh-20270101-1134	1129	一再	6	6	4	thrown: adds nothing	一再
+zh-20270101-1134	1130	一开始	6	16	4	mended	一开始
+zh-20270101-1134	1131	一心	6	6	4	thrown: adds nothing	一心二用
+zh-20270101-1134	1132	一旦	6	18	4	thrown: adds nothing	一旦
+zh-20270101-1134	1133	一輩子	6	7	4	thrown: adds nothing	一輩子
+zh-20270101-1134	1134	一面	6	15	4	thrown: adds nothing	一面……一面……
+zh-20270101-1134	1135	上花	6	6	4	skipped: not a word	
+zh-20270101-1134	1136	上都	6	6	4	skipped: not a word	
+zh-20270101-1134	1137	下来	6	27	4	thrown: adds nothing	下来
+zh-20270101-1134	1138	不一	6	7	4	thrown: adds nothing	不一
+zh-20270101-1134	1139	不了	6	10	4	kept	不了
+zh-20270101-1134	1140	不行	6	7	4	thrown: adds nothing	不行
+zh-20270101-1134	1141	世上	6	17	4	thrown: adds nothing	世上
+zh-20270101-1134	1142	两者	6	6	4	kept	两者
+zh-20270101-1134	1143	个儿	6	6	4	skipped: not a word	
+zh-20270101-1134	1144	中出	6	6	4	skipped: not a word	
+zh-20270101-1134	1145	中午	6	38	4	mended	中午
+zh-20270101-1134	1146	主办	6	10	4	mended	主办
+zh-20270101-1134	1147	举起	6	9	4	thrown: adds nothing	举起
+zh-20270101-1134	1148	九	6	26	4	kept	九零年代
+zh-20270101-1134	1149	了不起	6	6	4	thrown: adds nothing	了不起
+zh-20270101-1134	1150	五十	6	27	4	thrown: adds nothing	五十
+zh-20270101-1134	1151	交	6	18	4	thrown: adds nothing	交
+zh-20270101-1134	1152	交流	6	19	4	thrown: adds nothing	交流
+zh-20270101-1134	1153	享	6	6	4	thrown: adds nothing	分享
+zh-20270101-1134	1154	亲自	6	18	4	thrown: adds nothing	亲自
+zh-20270101-1134	1155	他妈	6	6	4	kept	他妈
+zh-20270101-1134	1156	以上	6	26	4	thrown: adds nothing	以上
+zh-20270101-1134	1157	价	6	6	4	kept	价
+zh-20270101-1134	1158	价钱	6	19	4	thrown: adds nothing	价钱
+zh-20270101-1134	1159	休假	6	16	4	kept	休假
+zh-20270101-1134	1160	众	6	6	4	thrown: adds nothing	民众
+zh-20270101-1134	1161	但有	6	6	4	skipped: not a word	
+zh-20270101-1134	1162	你妈	6	7	4	kept	你妈
+zh-20270101-1134	1163	來信	6	11	4	thrown: adds nothing	來信
+zh-20270101-1134	1164	倒	6	25	4	kept	倒
+zh-20270101-1134	1165	做好	6	12	4	kept	做好
+zh-20270101-1134	1166	允许	6	36	4	thrown: adds nothing	允许
+zh-20270101-1134	1167	免費	6	21	4	thrown: adds nothing	免費
+zh-20270101-1134	1168	內	6	21	4	thrown: adds nothing	內
+zh-20270101-1134	1169	全体	6	6	4	thrown: adds nothing	全体
+zh-20270101-1134	1170	内部	6	13	4	thrown: adds nothing	内部
+zh-20270101-1134	1171	再度	6	6	4	thrown: adds nothing	再度
+zh-20270101-1134	1172	冒	6	18	4	thrown: adds nothing	感冒
+zh-20270101-1134	1173	冷静	6	15	4	thrown: adds nothing	冷静
+zh-20270101-1134	1174	刊登	6	7	4	kept	刊登
+zh-20270101-1134	1175	划	6	6	4	kept	划
+zh-20270101-1134	1176	创造	6	22	4	thrown: adds nothing	创造
+zh-20270101-1134	1177	判	6	6	4	mended	判
+zh-20270101-1134	1178	刮	6	14	4	kept	刮
+zh-20270101-1134	1179	制定	6	7	4	thrown: adds nothing	制定
+zh-20270101-1134	1180	功能	6	9	4	thrown: adds nothing	功能
+zh-20270101-1134	1181	动员	6	9	4	thrown: too free	动员
+zh-20270101-1134	1182	劳工	6	26	4	thrown: adds nothing	劳工
+zh-20270101-1134	1183	十日	6	6	4	kept	十日
+zh-20270101-1134	1184	协会	6	21	4	thrown: adds nothing	协会
+zh-20270101-1134	1185	参赛	6	6	4	thrown: adds nothing	参赛
+zh-20270101-1134	1186	反抗	6	12	4	thrown: adds nothing	反抗
+zh-20270101-1134	1187	史	6	8	4	skipped: name	
+zh-20270101-1134	1188	司法	6	9	4	thrown: adds nothing	司法
+zh-20270101-1134	1189	合	6	12	4	kept	合符
+zh-20270101-1134	1190	四十五	6	6	4	thrown: adds nothing	四十五
+zh-20270101-1134	1191	因素	6	16	4	thrown: adds nothing	因素
+zh-20270101-1134	1192	团队	6	28	4	thrown: adds nothing	团队
+zh-20270101-1134	1193	图像	6	8	4	thrown: adds nothing	图像
+zh-20270101-1134	1194	圣	6	6	4	kept	圣
+zh-20270101-1134	1195	在本	6	7	4	skipped: not a word	
+zh-20270101-1134	1196	地学	6	6	4	skipped: not a word	
+zh-20270101-1134	1197	培养	6	6	4	thrown: adds nothing	培养
+zh-20270101-1134	1198	基里尔	6	6	4	skipped: name	
+zh-20270101-1134	1199	塞	6	10	4	thrown: adds nothing	塞
+zh-20270101-1134	1200	夏	6	6	4	kept	夏
