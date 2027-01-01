@@ -1,0 +1,246 @@
+---
+title: Making the ready-made packs
+weight: 13
+description: How a practice pack is built once for everybody and published — one command, one pair at a time, on a computer. What it needs, what the screen shows, how to read the report, publishing, undoing, somebody else doing it, and what goes wrong.
+---
+
+This page is for whoever **makes** the ready-made practice packs, not for studying.
+It is complete, so that it can be opened months later, at night, to start one.
+
+> **Not on Parseh's pages yet.** Parseh itself does not offer these packs: the next
+> version will. A pack published before that waits in the list, and the next version reads it as it is.
+
+## The short version
+
+In the folder of the packs (`parseh-packs`), in a terminal:
+
+```bash
+python3 pack.py fa en
+```
+
+It says what it will download and how much room it takes, builds **Persian explained in English**,
+tries it, shows a report and asks *Publish it on GitHub? yes/no*. Start it in the evening and
+answer in the morning. If anything stops it, type the same line again: it goes on from there.
+
+## What a ready-made pack is
+
+The Words door studies from a **practice pack**: the words of a language in their levels, the meanings,
+the sentences, and which picture goes with which word. On a computer, Parseh builds one from
+several large downloads ([The practice pack](practice-pack.md)). Another device, a phone or a tablet, cannot,
+and a computer needs hours for some pairs. So a pack is built once, on one computer, and published: everybody else
+downloads only the result, some tens of megabytes.
+
+It holds what any computer's pack holds: every sentence collection Parseh offers, both dictionaries, Parseh's
+written entries, the topics, ARASAAC's picture choices, and what the analyzers and the
+[sentence model](sentence-model.md) said of each sentence. It does **not** hold:
+
+- **Anything of yours.** It is built where there are no books, videos, words or settings, and
+  the program refuses to start if it finds any.
+- **Machine translations.**
+- **The recordings and the pictures themselves.** Only which picture goes with which word.
+
+**23 pairs** have one, or may: every language of Parseh explained in English, English explained in every language,
+and Egyptian Arabic explained in English. Any other pair is built on its own computer, as always.
+
+## What it needs
+
+- **A computer** with Linux, macOS or Windows. It needs nothing of Parseh: the program fetches Parseh for itself, and your
+  own Parseh, if there is one, is neither used nor touched.
+- **Python 3.9 or newer.** Linux and macOS: `python3 --version` says it. Windows: from
+  [python.org](https://www.python.org/downloads/), and there every line on this page begins with `py` in the place of `python3`.
+- **Room on the disk:** about @ROOM@ GB for the first pair. @ROOMSAY@
+- **Memory:** @MEMORY@ GB free, for the sentence model.
+- **Time.** @TIMESAY@
+- **The internet**, for the first part only. The first pair downloads about 7 GB: half of it is the English dictionary,
+  a third the sentence model. The next pairs use both again.
+- **For Turkish**, a C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
+  Ubuntu, `xcode-select --install` on a Mac.
+- **To publish, and only for that:** GitHub's own program, `gh`, from [cli.github.com](https://cli.github.com), signed in
+  once with `gh auth login` to an account that may write in the packs' repository. The program never asks for a
+  password and never sees one.
+
+A computer that **goes to sleep** by itself stops working in the middle: for the night, turn the automatic suspend off, and plug a laptop
+in.
+
+**Getting the folder**, once: `git clone https://github.com/parseh-io/parseh-packs`, or on that page **Code → Download ZIP**. Later,
+`git pull` in it brings the newest `pack.py`. Keep it anywhere but inside Parseh.
+
+## The commands
+
+A pair is two codes: the language that is learnt, then the language that explains it. The codes are
+`fa` Persian, `ar` Arabic, `it` Italian, `ja` Japanese, `fr` French, `de` German, `tr` Turkish, `hi` Hindi, `es` Spanish, `zh` Chinese,
+`ca` Catalan, `en` English, and `ar.egy` Egyptian Arabic.
+
+| You type | What happens |
+|---|---|
+| `python3 pack.py tr en --check` | says what is missing, how much is downloaded, the room, and whether you may publish. Builds nothing |
+| `python3 pack.py tr en` | builds the pair, tries it, shows the report, asks whether to publish it |
+| `python3 pack.py publish <folder>` | publishes a pack that is already built, here or by somebody else |
+| `python3 pack.py list` | the 23 pairs: what is published, from when, by which Parseh, and which are of older rules |
+| `python3 pack.py --clean` | deletes the downloads and the programs. The packs built stay |
+| `python3 pack.py` | explains itself |
+
+Three words can be added to the line that builds:
+
+- `--fresh` downloads everything again. Without it, a download younger than a month is used again.
+- `--parseh a0.8.11` builds with that release of Parseh and not with the newest. (A folder with Parseh's source, or `folder@commit`, is for
+  trying a Parseh that is not released yet.)
+- `--without model` leaves the sentence model out, for a computer that cannot run it. `--without analyzer` does the same with the
+  analyzer. The report says so, and the program asks twice before publishing such a pack.
+
+### Looking first
+
+```bash
+python3 pack.py tr en --check
+```
+
+@CHECK@
+
+The lines at the top are what the pack is made from. *here, from 2027-01-01* is a download that is used again. The last lines matter most: the
+room, the time this pair took the last time, and whether publishing will be possible from this computer. If something is missing, a compiler or
+memory or room, it is said here, each with what to do.
+
+## Building one
+
+```bash
+python3 pack.py tr en
+```
+
+It says the same as `--check`, and starts. Every step prints a line when it begins and another when it ends:
+
+@BUILDING@
+
+What the steps are:
+
+1. **Parseh's own programs.** The newest Parseh is fetched from its releases and checked, then the programs it works with, all in this folder.
+2. **The downloads**, one by one. One that fails is tried again after one minute and after five; then the program stops and
+   names it.
+3. **The pack itself**: the long step. Every word is given its level, meanings and sentences; the analyzer reads each
+   sentence; the model compares each with its translation.
+4. **The list of sounds**, for Persian only: how a word is said where no dictionary says it.
+5. **The files to publish, and the guard.** The pack is divided by licence into its files. Then the *guard* reads them, and stops
+   everything if they hold a source nobody has read the licence of, a source that changed its licence, a folder of this computer, or a
+   sentence of somebody's book.
+6. **The pack tried.** The files are put together in an empty place, as on a device that has just downloaded them, and some hundreds of
+   exercises are made from them, of every kind. One fault, and the pack is not offered for publishing.
+
+### Stopping, and going on
+
+Press **Ctrl-C** at any moment, close the terminal, or lose the power. Then type the same line:
+
+@RESUME@
+
+The steps that had ended are not done again, and a download cut in the middle goes on from where it was. Only the long step begins again from its
+start, and quicker: what the sentence model had said is kept. A run that was begun with one Parseh ends with it, even if a newer one came out.
+
+## Reading the report
+
+@REPORT@
+
+- **The levels.** *ready: yes* is a level with enough words that can be practised. A thin pair may have only one or two ready; that is
+  what there is, and it may be published all the same.
+- **Beside the one published.** How many words, sentences and pictures more or fewer than the one people have now. A few fewer is
+  ordinary: the sources change. Many fewer is not.
+- **The ten exercises.** Read them. They are the best check there is: does the sentence say what its translation says, is the answer right, are
+  the other choices wrong? One odd sentence in ten is ordinary; three are a reason to answer no.
+- **LOOK AT THIS**, the last line, is there only when something is unusual, and then the program asks a second time: no level ready, more than a
+  tenth of the words lost, a build without the model, a Parseh that is not a release.
+- *It says the same, word for word*: nothing changed since the published one, and nothing is offered.
+
+The report is also in the folder of the pack, as `report.txt`.
+
+## Publishing
+
+At the end it asks *Publish it on GitHub? yes/no*. Nobody has to be there when it asks: it waits. **No** loses nothing: the pack stays in
+`built/`, and the line to publish it later is on the screen:
+
+```bash
+python3 pack.py publish built/tr-en-2027-01-01
+```
+
+With **yes**, the files are sent as a draft nobody sees, downloaded again and compared, and only then published. At the very end the
+pair's line in the list changes, and no other line does. So the list never names a file that is not there. Cut in the middle, the list is as it was, and
+`publish` with the same folder finishes the work.
+
+### Undoing a bad one {#undoing}
+
+A published build is never changed or deleted, so the one before is still there. To go back to it:
+
+1. Find its name on the [releases page](https://github.com/parseh-io/parseh-packs/releases): the pair and the day, `tr-en-2026-12-01`.
+2. Put it back in the list:
+
+   ```bash
+   python3 pack.py publish tr-en-2026-12-01
+   ```
+
+It says which build the list names now, and asks. The bad one stays on the releases page, and nobody is offered it any more. Whoever
+already got it keeps it until a newer one is published: so build a good one soon.
+
+If there is **no build before**, take the pair out of the list by hand: on GitHub open `packs.json`, press the pencil, delete the pair's part, and
+**Commit changes**. The pair is then simply not offered.
+
+## Somebody else doing it
+
+- **Somebody who only builds** follows this page on their computer. At the end the program tells them it cannot be published from there, and where the
+  folder is. They send you that folder, whole. You run `python3 pack.py publish <the folder>`: the guard reads it again, the pack is tried again on
+  your computer, a file that was changed on the way is refused, and you see the report before you answer.
+- **Somebody who also publishes** needs the right to write in the packs' repository: there, **Settings → Collaborators** → **Add people**, with the role
+  **Write**. The repository's [README](https://github.com/parseh-io/parseh-packs#readme) has this step by step, and what that right also allows.
+
+## When to rebuild one
+
+Nothing has to be rebuilt by a date. It is worth it when
+
+- `python3 pack.py list` says **BUILT UNDER OLDER RULES**: a newer Parseh would build it better. The notes of a release say when it is so;
+- many months passed: the sentence collections and the dictionaries grow every week;
+- a fault in its meanings or sentences was mended in Parseh or at the source.
+
+Learners lose nothing when a pack is replaced: what they know is kept by word and by sentence.
+
+## The files and their licences {#licences}
+
+| File | What it holds | Licence |
+|---|---|---|
+| `tr-en.words.db` | the words, meanings, sentences and topics | CC BY-SA 4.0, with each source's own name and licence inside |
+| `tr-en.pict.db` | which ARASAAC pictogram goes with which word | CC BY-NC-SA 4.0: not for commercial use |
+| `fa-en.sounds.db` | Persian only: sounds from KaamelDict | GPL. **Built, and not published** |
+| `credits.txt` | every source, its licence and its authors; the text of the release's page | |
+| `report.txt`, `record.json` | the report; and the record: what was downloaded and when, each step's time and memory | |
+| `pack.json` | the pair's line for the list, with the size and the sha256 of each file | |
+
+The pictures have a file of their own because their licence forbids commercial use, and the words' licence does not. A large file is sent compressed
+(`.gz`).
+
+**Persian's sounds are kept back**: one of the dictionaries KaamelDict was gathered from reserves all its rights. Without the file the Persian pack
+is whole, and a word no dictionary says simply shows no sound. Whoever wants them can have KaamelDict on their own computer
+([Dictionaries](../lookup-and-languages/dictionaries.md)).
+
+## Where everything is
+
+| Where | What |
+|---|---|
+| `built/` | the packs this computer built, a folder each. Delete one by hand when you no longer want it |
+| `work/` | Parseh, its programs and the downloads. Safe to delete: `python3 pack.py --clean` |
+| `work/logs/` | what each step said, in full; the first place to look when something went wrong |
+| [the releases](https://github.com/parseh-io/parseh-packs/releases) | the published packs |
+| [`packs.json`](https://github.com/parseh-io/parseh-packs/blob/main/packs.json) | the list Parseh reads |
+
+Nothing is written anywhere else on the computer.
+
+## What goes wrong, and what to do
+
+| The screen says | What to do |
+|---|---|
+| *… could not be had* | The place it comes from did not answer, three times. Type the same line later. What is published stays |
+| *The disk has too little room* | Make room, or `python3 pack.py --clean`, which deletes the downloads of other pairs too |
+| *This computer has … of memory free* | Close what is open, the browser first. Or `--without model` |
+| *no C compiler is here* | Turkish only: install it, as said [above](#what-it-needs), or `--without analyzer` |
+| *PyTorch is no longer made for Macs with an Intel processor* | `--without model`, or another computer |
+| *ended by the system: was there enough memory?* | The same: close what is open, and type the line again |
+| *These files may not be published* | The guard's reasons follow, one a line. A source that changed its licence has to be read by somebody, and Parseh changed: nothing you can do with this program |
+| *trying it found faults* | A fault of Parseh. Nothing is published; send the folder's `report.txt` and `work/logs/` to whoever develops it |
+| *`gh` is not signed in* | `gh auth login`, then `python3 pack.py publish <folder>`. Nothing has to be built again |
+| *this account may not write to …* | Ask the owner for the right, or send them the folder |
+| *The list of packs … changed meanwhile* | Nothing: somebody else published at the same moment, and the program reads the list again by itself |
+| *This folder holds … somebody's Parseh* | `pack.py` was put inside a Parseh. Move it to a folder of its own |
+| *Another pack.py is at work in this folder* | One pair at a time. Wait for it, or stop it where it runs |

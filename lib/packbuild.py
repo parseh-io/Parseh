@@ -32,6 +32,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import sys
 import time
 
@@ -631,6 +632,10 @@ def _run(argv):
     raise Stop("packbuild.py has no step “%s”." % v)
 
 
+def _told_to_end(*_a):
+    raise KeyboardInterrupt
+
+
 def main(argv=None):
     global _OUT
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -641,6 +646,8 @@ def main(argv=None):
     if hasattr(out, "reconfigure"):
         out.reconfigure(encoding="utf-8")
     ok = False
+    with contextlib.suppress(ValueError, AttributeError, OSError):    # told to end: as a Ctrl-C, so its programs end with it
+        signal.signal(signal.SIGTERM, _told_to_end)
     with contextlib.redirect_stdout(sys.stderr):
         try:
             _emit("result", **(_run(argv) or {}))
