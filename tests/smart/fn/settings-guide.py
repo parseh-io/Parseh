@@ -2,6 +2,7 @@
 """The guide's own door (serve._guide, lib/guidebuild.py), and its compile: what is given, what is not, and that the sources that
 stand compile with nothing to say.  What its pages do: page/settings-guide.mjs."""
 import json
+import re
 import shutil
 
 from fn import test
@@ -27,7 +28,6 @@ def _(t):
     t.eq([(pages / p).is_file() for p in ("index.html", ".nojekyll", "site/nav.js", "lib/icons/parseh-192.png", "lib/icons/make.mjs")], [True, True, True, True, False],
          "laid out for the website: its pages, the app's icons, and not the script that draws them")
     t.eq((t.tmp / "html-guide" / "site" / "index.html").exists() or (t.tmp / "html-guide" / "site" / "nav.js").exists(), True, "and Parseh's own are beside it")
-    import re
     asks = [(p.relative_to(pages).as_posix(), x) for p in pages.rglob("*.html") for x in re.findall(r'\s(?:href|src)="(/[^"]+)"', p.read_text(encoding="utf-8")) if not x.startswith("/guide/assets/favicon.svg?")]
     t.eq([len(list(pages.rglob("*.html"))) > 60, asks[:5]], [True, []], "but for the way back to Parseh (\"/\", hidden there) no page asks for an address from the root, so the site stands under any folder's name")
 
@@ -36,9 +36,21 @@ def _(t):
 def _(t):
     t.shelf("guide")
     text = "".join(p.read_text(encoding="utf-8") for p in (t.tmp / "html-guide" / "site").rglob("*.html"))
-    import re
     there = {m.group(1) for w in re.findall(r'<span class="fac[^"]*"[^>]*\sdata-(?:translit|kana)=[^>]*>(<span class="fa[^>]*>)', text) for m in [re.search(r'\slang="([a-z-]+)"', w)] if m}
     t.eq(sorted({k for k, v in json.loads((LOADED["settings_guide"].ROOT / "lib" / "languages.json").read_text(encoding="utf-8")).items() if isinstance(v, dict) and v.get("folder")} - there), [], "each of the languages Parseh teaches is shown with its transliteration")
+
+
+@test("no star of the sources is left round a word on a page")
+def _(t):
+    # the dialect puts no word of the target language in italics (dialect/paragraphs-and-emphasis.html says so, and shows it)
+    t.shelf("guide")
+    out = []
+    for p in (t.tmp / "html-guide" / "site").rglob("*.html"):
+        if p.name in ("paragraphs-and-emphasis.html", "whats-new.html"):
+            continue
+        h = re.sub(r"<(pre|code|script|style|textarea)\b.*?</\1>", "", p.read_text(encoding="utf-8"), flags=re.S)
+        out += [(p.name, x) for x in re.findall(r"\*[^*\n]{0,110}[\u0600-\u06ff][^*\n]{0,110}\*", re.sub(r"<[^>]+>", "", h))]
+    t.eq(out, [], "written bare, or in quotation marks")
 
 
 @test("what the guide's address gives")

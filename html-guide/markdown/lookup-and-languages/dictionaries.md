@@ -124,42 +124,24 @@ help ("sources") gets it only once you press **rebuild the reader**.
 
 ## Written entries (an AI model's) {#written-entries}
 
-Persian, Arabic, Turkish, Hindi and Japanese come with a few thousand
-**written entries** between them (Persian about 2,600, Arabic 2,200,
-Turkish 1,000, Hindi 500, Japanese 350): meanings in English of words,
-phrases, compound verbs and idioms that real sentences use and the
-dictionaries installed do not give. They ship with Parseh; nothing is
-downloaded.
+For {{< written "languages" >}}, Parseh comes with **written entries**: meanings
+in English that an AI model wrote and a second one checked, where real
+sentences use a word in a sense the dictionaries do not give. Nothing is
+downloaded. [Written entries](written-entries.md) has the whole of it: how many
+there are for each language, how the words were chosen, and what they do for
+the glosses.
 
-- **Whose work it is.** An AI model (Claude Sonnet) wrote them for Parseh,
-  from pairs of sentences people translated, and a second (Claude Opus)
-  checked each one, keeping it only where it judged it right and adding a
-  meaning the dictionaries lack. **They are not a published dictionary**,
-  and Parseh never shows one as if a dictionary had it: wherever they
-  appear they stand apart, under their own name, **Written entries (AI
-  model)**, with that credit beside them. They are Parseh's own, under its
-  licence; each quotes one example sentence, whose collection the
-  [licences page](../reference/licences.md) credits.
-- **Where you see them.** In the Dictionary door, as a source of their own
-  after the dictionary in the language's own words and before the
-  dictionaries online. In a book reader's or a video player's dictionary
-  panel, as a block of their own under the dictionary's, headed
-  *Written entries (AI model) — not a published dictionary*: a compound
-  verb is shown only when all its words are in the chunk's sentence. In
-  the **Vocabulary** list, as a dimmed line marked **AI** under a word's
-  meaning, with only the meanings that line does not already give (never
-  in what Copy, TSV or cards take). A book built before a0.8.7 shows them
-  too, with no rebuild. And, where a pack is built with them, in the Words
-  door ([Written entries in the pack](../words/practice-pack.md#written-entries)).
-- **With no dictionary installed.** For these five languages the
-  **dictionary** switch is there even before you get a dictionary: turned
-  on, its panel shows the written entries alone. They do not stand in for
-  a dictionary: Parseh still says that none is installed and where to get
-  one. Without one, a word written in another form than its head (a verb
-  with its endings, a plural) finds no written entry: only a dictionary
-  brings a form back to its head.
-- **What they do not do.** They never gloss a chunk. Parseh's own glossing
-  does not read them.
+In the dictionary panel they are a block of their own, under the dictionary's,
+headed *Written entries (AI model) — not a published dictionary*. A compound
+verb is shown there only when all its words are in the chunk's sentence. A book
+built before a0.8.7 shows them too, with no rebuild.
+
+**With no dictionary installed**, the **dictionary** switch is there all the
+same for these languages, and its panel shows the written entries alone. They
+do not stand in for a dictionary: Parseh still says that none is installed and
+where to get one. Without one, a word written in another form than its head (a
+verb with its endings, a plural) finds no written entry, since only a
+dictionary leads from a form to its head.
 
 ## The switch
 
@@ -169,13 +151,16 @@ downloaded.
 player — after **gloss** and **hover** in a book, after **keep in view** and
 **✱ notes** in the player. The rest of the dictionary's switches, and the way to get one, are in the
 ⚙ panel's **Looking a word up** ([The ⚙ settings of a page](../getting-started/page-settings.md)),
-where **Look words up in a dictionary** is this very switch. Three rules govern it:
+where **Look words up in a dictionary** is this very switch. It is named for
+what it has to look in: with no dictionary for the language it says **Look words
+up in the written entries**, **Show translated sentences** or **Translate the
+line**. Three rules govern it:
 
 - **It is there only when something is behind it.** A reader asks the
   server once, when it opens, whether this language has a dictionary or a
   corpus for its gloss language, and checks whether a translation model is
-  installed for the pair (or, in Persian, Arabic, Turkish, Hindi and
-  Japanese, has [written entries](#written-entries)). With none of these, there is no switch and no
+  installed for the pair (or the language has
+  [written entries](#written-entries)). With none of these, there is no switch and no
   further request. With any one of them, the switch appears, and its
   tooltip names what it will do: *look the words up, show a sentence
   somebody translated, translate the line — where nothing is glossed*,
@@ -285,9 +270,14 @@ the work is getting from one to the other:
 - **A Persian prefix typed apart.** *mi-* and *nemi-* are written with a
   joiner, but often typed with a space; standing alone, they are looked up
   joined to the verb after them, and the panel shows the two as one entry.
+- **A Persian word that can be two.** کتابی is *bookish*, and it is also
+  کتاب with an ending, *a book*. When the dictionary has the word as written
+  and it may also be another word with *-i*, the panel gives both.
 - **Chinese spellings.** A simplified spelling is the word itself, not a
   form of it, and senses belonging to Cantonese or Hokkien are listed after
-  Mandarin's.
+  Mandarin's. One simplified character may stand for two traditional ones: 后
+  is *queen*, and also 後, *after*. The panel, the Dictionary door and the Words
+  door give the two, the commoner one first.
 - **Japanese and Chinese words.** A text written without spaces has to be
   cut before anything can be looked up. Where the chunk has a **word
   line** — the division into words a person checked — each word is looked
@@ -317,12 +307,12 @@ A card made this way is not an entry, and does not look like one:
   page*.
 - **The word as written, an arrow, and the word it was read as**: خونه → خانه,
   with the senses of the formal entry under it.
-- **The reason, in words.** *spoken for خانه (ā said u before a nasal)*. For a
+- **The reason, in words.** "spoken for خانه (ā said u before a nasal)". For a
   word made of several parts the pieces are listed in the order they were read:
-  *خانه + شان + است*.
+  "خانه + شان + است".
 - **A piece that has no formal word is named, not dropped.** The emphatic *-ā*
-  of *نریا*, the redundant *-sh* on a verb, the helper of the progressive in
-  *داره میاد*, which is not offered as "to have".
+  of نریا, the redundant *-sh* on a verb, the helper of the progressive in
+  داره میاد, which is not offered as "to have".
 - **How it is said.** The spoken sound where a rule gives one (*said xune*), or
   where it is known: the commonest verbs are said from their stem, prefix and
   ending (میام, *said mi-yām*), and the commonest words have theirs written down
@@ -332,8 +322,8 @@ A card made this way is not an entry, and does not look like one:
 **Where a word can be read two ways, both are shown**, numbered under a header
 that says so, the likelier first: بده is the verb دادن ("let him give") and بد
 + ه ("it is bad"). Where the two readings are the same verb, it is one card with a second
-line: رفتن is the infinitive, and, *also read as رفتند*, "they went". On a page
-that is speech, رفتم is also *رفته‌ام*, because a perfect is said like its
+line: رفتن is the infinitive, and, "also read as رفتند", "they went". On a page
+that is speech, رفتم is also رفته‌ام, because a perfect is said like its
 simple past.
 
 **What comes first** turns on the page. A word the dictionary knows keeps its
@@ -341,7 +331,7 @@ place: خون stays *blood*, first, in a page of formal prose, and what else it
 could be is one small closed row under the entry, which opens when you press it. The video player
 says its captions are speech, and the review of a transcript says so of what it
 reviews; a book says nothing of its narration. On a page that says it is
-speech, or beside a word that only speech writes (*اونا میگن خون بود*), the
+speech, or beside a word that only speech writes (اونا میگن خون بود), the
 spoken reading is shown as well, and first where the neighbours leave no doubt.
 The one-letter words of chats (ب for به, ک for که, ن for نه) are read only in
 that company: anywhere else a letter is a letter.
@@ -449,15 +439,15 @@ language does not need:
   Arabic*, and so on): Wiktionary's pages for that dialect, through the
   same source and under the same licence as the Arabic one, and small —
   a few megabytes each. It has the words standard Arabic has not:
-  *دلوقتي*, *هلق*, *بزاف*, *شو*, *وين*. Its entries come first and say
+  دلوقتي, هلق, بزاف, شو, وين. Its entries come first and say
   which dialect they are from; the standard dictionary's follow.
 - **with the dialect's own rules**, before Arabic's: what a dialect writes
   onto a word standard Arabic also has — Egyptian and Levantine *b-* of the
-  present (*بيكتب* is *يكتب*), the future's *ha-* or *ḥa-*, Moroccan *ka-*
-  and *ġa-*, the negation's *ma- … -š* (*ماكنعرفش* is *عرف*), the article
-  fused with a preposition or a demonstrative (*عالبيت*, *هالكتاب*,
-  *فالدار*), a pronoun written on with *-l-* (*قولّي*) and a hamza written
-  as a plain letter (*تاكل*, *تقرا*). These work even without the dialect's
+  present (بيكتب is يكتب), the future's *ha-* or *ḥa-*, Moroccan *ka-*
+  and *ġa-*, the negation's *ma- … -š* (ماكنعرفش is عرف), the article
+  fused with a preposition or a demonstrative (عالبيت, هالكتاب,
+  فالدار), a pronoun written on with *-l-* (قولّي) and a hamza written
+  as a plain letter (تاكل, تقرا). These work even without the dialect's
   dictionary, against the standard one.
 
 Measured on sentences written for the purpose and held out from the work
@@ -469,14 +459,14 @@ the order that is right more often: the other way round, the same sets
 give 53–67%.
 
 - **Phrases.** New text in a dialect is cut into phrases with the
-  dialect's own small words — its negation (*مش*, *مو*, *ماشي*), its
-  pronouns and demonstratives (*ده*, *هاد*), *اللي*, the possessive *بتاع*,
-  *تبع*, *مال* or *ديال*, Levantine *عم* and *رح*, Moroccan *غادي* — as
-  well as standard Arabic's, so *مش عارف* stays together and *اللي* opens
+  dialect's own small words — its negation (مش, مو, ماشي), its
+  pronouns and demonstratives (ده, هاد), اللي, the possessive بتاع,
+  تبع, مال or ديال, Levantine عم and رح, Moroccan غادي — as
+  well as standard Arabic's, so مش عارف stays together and اللي opens
   the clause it begins. Whether a word is a verb, a noun or a preposition
   is read from the dialect's dictionary first and the standard one after
-  it, and a word made a verb by the dialect's own prefix (*كيخدم*,
-  *بيشتغل*) is read as a verb. On longer sentences cut by hand, the seams
+  it, and a word made a verb by the dialect's own prefix (كيخدم,
+  بيشتغل) is read as a verb. On longer sentences cut by hand, the seams
   fall in the right place 8 times of 11 in Egyptian, 5 of 9 in Levantine,
   3 of 9 in Gulf and 4 of 8 in Moroccan (standard Arabic's rules alone: 5,
   2, 3 and 0): a help to start from, not a finished cut.
@@ -505,7 +495,7 @@ the dialect has may come back wrong or untranslated.
 
 **The linguistic analysis is not used for a dialect.** Its programs read
 standard Arabic, and their reading of a dialect word is often another
-word's (Gulf *أبي*, *I want*, read as *أب*, *father*): the panel does not
+word's (Gulf أبي, *I want*, read as أب, *father*): the panel does not
 mark a reading *fits this sentence* in a text written in a dialect, new
 text in a dialect is cut into phrases by the rules alone, and its gloss
 prompts carry no analysis.

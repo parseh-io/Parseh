@@ -63,10 +63,10 @@ kept per language in `corpus/<code>.cefr.txt`, never synced, and **Remove
 the list** takes the names away again.
 
 **Grammar words are not among them.** Articles, and the particles that no
-sentence translates on their own (Japanese *は*, *を*, Persian *را*), are
+sentence translates on their own (Japanese *は*, *を*, Persian را), are
 left out of every level: you meet them in every sentence anyway. A
 preposition is taught where its sentences translate it as the dictionary's
-entry for it says: Persian *به* is *to*, *با* *with*, *برای* *for*, English
+entry for it says: Persian به is *to*, با *with*, برای *for*, English
 *with* is *con*, and *senza* (without) and *sotto* (under) stay as before.
 
 **A level is shown only when it has enough words** with three sentences or

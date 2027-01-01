@@ -38,6 +38,9 @@ In the app the panel opens from **Gloss a stretch** in the ⚙'s first theme.
 It lies under the captions, or over the video when the device is held
 sideways, so that the captions stay free to be pressed.
 
+A meaning with dots under it is one Parseh was not sure of: point at it, or tap
+it, to read why ([The dotted line](../books/glossing-with-parseh.md#not-sure)).
+
 ## A review by an AI assistant
 
 Where Parseh glossed a video's captions itself, an assistant of yours can read its glosses.

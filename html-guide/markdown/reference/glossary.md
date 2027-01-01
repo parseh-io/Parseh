@@ -31,7 +31,7 @@ Target language
 : The language being learned: `"language"` in a `book.json` or
   `video.json`, `target:` in a studio document's front matter, one of the
   registry's codes (`fa`, `ar`, `it`, `ja`, `fr`, `de`, `tr`, `en`, `hi`,
-  `es`, `zh`). Content that names none is Persian, the toolbox's first
+  `es`, `zh`, `ca`). Content that names none is Persian, the toolbox's first
   language.
 
 ## Books and videos
@@ -216,10 +216,21 @@ Reading help
   reading-help page, in Settings, with **Get it**; none of them is a gloss, and none goes into
   a book unless you put it in the chunk's fields and save.
 
+Gap
+: A word of a translated sentence whose English there is none of the
+  meanings a dictionary gives. The words with the most gaps are the ones
+  [written entries](../lookup-and-languages/written-entries.md) are made for.
+
 Sources sidebar
 : **⊕ sources**, beside the fields of the chunk editor: the reading help
   for the chunk being edited, with buttons that put a romanisation, a
   sense or a whole entry into the fields — for you to correct and save.
+
+Written entry
+: A meaning in English that an AI model wrote, and a second one checked,
+  for a word whose meaning the dictionaries do not give. It is always shown
+  as such, never as a dictionary's ([Written
+  entries](../lookup-and-languages/written-entries.md)).
 
 ## The studio
 
@@ -347,8 +358,8 @@ Browser | Mobile
   (**As an app**, on the mobile hub).
 
 Door
-: One of the ways in on the hub: Books, Videos, Studio, Exercises, Words,
-  Review later, and the wide ones below them — Anki, the clip tray, the
+: One of the ways in on the hub: Books, Videos, Texts, Words, Dictionary,
+  Studio, Exercises, Review later, and the wide ones below them — Anki, the clip tray, the
   reading help, Settings.
 
 Environment

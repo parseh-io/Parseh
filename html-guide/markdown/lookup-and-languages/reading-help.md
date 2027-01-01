@@ -54,6 +54,30 @@ is a tool of the page a video is added on, and it has a page of its own in
 Settings, a door beside this one: [Speech to text](speech-to-text.md). This
 page carries one line pointing to it, and nothing else of it.
 
+## What Parseh glosses with: a card per pair {#pair-card}
+
+At the top, **Glossing by Parseh** has a card for each pair of languages you
+have a book, a video or a text in. It answers one question: does this computer
+have what Parseh needs to [gloss that pair by
+itself](../books/glossing-with-parseh.md), and if not, what is missing?
+
+Each part has its line, with what it adds and **installed**, or a button with its
+size: the dictionaries, the word analyzer, the translated sentences, the
+translators (two for most pairs) and the sentence model. A last one, the writing
+model, [is optional](#a-writing-model-from-its-card).
+
+**Install what this pair needs** gets everything that is missing in one press. It
+first says what that is and how big, and waits for **Install them**. Under the
+parts, the card says:
+
+- **how a text is glossed now**, with what is here;
+- **how good the glosses were** when Parseh was measured on the pair, with everything installed. A pair nobody measured says so;
+- **how long a page takes** on this computer, once one was glossed here.
+
+With everything here it says *Everything this pair needs is installed*. In the
+app the card only shows what your computers have: the app glosses nothing
+itself.
+
 ## A card per language
 
 **Your languages** come first: every language you have a book or a video
@@ -127,8 +151,7 @@ Each has a page of its own in this guide:
 
 ## A writing model, from its card
 
-At the top of the page, each pair's card lists the parts Parseh's own
-glossing uses. The last, **Writing model**, is optional and has a button of
+The last part on a [pair's card](#pair-card), **Writing model**, is optional and has a button of
 its own: **Install what this pair needs** does not bring it in, because it
 makes glossing slower and no pair's measure was made with it. Its step names
 the two things it is made of, the model's file and the program it runs in,
@@ -160,7 +183,7 @@ Its state is a pill with a sign and a word, never a colour alone:
 Persian's card has one more row: **Sounds of words the dictionary lacks · KaamelDict**, about 10 MB to download and
 12 MB once built. KaamelDict is a list of how 116,000 Persian words are said, made at Sharif University of
 Technology; it has no meanings. With it, a word Parseh's dictionary does not hold, or holds without its sound —
-*ادوارد*, *حیفا* — is said all the same:
+ادوارد, حیفا — is said all the same:
 
 - **in a book's and a video's dictionary panel**, and on a phone's sheet: the sound, then a small outlined label,
   **sound from KaamelDict**, then *no meaning: not in Parseh's dictionary*. A word it says two ways gives the first,
@@ -281,6 +304,7 @@ Turkish dictionary needs about 737 MB free while it is fetched and built, and
 | **Stop** | Stops a download on its way. What had come is kept: **Start again** fetches only the rest, where the source allows it. |
 | **Start again** | On a stopped or failed row: gets it again, from where it stopped when it can. |
 | **Rebuild** | Fetches it again and builds it afresh — Wiktionary's edits of the past year, the sentences Tatoeba has gained since, the index a newer Parseh writes. The new file is built **beside** the old one and moved over it only when it is whole, so a rebuild that stops half-way leaves the old one working. A translation model has none: it is a fixed version and would come back identical. |
+| **Cut them again** | On Chinese or Japanese sentences that an older Parseh cut into words: cuts them again as today's does, with nothing to download ([why](../words/practice-pack.md#when-the-pack-is-out-of-date)). |
 | **Remove…** | Asks first, in the row — *Remove the Turkish dictionary? It frees 306 MB; getting it back is a 431 MB download.* — then deletes the file (a model: its folder). It is refused while that same thing is being fetched. Nothing else changes: books, videos, glosses and cards never depended on it. |
 | **Get everything for Turkish** / **Get the rest** | Says first what it will fetch and what that costs in all, then fetches each thing the language can have and does not, one after another. |
 | **Stop getting everything** | Stops the one on its way and leaves the rest out. |

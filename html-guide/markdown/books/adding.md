@@ -77,6 +77,14 @@ the text is cut, under **Cut the text into**:
   (*no German dictionary is installed …*) and where to get what is missing
   (**Settings → Reading help**). The same note follows **Add it**.
 
+  **An expression stays in one piece.** An idiom, a compound verb or a name
+  that the dictionary knows is not cut in two: Turkish *yardım etmek*, "to
+  help", is one chunk. This holds with a [word
+  analyzer](../lookup-and-languages/linguistic-analysis.md) and without one.
+  Without one Parseh goes by the dictionary and by lists of its own, so now and
+  then it still gets one wrong. A full stop after an abbreviation (*Mr.*,
+  *dott.*) does not end the sentence.
+
 Either way, any chunk can be re-cut later in the reader
 ([Cutting and joining chunks](doc:Cutting and joining chunks)).
 

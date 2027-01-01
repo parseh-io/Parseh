@@ -50,9 +50,19 @@ needed but a dictionary:
   meanings, or makes a phrase read naturally, but only the jobs it has shown,
   on this computer, that it does well for the language. [Models](../lookup-and-languages/models.md).
 
+In some languages Parseh brings meanings of its own for words the dictionaries
+explain badly: the [written entries](../lookup-and-languages/written-entries.md#glosses).
+Nothing has to be installed for them.
+
 A word the bilingual dictionary lacks is often explained in the language's own
 dictionary. Parseh translates that explanation and takes the word's meaning
 from it, and it finds by it which words of the translation are that word's.
+
+**What the translation of the sentence settles.** With a translator installed, Parseh also uses what it says to choose:
+
+- **Between two words written alike.** Persian بکشید is "pull" or "kill": the one the translation says is taken.
+- **Between a name and a word.** تام is "complete" in the dictionary, and "Tom" where the translation has Tom.
+- **Between an expression and its words.** A translator may say گرگ و میش, "twilight", word for word: "the wolf and the sheep". Parseh does not take such a line.
 
 Where the sources agree it takes that meaning; where only one speaks, the
 meaning is still written and the vocabulary line is left empty. A meaning
@@ -117,9 +127,21 @@ glosses it would replace, and **Replace N glosses** writes them; **keep
 the old glosses** throws the new ones away. Stopped before that, nothing
 has been replaced.
 
-**What it writes is not marked differently.** Its glosses are glosses like
-any others, in the same fields. The book keeps, out of sight, which way and
-which level wrote each chapter.
+**What it writes looks like any other gloss.** It is in the same fields. The
+book keeps, out of sight, which way and which level wrote each chapter. The one
+difference is a dotted line, where Parseh was not sure.
+
+## The dotted line: Parseh was not sure {#not-sure}
+
+A meaning with **dots under it** is one that Parseh wrote and was not sure of.
+Point at it, or tap it, to read why: *Parseh was not sure of this gloss: the
+translations do not say it.* The same line stands in a video, in a
+[text](../texts/_index.md) and in the [Dictionary
+door](../lookup-and-languages/dictionary-door.md).
+
+- **It goes when the gloss is looked at.** Correct the chunk yourself, or have an assistant review it, and the line is gone.
+- **No line does not mean sure.** It only means that Parseh noticed nothing. Without a translator it notices very little.
+- **It is not the line of Review later.** That one is yours, and stands under the text; this one stands under the meaning.
 
 ## A review by an AI assistant
 

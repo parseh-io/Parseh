@@ -157,7 +157,7 @@ the book or the video it is in, with its language and count. The list has the
 same tools — **Test myself**, **Copy the list**, **✕** — and every chunk's **▶**
 opens the book or the video **at that chunk**, with the list open on it.
 
-![The hub's Review later door, with the number of chunks flagged](../getting-started/shots/hub-later.png){width=60 align=center}
+![The hub's Review later door, with the number of chunks flagged](../getting-started/shots/hub-later.png){width=25 align=center}
 
 ![The Review later page: two books and a video, each with its chunks](shots/later-hub.png)
 

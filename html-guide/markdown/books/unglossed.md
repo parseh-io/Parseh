@@ -65,11 +65,20 @@ When the word on the page is not the headword, a line says how it was
 reached (*found without the marks and the case*, for instance), which is
 the line that teaches. A verb carries a line of its
 principal parts. A word it cannot find says what it tried: *not found
-(tried …)*. At the foot, the source and its licence. **Open in the Dictionary**
+(tried …)*. At the foot, the source and its licence.
+
+**How the word is read here** is beside the word: the sound this form has in this sentence. Persian مرد
+is *mard*, "man", in one sentence and *mord*, "died", in another. Where the sentence does not settle it, the sound is
+followed by *most likely* and the others it may be; a word no source gives is read by its letters, and says *a guess,
+by its letters*. English is given in the phonetic alphabet. The other languages in Latin letters have no such line. The same line is in the
+panel of a video, in a phrase's card in [Texts](../texts/_index.md), and under a word you tap in
+[Words](../words/studying.md#after-the-answer).
+
+ **Open in the Dictionary**
 under a word opens that word in Parseh's Dictionary with its sentence, so it can
 tell which word it is: a new tab on a computer, a sheet over the book in the app.
 A book made before Parseh a0.8.7 has it too, with no new reader made; only the
-row of a word group (a compound such as *تماس گرفتن*) has it only after
+row of a word group (a compound such as تماس گرفتن) has it only after
 **rebuild the reader**, in the bar at the top of the book.
 
 **a machine's reading of the sentence — not a gloss.** The whole sentence
@@ -107,7 +116,7 @@ you to read or take. For each word or unit of the chunk:
 - **The unit.** The word, or the unit it belongs to — an idiom, a compound
   verb — with its sound and its dictionary form. A unit of two words is
   *one unit of 2 words*; one whose pieces lie apart, *one unit in 2 pieces*
-  (*گردن … زد*). A unit cut across two chunks is shown once from either, and
+  (گردن … زد). A unit cut across two chunks is shown once from either, and
   says where its other piece is: its meaning and its vocabulary line go on
   the chunk of its first piece.
 - **The meaning chosen**, with the endings named after a dot — *to kill ·

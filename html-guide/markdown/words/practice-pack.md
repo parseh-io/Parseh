@@ -80,6 +80,34 @@ While the card offers **Get the sentences again…** it does not offer
 too, and a line under the button says so. Once fetched, the page says how many sentences each collection gave, and
 the pack's card how many of them it uses.
 
+## What this deck needs {#what-this-deck-needs}
+
+The card **What this deck needs**, on the pair's page, lists every part a pack is made with. Each part says what it is
+for and whether it is here. One that is missing has its button, with its size.
+
+![The card What this deck needs of an Italian pack: Get everything and build again with the whole size, then the dictionary, the sentences, the frequency list and the pictures, each with what it is for and its button, and the analyzer and the sentence model as optional](shots/words-needs.png){width=70 align=center}
+
+| Part | What it is for |
+|---|---|
+| **The dictionary** | puts the forms of a word under one entry, and gives its meanings and examples |
+| **Sentences with a translation** | the words, their levels and the exercises are made from them. They are the only part a pack cannot do without |
+| **A frequency list** | ranks the words as people say them ([Levels and topics](levels-and-topics.md)) |
+| **A list of sounds** | says how a word is read where the dictionary does not. Only some languages have one |
+| **Pictures** | ARASAAC's pictograms. They are got once the pack is built, because the pack says which ones |
+| **The word analyzer**, **the sentence model** | each is a choice of yours, with a link to its page in Settings |
+
+A pair without English has some parts more ([A pair without English](#without-english)).
+
+**Get everything and build** gets all that is missing, one part after another, and then builds the pack. A sheet first
+says what it will get and how much that is. You can leave the page. **Stop** keeps what has come, and after a restart
+it goes on. Two things it does not do:
+
+- **It never gets again what is here.** A dictionary or sentences fetched by an older Parseh have a button of their own.
+- **It does not install the analyzer or the sentence model.** Those you choose yourself.
+
+What cannot be had is left out, and the part says so. On another device the card is not there, because packs are built
+on a computer.
+
 ## Building the practice pack
 
 The sentences of a large pair weigh a lot, and the door needs little of
@@ -88,16 +116,12 @@ word, its forms, its level, its topics, its translations, and the best few
 sentences that hold it, each with where it came from.
 
 Press **Build the practice pack**. A bar follows the build, and the
-**Working…** indicator shows it on every page. It takes seconds to a few
-minutes, once:
+**Working…** indicator shows it on every page.
 
-| Pair | Sentence pairs | Build | Pack |
-|---|---|---|---|
-| Italian–English | about 720,000 | 18 s | 29 MB |
-| Japanese–English | about 280,000 | 14 s | 48 MB |
-| Persian–English | about 8,500 | 2 s | 4 MB |
-
-(measured on one computer; yours may be slower.)
+**How long it takes** depends on the pair and on what is installed: minutes for a small pair, hours for a large one
+built with the word analyzer and the sentence model. Above the button, the card says how long it takes **on your
+computer**: as long as the last build of this pack took there, with as many sentences as there are now. Before the
+first build it says that the time is not known yet.
 
 A build stopped by a restart starts again on its own. When it is done the
 card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
@@ -115,8 +139,8 @@ not named.
 **The pack is built from what is installed**, and gains from each:
 
 - **a dictionary** of the language (the reading help's) groups the forms of
-  a word under one headword (a Persian spoken form it does not hold — *نشیم*
-  — goes under the word the reading help's spoken pass reads in it, *شدن*,
+  a word under one headword (a Persian spoken form it does not hold — نشیم
+  — goes under the word the reading help's spoken pass reads in it, شدن,
   rather than under whatever taking its endings off would reach), gives its
   meaning, adds Wiktionary's example
   sentences and lets the senses of a word be told apart. For the commonest
@@ -203,7 +227,7 @@ pack is built again from the new sentences afterwards, as above.
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
 
-The same holds for the [written entries](../lookup-and-languages/dictionaries.md#written-entries)
+The same holds for the [written entries](../lookup-and-languages/written-entries.md)
 a pack was built with: if a new version of Parseh brings more of them, or
 changed ones, the card says *The pack is behind: the written entries (an
 AI model's) were enlarged or changed after the pack was built*, with
@@ -221,6 +245,16 @@ across the new pack: a word keeps its schedule and its answers when a
 sentence of it moves, is ranked lower or goes, when a meaning is added or
 taken away, or when the word loses its picture, and a sentence you marked
 bad stays bad.
+**A pack made before Parseh changed.** A pack built since a0.8.11 remembers what it was made with. When a new
+version of Parseh has other tables for the language, other rules, or other lists of everyday speech, the card says
+which of them changed, with **Build it again**. Only the computer that built the pack says this.
+
+**Chinese and Japanese sentences cut by an older Parseh.** These languages write no spaces, so Parseh cuts each
+sentence into words. Since a0.8.11 it cuts them better: *都知道*, "all know", is no longer read as *都知*, a title, and
+*道*. This needs the word cutters of the two languages, which Parseh's installation brings. Where the sentences
+were cut the old way, the card says so, with **Cut them again**; the row of these sentences in **Settings → Reading help** has the same button. Nothing is downloaded. **Stop** keeps what is done, and the pack is built again
+after.
+
 **Words no source reads.** The pair's page of a Persian or Arabic pack
 says how many of its sentences have a word that no source reads and, for a
 pack built since a0.8.5, what share of its words that is. The
@@ -246,8 +280,8 @@ you have is used until the new one is whole. Then build the pack again.
 
 ## Written entries (AI model) in the pack {#written-entries}
 
-For Persian, Arabic, Turkish, Hindi and Japanese, Parseh has
-[written entries](../lookup-and-languages/dictionaries.md#written-entries):
+For {{< written "languages" >}}, Parseh has
+[written entries](../lookup-and-languages/written-entries.md):
 meanings an AI model wrote and a second one checked, for words whose
 meaning in real sentences the dictionary does not give. A pack can be
 built with them in two ways: a word they bring is **on**, a meaning they
@@ -267,6 +301,24 @@ learner would notice).
 Either way the entries themselves are shown under their own heading,
 *Written entries (AI model) — not a published dictionary*, after the
 dictionary's.
+
+## Having the meanings reviewed {#meanings-reviewed}
+
+Parseh chooses each word's meanings by rules, and some come out wrong. Under the pack, the card says how many meanings
+it is unsure of: those the dictionary does not give, or gives late, and that hardly any sentence shows. An AI
+assistant of yours can read them and correct them.
+
+1. Press **Have an AI assistant review the meanings…**.
+2. Choose how much it reads: only the doubtful meanings a word is taught with **first**, or **every** doubtful one. Each
+   choice says how many they are and about how many tokens they cost.
+3. Go on as in a [review of a book's glosses](../studio/skills.md#a-review-of-parsehs-glosses): prepare the folder, give
+   the request to the assistant, and take the answers in.
+
+A meaning may come back corrected, or taken away where the word's right meaning is taught already. The page lists each
+change with **Take back**, and so does the word's own page.
+
+**The corrections are yours.** They stay when the pack is built again or deleted, they go to your other devices with
+the sync, and what you learned of the word does not change.
 
 ## Deleting the pack
 
@@ -292,7 +344,7 @@ it builds, the build gets:
   English–Italian, got as **Get the sentences** gets them on those pairs' own pages: a collection you left out there
   is left out here too.
 - **The English dictionary.** Its translation tables list the words of many languages under one English meaning
-  (*سفارش دادن* and *ordinare* under *to order*), so they name a word's meanings in the other language.
+  (سفارش دادن and *ordinare* under *to order*), so they name a word's meanings in the other language.
 - **The dictionary of the language of the meanings.** For Persian glossed in Italian, the Italian dictionary: its
   word forms let a translation's *devo*, *mani* or *libri* count as forms of the meanings the English tables name.
 
