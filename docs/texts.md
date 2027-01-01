@@ -185,7 +185,7 @@ seam, agreed with the Dictionary door's lane:
 
 ```python
 import texts
-texts.split(text) -> [[sentence, ...], ...]               # paragraphs of sentences, the draft's own cut
+texts.split(text, code) -> [[sentence, ...], ...]               # paragraphs of sentences, the draft's own cut
 texts.chunks(sentences, code, variety=None) -> [[chunk, ...], ...]   # THE cut: as a book added and glossed by Parseh
 texts.sentence_hash(code, gloss, s) -> "a1b2…"            # 20 hex
 texts.sentence(code, gloss, s) -> record or None          # the store, by the hash

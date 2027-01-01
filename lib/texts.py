@@ -2,7 +2,7 @@
 """TEXTS AND THE SENTENCE STORE (a0.8.7, part B; the contract is docs/texts.md).
 
     import texts
-    texts.split(text) -> [[sentence, ...], ...]          # paragraphs of sentences, as a new book's draft cuts them
+    texts.split(text, code) -> [[sentence, ...], ...]          # paragraphs of sentences, as a new book's draft cuts them
     texts.chunks(sentences, code, variety=None) -> [[chunk, ...], ...]
                                                         # each sentence in sense groups, by THE cut a book added and
                                                         # glossed by Parseh gets: lib/draft.py _cut_all (the analyzer's
@@ -43,12 +43,13 @@ _LOCK = threading.RLock()
 WAY = "phrase"          # sense groups (chunker.WAYS); a book's own default is one chunk a sentence
 
 
-def split(text):
+def split(text, code=None):
     """The text as paragraphs of sentences, the draft's own cut: a blank line ends a paragraph (a text with none is
-    taken a line to a paragraph), a run of terminators ends a sentence."""
+    taken a line to a paragraph), a run of terminators ends a sentence, and an abbreviation of the text's language
+    (`code`) ends none; with no code, one of any language (draft.sentences)."""
     out = []
     for p in draft.paragraphs(text or ""):
-        ss = draft.sentences(p)
+        ss = draft.sentences(p, code)
         if ss:
             out.append(ss)
     return out
@@ -169,16 +170,16 @@ def _read(p):
 _ID = re.compile(r"[0-9a-f]{12}")
 
 
-def _title(text):
+def _title(text, code):
     t = re.sub(r"\s+", " ", text or "").strip()
-    first = (split(text) or [[t]])[0]
+    first = (split(text, code) or [[t]])[0]
     t = " ".join(first[:2]) if first else t
     return t if len(t) <= 60 else t[:59].rstrip() + "…"
 
 
 def _paras(text, code, gloss, variety):
     c = code_of(code, variety)
-    return [[sentence_hash(c, gloss, x) for x in para] for para in split(text)]
+    return [[sentence_hash(c, gloss, x) for x in para] for para in split(text, c)]
 
 
 TEXT_MAX = 20000                        # characters: a text is something short; a longer one is a book (Add a book)
@@ -198,7 +199,7 @@ def new_text(text, code, gloss, variety=None, title=None):
     rec = {"v": TEXT_V, "id": secrets.token_hex(6), "code": languages.get_or_default(code).code,
            "variety": (variety or None) and (variety.strip().lower() if languages.get_or_default(code).variety_of(
                variety) else None),
-           "gloss": gloss, "title": (title or "").strip() or _title(text), "made": now, "changed": now,
+           "gloss": gloss, "title": (title or "").strip() or _title(text, code), "made": now, "changed": now,
            "text": text, "paras": _paras(text, code, gloss, variety)}
     with _LOCK:
         _write(os.path.join(STORE, folder_of(code, rec["variety"]), rec["id"] + ".json"), rec)
@@ -225,7 +226,7 @@ def change_text(folder, tid, text=None, title=None, code=None, variety=None, glo
         if text is not None:
             rec["text"] = _short(text)
         if title is not None:
-            rec["title"] = title.strip() or _title(rec["text"])
+            rec["title"] = title.strip() or _title(rec["text"], rec["code"])
         rec["paras"] = _paras(rec["text"], rec["code"], rec["gloss"], rec.get("variety"))
         rec["changed"] = time.time()
         new = folder_of(rec["code"], rec.get("variety"))
@@ -266,7 +267,7 @@ def list_texts():
 def text_sentences(rec):
     """[(hash, sentence)] of a text, in order."""
     c = code_of(rec["code"], rec.get("variety"))
-    return [(sentence_hash(c, rec["gloss"], x), x) for para in split(rec.get("text") or "") for x in para]
+    return [(sentence_hash(c, rec["gloss"], x), x) for para in split(rec.get("text") or "", c) for x in para]
 
 
 # ------------------------------------------------------------------ the sentence store

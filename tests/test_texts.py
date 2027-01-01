@@ -30,6 +30,17 @@ class Cut(unittest.TestCase):
         t = "Sono qui. Tu dove sei?\n\nDomani vado a Roma."
         self.assertEqual(texts.split(t), [["Sono qui.", "Tu dove sei?"], ["Domani vado a Roma."]])
 
+    def test_an_abbreviation_is_the_texts_own_languages(self):
+        """Hz. is a title in Turkish and a unit in English: each text is cut by its own language's words."""
+        en, tr = "It hums at 50 Hz. The end.", "Burada Hz. Ali var. Son."
+        self.assertEqual(texts.split(en, "en"), [["It hums at 50 Hz.", "The end."]])
+        self.assertEqual(texts.split(tr, "tr"), [["Burada Hz. Ali var.", "Son."]])
+        for code, t, want in (("en", en, 2), ("tr", tr, 2)):
+            self.assertEqual(len(texts.text_sentences({"code": code, "gloss": "it", "text": t})), want)
+            self.assertEqual([len(p) for p in texts._paras(t, code, "it", None)], [want])
+        self.assertEqual(texts._title(tr, "tr"), tr)
+
+
     def test_chunks_go_through_the_drafts_own_cut_by_sense_groups(self):
         seen = []
 
