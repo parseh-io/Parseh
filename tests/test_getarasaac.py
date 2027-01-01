@@ -386,6 +386,18 @@ class Fresh(Tree):
         self.build(("en",), 300)
         self.assertEqual(len(self.fake.requests), asked)
 
+    def test_the_lists_alone_are_all_a_practice_pack_is_built_from(self):
+        """a0.8.11, the ready-made packs: the words and the records, no picture, and an install that says it is not whole."""
+        self.build(("en", "fr"), 300, lists_only=True)
+        self.assertEqual(self.fake.count(PICTURE), 0)
+        self.assertEqual(ga.locales_here(), ["en", "fr"])
+        self.assertTrue(ga.words("fr") and ga.facts())
+        self.assertFalse(ga.manifest()["complete"])
+        self.assertTrue(os.path.isfile(ga.licence_path()))
+        self.build(("en", "fr"), 300)                   # and the pictures come when somebody asks for them
+        self.assertTrue(ga.manifest()["complete"])
+        self.assertGreater(self.fake.count(PICTURE), 0)
+
     def test_adding_a_language_fetches_its_list_and_no_picture(self):
         self.build(("en",), 300)
         before = self.fake.count(r"/pictograms/\d+/")
