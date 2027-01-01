@@ -12143,15 +12143,21 @@ def main():
         # a backup of Words or Texts being put back when Parseh was stopped is undone whole, before a page or the
         # sync's first scan can see half of it (a0.8.11, lib/storeswap.py)
         import storeswap
-        # (the dictionary's and the reviews' too: read without loading the modules that keep them)
+        # (the dictionary's and the reviews' too.  Each folder is looked at without loading the modules that keep it: they
+        # are loaded only where a change was cut off, for their locks, since another Parseh may be at it right now)
         loaded = {n: sys.modules[n] for n in ("dictdoor", "glossreview") if n in sys.modules and not lazymod.pending(sys.modules[n])}
-        for shelf_dir in (sync_shelves["words"], sync_shelves["texts"],
-                          (loaded["dictdoor"].STORE if "dictdoor" in loaded else None) or os.path.join(HERE, "dictionary"),
-                          loaded["glossreview"].STORE if "glossreview" in loaded else os.path.join(HERE, "review")):
-            n = storeswap.recover(shelf_dir)
-            if n:
-                print("!! a backup being put back was cut off: %d file(s) of %s are as they were before it"
-                      % (n, os.path.basename(shelf_dir)), flush=True)
+        for what, shelf_dir in (("words", sync_shelves["words"]), ("texts", sync_shelves["texts"]),
+                                ("dictionary", (loaded["dictdoor"].STORE if "dictdoor" in loaded else None) or os.path.join(HERE, "dictionary")),
+                                ("reviews", loaded["glossreview"].STORE if "glossreview" in loaded else os.path.join(HERE, "review"))):
+            if storeswap.cut(shelf_dir):
+                try:
+                    dictdoor._AT["root"] = HERE
+                    undone = wordsbackup.recover() if what == "words" else textsbackup.recover() if what == "texts" else \
+                        otherstores.recover(what, shelf_dir)
+                    if undone:
+                        print("!! " + storeswap.said(shelf_dir, undone), flush=True)
+                except Exception as e:              # noqa: BLE001 -- the other stores are looked at all the same, and sync starts
+                    print("!! a backup cut off in %s could not be undone: %s" % (shelf_dir, e), flush=True)
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change --
         # since a0.7.5 after the bind, in sync_after_bind (AFTER_BIND); here
