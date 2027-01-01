@@ -4,6 +4,7 @@
     python3 -m unittest tests.test_choose_job
 
 The two installs are driven by tests/app_words_chose.mjs; here, the rules without a second install."""
+import tempfile
 import threading
 import time
 import unittest
@@ -12,6 +13,7 @@ from unittest import mock
 import paths; paths.put()                       # noqa: E401,E702
 import appmode                                  # noqa: E402
 import glosspage                                # noqa: E402
+import synclog                                  # noqa: E402
 import syncjobs                                 # noqa: E402
 
 Q = {"code": "fa", "gloss": "en", "text": "خفه", "sentence": "بهتر است خفه شد.", "at": 9}
@@ -21,7 +23,9 @@ PC = {"id": "pc", "name": "Desk", "reachable": True, "can": True, "accepts": Tru
 class Asked(unittest.TestCase):
     def setUp(self):
         self.doc = {"asked": {}, "doing": {}}
-        for p in (mock.patch.object(syncjobs, "_doc", lambda: self.doc), mock.patch.object(syncjobs, "_save", lambda: None),
+        d = tempfile.TemporaryDirectory()               # this install's identity is made here, never in config/sync
+        self.addCleanup(d.cleanup)
+        for p in (mock.patch.object(synclog, "HOME", d.name), mock.patch.object(syncjobs, "_doc", lambda: self.doc), mock.patch.object(syncjobs, "_save", lambda: None),
                   mock.patch.object(syncjobs, "wake", lambda: None),
                   mock.patch.object(syncjobs, "switches", lambda: {"send": True, "accept": False})):
             p.start()
