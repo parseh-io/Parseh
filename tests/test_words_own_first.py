@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """YOUR OWN BOOKS FIRST, AND THE SENTENCE AND THE WORD DRAWN (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md).
 
-  A  the builder keeps up to OWN_KEEP of a word's chunks beside its capped sentences, one of each book or video
-     before a second of any, none of a book left out; the word's collection sentences are the same with or without a
-     shelf; the pack records what it read of the shelf, and a pack whose shelf moved is behind, naming the book;
+  A  the file beside a pack (lib/wordown.py, a0.8.11) keeps up to OWN_KEEP of a word's chunks beside its capped
+     sentences, one of each book or video before a second of any, none of a book left out; the word's collection
+     sentences are the same with or without a shelf; the server's background follows the shelf with no build, and two
+     Parseh on one folder leave one whole file;
   B  the sentence is drawn along one list (not shown lately first; his books, then the collections, Wiktionary,
      pivots, solos), PICK_FALL ** place; seeded; a book's sentence at every "lowest source";
   C  the next new word is drawn among the lowest level, 1 / (place + NEW_SPREAD); a review is drawn among those due,

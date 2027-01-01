@@ -123,5 +123,55 @@
   "reddens": [
    "a build never opens it"
   ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: changed a step at a time, the file is the one made whole",
+  "file": "lib/wordown.py",
+  "from": "*(ks for x, ks in now.items() if x not in were))",
+  "to": "*())",
+  "reddens": [
+   "the rows of sent"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/glosslexicon.py",
+  "from": "                n += votes.get(trans, 0)\n",
+  "to": "",
+  "reddens": [
+   "its meaning has the pack's sentences and the person's"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/glosslexicon.py",
+  "from": "parts += [\"own=%d\" % step] if step else []",
+  "to": "pass",
+  "reddens": [
+   "and the word is compiled again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/wordown.py",
+  "from": "    return int(math.log(n / VOTES_FROM, 1.5)) + 1 if n >= VOTES_FROM else 0",
+  "to": "    return n if n >= VOTES_FROM else 0",
+  "reddens": [
+   "one more chunk compiles nothing again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a text written without spaces is cut once, whatever changes after",
+  "file": "lib/wordown.py",
+  "from": "        keep_cuts()\n",
+  "to": "",
+  "reddens": [
+   "and it alone is cut again"
+  ]
  }
 ]

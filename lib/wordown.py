@@ -23,9 +23,11 @@ never introduces it.
 
 Standard library only."""
 import bisect
+import collections
 import contextlib
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -80,6 +82,10 @@ CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT
                        at INTEGER NOT NULL, len INTEGER NOT NULL);
 -- what to add to a word's `nsent`: its sentences here, less the chunks an older pack carries inside
 CREATE TABLE more (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
+-- how many glossed chunks of the titles in use give a word this meaning of the pack's: what the glosser hears (said_of)
+CREATE TABLE vote (key TEXT NOT NULL, trans TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (key, trans));
+-- a text in a language written without spaces, cut into words once: side 'src' (corpus.words_of) or 'dst' (GlossIndex)
+CREATE TABLE cut (side TEXT NOT NULL, text TEXT NOT NULL, got TEXT NOT NULL, PRIMARY KEY (side, text)) WITHOUT ROWID;
 CREATE INDEX chunk_ix ON chunk(topic);
 CREATE INDEX has_ix ON has(key);
 CREATE INDEX has_chunk_ix ON has(chunk);
@@ -251,6 +257,7 @@ class Deck(wordpack._Placing):
         self._char_cache, self._fold_cache, self.apart, self.why = {}, {}, {}, None
         self.dict_here = lookup.available(self.L.code)
         self.gloss_cut = self.G.spaced or lookup.available(self.G.code)
+        self.cuts = {}                          # a text of a language without spaces -> its words (kept in the file: _cuts)
         self.words = _Of(self._word)
         self.keys = _Of(self._keys)             # a folded form -> (the pack's words it is, whether it is surely theirs)
         self.form_key = _Of(lambda f: (self.keys[f][0] or (None,))[0])
@@ -343,8 +350,13 @@ class Deck(wordpack._Placing):
         """The folded words of a text as the pair's corpus was cut, each once, in order; in a language written without
         spaces and with no dictionary here, by the pack's own forms."""
         import corpus
-        if self.L.spaced or self.dict_here:
+        if self.L.spaced:
             return corpus.words_of(self.L.code, text, cut=self.cut)
+        if self.dict_here:
+            got = self.cuts.get(text)
+            if got is None:
+                got = self.cuts[text] = "\x1f".join(corpus.words_of(self.L.code, text, cut=self.cut))
+            return got.split("\x1f") if got else []
         import wordgen
         got = (self.fold(p) for p in wordgen.build_pieces(self.c, self.L.code, text, known=self._known_piece))
         return list(dict.fromkeys(f for f in got if f))
@@ -602,6 +614,7 @@ class Deck(wordpack._Placing):
         bags = [b for b in (frozenset(k["words"]) for k in kept) if b]
         for s in chunks:
             s["trans"], s["hit"] = self.meaning(w.key, s["dst"])
+        self.votes = collections.Counter(s["trans"] for s in chunks if s["trans"])
 
         def order(s):
             return not s["trans"], not s["whole"], s["n"] < mn, s["score"], s["ref"]
@@ -664,7 +677,8 @@ def _ref(topic, place):
 def _read_title(deck, o, topic, items):
     """A book's or a video's glossed chunks written into the file `o` as they are now, its older rows gone first
     -> the words of the pack whose sentences may change by it."""
-    touched = _forget(o, topic)
+    were = _chunks_of(o, topic)
+    _forget(o, topic)
     lacks, seen, prev_end = {}, set(), True
     lens, L = deck.lens, deck.L
     cased = not L.noun_capitals
@@ -712,7 +726,6 @@ def _read_title(deck, o, topic, items):
         for k, f, sure in here:
             if f:
                 o.execute("INSERT INTO has VALUES (?,?,?,?)", (cid, k, f, 1 if sure else 0))
-                touched.add(k)
     for f, (times, where, name) in lacks.items():
         if where is None or name == 1:
             continue
@@ -722,7 +735,52 @@ def _read_title(deck, o, topic, items):
         o.execute("INSERT INTO lacks VALUES (?,?,?,?,?,?,?,?,?,?)",
                   (topic, f, where[0], times, json.dumps([h for h, n in heads if not n], ensure_ascii=False)) + where[1:])
     o.executemany("INSERT INTO topic VALUES (?,?,?)", ((k, topic, topic) for k in sorted(seen)))
-    return touched
+    now = _chunks_of(o, topic)
+    return set().union(*(ks for x, ks in were.items() if x not in now), *(ks for x, ks in now.items() if x not in were))
+
+
+def _cuts(deck, old, o):
+    """What was cut before, given back: cutting a text without spaces by a dictionary is most of the work of reading it, and
+    a title is read whole again for one meaning changed.  Good while the dictionary that cut it is the same.  -> a
+    function that writes into `o` what was cut since."""
+    import lookup
+    marks = {"cut_src": "%s %s" % (deck.cut, _stat(lookup.path_for(deck.L.code))) if not deck.L.spaced and deck.dict_here else "",
+             "cut_dst": str(_stat(lookup.path_for(deck.G.code))) if not deck.G.spaced and deck.gloss_cut else ""}
+    memo = {"cut_src": deck.cuts, "cut_dst": deck.gx.__dict__.setdefault("_cut", {})}
+    was = {}
+    if old is not None and any(marks.values()):
+        with contextlib.suppress(sqlite3.Error):
+            with contextlib.closing(_ro(old)) as c:
+                m = _meta(c)
+                for k, mark in marks.items():
+                    if mark and m.get(k) == mark:
+                        memo[k].update(c.execute("SELECT text, got FROM cut WHERE side = ?", (k[4:],)))
+                        was[k] = len(memo[k])
+    with contextlib.suppress(sqlite3.Error):            # (a whole file starts empty: what it was given goes in with the rest)
+        there = {k: {t for (t,) in o.execute("SELECT text FROM cut WHERE side = ?", (k[4:],))} for k in marks}
+
+    def put():
+        for k, mark in marks.items():
+            if not mark:
+                continue
+            if not was.get(k):
+                o.execute("DELETE FROM cut WHERE side = ?", (k[4:],))
+                there[k] = set()
+            o.executemany("INSERT INTO cut VALUES (?,?,?)", ((k[4:], t, g) for t, g in memo[k].items() if t not in there[k]))
+            o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, mark))
+    return put
+
+
+def _chunks_of(o, topic):
+    """{everything a chunk says and the words it holds: those words}."""
+    out, rows = {}, collections.defaultdict(list)
+    for i, k, f, s in o.execute("SELECT h.chunk, h.key, h.form, h.sure FROM has h JOIN chunk c ON c.id = h.chunk "
+                                "WHERE c.topic = ?", (topic,)):
+        rows[i].append((k, f, s))
+    for r in o.execute("SELECT id, place, src, dst, whole, n, words FROM chunk WHERE topic = ?", (topic,)):
+        held = tuple(sorted(rows[r[0]]))
+        out[(tuple(r[1:]), held)] = {k for k, _f, _s in held}
+    return out
 
 
 def _forget(o, topic):
@@ -744,6 +802,8 @@ def _choose_again(deck, o, keys, titles):
         for i in ids:
             o.execute("DELETE FROM compound WHERE sent = ?", (i,))
         o.execute("DELETE FROM sent WHERE key = ?", (key,))
+        o.execute("DELETE FROM vote WHERE key = ?", (key,))
+        deck.votes = {}
         w = deck.words[key]
         chunks = [(form, bool(sure), topic, place, src, dst, whole, n_, tuple(json.loads(words)))
                   for form, sure, topic, place, src, dst, whole, n_, words in o.execute(
@@ -751,6 +811,7 @@ def _choose_again(deck, o, keys, titles):
                       "JOIN chunk c ON c.id = h.chunk JOIN title t ON t.topic = c.topic WHERE h.key = ? AND t.used = 1 "
                       "ORDER BY c.id", (key,))] if w is not None else []
         kept = deck.chosen(key, chunks) if chunks else []
+        o.executemany("INSERT INTO vote VALUES (?,?,?)", ((key, t, v) for t, v in sorted(deck.votes.items())))
         for s in kept:
             others, comp = deck.others_of(s, w), []
             for ek, places in s["compounds"]:
@@ -857,6 +918,7 @@ def _refresh(code, gloss, path, pack, again, say):
             shutil.copyfile(path, tmp)
             o = sqlite3.connect(tmp)
         deck = Deck(c, code, gloss)
+        keep_cuts = _cuts(deck, path if os.path.isfile(path) else None, o)
         deck.inside = dict(c.execute("SELECT key, COUNT(*) FROM main.sent WHERE source = 3 GROUP BY key"))
         touched, changed = set(deck.inside) if whole else set(), list(gone)
         for topic in gone:
@@ -897,6 +959,10 @@ def _refresh(code, gloss, path, pack, again, say):
                     changed.append(topic)
         _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")})
         _say_shelf(o, choice)
+        if whole:
+            o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
+        keep_cuts()
+        o.execute("INSERT OR REPLACE INTO meta VALUES ('votes', (SELECT TOTAL(n) FROM vote))")
         o.commit()
         o.close()
         o = None
@@ -935,6 +1001,47 @@ def _put(tmp, path):
             if os.name != "nt" or n == 39:
                 raise
             time.sleep(0.05 * (1 + n // 10))
+
+
+# ------------------------------------------------------------------ what the person's own glosses tell the glosser
+VOTES_FROM = 30                 # fewer chunks that name a meaning than this tell it nothing
+_VOTES = {}                     # the file's path -> (its time and size, how many votes)
+
+
+def _votes(path):
+    mark = _stat(path)
+    if _VOTES.get(path, (0,))[0] != mark:
+        n = 0
+        if mark is not None:
+            with contextlib.suppress(sqlite3.Error, ValueError):
+                with contextlib.closing(_ro(path)) as c:
+                    m = _meta(c)
+                # (a pack of a0.8.10 or older counted its books' chunks itself)
+                n = 0 if int(m.get("inside") or 0) else int(float(m.get("votes") or 0))
+        _VOTES[path] = (mark, n)
+    return _VOTES[path][1]
+
+
+def votes_step(code, gloss):
+    """HOW MUCH THE PERSON'S OWN GLOSSES SAY of a pair's meanings, as a number that moves only when they have grown or
+    shrunk by about a half: what lib/glosslexicon.py compiles a word again for (a saved meaning must not compile the
+    whole dictionary again)."""
+    n = _votes(path_for(code, gloss))
+    return int(math.log(n / VOTES_FROM, 1.5)) + 1 if n >= VOTES_FROM else 0
+
+
+def said_of(code, gloss, key):
+    """(how many glossed chunks of the person's books and videos give this word each of the pack's meanings,
+    [(src, at, len, meaning)] of those kept): beside the pack's own counts, as when the chunks were inside it."""
+    path = path_for(code, gloss)
+    if _votes(path) < VOTES_FROM:
+        return {}, []
+    try:
+        with contextlib.closing(_ro(path)) as c:
+            return (dict(c.execute("SELECT trans, n FROM vote WHERE key = ?", (key,))),
+                    c.execute("SELECT src, at, len, trans FROM sent WHERE key = ? AND trans != ''", (key,)).fetchall())
+    except sqlite3.Error:
+        return {}, []
 
 
 # ------------------------------------------------------------------ a word studied outlives the pack it was in

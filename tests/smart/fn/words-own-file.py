@@ -263,3 +263,100 @@ def _(t, me):
     with patch.object(wordpack, "_ro", lambda p: opened.append(os.path.basename(str(p))) or real(p)):
         me.build().close()
     t.ok(not ([p for p in opened if p.endswith(".chunks.db")]), "a build never opens it")
+
+
+def rows_of(path):
+    """Everything a file holds, its rows' numbers left out."""
+    c = sqlite3.connect(path)
+    try:
+        out = {t: sorted(tuple(r) for r in c.execute("SELECT %s FROM %s" % (cols, t))) for t, cols in (
+            ("title", "topic, title, chunks, print, used"), ("chunk", "topic, place, src, dst, whole, n, words"),
+            ("sent", "key, trans, src, dst, form, at, len, hit, level, words, whole, ref, origin, others, help"),
+            ("topic", "key, topic, source"), ("vote", "key, trans, n"), ("more", "key, n"),
+            ("lacks", "topic, form, word, times, heads, src, dst, ref, at, len"))}
+        out["has"] = sorted(c.execute("SELECT c.topic, c.place, h.key, h.form, h.sure FROM has h JOIN chunk c ON c.id = h.chunk"))
+        return out
+    finally:
+        c.close()
+
+
+@test("your books beside a pack: changed a step at a time, the file is the one made whole")
+@on(Deck)
+def _(t, me):
+    me.joined().close()
+    path = wordown.path_for("it", "en")
+    me.video([SF.GOOD_CHUNKS[1], ("Il pesce del film nuota nel mare.", "The fish in the film swims in the sea.")])
+    wordown.refresh("it", "en")
+    SF.book(me.dirs["books"], "nuovo", "Un libro nuovo", NEW)
+    wordown.refresh("it", "en")
+    SF.video(me.dirs["videos"], "doppio", "Lo stesso film", SF.GOOD_CHUNKS)      # a sentence two titles say
+    wordown.refresh("it", "en")
+    me.video([(NEW[0][0], "It eats the pasta with cheese."), SF.GOOD_CHUNKS[1]])
+    wordown.refresh("it", "en")
+    wordown.choose("it", "en", {"off": [BOOK], "videos": True})
+    shutil.rmtree(os.path.join(me.dirs["videos"], "italian", "doppio"))
+    wordown.refresh("it", "en")
+    steps = rows_of(path)
+    os.remove(path)
+    wordown.refresh("it", "en")
+    whole = rows_of(path)
+    for k in whole:
+        t.eq(steps[k], whole[k], "the rows of %s" % k)
+
+
+@test("your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it")
+@on(Deck)
+def _(t, me):
+    import glosslexicon
+    me.joined().close()
+    with patch.object(glosslexicon, "LEXICON_DIR", os.path.join(str(t.tmp), "lexicon")):
+        before = glosslexicon.sources_stamp("it", "en")
+        t.eq(wordown.said_of("it", "en", "gatto"), ({}, []), "a few chunks say nothing")
+        many = [("Il gatto numero %d guarda la pioggia." % i, "Cat number %d watches the rain." % i) for i in range(40)]
+        SF.book(me.dirs["books"], "gatti", "I gatti", many)
+        wordown.refresh("it", "en")
+        votes, near = wordown.said_of("it", "en", "gatto")
+        t.ok(votes.get("cat", 0) >= 40 and near, "forty of them are counted", votes)
+        after = glosslexicon.sources_stamp("it", "en")
+        t.ok(after != before, "and the word is compiled again")
+        c = sqlite3.connect(wordpack.path_for("it", "en"))
+        n = c.execute("SELECT n FROM trans WHERE key = 'gatto' AND trans = 'cat'").fetchone()[0]
+        c.close()
+        seen = max(x["seen"] for x in glosslexicon.senses("it", "en", "gatto"))
+        t.eq(seen, n + votes["cat"], "its meaning has the pack's sentences and the person's")
+        shutil.rmtree(os.path.join(me.dirs["books"], "italian", "gatti"))
+        SF.book(me.dirs["books"], "gatti", "I gatti", many + [("Il gatto dorme qui.", "The cat sleeps here.")])
+        wordown.refresh("it", "en")
+        t.eq(glosslexicon.sources_stamp("it", "en"), after, "one more chunk compiles nothing again")
+        wordown.choose("it", "en", {"off": ["book:gatti"], "videos": True})
+        wordown.refresh("it", "en")
+        t.eq((wordown.said_of("it", "en", "gatto"), glosslexicon.sources_stamp("it", "en")), (({}, []), before), "left out, it says nothing")
+
+
+@test("your books beside a pack: a text written without spaces is cut once, whatever changes after")
+@on(Deck)
+def _(t, me):
+    import corpus
+    me.corpus("it", "zh", [("Il gatto %s sempre %s." % (v, w), "猫%s在%s。" % (x, z)) for v, x in (("dorme", "睡"), ("mangia", "吃"), ("gioca", "玩"))
+                           for w, z in (("qui", "这里"), ("fuori", "外面"), ("in casa", "家里"), ("nel parco", "公园里"), ("sul tetto", "屋顶上"))] +
+              [("Il treno numero %d parte presto." % i, "火车第%d号很早开。" % i) for i in range(60)])
+    me.dictionary("zh", [(i, w, "noun", g, []) for i, (w, g) in enumerate((("猫", "cat"), ("火车", "train"), ("睡", "sleep"), ("沙发", "sofa"), ("公园", "park")), 1)])
+    rows = [("Il gatto numero %d dorme sul divano." % i, "第%d只猫睡在沙发上。" % i) for i in range(20)]
+    d = SF.video(me.dirs["videos"], "cinese", "Un film", rows)
+    p = Path(d) / "video.json"
+    p.write_text(json.dumps(dict(json.loads(p.read_text(encoding="utf-8")), gloss="zh")), encoding="utf-8")
+    wordpack.build("it", "zh", say=lambda *_a: None, sentence_model=False)
+    cut, real = [], corpus.words_of
+
+    def words_of(code, text, *a, **k):
+        if code.startswith("zh"):
+            cut.append(text)
+        return real(code, text, *a, **k)
+    with patch.object(corpus, "words_of", words_of):
+        wordown.refresh("it", "zh")
+        t.ok(len(set(cut)) >= 20, "the glosses are cut", len(set(cut)))
+        cut.clear()
+        p = Path(d) / "annotations.json"
+        p.write_text(p.read_text(encoding="utf-8").replace("第7只猫", "第7只白猫"), encoding="utf-8")
+        t.eq(wordown.refresh("it", "zh"), ["video:cinese"], "one gloss changed")
+        t.eq(cut, ["第7只白猫睡在沙发上。"], "and it alone is cut again")

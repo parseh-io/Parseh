@@ -703,7 +703,7 @@ def _pack_compounds(code):
     except OSError:
         return out
     for name in names:
-        if not (name.startswith(L.key + "-") and name.endswith(".words.db")):
+        if not (name.startswith(L.key + "-") and name.endswith((".words.db", ".chunks.db"))):
             continue
         try:
             c = sqlite3.connect("file:%s?mode=ro" % os.path.join(folder, name), uri=True)

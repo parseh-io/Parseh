@@ -256,6 +256,10 @@ def sources_stamp(code, gloss):
     parts.append("data=%s,%s" % (langstamp.digest(code), langstamp.digest(languages.gloss_or_default(gloss).code)))
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
+    if pk:
+        import wordown                  # the person's own glosses beside the pack (a0.8.11), by steps
+        step = wordown.votes_step(code, gloss)
+        parts += ["own=%d" % step] if step else []
     try:
         import glosscorpus
         parts.append("corpus=" + _stamp(glosscorpus.path_for(code, gloss)))
@@ -955,8 +959,12 @@ def _compile(code, gloss, text):
             p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
             meaning = {(r[0]): (r[1], r[2]) for r in p.execute(
                 "SELECT trans, entry, line FROM meaning WHERE key = ?", (text,))}
-            for trans, shown, n in p.execute("SELECT trans, shown, n FROM trans WHERE key = ? AND n > 0",
-                                             (text,)).fetchall():
+            import wordown              # and what the person's own books and videos say, in the file beside the pack
+            votes, own = wordown.said_of(code, gloss, text)
+            for trans, shown, n in p.execute("SELECT trans, shown, n FROM trans WHERE key = ?", (text,)).fetchall():
+                n += votes.get(trans, 0)
+                if n <= 0:
+                    continue
                 ent, line = meaning.get(trans, (-1, -1))
                 shown = shown or trans
                 held = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(ent)
@@ -968,7 +976,7 @@ def _compile(code, gloss, text):
                 # which meaning beside which neighbour
                 nb = collections.Counter()
                 for src, at, ln in p.execute("SELECT src, at, len FROM sent WHERE key = ? AND trans = ? LIMIT 200",
-                                             (text, trans)):
+                                             (text, trans)).fetchall() + [x[:3] for x in own if x[3] == trans]:
                     toks = [lookup._fold(t, L) for t in re.findall(r"\w+", src[:at])[-3:] +
                             re.findall(r"\w+", src[at + ln:])[:3]]
                     nb.update(t for t in toks if len(t) > 1 and t not in gram)
