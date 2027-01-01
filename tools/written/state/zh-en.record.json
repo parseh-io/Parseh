@@ -189,6 +189,47 @@
     "checkers": 358389,
     "total": 787677
    }
+  },
+  {
+   "band": 5,
+   "count": "zh-20270101-1134",
+   "ranks": [
+    1201,
+    1500
+   ],
+   "heads": 300,
+   "own_definitions_given": 152,
+   "written": 226,
+   "kept": 99,
+   "mended": 33,
+   "kept_share": 0.44,
+   "thrown": {
+    "adds nothing": 92,
+    "too free": 1,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 47,
+    "name": 8,
+    "not a word": 16,
+    "other": 3
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "zh-b05.c0.txt": "9f695b1311fa4659",
+    "zh-b05.c1.txt": "8a32ca6404b7c37e",
+    "zh-b05.w0.txt": "f27ef240e84b3daa",
+    "zh-b05.w1.txt": "dcc3b5e10a26f395"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 413277,
+    "checkers": 370161,
+    "total": 783438
+   }
   }
  ],
  "differs_from_the_method": [
@@ -199,14 +240,14 @@
   "Counted with a second English key (tools/written/keys.py key2, common.KEYS2), which brings a word and its regular forms together, and with the cuts of a grammar word and its neighbour set aside (common.CUTS)."
  ],
  "stopped": {
-  "heads_considered": 1200,
-  "bands": 4,
+  "heads_considered": 1500,
+  "bands": 5,
   "ruler_on_newest_count": {
    "count": "zh-20270101-1134",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 501,
+  "frontier_heads_above_the_ruler": 201,
   "finished_on_newest_count": false,
   "note": "In work (a0.8.11): bands to the ruler."
  },
@@ -220,16 +261,16 @@
   "zh-20270101-1134"
  ],
  "totals": {
-  "kept_or_mended": 507,
-  "rows_in_data_file": 507,
-  "kept_share": 0.422,
-  "tokens": 3398549,
-  "tokens_per_kept_entry": 6703
+  "kept_or_mended": 639,
+  "rows_in_data_file": 639,
+  "kept_share": 0.426,
+  "tokens": 4181987,
+  "tokens_per_kept_entry": 6545
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "8d7622bcc05e1a48e6799cafd4c405249caf44313d18fa7a2e7e656954898a45"
+   "sha256": "ef23ff04e79b64537ed9a8c30358bdd9b7429082788ff1452504545f16fc248e"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",
