@@ -1,1 +1,301 @@
 count	rank	head	gaps	occ	band	fate	entry_head
+ca-20270101-1147	1	tenir	1116	1194	1	thrown: adds nothing	tenir
+ca-20270101-1147	2	divers	775	2168	1	thrown: adds nothing	divers
+ca-20270101-1147	3	obstar	751	751	1	thrown: adds nothing	no obstant això
+ca-20270101-1147	4	vegada	726	1223	1	thrown: adds nothing	de vegades
+ca-20270101-1147	5	majoria	706	852	1	kept	la majoria de
+ca-20270101-1147	6	anomenar	576	767	1	kept	anomenar-se
+ca-20270101-1147	7	primer	475	3025	1	kept	primer
+ca-20270101-1147	8	través	422	422	1	kept	a través de
+ca-20270101-1147	9	gran	411	1879	1	kept	gran
+ca-20270101-1147	10	trobar	377	2046	1	thrown: adds nothing	trobar-se
+ca-20270101-1147	11	llarg	366	836	1	thrown: adds nothing	al llarg de
+ca-20270101-1147	12	municipi	321	556	1	kept	municipi
+ca-20270101-1147	13	important	309	919	1	thrown: adds nothing	important
+ca-20270101-1147	14	rebre	306	796	1	kept	rebre el nom
+ca-20270101-1147	15	est	305	708	1	kept	est
+ca-20270101-1147	16	destacar	295	377	1	thrown: adds nothing	destacar
+ca-20270101-1147	17	cop	288	376	1	kept	un cop més
+ca-20270101-1147	18	lloc	283	1249	1	thrown: adds nothing	en lloc de
+ca-20270101-1147	19	part	276	1832	1	mended	a part que
+ca-20270101-1147	20	costat	270	484	1	thrown: adds nothing	al costat de
+ca-20270101-1147	21	major	268	432	1	kept	la major part
+ca-20270101-1147	22	oest	265	676	1	thrown: adds nothing	nord-oest
+ca-20270101-1147	23	the	262	262	1	skipped: other	
+ca-20270101-1147	24	principal	256	1257	1	thrown: adds nothing	principal
+ca-20270101-1147	25	presentar	245	514	1	kept	presentar
+ca-20270101-1147	26	posar	243	479	1	kept	posar en marxa
+ca-20270101-1147	27	antic	234	955	1	kept	antic
+ca-20270101-1147	28	actualment	232	967	1	thrown: adds nothing	actualment
+ca-20270101-1147	29	seguir	219	728	1	mended	seguir
+ca-20270101-1147	30	principalment	198	573	1	thrown: adds nothing	principalment
+ca-20270101-1147	31	nomenar	194	198	1	kept	nomenar
+ca-20270101-1147	32	instal·lació	193	240	1	kept	instal·lació
+ca-20270101-1147	33	posteriorment	191	433	1	thrown: adds nothing	posteriorment
+ca-20270101-1147	34	manera	190	522	1	kept	de totes maneres
+ca-20270101-1147	35	web	189	262	1	kept	web
+ca-20270101-1147	36	produir	178	701	1	kept	produir-se
+ca-20270101-1147	37	continuació	177	189	1	kept	a continuació
+ca-20270101-1147	38	habitual	177	220	1	thrown: adds nothing	habitual
+ca-20270101-1147	39	causa	176	430	1	thrown: adds nothing	a causa de
+ca-20270101-1147	40	sentir	173	458	1	kept	continuar sent
+ca-20270101-1147	41	quedar	169	363	1	mended	quedar
+ca-20270101-1147	42	normalment	166	474	1	thrown: adds nothing	normalment
+ca-20270101-1147	43	provenir	166	174	1	thrown: adds nothing	provenir
+ca-20270101-1147	44	donar	164	541	1	kept	donar suport
+ca-20270101-1147	45	partir	164	293	1	kept	a partir de
+ca-20270101-1147	46	diferent	158	963	1	mended	diferent
+ca-20270101-1147	47	punt	158	636	1	thrown: adds nothing	a punt de
+ca-20270101-1147	48	comptar	157	250	1	thrown: adds nothing	en comptes de
+ca-20270101-1147	49	estudiar	156	609	1	kept	estudiar
+ca-20270101-1147	50	canvi	155	503	1	thrown: adds nothing	en canvi
+ca-20270101-1147	51	centrar	155	282	1	kept	centrar-se
+ca-20270101-1147	52	celebrar	154	219	1	kept	celebrar
+ca-20270101-1147	53	cinema	153	239	1	kept	cinema
+ca-20270101-1147	54	secundari	152	256	1	kept	secundària
+ca-20270101-1147	55	president	150	565	1	kept	president
+ca-20270101-1147	56	línia	148	753	1	kept	en línia
+ca-20270101-1147	57	fusta	147	321	1	thrown: adds nothing	de fusta
+ca-20270101-1147	58	comercial	143	364	1	thrown: adds nothing	centre comercial
+ca-20270101-1147	59	posterior	141	295	1	thrown: adds nothing	posterior
+ca-20270101-1147	60	considerar	140	807	1	thrown: adds nothing	considerar
+ca-20270101-1147	61	avió	137	219	1	thrown: adds nothing	avió
+ca-20270101-1147	62	formar	137	511	1	kept	formar part
+ca-20270101-1147	63	partit	137	681	1	thrown: adds nothing	partit
+ca-20270101-1147	64	ferrocarril	131	277	1	thrown: adds nothing	ferrocarril
+ca-20270101-1147	65	mantenir	131	473	1	kept	mantenir
+ca-20270101-1147	66	participar	130	336	1	thrown: adds nothing	participar
+ca-20270101-1147	67	tema	128	446	1	kept	tema
+ca-20270101-1147	68	baixar	126	422	1	thrown: adds nothing	baixar
+ca-20270101-1147	69	senzill	124	246	1	kept	senzill
+ca-20270101-1147	70	dirigir	123	404	1	thrown: invented	dirigir
+ca-20270101-1147	71	record	123	141	1	skipped: name	
+ca-20270101-1147	72	oferir	122	509	1	thrown: adds nothing	oferir
+ca-20270101-1147	73	anterior	120	342	1	kept	anterior
+ca-20270101-1147	74	directe	120	239	1	thrown: adds nothing	en directe
+ca-20270101-1147	75	dur	119	260	1	kept	dur
+ca-20270101-1147	76	juntament	117	143	1	thrown: adds nothing	juntament amb
+ca-20270101-1147	77	superior	117	341	1	kept	part superior
+ca-20270101-1147	78	endavant	116	144	1	thrown: adds nothing	més endavant
+ca-20270101-1147	79	tractar	116	303	1	kept	tractar
+ca-20270101-1147	80	arribar	115	690	1	kept	arribar
+ca-20270101-1147	81	últim	114	601	1	kept	últim
+ca-20270101-1147	82	diferència	109	284	1	thrown: adds nothing	a diferència de
+ca-20270101-1147	83	principi	109	305	1	kept	a principis de
+ca-20270101-1147	84	reproducció	109	132	1	kept	llista de reproducció
+ca-20270101-1147	85	bicicleta	107	203	1	thrown: adds nothing	bicicleta
+ca-20270101-1147	86	objectiu	107	292	1	thrown: invented	objectiu
+ca-20270101-1147	87	problema	107	549	1	thrown: adds nothing	problema
+ca-20270101-1147	88	senyor	107	234	1	kept	senyor
+ca-20270101-1147	89	deixar	106	659	1	kept	deixar anar
+ca-20270101-1147	90	igual	105	199	1	kept	igual que
+ca-20270101-1147	91	llançament	105	183	1	kept	llançament
+ca-20270101-1147	92	ampli	104	106	1	kept	ampli
+ca-20270101-1147	93	afirmar	103	144	1	kept	afirmar
+ca-20270101-1147	94	acabar	101	625	1	kept	acabar amb
+ca-20270101-1147	95	gra	101	635	1	kept	gran
+ca-20270101-1147	96	mica	101	249	1	thrown: adds nothing	una mica
+ca-20270101-1147	97	universitari	100	140	1	thrown: adds nothing	universitari
+ca-20270101-1147	98	entrar	99	278	1	thrown: adds nothing	entrar
+ca-20270101-1147	99	especialment	99	290	1	thrown: adds nothing	especialment
+ca-20270101-1147	100	ingressar	99	104	1	kept	ingressos
+ca-20270101-1147	101	personal	99	321	1	kept	personal
+ca-20270101-1147	102	ple	99	226	1	kept	ple
+ca-20270101-1147	103	disc	98	200	1	kept	disc
+ca-20270101-1147	104	acollir	94	120	1	kept	acollir
+ca-20270101-1147	105	conservar	91	231	1	kept	conservar
+ca-20270101-1147	106	bo	90	549	1	kept	tant de bo
+ca-20270101-1147	107	provocar	90	187	1	thrown: adds nothing	provocar
+ca-20270101-1147	108	establir	88	363	1	kept	establir-se
+ca-20270101-1147	109	telèfon	88	114	1	thrown: adds nothing	telèfon
+ca-20270101-1147	110	exterior	87	265	1	kept	a l'exterior
+ca-20270101-1147	111	limitar	87	276	1	kept	limitar amb
+ca-20270101-1147	112	realitzar	87	194	1	thrown: adds nothing	realitzar
+ca-20270101-1147	113	obtenir	86	280	1	thrown: adds nothing	obtenir
+ca-20270101-1147	114	aconseguir	85	337	1	thrown: adds nothing	aconseguir
+ca-20270101-1147	115	baix	85	251	1	thrown: adds nothing	Països Baixos
+ca-20270101-1147	116	format	85	213	1	kept	format
+ca-20270101-1147	117	arreu	83	107	1	kept	arreu
+ca-20270101-1147	118	conjunt	83	230	1	kept	en el seu conjunt
+ca-20270101-1147	119	peu	83	232	1	kept	de peu
+ca-20270101-1147	120	memorial	81	81	1	kept	memorial
+ca-20270101-1147	121	sortir	81	270	1	kept	sortir-se amb la seva
+ca-20270101-1147	122	darrer	80	278	1	kept	darrer
+ca-20270101-1147	123	noi	80	504	1	thrown: adds nothing	noi
+ca-20270101-1147	124	podar	80	118	1	thrown: adds nothing	poder
+ca-20270101-1147	125	veu	79	438	1	kept	veu
+ca-20270101-1147	126	arma	78	234	1	kept	arma
+ca-20270101-1147	127	clar	76	198	1	thrown: adds nothing	és clar
+ca-20270101-1147	128	habitualment	76	80	1	kept	habitualment
+ca-20270101-1147	129	valer	76	104	1	thrown: adds nothing	valer la pena
+ca-20270101-1147	130	all	75	92	1	skipped: name	
+ca-20270101-1147	131	enfocament	75	82	1	kept	enfocament
+ca-20270101-1147	132	company	74	216	1	kept	company de classe
+ca-20270101-1147	133	funció	74	363	1	thrown: adds nothing	en funció de
+ca-20270101-1147	134	terme	74	480	1	kept	portar a terme
+ca-20270101-1147	135	ampliar	73	121	1	thrown: adds nothing	ampliar
+ca-20270101-1147	136	bell	73	90	1	skipped: name	
+ca-20270101-1147	137	generalment	73	266	1	thrown: adds nothing	generalment
+ca-20270101-1147	138	acostumar	72	78	1	kept	acostumar
+ca-20270101-1147	139	vestir	72	348	1	kept	vista
+ca-20270101-1147	140	indicar	71	189	1	kept	indicar
+ca-20270101-1147	141	prendre	71	308	1	kept	prendre represàlies
+ca-20270101-1147	142	aspirant	70	74	1	kept	aspirant
+ca-20270101-1147	143	contrari	70	134	1	mended	en cas contrari
+ca-20270101-1147	144	lliure	70	295	1	thrown: adds nothing	a l'aire lliure
+ca-20270101-1147	145	portada	70	73	1	kept	portada
+ca-20270101-1147	146	pop	69	70	1	kept	pop
+ca-20270101-1147	147	qüestió	69	161	1	thrown: adds nothing	qüestió
+ca-20270101-1147	148	disposar	68	104	1	kept	disposar de
+ca-20270101-1147	149	elaborar	67	72	1	kept	elaborat
+ca-20270101-1147	150	propietari	67	210	1	kept	ser propietari de
+ca-20270101-1147	151	mal	66	276	1	kept	mal
+ca-20270101-1147	152	travessar	66	122	1	thrown: adds nothing	travessar
+ca-20270101-1147	153	comprar	65	207	1	thrown: adds nothing	comprar
+ca-20270101-1147	154	determinar	65	177	1	kept	determinat
+ca-20270101-1147	155	camí	64	338	1	thrown: adds nothing	camí
+ca-20270101-1147	156	importar	64	100	1	kept	importar
+ca-20270101-1147	157	mig	64	296	1	kept	de mig punt
+ca-20270101-1147	158	pensar	64	402	1	thrown: adds nothing	pensar
+ca-20270101-1147	159	sorgir	64	97	1	thrown: adds nothing	sorgir
+ca-20270101-1147	160	suposar	64	164	1	kept	suposar
+ca-20270101-1147	161	incorporar	63	190	1	kept	no incorporat
+ca-20270101-1147	162	occidental	63	263	1	kept	occidental
+ca-20270101-1147	163	objecte	62	245	1	kept	ser objecte de
+ca-20270101-1147	164	solitari	62	92	1	kept	en solitari
+ca-20270101-1147	165	veritat	62	136	1	kept	ser veritat
+ca-20270101-1147	166	buscar	61	239	1	kept	buscar
+ca-20270101-1147	167	hora	61	362	1	thrown: adds nothing	d'hora
+ca-20270101-1147	168	of	61	61	1	skipped: name	
+ca-20270101-1147	169	realitat	61	135	1	thrown: adds nothing	en realitat
+ca-20270101-1147	170	greu	60	139	1	kept	saber greu
+ca-20270101-1147	171	llançar	60	263	1	thrown: adds nothing	llançar
+ca-20270101-1147	172	selecció	60	133	1	kept	selecció
+ca-20270101-1147	173	actuació	58	230	1	kept	actuació
+ca-20270101-1147	174	assolir	58	59	1	kept	assolir
+ca-20270101-1147	175	concret	58	67	1	kept	en concret
+ca-20270101-1147	176	femení	58	136	1	kept	femení
+ca-20270101-1147	177	llista	58	382	1	kept	llista de reproducció
+ca-20270101-1147	178	mínim	57	157	1	thrown: adds nothing	com a mínim
+ca-20270101-1147	179	preferir	57	157	1	thrown: adds nothing	preferit
+ca-20270101-1147	180	segell	57	108	1	kept	segell
+ca-20270101-1147	181	aproximadament	56	140	1	thrown: adds nothing	aproximadament
+ca-20270101-1147	182	assemblar	56	56	1	kept	assemblar-se
+ca-20270101-1147	183	demanar	56	230	1	thrown: adds nothing	demanar
+ca-20270101-1147	184	mesura	56	121	1	thrown: adds nothing	a mesura que
+ca-20270101-1147	185	ocupar	56	281	1	mended	ocupar-se de
+ca-20270101-1147	186	publicació	56	223	1	kept	publicació
+ca-20270101-1147	187	acceptar	55	244	1	kept	acceptar
+ca-20270101-1147	188	actualitat	55	80	1	kept	en l'actualitat
+ca-20270101-1147	189	comerciant	55	78	1	thrown: adds nothing	comerciant
+ca-20270101-1147	190	interior	55	350	1	kept	interior
+ca-20270101-1147	191	defensor	54	87	1	kept	defensor
+ca-20270101-1147	192	desconeix	54	54	1	kept	desconèixer-se
+ca-20270101-1147	193	disposició	54	62	1	kept	disposició
+ca-20270101-1147	194	segar	54	56	1	thrown: adds nothing	penya-segat
+ca-20270101-1147	195	diari	53	287	1	thrown: adds nothing	diari
+ca-20270101-1147	196	famós	53	322	1	thrown: adds nothing	famós
+ca-20270101-1147	197	foc	52	255	1	thrown: adds nothing	focs artificials
+ca-20270101-1147	198	ulleres	52	94	1	kept	ulleres
+ca-20270101-1147	199	dar	51	297	1	thrown: adds nothing	base de dades
+ca-20270101-1147	200	funcionament	51	67	1	kept	funcionament
+ca-20270101-1147	201	llavor	51	146	1	kept	des de llavors
+ca-20270101-1147	202	natal	51	54	1	kept	natal
+ca-20270101-1147	203	primari	51	180	1	kept	escola primària
+ca-20270101-1147	204	probablement	51	218	1	thrown: adds nothing	probablement
+ca-20270101-1147	205	reprodueix	51	62	1	kept	reproduir
+ca-20270101-1147	206	inferior	50	167	1	thrown: adds nothing	inferior
+ca-20270101-1147	207	junior	50	50	1	kept	júnior
+ca-20270101-1147	208	consulteu	49	50	1	kept	consultar
+ca-20270101-1147	209	dedicar	49	248	1	kept	dedicar-se a
+ca-20270101-1147	210	dolç	49	99	1	thrown: adds nothing	aigua dolça
+ca-20270101-1147	211	saltar	49	317	1	thrown: adds nothing	saltar
+ca-20270101-1147	212	assegurar	48	92	1	kept	assegurar
+ca-20270101-1147	213	moro	48	54	1	thrown: adds nothing	blat de moro
+ca-20270101-1147	214	country	47	47	1	kept	country
+ca-20270101-1147	215	cria	47	51	1	kept	cria
+ca-20270101-1147	216	designar	47	114	1	kept	designar
+ca-20270101-1147	217	partidari	47	48	1	mended	partidari
+ca-20270101-1147	218	pub	47	47	1	kept	pub
+ca-20270101-1147	219	usar	47	138	1	thrown: adds nothing	usar
+ca-20270101-1147	220	òrgan	47	90	1	kept	òrgan
+ca-20270101-1147	221	adossar	46	46	1	kept	adossat
+ca-20270101-1147	222	agafar	46	200	1	kept	Déu ens agafi confessats
+ca-20270101-1147	223	apartar	46	46	1	kept	apartat
+ca-20270101-1147	224	complir	46	70	1	kept	complir-se
+ca-20270101-1147	225	estretament	46	46	1	kept	estretament
+ca-20270101-1147	226	fred	46	237	1	skipped: name	
+ca-20270101-1147	227	honor	46	245	1	kept	en honor a
+ca-20270101-1147	228	menor	46	182	1	kept	menor
+ca-20270101-1147	229	nocturn	46	66	1	kept	nocturn
+ca-20270101-1147	230	sector	46	161	1	kept	sector
+ca-20270101-1147	231	guanyar	45	262	1	kept	sortir guanyant
+ca-20270101-1147	232	laborista	45	45	1	kept	laborista
+ca-20270101-1147	233	parell	45	92	1	kept	un parell de
+ca-20270101-1147	234	vora	45	133	1	kept	a la vora de
+ca-20270101-1147	235	càrrec	44	263	1	kept	a càrrec de
+ca-20270101-1147	236	day	44	44	1	skipped: name	
+ca-20270101-1147	237	emetre	44	60	1	kept	emetre
+ca-20270101-1147	238	energia	44	187	1	kept	energia
+ca-20270101-1147	239	entrada	44	282	1	kept	entrada
+ca-20270101-1147	240	just	44	173	1	kept	just
+ca-20270101-1147	241	marxar	44	219	1	thrown: adds nothing	marxar
+ca-20270101-1147	242	resultar	44	290	1	thrown: adds nothing	resultat
+ca-20270101-1147	243	superar	44	138	1	thrown: adds nothing	superar
+ca-20270101-1147	244	electrònic	43	83	1	thrown: adds nothing	correu electrònic
+ca-20270101-1147	245	impulsar	43	44	1	thrown: adds nothing	impulsar
+ca-20270101-1147	246	agradar	42	270	1	kept	agradar
+ca-20270101-1147	247	ample	42	92	1	kept	ample de via
+ca-20270101-1147	248	caràcter	42	133	1	kept	caràcter
+ca-20270101-1147	249	constituir	42	90	1	kept	no constituït
+ca-20270101-1147	250	estendre	42	183	1	kept	estendre's
+ca-20270101-1147	251	funcionar	42	200	1	kept	funcionar
+ca-20270101-1147	252	animar	41	114	1	kept	animar-se
+ca-20270101-1147	253	apartament	41	41	1	kept	apartament
+ca-20270101-1147	254	coma	41	56	1	kept	coma
+ca-20270101-1147	255	esmentar	41	154	1	kept	esmentat
+ca-20270101-1147	256	mòbil	41	114	1	thrown: adds nothing	mòbil
+ca-20270101-1147	257	or	41	226	1	thrown: adds nothing	d'or
+ca-20270101-1147	258	aeri	40	140	1	kept	línia aèria
+ca-20270101-1147	259	and	40	40	1	skipped: name	
+ca-20270101-1147	260	ascendència	40	72	1	thrown: adds nothing	ascendència
+ca-20270101-1147	261	barreja	40	60	1	thrown: adds nothing	barrejar
+ca-20270101-1147	262	classificar	40	143	1	thrown: adds nothing	classificar-se
+ca-20270101-1147	263	costa	40	216	1	thrown: adds nothing	costar
+ca-20270101-1147	264	declarar	40	165	1	kept	declarar culpable
+ca-20270101-1147	265	entrenar	40	93	1	kept	entrenar
+ca-20270101-1147	266	existir	40	251	1	thrown: adds nothing	existir
+ca-20270101-1147	267	llum	40	258	1	thrown: adds nothing	llum del dia
+ca-20270101-1147	268	tallar	40	224	1	kept	tallar
+ca-20270101-1147	269	western	39	39	1	skipped: name	
+ca-20270101-1147	270	acadèmic	38	144	1	kept	acadèmic
+ca-20270101-1147	271	acreditar	38	62	1	kept	acreditar
+ca-20270101-1147	272	aportar	38	46	1	kept	aportar
+ca-20270101-1147	273	constar	38	143	1	thrown: adds nothing	constar de
+ca-20270101-1147	274	gràcies	38	123	1	thrown: adds nothing	gràcies a
+ca-20270101-1147	275	logotip	38	40	1	thrown: adds nothing	logotip
+ca-20270101-1147	276	pluja	38	163	1	thrown: adds nothing	pluja
+ca-20270101-1147	277	seguidor	38	102	1	kept	seguidor
+ca-20270101-1147	278	sobte	38	38	1	thrown: adds nothing	de sobte
+ca-20270101-1147	279	avançar	37	91	1	thrown: adds nothing	avançar
+ca-20270101-1147	280	gestiona	37	74	1	thrown: adds nothing	gestionar
+ca-20270101-1147	281	habitatge	37	125	1	thrown: adds nothing	habitatge
+ca-20270101-1147	282	seguiment	37	45	1	kept	seguiment
+ca-20270101-1147	283	abandonar	36	149	1	kept	abandonar
+ca-20270101-1147	284	anunci	36	119	1	thrown: adds nothing	anunci
+ca-20270101-1147	285	caure	36	236	1	kept	caigut
+ca-20270101-1147	286	orientar	36	70	1	kept	orientat
+ca-20270101-1147	287	parroquial	36	40	1	kept	parroquial
+ca-20270101-1147	288	sobretot	36	129	1	thrown: adds nothing	sobretot
+ca-20270101-1147	289	destinar	35	47	1	kept	destinar
+ca-20270101-1147	290	direcció	35	190	1	kept	en direcció
+ca-20270101-1147	291	freqüent	35	94	1	kept	freqüent
+ca-20270101-1147	292	greument	35	36	1	thrown: adds nothing	greument
+ca-20270101-1147	293	parar	35	68	1	mended	parat
+ca-20270101-1147	294	pell	35	106	1	kept	pell
+ca-20270101-1147	295	pena	35	75	1	kept	valer la pena
+ca-20270101-1147	296	ray	35	35	1	skipped: name	
+ca-20270101-1147	297	sotmetre	35	57	1	kept	sotmetre's a
+ca-20270101-1147	298	teatre	35	222	1	kept	obra de teatre
+ca-20270101-1147	299	abastar	34	34	1	kept	abastar
+ca-20270101-1147	300	aigües	34	122	1	kept	a dues aigües
