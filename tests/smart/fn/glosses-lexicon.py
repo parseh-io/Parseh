@@ -45,9 +45,7 @@ def contract_tables():
 @test("glosses: lexicon: a collection word that is a headword stays itself")
 def _(t):
     look = Look()
-    import lookup
-    keep = lookup.headwords
-    pass
+    back(lookup)                # (the stand-in below goes with this check, never on to the next ones)
     table = {'name': [{'headword': 'nyem', 'pos': 'noun'}, {'headword': 'name', 'pos': 'noun'}], 'pulled': [{'headword': 'pull', 'pos': 'verb'}]}
     lookup.headwords = lambda lang, w: table.get(w, [])
     look.eq(LX._corpus_lemma('en', 'name', {'noun'}), 'name')
@@ -462,6 +460,17 @@ def _(t):
     ss = LX.senses('fa', 'it', 'شیر')
     look.eq(me.eq([s for s in ss if s['origin'] == 'own' and s['definition'] == 'دسته.'][0]), [('manico', 5, ['definition'])])
     look.said(t, "the own dictionary senses by their definitions words")
+
+
+@test("glosses: lexicon: a word the collection counted keeps its own dictionary and its written entry")
+def _(t):
+    me = Compile(t)
+    import glosscorpus
+    me.own()
+    got = {'equivalents': [{'text': 'lion', 'count': 40, 'share': 0.6, 'earned': 1}]}
+    with mock.patch.object(glosscorpus, 'details', return_value=got):
+        ss = LX.senses('fa', 'en', 'شیر')
+    t.eq([s['definition'] for s in ss if s['origin'] == 'own'][1:], ['دسته.'], 'looked up by the word, not by "lion"')
 
 
 @test("glosses: lexicon: pivotrank is a switch off by default")

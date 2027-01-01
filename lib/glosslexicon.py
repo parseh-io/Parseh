@@ -969,10 +969,10 @@ def _compile(code, gloss, text):
         got = None
     src_pos = {(p or "").split()[0] for _e, _h, p, _l in entries if p}
     for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
-        text = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))
-        held = w.find(text) or [x for lem in _lemmas_in(G, text) for x in w.find(lem)]
-        s = held[0] if held else w.sense("corpus", "", -1, definition=text)
-        w.give(s, text, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
+        said = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))     # (never `text`: the head)
+        held = w.find(said) or [x for lem in _lemmas_in(G, said) for x in w.find(lem)]
+        s = held[0] if held else w.sense("corpus", "", -1, definition=said)
+        w.give(s, said, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
         s["seen"] += e["count"]
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
