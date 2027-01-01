@@ -58,6 +58,12 @@ A word the bilingual dictionary lacks is often explained in the language's own
 dictionary. Parseh translates that explanation and takes the word's meaning
 from it, and it finds by it which words of the translation are that word's.
 
+**What the translation of the sentence settles.** With a translator installed, Parseh also uses what it says to choose:
+
+- **Between two words written alike.** Persian *بکشید* is "pull" or "kill": the one the translation says is taken.
+- **Between a name and a word.** *تام* is "complete" in the dictionary, and "Tom" where the translation has Tom.
+- **Between an expression and its words.** A translator may say *گرگ و میش*, "twilight", word for word: "the wolf and the sheep". Parseh does not take such a line.
+
 Where the sources agree it takes that meaning; where only one speaks, the
 meaning is still written and the vocabulary line is left empty. A meaning
 nothing chose is never invented: where a meaning is put together word by word and

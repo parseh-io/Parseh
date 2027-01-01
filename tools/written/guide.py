@@ -139,18 +139,18 @@ def words():
 
 
 def in_use():
-    """[the glosses read with the entries off, then on]: one row a language, its first reader, one translator installed,
-    from the table "What a0.8.11 measured" of docs/written-database.md, which is where the measure is kept"""
+    """[the glosses read with the entries off, then on]: one row a language, its newest measure with one translator installed
+    (the last such row; a second reader of the same sentences is left out), from the table "What a0.8.11 measured" of docs/written-database.md, which is where the measure is kept"""
     with open(os.path.join(common.HERE, "..", "..", "docs", "written-database.md"), encoding="utf-8") as f:
         rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in f if ln.startswith("| ")]
     out = {}
     for r in rows:
-        if len(r) == 8 and r[1].startswith("one translator") and r[7] in ("on", "off"):
+        if len(r) == 8 and r[1].startswith("one translator") and "reader 2" not in r[1] and r[7] in ("on", "off"):
             better, worse, same = (int(x) for x in r[4].split("/"))
             before, after = (int(x) for x in r[5].split("\u2192"))
-            out.setdefault(r[0].split("-")[0], {
+            out[r[0].split("-")[0]] = {
                 "sentences": int(r[2]), "changed": int(r[3]), "better": better, "worse": worse, "same": same,
-                "wrong_before": before, "wrong_after": after, "on": r[7] == "on"})
+                "wrong_before": before, "wrong_after": after, "on": r[7] == "on"}
     return out
 
 

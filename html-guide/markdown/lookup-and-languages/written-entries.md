@@ -18,7 +18,7 @@ reached** is how far down it got.
 {{< written-table "stand" >}}
 
 - **The list is not every word of the language.** It holds only the words and expressions whose meaning is often missing: [how a word gets on it](#which-words).
-- **Fewer entries than the rank.** The model was asked about every word down to that rank, in the list of the table. Where it had nothing to add, or the checker threw its entry away, there is none.
+- **Fewer entries than the rank.** The model was asked about every word down to that rank, in the list of the table. Where it had nothing to add, the checker threw its entry away, or the entry only repeated another of the same word, there is none.
 - **Some words further down were asked about too.** Only a few, in the first trials of the method.
 - **{{< written "again" >}} have two lists.** The table gives the **first**, the one their entries were written from. They were counted again since, with better rules{{< written "again-more" >}}. That made a **new list** for each, where some words near the top are still to be asked about. The figures of [What they explain](#explained) and of everything after it are the new list's, and so they differ from these.
 - **Persian's rank was {{< written "fa" "rank-before" >}} before.** The level is the same. It was rank {{< written "fa" "rank-before" >}} in the list as it was counted before, and is rank {{< written "fa" "rank" >}} in the newest one, which is shorter.
@@ -60,8 +60,7 @@ then finds nothing: it is the dictionary that leads from a form to its word.
 When Parseh [glosses a text by itself](../books/glossing-with-parseh.md), it
 takes each word's meaning from the dictionaries, and writes it under the
 phrase you are reading: that is a **gloss**. In {{< written "in-use" >}}
-it now reads the written entries as well (in {{< written "not-in-use" >}} it does
-not yet), and they do two things:
+it now reads the written entries as well{{< written "not-in-use-too" >}}, and they do two things:
 
 - **They fill a hole.** A word no dictionary gives in English gets the entry's meaning.
 - **They correct a wrong meaning.** If the dictionary's meaning does not fit the sentence and the entry's does, the entry's is put first. "Fits" is decided by a translation of that sentence, made by the translator on your computer: the meaning has to be in it.

@@ -125,10 +125,11 @@ def number(r, pos, line):
               "how-many": lambda: n(len(L)), "min-gaps": lambda: n(d["rule"]["gaps"]),
               "min-share": lambda: n(100 * d["rule"]["share"]), "band": lambda: n(d["rule"]["band"]),
               "ruler-sentences": lambda: n(1000 / L[0]["ruler"]["per_1000"]),
-              "not-in-use": lambda: words([x["language"] for x in L if not d["in_use"].get(x["code"], {}).get("on")]),
+              # two clauses that are there only while they are true of somebody
+              "not-in-use-too": lambda: (lambda m: " (in %s it does not yet)" % words(m) if m else "")(
+                  [x["language"] for x in L if not d["in_use"].get(x["code"], {}).get("on")]),
               "in-use": lambda: words([x["language"] for x in L if d["in_use"].get(x["code"], {}).get("on")]),
               "again": lambda: words([x["language"] for x in L if x["written_from"]]),
-              # a clause that is there only while it is true of somebody
               "again-more": lambda: (lambda m: " and, for %s, from more sentences" % words(m) if m else "")(
                   [x["language"] for x in L if x["written_from"] and x["pairs"] > x["written_from"]["pairs"]])}
     if len(pos) == 1 and pos[0] in of_all:
