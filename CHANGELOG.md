@@ -11,7 +11,7 @@
 - Written entries correct a wrong meaning of the dictionary in the glosses, in all seven languages that have them
 - Glossing: one-character Chinese words, prepositions of several words, Persian futures, passives and "not" get the right meaning more often
 - Words: first meanings are those the sentences use; Chinese and Japanese are cut into real words, written phrases too (Rebuild)
-- Books, videos and texts: a cut never parts an expression, a name or an abbreviation
+- Books, videos and texts: a cut parts an expression, a name or an abbreviation far less often
 ### Fixed
 - Dictionary, Chinese: a simplified character opens its common word (后 is "after", not the queen)
 - Words: a German deck whose build ended with an error is built; a Japanese or Chinese one no longer takes hours to align
