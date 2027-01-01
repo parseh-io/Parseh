@@ -104,8 +104,14 @@ def pairs():
 
 def name_of(code, gloss):
     import languages
-    L = languages.get(code)
-    return "%s to %s" % (L.variety_name_of(code.partition(".")[2]) or L.name, languages.get(gloss).name)
+    return "%s to %s" % (named(code), languages.get(gloss).name)
+
+
+def named(key):
+    """A language's name, or its variety's: ar -> Arabic, ar.egy -> Egyptian Arabic."""
+    import languages
+    L = languages.get(key)
+    return L.variety_name_of(key.partition(".")[2]) or L.name
 
 
 def checked(code, gloss):
@@ -233,7 +239,7 @@ def _pieces(code, gloss, without=()):
     # a variety has its own dictionary and its language's (lib/lookup.py _with_variety)
     for key in dict.fromkeys((L.key, L.code, G.code)):
         p_ = lookup.path_for(key)
-        add("dictionary:%s" % key, "dictionary", "the dictionary of %s" % languages.get_or_default(key).name, [p_],
+        add("dictionary:%s" % key, "dictionary", "the dictionary of %s" % named(key), [p_],
             os.path.isfile(p_), lambda key=key: getdict.plan(key),
             lambda p, key=key: getdict.build(key, say=say, progress=p), "CC BY-SA 4.0")
     # and the models the program that cuts them asks for, which it would else look for in the middle of the work: without
@@ -335,6 +341,7 @@ def needs(code, gloss, without=()):
     import wordpack
     checked(code, gloss)
     nobodys_tree()
+    bring_back()
     out = []
     for p in _pieces(code, gloss, without):
         x = {k: p[k] for k in ("id", "kind", "title", "here", "licence")}
@@ -436,6 +443,20 @@ def _all_collections(path):
 
 # ---------------------------------------------------------------- the build
 
+def bring_back():
+    """What waited aside is in its place again: a pair that was built before another one finds its downloads, and what the
+    sentence model said of its sentences, which is kept with them."""
+    import corpus
+    import lookup
+    for folder in (corpus.CORPUS_DIR, lookup.DICT_DIR):
+        aside = folder.rstrip("/\\") + "-aside"
+        if os.path.isdir(aside):
+            os.makedirs(folder, exist_ok=True)
+            for name in os.listdir(aside):
+                if not os.path.exists(os.path.join(folder, name)):
+                    os.replace(os.path.join(aside, name), os.path.join(folder, name))
+
+
 def set_aside(code, gloss):
     """THE SAME PACK WHATEVER WAS BUILT BEFORE IT.  The builder looks at what else is in corpus/ and dict/ (the largest
     corpus that holds the gloss language counts its commonest words; a frequency list that is here is used), so what is
@@ -444,16 +465,12 @@ def set_aside(code, gloss):
     import getfreq
     import lookup
     here = [p for x in _pieces(code, gloss) for p in x["files"]]
+    bring_back()
+    lists = {getfreq.path_for(code), getfreq.meta_for(code)} if wants_list(code, gloss) else set()
     for folder in (corpus.CORPUS_DIR, lookup.DICT_DIR):
         aside = folder.rstrip("/\\") + "-aside"
         os.makedirs(folder, exist_ok=True)
         os.makedirs(aside, exist_ok=True)
-        for name in os.listdir(aside):                         # a build that was cut left them there
-            if not os.path.exists(os.path.join(folder, name)):
-                os.replace(os.path.join(aside, name), os.path.join(folder, name))
-    lists = {getfreq.path_for(code), getfreq.meta_for(code)} if wants_list(code, gloss) else set()
-    for folder in (corpus.CORPUS_DIR, lookup.DICT_DIR):
-        aside = folder.rstrip("/\\") + "-aside"
         for name in os.listdir(folder):
             p = os.path.join(folder, name)
             if not os.path.isfile(p) or name in NOBODYS:
