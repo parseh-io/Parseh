@@ -23,6 +23,7 @@ html-guide/
   engine/         the compiler: standard-library Python
   assets/         guide.css, guide.js, favicon.svg: loaded by every page, tracked
   markdown/       the pages (tracked); a folder is a section; pictures beside them
+  written.json    the written entries' figures, written by every compile into site/ (tracked)
   site/           what a compile makes (tracked: every install carries it): the pages, nav.js,
                   search-index.js, build.json, _parseh/ (the studio's runtime)
 ```
@@ -102,7 +103,10 @@ Parseh studio's dialect, together:
 - Hugo's built-in shortcodes: `figure`, `details`, `highlight`, `ref`,
   `relref`, `param`, `youtube`, `vimeo`, `qr` (a real QR code, drawn by
   `engine/qr.py`), `comment`, and `x`, `instagram`, `gist` as plain links (the
-  guide is built without the network). An unknown shortcode is a warning and
+  guide is built without the network). Parseh's own `written`, `written-word`,
+  `written-table` and `written-chart` put the written entries' figures on a page
+  (`engine/written.py`): `tools/written/guide.py` works them out at every compile
+  in a checkout, and `written.json` is the copy an install compiles from. An unknown shortcode is a warning and
   a red box. `{{</* x */>}}` shows a shortcode instead of running it.
 
 **Code** is never interpreted — no marks, no shortcodes, no typographer —

@@ -47,6 +47,10 @@ its script, its fonts, its passes, its transliteration.
 And, separately, [linguistic analysis](linguistic-analysis.md): optional analyzers
 on your computer, for the dictionary panel, new phrases and the gloss prompts.
 
+Parseh brings something of its own too: [written entries](written-entries.md),
+meanings an AI model wrote where the dictionaries have none. That page says
+which languages have them, how the words were chosen, and what they explain.
+
 On the home page, [the Dictionary door](dictionary-door.md) opens every
 dictionary this computer holds for a language. A word opened from a text
 comes with its sentence, and the door reads the word as the sentence
@@ -64,7 +68,7 @@ reads it.
     readings, words, vertical text, verbs, and what each door does
     differently.
 11. [Adding a language](adding-a-language.md) — for whoever maintains
-    Parseh: the one command that adds a twelfth, and what is left to write
+    Parseh: the one command that adds one more, and what is left to write
     by hand.
 
 ## Speech to text

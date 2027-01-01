@@ -104,9 +104,8 @@ two buttons:
 
 **Export for others…** is another thing: a file of one language for somebody
 else who uses Parseh, with the sentences, sets, words and meanings you tick.
-It never holds how far you have learned a word. They press **Take in
-someone's export…**, which adds what they do not have and changes nothing of
-theirs.
+It never holds how far you have learned a word ([Backup, and files for other
+people](../words/backup-and-export.md)).
 
 ### Everything, for a new computer
 

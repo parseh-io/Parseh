@@ -81,6 +81,10 @@ A choice that cannot be made is greyed, and says why under its name: *this is th
 last line*, *the line already begins here*, *the line before it is not glossed*, *a
 chapter begins at the next line*.
 
+**If the new end would cut an expression or a name in two**, the card says so:
+*This parts “yardım etmek”, which belongs together.* You can still do it: it is
+a warning, not a refusal.
+
 Press one, and the two lines are drawn again as they now are, with the words that
 moved lit for a moment where they are now. Nothing else on the page moves, and the
 video is not touched.

@@ -84,9 +84,11 @@ const FILES = {
   'decks':             'exercises/shots/decks.png',                      // the Exercises page, the first deck's ⋯ menu open
   // the hub
   'hub':               'getting-started/shots/hub.png',
+  'text':              'texts/shots/text.png',                           // the Texts shelf: a text glossed, one chunk's sheet open
   'hub-later':         'getting-started/shots/hub-later.png',            // the Review later door
   'hub-words':         'words/shots/hub-words.png',                      // the Words door (a0.8.0)
   'words-pair':        'words/shots/words-pair.png',                     // a pair's page: the pack ready, Study, the levels
+  'words-keep':        'words/shots/words-keep.png',                     // the card Backup and export, with a set to export
   'hub-foot':          'getting-started/shots/hub-foot.png',             // the foot: the addresses, the version, the three links
   'modes-gif':         'getting-started/shots/modes.gif',                // a phone's hub: Mobile, the colours, Browser
   'dictionary-sheet':  'getting-started/shots/dictionary-sheet.png',     // a phone's dictionary sheet: a book and a video
@@ -974,6 +976,36 @@ const PICS = {
     await save(page, 'hub');
     await ctx.close();
   },
+  async text() {
+    // three Italian sentences made up here, their glosses as Parseh keeps them (the sentence store); one chunk it was not sure of
+    const said = {
+      'Stamattina la vicina ha lasciato le chiavi sul tavolo.': ['This morning the neighbour left the keys on the table.',
+        [['Stamattina', 'this morning'], ['la vicina', 'the neighbour'], ['ha lasciato', 'she left'], ['le chiavi', 'the keys'], ['sul tavolo.', 'on the table']]],
+      'Il gatto ci dorme sopra da un’ora.': ['The cat has been sleeping on them for an hour.',
+        [['Il gatto', 'the cat'], ['ci dorme sopra', 'sleeps on them', 'refuse'], ['da un’ora.', 'for an hour']]],
+      'Chi lo sveglia?': ['Who will wake him?', [['Chi', 'who'], ['lo sveglia?', 'wakes him']]]};
+    const {text} = await (await post('/texts/api/new', {text: Object.keys(said).join(' '), code: 'it', gloss: 'en', title: 'The keys'})).json();
+    await py(String.raw`
+import json, sys
+sys.path[:0] = ['lib', 'markdown/app', 'markdown/exlex', 'youtube/lib', '.']
+import texts
+texts.STORE = sys.argv[1] + '/texts'
+for s, (whole, chunks) in json.loads(sys.argv[2]).items():
+    texts.keep_sentence('it', 'en', s, {'by': 'parseh', 'made': {'levels': ['dictionary', 'translator']}, 'translation': {'text': whole, 'by': 'a translator'}, 'chunks': [
+        dict({'fa': c[0], 'en': c[1], 'signs': {}}, **({'doubt': {'joint': 'whole', 'judge': {'outcome': c[2]}}} if len(c) > 2 else {})) for c in chunks]}, None)
+`, WORK, JSON.stringify(said));
+    const ctx = await context(DESK(900));
+    const page = await newPage(ctx, {width: 900, height: 1100});
+    await page.goto(`${B}/texts/${text.folder}/${text.id}/`, {waitUntil: 'load'});
+    await page.waitForSelector('.tx-doubt', {timeout: 15000});
+    await page.evaluate(() => document.fonts.ready);
+    await hit(page, '.tx-doubt .tx-fa');
+    await page.waitForSelector('.tx-sheet:not([hidden])');
+    await page.mouse.move(2, 2);
+    await sleep(500);
+    await save(page, 'text', {x: 0, y: 0, width: 900, height: await page.evaluate(() => Math.ceil(document.querySelector('.tx-s:last-of-type').getBoundingClientRect().bottom + 24))});
+    await ctx.close();
+  },
   async 'hub-later'() {
     await seedFlags();
     const ctx = await context(DESK(1000));
@@ -1014,6 +1046,18 @@ const PICS = {
     const col = await page.locator('#wd-root').boundingBox();
     await save(page, 'words-pair', {x: Math.max(0, col.x - 16), y: Math.max(0, top.y - 16), width: Math.min(900, col.width + 32),
                                     height: Math.max(lv.y + lv.height, range.y + range.height) - top.y + 32});
+    await ctx.close();
+  },
+  async 'words-keep'() {
+    const set = await (await post('/words/api/set-make', {code: 'it', gloss: 'en', name: 'Animals at home'})).json();
+    for (const word of ['cane', 'gatto']) await (await post('/words/api/set-put', {code: 'it', gloss: 'en', id: set.id, word})).body?.cancel();
+    const ctx = await context(DESK(900));
+    const page = await newPage(ctx, {width: 900, height: 1000});
+    await page.goto(B + '/words/it-en/', {waitUntil: 'load'});
+    await page.waitForSelector('.wk-card .wk-parts', {timeout: 15000});
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(500);
+    await save(page, 'words-keep', page.locator('.wk-card'));
     await ctx.close();
   },
   async 'hub-foot'() {

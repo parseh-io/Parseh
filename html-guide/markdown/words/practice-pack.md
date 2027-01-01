@@ -197,7 +197,7 @@ pack is built again from the new sentences afterwards, as above.
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
 
-The same holds for the [written entries](../lookup-and-languages/dictionaries.md#written-entries)
+The same holds for the [written entries](../lookup-and-languages/written-entries.md)
 a pack was built with: if a new version of Parseh brings more of them, or
 changed ones, the card says *The pack is behind: the written entries (an
 AI model's) were enlarged or changed after the pack was built*, with
@@ -240,8 +240,8 @@ you have is used until the new one is whole. Then build the pack again.
 
 ## Written entries (AI model) in the pack {#written-entries}
 
-For Persian, Arabic, Turkish, Hindi and Japanese, Parseh has
-[written entries](../lookup-and-languages/dictionaries.md#written-entries):
+For {{< written "languages" >}}, Parseh has
+[written entries](../lookup-and-languages/written-entries.md):
 meanings an AI model wrote and a second one checked, for words whose
 meaning in real sentences the dictionary does not give. A pack can be
 built with them in two ways: a word they bring is **on**, a meaning they

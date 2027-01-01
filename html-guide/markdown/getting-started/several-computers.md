@@ -299,7 +299,9 @@ taken, with its state; a job not finished can be cancelled there.
 **Before you press**, the page lists this computer and each paired one, with
 what each has for the work. For a gloss that is its dictionaries, translators
 and models, and how long it takes there, where that was measured; a computer
-that has never been timed says so. One that cannot do the work says why.
+that has never been timed says so. One that cannot do the work says why, and one
+that lacks a dictionary it could have says which: *without the Persian
+dictionary in Persian*.
 
 - **It starts on this computer**, when it can. After that it starts on the
   one you chose last for that kind of work; this computer keeps that choice
@@ -325,6 +327,7 @@ that has never been timed says so. One that cannot do the work says why.
 - **A quick question**, such as what a word you tap means in its sentence,
   offers no choice: a device asks the computer you last chose for glossing
   where it can, else another one, and the answer says which computer gave it.
+  Neither of the two writes your sentence down in its list of jobs.
 
 What each kind of work does:
 

@@ -117,7 +117,8 @@ is there, and nothing breaks when it is not:
 
 The rest can wait: [where an exercise came from](origin.md),
 [adding a word by hand](adding-a-word.md), [a word's page](word-page.md),
-[the settings](settings.md) and [Words on another device](other-devices.md).
+[the settings](settings.md), [Words on another device](other-devices.md), and
+[a backup, or a file for somebody else](backup-and-export.md).
 
 {{< details summary="How is Words different from Exercises?" >}}
 A deck of the **Exercises** door holds exercises you wrote or copied, and

@@ -124,42 +124,24 @@ help ("sources") gets it only once you press **rebuild the reader**.
 
 ## Written entries (an AI model's) {#written-entries}
 
-Persian, Arabic, Turkish, Hindi and Japanese come with a few thousand
-**written entries** between them (Persian about 2,600, Arabic 2,200,
-Turkish 1,000, Hindi 500, Japanese 350): meanings in English of words,
-phrases, compound verbs and idioms that real sentences use and the
-dictionaries installed do not give. They ship with Parseh; nothing is
-downloaded.
+For {{< written "languages" >}}, Parseh comes with **written entries**: meanings
+in English that an AI model wrote and a second one checked, where real
+sentences use a word in a sense the dictionaries do not give. Nothing is
+downloaded. [Written entries](written-entries.md) has the whole of it: how many
+there are for each language, how the words were chosen, and what they do for
+the glosses.
 
-- **Whose work it is.** An AI model (Claude Sonnet) wrote them for Parseh,
-  from pairs of sentences people translated, and a second (Claude Opus)
-  checked each one, keeping it only where it judged it right and adding a
-  meaning the dictionaries lack. **They are not a published dictionary**,
-  and Parseh never shows one as if a dictionary had it: wherever they
-  appear they stand apart, under their own name, **Written entries (AI
-  model)**, with that credit beside them. They are Parseh's own, under its
-  licence; each quotes one example sentence, whose collection the
-  [licences page](../reference/licences.md) credits.
-- **Where you see them.** In the Dictionary door, as a source of their own
-  after the dictionary in the language's own words and before the
-  dictionaries online. In a book reader's or a video player's dictionary
-  panel, as a block of their own under the dictionary's, headed
-  *Written entries (AI model) — not a published dictionary*: a compound
-  verb is shown only when all its words are in the chunk's sentence. In
-  the **Vocabulary** list, as a dimmed line marked **AI** under a word's
-  meaning, with only the meanings that line does not already give (never
-  in what Copy, TSV or cards take). A book built before a0.8.7 shows them
-  too, with no rebuild. And, where a pack is built with them, in the Words
-  door ([Written entries in the pack](../words/practice-pack.md#written-entries)).
-- **With no dictionary installed.** For these five languages the
-  **dictionary** switch is there even before you get a dictionary: turned
-  on, its panel shows the written entries alone. They do not stand in for
-  a dictionary: Parseh still says that none is installed and where to get
-  one. Without one, a word written in another form than its head (a verb
-  with its endings, a plural) finds no written entry: only a dictionary
-  brings a form back to its head.
-- **What they do not do.** They never gloss a chunk. Parseh's own glossing
-  does not read them.
+In the dictionary panel they are a block of their own, under the dictionary's,
+headed *Written entries (AI model) — not a published dictionary*. A compound
+verb is shown there only when all its words are in the chunk's sentence. A book
+built before a0.8.7 shows them too, with no rebuild.
+
+**With no dictionary installed**, the **dictionary** switch is there all the
+same for these languages, and its panel shows the written entries alone. They
+do not stand in for a dictionary: Parseh still says that none is installed and
+where to get one. Without one, a word written in another form than its head (a
+verb with its endings, a plural) finds no written entry, since only a
+dictionary leads from a form to its head.
 
 ## The switch
 
@@ -169,13 +151,16 @@ downloaded.
 player — after **gloss** and **hover** in a book, after **keep in view** and
 **✱ notes** in the player. The rest of the dictionary's switches, and the way to get one, are in the
 ⚙ panel's **Looking a word up** ([The ⚙ settings of a page](../getting-started/page-settings.md)),
-where **Look words up in a dictionary** is this very switch. Three rules govern it:
+where **Look words up in a dictionary** is this very switch. It is named for
+what it has to look in: with no dictionary for the language it says **Look words
+up in the written entries**, **Show translated sentences** or **Translate the
+line**. Three rules govern it:
 
 - **It is there only when something is behind it.** A reader asks the
   server once, when it opens, whether this language has a dictionary or a
   corpus for its gloss language, and checks whether a translation model is
-  installed for the pair (or, in Persian, Arabic, Turkish, Hindi and
-  Japanese, has [written entries](#written-entries)). With none of these, there is no switch and no
+  installed for the pair (or the language has
+  [written entries](#written-entries)). With none of these, there is no switch and no
   further request. With any one of them, the switch appears, and its
   tooltip names what it will do: *look the words up, show a sentence
   somebody translated, translate the line — where nothing is glossed*,
@@ -285,9 +270,14 @@ the work is getting from one to the other:
 - **A Persian prefix typed apart.** *mi-* and *nemi-* are written with a
   joiner, but often typed with a space; standing alone, they are looked up
   joined to the verb after them, and the panel shows the two as one entry.
+- **A Persian word that can be two.** کتابی is *bookish*, and it is also
+  کتاب with an ending, *a book*. When the dictionary has the word as written
+  and it may also be another word with *-i*, the panel gives both.
 - **Chinese spellings.** A simplified spelling is the word itself, not a
   form of it, and senses belonging to Cantonese or Hokkien are listed after
-  Mandarin's.
+  Mandarin's. One simplified character may stand for two traditional ones: 后
+  is *queen*, and also 後, *after*. The panel, the Dictionary door and the Words
+  door give the two, the commoner one first.
 - **Japanese and Chinese words.** A text written without spaces has to be
   cut before anything can be looked up. Where the chunk has a **word
   line** — the division into words a person checked — each word is looked

@@ -9,7 +9,7 @@ and the one the home link in the top-left corner of Parseh's pages leads
 back to — a **پ**, the first letter of the toolbox's Persian name, on most
 of them. It shows what there is and lets you pick where to go.
 
-![The hub in the browser interface: the name in the bar and over the page, the language chips, and the first row of doors — Books, Videos and Studio](shots/hub.png){width=100 align=center}
+![The hub in the browser interface: the name in the bar and over the page, the language chips, and the first row of doors — Books, Videos, Texts and Words](shots/hub.png){width=100 align=center}
 
 It is made afresh each time you open it, so its counts are always today's:
 come back to it, or reload it, after adding something.
@@ -82,7 +82,7 @@ choice goes back to **all**.
 
 ## The doors
 
-Six large doors, three to a row, one for each part of the toolbox, each
+Eight large doors, four to a row, one for each part of the toolbox, each
 with its name in Persian above it — the toolbox's own language, whatever
 you are learning:
 
@@ -90,12 +90,14 @@ you are learning:
 |---|---|---|
 | **Books** | the library of reading editions, `/books/` | how many books |
 | **Videos** | the index of videos, `/youtube/` | how many videos, and how many channels they come from |
+| **Texts** | something short, pasted or shared, and glossed, `/texts/` ([Texts](../texts/_index.md)) | no count |
+| **Words** | the vocabulary door, `/words/` ([Words](../words/_index.md)) | how many words are due today |
+| **Dictionary** | every dictionary this computer has, `/dictionary/` ([The Dictionary door](../lookup-and-languages/dictionary-door.md)) | no count |
 | **Studio** | the studio's library of documents, `/studio/` | how many documents |
 | **Exercises** | the exercise decks, `/exercises/` | how many decks, and how many exercises are due today |
-| **Words** | the vocabulary door, `/words/` ([Words](../words/_index.md)) | how many words are due today |
 | **Review later** | the chunks you flagged while reading or watching, `/later/` ([Review later](../books/review-later.md)) | how many chunks are flagged — for the language picked, when a chip is — or *nothing marked yet* |
 
-and four wide ones under them, for the work around the six:
+and four wide ones under them, for the work around the eight:
 
 | Door | Leads to | What it says |
 |---|---|---|

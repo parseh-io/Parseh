@@ -54,6 +54,30 @@ is a tool of the page a video is added on, and it has a page of its own in
 Settings, a door beside this one: [Speech to text](speech-to-text.md). This
 page carries one line pointing to it, and nothing else of it.
 
+## What Parseh glosses with: a card per pair {#pair-card}
+
+At the top, **Glossing by Parseh** has a card for each pair of languages you
+have a book, a video or a text in. It answers one question: does this computer
+have what Parseh needs to [gloss that pair by
+itself](../books/glossing-with-parseh.md), and if not, what is missing?
+
+Each part has its line, with what it adds and **installed**, or a button with its
+size: the dictionaries, the word analyzer, the translated sentences, the
+translators (two for most pairs) and the sentence model. A last one, the writing
+model, [is optional](#a-writing-model-from-its-card).
+
+**Install what this pair needs** gets everything that is missing in one press. It
+first says what that is and how big, and waits for **Install them**. Under the
+parts, the card says:
+
+- **how a text is glossed now**, with what is here;
+- **how good the glosses were** when Parseh was measured on the pair, with everything installed. A pair nobody measured says so;
+- **how long a page takes** on this computer, once one was glossed here.
+
+With everything here it says *Everything this pair needs is installed*. In the
+app the card only shows what your computers have: the app glosses nothing
+itself.
+
 ## A card per language
 
 **Your languages** come first: every language you have a book or a video
@@ -127,8 +151,7 @@ Each has a page of its own in this guide:
 
 ## A writing model, from its card
 
-At the top of the page, each pair's card lists the parts Parseh's own
-glossing uses. The last, **Writing model**, is optional and has a button of
+The last part on a [pair's card](#pair-card), **Writing model**, is optional and has a button of
 its own: **Install what this pair needs** does not bring it in, because it
 makes glossing slower and no pair's measure was made with it. Its step names
 the two things it is made of, the model's file and the program it runs in,
