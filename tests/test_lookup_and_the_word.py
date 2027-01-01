@@ -2,6 +2,7 @@
 """A word found as written that may also be another word with an ending (lookup._and_the_word, the affix rules'
 `and_the_word`): Persian کتابی is "bookish" and "a book", کاری "you sow" and "a job".  On toy dictionaries' answers:
 which word is added, where it stands, and that only a page is given it."""
+import types
 import unittest
 from unittest import mock
 
@@ -71,6 +72,41 @@ class AndTheWord(unittest.TestCase):
     def test_one_more_than_the_four(self):
         four = [hit("x%d" % n) for n in range(4)]
         self.assertEqual(self.ask("booki", four, {"book": [hit("book"), hit("book", "adj")]}), ["x0", "x1", "x2", "x3", "book"])
+
+    def test_with_an_analyzer_it_comes_after_what_the_analyzer_ordered(self):
+        """the analyzer orders the word's own entries, without it, and it follows them; one it reached itself is not twice"""
+        import analyzer
+        import lookupassist
+        got = types.SimpleNamespace(ok=True, outcome="ok", backend="toy", diagnostics=())
+        seen = []
+
+        def read(_code, _L, _c, words, *_rest):
+            seen.append([h["headword"] for h in words[0]["hits"]])
+            words[0]["hits"] = words[0]["hits"][::-1] + extra
+        for extra, want in (([], ["sow", "kill", "job"]), ([hit("job")], ["sow", "kill", "job"])):
+            row = {"word": "jobi", "hits": [dict(hit("job"), beside=True), hit("kill", "verb"), hit("sow", "verb")]}
+            with mock.patch.object(analyzer, "analyze", return_value=got), mock.patch.object(lookup, "_conn", return_value=None), \
+                    mock.patch.object(lookupassist, "_read", read):
+                lookupassist.apply("xx", {"words": [row]}, "jobi", "jobi", "assist")
+            self.assertEqual(seen.pop(), ["kill", "sow"])
+            self.assertEqual([h["headword"] for h in row["hits"]], want)
+
+    def test_the_sentence_is_read_without_it_where_an_analyzer_reads(self):
+        import glossunits
+        import lookupunits
+        import resolve
+        others, asked = {"book": [hit("book")]}, []
+
+        def units(*_a, **_k):
+            asked.append(self.ask("booki", [hit("booki", "adj")], others))
+            return []
+        for analysis in (None, object()):
+            lookupunits.forget()
+            with mock.patch.object(lookupunits, "_analysis", return_value=analysis), mock.patch.object(glossunits, "units", units):
+                lookupunits._units("xx", "booki", None, None)
+        self.assertEqual(asked, [["booki", "book"], ["booki"]])
+        self.assertFalse(getattr(resolve._ASKED, "alone", False))
+        lookupunits.forget()
 
 
 if __name__ == "__main__":
