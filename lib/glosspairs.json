@@ -125,6 +125,7 @@
    "joint": false,
    "doubt": {"refused": false, "unfound": true, "left": true, "thin": false},
    "similar": false,
+   "written": true,
    "why": "one translator: old 37 wrong, new 37",
    "measured": "the coordinator's rows, 2026-12-25"
   },

@@ -262,12 +262,13 @@ the translation.
 | hi-en | one translator, reader 2 | 120 | 10 | 6 / 0 / 4 | 4 → 2 | 0 | on |
 | ja-en | one translator, reader 1 | 120 | 14 | 11 / 2 / 1 | 8 → 8 | 2 | on |
 | ja-en | one translator, reader 2 | 120 | 14 | 10 / 2 / 2 | 8 → 8 | 2 | on |
+| ca-en | one translator | 150 | 16 | 12 / 4 / 0 | 8 → 0 | 0 | on |
 
 Where it rose: مدام "unending" became "keep" (the entry says only the light-verb use; a matter for the entry),
 به خوبی "goodness" became "well" where it was "as good as", پیشخدمت "waiter" became "waitress", as the translation said;
-昔 "once" became "used to", twice (the entry again). The Turkish, Hindi and Japanese sentences were drawn among those that
-hold a word with a written entry, or almost nothing would have changed; the others were drawn by chance. Hindi and
-Japanese were not read with two translators.
+昔 "once" became "used to", twice (the entry again). The Turkish, Hindi, Japanese and Catalan sentences were drawn among those that
+hold a word with a written entry, or almost nothing would have changed; the others were drawn by chance. Hindi,
+Japanese and Catalan were not read with two translators.
 90 of the Persian sentences read with two translators are a development set.
 
 ## Where they are shown
