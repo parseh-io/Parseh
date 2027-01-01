@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The pack builder never reads the corpus's word table once a sentence (a0.8.11): `tok` has no index by pair, and for Japanese,
 2.2 million rows and 150,000 pairs, the alignment alone was hours.  Counted in statements, never in seconds."""
 import unittest
