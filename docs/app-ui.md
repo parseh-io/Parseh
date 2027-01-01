@@ -959,6 +959,7 @@ bar, built at once, the same control in the same words and place in every door t
     other scripts, the questions or the computer. The list is then as the page drew it, and stays so: when the answers
     come, a line under the list says *31 books more on <computer>* with **Show** (`later`), and only that press, or the
     page opened again, puts the list in order. A list that had nothing to press yet is put in order as it first comes.
+  * **A finger already down** when the list appears presses nothing of it: it came down on an empty page.
   * **As the last launch knew it** (the decks, the Words: `lib/lastknown.py`): in sight at once, faded, and not to be
     pressed until this launch's is in its place; the Words' can be after the two seconds.
   * **The app brought back**: what is on the computer is asked again; the same, nothing is drawn again; changed, the line

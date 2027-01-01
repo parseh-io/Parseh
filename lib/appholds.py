@@ -85,7 +85,9 @@ def waiting(path):
     other scripts never come, or whose questions are never answered, has the device's own list all the same.
 
     The decks and the Words as the last launch knew them (lib/lastknown.py) are in sight at once all the same, faded:
-    they cannot be pressed, so nothing goes from under a finger.  After WAIT the Words' can."""
+    they cannot be pressed, so nothing goes from under a finger.  After WAIT the Words' can.
+
+    A finger that is down when the list appears presses nothing of it (`early`): it came down on an empty page."""
     if not _LISTS.fullmatch(path):
         return ""
     names = [p.get("name") or "your computer" for p in _partners()]
@@ -97,14 +99,18 @@ def waiting(path):
     # the cards their height)
     return ("""%(sheets)s
 <style>html[data-ah-wait] :is(%(hides)s){visibility:hidden!important;position:relative}
-html[data-ah-wait] :is(#deck-cards[data-last-known],[data-last-known] .wd-langs){visibility:visible!important;pointer-events:none}
-html[data-ah-wait] :is(#deck-cards[data-last-known],[data-last-known] .wd-langs)::before{content:none!important}
+html[data-ah-wait] :is(#deck-cards[data-last-known],[data-was-known] .wd-langs){visibility:visible!important;pointer-events:none}
+html[data-ah-wait] :is(#deck-cards[data-last-known],[data-was-known] .wd-langs)::before{content:none!important}
 html[data-ah-wait] :is(main .parseh-langs,.shelf-find,.m-empty,main .empty){visibility:hidden!important}
 html[data-ah-wait] :is(.m-shelf,#cards,#deck-cards,.wd-langs)::before{content:"%(say)s";visibility:visible;position:absolute;top:12px;left:4px;right:4px;
 font-size:15px;line-height:1.4;opacity:0;animation:ah-wait .2s .5s forwards}
 @keyframes ah-wait{to{opacity:.75}}</style>
 <script>(function(h){h.setAttribute('data-ah-wait','');var W=window.ParsehShelfWait={on:true,end:function(){if(W.on){W.on=false;
-h.removeAttribute('data-ah-wait')}}};setTimeout(W.end,%(ms)d)})(document.documentElement)</script>
+early=down;h.removeAttribute('data-ah-wait')}}},down=0,early=0;setTimeout(W.end,%(ms)d);
+addEventListener('pointerdown',function(){down=1;early=0},true);
+['pointerup','pointercancel'].forEach(function(e){addEventListener(e,function(){down=0;setTimeout(function(){early=0},400)},true)});
+['click','contextmenu'].forEach(function(e){addEventListener(e,function(v){if(early&&v.target.closest&&v.target.closest('%(hides)s')){
+v.preventDefault();v.stopImmediatePropagation()}},true)})})(document.documentElement)</script>
 """ % {"sheets": "" if path == "/words/" else '<link rel="stylesheet" href="/lib/appshelf.css"><link rel="stylesheet" href="/lib/appholds.css">',
        "hides": _HIDES, "say": say, "ms": WAIT})
 

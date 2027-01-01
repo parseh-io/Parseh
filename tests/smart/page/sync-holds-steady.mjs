@@ -153,3 +153,23 @@ for (const form of ['tablet', 'tablet-sideways']) for (const path of ['/m/books/
   const h = t.holdAnswer(ASKS[1]); await go(t, path); await t.move(2100); await h.go(); await t.move(4000); const l = await seen(t);
   t.eq([l.moved, l.grouped, l.now.length > 0], [[], false, true], 'the answer later than the fixed time: as it stands');
 });
+/* A FINGER THAT CAME DOWN ON THE EMPTY PAGE, and lifts with a book under it: nobody aimed at the book */
+page('steady: a finger down before the list appears presses nothing of it', at('/m/books/'), async t => {
+  const touch = (type, p) => t.cdp.send('Input.dispatchTouchEvent', {type, touchPoints: p ? [p] : []});
+  const h = t.holdAnswer(ASKS[1]); await go(t, '/m/books/'); await t.move(1900);
+  const at = await t.see(() => { const b = document.querySelector('.m-shelf a.m-book').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + 20}; });
+  await touch('touchStart', at); await t.move(150);
+  t.ok((await seen(t)).now.includes('/books/persian/mini-fa/reader/'), 'the list has come, under the finger');
+  await touch('touchEnd'); await t.move(300);
+  t.has(t.page.url(), '/m/books/', 'lifted, it opens no book');
+  await t.move(200); await t.see(() => document.querySelector('.m-shelf a.m-book').click()); await t.settle();
+  t.has(t.page.url(), '/mini-fa/reader/', 'the next press does, one with no finger too (a screen reader’s)');
+  await h.go();
+});
+page('steady: the Words of the last launch stay in sight until this launch’s are in order', {...at('/words/?all'), scene: 'app/the next launch'}, async t => {
+  await t.open('/words/?all'); await t.later('a new launch');
+  const h = t.holdAnswer(ASKS[1]); await go(t, '/words/?all'); await t.move(300);
+  t.eq(await t.see(() => [document.querySelector('[data-words-page]').hasAttribute('data-last-known'), getComputedStyle(document.querySelector('.wd-langs')).visibility]), [false, 'visible'], 'this launch’s answer is in, and the list does not go away while the rest comes');
+  t.eq((await seen(t)).now, [], 'nor can it be pressed');
+  await h.go(); await t.move(500); const s = await seen(t); t.eq([s.grouped, s.moved], [true, []], 'then it is in order');
+});
