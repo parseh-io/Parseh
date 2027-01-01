@@ -1242,6 +1242,10 @@ _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|altern
 # Entries that are not vocabulary to study: a kanji's own entry, an affix.
 _NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix", "infix", "symbol",
                         "punct", "abbrev", "romanization", "circumfix"))
+# A PAGE THAT ONLY NAMES A LETTER ("The name of the Latin script letter V/v.") is a letter's page, as a "character" one is,
+# where the word has another: Turkish ve "and", the fourth commonest word, was headed by it (Spanish de, Persian بی)
+RULE_LETTER_PAGE = True
+_LETTER_PAGE = re.compile(r"\bname of the\b[^;,]*\bletter\b", re.I)
 # the apostrophes a contraction is written with (contraction_pieces)
 _APOSTROPHES = re.compile("[\'\u2019\u2018\u02bc]")
 _SENT_END = re.compile(r"[.!?。！？؟…]+[\"'”’»)\]」』]*\s*$")
@@ -1859,6 +1863,13 @@ class _Builder:
                 fh = self.fold_head(head)
                 if fh:
                     by_head.setdefault(fh, []).append(eid)
+            if RULE_LETTER_PAGE:
+                for eid, sense in self.dict.execute(
+                        "SELECT id, sense FROM entry WHERE pos = 'noun' AND sense LIKE '%name of the %letter%'").fetchall():
+                    others = by_head.get(self.fold_head(entries[eid][0]), ())
+                    if all(_LETTER_PAGE.search(x) for x in sense.split("\n") if x.strip()) and any(
+                            entries[x][1] not in _NOT_WORDS and entries[x][1] != "name" for x in others if x != eid):
+                        entries[eid] = (entries[eid][0], "character")
             self.written_heads(entries, by_head)
             at(0.3)
             self.entries, self.by_head = entries, by_head

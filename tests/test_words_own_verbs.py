@@ -64,6 +64,21 @@ class FirstGloss(unittest.TestCase):
         self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
 
 
+class LettersPage(Tree):
+    """Turkish ve, "and", was headed by the page of the letter V, which comes first in the dictionary."""
+
+    def test_it_heads_no_word_that_has_another_page(self):
+        self.dictionary("tr", [(1, "ve", "noun", "The name of the Latin script letter V/v.", []), (2, "ve", "conj", "and", []),
+                               (3, "te", "noun", "The name of the Latin script letter T/t.", []),
+                               (4, "ce", "noun", "The name of the Latin script letter C/c.\npeekaboo", []), (5, "ce", "intj", "boo", []),
+                               (6, "ev", "noun", "house", []), (7, "su", "noun", "water", [])])
+        self.corpus("tr", "en", [("Ev ve su ve te ve ce, %s." % n, "House and water and tee and peekaboo, %s." % n) for n in ("Ali", "Can", "Tom")])
+        c = self.build("tr", "en", sentence_model=False)
+        got = {k: (p, g) for k, p, g in c.execute("SELECT key, pos, gloss FROM word WHERE key IN ('ve', 'te', 'ce')")}
+        self.assertEqual(got["ve"], ("conj", "and"))
+        self.assertEqual((got["te"][0], got["ce"][0]), ("noun", "noun"))      # (the only page; a page that says more)
+
+
 class NounsOfEachOther(Tree):
     """German Lieb and Liebe here are each the noun of the other's spelling, never written small: the first to leave took the
     word the second needed, and the build ended with a KeyError (Scheiß, Scheiße; one sixth of Tatoeba's German)."""

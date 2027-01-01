@@ -68,6 +68,23 @@ class DoNot(Tree):
         self.assertEqual([at("Please do not go.", True), at("Don't start doing that.", True), at("What are you doing?", True), at("Don't go.", False)],
                          [("do", "do not"), ("do", "Don't"), ("", ""), ("go", "go")])
 
+    def test_two_apostrophes_are_one_answer(self):
+        # (Turkish anlamıyorum and anlamadım: "don\u2019t understand" and "don't understand" stood among the four)
+        import random
+        import wordgen
+        words = [("काम", "work"), ("घर", "house"), ("पानी", "water"), ("हवा", "wind"), ("आग", "fire")]
+        self.dictionary("hi", [(i + 1, w, "noun", g, []) for i, (w, g) in enumerate(words)])
+        self.corpus("hi", "en", [("%s और %s।" % (a, b), "The %s and the %s." % (x, y)) for a, x in words for b, y in words if a != b])
+        c = sqlite3.connect(":memory:")
+        self.addCleanup(c.close)
+        self.build("hi", "en", sentence_model=False).backup(c)
+        c.row_factory = sqlite3.Row
+        c.executemany("UPDATE trans SET shown = ? WHERE key = ?", [("don't understand", "घर"), ("don\u2019t understand", "पानी")])
+        for right in ((), ("don't understand",), ("don\u2019t understand",)):
+            for i in range(20):
+                got = [v.replace("\u2019", "'") for v, _k in wordgen._distractors(c, wordgen._word(c, "काम"), 4, random.Random(i), want="gloss", right=right)]
+                self.assertEqual(sorted(got), ["fire", "wind"] if right else ["don't understand", "fire", "wind"])
+
     def test_a_meaning_its_own_line_names_is_no_wrong_answer(self):
         import random
         import wordgen

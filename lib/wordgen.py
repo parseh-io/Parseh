@@ -1580,7 +1580,12 @@ def form_tag(text):
 def _named(line):
     """The meanings a dictionary's line lists, folded: "not, do not; prohibitive particle" -> not, do not, ..."""
     bare = re.sub(r"\([^()]*\)", " ", line or "")
-    return {m for m in (re.sub(r"^(?:to|an?|the) ", "", " ".join(x.split()).casefold()) for x in re.split("[,;/\n]", bare)) if m}
+    return {m for m in (re.sub(r"^(?:to|an?|the) ", "", " ".join(x.split()).casefold()) for x in re.split("[,;/\n]", bare.replace("\u2019", "'"))) if m}
+
+
+def _option(v):
+    """An answer as it is compared with another: "don\u2019t" and "don't" are one answer (two of the four were both, a0.8.11)."""
+    return v.casefold().replace("\u2019", "'") if isinstance(v, str) else v
 
 
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
@@ -1605,7 +1610,7 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     syn = _syn(pack, key) | set(avoid_keys) | {key}
     forms = _forms(pack, key) | {key}
     topics = _topics(pack, key)
-    right = {r.casefold() if isinstance(r, str) else r for r in right if r}
+    right = {_option(r) for r in right if r}
     if want == "gloss":
         # nor one the word's own line of the dictionary names (Hindi मत, "not, do not": "not" was a wrong answer, a0.8.11)
         right |= _named(word.get("gloss") if hasattr(word, "get") else "")
@@ -1643,11 +1648,11 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 val = t[0]["shown"] if t else ""
                 if want_tag:
                     alike = next((x["shown"] for x in t if form_tag(x["shown"]) == want_tag and x["shown"]
-                                  and x["shown"].casefold() not in right and x["trans"] not in avoid_trans
+                                  and _option(x["shown"]) not in right and x["trans"] not in avoid_trans
                                   and trans_ok(x)), "")
                     if alike:
                         alike_of[k] = alike
-                if not val or val.casefold() in right or t[0]["trans"] in avoid_trans:
+                if not val or _option(val) in right or t[0]["trans"] in avoid_trans:
                     continue
             elif want == "pict":
                 p = _pictures(pack, k, here, head, code)
@@ -1660,7 +1665,7 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                     continue
             else:
                 val = head
-                if not val or val.casefold() in right:
+                if not val or _option(val) in right:
                     continue
             same_topic = bool(topics & _topics(pack, k)) if topics else False
             same_pos = bool(word.get("pos")) and pos == word["pos"]
@@ -1679,13 +1684,13 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     got.sort()
     if want_tag:
         alike = [g[:4] + (alike_of[g[5]], g[5]) for g in got if g[5] in alike_of]
-        if len({g[4].casefold() for g in alike}) >= n:
+        if len({_option(g[4]) for g in alike}) >= n:
             got = alike
     out, vals = [], set()
     meants = {right_meant} if right_meant else set()
     for g in got:
         v = g[4]
-        fv = v.casefold() if isinstance(v, str) else v
+        fv = _option(v)
         if fv in vals:
             continue
         if want == "pict" and RULE_PICTURE_BY_MEANING:

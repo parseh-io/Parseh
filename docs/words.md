@@ -765,6 +765,8 @@ These run in `load_words`, where the words and their ranks are made, before any 
   `RULE_SPOKEN_CANDIDATE`; never for a form the door's name test takes for a name); Arabic وقد goes to قد
   (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
+- **A page that only names a letter heads no word that has another page** (a0.8.11, `RULE_LETTER_PAGE`): Turkish *ve*,
+  "and", was headed by "The name of the Latin script letter V/v."; Spanish *de* and Persian *بی* have such a page too.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
   word written small (Macht and machen's macht, Glaube, Tat, Sucht, Jünger), each sentence goes to one of
@@ -2276,7 +2278,8 @@ As built (lane D):
 - A wrong meaning is never one the asked word's own dictionary line names (a0.8.11, `_named`: Hindi मत, "not, do not", had
   "not" among its wrong answers); and a word that is no verb and that its dictionary gives as "do not" is shown "don't",
   never "do" (`wordpack.says_do_not`, `wordsense.shown_forms(negative=)`), on the sentences whose translation has it
-  (`assign(negative=)`: there "do" is everyone else's helper, and the sentence counted for no meaning). Tests: tests/test_words_character_page.py.
+  (`assign(negative=)`: there "do" is everyone else's helper, and the sentence counted for no meaning). Tests: tests/test_words_character_page.py. Two answers that
+  differ only by the apostrophe's shape are one (`wordgen._option`).
 - Distractors (`_distractors`): similar rarity (a window of 200 ranks, widened when short), the same topic,
   the same part of speech where known. A mature word's (form 5, and form 1 with typed answers off) are
   harder: the same part of speech first, then the words that look most like it (`difflib` ratio of the
