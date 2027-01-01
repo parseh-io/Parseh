@@ -599,3 +599,303 @@ ca-20270101-1304	564	mullar	18	31	2	kept	mullat
 ca-20270101-1304	565	murmurar	18	18	2	kept	murmurar
 ca-20270101-1304	566	quilòmetre	18	51	2	thrown: adds nothing	quilòmetre
 ca-20270101-1304	567	recaptar	18	25	2	kept	recaptar
+ca-20270101-1304	568	rodeo	18	18	3	kept	rodeo
+ca-20270101-1304	569	si escau	18	20	3	kept	si escau
+ca-20270101-1304	570	tonalitat	18	20	3	kept	tonalitat
+ca-20270101-1304	571	xic	18	24	3	kept	xic
+ca-20270101-1304	572	allunyar	17	40	3	kept	allunyat
+ca-20270101-1304	573	antiguitat	17	43	3	kept	antiguitat
+ca-20270101-1304	574	arran	17	19	3	thrown: adds nothing	arran de
+ca-20270101-1304	575	avall	17	72	3	kept	avall
+ca-20270101-1304	576	batxillerat	17	24	3	mended	batxillerat
+ca-20270101-1304	577	comunicar	17	45	3	kept	comunicar
+ca-20270101-1304	578	considerablement	17	51	3	thrown: adds nothing	considerablement
+ca-20270101-1304	579	consultor	17	17	3	kept	consultor
+ca-20270101-1304	580	continental	17	64	3	kept	continental
+ca-20270101-1304	581	cors	17	34	3	kept	cors
+ca-20270101-1304	582	determinat	17	29	3	kept	determinat
+ca-20270101-1304	583	dog	17	17	3	skipped: name	
+ca-20270101-1304	584	dolent	17	74	3	mended	dolent
+ca-20270101-1304	585	domèstic	17	57	3	kept	domèstic
+ca-20270101-1304	586	eix	17	78	3	kept	eix
+ca-20270101-1304	587	elaboració	17	18	3	kept	elaboració
+ca-20270101-1304	588	enorme	17	79	3	thrown: adds nothing	enorme
+ca-20270101-1304	589	enumeren	17	17	3	kept	enumerar
+ca-20270101-1304	590	eventualment	17	17	3	kept	eventualment
+ca-20270101-1304	591	expressar	17	105	3	thrown: adds nothing	expressar
+ca-20270101-1304	592	figurar	17	17	3	kept	figurar
+ca-20270101-1304	593	funk	17	17	3	kept	funk
+ca-20270101-1304	594	intercanvi	17	58	3	mended	intercanvi
+ca-20270101-1304	595	jin	17	17	3	skipped: name	
+ca-20270101-1304	596	judicial	17	56	3	kept	judicial
+ca-20270101-1304	597	mencionar	17	74	3	kept	mencionat
+ca-20270101-1304	598	off	17	17	3	kept	en off
+ca-20270101-1304	599	oposar	17	113	3	kept	oposar-se
+ca-20270101-1304	600	org	17	17	3	skipped: other	
+ca-20270101-1304	601	penjar	17	66	3	kept	penjant
+ca-20270101-1304	602	plantejar	17	24	3	kept	plantejar
+ca-20270101-1304	603	postura	17	28	3	kept	postura
+ca-20270101-1304	604	prat	17	29	3	kept	prat
+ca-20270101-1304	605	provar	17	87	3	kept	provar de
+ca-20270101-1304	606	publicitari	17	31	3	kept	publicitari
+ca-20270101-1304	607	punta	17	74	3	kept	de punta a punta
+ca-20270101-1304	608	ramaderia	17	42	3	thrown: adds nothing	ramaderia
+ca-20270101-1304	609	rastre	17	21	3	kept	rastre
+ca-20270101-1304	610	run	17	17	3	skipped: name	
+ca-20270101-1304	611	semifinal	17	30	3	thrown: adds nothing	semifinal
+ca-20270101-1304	612	sentència	17	53	3	thrown: adds nothing	sentència
+ca-20270101-1304	613	senyora	17	90	3	kept	senyora
+ca-20270101-1304	614	sky	17	17	3	skipped: name	
+ca-20270101-1304	615	suportar	17	45	3	kept	suportar
+ca-20270101-1304	616	suprimir	17	27	3	mended	suprimir
+ca-20270101-1304	617	suspendre	17	65	3	mended	suspendre
+ca-20270101-1304	618	trajectòria	17	25	3	kept	trajectòria
+ca-20270101-1304	620	under	17	17	3	skipped: name	
+ca-20270101-1304	621	afiliació	16	37	3	kept	afiliació
+ca-20270101-1304	622	aguantar	16	49	3	kept	aguantar
+ca-20270101-1304	623	alegrar	16	16	3	kept	alegrar-se
+ca-20270101-1304	624	assumpte	16	81	3	mended	assumpte
+ca-20270101-1304	625	aïllar	16	68	3	kept	aïllat
+ca-20270101-1304	626	baby	16	16	3	skipped: name	
+ca-20270101-1304	627	calor	16	81	3	thrown: adds nothing	fer calor
+ca-20270101-1304	628	característic	16	46	3	kept	característic
+ca-20270101-1304	629	desgràcia	16	24	3	kept	per desgràcia
+ca-20270101-1304	630	desè	16	42	3	mended	desenes de
+ca-20270101-1304	631	dibuix	16	87	3	kept	dibuix
+ca-20270101-1304	632	dimensió	16	90	3	kept	dimensió
+ca-20270101-1304	633	domini	16	99	3	kept	domini
+ca-20270101-1304	634	entregar	16	40	3	kept	entrega
+ca-20270101-1304	635	estona	16	34	3	kept	una estona
+ca-20270101-1304	636	exitós	16	16	3	kept	exitós
+ca-20270101-1304	637	extinció	16	28	3	kept	en perill d'extinció
+ca-20270101-1304	638	fe	16	68	3	skipped: name	
+ca-20270101-1304	639	folklòric	16	16	3	kept	folklòric
+ca-20270101-1304	640	get	16	16	3	skipped: other	
+ca-20270101-1304	641	guardonar	16	34	3	kept	guardonat
+ca-20270101-1304	642	ham	16	16	3	thrown: invented	ham
+ca-20270101-1304	643	happy	16	16	3	skipped: other	
+ca-20270101-1304	644	incompliment	16	16	3	kept	incompliment
+ca-20270101-1304	645	indret	16	42	3	thrown: adds nothing	indret
+ca-20270101-1304	646	inici	16	94	3	kept	inici
+ca-20270101-1304	647	jornada	16	29	3	kept	jornada
+ca-20270101-1304	648	lila	16	18	3	mended	lila
+ca-20270101-1304	649	malmetre	16	16	3	kept	malmetre
+ca-20270101-1304	650	mortal	16	33	3	kept	víctima mortal
+ca-20270101-1304	651	narració	16	36	3	kept	narració
+ca-20270101-1304	652	pantaló	16	78	3	thrown: wrong sense	pantalons
+ca-20270101-1304	653	practicar	16	105	3	kept	practicant
+ca-20270101-1304	654	recolzar	16	53	3	thrown: adds nothing	recolzar
+ca-20270101-1304	655	residencial	16	95	3	kept	barri residencial
+ca-20270101-1304	656	rodejar	16	29	3	thrown: adds nothing	rodejar
+ca-20270101-1304	657	saló	16	60	3	kept	saló
+ca-20270101-1304	658	senyorial	16	16	3	kept	senyorial
+ca-20270101-1304	659	solucionar	16	24	3	thrown: adds nothing	solucionar
+ca-20270101-1304	660	sorprenent	16	28	3	thrown: adds nothing	sorprenent
+ca-20270101-1304	661	suposadament	16	39	3	thrown: adds nothing	suposadament
+ca-20270101-1304	662	titulació	16	16	3	kept	titulació
+ca-20270101-1304	664	ai	15	15	3	kept	ai
+ca-20270101-1304	665	alliberar	15	86	3	skipped: dictionary has it	
+ca-20270101-1304	666	arrossegar	15	31	3	mended	arrossegar
+ca-20270101-1304	667	beat	15	15	3	kept	beat
+ca-20270101-1304	668	becar	15	69	3	kept	beca
+ca-20270101-1304	669	brasa	15	19	3	mended	a la brasa
+ca-20270101-1304	670	calcular	15	49	3	kept	calcular
+ca-20270101-1304	671	capdavant	15	18	3	kept	al capdavant
+ca-20270101-1304	672	carregar	15	42	3	skipped: dictionary has it	
+ca-20270101-1304	673	cassola	15	24	3	thrown: adds nothing	cassola
+ca-20270101-1304	674	cerebral	15	23	3	kept	cerebral
+ca-20270101-1304	675	comprometre	15	43	3	kept	comprometre's
+ca-20270101-1304	676	configuració	15	64	3	kept	configuració
+ca-20270101-1304	677	contractista	15	15	3	kept	contractista
+ca-20270101-1304	678	dalt	15	70	3	kept	de dalt
+ca-20270101-1304	679	defecte	15	40	3	kept	per defecte
+ca-20270101-1304	680	deficient	15	18	3	kept	deficient
+ca-20270101-1304	681	detingut	15	22	3	kept	detingut
+ca-20270101-1304	682	emissió	15	78	3	kept	emissió
+ca-20270101-1304	683	estesa	15	20	3	kept	estès
+ca-20270101-1304	684	estreta	15	35	3	kept	estret
+ca-20270101-1304	685	evidentment	15	28	3	thrown: adds nothing	evidentment
+ca-20270101-1304	686	excel·lent	15	98	3	thrown: adds nothing	excel·lent
+ca-20270101-1304	687	excursió	15	32	3	kept	excursió
+ca-20270101-1304	688	executar	15	85	3	thrown: adds nothing	executar
+ca-20270101-1304	689	eye	15	15	3	skipped: name	
+ca-20270101-1304	690	ficar	15	20	3	skipped: dictionary has it	
+ca-20270101-1304	691	finalització	15	15	3	kept	finalització
+ca-20270101-1304	692	finalitzar	15	52	3	thrown: adds nothing	finalitzar
+ca-20270101-1304	693	germandat	15	15	3	kept	germandat
+ca-20270101-1304	694	gota	15	29	3	kept	gota
+ca-20270101-1304	695	governants	15	15	3	thrown: adds nothing	governant
+ca-20270101-1304	696	hundred	15	15	3	skipped: other	
+ca-20270101-1304	697	impedir	15	55	3	thrown: adds nothing	impedir
+ca-20270101-1304	698	impuls	15	33	3	kept	impuls
+ca-20270101-1304	699	infant	15	91	3	kept	llar d'infants
+ca-20270101-1304	700	internauta	15	20	3	thrown: adds nothing	internauta
+ca-20270101-1304	701	llanterna	15	20	3	kept	llanterna
+ca-20270101-1304	702	lliurar	15	35	3	kept	lliurar
+ca-20270101-1304	703	malament	15	56	3	kept	trobar-se malament
+ca-20270101-1304	704	mas	15	31	3	kept	mas
+ca-20270101-1304	705	omplir	15	69	3	skipped: dictionary has it	
+ca-20270101-1304	706	passejar	15	61	3	kept	passejar
+ca-20270101-1304	707	pausa	15	36	3	kept	pausa
+ca-20270101-1304	708	peluix	15	15	3	kept	peluix
+ca-20270101-1304	709	plec	15	22	3	mended	plec de clàusules
+ca-20270101-1304	710	plorar	15	67	3	thrown: invented	plorar
+ca-20270101-1304	711	ponent	15	53	3	kept	ponent
+ca-20270101-1304	712	precipitació	15	25	3	kept	precipitació
+ca-20270101-1304	713	preocupar	15	61	3	thrown: adds nothing	preocupar-se
+ca-20270101-1304	714	procedir	15	30	3	kept	procedir
+ca-20270101-1304	715	profunditat	15	67	3	kept	amb profunditat
+ca-20270101-1304	716	prohibició	15	26	3	thrown: adds nothing	prohibició
+ca-20270101-1304	717	provisional	15	29	3	kept	provisional
+ca-20270101-1304	718	redacció	15	26	3	kept	redacció
+ca-20270101-1304	719	rematar	15	16	3	kept	rematar
+ca-20270101-1304	720	renovar	15	44	3	thrown: adds nothing	renovar
+ca-20270101-1304	721	resolució	15	93	3	kept	resolució
+ca-20270101-1304	722	rodalia	15	17	3	kept	tren de rodalies
+ca-20270101-1304	723	roig	15	54	3	skipped: name	
+ca-20270101-1304	724	silvestre	15	20	3	kept	vida silvestre
+ca-20270101-1304	725	substitució	15	26	3	kept	en substitució de
+ca-20270101-1304	726	transcórrer	15	17	3	kept	transcórrer
+ca-20270101-1304	727	volar	15	100	3	thrown: adds nothing	punt volat
+ca-20270101-1304	728	xàrter	15	15	3	kept	xàrter
+ca-20270101-1304	729	únicament	15	51	3	thrown: adds nothing	únicament
+ca-20270101-1304	730	adolescent	14	76	3	thrown: adds nothing	adolescent
+ca-20270101-1304	731	ahir	14	44	3	kept	ahir a la nit
+ca-20270101-1304	732	alegre	14	18	3	thrown: adds nothing	alegre
+ca-20270101-1304	733	amar	14	15	3	skipped: name	
+ca-20270101-1304	734	aprofitar	14	47	3	thrown: adds nothing	aprofitar
+ca-20270101-1304	735	assignar	14	82	3	kept	assignar
+ca-20270101-1304	736	aterratge	14	49	3	kept	pista d'aterratge
+ca-20270101-1304	737	atracció	14	86	3	kept	atracció
+ca-20270101-1304	738	barra	14	64	3	kept	barra
+ca-20270101-1304	739	batejar	14	28	3	kept	batejar
+ca-20270101-1304	740	best	14	14	3	skipped: name	
+ca-20270101-1304	741	ca	14	14	3	skipped: name	
+ca-20270101-1304	742	caixa	14	91	3	kept	caixa
+ca-20270101-1304	743	codificar	14	16	3	kept	codificar
+ca-20270101-1304	744	competència	14	70	3	mended	competència
+ca-20270101-1304	745	concessió	14	35	3	kept	concessió
+ca-20270101-1304	746	conformar	14	16	3	kept	conformar-se amb
+ca-20270101-1304	747	cowboys	14	14	3	kept	cowboy
+ca-20270101-1304	748	cremar	14	93	3	kept	cremada de sol
+ca-20270101-1304	749	cruïlla	14	22	3	thrown: adds nothing	cruïlla
+ca-20270101-1304	750	destinatari	14	14	3	kept	destinatari
+ca-20270101-1304	751	difusió	14	25	3	kept	difusió
+ca-20270101-1304	752	diputat	14	42	3	kept	diputat
+ca-20270101-1304	753	discutir	14	59	3	kept	discutir
+ca-20270101-1304	754	enlaire	14	14	3	kept	enlaire
+ca-20270101-1304	755	enregistrar	14	92	3	kept	enregistrar
+ca-20270101-1304	756	entrenador principal	14	16	3	kept	entrenador principal
+ca-20270101-1304	757	equipar	14	60	3	thrown: adds nothing	equipar
+ca-20270101-1304	758	esculpir	14	24	3	thrown: adds nothing	esculpir
+ca-20270101-1304	759	explotació	14	33	3	kept	explotació
+ca-20270101-1304	760	exposar	14	85	3	kept	exposar
+ca-20270101-1304	761	fixament	14	14	3	thrown: adds nothing	mirar fixament
+ca-20270101-1304	762	fixar	14	26	3	thrown: adds nothing	fixar-se
+ca-20270101-1304	763	fosca	14	77	3	kept	fosc
+ca-20270101-1304	764	fàcilment	14	92	3	thrown: adds nothing	fàcilment
+ca-20270101-1304	765	hot	14	14	3	skipped: name	
+ca-20270101-1304	766	hàbil	14	23	3	kept	dia hàbil
+ca-20270101-1304	767	impartir	14	47	3	thrown: adds nothing	impartir
+ca-20270101-1304	768	instar	14	14	3	kept	instar
+ca-20270101-1304	769	lligar	14	58	3	thrown: adds nothing	lligar
+ca-20270101-1304	770	localitzar	14	28	3	kept	localitzar
+ca-20270101-1304	771	matemàtiques	14	86	3	thrown: adds nothing	matemàtiques
+ca-20270101-1304	772	navegació	14	47	3	kept	navegació
+ca-20270101-1304	773	notar	14	39	3	kept	notar
+ca-20270101-1304	774	passeig	14	36	3	kept	passeig
+ca-20270101-1304	775	pelatge	14	19	3	kept	pelatge
+ca-20270101-1304	776	perill	14	91	3	kept	córrer perill
+ca-20270101-1304	777	ploure	14	82	3	skipped: other	
+ca-20270101-1304	778	porter	14	53	3	thrown: adds nothing	porter
+ca-20270101-1304	779	probable	14	64	3	kept	poc probable
+ca-20270101-1304	780	programació	14	70	3	kept	programació
+ca-20270101-1304	781	promoure	14	88	3	kept	promoure
+ca-20270101-1304	782	quarterback	14	14	3	kept	quarterback
+ca-20270101-1304	783	queixar	14	14	3	thrown: adds nothing	queixar-se
+ca-20270101-1304	784	recaptació	14	14	3	kept	recaptació de fons
+ca-20270101-1304	785	reclamar	14	42	3	kept	reclamar
+ca-20270101-1304	786	remei	14	34	3	kept	no haver-hi més remei
+ca-20270101-1304	787	riba	14	76	3	thrown: adds nothing	riba
+ca-20270101-1304	788	robatori	14	24	3	kept	robatori
+ca-20270101-1304	789	salvatge	14	69	3	kept	vida salvatge
+ca-20270101-1304	790	serra	14	44	3	skipped: dictionary has it	
+ca-20270101-1304	791	sexual	14	84	3	kept	mantenir relacions sexuals
+ca-20270101-1304	792	suplent	14	20	3	kept	suplent
+ca-20270101-1304	793	tacar	14	18	3	kept	tacat de sang
+ca-20270101-1304	794	tot arreu	14	34	3	kept	tot arreu
+ca-20270101-1304	795	ubicar	14	53	3	thrown: adds nothing	ubicar
+ca-20270101-1304	796	venerar	14	33	3	thrown: adds nothing	venerar
+ca-20270101-1304	797	vigilar	14	28	3	thrown: adds nothing	vigilar
+ca-20270101-1304	798	Catalunya	13	13	3	skipped: name	
+ca-20270101-1304	799	afores	13	22	3	mended	als afores de
+ca-20270101-1304	800	agrari	13	16	3	kept	agrari
+ca-20270101-1304	802	aparellament	13	13	3	kept	aparellament
+ca-20270101-1304	803	apreciar	13	41	3	thrown: adds nothing	apreciar
+ca-20270101-1304	804	artesanal	13	13	3	kept	artesanal
+ca-20270101-1304	805	atletisme	13	42	3	kept	atletisme
+ca-20270101-1304	806	audició	13	14	3	kept	audició
+ca-20270101-1304	807	automòbil	13	43	3	kept	saló de l'automòbil
+ca-20270101-1304	808	autovia	13	15	3	thrown: adds nothing	autovia
+ca-20270101-1304	809	avantatge	13	65	3	kept	avantatge
+ca-20270101-1304	810	cabanya	13	30	3	thrown: adds nothing	cabanya
+ca-20270101-1304	811	coll	13	79	3	kept	a coll
+ca-20270101-1304	812	comentar	13	51	3	kept	comentar
+ca-20270101-1304	813	comparar	13	85	3	thrown: adds nothing	comparar
+ca-20270101-1304	814	considerable	13	75	3	thrown: adds nothing	considerable
+ca-20270101-1304	815	consulta	13	34	3	kept	consultar
+ca-20270101-1304	816	correctament	13	31	3	mended	correctament
+ca-20270101-1304	817	court	13	13	3	skipped: name	
+ca-20270101-1304	818	davanter	13	42	3	kept	davanter
+ca-20270101-1304	819	death	13	13	3	skipped: name	
+ca-20270101-1304	820	demostració	13	31	3	kept	demostració
+ca-20270101-1304	821	denunciar	13	32	3	kept	denunciar
+ca-20270101-1304	822	desconcertar	13	16	3	thrown: adds nothing	desconcertar
+ca-20270101-1304	823	detenir	13	29	3	kept	detenir
+ca-20270101-1304	824	empinar	13	13	3	kept	empinat
+ca-20270101-1304	825	establiment	13	63	3	kept	establiment
+ca-20270101-1304	826	estavellar	13	13	3	kept	estavellar-se
+ca-20270101-1304	827	etc	13	13	3	kept	etc.
+ca-20270101-1304	828	exitosa	13	13	3	kept	exitós
+ca-20270101-1304	829	expressió	13	80	3	kept	expressió
+ca-20270101-1304	830	fortalesa	13	60	3	thrown: adds nothing	fortalesa
+ca-20270101-1304	831	generalitzar	13	33	3	kept	generalitzat
+ca-20270101-1304	832	gir	13	35	3	kept	gir
+ca-20270101-1304	833	grava	13	36	3	thrown: adds nothing	grava
+ca-20270101-1304	834	guany	13	32	3	kept	guany
+ca-20270101-1304	835	gun	13	13	3	skipped: name	
+ca-20270101-1304	836	igualment	13	49	3	thrown: adds nothing	igualment
+ca-20270101-1304	837	implicació	13	34	3	kept	implicació
+ca-20270101-1304	838	infracció	13	23	3	kept	infracció
+ca-20270101-1304	839	justificar	13	37	3	kept	justificant
+ca-20270101-1304	840	llevar	13	20	3	kept	llevar
+ca-20270101-1304	841	lords	13	13	3	kept	lord
+ca-20270101-1304	842	mercant	13	13	3	kept	mercant
+ca-20270101-1304	843	mesa	13	13	3	kept	mesa electoral
+ca-20270101-1304	844	micropolitana	13	13	3	kept	micropolità
+ca-20270101-1304	845	minar	13	28	3	mended	mini
+ca-20270101-1304	846	muntatge	13	24	3	kept	muntatge
+ca-20270101-1304	847	ona	13	73	3	thrown: adds nothing	longitud d'ona
+ca-20270101-1304	848	paquet	13	77	3	kept	paquet
+ca-20270101-1304	849	parament	13	17	3	kept	parament
+ca-20270101-1304	850	perseguir	13	65	3	kept	perseguir
+ca-20270101-1304	851	perspectiva	13	56	3	mended	perspectiva
+ca-20270101-1304	852	pobladors	13	13	3	kept	poblador
+ca-20270101-1304	853	presentació	13	68	3	mended	presentació
+ca-20270101-1304	854	ramader	13	13	3	kept	ramader
+ca-20270101-1304	855	retenir	13	25	3	kept	retenir
+ca-20270101-1304	856	script	13	13	3	kept	script
+ca-20270101-1304	857	sembrar	13	51	3	skipped: other	
+ca-20270101-1304	858	si bé	13	13	3	kept	si bé
+ca-20270101-1304	859	sonar	13	58	3	kept	sonar
+ca-20270101-1304	860	superintendent	13	13	3	kept	superintendent
+ca-20270101-1304	861	tall	13	43	3	kept	tall de cabell
+ca-20270101-1304	862	tapar	13	25	3	kept	tapar els ulls a algú
+ca-20270101-1304	863	voluntat	13	19	3	kept	voluntat
+ca-20270101-1304	864	abordar	12	29	3	thrown: adds nothing	abordar
+ca-20270101-1304	865	acoblament	12	12	3	mended	acoblament
+ca-20270101-1304	866	acrobàcia	12	17	3	kept	acrobàcia
+ca-20270101-1304	867	acumular	12	30	3	thrown: adds nothing	acumular
+ca-20270101-1304	868	adolescència	12	20	3	kept	adolescència
+ca-20270101-1304	869	afrontar	12	27	3	kept	afrontar
+ca-20270101-1304	870	anar bé	12	36	3	kept	anar bé
