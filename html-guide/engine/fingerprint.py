@@ -46,6 +46,7 @@ def sources(guide=GUIDE):
            for p in _walk(guide / "markdown")]
     out += [("engine/" + p.relative_to(guide / "engine").as_posix(), p)
             for p in _walk(guide / "engine") if p.suffix == ".py"]
+    out += [("written.json", guide / "written.json")]       # the written entries' figures (engine/written.py)
     root = _studio_root()
     out += [("parseh/" + rel, root / rel) for rel in MODULE_FILES + RUNTIME_FILES]
     return out

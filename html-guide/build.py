@@ -194,6 +194,9 @@ def main(argv=None):
         else:
             out = Path(args.out).resolve() if args.out else HERE / "site"
             out.parent.mkdir(parents=True, exist_ok=True)
+            if not args.out:
+                from engine import written
+                written.keep()                          # the figures an install reads, with the site it reads
             report = Site(HERE).build(out)
             where = os.path.relpath(out)
     except NotOurs as e:

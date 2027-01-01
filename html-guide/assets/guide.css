@@ -286,6 +286,23 @@ html[data-side=closed] .g-side{display:none}
 .g-qr{margin:1.3em 0;display:flex;flex-direction:column;align-items:flex-start;gap:.4em}
 .g-qr svg{max-width:100%;height:auto;border-radius:4px}
 .g-qr figcaption{font-size:.85em;color:var(--dim);word-break:break-all}
+/* the written entries' curves (engine/written.py): a small one a language, one scale */
+.g-curves{margin:1.4em 0;padding-bottom:4px;font-family:var(--g-sans)}
+.g-curves-key{display:flex;flex-wrap:wrap;gap:.3em 1.4em;margin:0 0 .8em;font-size:13px;line-height:1.45;color:var(--dim)}
+.g-curves-key svg{height:12px;width:auto;margin-right:.45em;vertical-align:-1px}
+.g-curves-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:14px 18px}
+.g-article .sheet .g-curves figure{margin:0}
+.g-article .sheet .g-curves figcaption{font:600 13px/1.4 var(--g-sans);color:var(--ink);margin:0;text-align:left}
+.g-curves-all svg{display:block;width:100%;height:auto;overflow:visible}
+.g-curves path{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.g-curves path.ahead{stroke-dasharray:2 5}
+.g-curves .here{fill:var(--link);stroke:var(--card);stroke-width:2}
+.g-curves .grid{stroke:var(--rule);stroke-width:1}
+.g-curves .ruler{stroke:var(--dim);stroke-width:1}
+.g-curves text{font:10.5px var(--g-sans);fill:var(--dim)}
+.g-curves text.num{font-weight:700;font-size:12px;fill:var(--ink)}
+.g-curves .hit{fill:transparent}
+.g-curves .hit:hover{fill:color-mix(in srgb,var(--link) 9%,transparent)}
 .g-error{margin:1em 0;padding:.7em 1em;border-left:4px solid var(--danger);
   background:color-mix(in srgb,var(--danger) 10%,var(--card));color:var(--ink);border-radius:4px;font-size:.92em}
 .g-error code{font-family:var(--g-mono);font-size:.9em}
