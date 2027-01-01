@@ -9,6 +9,7 @@ import sqlite3
 import tempfile
 from datetime import datetime, timedelta, timezone
 
+from unittest import mock
 from unittest.mock import patch
 
 import analyzer
@@ -18,6 +19,7 @@ import getanalysis
 import getarasaac
 import getsentmodel
 import getsyn
+import glossjob
 import lookup
 import test_wordpack as TP
 import wordpack
@@ -86,6 +88,8 @@ class Case:
     """What the tests of one kind stand on: setUp() before each, tearDown() and what after() was given once it is over."""
     def __init__(self, t):
         self.t, self.look, self.tmp, self.last = t, Look(), str(t.tmp), []
+        # how long a build took is kept beside glossing's pace (lib/wordpace.py): in the test's own folder
+        self.put(mock.patch.object(glossjob, "PACE_STORE", os.path.join(self.tmp, "glosspace.json")), mock.patch.dict(glossjob._PACE, clear=True))
 
     def setUp(self):
         pass

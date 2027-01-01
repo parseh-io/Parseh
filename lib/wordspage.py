@@ -45,6 +45,7 @@ import sys
 import sqlite3
 import threading
 import time
+import traceback
 import unicodedata
 import urllib.parse
 
@@ -653,7 +654,15 @@ def state(code, gloss, now=None, where=None):
     out["machine"] = machine_state(code, gloss)
     import wordmachine
     out["pack_machine"] = wordmachine.state(code, gloss)
+    out["needs"] = None if out["device"] else _needs(out)          # last: it reads what is above
     return out
+
+
+def _needs(out):
+    """lib/deckneeds.py's answer for the page: what this deck needs, each part here or not (a0.8.11)."""
+    import deckneeds
+    ahead = None if out["corpus"].get("installed") else bridge_plan(out["code"], out["gloss"])
+    return dict(deckneeds.needs(dict(out, bridge_ahead=ahead)), english=(ahead or out.get("bridge_plan") or {}).get("said"))
 
 
 # A MACHINE'S READING (the after-the-second-evaluation brief, 5.2): the pair's page offers the translation model a
@@ -931,7 +940,7 @@ def build_task(code, gloss):
     return out
 
 
-def _build_work(t, code, gloss, resumed=False):
+def _build_work(t, code, gloss, resumed=False, everything=False):
     def say(line):
         t(str(line)[:300])
 
@@ -947,6 +956,13 @@ def _build_work(t, code, gloss, resumed=False):
         # every resumed download does (lib/metered.py); one the person started goes at once
         import metered
         metered.hold(t, left)
+    # "GET EVERYTHING" (a0.8.11, lib/deckneeds.py): what the build below does not get by itself comes first, on this bar
+    every, pictures = {"fetched": [], "missing": {}}, False
+    if everything:
+        import deckneeds
+        now = state(code, gloss)
+        pictures = "pictures" in (now.get("needs") or {}).get("get", ())
+        every = deckneeds.fetch(now, say, progress, cancel, hold if resumed else None)
     # A PAIR WITHOUT ENGLISH GETS ENGLISH'S MATERIAL BEFORE ANYTHING ELSE (a0.8.4, the owner's rule; lib/wordbridge.py):
     # the sentences of xx-en and en-yy, then the English dictionary, on this bar and with this Stop.  A piece that
     # cannot be had does not fail the build: the pack is built without it and records why (meta `bridge`)
@@ -986,6 +1002,13 @@ def _build_work(t, code, gloss, resumed=False):
                                                                         ROOT)}
     L = languages.get_or_default(code)
     notes = []
+    if pictures:
+        import wordjobs
+        try:
+            if pictures_for_pack(pack_state(code, gloss)):
+                wordjobs.start_pictures()       # Settings' own job: it goes on by itself
+        except Exception:                                      # noqa: BLE001 -- the pack is ready without them
+            traceback.print_exc()
     # WHAT DID NOT COME is kept apart (`missing`), each with its reason: the pair's page says it ONCE, in the line
     # of the thing the next build gets first (the UI review's finding 14); the note says only what came
     missing = {}
@@ -1007,6 +1030,8 @@ def _build_work(t, code, gloss, resumed=False):
     if bridge["missing"]:
         out["line"] = "The practice pack is ready, without some of English's material"
         missing.update(bridge["missing"])
+    for k, why in every["missing"].items():
+        missing.setdefault({"dictionary": "dict"}.get(k, k), why)
     if notes:
         out["note"] = " ".join(notes)
     if missing:
@@ -1028,25 +1053,33 @@ def _why_not(said, what):
     return said
 
 
-def build_start(code, gloss):
-    """Build (or build again) the pair's practice pack, as a task -> its id."""
+def build_start(code, gloss, everything=False):
+    """Build (or build again) the pair's practice pack, as a task -> its id.  `everything`: get first what the deck needs
+    and is not here (lib/deckneeds.py), the sentences too."""
     if device():
         raise PageError("A practice pack is made on a computer, and comes to this device from a paired one.", 409)
     if not can_build():
         raise PageError("This %s cannot build a practice pack yet." % APP, 501)
-    if not _corpus().available(code, gloss):
+    if not everything and not _corpus().available(code, gloss):
         raise PageError("Get the sentences first: the pack is made from them.", 409)
     T = _tasks()
     pair = wordstore.pair_name(code, gloss)
+    # "GET EVERYTHING" WHILE ONE OF ITS PARTS IS COMING from its own button: the two would write the same file
+    doors = {tuple(r["door"]) for r in (state(code, gloss).get("needs") or {"rows": ()})["rows"] if r.get("door")} if everything else ()
     with _BUILD_LOCK:
         for t in T.live():
             if t.get("kind") == "words" and t.get("pair") == pair:
                 return t["id"]
+        for t in T.live() if doors else ():
+            a = t.get("resume") or {}
+            steps = [(a.get("what"), a.get("key"))] + [tuple(x[:2]) for x in t.get("queue") or () if isinstance(x, list)]
+            if doors & set(steps):
+                raise PageError("%s: wait for its end, or stop it, then press again." % (t.get("label") or "A part is being fetched"), 409)
         L, G = languages.get(code), languages.get(gloss)
         label = "Building the practice pack: %s glossed in %s%s" % (L.name, G.name, jobplace.here_said())
         rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
-        return T.start("words", "Starting", lambda t: _build_work(t, code, gloss), expect=rel,
-                       resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair)
+        return T.start("words", "Starting", lambda t: _build_work(t, code, gloss, **({"everything": True} if everything else {})), expect=rel,
+                       resume=dict({"kind": TASK_KIND, "code": L.key, "gloss": G.code}, **({"everything": True} if everything else {})), label=label, pair=pair)
 
 
 def rebuild_after_corpus(code, gloss):
@@ -1066,7 +1099,7 @@ def rebuild_after_corpus(code, gloss):
 
 def build_resume(t):
     """lib/tasks.py's resumer for a build a restart stopped: build it again from the start."""
-    return _build_work(t, t.args["code"], t.args["gloss"], resumed=True)
+    return _build_work(t, t.args["code"], t.args["gloss"], resumed=True, **({"everything": True} if t.args.get("everything") else {}))
 
 
 # ---------------------------------------------------------------- an exercise, drawn
@@ -3108,7 +3141,7 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             ok, why = may_get()
             if not ok:
                 return h.send_json({"ok": False, "error": why}, 403)
-        return h.send_json({"ok": True, "task": build_start(code, gloss)})
+        return h.send_json({"ok": True, "task": build_start(code, gloss, everything=body.get("everything") is True)})
     if what == "machine-make":
         # THE PACK'S MACHINE READINGS (a0.8.3, lib/wordmachine.py): made or made again on this computer, as a task of
         # their own (the pair's page draws it with every download's piece: its bar, Stop, Start again).  Under the same

@@ -1081,7 +1081,7 @@ A thin pair (`getfreq.thin`, above) leans on the dictionary more than any other:
 glossed and given examples by it. `wordspage.dict_plan(code, gloss) -> {have, examples, fetch, again, why,
 plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the pair has sentences:
 
-- **A thin pair with no dictionary of its language** (`fetch`): the pack card says, before the button, that
+- **A thin pair with no dictionary of its language** (`fetch`): the card *What this deck needs* says that
   the build first gets the dictionary, with its download and what it keeps (Wiktionary via kaikki.org,
   CC BY-SA 4.0), and the button carries the size, summed with the frequency list's when both come
   (`data-wd-build-dict`; Persian–English: "Build the practice pack · 96 MB"). `_build_work` calls
@@ -1090,7 +1090,7 @@ plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the
   its line ends "without a dictionary" and the note says to build again once online). A device builds
   nothing, so it never fetches a dictionary for a pack.
 - **A dictionary without examples** (`again`: no `example` table, a dictionary built before a0.8.0): the
-  card *Where the levels come from* says the pack has none of the dictionary's own sentences, with **Fetch
+  card *What this deck needs* says the pack has none of the dictionary's own sentences, with **Fetch
   the dictionary again · size…** (`data-wd-dict-get`): the reading help's own sheet and door
   (`/lookup/api/plan` kind `dict`, then `/lookup/api/getdict`; its job is followed through
   `/lookup/api/dicts`), the old dictionary used until the new one is whole. The pack is then behind, as for
@@ -3004,6 +3004,29 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
 - Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/smart/page/words.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
+
+### What this deck needs (a0.8.11; `lib/deckneeds.py`, `needsCard` in `lib/words.js`)
+
+One card on the pair's page of a computer, in place of the lines the pack's card and *Where the levels come from* had each
+for itself. A part is a row: what it is for, whether it is here, and where it is not its own button with its size (each
+through the door it had: `/lookup/api/plan`, then `getcorpus`, `getdict`, `getfreq`, `getsounds`, or Settings' pictures).
+
+| Part (`data-need`) | Shown | *Get everything* |
+|---|---|---|
+| `dictionary` | always; *again* where it has no examples. Since a0.8.11 offered to a pair that is not thin too | gets it first: it cuts Japanese and Chinese sentences |
+| `sentences` | always; *again* where they are of an older kind, or a collection is new, older, out of use or could not be had | gets them where there are none; never again |
+| `english:<piece>` | a pair without English (`wordbridge.plan`), each piece by itself | the build gets them |
+| `freq` | where the language has a list that ranks (not Japanese or Chinese, whose list is cut another way) | yes |
+| `sounds:<key>` | where the language has a list of sounds | yes |
+| `pictures` | always | last, once the pack is built and names them |
+| `analyzer`, `model` | where the language has one: a choice, with a link to its own page | no |
+
+`state.needs` is `deckneeds.needs(state)`; every part keeps its own rule of when it is offered. **Get everything and build**
+says what it gets and how much, then starts the pack's build with `everything` (`POST /words/api/build {"everything": true}`):
+one task, one bar, one Stop, gone on with after a restart. What cannot be had is passed and said in its row; only the
+sentences are needed, and a build that cannot have them fails and says why. It is refused (409) while one of its parts is
+being fetched from its own button. The card is open by itself where there is no pack, no sentences, or something to get
+again; else folded, its heading saying what it offers. A device builds nothing and has no such card.
 
 ### How long a build takes (a0.8.11; `lib/wordpace.py`)
 

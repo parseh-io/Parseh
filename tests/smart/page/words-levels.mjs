@@ -37,6 +37,7 @@ page('levels: a CEFR list of one\'s own', at('pair'), async t => {
 });
 page('levels: a frequency list', {...at('pair'), refusals: [/ERR_CONNECTION_RESET/]}, async t => {
   await t.press(CARD + ' > summary');
+  if (!await t.see(() => document.querySelector('[data-wd-needs]').open)) await t.press('[data-wd-needs] > summary');
   t.eq([await t.attr(FREQ, 'data-freq'), await t.text('[data-wd-freq-get]')], ['none', 'Get the frequency list · 1 KB…'], 'none here; the button says how much it is');
   t.has(await t.text(FREQ), 'ranked by how many sentences hold each', 'and what orders the words without it');
   await t.press('[data-wd-freq-get]');

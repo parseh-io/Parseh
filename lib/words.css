@@ -46,6 +46,12 @@ html[data-mode=mobile] .wd-ch-row .wd-in,html[data-app] .wd-ch-row .wd-in{flex-b
 html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{min-height:48px;width:100%;box-sizing:border-box}
 .wd-btn.wd-off{opacity:.55;cursor:default}
 .wd-ch-h{margin-top:18px}
+/* What this deck needs (a0.8.11): a part a row */
+.wd-needs{list-style:none;margin:6px 0 0;padding:0}
+.wd-need{padding:8px 0;border-top:1px solid var(--rule,#e3d9dd)}
+.wd-need p{margin:4px 0}
+.wd-need .wd-tag{font-size:12px;color:var(--dim,#6b5f65)}
+.wd-need-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .wd-rows{list-style:none;margin:6px 0;padding:0}
 .wd-r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
 .wd-r:first-child{border-top:0}

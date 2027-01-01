@@ -6,20 +6,20 @@ import { page } from '../stage.mjs';
 
 const at = (scene, form = 'desk') => ({scene: 'words/bridge' + scene, form, open: true});
 const HELP = '#study-stage .wd-help', SAYS = '.wd-help-says', HEAD = '[data-wd-cloud] .wd-cloud-word', RIGHT = '#study-stage .ex-option[data-correct="1"]';
-const ITEMS = '[data-wd-build-bridge] li', BUILD = '[data-wd-build]', LINE = '[data-wd-build-line]', CHECK = '[data-wd-check]';
+const ITEMS = '[data-wd-bridge-piece]', BUILD = '[data-wd-build]', LINE = '[data-wd-build-line]', CHECK = '[data-wd-check]';
 const NUMBERS = '509 of 875 meanings are words like "non" or "il".';
 const flat = async (t, sel) => ((await t.text(sel)) || '').replace(/\s+/g, ' ').trim();
-const names = async t => (await t.texts(ITEMS)).map(x => x.split(' (')[0]);
+const names = async t => t.texts('[data-need^="english:"][data-need-state="missing"] .wd-need-h b');
 const here = t => t.later('what is here');
 
 page('bridge: what the build gets first, on a phone', at('', 'mobile'), async t => {
   t.has(await flat(t, '[data-wd-build-bridge]'), /^Neither language is English, so the build first gets English's material/, 'the card says why the build gets more than the pair\'s own');
   const [fa, it, en, own, ...more] = await t.texts(ITEMS);
-  t.eq(more.length, 0, 'four pieces');
-  t.has(fa, /^Persian–English sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/, 'the Persian–English sentences: from where, under what licence, how large');
-  t.has(it, /^English–Italian sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/, 'the English–Italian sentences: the same');
-  t.eq(en, 'The English dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0): 3.43 GB to download, 437 MB kept', 'the English dictionary\'s line');
-  t.eq(own, 'The Italian dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0), for its word forms: 779 MB to download, 159 MB kept', 'the Italian dictionary\'s line');
+  t.eq([more.length, await names(t)], [0, ['Persian–English sentences', 'English–Italian sentences', 'The English dictionary', 'The Italian dictionary']], 'four pieces');
+  t.has(fa, /^Tatoeba, CC BY 2\.0 FR;.*\. \d+ MB to download, \d+ MB kept\.$/, 'the Persian–English sentences: from where, under what licence, how large');
+  t.has(it, /^Tatoeba, CC BY 2\.0 FR;.*\. \d+ MB to download, \d+ MB kept\.$/, 'the English–Italian sentences: the same');
+  t.eq(en, 'Wiktionary via kaikki.org, CC BY-SA 4.0. 3.43 GB to download, 437 MB kept.', 'the English dictionary\'s line');
+  t.eq(own, 'Wiktionary via kaikki.org, CC BY-SA 4.0, for its word forms. 779 MB to download, 159 MB kept.', 'the Italian dictionary\'s line');
   t.eq(await flat(t, BUILD), 'Build the practice pack · 4.7 GB', 'the button carries the whole size');
   t.eq(await t.sideways(), 0, 'the four pieces fit a phone\'s width');
 });

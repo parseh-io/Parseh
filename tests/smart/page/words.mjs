@@ -138,8 +138,8 @@ page('words: a pack behind its shelf', at('it-en, shelf moved'), async t => {
 
 /* ---------------- the dictionary, fetched again, fetched first, refused */
 page('words: the dictionary fetched again', at('it-en'), async t => {
-  t.has(await t.text('details[data-wd-sources] > summary'), / · (Fetch the dictionary again|.+ and \d+ more)/, 'the folded card\'s heading says what it offers');
-  await t.press('details[data-wd-sources] > summary');
+  t.has(await t.text('details[data-wd-needs] > summary'), /^What this deck needs · .*\d to get again$/, 'the card\'s heading says that something can be got again');
+  if (!await opened(t, 'details[data-wd-needs]')) await t.press('details[data-wd-needs] > summary');
   const label = await t.text('[data-wd-dict-get]');
   t.has(label, /^Fetch the dictionary again · \d[\d.]* (MB|GB)…$/, 'the card offers it with its size first');
   t.has(await t.text('[data-wd-dict]'), 'fetched before Parseh kept Wiktionary’s examples', 'and says why');
@@ -177,7 +177,7 @@ page('words: a thin pair without a network', at('tr-en'), async t => {
   t.ok(await t.count('[data-levels] li') > 0, 'Turkish without a network: the pack is built');
   t.has(await t.text('[data-wd-build-dict][data-wd-missed]'), /^The last build could not get the dictionary for Turkish \(no network answered\), so its words are not grouped and glossed by it\. The next build tries again/,
     'Turkish without a network: the dictionary\'s line says why it has none');
-  const card = (await t.text('[data-status]')).replace(/\s+/g, ' ');
+  const card = (await t.text('[data-status]') + await t.text('[data-wd-needs]')).replace(/\s+/g, ' ');
   t.eq([(card.match(/could not get the dictionary/g) || []).length, (card.match(/could not be fetched|Build it again once online/g) || []).length], [1, 0], 'and says it once: no second line of the same reason on the card');
   t.eq((card.match(/could not get the frequency list/g) || []).length, await t.count('[data-wd-build-freq]'), 'the frequency list\'s reason, once too');
   t.eq(await t.count('[data-wd-build-dict]'), 1, 'the offer stays for the next build');

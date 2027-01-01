@@ -18,8 +18,8 @@ for (const [form, a] of [['desk', ''], ['mobile', ''], ['phone', 'app/']]) {
       t.has(flat(await t.text('[data-status] [data-pack-state]')), /^Ready, built on The study computer and fetched/, 'a device: the pack came from a computer');
       return t.eq(await t.count(BUILDS), 0, 'and nothing is offered that a device cannot do');
     }
-    const TIE = '[data-status] [data-wd-build-freq], [data-status] [data-wd-build-dict]';
-    t.eq([await t.count(TIE), (await t.text('[data-status] [data-wd-build-freq]')).includes('gets the frequency list for Hindi (438 KB)')], [2, true], form + ': building again gets the frequency list, with its size, and the dictionary first');
+    const TIE = '[data-wd-needs] [data-wd-build-freq], [data-wd-needs] [data-wd-build-dict]';
+    t.eq([await t.count(TIE), (await t.text('[data-wd-needs] [data-wd-build-freq]')).includes('gets the frequency list for Hindi (438 KB)')], [2, true], form + ': building again gets the frequency list, with its size, and the dictionary first');
     if (await t.count('[data-wd-freq]')) t.eq(await t.attr('[data-wd-freq]', 'data-freq'), 'none', form + ': the frequency list\'s row says that it is not here');
     t.lacks((await t.texts(TIE + ', [data-wd-freq]')).join(' '), /\bfew\b/i, form + ': that line does not say "few" again');
   });
