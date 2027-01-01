@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One band of 300 heads of the written database: its writer files, its checker files, its score.
     bands.py write <code> <b>     the next 300 heads of the newest count that the ledger does not hold -> writer files
+                                  (--ruler: only those above the ruler; --again: with the heads asked once more, again())
                                   (write <code> <b> <n>: the next n only, for the few heads a recount leaves over the ruler)
     bands.py check <code> <b>     the writers' entries -> the strict checker's files (numbered items, masked ids)
     bands.py score <code> <b>     the checkers' verdicts -> kept and mended rows into data/written/<code>-en.written.tsv,
                                   right-no-new-sense rows into state/, the band's counts into <work>/<code>-bNN.score.json
 Band files live in common.work(code) (WORK/<code>/); databases are read with mode=ro only.  intake.py runs score and
 then appends the band to the ledger and the record: use that, not score alone."""
-import hashlib, json, os, random, re, sqlite3, sys
+import collections, hashlib, json, os, random, re, sqlite3, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
@@ -147,15 +148,45 @@ def heads(code, b, size=BAND):
     return [dict(h, count=cid) for h in L if h["head"] not in done][:size]
 
 
+def again(code):
+    """heads with an entry to be asked ONCE more: 50 gaps or more on the newest count, of which their entry explains under
+    a tenth (the coverage file says both).  The item carries the old entry among what the reader has, so that only an
+    entry that says something more is kept; the old one stays, beside it"""
+    import ledger
+    cid = ledger.counts(code)[-1]["id"]
+    with open(ledger.path(code, "coverage.json"), encoding="utf-8") as f:
+        cov = json.load(f)
+    if cov["count"] != cid:
+        raise SystemExit("coverage.py keep %s first: its figures are of %s, the newest count is %s" % (code, cov["count"], cid))
+    L = ledger.ledger(code)
+    asked = collections.Counter(r["head"] for r in L)
+    data = {(r["batch"].rstrip("e"), r["head"]): r for r in ledger.read_tsv(os.path.join(common.DATA, "%s-en.written.tsv" % code))}
+    want = {}
+    for r in L:
+        g = cov["considered_before"].get(r["head"], int(r["gaps"] or 0) if r["count"] == cid else 0)
+        if r["fate"] in ledger.KEPT and asked[r["head"]] == 1 and g >= AGAIN_GAPS and cov["explained"].get(r["head"], 0) < AGAIN_SHARE * g:
+            want[r["head"]] = data["%s-b%02d" % (code, int(r["band"])), r["entry_head"]]
+    with open(os.path.join(B, "count-%s.json" % cid), encoding="utf-8") as f:
+        H = [h for h in json.load(f)["heads"] if h["head"] in want]
+    return [dict(h, count=cid, had=want[h["head"]]) for h in H]
+
+
+AGAIN_GAPS, AGAIN_SHARE = 50, 0.1
 RESOLVED = {}
 CARRY = {}   # (code, band, file) -> items of earlier bands that lost their verdict, checked again here
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
 
 
-def write(code, b, size=BAND):
+def write(code, b, size=BAND, ruler=False, more=False):
     dbs = owndbs(code)
     hs = heads(code, b, size)
+    if ruler:
+        import ledger
+        pairs = ledger.counts(code)[-1]["pairs"]
+        hs = [h for h in hs if 1000.0 * h["gaps"] / pairs >= common.RULER]
+    if more:
+        hs += again(code)
     if b >= RESOLVE_FROM.get(code, 1):          # the own entry through the one resolver (lib/resolve.py)
         import resolve
         ws = sorted({w for h in hs for w in [h["head"]] + h["forms"][:3]})
@@ -176,12 +207,13 @@ def write(code, b, size=BAND):
                       "sentences": [{"id": x["id"], "text": x["text"][:400], "trans": (x.get("trans") or "")[:400]}
                                     for x in sents],
                       **({"note": h["cut_note"]} if h.get("cut_note") else {}), **({"scripts": h["scripts"]} if h.get("scripts") else {}),
-                      "dictionary": bilingual(code, words), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
+                      **({"again": True} if h.get("had") else {}),
+                      "dictionary": had(h) + bilingual(code, words), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
     brief = open(os.path.join(common.PROMPTS, "writer.md"), encoding="utf-8").read()
     for k in range(0, len(items), PER):
         part = items[k:k + PER]
         stem = "%s/%s-b%02d.w%d" % (B, code, b, k // PER)
-        json.dump({"pair": code + "-en", "items": [{x: it[x] for x in it if x not in ("rank", "count", "gaps", "occ")} | {"n": j}
+        json.dump({"pair": code + "-en", "items": [{x: it[x] for x in it if x not in ("rank", "count", "gaps", "occ", "again")} | {"n": j}
                                                    for j, it in enumerate(part)]},
                   open(stem + ".in.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         p = (brief.replace("⟨LANG⟩", LANG[code]).replace("⟨IN⟩", stem + ".in.json").replace("⟨OUT⟩", stem + ".out.json")
@@ -194,6 +226,13 @@ def write(code, b, size=BAND):
     print(code, "band", b, "items", len(items), "files", (len(items) + PER - 1) // PER,
           "no sentence with a translation", sum(1 for it in items if not any(s["trans"] for s in it["sentences"])),
           "own entry", sum(1 for it in items if it["own_dictionary"]))
+
+
+def had(h):
+    """the entry a head asked again has already, as the dictionary's own lines"""
+    e = h.get("had")
+    return [{"word": e["head"], "pos": e["pos"].lower(), "definition": "; ".join(x for x in (e["meanings"], e["when"]) if x),
+             "equivalents": [m.strip() for m in e["meanings"].split(";") if m.strip()]}] if e else []
 
 
 def written(code, b):
@@ -389,6 +428,8 @@ def carry_build(code, b):
 
 
 if __name__ == "__main__":
+    flags = {a for a in sys.argv if a in ("--ruler", "--again")}
+    sys.argv = [a for a in sys.argv if a not in flags]
     use(sys.argv[2])
-    {"write": write, "check": check, "score": score, "carry": carry_build,
+    {"write": lambda c, b, *s: write(c, b, *s, ruler="--ruler" in flags, more="--again" in flags), "check": check, "score": score, "carry": carry_build,
      "recheck": lambda c, b: check(c, b, True)}[sys.argv[1]](sys.argv[2], int(sys.argv[3]), *map(int, sys.argv[4:5]))

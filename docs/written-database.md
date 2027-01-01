@@ -91,6 +91,12 @@ model judged each entry:
     a0.8.11; the first ones met before it);
   - what the bilingual dictionary has;
   - what the language's own dictionary defines, found through `lib/resolve.py` at depths that do not guess.
+- **A last, short band: `--ruler`.** Only the heads above the ruler.
+- **A head asked once more: `--again`.** A kept entry can be right and leave most of its head's gaps (Japanese 度 had
+  "strength of lenses" and not "once, twice, again"). The band also takes the heads with an entry that have 50 gaps or
+  more on the newest count, of which the entry explains under a tenth; `coverage.py keep` comes first. The old entry is
+  shown among what the reader has, so that only an entry that says more is kept. The old one stays. The ledger holds the
+  head a second time, and the band's record entry names it in `asked_again`. No head is asked a third time.
 
 **3. Writers and checkers.** `tools/written/prompts/dispatch.md` says how each agent is started.
 - **Writers.** One writer per file: `claude-sonnet-5-6`, effort low, following `writer.md`. A writer may skip a head and must say why (a name, a sense the dictionary already has, not a word).

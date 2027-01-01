@@ -39,16 +39,16 @@ def explained(code, english):
     """{head considered: its gaps whose English meets the entry it was given} for every kept head"""
     data = {(r["batch"].rstrip("e"), r["head"]): r["meanings"] for r in
             ledger.read_tsv(os.path.join(common.DATA, "%s-en.written.tsv" % code))}
-    out, met = {}, {}
+    out, met, said = {}, {}, {}
     for r in ledger.ledger(code):
-        if r["fate"] in ledger.KEPT:
-            have = keys.text_keys(data["%s-b%02d" % (code, int(r["band"])), r["entry_head"]])
-            n = 0
-            for en, k in (english.get(r["head"]) or {}).items():
-                if en not in met:
-                    met[en] = {x for w in en.split() for x in keys.ekeys(w)}
-                n += k * bool(met[en] & have)
-            out[r["head"]] = n
+        if r["fate"] in ledger.KEPT:                    # a head asked again has two entries: what either says
+            said.setdefault(r["head"], set()).update(keys.text_keys(data["%s-b%02d" % (code, int(r["band"])), r["entry_head"]]))
+    for h, have in said.items():
+        out[h] = 0
+        for en, k in (english.get(h) or {}).items():
+            if en not in met:
+                met[en] = {x for w in en.split() for x in keys.ekeys(w)}
+            out[h] += k * bool(met[en] & have)
     return out
 
 
@@ -115,9 +115,10 @@ def figures(code):
     covered = {"heads": 0, "gaps": 0}
     says, unread = 0, 0                                 # gaps explained; kept heads taken in since `keep` last ran
     gone = {"heads": 0, "with_an_entry": 0}
-    for r in L:
+    kept_heads = {r["head"] for r in L if r["fate"] in ledger.KEPT}
+    for r in {r["head"]: r for r in L}.values():        # a head once, whether or not it was asked again
         g = before[r["head"]] if r["head"] in before else int(r["gaps"] or 0) if r["count"] == c["id"] else 0
-        kept = r["fate"] in ledger.KEPT
+        kept = r["head"] in kept_heads
         if not g:
             gone["heads"] += 1
             gone["with_an_entry"] += kept

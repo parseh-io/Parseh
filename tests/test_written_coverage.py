@@ -113,6 +113,15 @@ class Coverage(unittest.TestCase):
         x = self.figures()
         self.assertEqual((x["covered"]["gaps"], x["explained"]["gaps"]), (70, 49))
 
+    def test_a_head_asked_again_is_counted_once_with_both_its_entries(self):
+        """a's second entry says "even so": its 15 gaps more are explained, its 40 covered as before"""
+        self.led.write_tsv(self.led.path("xx", "ledger.tsv"), self.led.LEDGER_COLS, self.led.ledger("xx") + [
+            {"count": "xx-2", "rank": 1, "head": "a", "gaps": 40, "band": 3, "fate": "kept", "entry_head": "a"}])
+        with open(os.path.join(self.tmp, "DATA", "xx-en.written.tsv"), "a", encoding="utf-8") as f:
+            f.write("a\teven so\txx-b03\n")
+        x = self.figures()
+        self.assertEqual((x["covered"]["gaps"], x["covered"]["heads"], x["explained"]["gaps"]), (70, 2, 64))
+
     def test_an_entry_taken_in_after_the_figures_is_not_passed_over(self):
         self.cov.keep("xx")
         rows = self.led.ledger("xx")
