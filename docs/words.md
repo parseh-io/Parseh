@@ -4410,7 +4410,7 @@ code; `lib/packbuild.py` is each step; `lib/packpublish.py` is the form of the p
 - Meta `published`, the same in the three: `{form, pair, build, parseh, inputs: [{id, date, licence, sha256}]}`. `build` is the
   build's name, `<pair>-<date>` and `-2` after it for a second of the day. Meta `credits`: made from what the file holds, never from a
   list typed by hand. Meta `has` of each file promises only what that file carries.
-- A file made twice from one pack is the same byte for byte: its tables are written anew in a fixed order.
+- A file made twice from one pack, by one SQLite, is the same byte for byte: its tables are written anew in a fixed order.
 - `pressed(path)`: a file is sent compressed (`.gz`) where that saves a third of it or more; the list has both sha256.
 
 **What a device with no dictionary could not work out** is written into the words' file by `split`, while the dictionary and the
@@ -4435,7 +4435,9 @@ everything builds. A part that is missing or damaged is left out, and meta `part
 
 - **The sounds come from our file or from the list itself.** With `from_list` and no file, the list that is on this device, fetched
   from its authors (`soundlist.build`), is asked about the places of `ask` and `ask_entry` (`sounds_from_list`, which also makes our
-  file, so the two cannot differ: the joined packs are the same byte for byte). No dictionary is needed.
+  file, so the two cannot differ: the joined packs are the same row for row). No dictionary is needed. Compare rows (`rows_say`), never a
+  digest of the files: SQLite writes its version into each. Meta `parts` then says `list` for the sounds, and not a sha256 that no
+  published file has.
 - **No word is dropped in silence.** `join` returns `unsaid`: how many of the pack's words have no sound and why (`NO_SOUND`:
   `no_list`, `not_in_list`, `two_words`, `no_entry`, `by_rule`), the commonest of them, and the same count for the words of the sentences.
   `unsaid_said` says it in a sentence. None for a language with no list.

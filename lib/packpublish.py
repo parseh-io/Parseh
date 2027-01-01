@@ -470,7 +470,8 @@ def _asks(c, meta):
 def sounds_from_list(words, path):
     """A file of sounds at `path` for the published words' file `words`, out of the list of sounds that is HERE, or None
     where the language has none or it is not here.  It needs no dictionary (ASK), so a device that fetched the list from
-    its authors makes the very file this project makes and keeps (split)."""
+    its authors makes the file this project makes and keeps (split), row for row.  Not byte for byte on every computer:
+    SQLite writes its own version into the header of a file, so a digest of one says nothing of the other."""
     import soundlist
     import wordpack
     c = _ro(words)
@@ -614,13 +615,32 @@ def _whole(path, tables):
     return None
 
 
+FROM_LIST = "list"          # meta `parts`, sounds: asked of the list on this device; no file of ours was fetched
+
+
+def rows_say(path):
+    """{table: a digest of its rows}, `parts` aside: what two packs say, whatever SQLite wrote them."""
+    c, out = _ro(path), {}
+    try:
+        for t in sorted(_tables(c)):
+            h = hashlib.sha256()
+            for row in c.execute('SELECT * FROM "%s" ORDER BY rowid' % t):
+                if not (t == "meta" and row[0] == "parts"):
+                    h.update(repr(row).encode("utf-8"))
+            out[t] = h.hexdigest()
+    finally:
+        c.close()
+    return out
+
+
 def join(words, dest, pict=None, sounds=None, from_list=False):
     """ONE ORDINARY PACK at `dest` out of the published files -> {"pict": bool, "sounds": bool, "unsaid": unsaid()'s}:
     which of the two parts is in it, and how many words have no sound and why.  `from_list`: with no file of sounds given,
-    the list of sounds that is here, fetched from its authors, is asked in its place, and says the very same.  A part that is missing, damaged, or of another build is left out and the pack is whole without it: with no
-    pictures it names none, with no sounds a computer that has the list asks its own.  Meta `parts` says what each
-    part was (its sha256, "" for one left out; the list asked here makes the very file), so that a page can offer again what is missing.  PublishError, and
-    nothing at `dest`, when the words' own file is not one."""
+    the list of sounds that is here, fetched from its authors, is asked in its place, and says the very same.  A part that is
+    missing, damaged, or of another build is left out and the pack is whole without it: with no pictures it names none,
+    with no sounds a computer that has the list asks its own.  Meta `parts` says what each part was (its sha256; "" for one
+    left out; FROM_LIST for sounds the list gave), so that a page can offer again what is missing.  PublishError, and nothing
+    at `dest`, when the words' own file is not one."""
     import soundlist
     c = _whole(words, ("word", "sent"))
     if c is None:
@@ -681,7 +701,7 @@ def join(words, dest, pict=None, sounds=None, from_list=False):
             has.update(_json(sm.get("has"), {}))
             if _json(sm.get("line_words"), {}):
                 o.execute("INSERT OR REPLACE INTO meta VALUES ('line_words', ?)", (sm["line_words"],))
-            got["sounds"], parts["sounds"] = True, sha256_of(sounds)
+            got["sounds"], parts["sounds"] = True, FROM_LIST if sounds == made else sha256_of(sounds)
         elif not soundlist.lists(L.code):
             # no list exists for the language: nothing was left out, and the tables say "nothing" as the builder's do
             o.execute(schema["listed"])
@@ -1172,7 +1192,7 @@ def tried(folder, pair, work, per_way=40, seed="tried"):
                 for p in here:
                     shutil.copy(p, os.path.join(lookup.DICT_DIR, os.path.basename(p)))
                 join(at("words"), other, at("pict"), from_list=True)
-                if sha256_of(one) != sha256_of(other):
+                if rows_say(one) != rows_say(other):
                     out["faults"].append("the list of sounds fetched from its authors does not say what the file of sounds says")
     if not out["made"]:
         out["faults"].append("no exercise could be made of it")

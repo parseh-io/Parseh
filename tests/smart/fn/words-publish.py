@@ -241,7 +241,18 @@ def _(t, me):
         n = pp.join(got["words"], none, got["pict"], from_list=True)
     t.eq((a["sounds"], b["sounds"], n["sounds"]), (True, True, False), "the file's, the list's, and neither")
     t.ok(sqlite3.connect(one).execute("SELECT 1 FROM listed WHERE stem != ''").fetchone(), "the list read a word through its ending too")
-    t.eq(Path(other).read_bytes() == Path(one).read_bytes(), True, "the two packs are the same byte for byte")
+    by_list, by_file = pp.rows_say(other), pp.rows_say(one)
+    t.eq([x for x in by_file if by_file[x] != by_list.get(x)], [], "the two packs say the same, every row of every table")
+    parts = [json.loads(sqlite3.connect(x).execute("SELECT value FROM meta WHERE key = 'parts'").fetchone()[0])["sounds"]
+             for x in (one, other, none)]
+    t.eq(parts, [pp.sha256_of(got["sounds"]), pp.FROM_LIST, ""], "and where each had its sounds: our file, the list, nowhere")
+    with open(other, "r+b") as f:                          # the version of the SQLite that wrote it, in the file's header
+        f.seek(96)
+        f.write(b"\0\x2e\x1e\x01")
+    t.eq(pp.rows_say(other), by_list, "another SQLite's file says the same, though its bytes differ")
+    with sqlite3.connect(other) as c:
+        c.execute("UPDATE listed SET sound = 'x' WHERE rowid = 1")
+    t.eq([x for x in by_list if by_list[x] != pp.rows_say(other)[x]], ["listed"], "and one sound changed is seen")
     t.eq(b["unsaid"], a["unsaid"], "and say the same of what has no sound")
     w, heads = a["unsaid"], {h for (h,) in sqlite3.connect(one).execute(
         "SELECT w.head FROM word w WHERE NOT EXISTS (SELECT 1 FROM dentry d WHERE d.key = w.key AND d.sound != '')")}
