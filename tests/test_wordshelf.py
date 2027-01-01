@@ -100,7 +100,7 @@ class Build(Base):
         self.assertEqual(self.chunk_refs(c), {"chunk:" + SF.BOOK[0]})
         c.close()
         SF.video(self.dirs["videos"], "vlater", "Un film nuovo", SF.GOOD_CHUNKS)
-        rows = {r["topic"]: r for r in wordspage.shelf_view("it", "en")["shelf"]}
+        rows = {r["topic"]: r for r in wordspage.shelf_view("it", "en")["titles"]}
         self.assertFalse(rows["video:vlater"]["on"], "a video glossed later follows Books only")
         # its opposite: every video, the one unticked by itself too
         wordstore.set_settings("it", "en", {"shelf_build": {"off": [], "videos": True}})
@@ -135,12 +135,12 @@ class Study(Base):
         c = self.build()
         c.close()
         v = wordspage.shelf_view("it", "en")
-        self.assertEqual([(r["topic"], r["on"]) for r in v["held"]], [(BOOK, True), (GOOD, True), (BAD, True)])
+        self.assertEqual([(r["topic"], r["on"]) for r in v["titles"]], [(BOOK, True), (GOOD, True), (BAD, True)])
         self.assertEqual(v["gone"], 0)
         wordstore.set_settings("it", "en", {"shelf_study": {"off": [], "videos": False}})
         v = wordspage.shelf_view("it", "en")
         self.assertEqual(v["gone"], 1, "pesce: every sentence of it was the bad video's")
-        self.assertEqual([r["on"] for r in v["held"]], [True, False, False])
+        self.assertEqual([r["on"] for r in v["titles"]], [True, False, False])
         # with the word alone allowed (the default) it is asked alone; with the lowest source a sentence, not at all
         alone = dict(self.asked())
         self.assertEqual(alone.get("pesce"), "")
