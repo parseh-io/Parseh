@@ -24,6 +24,7 @@ STATE = os.environ.get("PARSEH_WRITTEN_STATE") or os.path.join(HERE, "state")
 PROMPTS = os.path.join(HERE, "prompts")
 WORK_ROOT = os.environ.get("PARSEH_WRITTEN_WORK") or os.path.expanduser("~/.cache/parseh-written")
 
+LINKERS = 4         # processes count.py aligns in
 BAND = 300          # heads a band
 PER = 150           # heads a writer file
 RULER = 0.05        # the stop: a band whose last head has fewer gaps per 1,000 pairs than this is the last
@@ -52,6 +53,9 @@ OWN = {"tr": ("wiktionary", "kenet")}
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
 UNSPACED = ("ja", "zh")
+# languages whose count takes a word to the headword the engine's lookup gives, and sets aside the names no dictionary has
+# (headwords.py); another language joins once its own list was looked at
+HEADWORDS = ("fa",)
 
 
 def corpus(code):

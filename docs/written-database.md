@@ -56,6 +56,16 @@ model judged each entry:
 - **The dictionaries a count needs.** The pair's (`<code>.db`), the English one (`en.db`) and the language's own
   (`<code>.own.*.db`), all in the folder `PARSEH_WRITTEN_DICT` names. `count.py` refuses to run without one of them, and
   the count's record gives each one's sha256.
+- **Headwords and names (`headwords.py`).** In the languages `HEADWORDS` of `common.py` names (Persian), a form the pair's
+  dictionary does not list goes to the headword the engine's own lookup finds (نشنیدم: شنیدن), only by a step that is no
+  guess. A word no dictionary has goes to itself without its plural, where the sentences write it so too. A word no
+  dictionary has, translated by a name in half its gaps or more, is a name and leaves the list. Another language joins
+  once its own list was looked at.
+- **Expressions (`expressions.py`).** A headword of several words that a dictionary names and that has no English in the
+  bilingual dictionary or the English tables (زیر پا گذاشتن) is a head like any other, in the same list and by the same
+  measure. It is found as the reading finds its units (`lib/glossunits.py`): inflected, and for a verb with words
+  between its parts where its English is one the expression has side by side. An occurrence is no gap when its English meets a meaning known for
+  the expression, or only says what its words say. The gaps an expression explains are taken from its single words.
 - **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
