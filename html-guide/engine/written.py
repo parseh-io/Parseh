@@ -132,6 +132,9 @@ def number(r, pos, line):
               "again": lambda: words([x["language"] for x in L if x["written_from"]]),
               "again-more": lambda: (lambda m: " and, for %s, from more sentences" % words(m) if m else "")(
                   [x["language"] for x in L if x["written_from"] and x["pairs"] > x["written_from"]["pairs"]])}
+    deck = d.get("in_a_deck", {}).get(pos[0]) if len(pos) == 2 and pos[1].startswith("deck-") else None
+    if deck and pos[1][5:] in deck:
+        return n(deck[pos[1][5:]])
     if len(pos) == 1 and pos[0] in of_all:
         return of_all[pos[0]]()
     x = next((x for x in L if pos and x["code"] == pos[0]), None)

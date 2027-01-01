@@ -329,6 +329,11 @@ Practice pack
   sentences; a device in the app gets a paired computer's with the sync
   ([The practice pack](../words/practice-pack.md)).
 
+Ready-made pack
+: A practice pack built once, on one computer, and published for everybody
+  to download. Parseh's pages do not offer them yet: the next version will
+  ([Making the ready-made packs](../words/ready-made-packs.md)).
+
 Level (Words)
 : A band of rarity among a pair's words, Level 1 the commonest: not a CEFR
   level ([Levels and topics](../words/levels-and-topics.md)).
