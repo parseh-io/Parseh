@@ -55,10 +55,14 @@ class Bookkeeping(unittest.TestCase):
                 self.assertEqual(kept - rows, collections.Counter(), "kept heads with no row")
 
     def test_no_head_considered_twice(self):
-        for code, _rec, L, _D, _F, _cs in self.each():
-            dup = [h for h, n in collections.Counter(r["head"] for r in L).items() if n > 1]
+        """but one the record names as asked again: its first entry was kept, and stays"""
+        for code, rec, L, _D, _F, _cs in self.each():
+            more = [(h, b["band"]) for b in rec["bands"] for h in b.get("asked_again", ())]
+            first = {r["head"]: r for r in L if (r["head"], int(r["band"])) not in more}
             with self.subTest(code=code):
-                self.assertEqual(dup, [])
+                self.assertEqual([h for h, n in collections.Counter(r["head"] for r in L).items() if n > 1 + (h in dict(more))], [])
+                self.assertEqual(len(more), len(dict(more)), "asked a third time")
+                self.assertEqual([h for h, _b in more if first[h]["fate"] not in ("kept", "mended")], [])
 
     def test_record_sums_are_the_ledgers(self):
         for code, rec, L, D, _F, _cs in self.each():

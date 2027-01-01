@@ -49,6 +49,19 @@ class TheEntry(unittest.TestCase):
         h = html([DICT], [WROTE], page=True)
         self.assertLess(h.index("a paid position"), h.index('data-wd-dl-mark="this"'))
 
+    def test_a_word_s_second_entry_stands_under_it_and_the_word_is_said_once(self):
+        # a head asked once more keeps its first entry beside the new one (tools/written/bands.py --again)
+        second = dict(WROTE, meaning="business; affair", note="", mark="", n=0)
+        for page in (False, True):
+            h = html([], [WROTE, second], page=page)
+            self.assertEqual((h.count("data-wd-went>"), h.count('class="wd-dent-word"'), h.count('class="wd-dent-pos"')), (2, 1, 1))
+            self.assertIn("job; task", h)
+            self.assertIn("business; affair", h)
+            h = html([], [WROTE, dict(second, pos="verb")], page=page)          # another part of speech is said
+            self.assertEqual((h.count('class="wd-dent-word"'), h.count('class="wd-dent-pos"')), (1, 2))
+            h = html([], [WROTE, dict(second, head="کارها")], page=page)        # and so is another word
+            self.assertEqual(h.count('class="wd-dent-word"'), 2)
+
 
 class AWordTheyBrought(unittest.TestCase):
     """No dictionary has it: said once, and its meaning's line says only where the meaning comes from."""

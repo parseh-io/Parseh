@@ -193,6 +193,22 @@ class WrittenInThePack(Tree):
         # the dictionary's own entries come before the written block
         self.assertLess(h.index("data-wd-dent="), h.index("data-wd-written"))
 
+    def test_a_word_s_two_entries_are_both_there_under_the_word_said_once(self):
+        # a head asked once more keeps its first entry (tools/written/bands.py --again); both name "job"
+        import wordgen
+        import wordspage
+        self.written([dict(KAR_WRITTEN, batch="fa-b01", rank="9"),
+                      dict(KAR_WRITTEN, meanings="job ; affair", when="a matter", batch="fa-b06", rank="9")])
+        self.assertEqual(writtensource.dropped("fa", "en"), [])
+        c = self.built()
+        w = c.execute("SELECT wid, meaning FROM wentry WHERE key = 'کار'").fetchall()
+        self.assertEqual((len({r[0] for r in w}), sorted(r[1] for r in w)), (2, ["job; affair", "job; task"]))
+        self.assertEqual([r[0] for r in c.execute("SELECT trans FROM wmeaning WHERE key = 'کار'")], ["job"])        # taught once
+        self.assertEqual(len(wordgen.entries(c, "کار")["written"]), 2)
+        h = wordspage.dictionary_html(wordspage.dictionary_view("fa", "en", "کار", card="job", c=c), "fa", "en", page=True)
+        block = h[h.index("data-wd-written>"):]
+        self.assertEqual((block.count("data-wd-went>"), block.count('class="wd-dent-word"')), (2, 1))
+
     def test_an_older_pack_shows_no_written_block(self):
         import wordgen
         import wordspage

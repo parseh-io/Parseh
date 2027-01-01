@@ -55,6 +55,9 @@ EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head ou
 UNSPACED = ("ja", "zh")
 # languages whose word cut joins a grammar word to the next word (我每 "I | every"): count.py counts, clean.py sets aside
 CUTS = ("zh",)
+# languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
+CUTTER = ("ja",)
+WORKERS = 8         # processes cutcount.py works in
 # languages whose count takes a word to the headword the engine's lookup gives, and sets aside the names no dictionary has
 # (headwords.py); another language joins once its own list was looked at
 HEADWORDS = ("fa",)
