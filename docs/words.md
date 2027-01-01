@@ -2537,6 +2537,19 @@ As built (lane D):
     (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
     device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/smart/page/dictionary-sounds.mjs,
     tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
+  - **How the tapped word is read here** (a0.8.11; `lib/readhere.py`): a tapped word's cloud, the panel of a book and a
+    video (on another device too) and a text's chunk say how each word is read IN ITS SENTENCE, for the form written
+    there (مرد: `mard` in one sentence, `mord` in another; گرفتم `gereftam`, not گرفتن), by the same reader of sounds
+    as the line (`glosssound.chunk_sounds`), so the two never differ; in the Words door the pack's own choices come
+    first. English is in IPA, for the form (lived, houses). A sound the sentence does not settle says **most likely**,
+    with up to three others, and one no source has, read by its letters, **a guess, by its letters** (a case ending more, or the article said otherwise, is no other sound); in English, where
+    no analyzer chose, a spelling said in two ways (live, read, record) does too. A language written in Latin letters
+    other than English has no such line and says nothing. It is asked after the panel is drawn and drawn by one script
+    (`ParsehChoice.readHere`, lib/glosspage.js), so the dictionary never waits for it: `read_here` in the body of the
+    readers' look-up, `/words/api/read-here`, `/texts/api/words?…&sentence=`; no answer, and the panel is as it was. A
+    row that has its sound already (the person's own word line, the list's) does not say it twice. A device with no
+    dictionary says nothing here; a computer paired with it gives the sound with what it chose. Tests:
+    tests/smart/fn/read-here.py, tests/smart/page/dictionary-read-here.mjs.
   - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
     nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
     `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the

@@ -5192,9 +5192,10 @@ function dictFill(box, j) {
     // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
     // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not
     // say the compound again
-    const cps = cloudCompounds(words);
+    const cps = cloudCompounds(words), read = [];        // (read: each row's head, for how its word is read here)
     for (const c of cps) {
       const line = dictLine({word: c.written, hits: [c.hit], tried: []}, null);
+      read.push({el: line.querySelector('.dwd'), pieces: c.pieces});
       line.classList.add('dcpd');
       // OPEN IN THE DICTIONARY for the compound itself: its headword, the sentence, where its words stand there
       const DLc = window.ParsehDictLink;
@@ -5217,7 +5218,9 @@ function dictFill(box, j) {
     for (const [k, w0] of words.entries()) {
       const w = shown.size ? Object.assign({}, w0, {hits: (w0.hits || []).filter(h => !shown.has(cpdKey(h)))}) : w0;
       if (w0.hits && w0.hits.length && !w.hits.length) continue;   // a word that was only the compound
-      const row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+      const own = pairs && typeof w.i === 'number' ? pairs[w.i] || null : null, row = dictLine(w, own);
+      // (a word whose reading the person's own word line gives keeps that)
+      read.push({el: own && own[1] ? null : row.querySelector('.dwd'), word: written[k], sound: (w.listed || {}).sound});
       if (DL && written[k]) row.appendChild(DL.el({code: LANG.code, word: written[k], sentence: j.sentence || '',
                                                    at: places[k], variety: (j.corpus_variety || {}).key || ''}));
       dd.appendChild(row);
@@ -5243,6 +5246,9 @@ function dictFill(box, j) {
                                           ((mtBy() && mtBy().source) || 'a model') : '');
     dd.appendChild(src);
     box.appendChild(dd);
+    if (window.ParsehChoice && ParsehChoice.readHere) ParsehChoice.readHere(read, list => pAsk('__lookup', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: j.text, sentence: j.sentence, read_here: list})})
+      .then(r => r.json()), () => refitCloud(box));
     defsInto(dd);
   }
   // the written entries (lib/written.js), after the dictionary's credit, or alone where no dictionary answers

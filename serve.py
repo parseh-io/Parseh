@@ -5999,6 +5999,18 @@ class Handler(SimpleHTTPRequestHandler):
         is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
         import lookupboth
+        # HOW EACH WORD IS READ HERE (lib/readhere.py), asked by a panel already drawn: nothing is looked up for it
+        if isinstance(body.get("read_here"), list):
+            import readhere
+            try:
+                V = languages.LANGS[code].with_variety(variety) if variety and code in languages.LANGS else None
+                return {"ok": True, "read": readhere.rows(
+                    V.key if V else code, str(body.get("text") or "")[:LOOKUP_TEXT],
+                    str(body.get("sentence") or "")[:1000], body["read_here"][:200],
+                    register="spoken" if body.get("register") == "spoken" else None)}
+            except Exception:                   # a reading is a help, never a fault
+                traceback.print_exc()
+                return {"ok": True, "read": []}
         # for_page: a hit's note as a page draws it (an extractor's "error-" tag out); the engine's hits stay raw
         return lookup.for_page(
             lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),

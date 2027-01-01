@@ -2861,7 +2861,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
 POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "chose", "types-check", "found", "meaning-back")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "read-here", "chose", "types-check", "found", "meaning-back")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -3052,6 +3052,22 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                     if single and dict_says_all(v, first.get("meanings")):
                         got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
+    if what == "read-here":
+        # HOW THE TAPPED WORD IS READ IN THIS SENTENCE (a0.8.11, lib/readhere.py), asked after the cloud is drawn: by the
+        # pack's own choices first, so it says what the line of the exercise says
+        import readhere
+        at, sentence, word = body.get("at"), str(body.get("sentence") or "")[:1000], str(body.get("text") or "")[:80]
+        if not isinstance(at, int) or sentence[at:at + len(word)] != word or not word:
+            return h.send_json({"ok": True, "read": None})
+        pack = wordstore._open_pack(code, gloss)
+        try:
+            got = readhere.word(code, sentence, at, len(word), pack=pack)
+        except Exception:                       # noqa: BLE001  a reading is a help, never a fault
+            got = None
+        finally:
+            if pack is not None:
+                pack.close()
+        return h.send_json({"ok": True, "read": got})
     if what == "chose":
         # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: read here,
         # or on a device by a computer paired with it (glosspage.ask); with none the cloud keeps the pack's answer

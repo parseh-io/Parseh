@@ -1461,7 +1461,11 @@
       // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
       // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not say
       // the compound again (as the book's cloud and the gloss sidebar)
-      var cps = cloudCompounds(words), shown = {};
+      var cps = cloudCompounds(words), shown = {}, read = [];      // (read: each row's head, for how its word is read here)
+      var headed = function (row, r) {
+        read.push(r);
+        return row.replace('<div class="dwd"', '<div data-rh="' + (read.length - 1) + '" class="dwd"');
+      };
       var DLc = window.ParsehDictLink;
       cps.forEach(function (c) {
         shown[c.key] = true;
@@ -1470,7 +1474,7 @@
         if (DLc && c.head && c.pieces.length)
           crow = crow.replace(/<\/div>$/, DLc.html({ code: L.code, word: c.head, sentence: (sg && sg.text) || '', pieces: c.pieces,
                                                           variety: (j.corpus_variety || {}).key || '' }) + '</div>');
-        h += crow;
+        h += headed(crow, { pieces: c.pieces });
       });
       if (cps.length) h += '<div class="dalone">each word alone</div>';
       // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the caption writes it, found in the
@@ -1489,11 +1493,12 @@
           w = Object.assign({}, w0, { hits: (w0.hits || []).filter(function (x) { return !shown[cpdKey(x)]; }) });
           if (w0.hits && w0.hits.length && !w.hits.length) return;   // a word that was only the compound
         }
-        var row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+        var own = pairs && typeof w.i === 'number' ? pairs[w.i] || null : null, row = dictLine(w, own);
         if (DL && written[k])
           row = row.replace(/<\/div>$/, DL.html({ code: L.code, word: written[k], sentence: sentence, at: places[k],
                                                     variety: (j.corpus_variety || {}).key || '' }) + '</div>');
-        h += row;
+        // (a word whose reading the person's own word line gives keeps that)
+        h += own && own[1] ? row : headed(row, { word: written[k], sound: (w.listed || {}).sound });
       });
       // the definitions off, their switch never touched: the one moment to
       // say there are any, since without them the entry looks as if not
@@ -1509,6 +1514,14 @@
     }
     box.innerHTML = h;
     box.removeAttribute('data-fill');
+    if (read && window.ParsehChoice && ParsehChoice.readHere) {
+      read.forEach(function (r, k) { r.el = box.querySelector('[data-rh="' + k + '"]'); });
+      ParsehChoice.readHere(read, function (list) {
+        return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '', register: 'spoken', read_here: list })
+        }).then(function (r) { return r.json(); });
+      }, function () { if (box.isConnected) settleCloud(); });
+    }
     wireDefs(box);
     defsInto(box);
     // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js): the other lookup's answer, beside or on demand
