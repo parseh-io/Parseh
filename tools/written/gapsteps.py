@@ -3,8 +3,7 @@
 sentence gave it is among that.  Nothing here names a language: what differs is given by the caller (the lemmas) or read
 from the language's own dictionary.  cutcount.py counts with them.  A count that is to use them:
 
-    load_english()                     once: dict/en.db's form table (lives, lived: live; bought: buy)
-    ekeys(word), text_keys(text)       an English word's, or a text's, keys by headword, -ly off, then keys.key
+    keys.load_english(path)            once, before any of these: every key rests on dict/en.db's form table
     known((code, n, words, folder))    what the dictionary says for each LEMMA: its English texts, through the spellings
                                        and "plural of ..." it names, and its pieces' where it has not the whole; give it
                                        lemmas, never an inflected form, whose own line is only "past tense of ..."
@@ -20,56 +19,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 import glosslexicon  # noqa: E402
 import keys  # noqa: E402
+from keys import STOP, base, plain, text_keys  # noqa: E402
 import ledger  # noqa: E402
 import lookup  # noqa: E402
 lookup.DICT_DIR = common.DICT_DIR
 
-STOP = set("the a an of to in on at by for with from is are was were be been am it its this that these those and or "
-           "but as so if than then there here he she they we you i me him her them us my your his our their s t d ll "
-           "m re ve don didn doesn isn wasn weren aren ain won wouldn couldn shouldn haven hasn hadn mustn needn".split())
-ENINFL = re.compile(r"\b(plural|past|participle|gerund|comparative|superlative|third-person)\b")
-NOTEN = re.compile(r"spelling|alternative|abbreviation|obsolete|archaic|misspelling|dialectal")
 FORMOF = re.compile(r"(?:form|plural|spelling|inflection) of ([^\s(),;“]+)")
 SYN = 2          # headwords that must give two English words side by side
-
-
-# ---- English -------------------------------------------------------------------------------------------------------
-EN = {}
-
-
-def load_english():
-    p = os.path.join(common.DICT_DIR, "en.db")
-    for f, h, n in common.ro(p).execute("SELECT f.form, e.headword, f.note FROM form f JOIN entry e ON e.id = f.entry_id"):
-        if n and ENINFL.search(n) and not NOTEN.search(n):
-            EN.setdefault(f.lower(), {}).setdefault(h.lower(), 0)
-            EN[f.lower()][h.lower()] += 1
-
-
-def bases(w):
-    """every headword an English word is an inflection of, and itself (left: leave, left)"""
-    return set(EN.get(w) or ()) | {w}
-
-
-def base(w):
-    b = EN.get(w)
-    return max(sorted(b), key=b.get) if b else w
-
-
-def plain(w):
-    if len(w) > 4 and w.endswith("ily"):
-        w = w[:-3] + "y"
-    elif len(w) > 4 and w.endswith("ly"):
-        w = w[:-2]
-    k = keys.key(w)
-    return k[:-1] if len(k) > 3 and k.endswith("e") else k
-
-
-def ekeys(w):
-    return {plain(b) for b in bases(w)}
-
-
-def text_keys(t):
-    return set().union(*[ekeys(w) for w in keys.words(t) if w not in STOP] or [set()])
 
 
 # ---- what the reader has ------------------------------------------------------------------------------------------
@@ -93,7 +49,8 @@ def known(a):
         while k < len(ask):
             for s in glosslexicon.senses(code, "en", ask[k]):
                 d = s.get("definition") or ""
-                texts += [d] + [q.get("text") or "" for q in s.get("equivalents") or []]
+                # a sense of the language's own dictionary says something in English by its equivalents alone
+                texts += [d if s.get("origin") != "own" else ""] + [q.get("text") or "" for q in s.get("equivalents") or []]
                 m = FORMOF.search(d)
                 if m and m.group(1) not in ask and len(ask) < 14:
                     ask.append(m.group(1))

@@ -23,7 +23,6 @@ count.py hands such a language here; every other language's count is count.py's,
              meaning that is missing and not one chance translation.
 An alignment step trains both ways in two processes; the rest in common.WORKERS."""
 import collections
-import hashlib
 import json
 import os
 import random
@@ -34,9 +33,9 @@ from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
-from gapsteps import (STOP, base, covered, ekeys, examples, expressions, known, load_english, synonyms, text_keys,  # noqa: E402,F401
-                      top_english)
+from gapsteps import covered, examples, expressions, known, synonyms, top_english  # noqa: E402
 import keys  # noqa: E402
+from keys import STOP, base, ekeys, text_keys  # noqa: E402
 import ledger  # noqa: E402
 import lookup  # noqa: E402
 import wordalign  # noqa: E402
@@ -45,6 +44,7 @@ lookup.DICT_DIR = common.DICT_DIR
 
 AUX = set("be is are was were been being am have has had having do does did will would shall should can could may might "
           "must not".split())
+NEG = set("don didn doesn isn wasn weren aren ain won wouldn couldn shouldn haven hasn hadn mustn needn".split())   # of don't ...
 WORD = re.compile(r"^[\u3041-\u30ff\u3400-\u9fff\uf900-\ufaff\u30fc々]+$")
 KANA1 = re.compile(r"^[\u3040-\u30ff]$")
 KANA = re.compile(r"^[\u3040-\u30ff]+$")
@@ -106,7 +106,8 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
     random.Random(8721).shuffle(rows)
     rows = rows[:maxp]
     load_forms(code)
-    load_english()
+    common.need_dictionaries(code)
+    keys.load_english(os.path.join(common.DICT_DIR, "en.db"))
     with Pool(common.WORKERS) as pool:
         S = pool.map(_tokens, [(code, r[1]) for r in rows], chunksize=500)
         say("cut", len(rows), "pairs %.0f s" % (time.time() - t0), flush=True)
@@ -150,7 +151,7 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
         for i, (w, sf, closed, name) in enumerate(S[n]):
             if name or w not in K or a[i] == US:
                 continue
-            en = [T[n][j] for j in sorted(by.get(i, ())) if T[n][j] not in STOP]
+            en = [T[n][j] for j in sorted(by.get(i, ())) if T[n][j] not in STOP and T[n][j] not in NEG]
             if not en or all(x in AUX for x in en):
                 continue
             ks = set().union(*[ekeys(x) for x in en])
@@ -199,21 +200,18 @@ def heads(rows, O, twins, grammar, considered):
     return out, steps
 
 
-def dictionaries(code):
-    """what the count read beside the collections, for its record"""
-    out = []
-    for p in [os.path.join(common.DICT_DIR, "%s.db" % code), os.path.join(common.DICT_DIR, "en.db")] + common.own_paths(code):
-        if os.path.exists(p):
-            with open(p, "rb") as f:
-                out.append({"name": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": hashlib.file_digest(f, "sha256").hexdigest()})
-    return out
-
-
 def main(code, out, maxp):
     import clean
     rows, O, twins = occurrences(code, maxp)
     hs, steps = heads(rows, O, twins, clean.grammar_words(code), ledger.considered(code))
     steps = [{"step": "cut by the line's cutter, counted by lemma (cutcount.py)", "lemmas_with_english": len(O)}] + steps
     with open(out, "w", encoding="utf-8") as f:
-        json.dump({"code": code, "pairs": len(rows), "cleaned": True, "dictionaries": dictionaries(code), "steps": steps, "heads": hs}, f, ensure_ascii=False, indent=0)
+        json.dump({"code": code, "pairs": len(rows), "cleaned": True, "dictionaries": common.dictionaries(code), "steps": steps, "heads": hs}, f, ensure_ascii=False, indent=0)
+    unmet = {w: [o for o in oc if not o[4]] for w, oc in O.items()}       # before the keep rule: coverage.py reads it
+    unmet = {w: g for w, g in unmet.items() if g}
+    with open(out.replace(".json", ".stats.json"), "w", encoding="utf-8") as f:
+        json.dump({"code": code, "pairs": len(rows), "gap_by_head": {w: len(g) for w, g in unmet.items()},
+                   "occ_by_head": {w: len(O[w]) for w in unmet}, "listed": [h["head"] for h in hs],
+                   "english_by_head": {w: dict(collections.Counter(" ".join(o[3]) for o in g)) for w, g in unmet.items()}},
+                  f, ensure_ascii=False)
     print(code, "gap list", len(hs), json.dumps(steps, ensure_ascii=False))

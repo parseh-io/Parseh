@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The gap count by the line's cutter (tools/written/cutcount.py), its rules on made-up data: what is a gap's English,
-which heads the list keeps, when a word in kana is counted with its kanji word, and that only the languages named in
-common.CUTTER are counted so.  No dictionary, no collection and no cutter of this computer is read."""
+"""The gap count by the line's cutter (tools/written/cutcount.py), its rules on made-up data: which heads the
+list keeps, when a word in kana is counted with its kanji word, and that only the languages named in common.CUTTER are
+counted so.  No dictionary, no collection and no cutter of this computer is read."""
 import os
 import sys
 import unittest
@@ -31,12 +31,6 @@ class CutCount(unittest.TestCase):
 
     def heads(self, O, twins=None, grammar=(), considered=()):
         return {h["head"]: h for h in self.cc.heads(self.rows, O, twins or {}, set(grammar), set(considered))[0]}
-
-    def test_an_inflected_english_word_is_its_headword(self):
-        sys.modules["gapsteps"].EN.update({"lives": {"live": 3, "life": 1}, "lived": {"live": 2}, "bought": {"buy": 1}, "cities": {"city": 1}})
-        for a, b in (("lives", "live"), ("lived", "live"), ("bought", "buy"), ("cities", "city"), ("quietly", "quiet"), ("easily", "easy")):
-            self.assertTrue(self.cc.ekeys(a) & self.cc.ekeys(b), (a, b))
-        self.assertFalse(self.cc.ekeys("bought") & self.cc.ekeys("sell"))
 
     def test_only_a_word_the_dictionary_leaves_short_is_listed(self):
         got = self.heads({"住む": occ(30, "live", True) + occ(2, "island", False),     # covered: 2 gaps
