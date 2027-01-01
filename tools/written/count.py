@@ -28,6 +28,7 @@ import glosslexicon  # noqa: E402
 import lookup  # noqa: E402
 import wordalign  # noqa: E402
 import keys as rare  # noqa: E402
+import forms as formsof  # noqa: E402
 lookup.DICT_DIR = common.DICT_DIR
 
 code = sys.argv[1]
@@ -41,12 +42,7 @@ UNSPACED = code in common.UNSPACED
 DBN = common.corpus(code)
 OWN = common.own_paths(code)
 own = [sqlite3.connect("file:%s?mode=ro" % p, uri=True) for p in OWN if os.path.exists(p)]
-OWNFORM = {}   # form -> its first 4 lemmas in each own dictionary, read once (the form column has no index: a query a word scanned the table)
-for _oc in own:
-    _seen = collections.Counter()
-    for _f, _l in _oc.execute("SELECT form, lemma FROM form"):
-        if _seen[_f] < 4:
-            OWNFORM.setdefault(_f, []).append(_l); _seen[_f] += 1
+OWNFORM = formsof.table(own)   # form -> its first lemmas in each own dictionary
 # aligned English: only words that name no meaning are set aside (not, will, can are kept: they are meanings)
 # aligned English made only of auxiliaries is the grammar of a tense, not a meaning the dictionary lacks
 AUX = set("be is are was were been being am have has had having do does did will would shall should can could may might "
@@ -164,7 +160,7 @@ def lemmas(w):
     if w not in _lem:
         ls = []
         if w not in LEXH:
-            ls += OWNFORM.get(w, [])
+            ls += formsof.lemmas(w, OWNFORM, LEXH)
         stems = {w}
         for p in PREF[code]:
             if w.startswith(p) and len(w) - len(p) >= 2:
@@ -303,9 +299,8 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
                 ex[head].append({"id": ref, "text": s, "trans": t})
 moved = []
 for w in list(occ):                   # a form whose sentences mean the other word more often than itself: counted there
-    top = lem_hit[w].most_common(1) if w in lem_hit else []
-    if top and top[0][1] > own_hit[w]:
-        l = top[0][0]
+    l = formsof.meant(own_hit[w], lem_hit[w], occ[w]) if w in lem_hit else None
+    if l:
         moved.append((w, l, gap[w]))
         for cn in (occ, gap, name):
             cn[l] += cn.pop(w, 0)
