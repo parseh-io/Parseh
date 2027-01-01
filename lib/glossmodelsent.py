@@ -343,7 +343,7 @@ def _task(t):
         import tasks
         raise tasks.Cancelled("Stopped")
     except (ModelError, OSError, ValueError, SystemExit) as e:
-        _note(state="failed", now="", error=str(e)[:400])
+        _note(state="failed", now="", error=download.said(e)[:400])
         raise RuntimeError(str(e)[:400])
     return {"line": "Done"}
 

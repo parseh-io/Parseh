@@ -188,7 +188,7 @@ def _start(label, work, steps=1):
             _note(state="stopped", now="", said=_stopped_says())
             raise tasks.Cancelled("Stopped")
         except Exception as e:
-            _note(state="failed", now="", error=str(getattr(e, "say", None) or e)[:400])
+            _note(state="failed", now="", error=str(getattr(e, "say", None) or download.said(e))[:400])
             raise RuntimeError(str(e)[:400])
         return {"line": "Done"}
     tid = tasks.start("glossmodel", label, task, act=None, label=label, fresh_only=True,
