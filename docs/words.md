@@ -4447,7 +4447,9 @@ kind, in both directions, with pictures and without. Where there is a file of so
 list, and a difference stops the work.
 
 `PUBLISH_SOUNDS` is off: one of the dictionaries KaamelDict gathers reserves all rights. The file is built, its line in the record
-says why it is kept back (`held`), and a device is to fetch the list from its authors. If that cannot work somewhere, the sounds of a
+says why it is kept back (`held`). A device gets these sounds by itself, from the list's authors, and this file is kept in case that
+ever fails. Proved on 2027-01-01 in the app's own Python on an Android emulator, with a small pack: the list's rows and those of every
+table of the joined pack are a computer's. Not proved: a real ARM device, mobile data, a full-size pack. If it fails, the sounds of a
 pack **already published** can be published by themselves, with nothing built again: `python3 pack.py publish <folder> --sounds`. They
 are a release of their own, `<build>-sounds`, since a published one is never changed, and the pair's line in `packs.json` then gives
 `files.sounds` an address and no `held`. So every build's folder is kept until the person deletes it.

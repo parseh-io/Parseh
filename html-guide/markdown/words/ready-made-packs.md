@@ -171,11 +171,13 @@ its sounds are only there.
 ### Persian's sounds, by themselves {#sounds}
 
 KaamelDict says how a Persian word is said where no dictionary does. Parseh does not pass its sounds on, because one of the dictionaries
-it was gathered from reserves all its rights. Each device is to fetch the list from its authors instead, and the next version of Parseh then joins
-the sounds to the pack by itself.
+it was gathered from reserves all its rights. **A device gets these sounds by itself**: it fetches the list from its authors, and Parseh joins
+them to the pack, from the next version on. **The file the command makes is kept in case that ever fails.**
 
-The command still makes the file with every Persian pack and keeps it in the folder, as the way back. Should the fetching not work somewhere,
-the sounds of a pack **that is published already** are published by themselves, and nothing is built again:
+It was proved on a small Persian pack: in the app on an Android emulator, the list was fetched and the joined pack was, row for row, the
+computer's. Not proved yet: a real ARM device (a phone or a tablet in the hand), mobile data, and a pack of full size.
+
+Should the fetching fail somewhere, the sounds of a pack **that is published already** are published by themselves, and nothing is built again:
 
 ```bash
 python3 pack.py publish built/fa-en-2027-01-01 --sounds
