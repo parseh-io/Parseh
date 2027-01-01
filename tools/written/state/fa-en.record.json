@@ -543,6 +543,45 @@
     "checkers": 476726,
     "total": 890729
    }
+  },
+  {
+   "band": 14,
+   "count": "fa-20270101-1321",
+   "ranks": [
+    2291,
+    3170
+   ],
+   "heads": 300,
+   "own_definitions_given": 256,
+   "written": 273,
+   "kept": 216,
+   "mended": 12,
+   "kept_share": 0.76,
+   "thrown": {
+    "adds nothing": 43,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 8,
+    "name": 16,
+    "other": 3
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "fa-b14.c0.txt": "a708155a1c2e7b47",
+    "fa-b14.c1.txt": "08c839173478cfd1",
+    "fa-b14.w0.txt": "7a0f9d7e5c4119bf",
+    "fa-b14.w1.txt": "734a4524ce29aceb"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 396580,
+    "checkers": 409606,
+    "total": 806186
+   }
   }
  ],
  "differs_from_the_method": [
@@ -564,28 +603,28 @@
   "fa-20270101-1321"
  ],
  "stopped": {
-  "heads_considered": 3900,
-  "bands": 13,
+  "heads_considered": 4200,
+  "bands": 14,
   "ruler_on_newest_count": {
    "count": "fa-20270101-1321",
    "ruler": 0.0095,
    "bands": 32
   },
-  "frontier_heads_above_the_ruler": 6350,
+  "frontier_heads_above_the_ruler": 6050,
   "finished_on_newest_count": false,
   "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asked for 6,650 heads more from band 13 on, and frontier_heads_above_the_ruler says how many are still to be written."
  },
  "totals": {
-  "kept_or_mended": 2812,
-  "rows_in_data_file": 2812,
-  "kept_share": 0.721,
-  "tokens": 12020708,
-  "tokens_per_kept_entry": 4275
+  "kept_or_mended": 3040,
+  "rows_in_data_file": 3040,
+  "kept_share": 0.724,
+  "tokens": 12826894,
+  "tokens_per_kept_entry": 4219
  },
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "5d5bd397894824b2705743702692b75aaab26287129227e158044da4f65af42b"
+   "sha256": "b0382846c890f6d3760b6c1eec85e57300d7b644404bc9fe25f5b2663d005dc3"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",
