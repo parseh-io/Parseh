@@ -78,6 +78,17 @@ def frontier(code):
     return read_tsv(path(code, "frontier.tsv"))
 
 
+def join_forms(forms):
+    """a head's forms in the frontier's one column: a space between them, or a bar after each where a form is of several
+    words (an expression's: "en línia|en línies|")"""
+    forms = forms or []
+    return "".join(f + "|" for f in forms) if any(" " in f for f in forms) else " ".join(forms)
+
+
+def split_forms(column):
+    return [f for f in (column or "").split("|" if "|" in (column or "") else " ") if f]
+
+
 def newest_count(code):
     """(count id, the heads to draw from in order: the frontier, as dicts bands.py takes)"""
     cs = counts(code)
@@ -94,7 +105,7 @@ def newest_count(code):
                 if got:
                     ex.append({"id": i, "text": got[0], "trans": got[1]})
         out.append({"head": r["head"], "rank": int(r["rank"]), "gaps": int(r["gaps"]), "occ": r["occ"],
-                    "forms": [f for f in (r.get("forms") or "").split(" ") if f] or [r["head"]], "examples": ex,
+                    "forms": split_forms(r.get("forms")) or [r["head"]], "examples": ex,
                     **(json.loads(r["facts"]) if r.get("facts") else {})})
     return cs[-1]["id"], out
 
@@ -108,7 +119,7 @@ def write_frontier(code, count_id, heads, pairs):
             continue
         rows.append({"rank": h.get("rank", n), "head": h["head"], "gaps": h["gaps"], "occ": h.get("occ", ""),
                      "per1000": "%.4f" % (1000.0 * h["gaps"] / pairs), "source": h.get("source", ""),
-                     "forms": " ".join(h.get("forms") or []),
+                     "forms": join_forms(h.get("forms")),
                      "examples": " ".join(x["id"] for x in (h.get("examples") or []) if x.get("trans")),
                      "facts": facts_of(h)})
     write_tsv(path(code, "frontier.tsv"), frontier_cols(rows), rows)

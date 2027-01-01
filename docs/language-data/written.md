@@ -44,9 +44,9 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `ar-en.written.tsv` | 2,247 | at the ruler, 13 bands |
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
-| `ja-en.written.tsv` | 355 | after 3 bands, a first measure; not at the ruler |
+| `ja-en.written.tsv` | 653 | at the ruler, 6 bands |
 | `zh-en.written.tsv` | 730 | at the ruler, 8 bands (the last two of 35 and 7 words); 34 entries taken out again when the look-up was mended |
-| `ca-en.written.tsv` | 182 | being written in a0.8.11: 1 band of 300 |
+| `ca-en.written.tsv` | 1,053 | written to the ruler |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language
@@ -69,10 +69,10 @@ by language.
 - **Persian, Arabic**: complete to the rule. Measured with the switch on, and off: the bar was not met for Persian (*wrong* rose in 3
   of 60 sentences), and Arabic's changed too little to matter.
 - **Turkish, Hindi**: complete to the rule; not measured with the switch on.
-- **Japanese**: its word list needs mending before a fourth band.
+- **Japanese**: written to the ruler in a0.8.11, on a word list cut and counted again.
 - **Chinese**: complete to the rule (a0.8.11); not measured with the switch on. Its phrases are in the Dictionary and the reading help,
   not in a Words pack: a sentence written without spaces is cut by the dictionary's words, and a phrase it lacks is never one.
-- **Catalan**: being written in a0.8.11.
+- **Catalan**: written to the ruler in a0.8.11.
 - **German, French, Spanish, Italian**: not planned, because the dictionaries' English fits.
 
 ## 6. Which languages have it

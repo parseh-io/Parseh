@@ -13,6 +13,6 @@ For each item:
   - "kept": right "yes", adds "yes", invented "no", and example_holds "yes" or "none";
   - "mended": not that as written, but a small fix makes it so; then give `mend`, an object with only the fields you change (any of head, kind, pos, meanings, when, teach, example), so that after it the entry is right, adds, invents nothing and its example holds or is -1;
   - "thrown": everything else.
-- `cause` (only for "thrown"): "wrong sense", "invented", "too free" (a paraphrase of one context, not a meaning of the head), "adds nothing", "example", or "not a word".
+- `cause` (only for "thrown"): "wrong sense", "invented", "too free" (a paraphrase of one context, or what the English needed to say the whole sentence, as "used to" for a word that means "long ago": not a meaning of the head), "adds nothing", "example", or "not a word".
 
 Use no tool other than reading that file and writing the answer. Write `{"verdicts": [{"k": 1, "id": "...", "right": "yes", "adds": "yes", "invented": "no", "example_holds": "yes", "verdict": "kept", "cause": "", "mend": {}}, ...]}`, one per item, as valid JSON with no fence, with the Write tool to ⟨OUT⟩. Reply with one line only: `done <number of verdicts>`.

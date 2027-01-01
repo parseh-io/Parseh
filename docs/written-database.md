@@ -113,6 +113,10 @@ model judged each entry:
 - **What it does.** It reads the answers and validates them. It appends to the data file, the ledger and the record in one step.
 - **By hand.** None of these three files is ever edited by hand.
 - **Run twice.** A second run changes nothing.
+- **A kept row with a fault found later: `mend.py`.** `ask` gives the row, with its sentences, to a checker again, told
+  the fault as a rule to look for; `take` applies its mend to that row alone. The row keeps its id, and its proof
+  and the record say so. First used on Japanese 昔: its "used to" was how English says the whole sentence, and a
+  gloss showed it as the word's own meaning.
 - **A lost verdict.** An entry without one is carried into the next band's check (`bands.py carry`), never dropped.
 
 **5. The rule for stopping.**
@@ -139,7 +143,7 @@ No translator's quality is measured here.
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
 | Chinese | 8 | 1,842 | 730 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 34 more were kept and taken out again when the look-up was mended |
-| Catalan | 0 | 0 | 0 | — | — | counted and prepared |
+| Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
 2027-01-01). Each record says what to do first under `status`.

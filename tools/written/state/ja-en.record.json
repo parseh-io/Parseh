@@ -41,8 +41,8 @@
    "heads": 300,
    "own_definitions_given": 284,
    "written": 114,
-   "kept": 98,
-   "mended": 0,
+   "kept": 97,
+   "mended": 1,
    "kept_share": 0.327,
    "thrown": {
     "adds nothing": 16
@@ -66,7 +66,10 @@
     "writers": 595661,
     "checkers": 262416,
     "total": 858077
-   }
+   },
+   "mended_since": [
+    "昔"
+   ]
   },
   {
    "band": 2,
@@ -338,11 +341,26 @@
  "files": {
   "data": {
    "name": "data/written/ja-en.written.tsv",
-   "sha256": "7b1f233f24d3895164c97cc8aa6b7917f133bbe6249c1078c5527d7e7dc4f59d"
+   "sha256": "30e0174fcaf3063692bee1ef7627c446386c36e313bfa753a259921c828dbf44"
   },
   "ledger": "tools/written/state/ja-en.ledger.tsv",
   "frontier": "tools/written/state/ja-en.frontier.tsv",
   "counts": "tools/written/state/ja-en.counts.json",
   "right_no_new_sense": "tools/written/state/ja-en.right-no-new-sense.tsv"
+ },
+ "tokens_in_no_band": {
+  "two writers of band 4 on an earlier list, stopped unanswered": {
+   "tokens": 480000,
+   "exact": false
+  },
+  "40 items judged again by the new checker": {
+   "tokens": 114520,
+   "exact": true
+  },
+  "昔 judged again (mend.py)": {
+   "tokens": 53818,
+   "exact": true
+  },
+  "note": "spent on Japanese in a0.8.11 and in neither `totals` nor the tokens per kept entry"
  }
 }
