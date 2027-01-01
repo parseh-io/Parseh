@@ -557,6 +557,9 @@ or `keys`), those written in the headword's language. On a computer a press take
   and keeps no gloss of its own.** The answer names the store's task; the page follows it at
   `GET /dictionary/api/glossed ?lang&id&to&task` and draws what `texts.sentence` holds. A sentence glossed in a text,
   in this entry or in another is glossed once, and the entry names its sentences so the store's tidy-up keeps them.
+- **A gloss kept when the sentences were cut otherwise** (up to a0.8.10) is still the text's: shown whole, with its
+  corrections, and counted as glossed (`texts.shown`, docs/texts.md). **Gloss again** is offered with the reason "its
+  sentences are cut better now", unless a sentence only the old split has was corrected.
 - **The translation above the chunks** is the record's (the translator's name shown), unless **Translate** kept one
   for that text in the door's own store, which comes first.
 - **What made it.** A sentence glossed when no translator was installed for the pair says so under its chunks

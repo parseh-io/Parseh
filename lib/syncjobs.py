@@ -1409,7 +1409,7 @@ def _run_gloss_sentences(rec, say):
         if t is None:
             raise JobFailed("the text is not on %s" % syncid.name())
         code, gloss, variety = t["code"], t["gloss"], t.get("variety")
-        sentences = [x for _h, x in texts.text_sentences(t)]
+        sentences = [x for _h, x in texts.text_sentences(t, bool(a.get("again")))]
         source = "text:%s/%s" % (folder, tid_)
         del u
     else:

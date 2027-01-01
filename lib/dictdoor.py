@@ -984,6 +984,14 @@ def _parts(text, lang):
     return got or [re.sub(r"\s+", " ", text or "").strip()]
 
 
+def _shown(text, lang, to, again=False):
+    """A text of an entry as the store's sentences it is shown by (texts.shown: a gloss kept by a0.8.10's split is still
+    the text's); `again`, those Gloss again glosses."""
+    import texts
+    got = [x for para in texts.to_gloss(text, texts.code_of(lang), to, again) for x in para]
+    return got or _parts(text, lang)
+
+
 def _source(eid):
     return "dictionary:%s" % eid
 
@@ -1008,7 +1016,7 @@ def store_gloss(code, to, e):
         if lang == to:
             continue
         c = texts.code_of(lang)
-        recs = [texts.sentence(c, to, x) for x in _parts(s["text"], lang)]
+        recs = [texts.sentence(c, to, x) for x in _shown(s["text"], lang, to)]
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
@@ -1022,6 +1030,9 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
+            if lang == base_code(code) and now[lang][2] and not on_device() and \
+                    texts.shown(s["text"], c, to)[1] == "before":
+                better.append(texts.RECUT)
             if lang == base_code(code) and not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
@@ -1127,7 +1138,7 @@ def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
     else:
         todo = [s for s in _work(e, code, to, keys, cites) if s["hash"] not in have]
     first = todo[:cap] if cap else todo
-    return code, [x for s in first for x in _parts(s["text"], s["lang"])], len(todo) - len(first)
+    return code, [x for s in first for x in _shown(s["text"], s["lang"], to, again)], len(todo) - len(first)
 
 
 def _already(e, code, to, keys, again, cites, lang):
@@ -1138,7 +1149,7 @@ def _already(e, code, to, keys, again, cites, lang):
     for s_ in _work(e, code, to, keys, cites):
         g = have.get(s_["hash"])
         if s_["lang"] == lang and g and not (again and g.get("better")):
-            n += len(_parts(s_["text"], s_["lang"]))
+            n += len(_shown(s_["text"], s_["lang"], to))
     return n
 
 
@@ -1377,7 +1388,10 @@ def _flat(x):
 
 
 def _sentences_of(e, code):
-    return {_flat(x) for s_ in _sentences(e, code) for x in _parts(s_["text"], s_["lang"])}
+    """An entry's sentences by today's split and by a0.8.10's: a task may have been handed either."""
+    import texts
+    return {_flat(x) for s_ in _sentences(e, code)
+            for x in _parts(s_["text"], s_["lang"]) + [y for para in texts.split_before(s_["text"]) for y in para]}
 
 
 def _running(e, code, eid, to):
