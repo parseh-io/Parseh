@@ -2265,6 +2265,12 @@ def _last_known(*keys):
     return lastknown.tag(*keys)
 
 
+def _keep():
+    """The card "Backup and export" (a0.8.11, lib/wordskeep.py): its place and its script."""
+    import wordskeep
+    return wordskeep
+
+
 def door_page(why="", want=""):
     """/words/: the door; words.js draws the chooser and the languages, and sends a chosen one to its pair.
     `why`: the address asked for a pair that cannot be (refusal); the door then stays, its chooser first with
@@ -2299,17 +2305,11 @@ def pair_page(code, gloss):
         # the English name after the language's own, in brackets, only when they differ: "Italiano (Italian)",
         # "English" (a0.8.5, the UI review D6: "ITALIANO ITALIAN" ran the two together)
         "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " (%s)" % esc(L.name),
-        "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name), "keep": _keep().card(code, gloss),
+        "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name), "keep": _keep().TAGS + "\n" + _keep().card(code, gloss),
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
         "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")},
-        extra=_wordlist_tags() + "\n" + _keep().TAGS)
-
-
-def _keep():
-    """The card "Backup and export" (a0.8.11, lib/wordskeep.py): its place and its script."""
-    import wordskeep
-    return wordskeep
+        extra=_wordlist_tags())
 
 
 def _wordlist_tags():
