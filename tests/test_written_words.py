@@ -111,6 +111,23 @@ class WrittenInThePack(Tree):
         self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)
         self.assertNotIn("written", json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"]))
 
+    def test_a_chinese_word_finds_its_entry_by_either_script(self):
+        """The sentences write 網絡, the entry is filed under 网络 and its proof names both (writtensource.other_spellings)."""
+        two = json.dumps(dict(json.loads(PROOF), scripts={"traditional": "網絡", "simplified": "网络"}), ensure_ascii=False)
+        row = {"head": "网络", "kind": "word", "parts": "网络", "pos": "NOUN", "meanings": "the internet ; online",
+               "proof": two, "teach": "the internet"}
+        with open(os.path.join(self.dirs["written"], "zh-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("\t".join(HEADER) + "\n" + "\t".join(row.get(k, "") for k in HEADER) + "\n")
+        self.dictionary("zh", [(1, "網絡", "noun", "network; net", ["网络"]), (2, "朋友", "noun", "friend", []),
+                               (3, "今天", "noun", "today", []), (4, "老師", "noun", "teacher", [])])   # first: it cuts the sentences
+        self.corpus("zh", "en", [("他每天晚上都用網絡和朋友說話。", "He talks with his friends on the internet every evening."),
+                                 ("我的哥哥想在網絡上買一輛新車。", "My brother wants to buy a new car on the internet."),
+                                 ("這個城市的網絡今天非常慢。", "The internet in this city is very slow today."),
+                                 ("老師在網絡上找到了這些照片。", "The teacher found these pictures on the internet.")])
+        c = self.build("zh", "en", sentence_model=False)
+        self.assertEqual([tuple(r) for r in c.execute("SELECT key, head, meaning FROM wentry WHERE key = '網絡'")],
+                         [("網絡", "网络", "the internet; online")])
+
     def test_without_a_file_the_pack_is_as_before(self):
         c = self.built()
         self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)

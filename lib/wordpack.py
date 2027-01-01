@@ -4550,9 +4550,11 @@ class _Builder:
         if not x or c is None:
             return self._written
         code = self.L.code.split("-")[0]
-        kinds = {}
+        kinds, others = {}, {}
         for r in writtensource.rows(self.L.code, self.G.code):
             kinds.setdefault(r["head"], r.get("kind") or "word")
+            for v in writtensource.other_spellings(r):        # the head in the other script (網絡 for 网络)
+                others.setdefault(writtensource.fold(v, self.L.code), writtensource.fold(r["head"], self.L.code))
         for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
             rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
             for gloss, labels, gov, sid in rows:
@@ -4564,6 +4566,9 @@ class _Builder:
                      "note": gov or "", "labels": labels or "[]",
                      "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
                      if ex else ""})
+        for v, h in others.items():                           # a word the sentences write in the other script finds it too
+            if h in self._written:
+                self._written.setdefault(v, self._written[h])
         st = writtensource.stamp(self.L.code, self.G.code) or {}
         self.has["written"] = {"source": x.get("name") or "", "key": x["key"],
                                "entries": c.execute("SELECT COUNT(*) FROM entry").fetchone()[0],
