@@ -1955,23 +1955,38 @@ A joint pair with no translator here still records nothing: its page says which 
 form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in
 `lib/languages.json` says where the verb stands and how the form ends), it is glossed as one verb phrase if
 
-1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; or
-2. two translators, each asked for it inside the language's carrier («برای {}», "for …"), both answer with an infinitive
-   phrase that names one of its words, and agree on the verb and on half of their content words or more. A translator is
-   asked only while two can still agree: with one installed none is asked, and the second of two only where the first
-   one's answer was such a phrase.
+1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; else
+2. two answers that name one of its words agree on the verb and on half of their content words or more. The answers are
+   the line as it was made, the sentence's translations, and each translator asked once more with the phrase inside the
+   language's carrier («برای {}», "for …"), one by one and only while no two agree; else
+3. (glosses in English) the first such answer alone, or the line's own words. The chunk is then marked as doubtful; else
+4. (glosses in English) where the caller says the text is a dictionary's item (`context["item"]`: the pages that gloss a
+   dictionary, `lib/texts.py`) and the line says somebody did it: no line.
 
-"They complained." is then "to complain". Read blind on 400 fresh items of dictionary text (20 changed): 15 better,
-none worse, 5 the same, wrong 4 → 0. Two forms measured before it, which also put the phrase together from its words'
-meanings, failed (the second: 13 better, 16 worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off
-for a run. The record says `spoke: "verbphrase"` and `verb_phrase: {"verb", "way", "by"}`.
+**Nobody is in the phrase** (`subjectless`). A translator makes a subject up for an item that has none, so for a gloss
+language whose row says how to tell one (English: `subjects`, `possessives`, `persons`, `be`, `ahead`, `modals`, `light`,
+`not`) every answer is read without it: "They fell in love." and "I'm going to fall in love." are "to fall in love",
+"Close your eyes" is "to close one's eyes". What has no verb there ("It's a great way to …") or denies ("I'm not going to
+…") is no answer. The verb's base comes from the English dictionary; where that is not installed, from the irregular
+forms' table and the endings, a base only if a dictionary here names it ("to write").
+For a gloss language whose row says nothing of it, two translators must agree, as before.
 
-Where neither knows the phrase and the sentence's own translations do not agree either (پی افکندن), the line is as it
-was made and the doubt keeps `phrase: {"verb"}`. The page marks it ("no dictionary here has this verb phrase, and no two
-translations agree on it"), also where the division fell back, and the review by an AI assistant reads it before every
-other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line is not asked this, so
-this mark is never drawn there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
-finite one, or has no mark of its own.
+**Arabic, Japanese, Chinese**: their dictionary form is a finite one or has no mark of its own, so `verb_phrase` has
+`"item": true`: read only where the caller says it is an item, and not where a word of `subject` (は, が, も) stands in it.
+
+Read blind by two readers on 264 fresh items of dictionary text, 24 a language, one translator installed (a0.8.11): 169
+lines changed. Where an invented "they" counts as wrong: 125 better, 3 worse, wrong 99 → 45; by the meaning alone: 117
+better, 11 worse, wrong 57 → 44. In no language did the wrong ones rise. What is still wrong is the translator's word
+("to prepare the urine" for *preparare l'ordito*), which one translator alone cannot show.
+Two forms measured before, which also put the phrase together from its words' meanings, failed (the second: 13 better, 16
+worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off for a run. The record says
+`spoke: "verbphrase"` and `verb_phrase: {"verb", "way", "by"}`, `way` being entry, translators, translator, translation
+or none.
+
+The mark ("no dictionary here has this verb phrase, and no two translations agree on it", the doubt's
+`phrase: {"verb"}`) is on every line of 3 and 4, and on a phrase whose line stayed as it was made; also where the
+division fell back. The review by an AI assistant reads it before every other doubt. A right gloss can be marked so. A pair
+on the old line is not asked this, so this mark is never drawn there.
 
 ### I. The pages (`pages`)
 

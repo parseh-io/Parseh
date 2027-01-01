@@ -109,10 +109,17 @@ class TheTwoWays(Stand):
         line, rec = vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: ["To write a letter", "to write the letter."])
         self.assertEqual((line, rec["way"], rec["by"]), ("to write a letter", "translators", "agreed"))
 
-    def test_one_alone_or_two_that_differ_do_not_stand(self):
+    def test_one_alone_or_two_that_differ_stand_as_one(self):
         w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
         for said in (["To write a letter"], ["To write a letter", "They wrote."], ["To write a letter", "to send a letter"]):
-            self.assertIsNone(vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: said), said)
+            line, rec = vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: said)
+            self.assertEqual((line, rec["way"], rec["by"]), ("to write a letter", "translator", "one"), said)
+
+    def test_a_gloss_language_that_tells_no_subject_wants_two(self):
+        w = self.word_of([{"equivalent": "lettre", "alts": []}, {"equivalent": "écrire"}])
+        self.assertIsNone(vp.gloss_item("fa", "fr", "نامه نوشتن.", w, ask=lambda t: ["écrire une lettre"]))
+        line, rec = vp.gloss_item("fa", "fr", "نامه نوشتن.", w, ask=lambda t: ["écrire une lettre", "écrire la lettre."])
+        self.assertEqual((line, rec["way"]), ("écrire une lettre", "translators"))
 
     def test_an_agreed_infinitive_that_names_nothing_of_it_does_not_stand(self):
         w = self.word_of([{"equivalent": "stone", "alts": []}, {"equivalent": "to hit"}])
@@ -147,8 +154,7 @@ class TheTwoWays(Stand):
     def test_a_translator_is_asked_only_while_two_can_agree(self):
         w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
         good, bad = "To write a letter", "They wrote a letter."
-        for answers, want in (([good], []), ([bad, good], [0]), ([good, good], [0, 1]), ([bad, good, good], [0, 1, 2]),
-                              ([bad, bad, good], [0, 1])):
+        for answers, want in (([good], [0]), ([bad, good], [0, 1]), ([good, good, good], [0, 1])):
             asked = []
             vp.gloss_item("fa", "en", "نامه نوشتن.", w,
                           ask=lambda t: [lambda n=n: asked.append(n) or answers[n] for n in range(len(answers))])

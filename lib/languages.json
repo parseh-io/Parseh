@@ -80,6 +80,7 @@
     ]
   },
   "ar": {
+    "verb_phrase": {"verb": "first", "item": true},
     "name": "Arabic", "native": "العربية", "folder": "arabic", "tag": "arabic",
     "iso3": "ara",
     "dir": "rtl", "script": "arabic",
@@ -209,6 +210,7 @@
     }
   },
   "ja": {
+    "verb_phrase": {"verb": "last", "item": true, "subject": ["は", "が", "も"]},
     "name": "Japanese", "native": "日本語", "folder": "japanese", "tag": "japanese",
     "iso3": "jpn",
     "dir": "ltr", "script": "japanese",
@@ -661,7 +663,13 @@
       "chapter"
     ],
     "new_lookup": false,
-    "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"]},
+    "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"],
+      "subjects": ["he", "she", "it", "they", "we", "i", "you", "one", "someone", "who"],
+      "be": ["be", "am", "is", "are", "was", "were", "been", "'m", "'re", "'s"], "ahead": ["will", "'ll", "'ve"],
+      "modals": ["can", "could", "would", "should", "may", "might", "must"], "light": ["be", "do", "have", "get", "make"],
+      "empty": ["it"], "joins": ["and", "or"], "not": ["not", "never", "don't", "doesn't", "didn't", "isn't", "aren't", "won't", "can't"],
+      "persons": ["me", "him", "us", "them", "you"], "someone": "someone",
+      "possessives": ["his", "her", "its", "their", "our", "my", "your"], "own": "one's"},
     "meant_alone": ["also", "too", "why", "how", "who", "when", "where", "all", "some", "just", "very"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
@@ -870,6 +878,7 @@
     }
   },
   "zh": {
+    "verb_phrase": {"verb": "first", "item": true},
     "name": "Chinese",
     "native": "中文",
     "iso3": "cmn",

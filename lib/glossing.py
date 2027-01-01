@@ -731,7 +731,7 @@ def _phrase_words(sentence, s, e, words, mine):
     return text, word_of
 
 
-def _verb_phrase(code, gloss, sentence, s, e, words, mine):
+def _verb_phrase(code, gloss, sentence, s, e, words, mine, own=(), item=False, line="", analysis=None):
     """A VERB PHRASE IN ITS CITATION FORM that is the whole sentence (lib/glossverbphrase.py) and that an entry has or
     two translators agree on: (its line, {"verb", "way", "by"}); else None, the line as it was made."""
     try:
@@ -742,7 +742,17 @@ def _verb_phrase(code, gloss, sentence, s, e, words, mine):
             import glosstranslate
             return [lambda pid=p["id"]: (glosstranslate.translate(code, gloss, [item], provider=pid) or [""])[0]
                     for p in glosstranslate.server_providers(code, gloss) if p.get("have")]
-        return glossverbphrase.gloss_item(code, gloss, *got, ask) if got else None
+        toks, r = None, glossverbphrase.rule(code) or {}
+        if got and (r.get("same_as_finite") or r.get("mark")):      # its form alone does not say it is no sentence: the
+            text, word = got                                        # parse's features do (Sie spielen; To err is human)
+            got = text, lambda i: (lambda w: w and dict(w, feats=_feats_at(analysis, w["span"])))(word(i))
+        if got and r.get("item"):
+            if not item:
+                return None             # (its dictionary form is a finite one: only the caller knows it is no sentence)
+            at = sorted({tuple(words[m]["span"]) for m in mine})
+            toks = [x for a, b in at for x in sentence[a:b].split()]
+            got = got[0], lambda i: next((words[m] for m in mine if i < len(at) and tuple(words[m]["span"]) == at[i]), None)
+        return glossverbphrase.gloss_item(code, gloss, *got, ask, own, line, toks, item) if got else None
     except Exception:                   # noqa: BLE001  the line as it was made
         return None
 
@@ -4809,12 +4819,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 doubt["links"] = _links_of(joint.get("links"), j)
             else:
                 doubt = {"joint": joint["joint"]}
-        vp = _verb_phrase(code, gloss, sentence, s, e, words, mine) if en else None
+        vp = _verb_phrase(code, gloss, sentence, s, e, words, mine,
+                          [t for t in (translation, (two or {}).get("t")) if t], bool(context.get("item")), en, analysis) if en else None
         if vp:                          # one verb phrase in its dictionary form, known to an entry or to two translators
             en, en_from = vp[0], "verbphrase"
             if doubt is not None:       # what the record said of the translation's share is not said of this line
                 doubt = {"joint": doubt["joint"], "spoke": "verbphrase", "verb_phrase": vp[1],
                          "certainty": doubt.get("certainty") or {}}
+                if vp[1]["way"] in ("translator", "translation", "none"):      # one answer alone, or none: marked, and reviewed first
+                    doubt["phrase"] = {"verb": vp[1]["verb"]}
         elif doubt is not None and en:
             ph = _phrase_unknown(code, gloss, sentence, s, e, words, mine, joint.get("translations"))
             if ph:

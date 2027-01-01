@@ -1355,7 +1355,11 @@ such word for a name, and tells Macht from macht sentence by sentence),
 the language glosses are written in: also, why),
 `verb_phrase` (where the verb stands in a phrase in its dictionary form and how
 that form ends: lib/glossverbphrase.py glosses such a phrase as one, or marks
-it as doubtful where nothing here knows it; leave it out where the form is a finite one), `like`
+it as doubtful where nothing here knows it; `"item": true` where that form is a
+finite one, so that it is read only in a dictionary's item, with `subject`, the
+words that show a sentence; and, where this is the language glosses are written
+in, `subjects` and its companions: how a translator's made-up "they" is told
+and taken off), `like`
 (the related language it was started from). The pages learn a language's name from `/lib/langs.css`
 (`--tl-name`, beside `--tl-dir`). Two tables of the browser stay, FROZEN at
 the eleven of a0.6.0 because readers built before the record carried the
