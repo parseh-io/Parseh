@@ -335,6 +335,17 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
   25/3/2; new expressions 17/13/0 against the pack's existing compounds 21/8/1. Both kinds pass (wrong not higher). The
   cards whose sentences name no meaning, shown by the entry's gloss alone (96; 30 drawn, seed 20261231): 25/5/0 against
   9/17/4 for existing words shown by their dictionary's gloss alone.
+- **The same in a language written without spaces** (RULE_WRITTEN_PHRASES, **on** since a0.8.11; `written_phrases`).
+  The collection is indexed by the language's own cut, which never makes one word of 没有人 "nobody" or 嘘をつく "to tell a
+  lie", so those heads never entered. The build finds them itself: where the sentence's own cut has the head as two or
+  more whole pieces side by side, never inside a piece (没有人 is not in 没有|人民币), the longest where one holds another,
+  in either script where the entry names both. The collection and its cut are not touched. The phrase has its own reading
+  of the sentence, its pieces read as the one word (`joined` asked for the word), for its length, its level and its
+  alignment; every other word's reading stays, so 没有 and 人 keep their sentences and cards. Measured on the public
+  collections, no analyzer: of the heads the dictionary lacks, in the deck before -> after zh-en 1 -> 128 of 162, ja-en
+  2 -> 180 of 211 (the others: 26 and 27 in no sentence, 8 and 4 left out by the pack's own rules); no word with a
+  written head lost; 4 s of processor more. One blind reader a language, 90 new cards and 40 existing ones of the same
+  levels in one sheet: new right/usable/wrong zh 70/18/2, ja 70/18/2; existing zh 27/10/3, ja 31/6/3.
 - **Older decks.** `PACK_RULES` 7 is the written rules; a deck of older rules is called behind for it only where
   building it again would change it (`RULES_GATED`: a rule that reads the files is on and its pair has a file), so a
   French or Italian deck says nothing new.

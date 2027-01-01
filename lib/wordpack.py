@@ -383,6 +383,10 @@ RULE_WRITTEN_UNITS = True
 # THE KINDS A WRITTEN HEAD MAY ENTER AS (data, not code: a kind ships or stays out by its own measure, and a file that
 # grows needs nothing more): the file's `kind` column.  A kind not named here (proverb) never enters.
 WRITTEN_UNIT_KINDS = frozenset(("word", "compound-verb", "phrase", "idiom"))
+# a0.8.11: A WRITTEN HEAD OF SEVERAL WORDS IN A SENTENCE WRITTEN WITHOUT SPACES (Chinese 没有人 "nobody", 过马路 "to cross the
+# road").  The collection is indexed by the language's own cut, which never makes one word of it, and a head that is no word
+# of the index never entered.  Found at the build, on the cut's boundaries (written_phrases); the index stays as it is.
+RULE_WRITTEN_PHRASES = True
 WRITTEN_ENTRY = -1000000     # a written head's own entry id is WRITTEN_ENTRY - n: no dictionary id is negative
 # a written row's kind and part of speech -> the part of speech of its entry, as the dictionary's are named
 _WRITTEN_KIND_POS = {"compound-verb": "verb", "phrase": "phrase", "idiom": "phrase", "proverb": "phrase"}
@@ -1416,6 +1420,7 @@ class _Builder:
         # words a join changes, and the joined forms' spellings with the space
         self.peeled, self._peel_cache, self._rh = {}, {}, {}
         self.rejoin, self.apart, self.join_entry = {}, {}, {}
+        self.phrases = {}             # pair id -> [(a written head, its pieces)] (written_phrases)
         self.lk_conn = None
         # 2.1: the forms whose sentences were asked which word they are ({form: {key: hits}}), and those
         # given a word other than the dictionary's order gives them ({form: key})
@@ -1911,6 +1916,7 @@ class _Builder:
             # words the text writes apart from the word they belong to, joined first: a join makes the
             # forms the matching below is asked about (میکنم from می کنم)
             self.joins(df)
+            self.written_phrases(df)
             # what the text cut off a contraction (don t, didn\u2019 t, she\u2019 d) is no word (2.3)
             self.contraction_pieces(df, names)
             cands = {}                   # corpus form -> [(entry id, note)]
@@ -3231,8 +3237,69 @@ class _Builder:
                     df[x] = df.get(x, 0) + 1
         self.has["joined"] = len(self.rejoin)
 
-    def joined(self, pid, words):
-        """A pair's words as `tok` holds them, with its joins (`rejoin`) made."""
+    def written_phrases(self, df):
+        """RULE_WRITTEN_PHRASES: the written heads the index has no word for, found in the sentences of a language written
+        without spaces: where the sentence's own cut (the one its index was made by) has the head as two or more whole
+        pieces side by side, never inside a piece and never across a comma.  {pair id: [(head, its pieces)]} in
+        `phrases`, and the head counted in `df`, so it is ranked, levelled and taken in as any word of the sentences.
+
+        A PHRASE HAS ITS OWN READING OF THE SENTENCE, the pieces read as one word (`joined`, asked for its word); every
+        other word's stays what it was, so 没有 and 人 keep their sentences.  A head a longer one holds there is not
+        found.  A form of a dictionary's entry stays the dictionary's, as where the index has the word."""
+        L, units = self.L, self.written_units_of
+        if L.spaced or not units or not RULE_WRITTEN_PHRASES:
+            return
+        lk, by_two = self.lookup, {}
+        for f in units:
+            if len(f) > 1 and not lk.headwords(L.code, f):
+                by_two.setdefault(f[:2], []).append(f)
+        if not by_two:
+            return
+        cutter = (self.corpus.cut_rules(L.key, self.G.code) or 1) >= 2
+        for n, (pid, src) in enumerate(self.c.execute("SELECT id, src FROM pair")):
+            if n % 5000 == 0:
+                self.check()
+            text = self.fold(src)
+            near = [f for i in range(len(text) - 1) for f in by_two.get(text[i:i + 2], ()) if text.startswith(f, i)]
+            if not near:
+                continue
+            starts, ends, pieces, at = {}, {}, [], 0
+            for x in lk._segment(self.lk_conn, lk._bare(src, L), L, cutter=cutter, alone=True):
+                x = self.fold(lk._bare(x, L))
+                i = text.find(x, at) if x else -1
+                if i < 0:
+                    continue
+                starts[i], at = len(pieces), i + len(x)
+                ends[at] = len(pieces)
+                pieces.append((i, x))
+            got = []                 # (from, to, head, first piece, last)
+            for f in dict.fromkeys(near):
+                i = text.find(f)
+                while i >= 0:
+                    a, b = starts.get(i), ends.get(i + len(f))
+                    if a is not None and b is not None and b > a and "".join(x for _i, x in pieces[a:b + 1]) == f:
+                        got.append((i, i + len(f), f, a, b))
+                        break
+                    i = text.find(f, i + 1)
+            whole = {x for _i, x in pieces}
+            kept = []
+            for i, j, f, a, b in got:
+                if f in whole or any(x <= i and j <= y and y - x > j - i for x, y, *_ in got):
+                    continue
+                kept.append((f, frozenset(x for _i, x in pieces[a:b + 1])
+                             - {x for k, (_i, x) in enumerate(pieces) if not a <= k <= b}))
+                df[f] = df.get(f, 0) + 1
+            if kept:
+                self.phrases[pid] = kept
+        self.rule_counts["written phrases: sentences that hold one"] = len(self.phrases)
+
+    def joined(self, pid, words, w=None):
+        """A pair's words as `tok` holds them, with its joins (`rejoin`) made; for a written phrase (`w`, found in the
+        pair by written_phrases) with its pieces read as the one word it is, where the first of them stands."""
+        for f, drop in (self.phrases.get(pid) or ()) if w is not None and self.phrases else ():
+            if f in w.forms:
+                at = next((i for i, x in enumerate(words) if x in drop), len(words))
+                return [x for x in words[:at] if x not in drop] + [f] + [x for x in words[at:] if x not in drop]
         r = self.rejoin.get(pid) if self.rejoin else None
         if not r:
             return words
@@ -3324,7 +3391,14 @@ class _Builder:
                     for k in {fkey.get(f) for f in joined(pid, bag)}:
                         self.lost(k, "length")
                 return
-            bag = joined(pid, bag)
+            weigh(pid, first, joined(pid, bag), n)
+            for f, drop in self.phrases.get(pid, ()):
+                w = words.get(fkey.get(f))
+                if w is not None:
+                    weigh(pid, first, joined(pid, bag, w), n, only=w.key)
+
+        def weigh(pid, first, bag, n, only=None):
+            # `only`: a written phrase, in its own reading of the sentence (written_phrases)
             lv = [flevel.get(f, LEVELS) for f in bag]
             top = max(lv)
             if top <= 0:
@@ -3347,7 +3421,7 @@ class _Builder:
                 mine = {}
                 for f, x in zip(bag, lv):
                     k = fkey.get(f)
-                    if k is not None and x == band and k not in mine:
+                    if k is not None and x == band and k not in mine and only in (None, k):
                         mine[k] = f
                 # THE WORD BEING TAUGHT IS THE RAREST IN IT (the specification) where the sentences
                 # allow: the sentence's single rarest form (of those not glossed for it) is preferred,
@@ -3367,7 +3441,7 @@ class _Builder:
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
                     offered.add(k)
                 hard = hard + tuple(f for f, x in zip(bag, lv) if x == band)
-            if self.why is not None:
+            if self.why is not None and only is None:
                 # the words of the bands the loop never reached: refused by the band rule, or because a
                 # harder word has no word of the pack to gloss it
                 for k in {fkey.get(f) for f, x in zip(bag, lv) if x > 0 and x not in reached} - offered:
@@ -4800,7 +4874,10 @@ class _Builder:
         if not RULE_WRITTEN_UNITS:
             return
         table = self.written_table()
-        n = 0
+        n, others = 0, {}
+        for v, rows in table.items():
+            if v != self.fold_head(rows[0]["head"]):
+                others.setdefault(self.fold_head(rows[0]["head"]), []).append(v)
         for fh, rows in sorted(table.items()):
             head = rows[0]["head"]
             fh = self.fold_head(head)
@@ -4818,6 +4895,10 @@ class _Builder:
             entries[eid] = (head, pos)
             by_head[fh] = [eid]
             self.written_units_of[fh] = kind
+            for v in others.get(fh, ()) if RULE_WRITTEN_PHRASES else ():
+                if v not in by_head:        # the head in the language's other script (打給 of 打给): the same word
+                    by_head[v] = [eid]
+                    self.written_units_of[v] = kind
         if table:
             self.has["written"]["heads_offered"] = n
 
@@ -5065,10 +5146,12 @@ class _Builder:
         self.model, self.al = None, {}
         if self.through_english():
             self.bridge_pass()
-        chosen = {}
+        chosen, mine = {}, {}
         for w in self.words.values():
             for item in heapq.nsmallest(TRAIN_PER_WORD, w.pool):
                 chosen[item[1]] = (item[2], item[3])
+                if item[1] in self.phrases and any(f in w.forms for f, _d in self.phrases[item[1]]):
+                    mine.setdefault(item[1], []).append(w)
         fk = self.form_key
         model = wordalign.Model(check=self.check)
         ids = list(chosen)
@@ -5090,6 +5173,9 @@ class _Builder:
                 else:
                     keys = [fk.get(f, f) for f in self.joined(pid, words_of.get(pid, []))]
                 model.add(keys, [key for _s, key in self.gx.tokens(dst)])
+                for w in mine.get(pid, ()):         # a written phrase's own reading of the sentence
+                    model.add([fk.get(f, f) for f in self.joined(pid, words_of.get(pid, []), w)],
+                              [key for _s, key in self.gx.tokens(dst)])
         direct = len(model.pairs)
         if RULE_ALIGN_PIVOTS and self.pivots:
             for n, (src, dst) in enumerate(self.c.execute("SELECT src, dst FROM pivot ORDER BY id LIMIT ?",
@@ -5607,7 +5693,7 @@ class _Builder:
                 toks, finds = self.toks_finds(src)
             elif s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
                 toks, finds = self.joined(s["pid"], [f for (f,) in self.c.execute(
-                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))]), []
+                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))], w), []
             else:
                 continue
             req = self.model_request(toks, dst, finds, True, src)
@@ -5653,7 +5739,7 @@ class _Builder:
             return None
         elif not self.L.spaced and s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
             toks = self.joined(s["pid"], [f for (f,) in self.c.execute(
-                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))], w)
             got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=msrc)
         else:
             toks, finds = self.toks_finds(s["src"])
@@ -6860,7 +6946,7 @@ class _Builder:
         elif s.get("first", -1) >= 0:
             ws = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))])
+                (s["first"], s["first"] + s["n"], s["pid"]))], w)
         else:
             ws = [x for x in (self.fold(t) for t in s["src"].split()) if x]
         out, seen = [], set()
@@ -7468,7 +7554,7 @@ class _Builder:
         if "words" not in s and s.get("first", -1) >= 0:
             s["words"] = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))])
+                (s["first"], s["first"] + s["n"], s["pid"]))], w)
         s["span"] = []
         if isinstance(s["form_f"], tuple):
             # AN EXPRESSION WHOSE PIECES STAND APART ("ruft dich morgen an"): each piece where it stands, in
