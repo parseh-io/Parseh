@@ -366,8 +366,8 @@ html[data-mode=mobile] .dk-strip{display:none}
     body[data-page=cram] .dk-study-page:has(#cram-actions:not([hidden]))){
     max-width:none;margin:0;padding-inline:16px calc(var(--rail) + 16px)}
   html[data-mode=mobile] :is(.dk-answerbar,#cram-actions){top:0;bottom:0;right:0;left:auto;
-    width:var(--rail);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
-    padding:12px 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));grid-template-columns:repeat(2,minmax(0,1fr));
+    width:calc(var(--rail) + var(--dk-safe-r,0px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;   /* the notch's side, where there is one, is over and above the column */
+    padding:12px calc(12px + var(--dk-safe-r,0px)) calc(12px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));grid-template-columns:repeat(2,minmax(0,1fr));
     align-content:safe end;background:var(--chrome-panel);border-top:0;
     border-inline-start:1px solid var(--chrome-line)}
   html[data-mode=mobile] :is(body[data-page=study],body[data-page=cram]) .dk-study-page{padding-bottom:12vh}

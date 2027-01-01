@@ -72,7 +72,7 @@ html.am-sheetfolded .dk-scrim{display:none!important}
   padding:10px 16px;border-radius:10px;font-size:15px;max-width:90vw;pointer-events:none}
 
 /* fix D: the ✎ within reach while the top bar is scrolled away (a phone, the video playing) */
-html[data-app] .am-editfloat{position:fixed;z-index:980;right:calc(14px + env(safe-area-inset-right,0px));
+html[data-app] .am-editfloat{position:fixed;z-index:980;right:calc(14px + var(--dk-safe-r,0px));
   bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));min-width:56px;min-height:56px;border-radius:50%;font-size:22px;
   box-shadow:0 4px 16px rgba(0,0,0,.25);background:var(--card,#fff);color:var(--ink,#222)}
 html[data-app] .am-editfloat[hidden],html[data-app].am-on .am-editfloat{display:none!important}
