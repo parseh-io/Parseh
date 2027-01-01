@@ -1,0 +1,41 @@
+{
+"code": "ca",
+"count": "ca-20270101-1147",
+"pairs": 150000,
+"words_with_a_gap": {
+"heads": 14219,
+"gaps": 146753
+},
+"expressions_counted_beside": {
+"heads": 0,
+"gaps": 0
+},
+"left_out": {
+"fewer than 3 gaps": {
+"heads": 8210,
+"gaps": 12463
+},
+"gap share under 0.15": {
+"heads": 1491,
+"gaps": 20105
+},
+"a name": {
+"heads": 154,
+"gaps": 1266
+},
+"grammar words": {
+"heads": 67,
+"gaps": 32780
+},
+"cleaning": {
+"heads": 76,
+"gaps": 19545
+}
+},
+"listed": {
+"heads": 4221,
+"gaps": 60594
+},
+"considered_before": {},
+"explained": {}
+}
