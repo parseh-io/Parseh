@@ -28,7 +28,49 @@
   "kept_share_floor": 0.3,
   "band_heads": 300
  },
- "bands": [],
+ "bands": [
+  {
+   "band": 1,
+   "count": "zh-20270101-1134",
+   "ranks": [
+    1,
+    300
+   ],
+   "heads": 300,
+   "own_definitions_given": 218,
+   "written": 223,
+   "kept": 128,
+   "mended": 15,
+   "kept_share": 0.477,
+   "thrown": {
+    "adds nothing": 76,
+    "invented": 1,
+    "too free": 3
+   },
+   "skipped": {
+    "dictionary has it": 61,
+    "name": 7,
+    "not a word": 7,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "zh-b01.c0.txt": "f1be036de8619402",
+    "zh-b01.c1.txt": "62afa9b6b3d45173",
+    "zh-b01.w0.txt": "f95f0826dd3cb4ee",
+    "zh-b01.w1.txt": "2f42658996d132d9"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 470323,
+    "checkers": 401612,
+    "total": 871935
+   }
+  }
+ ],
  "differs_from_the_method": [
   "Counted on all 89,592 pairs of the collections.",
   "The two scripts: a head has both spellings only where lib/letters.py gives the other one without a label (tools/written/scripts.py); a labelled one is shown to the writer as a guess, and two spellings that only a guess links stay two heads.",
@@ -37,14 +79,14 @@
   "Counted with a second English key (tools/written/keys.py key2, common.KEYS2), which brings a word and its regular forms together, and with the cuts of a grammar word and its neighbour set aside (common.CUTS)."
  ],
  "stopped": {
-  "heads_considered": 0,
-  "bands": 0,
+  "heads_considered": 300,
+  "bands": 1,
   "ruler_on_newest_count": {
    "count": "zh-20270101-1134",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 1701,
+  "frontier_heads_above_the_ruler": 1401,
   "finished_on_newest_count": false,
   "note": "In work (a0.8.11): bands to the ruler."
  },
@@ -58,16 +100,16 @@
   "zh-20270101-1134"
  ],
  "totals": {
-  "kept_or_mended": 0,
-  "rows_in_data_file": 0,
-  "kept_share": 0,
-  "tokens": 0,
-  "tokens_per_kept_entry": "not recorded"
+  "kept_or_mended": 143,
+  "rows_in_data_file": 143,
+  "kept_share": 0.477,
+  "tokens": 871935,
+  "tokens_per_kept_entry": 6097
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": ""
+   "sha256": "df49011a9801866e492d7f935915270073378c0051b27812edcd963a27c1b778"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",

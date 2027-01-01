@@ -155,6 +155,11 @@ def two_scripts(code, head):
     return scripts.of(head)
 
 
+def other_script(code, head, words):
+    """the head's sure spelling in the other script, where no form met is it: a page's look-up answers by that one too"""
+    return [v for v in (two_scripts(code, head).get("scripts") or {}).values() if v not in words]
+
+
 RESOLVED = {}
 CARRY = {}   # (code, band, file) -> items of earlier bands that lost their verdict, checked again here
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
@@ -184,7 +189,7 @@ def write(code, b):
                       "sentences": [{"id": x["id"], "text": x["text"][:400], "trans": (x.get("trans") or "")[:400]}
                                     for x in sents],
                       **({"note": h["cut_note"]} if h.get("cut_note") else {}), **two_scripts(code, h["head"]),
-                      "dictionary": bilingual(code, words), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
+                      "dictionary": bilingual(code, words + other_script(code, h["head"], words)), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
     brief = open(os.path.join(common.PROMPTS, "writer.md"), encoding="utf-8").read()
     for k in range(0, len(items), PER):
         part = items[k:k + PER]

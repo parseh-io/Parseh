@@ -13,6 +13,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools", "written")
@@ -102,6 +103,49 @@ class Bookkeeping(unittest.TestCase):
                 self.assertEqual(st["finished_on_newest_count"], above == 0)
                 if above or st["bands"] != want:
                     self.assertTrue(st.get("note"), "a stop elsewhere than the ruler says why in the record")
+
+
+class TheListOfChinese(unittest.TestCase):
+    """what makes a head a gap that is none: an English word its own regular form does not meet, a word cut in the
+    wrong place, two spellings held to be one word on a guess"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+
+    def test_a_word_meets_its_regular_forms(self):
+        import keys
+        for a, b in (("stories", "story"), ("cities", "city"), ("apples", "apple"), ("shoes", "shoe"), ("moved", "move"),
+                     ("using", "use"), ("tried", "try"), ("stopped", "stop"), ("died", "die"), ("lying", "lie"),
+                     ("watches", "watch"), ("classes", "class"), ("passed", "pass"), ("happiness", "happy")):
+            self.assertEqual(keys.key2(a), keys.key2(b), (a, b))
+        for a, b in (("need", "near"), ("king", "kind"), ("bus", "but"), ("red", "read")):
+            self.assertNotEqual(keys.key2(a), keys.key2(b), (a, b))
+        self.assertTrue(keys.same2({keys.key2("math")}, {keys.key2("mathematics")}))
+        self.assertFalse(keys.same2({keys.key2("car")}, {keys.key2("carpet")}), "three letters are no start of a word")
+        self.assertIn(keys.key2("cellphone"), keys.joined2("cell phone"))
+        # the first key is what the other languages were counted with: it stays as it was
+        self.assertNotEqual(keys.key("stories"), keys.key("story"))
+
+    def test_a_cut_is_set_aside_and_a_word_is_not(self):
+        import clean
+        h = lambda w, gaps, occ, cut: {"head": w, "gaps": gaps, "occ": occ, "cut_gaps": cut, "forms": [w], "examples": []}  # noqa: E731
+        with mock.patch.object(clean, "entries_of", lambda code: {"我每", "只要", "把握", "每", "我"}), \
+                mock.patch.object(clean, "grammar_words", lambda code: set()):
+            got, _steps = clean.clean("zh", [h("我每", 116, 116, 112), h("只要", 46, 60, 40), h("把握", 20, 20, 3)])
+        self.assertEqual([x["head"] for x in got], ["只要", "把握"])
+
+    def test_the_other_script_only_where_it_is_sure(self):
+        import letters
+        import scripts
+        said = {"喜欢": [("喜歡", "the traditional spelling of 喜欢")],
+                "发": [("發", "script: the traditional spelling, one of several: 发: 發 髮"),
+                      ("髮", "script: the traditional spelling, one of several: 发: 發 髮")],
+                "關係": [("關系", "script: the traditional spelling"), ("关系", "the simplified spelling of 關係")]}
+        with mock.patch.object(letters, "variants", lambda code, w: said.get(w, [])):
+            self.assertEqual(scripts.of("喜欢"), {"scripts": {"traditional": "喜歡", "simplified": "喜欢"}})
+            self.assertEqual(scripts.of("发"), {"scripts_guess": ["發", "髮"]})
+            self.assertEqual(scripts.of("關係"), {"scripts": {"traditional": "關係", "simplified": "关系"}})
+            self.assertEqual(scripts.of("人"), {})
 
 
 class Recount(unittest.TestCase):

@@ -4,11 +4,11 @@
     python3 -m unittest tests.test_written_languages
 
 One mechanism, no language named in the code: a language gains the written meanings by its file alone.
-- THE REAL FILES of Arabic, Turkish, Hindi and Japanese (data/written/<code>-en.written.tsv, copied whole into the
+- THE REAL FILES of Arabic, Turkish, Hindi, Japanese and Chinese (data/written/<code>-en.written.tsv, copied whole into the
   tree): a small build of sentences written for the test, where the dictionary lacks the meaning a real entry gives.
 - A LANGUAGE WITH NO FILE: its pack is the same with the rules on and off, table by table, row by row and in its
   meta (a file that comes later still asks for a rebuild: wordjobs._written_behind, tests/test_written_words.py).
-- A MADE-UP FILE for German and Chinese, which ship none: the same build gains the meaning from the file alone.
+- A MADE-UP FILE for German, which ships none: the same build gains the meaning from the file alone.
 Built in a temporary tree (tests/test_wordpack.py's Tree): nothing downloaded, no real corpus read.
 """
 import json
@@ -53,6 +53,13 @@ REAL = {
             ("駅の隣に店があります。", "There is a shop next to the station."),
             ("彼は私の隣に座ります。", "He sits next to me."),
             ("学校の隣に公園があります。", "There is a park next to the school.")], "next"),
+    "zh": ("困", "to surround; to besiege", [("我", "pron", "I"), ("很", "adv", "very"), ("他", "pron", "he"),
+                                              ("太", "adv", "too"), ("了", "particle", "(done)"), ("孩子", "noun", "child"),
+                                              ("今天", "noun", "today"), ("你", "pron", "you"), ("吗", "particle", "(question)")],
+           [("我今天很困。", "I am very sleepy today."),
+            ("孩子太困了。", "The child is too sleepy."),
+            ("你困吗？", "Are you sleepy?"),
+            ("他今天太困了。", "He is too sleepy today.")], "sleepy"),
 }
 # languages that ship no file: a file made up for the test, a word whose dictionary lacks the meaning
 MADE_UP = {
@@ -62,14 +69,6 @@ MADE_UP = {
             ("Ich finde deine Idee wirklich toll, Anna.", "I think your idea is really great, Anna."),
             ("Das Wetter am Wochenende war toll und warm.", "The weather at the weekend was great and warm.")],
            "great"),
-    "zh": ("走", "VERB", "to walk", "to leave ; to go away",
-           [("他", "pron", "he"), ("說", "verb", "to say"), ("要", "verb", "to want"), ("了", "particle", "(done)"),
-            ("我", "pron", "I"), ("明天", "noun", "tomorrow"), ("就", "adv", "then"), ("她", "pron", "she"),
-            ("你", "pron", "you"), ("什麼時候", "pron", "when"), ("現在", "noun", "now"), ("必須", "verb", "must")],
-           [("他說他要走了。", "He said he had to leave."),
-            ("我明天就走。", "I leave tomorrow."),
-            ("你什麼時候走？", "When do you leave?"),
-            ("我現在必須走。", "I must leave now.")], "leave"),
 }
 
 
