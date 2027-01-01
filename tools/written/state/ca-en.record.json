@@ -66,6 +66,47 @@
     "checkers": 550632,
     "total": 1059171
    }
+  },
+  {
+   "band": 2,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    55,
+    567
+   ],
+   "heads": 300,
+   "own_definitions_given": 266,
+   "written": 289,
+   "kept": 206,
+   "mended": 18,
+   "kept_share": 0.747,
+   "thrown": {
+    "adds nothing": 59,
+    "invented": 2,
+    "too free": 3,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "name": 8,
+    "not a word": 1,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b02.c0.txt": "e59734624e4c1f50",
+    "ca-b02.c1.txt": "e90a9ae93dacdcc2",
+    "ca-b02.w0.txt": "b671eaa034f5fd15",
+    "ca-b02.w1.txt": "b6c1e818f32a101a"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 457996,
+    "checkers": 500888,
+    "total": 958884
+   }
   }
  ],
  "differs_from_the_method": [
@@ -74,14 +115,14 @@
   "The lexicon compiled at count time was not kept."
  ],
  "stopped": {
-  "heads_considered": 300,
-  "bands": 1,
+  "heads_considered": 600,
+  "bands": 2,
   "ruler_on_newest_count": {
    "count": "ca-20270101-1304",
    "ruler": 0.05,
    "bands": 5
   },
-  "frontier_heads_above_the_ruler": 1187,
+  "frontier_heads_above_the_ruler": 887,
   "finished_on_newest_count": false,
   "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
  },
@@ -96,16 +137,16 @@
   "ca-20270101-1304"
  ],
  "totals": {
-  "kept_or_mended": 182,
-  "rows_in_data_file": 182,
-  "kept_share": 0.607,
-  "tokens": 1059171,
-  "tokens_per_kept_entry": 5820
+  "kept_or_mended": 406,
+  "rows_in_data_file": 406,
+  "kept_share": 0.677,
+  "tokens": 2018055,
+  "tokens_per_kept_entry": 4971
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": "b3fbf1c98d88c9e598b775d8cfd14c4f786f9bfabe8795e9dfc0f379090361a8"
+   "sha256": "9e7108895a7b451a57457fbab019e087259a35b192d8bbd607e5cf74f4de384b"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",
