@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A VERB IN A PACK IS TAUGHT BY ITS OWN MEANING AND ON ITS OWN SENTENCES (a0.8.11): "to go" is go (lib/wordsense.py RULE_ALONE_TO),
+and a tense whose participle is another word here is the verb's only where the translation names the verb (lib/wordpack.py
+RULE_OWN_TENSE)."""
+import unittest
+
+from test_written_words import Tree
+import wordpack
+import wordsense
+
+
+class OwnMeaning(Tree):
+    """Turkish gitmek "to go" was taught as "lead" and "pass away", Hindi जाना as "be lost": go is among English's commonest
+    words, and a line that opens with "to go" was not one word alone."""
+    SENSES = "to go, leave, depart\nto be lost"
+    PAIRS = [("मैं घर जाना चाहता हूँ।", "I want to go home."), ("वह स्कूल जाना चाहता है।", "He wants to go to school."),
+             ("हम बाज़ार जाना चाहते हैं।", "We want to go to the market."), ("राम वहाँ जाना चाहता है।", "Ram wants to go there."),
+             ("रास्ते में जाना बुरा है।", "It is bad to be lost on the way.")]
+
+    def meanings(self):
+        self.dictionary("hi", [(1, "जाना", "verb", self.SENSES, []), (2, "घर", "noun", "home", []), (3, "स्कूल", "noun", "school", []),
+                               (4, "बाज़ार", "noun", "market", []), (5, "रास्ता", "noun", "way", ["रास्ते"]), (6, "बुरा", "adj", "bad", [])])
+        self.corpus("hi", "en", self.PAIRS)
+        c = self.build("hi", "en", sentence_model=False)
+        return [r[0] for r in c.execute("SELECT shown FROM trans WHERE key = 'जाना' ORDER BY n DESC")]
+
+    def test_a_verb_is_taught_by_the_first_word_of_its_line(self):
+        self.assertEqual(self.meanings()[:1], ["go"])
+
+    def test_which_lines_open_with_one_word_alone(self):
+        gx = wordsense.GlossIndex("en")
+        alone = lambda t: (wordsense.alone_word(t, gx) or ("",))[0]
+        self.assertEqual([alone(t) for t in ("to go", "go", "a little", "to go home", "to", "a")], ["go", "go", "littl", "", "", ""])
+        self.assertEqual([wordsense.alone_list(t, gx) for t in ("to come, move closer", "to get, receive", "some, a little; small", "like this, such", "move closer, to come")],
+                         [("come",), ("get", "receiv"), ("some", "littl"), (), ()])
+        it = wordsense.GlossIndex("it")
+        self.assertEqual(wordsense.alone_list("to come, move closer", it), ())
+
+
+class NamedByTheGloss(unittest.TestCase):
+    """What a dictionary's line names where it has a colon, or an "or" before its last word."""
+
+    def test_what_a_line_names(self):
+        gx = wordsense.GlossIndex("en")
+        for line, names in (("we: first-person plural personal pronoun, plural of मैं (ma͠i)", ["we"]),      # was "plural of मैं"
+                            ("through, via: used in indicating the medium through which passage occurs", ["through", "via"]),
+                            ("校長: principal", ["principal"]), ("触れる, 觸れる: to infringe, contravene (a rule)", ["infringe", "contravene"]),
+                            ("marks the intended purpose: for, to travel", ["travel"]), ("Of hair: to separate", ["separate"]),
+                            ("to employ a means, method, or trick", ["method", "trick"])):
+            got = list(wordsense.line_names(line, gx)[3].values())
+            self.assertEqual([x for x in got if x in names], names, (line, got))
+            self.assertFalse([x for x in got if "plural" in x or x.startswith("or ") or "長" in x or "れる" in x], (line, got))
+
+
+class FirstGloss(unittest.TestCase):
+    """Turkish şey, "thing" and "uh, you know", was shown as "uh, you know": every other sentence has a "you"."""
+
+    def test_common_words_say_a_gloss_only_together(self):
+        import types
+        b = types.SimpleNamespace(gx=wordsense.GlossIndex("en"), line_tier={}, base_of=lambda t: None)
+        b.gx.set_function_words("you know thing to go me it".split())
+        b.first_gloss = types.MethodType(wordpack._Builder.first_gloss, b)
+        self.assertEqual(b.first_gloss([(0, "thing"), (1, "uh, you know")], ["Do you like this?", "Are you there?", "You did it.", "A good thing."]), "thing")
+        self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
+
+
+class OwnTense(Tree):
+    """Hindi गाड़ी is "car", and a participle of गाड़ना "to bury"; सोच is "thought", and the stem of सोचना "to think"."""
+    PAIRS = [("यह मेरी एक गाड़ी है।", "This is a car of mine."), ("मेरी नई गाड़ी लाल है।", "My new car is red."),
+             ("वह लाल गाड़ी नई है।", "That red car is new."), ("उसकी नई गाड़ी घर में है।", "Her new car is at home."),
+             ("मेरी लाल गाड़ी बहुत तेज़ है।", "My red car is very fast."),
+             ("मैं घर में यह सोच रहा हूँ।", "I am thinking this at home."), ("मैं लाल गाड़ी की सोच रहा हूँ।", "I am thinking of a red car."),
+             ("यह मेरी नई सोच है।", "This is my new thought."), ("वह नई सोच अच्छी है।", "That new thought is good.")]
+
+    def sentences(self):
+        self.dictionary("hi", [(1, "गाड़ी", "noun", "car", []), (2, "गाड़ना", "verb", "to bury", ["गाड़ी", "गाड़ी है"]),
+                               (3, "सोच", "noun", "thought", []), (4, "सोचना", "verb", "to think", ["सोच", "सोच रहा हूँ"]),
+                               (5, "लाल", "adj", "red", []), (6, "घर", "noun", "home", [])])
+        self.corpus("hi", "en", self.PAIRS)
+        c = self.build("hi", "en", sentence_model=False)
+        self.words = {r[0] for r in c.execute("SELECT key FROM word")}
+        return {k: {r[0] for r in c.execute("SELECT dst FROM sent WHERE key = ?", (k,))} for k in ("गाड़ना", "गाड़ी", "सोचना")}
+
+    def test_a_tense_is_the_verbs_where_the_translation_names_it(self):
+        got = self.sentences()
+        self.assertNotIn("गाड़ना", self.words, "no sentence here is about burying")
+        self.assertEqual(got["गाड़ना"], set())
+        self.assertIn("My red car is very fast.", got["गाड़ी"])
+        self.assertIn("I am thinking this at home.", got["सोचना"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -508,6 +508,16 @@ NAME_CAPS = 0.8
 RULE_COLON_GLOSS = True
 # (a line ending at its colon whose first part has at most this many words is a gloss heading the lines under it)
 COLON_HEAD_WORDS = 3
+# A GLOSS WITH ITS EXPLANATION AFTER A COLON names by the gloss (a0.8.11): हम "we: first-person plural personal pronoun,
+# plural of मैं" was taught as "plural of मैं".  Only words alone before the colon ("through, via:"), and only where what
+# follows opens as an explanation does ("marks purpose: for, to" has its gloss after the colon); and a heading in the
+# word's own writing (Japanese kana's "霊媒: A spiritualist or medium") is no gloss, what follows is
+RULE_HEAD_EXPLAINED = True
+_LATIN = re.compile(r"[A-Za-z]")
+_HEAD_WRITING = re.compile(r"^\s*(?P<hd>[^:;()]+?)\s*:\s*(?P<gl>\S.*)$")
+_HEAD_EXPLAINED = re.compile(r"^\s*(?P<hd>(?:(?:to|an?|the)\s+)?[^\s:;,()\"“]+(?:,\s*(?:(?:to|an?|the)\s+)?[^\s:;,()\"“]+)*)\s*:\s+"
+                             r"(?P<gl>(?:an?|the|any|one who|someone|something|used|followed|being|denoting|"
+                             r"(?:first|second|third|general)[- ]\S+)\s+\S.*)$", re.I)
 _COLON_LINE = re.compile(r"^\s*(?P<ex>[^:()]*?\S\s+\S[^:()]*?)\s*:\s*(?P<gl>[^:]*?)\s*\.?\s*$")
 _EN_GENUS = frozenset((
     "person people someone somebody something thing things one act action activity state quality condition kind "
@@ -627,6 +637,13 @@ def colon_gloss(text):
     its colon -> ""; any other line as it is."""
     if not RULE_COLON_GLOSS or ":" not in (text or ""):
         return text
+    if RULE_HEAD_EXPLAINED:
+        m = _HEAD_WRITING.match(text)
+        if m and not _LATIN.search(m.group("hd")) and _LATIN.search(m.group("gl")):
+            return m.group("gl")
+        m = _HEAD_EXPLAINED.match(text)
+        if m and len(m.group("gl").split()) >= 3:
+            return m.group("hd").strip()
     m = _COLON_LINE.match(text)
     if not m:
         return text
@@ -655,10 +672,12 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
         # line is read as every line is (its bracket, its synonyms)
         k, s = alone
         return [k], {k}, {k: "gloss"}, {k: s}
-    for part in _parts(text):
+    for i, part in enumerate(_parts(text)):
         kind, got = read_part(part, gx, closed)
         if kind == "none":
             continue
+        if i and gx.english:
+            part = re.sub(r"^\s*(?:or|and)\s+", "", part)      # the last of a list: "a means, method, or trick"
         if kind == "small":
             kind = "gloss"              # (find marks it: small_names)
         whole = re.sub(r"^(?:(?:a|an|the)\s+)?(?:to\s+)?", "", part.strip(), flags=re.I).strip(" .:")
@@ -687,6 +706,10 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
 # meaning is kept as a function word's small word is (`small`), though the word is one of the gloss language's
 # commonest: nothing in such a line can be a slip.  A line of more words names its common words as before
 RULE_ALONE_WORD = True
+# ... A VERB'S "TO" AND AN ARTICLE ASIDE (a0.8.11): "to go" is one word alone as "go" is, and so is the first of a list that opens with one
+# ("to come, move closer"; "to know, be informed of").  go, come, know, say, want are among English's commonest words: left
+# out, gitmek "to go" was taught as "lead", "deteriorate" and "pass away"; थोड़ा "some, a little" as "not the case"
+RULE_ALONE_TO = True
 # (never named alone: the English articles, prepositions and placeholders of the noise list; "one" is a numeral's gloss)
 _ALONE_NEVER = _EN_NOISE - {"one"}
 
@@ -696,6 +719,9 @@ def alone_word(text, gx):
     if not RULE_ALONE_WORD:
         return None
     bare = " ".join(_PAREN.sub(" ", text or "").split()).strip(" .;:,")
+    if RULE_ALONE_TO and gx.english:
+        m = re.match(r"(?:to|an?|the)\s+(?=\S)", bare)
+        bare = bare[m.end():] if m else bare
     if not bare or any(ch in bare for ch in ",;:"):
         return None
     toks = [(w, k) for w, k in gx.tokens(bare) if k]
@@ -715,6 +741,8 @@ def alone_list(text, gx):
     if len(parts) < 2:
         return ()
     got = [alone_word(p, gx) for p in parts]
+    if RULE_ALONE_TO and gx.english and got[0] is not None and parts[0].strip()[:3] == "to ":
+        return tuple(g[0] for g in got if g is not None)
     return () if any(g is None for g in got) else tuple(g[0] for g in got)
 
 

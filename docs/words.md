@@ -1304,6 +1304,18 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   - **A line that is one word alone** (`RULE_ALONE_WORD`, `alone_word`) is the dictionary's whole gloss: it names
     the word though the index counts it noise (یک *one*) and keeps it though it is one of the gloss language's
     commonest (چطور *how*, Turkish değil *not*). Never an article or a preposition alone.
+    **A verb's "to" is set aside** (a0.8.11, `RULE_ALONE_TO`, English): "to go" is one word alone, and so is the
+    first word of a line that opens with one ("to come, move closer"). Left out as common words, *go*, *know*,
+    *want* and *say* were in no deck's verbs: gitmek "to go" was taught as *lead* and *pass away*, जाना as *be lost*.
+    In the public Hindi deck 23 words change, all of them verbs that gain their first meaning.
+    An article is set aside the same way (थोड़ा "some, a little").
+  - **A gloss with its explanation after a colon** (`RULE_HEAD_EXPLAINED`, `colon_gloss`, a0.8.11) names by the gloss: हम
+    "we: first-person plural personal pronoun, plural of मैं" is *we*, and *through, via: used in indicating ...* is *through*
+    and *via*. A heading in the word's own writing is no gloss: Japanese's pages in kana ("校長: principal") name what
+    follows it, on 7,569 lines. The last of a list loses its "or" ("a means, method, or trick").
+  - **Common words say a gloss only together** (`RULE_GLOSS_WHOLE`, `first_gloss`, a0.8.11): şey is shown as "thing", not
+    as "uh, you know", whose *you* is in every other sentence.
+    Tests: tests/test_words_own_verbs.py.
   - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
     words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.
   - **No stray small word** (`RULE_RARE_SMALL`, `rare_small`): a small word that is not the first meaning, on fewer
@@ -1488,6 +1500,10 @@ the sentences are chosen; one rule for every language, nothing named for Persian
   every multi-word form row read. A find that is not one of the dictionary's spellings written together
   (`BY_KEYS`, or apart) is kept only where the translation names the expression (`expression not in the
   translation`). A separable verb whose infinitive no sentence writes is a word of its own.
+  A tense of several words whose participle the pack gives to another word (गाड़ी है, of गाड़ना "to bury", where गाड़ी is
+  "car") counts only where the translation names one of the verb's meanings (a0.8.11, `RULE_OWN_TENSE`,
+  `own_tense_unnamed`): सोच रहा हूँ "I am thinking" stays सोचना's. In the public Hindi deck 23 verbs no sentence held left,
+  and 30 changed sentences. Tests: tests/test_words_own_verbs.py.
 - Measured on the owner's pack, each kept sentence put to the rules as `keep_to_meaning` reads it (no pack
   built from the real corpus, so no sentence that would take a freed place is counted): `another word's form`
   leaves out 1,216 of the 3,572 sentences of the 363 level 1–3 words concerned (95 · 123 · 145 a level; 46
@@ -3657,6 +3673,18 @@ How the builder writes the three sections above (`lib/wordpack.py`; every rule o
   are matched longest first, the pieces together preferred to the pieces apart (`MULTI_GAP` words between them at
   most, a separable verb's particle after its verb), no word in two finds (`cpd_finds`). Every spaced language reads
   the same way; an unspaced one has its compounds as one token already.
+- **As the reading finds them (a0.8.11, `cpd_read`, RULE_COMPOUNDS_AS_READ).** A sentence that holds every piece of one is
+  read by `lib/glossunits.py` (the dictionary alone, no analyzer), and its units that are words of the pack are the finds,
+  first. One the reading is sure of stands there whether or not the translation names it. A verb with its own helper
+  (दौड़ रहा है, खुल गया) is one word and no compound, and the helpers a unit carries are no pieces of the compound. What is
+  left to the search above is an expression of several words with others between, and, in a language whose verbs part (the
+  `split_verb` of its `lookup.json`: German), a verb in pieces: elsewhere a one-word headword's pieces were two words
+  (*गाड़ी चला*, "drive the car", was गाड़ना, "to bury").
+  Measured on Tatoeba, no analyzer, the finds only one side has read blind: Hindi, in 8,136 sentences, 1,300 gained and 301
+  lost (of 60 gained 55 right, none wrong, 5 a single word; of 60 lost 23, 14, 23); Turkish, in 64,811 sentences, 7,001
+  gained and 365 lost (of 240 gained 224 right, 16 wrong; of 60 lost 48, 11, 1). The wrong ones left are set phrases meant
+  word by word (*bunun için* "for this", not "therefore"). To ask the translation to name those too would lose 85 right
+  finds for 5 wrong ones.
 - **Is it there? (`cpd_carried`)** A find is the compound only where the sentence carries it: a sentence nobody
   translated where its pieces stand together; a translated one where the translation holds a word naming one of the
   compound's meanings (its dictionary gloss, or English's tables for a pair without English: `cpd_named`), a form of

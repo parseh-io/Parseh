@@ -460,6 +460,18 @@ ALIGN_MIN_PAIRS = 2000
 # its pieces in order (seq_at), and is one word there: one key for the aligner, one key in the sentence's word list,
 # no card of a piece on that sentence, the harder word the compound and never a piece (default on)
 RULE_COMPOUND_IN_SENTENCE = True
+# ... AND FOUND AS THE READING FINDS IT (a0.8.11): lib/glossunits.py, by the dictionary alone, in every sentence that could hold
+# one.  A unit it is sure of stands there whether or not the translation names it; the builder's own search is left what the
+# reading cannot see without a parse, an expression of several words with others between, asked of the translation as ever.
+# A one-word headword in pieces (rufe ... an) is found by that search only in a language whose verbs part (the `split_verb` of
+# lib/lang/<code>.lookup.json): elsewhere its pieces were two words («गाड़ी चला» is no गाड़ना)
+RULE_COMPOUNDS_AS_READ = True
+# A TENSE WHOSE PARTICIPLE IS ANOTHER WORD HERE IS FOUND ONLY WHERE THE TRANSLATION NAMES THE VERB (a0.8.11).  Hindi's
+# dictionary lists "गाड़ी है" among the forms of गाड़ना "to bury", and गाड़ी is "car": its two words stood for a separable
+# verb's pieces, and "to bury" was taught on sentences about cars (फिरना on फिर "again", सारना on सारा "all").  "सोच रहा
+# हूँ" is still सोचना's, though सोच is a noun's form here: "I'm thinking" names it
+RULE_OWN_TENSE = True
+RULE_GLOSS_WHOLE = True             # a gloss of common words counts in a sentence that has all of one part (first_gloss)
 # B1: the pivot pairs' two ends train the model too, and count with the rest against ALIGN_MIN_PAIRS (default on)
 RULE_ALIGN_PIVOTS = True
 TRAIN_PIVOTS = 50000         # the pivot pairs taken at most (Persian-Italian has 7,759)
@@ -620,14 +632,14 @@ _PICT_TYPES = {"noun": {1, 2, 4, 6}, "name": {1, 2}, "verb": {3}, "adj": {2, 4},
                "det": {4, 5, 6}, "pron": {4, 5, 6}, "prep": {5, 6}, "postp": {5, 6}, "conj": {5, 6},
                "particle": {5, 6}, "intj": {5, 6}, "contraction": {5, 6}}
 _CHARACTER_WORDS = frozenset(("zh",))      # languages whose dictionary's "character" entries are words
+# a form with a character's page of its own is that page's word, before any word that names it only as an alternative (a0.8.11)
+RULE_CHARACTER_PAGE = True
 TATOEBA_LICENCE = "CC BY 2.0 FR"
 # EVERY KNOWN HUMAN TRANSLATION of a whole sentence, for the full sentence (form 4): what the corpus links to
 # the same gloss sentence.  Capped only for sanity: Tatoeba's most translated short lines ("Thank you.") have
 # dozens, a sentence of 6-15 words a handful; twenty is more than a learner reads in the list the answer is
 # shown against, and keeps one runaway line from swelling the pack.
 ALT_MAX = 20
-# a form with a character's page of its own is that page's word, before any word that names it only as an alternative (a0.8.11)
-RULE_CHARACTER_PAGE = True
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -1323,6 +1335,16 @@ _GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "a
                                "verb.stative"))
 
 
+class _Toks(list):
+    """A sentence's folded words, and the sentence (_Builder.sent_toks)."""
+    src = None
+
+
+class _Idx(list):
+    """A compound's pieces, the indexes of its words; `sure` where the reading is (_Builder.cpd_read)."""
+    sure = False
+
+
 class _Builder:
     blocked = frozenset()                  # fixes.md 29: set in run(); empty for a builder a test drives directly
     model_ids = None                                    # a0.8.5 D: the sentences the model aligns (None: any)
@@ -1884,6 +1906,12 @@ class _Builder:
                     self.not_words.add(f)
                     continue
                 live = live or opts
+                if RULE_CHARACTER_PAGE and L.code in _CHARACTER_WORDS \
+                        and all(_STALE_NOTE.search(n or "") and self.fold_head(entries[e][0]) != f for e, n in live):
+                    # A CHARACTER'S OWN PAGE IS ITS WORD (家 "home", 加 "to add"), however a rare word may also be
+                    # written with it: 虼 "flea" names 家 as an alternative of its own, and 家 was a form of it
+                    live = [(e, n) for e, n in opts if entries[e][1] == "character"
+                            and self.fold_head(entries[e][0]) == f] + live
                 if L.re_chars is not None:
                     # a headword in another script groups none of the language's own forms (3.5: Chinese 苏
                     # and 积 were the forms of so and J)
@@ -1900,12 +1928,6 @@ class _Builder:
                     return (self.fold_head(entries[en[0]][0]) != f, bool(_STALE_NOTE.search(en[1])),
                             -head_df(en[0]), en[0])
                 words_.sort(key=by_dict)
-                if RULE_CHARACTER_PAGE and L.code in _CHARACTER_WORDS \
-                        and all(_STALE_NOTE.search(n or "") and self.fold_head(entries[e][0]) != f for e, n in live):
-                    # A CHARACTER'S OWN PAGE IS ITS WORD (家 "home", 加 "to add"), however a rare word may also be
-                    # written with it: 虼 "flea" names 家 as an alternative of its own, and 家 was a form of it
-                    live = [(e, n) for e, n in opts if entries[e][1] == "character"
-                            and self.fold_head(entries[e][0]) == f] + live
                 best = words_[0]
                 head = entries[best[0]][0]
                 small = [en for en in words_ if entries[en[0]][0][:1] == entries[en[0]][0][:1].lower()
@@ -2083,6 +2105,17 @@ class _Builder:
         at(1.0)
 
     # -- forms no headword or form row names ------------------------------
+    def says_do_not(self, w):
+        """Whether the word is a negative one the dictionary gives as "do not" (Hindi मत, "not, do not"): no verb's page,
+        where "don't" is the verb's own "do" negated."""
+        if not self.gx.english or self.dict is None:
+            return False
+        pages = [e for e in w.entries if e in self.entries]
+        if not pages or any(self.entries[e][1] == "verb" for e in pages):
+            return False
+        return any(self.ws._EN_DO_NOT.search(s or "") for (s,) in self.dict.execute(
+            "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(pages)), pages))
+
     def head_df(self, e):
         """How many sentences hold this entry's headword as written."""
         return self.df.get(self.fold_head(self.entries[e][0]), 0)
@@ -2099,17 +2132,6 @@ class _Builder:
             w.entries = sorted(ids)
             w.pos = entries[w.entries[0]][1]
             if entries[e][1] in _NOT_WORDS and w.entries[0] != e:
-    def says_do_not(self, w):
-        """Whether the word is a negative one the dictionary gives as "do not" (Hindi मत, "not, do not"): no verb's page,
-        where "don't" is the verb's own "do" negated."""
-        if not self.gx.english or self.dict is None:
-            return False
-        pages = [e for e in w.entries if e in self.entries]
-        if not pages or any(self.entries[e][1] == "verb" for e in pages):
-            return False
-        return any(self.ws._EN_DO_NOT.search(s or "") for (s,) in self.dict.execute(
-            "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(pages)), pages))
-
                 # written as its word's page writes it, not as an affix's (gate, not -gate)
                 w.head = entries[w.entries[0]][0]
             if w.head[:1] == "-" or w.head[-1:] == "-":
@@ -3297,6 +3319,14 @@ class _Builder:
                 heads[fh] = [fh, entries[ids[0]][0], ids, 1, set(), {fh}]
         want = {e: fh for fh, h in heads.items() for e in h[2]}
         single = {}
+        # the headword's own forms of one word, as the dictionary lists them: a spelling that holds one is a tense of the
+        # word (its participle given to another word here), no separable verb's pieces
+        own, self._own_tense = {}, {}
+        if RULE_OWN_TENSE:
+            spaced = {e for (e,) in self.dict.execute("SELECT DISTINCT entry_id FROM form WHERE instr(form, ' ') > 0")} - set(want)
+            for form, eid in self.dict.execute("SELECT form, entry_id FROM form WHERE instr(form, ' ') = 0"):
+                if eid in spaced and eid in entries:
+                    own.setdefault(self.fold_head(entries[eid][0]), set()).add(self.fold_head(form))
         for form, eid in self.dict.execute("SELECT form, entry_id FROM form WHERE instr(form, ' ') > 0"):
             f = self.fold_head(form)
             parts = f.split()
@@ -3316,6 +3346,8 @@ class _Builder:
             if h is None:
                 h = single[hk] = [hk, entries[eid][0], [eid], 0, set(), set()]
             h[5].add(f)
+            if any(p in own.get(hk, ()) for p in parts):
+                self._own_tense.setdefault(hk, set()).add(f)
         out = []
         for h in list(heads.values()) + list(single.values()):
             spellings = {v for v in h[5] if all(p in df for p in v.split())}
@@ -3325,6 +3357,10 @@ class _Builder:
             if not seqs:
                 continue
             h[4], h[5] = sorted(seqs), spellings
+            if not h[3] and h[0] in self._own_tense:
+                # {the word: (the spellings that are its tenses, the pieces no separable spelling of it has)}
+                mine = self._own_tense[h[0]] & spellings
+                self._own_tense[h[0]] = (mine, seqs - {tuple(self.part_key(p) for p in v.split()) for v in spellings - mine})
             out.append(tuple(h))
         self._expr_list = out
         self._expr_ids = {e[0]: tuple(e[2]) for e in out}
@@ -3335,6 +3371,13 @@ class _Builder:
                 for k in set(seq):
                     self._expr_by_key.setdefault(k, []).append((e[0], seq))
         return out
+
+    def own_tense_unnamed(self, ek, ids, found, dst):
+        """RULE_OWN_TENSE: is `found` (a spelling, or the piece keys) a tense of the one-word headword whose participle
+        is another word's form here, in a sentence whose translation names none of the headword's meanings?"""
+        mine = self._own_tense.get(ek)
+        return bool(mine and found in mine[isinstance(found, tuple)]
+                    and not self.meaning_keys(ek, ids)[1] & self.gx.keys(dst))
 
     def seq_at(self, toks, seq, gap=MULTI_GAP):
         """The indexes of an expression's pieces (`seq`, piece keys) in `toks` (a sentence's folded words, in
@@ -3381,6 +3424,8 @@ class _Builder:
         empty where RULE_COMPOUND_IN_SENTENCE is off, for an unspaced language (its segmenter cuts a word whole) and
         without a dictionary."""
         self._cpd_first, self._cpd_seqs, self._cpd_named = {}, {}, {}
+        # a language whose verbs part (German rufe ... an, English give ... up as one word's pieces)
+        self._parts = bool(self.lookup.rules(self.L.code).get("split_verb"))
         self._apart_rev = {sp: j for j, sps in self.apart.items() for sp in sps}
         self.cpd_seen = set()
         if not RULE_COMPOUND_IN_SENTENCE or self.dict is None or not self.L.spaced:
@@ -3398,7 +3443,13 @@ class _Builder:
 
     def sent_toks(self, src):
         """A sentence's folded words in order, each place it has one (the corpus's `tok` keeps each word once): the
-        text's words as the builder folds them, with the joins the reader makes (`apart`: می کنم is میکنم)."""
+        text's words as the builder folds them, with the joins the reader makes (`apart`: می کنم is میکنم).  A _Toks:
+        the list, and the sentence it was read from (`src`: cpd_finds reads it)."""
+        out = _Toks(self._sent_toks(src))
+        out.src = src
+        return out
+
+    def _sent_toks(self, src):
         if not self.L.spaced:
             return [x for x in self.words_of(src) if x]
         lk, L = self.lookup, self.L
@@ -3433,12 +3484,15 @@ class _Builder:
     def cpd_finds(self, toks):
         """[(compound key, [indexes into toks])], in the order they stand: the compounds of the pack whose pieces
         stand in this sentence in order, together, or apart (MULTI_GAP words between two at most) for a verb.  The
-        longer first, then the one together; no word is a piece of two."""
+        longer first, then the one together; no word is a piece of two.  With RULE_COMPOUNDS_AS_READ the reading's
+        first (cpd_read), then what this search finds beside them."""
         first = self._cpd_first
         if not first or len(toks) < 2:
             return []
         pk = self.part_key
         cands = []
+        as_read = RULE_COMPOUNDS_AS_READ and getattr(toks, "src", None) is not None
+        read = self.cpd_read(toks) if as_read else []
         for i, t in enumerate(toks):
             for k in {t, pk(t)}:
                 for ek, seq, verb in first.get(k, ()):
@@ -3446,15 +3500,57 @@ class _Builder:
                     if idx is None:
                         continue
                     together = idx[-1] - idx[0] == len(idx) - 1
+                    if as_read and " " not in ek and not self._parts:
+                        continue
                     if together or verb:
                         cands.append((-len(seq), not together, i, ek, idx))
-        out, used = [], set()
+        out, used = list(read), {i for _ek, idx in read for i in idx}
         for _n, _apart, _i, ek, idx in sorted(cands):
             if used & set(idx):
                 continue
             used |= set(idx)
             out.append((ek, idx))
         out.sort(key=lambda x: x[1][0])
+        return out
+
+    def cpd_read(self, toks):
+        """The compounds of the pack that the reading finds in this sentence (lib/glossunits.py units, the dictionary
+        alone) -> [(compound key, _Idx)], each piece at its word; the auxiliaries a unit carries (दिखाई दे रहा है)
+        are no pieces of the compound's card.  Asked only of a sentence that holds every piece of one."""
+        memo = self.__dict__.setdefault("_read_memo", {})
+        got = memo.get(toks.src)
+        if got is not None:
+            return got
+        pk, first, out = self.part_key, self._cpd_first, []
+        keys = [{t, pk(t)} for t in toks]
+        have = set().union(*keys)
+        if any(all(p in have for p in seq) for k in have for _ek, seq, _v in first.get(k, ())):
+            import glossunits
+            units = [u for u in glossunits.units(self.L.key, toks.src) or () if len(u["pieces"]) > 1 and u["kind"] != "name"]
+            at, start = [], 0
+            for t in toks if units else ():
+                w = self.locate(toks.src, t, None, start=start)
+                at.append(w)
+                start = w[0] + w[1] if w else start
+            used = set()
+            for u in units:
+                ek = self.fold_head(u["lemma"])
+                seqs = self._cpd_seqs.get(ek)
+                if not seqs:
+                    continue
+                idx = sorted({i for a, b in u["pieces"] for i, w in enumerate(at) if w and w[0] < b and a < w[0] + w[1]})
+                if " " not in ek and any(ek in keys[i] for i in idx):
+                    continue            # the verb with its own helper (खुल गया): one word, its helper's sentence no less
+                own = {p for seq in seqs for p in seq}
+                own = [i for i in idx if keys[i] & own]
+                idx = _Idx(own if len(own) > 1 else idx)
+                if len(idx) < 2 or used & set(idx):
+                    continue
+                idx.sure = bool(u["sure"])
+                used |= set(idx)
+                out.append((ek, idx))
+        if len(memo) < 200000:
+            memo[toks.src] = out
         return out
 
     def cpd_named(self, ek):
@@ -3582,12 +3678,14 @@ class _Builder:
             p += 1
         return p >= max(4, math.ceil(KIN_SHARE * n))
 
-    def cpd_carried(self, ek, dst, together, linked=None):
+    def cpd_carried(self, ek, dst, together, linked=None, idx=None):
         """Does a sentence carry the compound found in it (D1)?  One nobody translated: where its pieces stand
         together.  A translated one: where its translation holds a word that names one of the compound's meanings
         (cpd_named), or, where nothing names them, where the alignment links the compound (one token) to a word of
         the translation that is no function word (`linked`, those words' keys).  Else its pieces are words of
-        their own there."""
+        their own there.  `idx`: the find; one the reading is sure of (cpd_read) asks nothing of the translation."""
+        if getattr(idx, "sure", False):
+            return True
         if not dst:
             return together
         named = self.cpd_named(ek)
@@ -3644,7 +3742,7 @@ class _Builder:
                 if links is None:
                     links = self.links_of(toks, dst, self.english_of(s), finds, src=s.get("src")) or ()
                 linked = links[1].get(ek) if links else None
-            if not self.cpd_carried(ek, dst, together, linked):
+            if not self.cpd_carried(ek, dst, together, linked, idx):
                 return None
         return inside[mine[0]][0]
 
@@ -3678,7 +3776,7 @@ class _Builder:
                 if links is None:
                     links = self.links_of(toks, dst, self.english_of(s), finds, src=s.get("src")) or ()
                 linked = links[1].get(ek) if links else None
-            if not self.cpd_carried(ek, dst, ix[-1] - ix[0] == len(ix) - 1, linked):
+            if not self.cpd_carried(ek, dst, ix[-1] - ix[0] == len(ix) - 1, linked, ix):
                 return None
         return over[0][0]
 
@@ -3707,7 +3805,7 @@ class _Builder:
                 if links is None:
                     links = self.links_of(toks, dst, en, finds, src=src) or ()
                 linked = links[1].get(ek) if links else None
-            if not self.cpd_carried(ek, dst, together, linked):
+            if not self.cpd_carried(ek, dst, together, linked, idx):
                 continue
             places = [at_tok[i] for i in idx]
             if places and None not in places:
@@ -3760,8 +3858,8 @@ class _Builder:
                 fs = forms_of(rare)
                 if not fs:
                     continue
-                for pid, src in self.c.execute(
-                        "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
+                for pid, src, dst in self.c.execute(
+                        "SELECT p.id, p.src, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
                         "LIMIT ?" % ",".join("?" * len(fs)), fs + [MULTI_SAMPLE - checked]):
                     if pid in read:
                         continue
@@ -3773,12 +3871,14 @@ class _Builder:
                     if lit is not None:
                         m = lit.search(joined)
                         v = m.group(0).strip()
+                        if self.own_tense_unnamed(ek, ids, v, dst):
+                            continue
                         # (a one-word headword's pieces are asked of the translation always: its form rows
                         # hold more than separable verbs)
                         seen_pairs[pid] = (src, toks, v, set(v.split()), not multi)
                     else:
                         idx = self.seq_at(toks, seq)
-                        if idx is None:
+                        if idx is None or self.own_tense_unnamed(ek, ids, seq, dst):
                             continue
                         parts = tuple(toks[x] for x in idx)
                         together = idx == list(range(idx[0], idx[0] + len(idx)))
@@ -3804,8 +3904,8 @@ class _Builder:
                     fs = forms_of(rare)
                     if not fs:
                         continue
-                    for pvid, src in self.c.execute(
-                            "SELECT p.id, p.src FROM ptok t JOIN pivot p ON p.id = t.pivot_id WHERE t.word IN (%s) "
+                    for pvid, src, dst in self.c.execute(
+                            "SELECT p.id, p.src, p.dst FROM ptok t JOIN pivot p ON p.id = t.pivot_id WHERE t.word IN (%s) "
                             "LIMIT ?" % ",".join("?" * len(fs)), fs + [MULTI_SAMPLE - p_checked]):
                         if pvid in p_read:
                             continue
@@ -3813,7 +3913,10 @@ class _Builder:
                         p_checked += 1
                         toks = [x for x in (self.fold(t) for t in src.split()) if x]
                         joined = " ".join(toks)
-                        if not any(p.search(joined) for p in pats):
+                        lit = next((m for m in (p.search(joined) for p in pats) if m), None)
+                        if self.own_tense_unnamed(ek, ids, lit.group(0).strip() if lit else seq, dst):
+                            continue
+                        if lit is None:
                             idx = self.seq_at(toks, seq)
                             if idx is None:
                                 continue
@@ -5954,10 +6057,16 @@ class _Builder:
                     content = {k for k in pk if k not in stop}
                     keys |= content if content_only else pk
                 return sum(1 for d in docs if keys & d) if keys else 0
+
+            def whole(t):
+                # (common words alone say a gloss only together: every other sentence has the "you" of şey's "uh, you
+                # know", and the seventeenth word of Turkish was not "thing")
+                parts = [p for p in (gx.keys(x) - _ARTICLES for x in re.split(r"[,;]", t)) if p]
+                return sum(1 for d in docs if any(p <= d for p in parts))
             # the dictionary's first stands where the sentences use it at all
             if hits(glosses[0], False) < need:
                 for content_only in (True, False):
-                    scored = [(hits(t, content_only), -i, t) for i, t in enumerate(glosses)]
+                    scored = [((hits(t, content_only) if content_only or not RULE_GLOSS_WHOLE else whole(t)), -i, t) for i, t in enumerate(glosses)]
                     n, _i, t = max(scored)
                     if n >= need:
                         return t[:120]
