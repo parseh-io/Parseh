@@ -1035,9 +1035,15 @@ TWIN_TRIES = 64                          # the most traditional spellings one wo
 
 
 def _twin_first(code):
-    """The characters whose traditional word comes before their own page (`twin_first`, lib/lang/<code>.lookup.json),
-    or None for a language that is written in one script."""
-    return rules(code).get("twin_first") if RULE_ZH_TWINS else None
+    """The characters, and the words, whose traditional word comes before their own page (`twin_first` and
+    `twin_first_words`, lib/lang/<code>.lookup.json), or None for a language that is written in one script."""
+    r = rules(code) if RULE_ZH_TWINS else {}
+    return _twin_set(r["twin_first"], tuple(r.get("twin_first_words") or ())) if r.get("twin_first") else None
+
+
+@functools.lru_cache(maxsize=4)
+def _twin_set(chars, whole):
+    return frozenset(chars) | frozenset(whole)
 
 
 @functools.lru_cache(maxsize=65536)
@@ -1068,6 +1074,13 @@ def twin_entries(c, form):
                                           % ",".join("?" * len(tries)), tries)}
 
 
+def traditional(code, word):
+    """(the traditional spellings `word` may be the simplified one of, do they come before its own page?): ((), False)
+    for a word written so already and for every language of one script.  The Dictionary asks each of its dictionaries."""
+    first = _twin_first(languages.get_or_default(code))
+    return (_twin_spellings(word), word in first) if first is not None and word else ((), False)
+
+
 def page_sounds(code, word):
     """The romanisations of the pages `word` has as a headword, in the order the look-up shows them: the dictionary's,
     and for a simplified character its traditional word's where that one comes first (听: 聽 tīng, then yǐn)."""
@@ -1081,7 +1094,7 @@ def page_sounds(code, word):
     sound = {r[0]: r[1] for r in c.execute("SELECT id, translit FROM entry WHERE id IN (%s)"
                                            % ",".join("?" * len(twins)), list(twins))}
     full = [sound[h["entry"]] for h in headwords(code, word) if sound.get(h["entry"])]
-    return full + own if word in (_twin_first(_code_of(c)) or "") or not own else own + full
+    return full + own if word in (_twin_first(_code_of(c)) or ()) or not own else own + full
 
 
 def _each_head_once(ids, head, most):
@@ -1255,7 +1268,7 @@ def _hits_for(c, form, prefer=(), geminate=False):
         order = {i: common(i) for i in other}
     else:
         order = {}
-    lead = bool(twins) and form in (_twin_first(code) or "")       # 后: 後 "after" before 后 "queen" (twin_first)
+    lead = bool(twins) and form in (_twin_first(code) or ())       # 后: 後 "after" before 后 "queen" (twin_first)
     ranked = sorted(ids, key=lambda i: (tiers[i], i in single, (i not in twins) if lead else
                                         ents[i]["headword"] != form, order.get(i, (0, 0)), i))
     chosen = _each_head_once(ranked, lambda i: ents[i]["headword"], MAX_HITS) if twins else ranked[:MAX_HITS]
@@ -2297,7 +2310,7 @@ def _by_use(code, words):
     n = corpus.counts(code, gloss, need)
     if not n:
         return
-    settled = _twin_first(code) or ""      # the corpus is in simplified characters: it counts 后 and never 後
+    settled = _twin_first(code) or ()      # the corpus is in simplified characters: it counts 后 and never 後
     for w in words:
         hits = w.get("hits") or []
         if len(hits) > 1 and w.get("word") not in settled:
@@ -2942,7 +2955,7 @@ def _with_twins(c, word, rows):
     twins = twin_entries(c, word)
     if not twins:
         return rows
-    lead = word in (_twin_first(_code_of(c)) or "")
+    lead = word in (_twin_first(_code_of(c)) or ())
     full = [(r[0], r[1], r[2], r[3], "Simplified-Chinese") for r in c.execute(
         "SELECT id, headword, pos, sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(twins)), list(twins))]
     linked = {r[0] for r in rows}

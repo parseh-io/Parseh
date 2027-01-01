@@ -269,6 +269,16 @@ def _variants(code, word):
         return []
 
 
+TRADITIONAL = "script: the traditional spelling"
+
+
+def _traditional(code, word):
+    with contextlib.suppress(Exception):
+        import lookup
+        return lookup.traditional(code, word)
+    return (), False
+
+
 def _has_rules(code):
     with contextlib.suppress(Exception):
         import lookup
@@ -547,6 +557,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
             routes[name] = [g if len(g) == 3 else tuple(g) + (0,) for g in get()]
         return routes[name]
 
+    twins, twins_first = _traditional(code, q)
     found = {}                                   # entries by form, asked once, shared out to the dictionaries
 
     def entries_of(form):
@@ -582,7 +593,15 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                     b["via"], b["how"] = via, how or b["how"]
                 g["entries"].append(b)
 
+        # A SIMPLIFIED CHINESE WORD'S TRADITIONAL PAGES ARE ITS OWN (lookup.RULE_ZH_TWINS: 后 is 後 "after" too, 仅 is 僅
+        # "only"): before its own page where the common word is there, and before a page only a form row leads to
+        pages = [dict(e, via="lemma") for w in twins for e in entries_of(w)
+                 if _src_of(e) == sid and not e.get("via") and e["headword"] == w]
+        own_page = any(_src_of(e) == sid and not e.get("via") for e in as_written)
+        if twins_first or not own_page:
+            add(pages, via="lemma", how=TRADITIONAL)
         add(as_written)
+        add(pages, via="lemma", how=TRADITIONAL)
         if not g["entries"] and resolved:
             # under the new lookup each of these ways is a step of the one resolver, under its guards (variants,
             # form rows and the bilingual dictionary's, the analyzer's lemma, the endings, the spoken pass): the
@@ -613,7 +632,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                     break
         # several lemmas for the one written word: the commoner first, by what is installed (می‌روم: رفتن, to go,
         # before رُفتن, to sweep); the page's order alone, what the engine reads is as it was
-        if len({e["headword"] for e in g["entries"]}) > 1:
+        if len({e["headword"] for e in g["entries"]}) > 1 and not pages:
             import resolve
             said = said or resolve.witnesses(code, q)
             g["entries"] = resolve.commoner_first(code, q, g["entries"], said)

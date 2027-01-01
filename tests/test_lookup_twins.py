@@ -37,6 +37,10 @@ ENTRIES = [
     (17, "皇后", "huánghòu", "noun", "empress", []),
     (18, "说", "shuō", "character", "to say", []),
     (19, "說", "shuō", "character", "to say; to speak", []),
+    (20, "面包", "miànbāo", "noun", "face", []),
+    (21, "麵包", "miànbāo", "noun", "bread", [("面包", S)]),
+    (22, "天干", "tiāngān", "noun", "heavenly stem", []),
+    (23, "天乾", "tiāngān", "noun", "drought", []),
 ]
 
 
@@ -70,6 +74,15 @@ class TheTap(Tree):
 
     def test_a_character_whose_own_page_is_the_common_word_keeps_it_first(self):
         self.assertEqual(self.heads("家"), {"家": ["家", "傢"]})
+
+    def test_a_whole_word_has_an_order_of_its_own(self):
+        self.assertEqual(self.heads("面包"), {"面包": ["麵包", "面包"]})
+        self.assertEqual(self.heads("天干"), {"天干": ["天干", "天乾"]})      # 干 reads 乾 first, the word does not
+
+    def test_two_listed_characters_side_by_side_are_no_listed_word(self):
+        first = lookup._twin_first("zh")
+        pair = lookup.rules("zh")["twin_first"][:2]
+        self.assertTrue(pair[0] in first and pair[1] in first and pair not in first)
 
     def test_the_hit_says_the_spelling_of_the_text(self):
         h = lookup.look_up("zh", "后")["words"][0]["hits"][0]
@@ -133,6 +146,21 @@ class TheOtherReaders(Tree):
         with lookupboth.asked("zh", "new"), lookupboth.panel():
             self.assertEqual(self.heads("后"), {"后": ["後", "后"]})
             self.assertEqual(self.heads("家"), {"家": ["家", "傢"]})
+
+    def test_the_dictionary_page_lists_the_common_word_first(self):
+        import dictdoor
+
+        def listed(q):
+            g = [g for g in dictdoor.search("zh", q)["groups"] if g["source"] == "zh.bilingual"][0]
+            return [(e["headword"], e["via"]) for e in g["entries"]]
+        self.assertEqual(listed("后"), [("後", "lemma"), ("后", "")])
+        self.assertEqual(listed("家"), [("家", ""), ("傢", "lemma")])
+        self.assertEqual(listed("仅"), [("僅", "lemma"), ("奴", "form")])
+        self.assertEqual(listed("後"), [("後", "")])
+        self.assertEqual(listed("面包"), [("麵包", "lemma"), ("面包", "")])
+        with patch.object(lookup, "RULE_ZH_TWINS", False):
+            self.assertEqual(listed("后"), [("后", "")])
+            self.assertEqual(listed("仅"), [("奴", "form")])
 
     def test_which_script_a_text_is_in(self):
         for text, want in (("皇后說", True), ("千家說", True), ("后来说", False), ("山上有人", False), ("", False)):
