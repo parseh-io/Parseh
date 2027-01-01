@@ -104,3 +104,27 @@ for (const [what, box] of [['book', '#rgbox'], ['video', '#rgpanel']]) page(`«G
   await t.press(box === '#rgbox' ? '#rgbox .olr' : '#rgto');
   t.eq(await t.shown(box), true, 'what it holds can still be reached and pressed');
 });
+
+/* two computers paired, and the one that would do it silent: which one is asked at the press, in a panel that says what each has */
+for (const [what, box] of [['book', '#rgbox'], ['video', '#rgpanel']]) for (const [form, edge] of Object.entries(EDGES)) page(`«Gloss a stretch» while it asks which computer: ${what}, ${form}`, {scene: `sending/${what}, two computers, one silent`, form, refusals: [...NO_SOUND, NO_WAVE, /glossjob\/start$/]}, async t => {
+  await youtube(t); await t.open(t.notes.thing); await insets(t, edge);
+  await gear(t); await gear(t, await t.see(s => document.querySelector(s).closest('[data-pg-group]').getAttribute('data-pg-group'), row('gloss-stretch')));
+  await t.press(row('gloss-stretch') + ' button');
+  if (what === 'book') await t.press('#rgbox .oltree > li.ol-ch > .olr');
+  else for (const n of [1, 2]) await t.press(`#segs .seg[data-i="${n}"] .fa`);
+  await t.move(1500);
+  await t.press('#rgowngo');
+  await t.move(1500);
+  const look = () => t.see(s => [s, '.pj-panel'].map(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, h: r.height, more: e.scrollHeight - e.clientHeight}; }), box);
+  const [s, p] = await look(), H = t.size.h;
+  t.ok(s.h >= 140 && s.bottom <= p.top && s.top >= (form === 'phone' ? edge.top : 0), 'the sheet keeps what it takes to be used, above the question', [s, p]);
+  t.ok(p.h <= H * .46 && p.bottom <= H - edge.bottom, 'the question never takes half the screen', p);
+  /* each of its buttons, and the last of what it says, is come to by scrolling inside it */
+  const reached = await t.see(() => { const p = document.querySelector('.pj-panel'), box = p.getBoundingClientRect(); return [...p.querySelectorAll('button,li')].map(e => { e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }); });
+  t.eq(reached, [true, true, true, true, true], 'what each computer has and the three buttons can all be read and pressed');
+  await t.see(() => { document.querySelector('.pj-panel').scrollTop = 0; });
+  if (form === 'phone-sideways') t.eq(await t.see(() => { const p = document.querySelector('.pj-panel'), b = p.getBoundingClientRect().bottom; return [...p.querySelectorAll('button')].every(e => e.getBoundingClientRect().bottom <= b); }), true, 'and sideways the buttons are there before any scrolling');
+  await t.press(box === '#rgbox' ? '#rgbox .olr' : '#rgto');
+  await t.press('.pj-panel .pj-row button:last-child');
+  t.eq([await t.count('.pj-panel'), await t.shown(box)], [0, true], '«Not now» closes the question, and the sheet is still there');
+});

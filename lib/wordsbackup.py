@@ -125,16 +125,10 @@ def _files(pair):
 @contextlib.contextmanager
 def _locks(pairs):
     """Every pair's own lock, in one order: no answer is written while a pair is read or changed as a whole."""
-    got = []
-    try:
+    with contextlib.ExitStack() as held:
         for p in sorted(set(pairs)):
-            lk = wordstore._lock(os.path.join(wordstore.WORDS_DIR, p))
-            lk.acquire()
-            got.append(lk)
+            held.enter_context(wordstore._lock(os.path.join(wordstore.WORDS_DIR, p)))
         yield
-    finally:
-        for lk in reversed(got):
-            lk.release()
 
 
 # ------------------------------------------------------------------ what a pair holds, in numbers

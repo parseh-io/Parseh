@@ -82,4 +82,4 @@ html[data-app] .tx-main :is(select,button,a.tx-btn){min-height:48px}
 html[data-app] .tx-sheet .pz-dictlink{min-height:48px}
 html[data-app] .tx-sheet .pz-dictlink::after{content:none}
 @media (max-width:600px){.tx-main{padding:.6rem .7rem 4rem}.tx-fa{font-size:1.2rem}
-  .tx-sh-word{padding:.3rem 0}.tx-sh-word > .tx-fa{flex:1 0 100%;line-height:1.4}}
+  .tx-sh-word{padding:.3rem 0}.tx-sh-word > .tx-fa,.tx-sh-word > .tx-sh-said{flex:1 0 100%;line-height:1.4}}

@@ -664,7 +664,7 @@ def _names_of(code, text, units):
     written = set(re.findall(r"[^\W\d_]+", str(text or "")))
     try:
         import glossunits
-        grammar = {str(k).casefold() for k in (glossunits.grammar_words(_base(code)) or {})}
+        grammar = {str(k).casefold() for k in (glossunits.grammar_words(code) or {})}
     except Exception:                   # noqa: BLE001
         grammar = set()
     try:

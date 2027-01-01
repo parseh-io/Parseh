@@ -35,14 +35,14 @@ lists that can change what the levels are.
 own favourites: the name *Tom* is among the commonest words of every
 language they have. A frequency list counts the words of film and
 television subtitles instead, and where one is installed the door ranks the
-words by it. **Get the frequency list…** says its size and the room left
+words by it. **Get the frequency list…**, in the card **What this deck needs**, says its size and the room left
 before anything is fetched (well under a megabyte), and the list comes from
 Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords),
 counted from OpenSubtitles 2018 of [OPUS](https://opus.nlpl.eu/), the subtitles of
 [www.opensubtitles.org](http://www.opensubtitles.org/) (CC BY-SA 4.0; the paper OPUS asks to be
 cited is on [Licences](../reference/licences.md)). Every language Parseh
-teaches has one; Arabic's dialects have none of their own, and the card
-says so. Once it is here the practice pack says it is behind: **Build it
+teaches has one; Arabic's dialects have none of their own, and **Where the
+levels come from** says so. Once it is here the practice pack says it is behind: **Build it
 again** ranks the words by the list. It is kept in `corpus/<code>.freq.txt`,
 for every pair of that language, and is never synced; Settings → Reading
 help has its row too, and **Remove** there takes it away (the pack then says

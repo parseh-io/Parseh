@@ -189,7 +189,8 @@ def _(t):
     s.doors.post("/words/api/build", W.pair("ca-en"))
     t.clock.move(60)
     t.eq(dictionary(s, "ca"), 1, "the dictionary came before the pack")
-    t.eq(s.doors.get("/words/api/state?code=ca&gloss=en").json["pack"]["state"], "current", "and the pack is built")
+    pack = s.doors.get("/words/api/state?code=ca&gloss=en").json["pack"]
+    t.eq((pack["state"], pack.get("why") or ""), ("current", ""), "and the pack is built")
 
 
 @test("a thin pair's pack without a network")

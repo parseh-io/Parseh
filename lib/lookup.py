@@ -737,6 +737,31 @@ def _peel(form, rule):
     return None
 
 
+_BY_EDGE = {}
+
+
+def _may_peel(form, affixes):
+    """The rules of `affixes` whose ending or beginning `form` has, in their own order: the only ones _peel can take off
+    it.  Turkish has six thousand, and asking each of them was most of the time a word took to look up (13 ms; a practice
+    pack asks for every word of its sentences)."""
+    got = _BY_EDGE.get(id(affixes))
+    if got is None or got[0] is not affixes or got[1] != len(affixes):
+        ends, starts = {}, {}
+        for i, rule in enumerate(affixes):
+            if rule.get("suffix"):
+                ends.setdefault(rule["suffix"], []).append(i)
+            if rule.get("prefix"):
+                starts.setdefault(rule["prefix"], []).append(i)
+        if len(_BY_EDGE) > 64:
+            _BY_EDGE.clear()
+        got = _BY_EDGE[id(affixes)] = (affixes, len(affixes), ends, starts,
+                                       sorted({len(x) for x in ends}), sorted({len(x) for x in starts}))
+    _rules, _n, ends, starts, e_lens, s_lens = got
+    at = {i for n in e_lens if n < len(form) for i in ends.get(form[-n:], ())}
+    at.update(i for n in s_lens if n < len(form) for i in starts.get(form[:n], ()))
+    return [affixes[i] for i in sorted(at)]
+
+
 def _letters(stem):
     """How long a stem is for a rule's `min_stem_length`: as the TEXT wrote it.  The nuqta the dictionary's spelling
     adds (_folded_variants: जातें tried as ज़ातें) is not counted, so ज़ात keeps the three letters of जात and is no
@@ -832,7 +857,7 @@ def _routes(word, L, depths=None):
             break
         nxt = []
         for form, why, path, prefixed, slot in frontier:
-            for rule in affixes:
+            for rule in _may_peel(form, affixes):
                 if rule.get("surface_only") and path:
                     continue
                 # FROM THE OUTSIDE IN.  A rule may carry a "slot", its place counted from the word's end
@@ -1712,7 +1737,7 @@ def _is_word(c, piece, L):
     return False
 
 
-def _segment(c, text, L, cutter=False):
+def _segment(c, text, L, cutter=False, alone=False):
     """Cut a chunk of an unspaced language into words.
 
     JAPANESE HAS NO WORD SEPARATOR, so `split_words` hands back the whole
@@ -1733,6 +1758,7 @@ def _segment(c, text, L, cutter=False):
     here costs an entry the reader can see is wrong, not a silent one.
     """
     cut = _cutter_words(text, L) if cutter else []
+    most = 10 ** 6 if alone else MAX_PIECES     # (an index has a long sentence's last words too)
     if cut:
         # THE LINE'S OWN CUTTER, where it is installed and the caller asks for it (`cutter`: lib/glossunits.py's
         # reading of a sentence; the look-up itself keeps the dictionary's own longest match, which is what finds
@@ -1742,13 +1768,17 @@ def _segment(c, text, L, cutter=False):
         # nobody knows; where every piece longest match finds is a word and the cutter's word is not (a long
         # compound, an inflection the rules do not reach), those pieces are asked instead.
         cut = _infix_joined(c, cut, L)
+        names = getattr(_CUTTING, "names", ())
         out = []
         for word in cut:
-            if len(out) >= MAX_PIECES:
+            if len(out) >= most:
                 break
             if not any(_keeps(ch) for ch in word):
                 continue
-            if word in _CUT_NAMES or _known(c, word):
+            # `alone` (an index of sentences, lib/corpus.py words_of): the names of THIS text and no other's, so that a
+            # sentence is cut the same whatever was cut before it (汤姆会 tagged a name once was one in every sentence
+            # after); and a word in Latin letters is not cut into the letters the dictionary has (Bob: b|o)
+            if word in (names if alone else _CUT_NAMES) or _known(c, word) or (alone and word.isascii()):
                 out.append(word)                # a name the cutter tagged is one word, known or not
                 continue
             # a word the dictionary has only through a rule (昨日本, by a counter's 本) or not at all: longest
@@ -1762,8 +1792,42 @@ def _segment(c, text, L, cutter=False):
                 return edges is not None and end not in edges
             out.extend(inner if inner and all(_is_word(c, p, L) and not (_only_name(c, p) and crosses(k))
                                               for k, p in enumerate(inner)) else [word])
-        return out[:MAX_PIECES]
-    return _greedy(c, text, L)
+        if alone and rules(L).get("fewest_words"):
+            out = _fewest(c, out, _greedy(c, text, L, most=most), L, names)
+        return out[:most]
+    return _greedy(c, text, L, most=most)
+
+
+def _fewest(c, cut, greedy, L, names=()):
+    """Two cuts of one text, the cutter's and longest match's, made one: between two places where both end a word, the one
+    that leaves fewer pieces unknown, then the one of fewer words, and the cutter's where they are equal (`fewest_words` of
+    lib/lang/<code>.lookup.json).  Longest match mends what the cutter made of words it did not know (修洗|衣機, so
+    修|洗|衣|機: 修|洗衣機); the cutter, what longest match took from the next word (不知|道: 不|知道).  Chinese only, as read blind
+    on 1,800 sentences: in Japanese the cutter alone is right more often."""
+    if "".join(cut) != "".join(greedy):
+        return cut
+
+    def spans(words):
+        n, out = 0, []
+        for w in words:
+            n += len(w)
+            out.append((n, w))
+        return out
+    a, b = spans(cut), spans(greedy)
+    out, i, j = [], 0, 0
+    for end in sorted({n for n, _w in a} & {n for n, _w in b}):
+        x, y = [], []
+        while i < len(a) and a[i][0] <= end:
+            x.append(a[i][1])
+            i += 1
+        while j < len(b) and b[j][0] <= end:
+            y.append(b[j][1])
+            j += 1
+        if x != y:
+            kx, ky = ((sum(1 for w in ws if w not in names and not _is_word(c, w, L)), len(ws)) for ws in (x, y))
+            x = y if ky < kx else x
+        out += x
+    return out
 
 
 def _infix_joined(c, cut, L):
@@ -1843,6 +1907,7 @@ def _cutter_words(text, L):
                     tagged = words.tagger_available(L.code)
                     raw = [(w, tag in ("nr", "ns", "nt", "nz")) for w, tag in words._chinese_words(text, R, tagged)]
             got = [w for w, _n in raw]
+            _CUTTING.names = {w for w, name in raw if name}
             for w, name in raw:
                 if name:
                     _CUT_NAMES.add(w)
@@ -1877,10 +1942,10 @@ def cut_name(word):
     return word in _CUT_NAMES
 
 
-def _greedy(c, text, L, longest=None):
+def _greedy(c, text, L, longest=None, most=MAX_PIECES):
     """Longest match, left to right (above), of at most `longest` characters a piece."""
     out, i, n = [], 0, len(text)
-    while i < n and len(out) < MAX_PIECES:
+    while i < n and len(out) < most:
         # punctuation is passed over, not emitted: a chunk's text is verbatim
         # and carries the source's own stops, and `、` reported as a word
         # nobody could find is noise in every Japanese cloud
@@ -2384,11 +2449,14 @@ def _and_the_word(c, one, L):
       first_after    the letters after which the ending is only a glide: the other word first, where the word as written
                      is no headword and no verb's form (آقای is آقا, not the old spelling آغا "eunuch"; خوای is "you want")
     Everywhere else the answers of today keep their place and it comes after them: measured on sentences of the public
-    collections, a word that is a headword means itself three to four times as often.  The counts are the sentence
-    collection's (corpus.py); with none installed it is given, and last.  One more than MAX_HITS at most.
+    collections, a word that is a headword means itself three to four times as often.  A hit added so says `beside`.
+    WITH AN ANALYZER it comes after every other (lookupassist.apply), and the sentence's reading is made without it
+    (lookupunits._units, `alone`): a treebank's model calls many an adjective in -ی a noun (شهری "urban", جنسی "sexual")
+    and its lemma would put شهر "city" first.  Read blind on 120 sentences, the right entry first: 74 so, 66 where the
+    part of speech decided, 65 where the lemma did.  The counts are the sentence collection's (corpus.py); with none installed it is given, and last.  One more than MAX_HITS at most.
     For a page only (lookupboth.panel): the glossing engine and the packs' builder keep their own reading."""
     rs = sys.modules.get("resolve")
-    if rs is None or not getattr(rs._ASKED, "panel", False) or one.get("kind") != "surface":
+    if rs is None or not getattr(rs._ASKED, "panel", False) or getattr(rs._ASKED, "alone", False) or one.get("kind") != "surface":
         return one
     hits = one.get("hits") or []
     w = _bare(one.get("word") or "", L)
@@ -2411,7 +2479,8 @@ def _and_the_word(c, one, L):
         glide = stem.endswith(tuple(how.get("first_after") or ("\0",))) and not any(h.get("pos") == "verb" for h in hits)
         first = min(tiers) > T_IS and (glide or n.get(stem, 0) >= how["first_when"] * max(
             [1] + [n.get(h["headword"], 0) for h in hits]) and not any(h.get("entry") in forms for h in hits))
-        found = [dict(h, note=rule.get("note") or "", _tier=min(tiers) - 0.5 if first else max(tiers) + 1) for h in found[:2]]
+        found = [dict(h, note=rule.get("note") or "", beside=True, _tier=min(tiers) - 0.5 if first else max(tiers) + 1)
+                 for h in found[:2]]
         one = dict(one, hits=(found + hits if first else hits + found)[:MAX_HITS + 1], tried=(one.get("tried") or []) + [stem])
     return one
 

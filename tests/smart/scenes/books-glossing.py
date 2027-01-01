@@ -161,6 +161,14 @@ for _name, _path, _more in (("book", BOOK + "/reader/", {}), ("video", "/youtube
         s.note("thing", path)
         s.opens(path)
     looks(go)
+
+    @scene("sending/%s, two computers, one silent" % _name, shelf="glossing")
+    def go(s, path=_path):
+        """Where it goes is asked at the press: the one chosen last does not answer, and another could do it."""
+        computer(s, app=True, partners=[dict(STUDY[0], reachable=False), {"name": "Kitchen computer", "can": True, "levels": ["dictionary"]}])
+        s.note("thing", path)
+        s.opens(path)
+    looks(go)
 for _name, _path, _more in (("book", "/books/add/", {}), ("video", "/youtube/add/", {}), ("video, YouTube there", "/youtube/add/", {"title": {"title": "图书馆", "channel": "Zhongwen Channel"}}),
                             ("app/video", "/m/videos/add/", {"app": True, "partners": STUDY}), ("app/book", "/m/books/add/", {"app": True, "partners": STUDY}),
                             ("app/book, no computer", "/m/books/add/", {"app": True}), ("library", "/books/", {}),

@@ -580,7 +580,9 @@ def _work(t):
             raise tasks.Stopped("Stopped: the sentences glossed are kept")
         h = sentence_hash(c, gloss, x)
         u = _unit(h, x, cut or [x], L)
-        got = glossing.gloss_units(L.code, gloss, [u], variety, {})     # one sentence a call: a shared record never
+        # (a text of a dictionary's entry is an item: glossing.py never says that somebody did its verb phrase)
+        item = {"item": True} if str(source or "").startswith("dictionary:") else {}
+        got = glossing.gloss_units(L.code, gloss, [u], variety, item)   # one sentence a call: a shared record never
         rec = _record_of(got[0], use, line, stamp)                      # depends on the others asked with it
         tr = _translation(L.code, gloss, x)
         if tr:

@@ -35,13 +35,14 @@ have changed the engine on the eve of a release.
 ## The tables
 
 <!-- languages:begin -->
-184 tables in 43 modules.
+185 tables in 44 modules.
 
 | module | table | fa | ar | it | ja | fr | de | tr | en | hi | es | zh | ca |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `lib/alignerpins.py` | `_PRE` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `lib/alignerpins.py` | `_ROWS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `lib/analysispins.py` | `UDPIPE_MODELS` | ● | ● | ● | · | ● | ● | ● | ● | ● | ● | · | ● |
+| `lib/corpus.py` | `CUT_RULES_FOR` | · | · | · | ● | · | · | · | · | · | · | ● | · |
 | `lib/decomposition.py` | `PREFERRED` | · | · | · | ● | · | · | · | · | · | · | ● | · |
 | `lib/dictdoor.py` | `NEEDS_ANALYZER` | · | ● | · | · | · | · | · | · | · | · | · | · |
 | `lib/getdict.py` | `DICT_RULES_FOR` | ● | · | · | ● | · | · | · | · | · | · | ● | · |

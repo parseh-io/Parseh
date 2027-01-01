@@ -1351,9 +1351,17 @@ button writes), `compounds` (`"parts"` where a compound is glossed as a
 whole with its parts, else a light verb), `noun_capitals` (true where every
 noun is written with a capital, German's: the Words door's pack then takes no
 such word for a name, and tells Macht from macht sentence by sentence),
+`characters_are_words` (true where the dictionary files a word of one
+character under "character", Chinese: that page is then the word's own),
+`meant_alone` (the small words that are a meaning by themselves where this is
+the language glosses are written in: also, why),
 `verb_phrase` (where the verb stands in a phrase in its dictionary form and how
 that form ends: lib/glossverbphrase.py glosses such a phrase as one, or marks
-it as doubtful where nothing here knows it; leave it out where the form is a finite one), `like`
+it as doubtful where nothing here knows it; `"item": true` where that form is a
+finite one, so that it is read only in a dictionary's item, with `subject`, the
+words that show a sentence; and, where this is the language glosses are written
+in, `subjects` and its companions: how a translator's made-up "they" is told
+and taken off), `like`
 (the related language it was started from). The pages learn a language's name from `/lib/langs.css`
 (`--tl-name`, beside `--tl-dir`). Two tables of the browser stay, FROZEN at
 the eleven of a0.6.0 because readers built before the record carried the
@@ -2219,7 +2227,10 @@ the same thing.
   the verb it must be to come before a verb's form, `first_after` the
   letters after which the ending is only a glide, so that the other word
   comes first unless the written one is a verb's form. A headword of its own
-  keeps its place, and the other word follows it. The glossing engine and the
+  keeps its place, and the other word follows it. With an analyzer chosen for
+  the look-up, the other word comes after all the others: its reading takes
+  many an adjective in -ی for a noun, and its lemma would put شهر "city"
+  before شهری "urban". The glossing engine and the
   packs' builder do not see it.
 
   The file's other keys say what the source's rows mean and cannot say

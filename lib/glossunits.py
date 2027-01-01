@@ -325,7 +325,7 @@ def _unit_grammar(code):
 class _Entries:
     """The dictionary's entries of several words, indexed by their pieces (folded), read once per language."""
 
-    def __init__(self, code, table=False):
+    def __init__(self, code, table=False, written=""):
         L = languages.get_or_default(code)
         self.L = L
         self.entry = {}                         # id -> (headword, pos, pieces folded)
@@ -352,10 +352,6 @@ class _Entries:
         for oid, head, kind, pos in _own_multiword(code):
             self._add(("own", oid), head, _own_pos(kind, pos), seen,
                       split=OWN_SPLIT)
-        # WRITTEN ENTRIES (lane `dict`'s trial, lib/written.py): the heads written once for what no source gives, one
-        # more list read as a dictionary's, keyed ("written", head); nothing at all while its switch is off
-        for head, pos in _written_multiword(code):
-            self._add(("written", head), head, _written_pos(pos), seen, split=OWN_SPLIT)
         # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
         # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
         # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
@@ -367,6 +363,11 @@ class _Entries:
         for head in (_table_multiword(code) if table else ()):
             self._add(("table", head), head, "verb" if _ends_in_verb(code, head) else "phrase", seen,
                       split=OWN_SPLIT)
+        # WRITTEN ENTRIES (lib/written.py): one more list read as a dictionary's, keyed ("written", head); only under a
+        # Guard, whose caller confirms each such unit against a translation of the sentence; last, so that a head
+        # another source gives is read as it was
+        for head, pos in (_written_multiword(code, written) if written else ()):
+            self._add(("written", head), head, _written_pos(pos), seen, split=OWN_SPLIT)
 
     def _article(self, piece):
         c = lookup._conn(self.L.code)
@@ -587,26 +588,18 @@ def _written_pos(pos):
     return UPOS_POS[pos][0] if pos in UPOS_POS and pos != "PROPN" else "name" if pos == "PROPN" else pos
 
 
-def _written_multiword(code):
-    """The written entries of several words for this language, any learner's language: [(head, pos)], nothing where
-    lib/written.py is absent, its switch off or no file is there."""
+def _written_multiword(code, gloss):
+    """The pair's written entries of several words: [(head, pos)], nothing where its switch is off or no file is there."""
     try:
         import written
     except ImportError:
         return ()
     try:
-        if not written.WRITTEN_ENTRIES or not written.DIR or not os.path.isdir(written.DIR):
-            return ()
-        out, L = {}, languages.get_or_default(code)
-        for name in sorted(os.listdir(written.DIR)):
-            if not (name.startswith(L.key + "-") and name.endswith(".written.tsv")):
-                continue
-            gloss = name[len(L.key) + 1:-len(".written.tsv")]
-            table = written.heads(code, gloss) if hasattr(written, "heads") else written._table(code, gloss)
-            for rows in table.values():
-                for r in rows:
-                    if OWN_SPLIT.search(r["head"].strip()):
-                        out.setdefault(r["head"].strip(), r.get("pos") or "")
+        out = {}
+        for rows in written.heads(code, gloss).values():
+            for r in rows:
+                if OWN_SPLIT.search(r["head"].strip()):
+                    out.setdefault(r["head"].strip(), r.get("pos") or "")
         return sorted(out.items())
     except Exception:           # a broken file is no file
         return ()
@@ -614,8 +607,8 @@ def _written_multiword(code):
 
 # THE GRAMMAR LANE'S COMPOUND PREPOSITIONS (glossgrammar.compounds: به صورت, در مورد, के लिए, على الرغم من, à cause
 # de), rows of the language's own grammar data where no dictionary gives the unit: one more list of heads, keyed
-# ("grammar", head).  Off until the grammar lane's rows are measured; off, byte for byte the same.
-GRAMMAR_COMPOUNDS = False
+# ("grammar", head).  On since a0.8.11 (docs/glossing.md: 72 passages, 71 better, 1 worse); off, as before.
+GRAMMAR_COMPOUNDS = True
 
 
 def _grammar_compounds(code):
@@ -666,11 +659,6 @@ def _sources_stamp(code):
         out.append(tableheads.stamp(code))
     except Exception:
         out.append("")
-    try:
-        import written
-        out.append("w:%s" % written.DIR if written.WRITTEN_ENTRIES else "")
-    except Exception:
-        out.append("")
     out.append("g:%d" % len(_grammar_compounds(code)) if GRAMMAR_COMPOUNDS else "")
     return tuple(out)
 
@@ -679,6 +667,11 @@ def _sources_stamp(code):
 # a translation of the sentence (core's guard, translation_guard=True); a bare read joins none, whatever
 # tableheads.READ says, and is the same byte for byte as with the switch off
 _GUARD = contextvars.ContextVar("glossunits_translation_guard", default=False)
+# A Guard given as `translation_guard` lets the pair's written entries of several words join too (lib/written.py), less
+# the heads in `refused`: those the caller found no translation of the sentence to say.  A plain True joins none of them.
+# `readings`: {(word index, headword)} a word is read as, where a translation of the sentence decides between the
+# readings of its spelling (other_readings, glossing._units_confirmed)
+Guard = collections.namedtuple("Guard", "gloss refused readings", defaults=(frozenset(), frozenset()))
 
 
 def _entries(code):
@@ -688,10 +681,14 @@ def _entries(code):
     table = _GUARD.get()
     with _ENTRIES_LOCK:
         stamp = _sources_stamp(code)
-        key = (L.key,) + ((stamp[0] if table else ""),) + stamp[1:]
+        gloss = table.gloss if isinstance(table, Guard) else ""
+        if gloss:
+            import written
+        key = (L.key,) + ((stamp[0] if table else ""),) + stamp[1:] + (
+            (gloss, written.stamp_part(L.code, gloss)) if gloss else ())
         got = _ENTRIES.get(key)
         if got is None:
-            got = _ENTRIES[key] = _Entries(code, table=bool(table and stamp[0]))
+            got = _ENTRIES[key] = _Entries(code, table=bool(table and stamp[0]), written=gloss)
         return got
 
 
@@ -1369,6 +1366,7 @@ def _fa_light_glued(code, w, L):
 
 FA_MARKS = re.compile("[\u064b-\u0652\u0670]")     # the vowel marks, tanwin, tashdid and sukun a Persian book writes
 FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
+FA_FUTURE_PREVERBS = ("بر", "باز", "در", "فرو", "فرا", "وا")     # a verb's own first part, before its future's خواهم
 FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
 چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
 
@@ -1434,8 +1432,8 @@ def _fa_prep_glued(code, w, L, got):
         k = letters[n][0] if n < len(letters) else len(w)
         return k
 
-    cut = None
-    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True):
+    cut = next((len(p) for p in FA_FUTURE_PREVERBS if re.fullmatch(p + "ن?خواه(م|ی|د|یم|ید|ند)", bare)), None)
+    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True) if cut is None else ():      # (برخواهم گشت: بر + خواهم)
         if bare.startswith(p):
             rest = w[at(len(p)):].lstrip("\u200c")
             if len(bare) - len(p) >= (3 if p == "ب" else 2) and nominal(rest, p):
@@ -2260,7 +2258,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     """(`translation_guard`: the caller confirms every translation-table unit against a translation of the
     sentence, so those heads may join; without it none does.)"""
     _fresh_dictionaries()
-    token = _GUARD.set(bool(translation_guard))
+    token = _GUARD.set(translation_guard)
     try:
         return _read(code, sentence, analysis, register, gloss, endings, _keep, names, bounds)
     finally:
@@ -2380,6 +2378,11 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             _choose_lemma(code, w, words, R, L, gram, register)
             if w.get("_vowels"):
                 _ar_vowels_choose(w, strict)
+    for i, head in sorted(getattr(_GUARD.get(), "readings", ())):
+        if i < len(words) and not words[i].get("_name"):
+            hit = _reading_hit(code, words[i], head, register, L)
+            if hit is not None:
+                _front(words[i], hit, L)
     if L.script == "devanagari":
         for w in words:
             _nuqta_first(w)
@@ -2397,6 +2400,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                     w["lemmas"] = list(dict.fromkeys([own[0]["headword"]] + list(w.get("lemmas") or ())))
                     w["pos"] = own[0].get("pos") or w.get("pos")
         _fa_glide_nouns(code, words, register)
+    _future_verbs(code, words, register, L)
+    _participle_verbs(code, words, register, L)
     for w in words:
         if w["never_gloss"] and L.code == "fa" and w["fold"] == "دیگر" and any(
                 re.match(r"ن(?!ه$)\S{2,}", x["fold"]) and (x.get("pos") == "verb" or any(h.get("pos") == "verb" for h in x.get("_hits") or ())) or x["fold"].startswith("نمی")
@@ -2526,22 +2531,23 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         present |= w.get("_exact") or set()
     place_all = R.get("_place", ())
     cands = set()
-    if R.get("ezafe"):
-        # (the ezafe's object, below, holds a noun by spellings no key carries: there every entry with a piece in
-        # the sentence is asked)
-        for ks in keys:
-            for k in ks:
-                cands.update(ents.by_piece.get(k, ()))
-    else:
-        # ONLY THE ENTRIES ONE OF WHOSE SPELLINGS HAS EVERY PIECE IN THE SENTENCE, found by each spelling's rarest
-        # piece: a piece as common as le, de, la made every entry holding it a candidate (18,000 a French sentence)
-        rare = ents.rarest()
-        for p in present:
-            cands.update(e for e, n in rare.get(p, ()) if n <= present)
+    refused = getattr(_GUARD.get(), "refused", ())      # the written heads no translation of the sentence says (Guard)
+    # ONLY THE ENTRIES ONE OF WHOSE SPELLINGS HAS EVERY PIECE IN THE SENTENCE, found by each spelling's rarest
+    # piece: a piece as common as le, de, la made every entry holding it a candidate (18,000 a French sentence)
+    rare = ents.rarest()
+    for p in present:
+        cands.update(e for e, n in rare.get(p, ()) if n <= present)
+    if R.get("ezafe") and any(w["fold"] in markers for w in words):
+        # (the ezafe's object, below, holds a noun by spellings no key carries: where the object marker stands, every
+        # verb entry whose verb is in the sentence is asked too)
+        for k in set().union(*keys):
+            cands.update(e for e in ents.by_piece.get(k, ()) if ents.entry[e][1] == "verb" and ents.entry[e][2][-1] == k)
     # in a fixed order, the bilingual dictionary's first: of two entries equal in everything (hoşuna gitmek, the
     # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
     for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):
         head, pos, _first = ents.entry[eid]
+        if isinstance(eid, tuple) and eid[0] == "written" and head in refused:
+            continue
         matched = []
         for spelled in ents.spellings.get(eid, (_first,)):
             if any(p not in present and p not in place_all for p in spelled):
@@ -2622,6 +2628,17 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             fit = 1 if not R.get("stem_fit") or pos != "verb" else \
                 int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_pieces[-1], L)))
             pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", _attested(head, packs, words, chosen, L)), u))
+
+    if L.code == "fa":              # THE FUTURE PARTS A VERB FROM ITS OWN FIRST PART (بر خواهم گشت: برگشتن, to return)
+        for a, b, v in zip(words, words[1:], words[2:]):
+            if a["fold"] in FA_FUTURE_PREVERBS and re.fullmatch("ن?خواه(م|ی|د|یم|ید|ند)", b["fold"]) and not (
+                    a.get("_stop") or b.get("_stop")):
+                hit = _reading_hit(code, dict(v, _hits=[], _parse=None), a["fold"] + v["fold"] + "ن", register, L)
+                if hit is not None and (hit.get("pos") or "") == "verb":
+                    got = _unit(_kind("verb"), "lexical", [a["i"], v["i"]], words, head=hit["headword"],
+                                entry=hit.get("entry"), pos="verb", source="dictionary", check="written", sure=True,
+                                apart=True, note="parted by its future")
+                    pool.append(((3, True, 1, 1, 0, True, False), got))
 
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
@@ -3743,6 +3760,54 @@ def _tr_longest(w, hits, L):
     return best[2] if first is None or best[0] < first else None
 
 
+def _participle_verbs(code, words, register, L):
+    """THE PARTICIPLE BEFORE ITS AUXILIARY (the grammar data's `passive`, Persian شدن, or a form of بودن) is its verb's,
+    also where the dictionary has it as a noun (نوشته شد «was written», no «writing»; نوشته است «has written»); never
+    one it has as an adjective (خسته شد «became tired»; before بودن the parse says which: گذشته است «has passed»), one
+    the parse calls a noun before بودن, or one counted (یک نوشته است «is a writing»)."""
+    import glossgrammar
+    become = glossgrammar.table(code)["data"].get("passive")
+    for w in words if become else ():
+        k = w["i"] + 1
+        if k < len(words) and re.match("ن?خواه(م|ی|د|یم|ید|ند)$", words[k]["fold"]):
+            k += 1
+        hits = w.get("_hits") or []
+        if k >= len(words) or w["_stop"] or w.get("_name") or not w["fold"].endswith("ه") or not hits or \
+                (hits[0].get("pos") or "") not in ("noun", "adj", "verb"):
+            continue
+        heads = {h.get("headword") or "" for h in words[k].get("_hits") or ()}
+        if (hits[0].get("pos") or "") == "verb":
+            w["_participle"] = bool({become, "بودن"} & heads) or words[k]["fold"] in FA_COPULA
+            continue
+        if any((h.get("pos") or "") == "adj" for h in hits) and (become in heads or not any(
+                (x.upos or "") == "VERB" for x in w.get("_parse") or ())):
+            continue
+        if become not in heads and ("بودن" not in heads and words[k]["fold"] not in FA_COPULA or any(
+                (x.upos or "") == "NOUN" for x in w.get("_parse") or ()) or w["i"] and words[w["i"] - 1]["fold"] == "یک"):
+            continue
+        verb = _reading_hit(code, dict(w, _parse=None), w["fold"][:-1] + "ن", register, L)
+        if verb is not None and (verb.get("pos") or "") == "verb":
+            _front(w, verb if verb in hits else dict(verb, note="participle past"), L)
+            w["_participle"] = True
+
+
+def _future_verbs(code, words, register, L):
+    """THE VERB OF A FUTURE MADE WITH A VERB OF WANTING (the grammar data's `future`, Persian خواستن): after خواهم the
+    past stem is the verb, also where the dictionary has those letters as a noun only (خواهم برگشت «I will return», no
+    «return»; دریافت «receipt», درگذشت «death»).  Never after می‌خواهم, whose خواه is no first letter."""
+    import glossgrammar
+    wanting = glossgrammar.table(code)["data"].get("future")
+    for a, w in zip(words, words[1:]) if wanting else ():
+        if a.get("_stop") or w.get("_name") or not re.match("ن?خواه", a["fold"]) or \
+                ((a.get("_hits") or [{}])[0].get("headword") or "") != wanting or \
+                any((h.get("pos") or "") == "verb" for h in w.get("_hits") or ()):
+            continue
+        hit = _reading_hit(code, dict(w, _hits=[], _parse=None), w["fold"] + "ن", register, L)
+        if hit is not None and (hit.get("pos") or "") == "verb":
+            _front(w, hit, L)
+            w["never_gloss"] = False
+
+
 def _fa_glide_nouns(code, words, register):
     """A NOUN AND ITS EZAFE'S GLIDE THAT THE DICTIONARY ALSO HAS AS A WORD OF ITS OWN (پای او: پا + ی «his foot», no
     «pie»; تایِ نامه: تا + ی «the fold of the letter», no «Thai»): where a word follows it in the same phrase, the
@@ -3875,6 +3940,53 @@ def _front(w, h, L):
     if head:
         w["lemmas"] = [head] + [x for x in w["lemmas"] if x != head]
     w["pos"] = h.get("pos") or ""
+
+
+NOMINAL = ("noun", "adj")
+
+
+def _reading_hit(code, w, head, register, L):
+    """The look-up's hit of the word that has the headword `head`, else the dictionary's own entry of `head` (a lemma
+    only the parse gives), of the parse's part of speech first; None where the dictionary has none."""
+    fold = lookup._fold(head, L)
+    want = UPOS_POS.get(((w.get("_parse") or [None])[0] and w["_parse"][0].upos) or "", ())
+    for hits, own in ((w.get("_hits") or (), True), (_looked_up(code, head, register).get("hits") or (), False)):
+        got = [h for h in hits if lookup._fold(h.get("headword") or "", L) == fold and
+               (h.get("pos") or "") not in NAME_POS + ("character",)]
+        if got:
+            best = next((h for h in got if (h.get("pos") or "") in want), got[0])
+            return best if own else dict(best, note="", spoken={})
+    return None
+
+
+def other_readings(code, sentence, unit, analysis=None, variety=None, register=None, names=None, bounds=None, guard=False):
+    """THE OTHER READINGS OF A WORD that is a unit alone -> (its index, [(headword, contested)]): the headwords of one
+    word the look-up or the parse gives its spelling beside the one chosen, of the parse's part of speech (a noun and an
+    adjective are one here: خوشبخت, خوشبختی).  `contested`: the look-up's own readings are all verbs where the parse
+    has none (or the other way) and this one is the parse's own lemma (سرش: سرشتن's form by the table, سر + his by the
+    parse)."""
+    L = languages.get_or_default(code)
+    r = _kept(code, sentence, analysis, variety, register, names, bounds, guard)
+    w = next((w for w in (r or {}).get("words") or () if w["at"] == unit["span"][0]), None)
+    if w is None or not w.get("_parse") or w.get("_name") or w["grammar"] or w["never_gloss"]:
+        return None, []
+    want = UPOS_POS.get(w["_parse"][0].upos if w["_parse"][0].upos in ("NOUN", "ADJ", "VERB", "ADV", "PRON") else "", ())
+    want = NOMINAL if set(want) & set(NOMINAL) else want
+    hits = w.get("_hits") or []
+    mine = unit.get("lemma") or ""
+    plem = {lookup._fold(x, L) for x in _parse_lemmas(code, w)}
+    other = NOMINAL if "verb" in want else ("verb",)
+    none_fits = bool(hits) and all((h.get("pos") or "") in other for h in hits)
+    out = []
+    for head in dict.fromkeys(w["lemmas"]):
+        if not head or head == mine or " " in head:
+            continue
+        hit = _reading_hit(code, w, head, register, L)
+        if hit is None or (hit.get("pos") or "") not in want:
+            continue
+        fold = lookup._fold(hit.get("headword") or "", L)
+        out.append((hit["headword"], none_fits and fold in plem and fold[:2] == w["fold"][:2]))
+    return w["i"], out
 
 
 def _stem_fits(form, verb):
@@ -5164,27 +5276,33 @@ def _fa_shodan(code, words, by_id, L, gram):
     """A FORM OF شدن ON THE WORD BEFORE IT (خاموش شد, مجبور شده, تقویت شود: the parse's copula, its lemma wrongly
     کرد#کن): one compound verb X شدن where a dictionary has X شدن, or X کردن (then X شدن as its passive,
     _fa_passive_of); a word no dictionary has with either stays itself and شدن «become» (معلم شد)."""
+    import glossgrammar
+    wanting = glossgrammar.table(code)["data"].get("future")
     out = []
     for w in words:
         i = w["i"]
         if i == 0 or not any((h.get("headword") or "") == "شدن" for h in w.get("_hits") or ()):
             continue
-        prev = words[i - 1]
+        k = i - 1
+        if i > 1 and wanting and re.match("ن?خواه", words[k]["fold"]) and any(
+                (h.get("headword") or "") == wanting for h in words[k].get("_hits") or ()):
+            k = i - 2                               # (the future's word between them: انتخاب خواهیم شد)
+        prev = words[k]
         if prev.get("_stop") or not prev["_parse"] or gram.get(prev["fold"]) or not _a_word_of(prev, L):
             continue
-        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == i - 1
+        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == k
                    for pw in w["_parse"]):
             continue
         if not any((x.upos or "") in ("ADJ", "NOUN") for x in prev["_parse"]):
             continue
-        head, eid = _parse_head(code, words, [i - 1, i], by_id)
+        head, eid = _parse_head(code, words, [k, i], by_id)
         if not head.endswith(" شدن"):
             continue
         if eid is None:
             eid = _fa_entry_id(code, head)          # (the own Wiktionary's X شدن)
         if eid is None and _fa_entry_id(code, head[:-len("شدن")] + "کردن") is None:
             continue
-        u = _unit("compound verb", "lexical", [i - 1, i], words, head=head, entry=eid, pos="verb",
+        u = _unit("compound verb", "lexical", [k, i], words, head=head, entry=eid, pos="verb",
                   source="parse" if eid is None else "parse+dictionary", check="parse", relation="cop",
                   sure=eid is not None)
         out.append(_fa_passive_of(code, u))
@@ -5465,6 +5583,8 @@ def _perfect(code, words):
         if k >= len(words) or w["_stop"]:
             continue
         g = words[k]["fold"].replace("\u200c", "")
+        if re.match("ن?خواه(م|ی|د|یم|ید|ند)$", g) and k + 1 < len(words):
+            k += 1              # کشته خواهد شد: the future's word between
         if any((h.get("headword") or "") == "شدن" for h in words[k].get("_hits") or ()) and head != "شدن":
             w["_perf"] = ("passive", None)
             continue        # شدن's own form names the tense: شده بود, below
@@ -5477,6 +5597,8 @@ def _perfect(code, words):
             tense, who = "perfect", FA_COPULA[g]
         if tense is None:
             continue
+        if (w["_hits"][0].get("pos") or "") in ("noun", "adj"):
+            continue        # (یک نوشته است: a writing, and «is»; خسته است: is tired)
         w["_perf"] = (tense, who)
         words[k]["_perf"] = ("aux", None)
         out.append(_unit("verb group", "phrase", [i, k], words, head=head, pos="verb", source="rule",
@@ -5762,7 +5884,7 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, _analysis_key(code, analysis), register or "",
-         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard),
+         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), guard,
          (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS))
     with _READS_LOCK:
         if k in _READS:
@@ -5881,6 +6003,8 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             out[-1]["note"] = w.get("_via") or ""
         elif hit and w.get("_via", "").endswith("(no dictionary lists the form)"):
             out[-1]["note"] = w["_via"]
+        if w.get("_participle"):
+            out[-1]["participle"] = True    # (its verb's, whatever noun is spelled the same: نوشته شد)
         if _passive(w, words, L):
             # THE PASSIVE (`voice`): the gloss says the lemma's meaning in the passive; the entry stays the lemma's.
             # Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»), `voice_in_entry`: its
@@ -5892,6 +6016,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
         out = _en_periphrastic(code, out, L)
+    out = _held_compounds(code, out)
     if L.code == "hi":
         out = _hi_auxiliaries(code, out, words, L)
     _grade(code, out, words, lex, L)
@@ -6071,12 +6196,14 @@ def _hi_auxiliaries(code, out, words, L):
             for aux, shape, key, meaning in HI_AUXILIARIES:
                 if aux not in heads:
                     continue
-                verb = _hi_verb_of(by_at, res[k - 1], shape, L)
+                v = res[k - 1]
+                last = dict(v, words=v["words"][-1:], span=v["pieces"][-1]) if v["kind"] == "compound-verb" else v
+                verb = _hi_verb_of(by_at, last, shape, L)
                 if verb is None:
                     continue
-                v = res[k - 1]
-                res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
-                                  kind="word")
+                if last is v:           # (a compound keeps its own entry: इस्तीफ़ा देना | पड़ा, "to resign" | had to)
+                    res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
+                                      kind="word")
                 res[k] = dict(u, kind="grammar", lemma=key, entry=_entry_of(None, key), source="rule", sure=True,
                               note=meaning)
                 break
@@ -6095,6 +6222,46 @@ def _hi_auxiliaries(code, out, words, L):
                 hit = _hi_entry("देना", "verb")
                 if hit:
                     res[k] = dict(res[k], lemma="देना", entry=_entry_of(hit.get("entry"), "देना"), kind="word")
+    return res
+
+
+def _held_compounds(code, out):
+    """A COMPOUND POSTPOSITION WHOSE FIRST WORD THE WORD BEFORE HOLDS (the grammar data's `holds`; Hindi: उनके is "of
+    them", so उनके बारे में has the के of के बारे में "about" in itself): what stands after is that compound, with its
+    entry, and not its words one by one (बारे "time", लिए "to take").  The possessive stays a unit of its own.  A unit
+    that reaches further (साथ आया: to come along) is left as it is."""
+    import glossgrammar
+    c = lookup._conn(code)
+    try:
+        holds = glossgrammar.table(code)["data"].get("holds") or {}
+    except Exception:           # noqa: BLE001  no table: nothing held
+        holds = {}
+    if not holds or c is None:
+        return out
+    first = {f: w for w, forms in holds.items() for f in forms}
+    res, k = [], 0
+    while k < len(out):
+        u = out[k]
+        res.append(u)
+        k += 1
+        held = first.get(u["words"][-1])
+        if not held or u["kind"] == "name":
+            continue
+        for n in (3, 2, 1):             # the longest: के बारे में before के बारे
+            us = out[k:k + n]
+            words = [w for x in us for w in x["words"]]
+            if len(us) < n or len(words) > 3 or any(x["kind"] == "name" for x in us):
+                continue
+            head = " ".join([held] + words)
+            row = c.execute("SELECT id FROM entry WHERE headword = ? AND pos = 'postp' LIMIT 1", (head,)).fetchone()
+            if row:
+                pieces = [list(p) for x in us for p in x["pieces"]]
+                res.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": "phrase", "lemma": head,
+                            "entry": _entry_of(row[0], head), "checked": "dictionary", "words": words,
+                            "sort": "set phrase", "sure": True, "source": "dictionary", "relation": "",
+                            "attested": False, "certainty": "exact"})
+                k += n
+                break
     return res
 
 
@@ -6278,7 +6445,7 @@ def groups(code, sentence, analysis=None, variety=None, register=None, names=Non
     got = _kept(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     if not got:
         return []
-    us = units(code, sentence, analysis, variety, register, names, bounds)
+    us = units(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     at = {tuple(p): k for k, u in enumerate(us) for p in u["pieces"]}
     words = got["words"]
     out = []
@@ -6317,7 +6484,7 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
         norm = unicodedata.normalize("NFC", sentence)
         aid = _analysis_key(code, analysis)
         with _READS_LOCK:
-            found = sorted((b != want_b, (bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
+            found = sorted((b != want_b, bool(b or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
                            in enumerate(_READS.items())
                            if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm,
                                                             (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS)))

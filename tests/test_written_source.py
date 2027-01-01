@@ -96,8 +96,8 @@ class TheSource(Sandbox):
         self.assertTrue(rows)                       # the pilot's prose, a table with no collection named
         for r in rows[:5]:
             got = [e for e in owndict.entries("fa", r["head"], written=True, via_forms=False)
-                   if e["source"] == "fa.written-en"]
-            self.assertTrue(got, r["head"])
+                   if e["source"] == "fa.written-en" and str(e["id"]).endswith(str(writtensource.entry_id(r)))]
+            self.assertTrue(got, r["head"])     # the row's own entry: the head may have another, with a credited example
             self.assertTrue(all(not s["cited"] for e in got for s in e["senses"]), r["head"])
 
     def test_a_form_says_whose(self):
