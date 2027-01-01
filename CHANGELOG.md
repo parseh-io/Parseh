@@ -1,5 +1,23 @@
 ## [a0.8.11] - unreleased
 ### Added
+- Written entries (AI model): Chinese and Catalan too, Persian's nearly three times as many, Japanese nearly twice; the guide says how far each goes
+- Words: a backup for yourself, an export for other people; Words, Texts and the rest in the backup of everything
+- Words: one card says what a deck needs, with "Get everything", and how long a build takes before it starts
+- Words: an AI assistant reviews the meanings a deck is least sure of, and its corrections stay
+- A tapped word says how it is read in its sentence, and when that is only the most likely
+- Texts: a tapped word goes to your words, a part goes to the review, and a text shared to the app is read there
+- For whoever makes ready-made practice packs: one command builds, tries and publishes a pair (in the guide)
+### Changed
+- Written entries correct a wrong meaning of the dictionary in the glosses, in all seven languages that have them
+- Glossing: one-character Chinese words, prepositions of several words, Persian futures, passives and "not" get the right meaning more often
+- Words: first meanings are those the sentences use; Chinese and Japanese are cut into real words, written phrases too (Rebuild)
+- Books, videos and texts: a cut never parts an expression, a name or an abbreviation
+### Fixed
+- Dictionary, Chinese: a simplified character opens its common word (后 is "after", not the queen)
+- Words: a German deck whose build ended with an error is built; a Japanese or Chinese one no longer takes hours to align
+- App and phone: held sideways, no text lies under the camera's notch; the guide's top buttons can be pressed
+- App and phone: a long shelf does not move under your finger as it opens
+- Two Parseh open on one folder no longer undo each other's answers in Words
 
 ## [a0.8.10] - 2027-01-01
 ### Changed
