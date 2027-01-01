@@ -278,7 +278,7 @@
       var facts = [];
       if (item.ids.length === 1) facts.push('score ' + score(w));
       if (w.low_asr_score) facts.push('⚠ low score');
-      if (w.dictionary_miss) facts.push('◇ not in the dictionary');
+      if (w.dictionary_miss) facts.push('◇ not in the dictionary' + (w.near_name ? ', and “' + w.near_name + '” is written more often' : ''));
       heard.appendChild(document.createTextNode(' · ' + facts.join(' · ')));
       box.appendChild(heard);
       if (item.kind === 'change' || (item.kind === 'unsure' && item.candidates.length)) {

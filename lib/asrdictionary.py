@@ -3,9 +3,16 @@
 
 Dictionary absence/failure and punctuation never mean an unknown word. A miss
 is a review cue, not an assertion that a name or rare word is incorrect.
+
+A NAME IS NO MISTAKE FOR NOT BEING IN A DICTIONARY (a0.8.11): a word it lacks that the glosser's own reading takes for
+a name -- lib/glossunits.py, with the names the transcript repeats (glossing._repeated_names), or a capital inside a
+sentence -- is counted as "name" and not as a miss, so the check does not list it.  A name that may itself be misheard
+is still offered: by Whisper's own low score, as any word is, and where the same transcript writes one much like it
+more often (Canelli nine times, Kanelli once): that one stays a miss and says which (`near_name`).
 """
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 import threading
+import traceback
 import unicodedata
 
 
@@ -16,6 +23,28 @@ def lexical(text):
 def form(text):
     return "".join(c for c in unicodedata.normalize("NFC", text).casefold()
                    if unicodedata.category(c)[0] in "LNM")
+
+
+def name_form(text):
+    """A name as it is compared with another: its letters before an apostrophe's ending (Tom'un, Ziri's: Tom, Ziri)."""
+    for mark in "'’":
+        head = text.strip("'’\"“”").split(mark)[0]
+        if len(form(head)) > 1:
+            text = head
+    return form(text)
+
+
+def near(a, b):
+    """Are these two spellings of one name: a letter apart, two in a long name?  One that only goes on where the
+    other stops is the same name with an ending (Mary, Marye)."""
+    if a == b or min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 2 or a.startswith(b) or b.startswith(a):
+        return False
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        last, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (x != y))
+    return row[-1] <= (2 if min(len(a), len(b)) >= 8 else 1)
 
 
 def spoken_of(s):
@@ -101,7 +130,7 @@ class Resolver:
         return result
 
     def enrich(self, evidence, cancelled=lambda: False):
-        counts = {"found": 0, "missing": 0, "unavailable": 0, "failed": 0, "not-word": 0}
+        counts = {"found": 0, "missing": 0, "unavailable": 0, "failed": 0, "not-word": 0, "name": 0}
         for segment in evidence["segments"]:
             words = segment["words"]
             for i, word in enumerate(words):
@@ -112,5 +141,69 @@ class Resolver:
                 word["dictionary_state"] = result["state"]
                 word["dictionary_miss"] = result["state"] == "missing"
                 counts[result["state"]] += 1
+        if counts["missing"]:
+            if cancelled():
+                return False
+            named = self.names(evidence, cancelled)
+            if named is None:
+                return False
+            counts["name"], counts["missing"] = named, counts["missing"] - named
         evidence["dictionary"] = dict(counts, language=self.language)
         return True
+
+    def names(self, evidence, cancelled=lambda: False):
+        """The misses that are names, taken off the misses -> how many (None: cancelled).  Anything that goes wrong
+        leaves every miss a miss."""
+        try:
+            return self._names(evidence, cancelled)
+        except Exception:               # noqa: BLE001  the check is the worse for it, never lost
+            traceback.print_exc()
+            return 0
+
+    def _names(self, evidence, cancelled):
+        import glossing
+        import glossunits
+        import languages
+        L = languages.get_or_default(self.language)
+        cased = L.script in glossing.CASED_SCRIPTS and not L.noun_capitals
+        rows = []                       # (the words of a segment that has a miss, where each stands, its text)
+        for segment in evidence["segments"]:
+            if not any(w["dictionary_miss"] for w in segment["words"]):
+                continue
+            text, local, places = segment["text"], 0, []
+            for w in segment["words"]:
+                at = text.find(w["text"], local) if w["text"] else -1
+                places.append((at, at + len(w["text"])))
+                local = places[-1][1] if at >= 0 else local
+            rows.append((segment["words"], places, text))
+        if cancelled():
+            return None
+        said = glossing._repeated_names(L.code, L.key.partition(".")[2] or None,
+                                        [{"key": i, "sentence": r[2]} for i, r in enumerate(rows)])
+        capitals, found = set(), []
+        for words, places, text in rows:
+            if cancelled():
+                return None
+            units = glossunits.units(self.language, text, register="spoken", names=said or None)
+            for w, (a, b) in zip(words, places):
+                if not w["dictionary_miss"] or a < 0:
+                    continue
+                u = next((u for u in units if any(p[0] < b and a < p[1] for p in u["pieces"])), None)
+                named = bool(u and u["kind"] == "name" and
+                             (u.get("sure") or u.get("certainty") != "guessed" or cased))
+                first = next((k for k in range(a, b) if text[k].isalnum()), a)
+                if cased and text[first].isupper() and glossunits._inside(text, first):
+                    capitals.add(name_form(w["text"]))
+                found.append((w, named))
+        names = [w for w, named in found if named or name_form(w["text"]) in capitals]
+        times = Counter(name_form(w["text"]) for w in names)
+        n = 0
+        for w in names:
+            own = name_form(w["text"])
+            other = next((o for o, k in times.most_common() if k > times[own] and near(own, o)), None)
+            if other:
+                w["near_name"] = next(x["text"] for x in names if name_form(x["text"]) == other).strip(".,;:!?…\"«»“”()")
+                continue
+            w["dictionary_state"], w["dictionary_miss"] = "name", False
+            n += 1
+        return n

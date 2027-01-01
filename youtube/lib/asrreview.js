@@ -391,7 +391,9 @@
       if (retry) { var remaining = retryWords(); retry.textContent = 'Retry remaining suspect words (' + remaining.length + ')'; retry.hidden = !result.review.result || result.review.last_method === 'whisper-second'; var configured = result.review.choice === 'likelihood' && !!(config && config.likelihood && config.likelihood.available); retry.disabled = phase !== 'review' || !remaining.length || (result.review.choice !== 'external' && !configured); }
       var all = Object.keys(words), low = all.filter(function (id) { return words[id].low_asr_score; }).length;
       var missing = all.filter(function (id) { return words[id].dictionary_miss; }).length;
+      var named = all.filter(function (id) { return words[id].dictionary_state === 'name'; }).length;
       if (summary) summary.textContent = plural(low, 'low-score word', 'low-score words') + ' · ' + plural(missing, 'dictionary miss', 'dictionary misses') + ' · ' +
+        (named ? plural(named, 'name the dictionary does not have', 'names the dictionary does not have') + ' (not listed) · ' : '') +
         plural(Object.keys(suggestions).length, 'word', 'words') + (result.review.choice === 'likelihood' ? ' reviewed · ' : ' with proposals · ') +
         plural(Object.keys(decisions).length + Object.keys(manualEdits).length, 'edit', 'edits') + ' saved';
       applyFilter();
@@ -485,7 +487,9 @@
       details.appendChild(el('p', 'Whisper timestamp: ' + time(w.start) + ' – ' + time(w.end) +
         ' · Whisper ASR score: ' + estimate(w.asr_confidence)));
       if (w.low_asr_score) details.appendChild(el('p', '⚠ Low ASR score: below ' + result.review.evidence.low_score_threshold + '. This is recognition evidence, not proof the word is wrong.'));
-      if (w.dictionary_miss) details.appendChild(el('p', '◇ No meaning found in the installed dictionary. This word is also a suspect-word review target. Names and rare words can be valid.'));
+      if (w.dictionary_miss) details.appendChild(el('p', '◇ No meaning found in the installed dictionary. This word is also a suspect-word review target. Names and rare words can be valid.' +
+        (w.near_name ? ' This transcript writes “' + w.near_name + '” more often: it may be the same name.' : '')));
+      if (w.dictionary_state === 'name') details.appendChild(el('p', 'Read as a name: the dictionary does not have it, and it is not counted among the possible mistakes for that.'));
       if (w.asr_confidence == null) details.appendChild(el('p', 'Whisper supplied no word score.'));
       if (w.second_pass && w.second_pass.state === 'failed') details.appendChild(el('p', 'Whisper second pass could not safely process this word. Its original evidence is intact; you can still review or edit it.', 'warn'));
       usualDetails.appendChild(evidenceDetails); details = usualDetails;

@@ -1,0 +1,234 @@
+[
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what is one, by the dictionary alone",
+  "file": "lib/chunker.py",
+  "from": "            if forms[i:i + len(want)] == want:",
+  "to": "            if False:",
+  "why": "the list of names is not read",
+  "reddens": [
+   "a name of the book's or the video's own list"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what is one, by the dictionary alone",
+  "file": "lib/chunker.py",
+  "from": "                if not UNITS_HOLD_ALONE or not _stands_alone(u, first, last, toks, L):",
+  "to": "                if True:",
+  "why": "an expression holds only with an analyzer, as before a0.8.11",
+  "reddens": [
+   "an expression of four words",
+   "Arabic too"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what is one, by the dictionary alone",
+  "file": "lib/chunker.py",
+  "from": "                if not UNITS_HOLD_ALONE or not _stands_alone(u, first, last, toks, L):",
+  "to": "                if False:",
+  "why": "every pair the dictionary has holds, whatever comes after it",
+  "reddens": [
+   "a verb and a preposition with a noun after them are two things"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what is one, by the dictionary alone",
+  "file": "lib/chunker.py",
+  "from": "            if end - start > 1 and (len(pieces) == 1",
+  "to": "            if False and (len(pieces) == 1",
+  "why": "a word is not one, where no spaces are written",
+  "reddens": [
+   "a word, where no spaces are written"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "the names a new text repeats",
+  "file": "lib/chunker.py",
+  "from": "for n, k in seen.items() if k > 1",
+  "to": "for n, k in seen.items() if k > 9",
+  "why": "a repeated name is not seen",
+  "reddens": [
+   "two words with a capital that stand together twice inside a sentence are a name; once, or where a sentence opens, they say nothing",
+   "a new book's phrases keep it whole"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "the names a new text repeats",
+  "file": "lib/chunker.py",
+  "from": "if capitals * 4 < inner else []",
+  "to": "if True else []",
+  "why": "a text in capitals is all names",
+  "reddens": [
+   "nothing is said of a text that writes capitals everywhere, nor of a language whose nouns have them, nor of a script without any"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "phrases without an analyzer",
+  "file": "lib/chunker.py",
+  "from": "                if not UNITS_HOLD_ALONE or not _stands_alone(u, first, last, toks, L):",
+  "to": "                if True:",
+  "why": "an expression holds only with an analyzer",
+  "reddens": [
+   "de vez en cuando stays in one phrase",
+   "so does traffic light",
+   "Arabic's compounds stay whole"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "phrases without an analyzer",
+  "file": "lib/chunker.py",
+  "from": "            edges[last + 1] = JOIN",
+  "to": "            edges[last + 1] = 1000",
+  "why": "a postposition of two words closes nothing",
+  "reddens": [
+   "a postposition of two words closes its phrase as one of one word does"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "phrases without an analyzer",
+  "file": "lib/chunker.py",
+  "from": "            gap = JOIN                       # Mr. | Brown: the full stop is the title's",
+  "to": "            gap = CUT",
+  "why": "a title's full stop is a stop",
+  "reddens": [
+   "a title stays with its name"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "a full stop that ends no sentence",
+  "file": "lib/chunker.py",
+  "from": "    bare = token.lstrip(_BEFORE_WORD)[:-1]\n",
+  "to": "    return False\n    bare = ''\n",
+  "why": "every full stop ends a sentence",
+  "reddens": [
+   "en: a book's sentence does not end after Mr.",
+   "en: nor a video's line",
+   "an abbreviation with something always after it, and one of a number",
+   "a text whose language nobody says has them all",
+   "each language has its own words",
+   "«no.» is a number's only before one"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "a full stop that ends no sentence",
+  "file": "lib/chunker.py",
+  "from": "        return listed(\"before_number\") or listed(\"never_last\")",
+  "to": "        return False",
+  "why": "an abbreviation of a number ends a sentence before one",
+  "reddens": [
+   "an abbreviation with something always after it, and one of a number"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "a full stop that ends no sentence",
+  "file": "lib/chunker.py",
+  "from": "    low = L is not None and bare == bare.lower()",
+  "to": "    low = False",
+  "why": "a transcript in small letters has no titles",
+  "reddens": [
+   "a transcript all in small letters; a word that is none; three dots"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "the lines of a transcript",
+  "file": "youtube/lib/tidy.py",
+  "from": "        return 0 <= i < len(self.words) - 1 and i in self._inside(i // self.size)",
+  "to": "        return False",
+  "why": "a line may end inside one thing",
+  "reddens": [
+   "no line ends inside «de vez en cuando», where the caption did",
+   "nor inside a word, where no spaces are written",
+   "a pause inside a name of the video's own list ends no line"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what a move would part",
+  "file": "youtube/lib/reflow.py",
+  "from": "            if one[\"start\"] < end < one[\"end\"] and",
+  "to": "            if False and",
+  "why": "nothing is said of a place inside one thing",
+  "reddens": [
+   "the places inside the expression, by phrase and word",
+   "and the same one on the video's own list"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "what a move would part",
+  "file": "youtube/lib/reflow.py",
+  "from": "    for one in chunker.wholes(text, key, names):",
+  "to": "    for one in chunker.wholes(text, key, None):",
+  "why": "the video's own list is not read",
+  "reddens": [
+   "and the same one on the video's own list"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "names in the transcript check",
+  "file": "lib/asrdictionary.py",
+  "from": "            w[\"dictionary_state\"], w[\"dictionary_miss\"] = \"name\", False",
+  "to": "            pass",
+  "why": "a name stays a possible mistake",
+  "reddens": [
+   "a name the dictionary lacks is no possible mistake"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "the lines of a transcript",
+  "file": "youtube/lib/tidy.py",
+  "from": "            if before[\"hard\"] and not after[\"lone\"] and chunker.never_ends(before[\"word\"], after[\"word\"], L):",
+  "to": "            if False:",
+  "why": "a title at a caption's end ends the line",
+  "reddens": [
+   "nor after «mr.», though the next word is the next caption's"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "names in the transcript check",
+  "file": "lib/asrdictionary.py",
+  "from": "            n += 1\n        return n",
+  "to": "        return n",
+  "why": "the names are not counted",
+  "reddens": [
+   "both are counted"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "names in the transcript check",
+  "file": "lib/asrdictionary.py",
+  "from": "if k > times[own] and near(own, o)), None)",
+  "to": "if False), None)",
+  "why": "a name written otherwise is a name like the others",
+  "reddens": [
+   "one written otherwise the other times is still offered, and says which"
+  ]
+ },
+ {
+  "in": "fn/videos-wholes.py",
+  "test": "names in the transcript check",
+  "file": "lib/asrdictionary.py",
+  "from": "for w, named in found if named or name_form(w[\"text\"]) in capitals]",
+  "to": "for w, named in found]",
+  "why": "every miss is read as a name",
+  "reddens": [
+   "a word misheard is still listed"
+  ]
+ }
+]
