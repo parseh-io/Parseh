@@ -140,9 +140,9 @@ No translator's quality is measured here.
 | language | bands | heads considered | entries | kept share | tokens | state |
 |---|---|---|---|---|---|---|
 | Persian | 12 | 3,600 | 2,574 | 0.715 | 11.1 M | finished at the ruler |
-| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
+| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
-| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
+| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
