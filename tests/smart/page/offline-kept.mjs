@@ -2,7 +2,7 @@
 /* A BOOK OR A VIDEO KEPT ON A DEVICE: what the button, the sheet and the lines say while it comes and however it ends (lib/keep.js), with what the
    worker decides at the end of a download (lib/sw.js settle) and when it looks at what is here (check, renew); and what is on the device after.
    (tests/mobile_pages.mjs's background and update, a0.8.8.)  A real worker, a real download, a real update: journey/offline-*.mjs. */
-import { page, ROOT } from '../stage.mjs';
+import { page } from '../stage.mjs';
 
 /* THE WORKER IN THE PAGE.  A stage lets no service worker in, so lib/sw.js runs in the page it serves, with a `self` of its own: the caches are the
    browser's, the asks reach the scene.  THE BROWSER'S OWN DOWNLOAD is a list in the browser's storage, which every tab reads and a refresh does
@@ -41,7 +41,6 @@ function worker(src) {
   new Function('self', 'skipWaiting', src)({addEventListener: (k, f) => { on[k] = f; }, skipWaiting() {}, registration, location, crypto, clients: {matchAll: async () => [every], claim() {}}}, () => {});
   window.__sw = B;
 }
-const SW = Deno.readTextFileSync(ROOT + '/lib/sw.js');
 
 const LEAVE = ' — you can leave this page', PART = 'part1.mp3', SLOW = 'slow.wav', NEWS = '.kp-news .kp-newsline', PJS = '/lib/parseh.js', MPJ = '/lib/mobileplayer.js';
 const REFUSED = 'Chrome will not download for Parseh in the background — turn on Automatic downloads for this site in Chrome’s Site settings.';
@@ -64,7 +63,7 @@ async function sheet(t) {
 async function pick(t, ...names) { for (const [v, on] of await t.see(() => [...document.querySelectorAll('.kp-row input')].filter(b => /\/audio\//.test(b.value)).map(b => [b.value, b.checked]))) if (on !== names.some(n => v.endsWith('/' + n))) await t.press(`.kp-row input[value="${v}"]`); }
 async function keep(t, ...names) { await sheet(t); await pick(t, ...names); await t.press('.kp-go'); }
 const kept = (name, fn, more = {}) => page('kept: ' + name, {scene: 'offline/kept', form: 'mobile', ...more}, async t => {
-  await t.page.context().addInitScript(worker, SW);
+  await t.page.context().addInitScript(worker, t.source('lib/sw.js'));
   const id = t.notes.book, audio = n => id.replace(/reader\/$/, 'audio/') + n;
   await t.open(id);
   await fn(t, {id, audio, title: (await t.get(id + '__offline')).title});

@@ -497,6 +497,8 @@ async function played(life, test, where, faults = [], cover = false) {
         screenOrientation: g.w > g.h ? {type: 'landscapePrimary', angle: 90} : {type: 'portraitPrimary', angle: 0}}); await t.cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5}); } await t.settle(); };
     t.turn = async form => { t.form = form; t.size = FORMS[form]; t.kit = FORMS[form].kit; await metrics(form, false); };
     t.keyboard = up => metrics(t.form, up);
+    /* a script of Parseh's that a test runs itself (the worker's, in a page), as it is, or with prove.py's fault in it */
+    t.source = file => put(faults, file, Deno.readTextFileSync(ROOT + '/' + file));
     t.resize = async (width, height) => { await p.setViewportSize({width, height}); await t.settle(); };
 
     return t;
