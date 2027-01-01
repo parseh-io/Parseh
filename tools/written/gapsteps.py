@@ -8,7 +8,7 @@ from the language's own dictionary.  cutcount.py counts with them.  A count that
                                        and "plural of ..." it names, and its pieces' where it has not the whole; give it
                                        lemmas, never an inflected form, whose own line is only "past tense of ..."
     synonyms(code)                     English words the dictionary itself gives side by side
-    expressions(code, lemmas)          its expressions, and the written entries, as lemmas; covered(): those in a sentence
+    expressions(code, lemmas)          its expressions as lemmas, and entries() the written ones; covered(): those in a sentence
     top_english(), examples()          the meanings that are missing, commonest first, and a sentence of each"""
 import collections
 import os
@@ -81,8 +81,8 @@ def synonyms(code):
     return S
 
 
-def expressions(code, lemmas, with_written=True):
-    """{first two lemmas: [(lemmas, English keys)]}: the dictionary's expressions of two words or more, and the written ones.
+def expressions(code, lemmas):
+    """{first two lemmas: [(lemmas, English keys)]}: the dictionary's expressions of two words or more.
     lemmas: a function, [texts] -> [[lemma of each word of the text]], the language's own way of cutting and lemmatising"""
     c = common.ro(os.path.join(common.DICT_DIR, "%s.db" % code))
     E = collections.defaultdict(list)
@@ -91,8 +91,18 @@ def expressions(code, lemmas, with_written=True):
     for f, s in c.execute("SELECT f.form, e.sense FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.sense != '' AND "
                           "length(f.form) > 2 AND f.note LIKE '%another spelling%'"):
         E[f].append(s)
-    for r in ledger.read_tsv(os.path.join(common.DATA, "%s-en.written.tsv" % code)) if with_written else []:
+    return _index(E, lemmas)
+
+
+def entries(code, lemmas):
+    """the same of the entries already written, a single word's too"""
+    E = collections.defaultdict(list)
+    for r in ledger.read_tsv(os.path.join(common.DATA, "%s-en.written.tsv" % code)):
         E[r["head"]].append(r["meanings"])
+    return _index(E, lemmas)
+
+
+def _index(E, lemmas):
     H = sorted(E)
     out = collections.defaultdict(list)
     for h, t in zip(H, lemmas(H)):

@@ -13,7 +13,9 @@ What the figures say, and what they do not.  A gap is one occurrence, in the sen
 English in that sentence no dictionary sense gives.  The gaps of a head with an entry are called COVERED: the most the
 entries can explain.  Those whose English meets one of the ENTRY's meanings are EXPLAINED: the count's own test
 (keys.py), on every occurrence and not on a sample.  It is a test of words: an entry that says "nevertheless" is not
-counted as explaining a sentence translated "even so", and two words of one stem are taken for one.  A head of the ledger that the newest count no longer lists (the dictionary, or the way of
+counted as explaining a sentence translated "even so", and two words of one stem are taken for one.  Where a count takes
+the written entries as known (cutcount.py), its own list no longer holds what they explain: give `keep` the file it
+writes beside it, count-<code>.dictionary.json, the same count as if no entry had been written.  A head of the ledger that the newest count no longer lists (the dictionary, or the way of
 counting, improved) is counted apart and covers nothing.  What further bands add is a forecast: the gaps of the
 frontier's next heads, times the language's own kept share (and its own share of explained in covered)."""
 import json
@@ -60,7 +62,11 @@ def keep(code, src=None):
     c = ledger.counts(code)[-1]
     with open(os.path.join(common.work(code), "count-%s.json" % c["id"]), encoding="utf-8") as f:
         L = json.load(f)["heads"]
-    if raw["pairs"] != c["pairs"] or len(L) != c["heads"]:
+    alone = bool(raw.get("by_dictionary"))               # counted as if no entry had been written: its own list is the measure
+    if raw.get("cleaned") and not alone:
+        raise SystemExit("%s takes the written entries as known: keep %s" % (src, src.replace(".json", ".dictionary.json")))
+    L = raw["heads"] if alone else L
+    if raw["pairs"] != c["pairs"] or not alone and len(L) != c["heads"]:
         raise SystemExit("%s is not the count %s was registered from" % (src, c["id"]))
     gap, occ = st["gap_by_head"], st["occ_by_head"]
     listed = set(st["listed"])
@@ -78,7 +84,7 @@ def keep(code, src=None):
     left["cleaning"] = {"heads": max(0, len(raw["heads"]) - len(L)),
                         "gaps": max(0, sum(h["gaps"] for h in raw["heads"] if h.get("source") != "pilot") - lg)}
     now = {h["head"]: h["gaps"] for h in L}
-    older = [r["head"] for r in ledger.ledger(code) if r["count"] != c["id"]]
+    older = [r["head"] for r in ledger.ledger(code) if alone or r["count"] != c["id"]]
     keys.load_english(os.path.join(common.DICT_DIR, "en.db"))
     r = {"code": code, "count": c["id"], "pairs": c["pairs"],
          "words_with_a_gap": {"heads": len(gap), "gaps": sum(gap.values())},
@@ -110,7 +116,7 @@ def figures(code):
     says, unread = 0, 0                                 # gaps explained; kept heads taken in since `keep` last ran
     gone = {"heads": 0, "with_an_entry": 0}
     for r in L:
-        g = int(r["gaps"] or 0) if r["count"] == c["id"] else before.get(r["head"], 0)
+        g = before[r["head"]] if r["head"] in before else int(r["gaps"] or 0) if r["count"] == c["id"] else 0
         kept = r["fate"] in ledger.KEPT
         if not g:
             gone["heads"] += 1

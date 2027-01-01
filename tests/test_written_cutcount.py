@@ -2,8 +2,11 @@
 """The gap count by the line's cutter (tools/written/cutcount.py), its rules on made-up data: which heads the
 list keeps, when a word in kana is counted with its kanji word, and that only the languages named in common.CUTTER are
 counted so.  No dictionary, no collection and no cutter of this computer is read."""
+import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +24,7 @@ class CutCount(unittest.TestCase):
         import common
         import cutcount
         self.common, self.cc = common, cutcount
+        self.tmp = tempfile.mkdtemp(prefix="written-cutcount-")
         self.rows = [("tatoeba:pair:%d" % n, "文" * (40 - n), "sentence %d" % n) for n in range(40)]
 
     def tearDown(self):
@@ -28,6 +32,7 @@ class CutCount(unittest.TestCase):
             sys.modules.pop(m, None)
         sys.modules.update(self.was)
         sys.path.remove(TOOLS)
+        shutil.rmtree(self.tmp)
 
     def heads(self, O, twins=None, grammar=(), considered=()):
         return {h["head"]: h for h in self.cc.heads(self.rows, O, twins or {}, set(grammar), set(considered))[0]}
@@ -68,6 +73,26 @@ class CutCount(unittest.TestCase):
     def test_words_met_as_often_stand_in_one_order_every_run(self):
         oc = [(0, "", False, [w], False, False) for w in "pear apple fig date plum".split()]
         self.assertEqual(self.cc.top_english(oc), ["apple", "date", "fig"])
+
+    def test_what_the_entries_explain_is_a_gap_of_the_dictionarys_own_count(self):
+        """無罪's entry explains 15 of its 20: the list goes by the 5 left, the file coverage.py reads by all 20"""
+        oc = [(n, "", False, ["innocent"], n < 15, False, False) for n in range(20)]
+        kana = [(n, "", False, ["innocent"], False, False, False) for n in range(4)]
+        out = os.path.join(self.tmp, "count-ja.json")
+        self.cc.ledger.considered = lambda code: set()
+        self.common.dictionaries = lambda code: []
+        for by, gaps in ((False, 9), (True, 24)):
+            self.cc.write("ja", out, self.rows, {"無罪": oc, "むざい": kana, "まで": [(0, "", True, ["until"], False, False, False)] * 5},
+                          {"むざい": ["無罪"]}, by)
+            with open(out, encoding="utf-8") as f:
+                r = json.load(f)
+            with open(out.replace(".json", ".stats.json"), encoding="utf-8") as f:
+                st = json.load(f)
+            self.assertEqual([(h["head"], h["gaps"]) for h in r["heads"]], [("無罪", gaps)])
+            self.assertEqual((r["by_dictionary"], r["closed_noise"]), (by, ["まで"]))
+            self.assertEqual(st["gap_by_head"], {"無罪": gaps, "まで": 5})
+            self.assertEqual(st["english_by_head"]["無罪"], {"innocent": gaps})
+            self.assertEqual(st["occ_by_head"], {"無罪": 24, "まで": 5})
 
     def test_the_other_languages_keep_their_count(self):
         self.assertEqual(self.common.CUTTER, ("ja",))

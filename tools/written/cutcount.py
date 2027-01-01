@@ -33,7 +33,7 @@ from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
-from gapsteps import covered, examples, expressions, known, synonyms, top_english  # noqa: E402
+from gapsteps import covered, entries, examples, expressions, known, synonyms, top_english  # noqa: E402
 import keys  # noqa: E402
 from keys import STOP, base, ekeys, text_keys  # noqa: E402
 import ledger  # noqa: E402
@@ -96,8 +96,9 @@ def _train(a):
     return wordalign.train(*a)
 
 
-def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
-    """(rows, {lemma: [(row, surface, closed?, [English bases], met?, a name's English?)]}, {lemma: kanji headwords})"""
+def occurrences(code, maxp=10 ** 9, say=print):
+    """(rows, {lemma: [(row, surface, closed?, [English bases], met?, a name's English?, met without the written entries?)]},
+    {lemma: kanji headwords})"""
     t0 = time.time()
     c = common.ro(common.corpus(code))
     rows = [("tatoeba:pair:%d" % i, s, t) for i, s, t in c.execute("SELECT id, src, dst FROM pair")]
@@ -111,8 +112,9 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
     with Pool(common.WORKERS) as pool:
         S = pool.map(_tokens, [(code, r[1]) for r in rows], chunksize=500)
         say("cut", len(rows), "pairs %.0f s" % (time.time() - t0), flush=True)
-        expr = expressions(code, lambda H: [[x[0] for x in t] for t in pool.map(_tokens, [(code, h) for h in H], chunksize=500)],
-                           with_written)
+        def lemmas(H):
+            return [[x[0] for x in t] for t in pool.map(_tokens, [(code, h) for h in H], chunksize=500)]
+        expr, mine = expressions(code, lemmas), entries(code, lemmas)
         met = collections.Counter(x[0] for s in S for x in s if not x[3])
         ws = [w for w, k in sorted(met.items(), key=lambda x: (-x[1], x[0])) if k >= MINGAPS and not KANA1.match(w)]
         lex = os.path.join(common.work(code), "lex-count")
@@ -147,7 +149,7 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
         for i, j in wordalign.links(a, b, fwd, bwd, NS, NT):
             by[i].append(j)
         lem = [x[0] for x in S[n]]
-        cover = covered(lem, expr)
+        cover, more = covered(lem, expr), covered(lem, mine)
         for i, (w, sf, closed, name) in enumerate(S[n]):
             if name or w not in K or a[i] == US:
                 continue
@@ -157,14 +159,16 @@ def occurrences(code, maxp=10 ** 9, with_written=True, say=print):
             ks = set().union(*[ekeys(x) for x in en])
             ks |= set().union(*[syn[x] for x in ks if x in syn])
             ok = not ks.isdisjoint(K[w]) or not ks.isdisjoint(cover.get(i, ()))
-            O[w].append((n, sf, closed, [base(x) for x in en if x not in AUX], ok, all(x in names for x in en)))
+            O[w].append((n, sf, closed, [base(x) for x in en if x not in AUX], ok or not ks.isdisjoint(more.get(i, ())),
+                         all(x in names for x in en), ok))
     say("linked %.0f s" % (time.time() - t0), flush=True)
     return rows, O, {w: v[0] for w, v in KN.items()}
 
 
 def heads(rows, O, twins, grammar, considered):
-    """(the kept heads, the steps): twins joined, then what is out (above), then the keep rule"""
-    steps, into = [], {}
+    """(the kept heads, the steps, the grammar words left out, {word: the head it is counted under}): twins joined,
+    then what is out (above), then the keep rule"""
+    steps, into, noise, under = [], {}, [], {}
     for w in sorted(O):
         if not KANA.match(w):
             continue
@@ -178,6 +182,9 @@ def heads(rows, O, twins, grammar, considered):
     steps.append({"step": "a kana spelling counted with its kanji word, the same English going to both", "changed": len(into)})
     out, gone = [], collections.Counter()
     for h, ws in groups.items():
+        asked = [w for w in [h] + ws if w in considered]
+        head = asked[0] if asked else h                 # a word asked before under either spelling is that head
+        under.update((w, head) for w in ws)
         oc = [o for w in ws for o in O[w]]
         gap = [o for o in oc if not o[4]]
         if len(gap) < MINGAPS or len(gap) / len(oc) < MINSHARE:
@@ -185,33 +192,46 @@ def heads(rows, O, twins, grammar, considered):
             continue
         if any(w in grammar for w in ws) or sum(o[2] for o in oc) * 2 > len(oc):
             gone["grammar: the table's words, particles and auxiliaries by the cutter"] += 1
+            noise.append(head)
             continue
         if sum(o[5] for o in oc) * 2 >= len(oc):
             gone["a name"] += 1
             continue
-        asked = [w for w in [h] + ws if w in considered]
-        head = asked[0] if asked else h                 # a word asked before under either spelling is that head
         en = top_english(gap, 5)
         surf = collections.Counter(o[1] for o in gap)
         out.append({"head": head, "source": "alignment", "gaps": len(gap), "occ": len(oc), "english": en,
                     "forms": [f for f, _k in surf.most_common(5)], "examples": examples(gap, rows, en)})
     steps += [{"step": k, "removed": v} for k, v in gone.items()]
     out.sort(key=lambda x: (-x["gaps"], x["head"]))
-    return out, steps
+    return out, steps, noise, under
 
 
-def main(code, out, maxp):
+def write(code, out, rows, O, twins, by_dictionary=False):
+    """a count and what coverage.py reads of it (every word with a gap, before the keep rule).  by_dictionary: the gaps
+    the dictionary leaves, as if no entry had been written; coverage.py measures the entries on those"""
     import clean
-    rows, O, twins = occurrences(code, maxp)
-    hs, steps = heads(rows, O, twins, clean.grammar_words(code), ledger.considered(code))
+    if by_dictionary:
+        O = {w: [o[:4] + (o[6],) + o[5:] for o in oc] for w, oc in O.items()}
+    hs, steps, noise, under = heads(rows, O, twins, clean.grammar_words(code), ledger.considered(code))
     steps = [{"step": "cut by the line's cutter, counted by lemma (cutcount.py)", "lemmas_with_english": len(O)}] + steps
     with open(out, "w", encoding="utf-8") as f:
-        json.dump({"code": code, "pairs": len(rows), "cleaned": True, "dictionaries": common.dictionaries(code), "steps": steps, "heads": hs}, f, ensure_ascii=False, indent=0)
-    unmet = {w: [o for o in oc if not o[4]] for w, oc in O.items()}       # before the keep rule: coverage.py reads it
+        json.dump({"code": code, "pairs": len(rows), "cleaned": True, "by_dictionary": by_dictionary, "closed_noise": noise,
+                   "dictionaries": common.dictionaries(code), "steps": steps, "heads": hs}, f, ensure_ascii=False, indent=0)
+    met, unmet = collections.Counter(), collections.defaultdict(list)
+    for w, oc in O.items():
+        met[under[w]] += len(oc)
+        unmet[under[w]] += [o for o in oc if not o[4]]
     unmet = {w: g for w, g in unmet.items() if g}
     with open(out.replace(".json", ".stats.json"), "w", encoding="utf-8") as f:
         json.dump({"code": code, "pairs": len(rows), "gap_by_head": {w: len(g) for w, g in unmet.items()},
-                   "occ_by_head": {w: len(O[w]) for w in unmet}, "listed": [h["head"] for h in hs],
+                   "occ_by_head": {w: met[w] for w in unmet}, "listed": [h["head"] for h in hs],
                    "english_by_head": {w: dict(collections.Counter(" ".join(o[3]) for o in g)) for w, g in unmet.items()}},
                   f, ensure_ascii=False)
+    return hs, steps
+
+
+def main(code, out, maxp):
+    rows, O, twins = occurrences(code, maxp)
+    hs, steps = write(code, out, rows, O, twins)
+    write(code, out.replace(".json", ".dictionary.json"), rows, O, twins, True)
     print(code, "gap list", len(hs), json.dumps(steps, ensure_ascii=False))
