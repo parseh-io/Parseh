@@ -4022,7 +4022,11 @@ hi-en 28 → 17, zh-en 29 → 24, en-hi 15 → 9, en-zh 12 → 6, en-ja 18 → 1
 The glosses, on sentences the book does not hold (746, 1,017, 710 and 739 pieces), the pack with the book inside against
 the pack and this file, blind where they differ: wrong hi-en 9 → 4, zh-en 42 → 2, en-hi 2 → 6, en-zh 1 → 3; better 56,
 worse 20 in all.
-@@TIME@@
+Time, on a busy computer, a title of 600 and of 6,000 chunks as the first one of a pair, with a dictionary: hi-en 4 s and
+9 s, en-hi 3 s and 11 s, zh-en 11 s and 27 s, en-zh 52 s and 115 s (the first title of a pair also pays, once, for
+cutting the pack's own sentences; a second one of 600 takes 1 s in hi-en, 3 s in zh-en, 14 s in en-zh). One meaning changed
+in the large one: 1.5 to 2 s; nothing changed: some milliseconds; the large one removed: about 1 s. Meanwhile an exercise
+comes in 57 ms instead of 38.
 Tests: `tests/smart/fn/words-own-file.py`, `tests/test_words_own_first.py`, `tests/test_wordshelf.py`,
 `tests/test_words_no_dictionary_shelf.py`, `tests/smart/page/words-shelf.mjs`, `tests/smart/page/words-titles.mjs`, and
 `tests/app_words_own.mjs` (a device with no dictionary and a computer, paired: a video read by itself, a meaning changed

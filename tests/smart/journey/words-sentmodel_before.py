@@ -4,8 +4,7 @@
     python3 tests/smart/journey/words-sentmodel_before.py <tree>
 
 The same material built twice, each in a Python of its own: by a0.8.4's lib/, taken from the tag, and by this one.  Every
-table is the same row for row, and so is meta but for `rules`, `model`, `built`, `line_words`, check's `pivots_out` and the
-shelf's `shelf_read` and `shelf_kept` (these fixtures have no shelf).  The rules of a0.8.5's meanings change the pack on
+table is the same row for row, and so is meta but for what is recorded since (dump).  The rules of a0.8.5's meanings change the pack on
 purpose (tests/test_words_meanings.py): they are switched off here, and their two tables, `meaning` and `dentry`, left out.
 Said on the last line, as JSON: [{name, ok, seen}, ...]; in a checkout with no such tag it is said and not tried."""
 import json
@@ -32,6 +31,9 @@ BASE_TAG = "a0.8.4"
 # tables made since, empty in a pack built with no analyzer and no written file: the line's choices by the sentence, the
 # roles, the list of sounds' two, and a0.8.7's written entries
 SINCE_A084 = ("choice", "role", "dsound", "listed", "wentry", "wmeaning")
+# and those that do hold rows here, each about a word or a form and none of them a word, a meaning or a sentence: a word's
+# spellings, the words left out and why (a0.8.11), and what the file of the person's books is read by (lib/wordown.py)
+MORE_SINCE = ("variant", "leftout", "also", "phrase")
 SCRIPT = r"""
 import json, os, sys
 root = sys.argv[1]
@@ -57,9 +59,16 @@ def dump(c):
         rows = c.execute("SELECT * FROM %s" % name).fetchall()
         if name == "meta":
             m = dict(rows)
-            for k in ("rules", "model", "built", "shelf_read", "shelf_kept", "line_words"):
+            for k in ("rules", "model", "built", "shelf", "shelf_off", "shelf_read", "shelf_kept", "line_words", "corpus_cut", "made_of"):
                 m.pop(k, None)         # (shelf_read, shelf_kept: what the build read of the shelf, a0.8.5;
                                        # line_words: the line's count of words, a0.8.5's seven points, A7)
+            # (shelf, shelf_off and the counts of the shelf: the books are beside the pack since a0.8.11, and here there are none;
+            # corpus_cut, made_of: how the sentences were cut and what made the pack, recorded since a0.8.11)
+            has = json.loads(m.get("has") or "{}")
+            has.pop("chunks", None)
+            for k, n in (("used", "chunks"), ("topics_by", "shelf")):
+                (has.get(k) or {}).pop(n, None)
+            m["has"] = has
             ch = json.loads(m.get("check") or "{}")
             ch.pop("pivots_out", None)
             m["check"] = ch
@@ -129,7 +138,7 @@ def main():
     for pair in ("fa-it", "it-en"):
         a, b = out[pair, "then"], out[pair, "now"]
         said.append(("%s: the tables are a0.8.4's, and those made since are empty" % pair,
-                     sorted(a) == sorted(set(b) - set(SINCE_A084)) and not any(b.get(n) for n in SINCE_A084), [sorted(a), {k: len(v) for k, v in b.items()}]))
+                     sorted(a) == sorted(set(b) - set(SINCE_A084) - set(MORE_SINCE)) and not any(b.get(n) for n in SINCE_A084), [sorted(a), {k: len(v) for k, v in b.items()}]))
         # Persian's line reads more of the words since a0.8.5 (PACK_RULES 6), so its gaps, `reading`, have fewer rows
         less = ("reading",) if pair == "fa-it" else ()
         differ = [n for n in a if n not in less and a[n] != b.get(n)] + [n for n in less if len(b[n]) > len(a[n])]
