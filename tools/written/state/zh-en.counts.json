@@ -407,9 +407,9 @@
    "against_the_count_before": "1,725 heads over the ruler, 1,701 before; 1,690 of them were in the six bands already written, 35 were not met: they are band 7."
   },
   {
-   "id": "zh-20270101-1256",
-   "made": "2027-01-01T12:56+01:00",
-   "engine_commit": "13171c54fd2828839953aee93a2ab40adb2b1266",
+   "id": "zh-20270101-1257",
+   "made": "2027-01-01T12:57+01:00",
+   "engine_commit": "ca665128102754aadde3f0f33c83489b73aa7bd8",
    "collections": [
     {
      "key": "storybooks",
@@ -438,8 +438,8 @@
    ],
    "left_out": [],
    "pairs": 89592,
-   "heads": 3355,
-   "list_sha256": "40f019455fbcb8ba4266d1035b5ba7af82bf90b2277a3fb9a240343cdc52a3fe",
+   "heads": 3358,
+   "list_sha256": "c73d6e383478781ef47a7e05924cb59665c31bf72c75f509376db3fbe44e577c",
    "dictionaries": [
     {
      "name": "zh.db",
@@ -503,16 +503,16 @@
     },
     {
      "step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the other word's meaning, the head's own in under a fifth of its uses",
-     "removed": 156
+     "removed": 152
     },
     {
      "step": "twins",
-     "merged": 307,
+     "merged": 308,
      "scripts": {
-      "met in both": 307,
-      "paired": 1374,
+      "met in both": 308,
+      "paired": 1373,
       "a guess": 256,
-      "the same in both, or none known": 1418
+      "the same in both, or none known": 1421
      }
     }
    ],

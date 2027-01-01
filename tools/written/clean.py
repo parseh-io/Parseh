@@ -142,7 +142,8 @@ def clean(code, heads):
         j = [h for h in out if not (len(h["head"]) >= 2 and h["head"] not in ent and simp(h["head"]) not in ent and any(
             h["head"][:i] in ent and h["head"][i:] in ent for i in range(1, len(h["head"]))))]
         steps.append({"step": "joined", "removed": len(out) - len(j)})
-        j2 = [h for h in j if not (h.get("cut_gaps", 0) * 2 >= h["gaps"] and h["gaps"] >= 0.8 * h["occ"])]
+        words = common.NOT_CUTS.get(code, ())
+        j2 = [h for h in j if h["head"] in words or not (h.get("cut_gaps", 0) * 2 >= h["gaps"] and h["gaps"] >= 0.8 * h["occ"])]
         steps.append({"step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the "
                               "other word's meaning, the head's own in under a fifth of its uses", "removed": len(j) - len(j2)})
         j = j2

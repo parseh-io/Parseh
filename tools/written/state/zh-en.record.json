@@ -13,7 +13,7 @@
    "dispatch": "tools/written/prompts/dispatch.md"
   },
   "checker": {
-   "model": "claude-opus-5-5",
+   "model": "claude-opus-5-6",
    "effort": "low",
    "prompt": "tools/written/prompts/checker.md",
    "blind": "the checker sees the entry and the evidence, not who wrote it",
@@ -311,6 +311,40 @@
     "checkers": 91608,
     "total": 182674
    }
+  },
+  {
+   "band": 8,
+   "count": "zh-20270101-1257",
+   "ranks": [
+    36,
+    1481
+   ],
+   "heads": 7,
+   "own_definitions_given": 4,
+   "written": 4,
+   "kept": 3,
+   "mended": 1,
+   "kept_share": 0.571,
+   "thrown": {},
+   "skipped": {
+    "dictionary has it": 1,
+    "name": 1,
+    "not a word": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "zh-b08.c0.txt": "bd17172e436f8f92",
+    "zh-b08.w0.txt": "bcd739daea64966a"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 58677,
+    "checkers": 54785,
+    "total": 113462
+   }
   }
  ],
  "differs_from_the_method": [
@@ -323,42 +357,46 @@
   "A band of the first list was written (446,599 tokens) and thrown away unchecked before intake: see zh-20270101-1124. Its tokens are in no band's sum.",
   "From band 2 on, a head whose other script is sure is shown with the dictionary's lines of both spellings, to the writer and to the checker.",
   "Band 7 is the 35 heads the last recount left over the ruler, not 300 (bands.py write zh 7 35).",
-  "Writers and checkers have Read and Write only; five writers of the fifteen (the thrown-away writing counted) also ran one shell command that does nothing (echo ok, echo skip, true). None read or wrote by it."
+  "Writers and checkers have Read and Write only; five writers of the fifteen (the thrown-away writing counted) also ran one shell command that does nothing (echo ok, echo skip, true). None read or wrote by it.",
+  "The own dictionary's sense that gives an English equivalent answers a gap in the count: where the sentence's English meets it, the reader has the meaning. In a band's file the same sense stands under own_dictionary alone.",
+  "On 2027-01-01 the program's look-up was mended: a simplified character that is also an old one of its own (后, 里, 听) leads to its traditional word. The same sentences were counted without and with it: 75,100 and 73,689 gaps. 34 entries of bands 1 to 6 said only what it now shows, and were taken out (takeout.py): 25 whose gaps are gone, 9 whose every meaning the dictionary now gives.",
+  "Each band's first 40 heads were not read by the lane before its writers started, bands 1 to 7: the rule came after them. Band 8's were, all of them.",
+  "Band 8 is the 7 heads the last count leaves over the ruler, three of them words the rule for cuts had set aside (common.NOT_CUTS: 真是, 有一些, 不存在). The 8 heads with 50 gaps or more whose entry explains under a tenth (来 上 并 拉 也不 人们 出 一名) were cut for it too, read, and not asked again: the dictionary gives what their sentences mean, the English is free."
  ],
  "stopped": {
-  "heads_considered": 1835,
-  "bands": 7,
+  "heads_considered": 1842,
+  "bands": 8,
   "ruler_on_newest_count": {
-   "count": "zh-20270101-1256",
+   "count": "zh-20270101-1257",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 4,
-  "finished_on_newest_count": false,
-  "note": "Finished at the ruler: no head of the newest count with 0.05 gaps or more per 1,000 pairs is left. Band 7 is shorter than a band for that."
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
+  "note": "Finished at the ruler: no head of the newest count with 0.05 gaps or more per 1,000 pairs is left. Bands 7 and 8 are shorter than a band for that."
  },
  "status": {
   "written": "finished at the ruler",
-  "line": "written in a0.8.11 to the ruler 0.05 on the count zh-20270101-1158; enlarging it starts at stops.py zh"
+  "line": "written in a0.8.11 to the ruler 0.05 on the count zh-20270101-1257; enlarging it starts at stops.py zh"
  },
  "counts": [
   "zh-20261225-0941",
   "zh-20270101-1124",
   "zh-20270101-1134",
   "zh-20270101-1158",
-  "zh-20270101-1256"
+  "zh-20270101-1257"
  ],
  "totals": {
-  "kept_or_mended": 726,
-  "rows_in_data_file": 726,
+  "kept_or_mended": 730,
+  "rows_in_data_file": 730,
   "kept_share": 0.396,
-  "tokens": 5123896,
-  "tokens_per_kept_entry": 7058
+  "tokens": 5237358,
+  "tokens_per_kept_entry": 7174
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "c7977c0a9f58b8c3dfb8749c2d0309089516b2e2d6b7b0e4dbe732bd368f634d"
+   "sha256": "038c24bd9701f8207b706048581c8f5bea68feea71884b554af40448ce97c11d"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",

@@ -122,8 +122,9 @@ class TheListOfChinese(unittest.TestCase):
         h = lambda w, gaps, occ, cut: {"head": w, "gaps": gaps, "occ": occ, "cut_gaps": cut, "forms": [w], "examples": []}  # noqa: E731
         with mock.patch.object(clean, "entries_of", lambda code: {"我每", "只要", "把握", "每", "我"}), \
                 mock.patch.object(clean, "grammar_words", lambda code: set()):
-            got, _steps = clean.clean("zh", [h("我每", 116, 116, 112), h("只要", 46, 60, 40), h("把握", 20, 20, 3)])
-        self.assertEqual([x["head"] for x in got], ["只要", "把握"])
+            got, _steps = clean.clean("zh", [h("我每", 116, 116, 112), h("只要", 46, 60, 40), h("把握", 20, 20, 3), h("早点", 20, 20, 20)])
+        # (早点 "early" is a word read and named, common.NOT_CUTS: its dictionary line says only "light breakfast")
+        self.assertEqual([x["head"] for x in got], ["只要", "把握", "早点"])
 
     def test_the_other_script_only_where_it_is_sure(self):
         import letters

@@ -45,7 +45,7 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
 | `ja-en.written.tsv` | 355 | after 3 bands, a first measure; not at the ruler |
-| `zh-en.written.tsv` | 760 | at the ruler, 7 bands (the last of 35 words) |
+| `zh-en.written.tsv` | 730 | at the ruler, 8 bands (the last two of 35 and 7 words); 34 entries taken out again when the look-up was mended |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language

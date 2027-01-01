@@ -53,13 +53,13 @@ REAL = {
             ("駅の隣に店があります。", "There is a shop next to the station."),
             ("彼は私の隣に座ります。", "He sits next to me."),
             ("学校の隣に公園があります。", "There is a park next to the school.")], "next"),
-    "zh": ("困", "to surround; to besiege", [("我", "pron", "I"), ("很", "adv", "very"), ("他", "pron", "he"),
-                                              ("太", "adv", "too"), ("了", "particle", "(done)"), ("孩子", "noun", "child"),
-                                              ("今天", "noun", "today"), ("你", "pron", "you"), ("吗", "particle", "(question)")],
-           [("我今天很困。", "I am very sleepy today."),
-            ("孩子太困了。", "The child is too sleepy."),
-            ("你困吗？", "Are you sleepy?"),
-            ("他今天太困了。", "He is too sleepy today.")], "sleepy"),
+    "zh": ("响", "loud; noisy", [("电话", "noun", "telephone"), ("了", "particle", "(done)"), ("又", "adv", "again"),
+                                 ("门铃", "noun", "doorbell"), ("闹钟", "noun", "alarm clock"), ("今天", "noun", "today"),
+                                 ("没", "adv", "not")],
+           [("电话响了。", "The phone rang."),
+            ("电话又响了。", "The phone is ringing again."),
+            ("门铃响了。", "The doorbell is ringing."),
+            ("今天闹钟没响。", "The alarm clock did not ring today.")], "ring"),
 }
 # languages that ship no file: a file made up for the test, a word whose dictionary lacks the meaning
 MADE_UP = {

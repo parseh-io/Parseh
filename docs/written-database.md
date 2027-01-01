@@ -134,7 +134,7 @@ No translator's quality is measured here.
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
-| Chinese | 7 | 1,835 | 760 | 0.414 | 5.1 M | finished at the ruler (a0.8.11); the seventh band is 35 heads |
+| Chinese | 8 | 1,842 | 730 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 34 more were kept and taken out again when the look-up was mended |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
@@ -215,7 +215,7 @@ An example is shown only when it quotes a collection named in `data/written/sour
 | hi | 493 | 19 | 9 | 2 | 7 | 1 |
 | tr | 999 | 55 | 28 | 1 | 26 | 0 |
 | ja | 355 | 0 | 0 | 0 | 0 | 0 |
-| zh (2027-01-01) | 760 | 0 | 0 | 0 | 0 | 0 |
+| zh (2027-01-01) | 730 | 0 | 0 | 0 | 0 | 0 |
 
 A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
