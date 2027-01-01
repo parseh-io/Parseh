@@ -2210,7 +2210,17 @@ the same thing.
   the rule to fire: an Italian enclitic comes off an infinitive's -r or a
   gerund's -ndo, never off the name Carla) and `prefer` (the notes that put
   an entry first when this rule is the one that answered: after -mashita,
-  the verb reached through its `stem` row, so 来ました is 来る first).
+  the verb reached through its `stem` row, so 来ました is 来る first), and
+  `and_the_word`: on a page, a word found as written is given together with
+  the word this ending leaves, since it may be either (Persian کتابی is
+  "bookish" and "a book", کاری "you sow" and "a job"). `pos` says what the
+  other word must be, `rarer` how many times rarer than the written word it
+  may be before it is left out, `first_when` how many times commoner than
+  the verb it must be to come before a verb's form, `first_after` the
+  letters after which the ending is only a glide, so that the other word
+  comes first unless the written one is a verb's form. A headword of its own
+  keeps its place, and the other word follows it. The glossing engine and the
+  packs' builder do not see it.
 
   The file's other keys say what the source's rows mean and cannot say
   themselves: `own`, notes that make a row the word itself as an empty note

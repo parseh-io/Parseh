@@ -22,7 +22,6 @@ learner who does not read English.
 
 | key | what it is |
 |---|---|
-| `format` | 1; read by no code |
 | `name`, `source`, `licence` | copied into the pack and shown with the outcome |
 | `url`, `taken` | where the list was read and when; read by no code |
 | `concepts` | the list. A row: `n` its number in the source, `concept` the meaning as the source names it (one that begins with "to " is looked for as a verb), `words` the English words that name it, the first the best |

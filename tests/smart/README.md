@@ -158,6 +158,8 @@ page('words: a pair', {scene: 'words/pair', form: 'phone', open: true}, async t 
   the older way, as over http). `t.gave()` is the files handed over, `[{name, type, text, bytes}]`; `share: 'taken'` (`taking.mjs`).
 - Seeing: `text`, `texts`, `count`, `attr`, `shown`, `box`, `sideways`, `small` (under a finger's size), `see(fn)` for the rest.
 - Doing: `press`, `hold`, `type`, `fill`, `key`, `choose`, `drag`, `compose` (an IME), `turn`, `keyboard`, `back`, `reload`.
+- A script of Parseh's that a test runs itself (the worker's, in a page): `t.source('lib/sw.js')`, never read from the disk,
+  so that `--prove` can put a fault in it (a0.8.11).
 - Answers: `t.holdAnswer(/POST .*answer/)` keeps one back until `go()`; `{lose: 'before'}` or `'after'` loses it; `t.wrote(/…/)`
   is what the page sent. `t.get(path)` asks the server what is kept now.
 - Every page test ends with four checks of its own: no other computer asked, no error thrown or logged, no traceback

@@ -5,5 +5,11 @@
   "_why": "German puts the adjective before its noun (das grosse Haus) and its prepositions before the noun (in dem Haus). A separable prefix belongs to its verb however far away it has gone, which is a thing no adjacency rule can see and the prompt asks for.",
   "bind_forward": [],
   "min": 2,
-  "max": 5
+  "max": 5,
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["Hr", "Hrn", "Fr", "Frl", "Dr", "Prof", "Mag", "St", "Hl", "hl", "Mr", "Mrs", "Ms"],
+    "never_last": ["bzw", "ca", "Ca", "z.B", "d.h", "sog", "vgl", "Vgl", "inkl", "evtl", "ggf", "insb", "bspw", "zzgl", "exkl", "engl", "frz", "dt", "lat"],
+    "before_number": ["Nr", "Nrn", "Kap", "Abs", "Art", "Bd", "Abb", "Tel"]
+  }
 }

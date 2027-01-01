@@ -30,7 +30,9 @@ Your own edits and locked words survive later tool runs.
 Missing scores stay missing. **◇** marks a word with no meaning in the installed
 language dictionary, using the readers' normalization, base-form and prefix
 rules. A dictionary miss is also a suspect-word target, even with a high ASR
-score; names and rare words can be valid. An absent or failing dictionary does
+score; rare words can be valid. A name the dictionary does not have is counted
+beside them but not marked, unless the transcript writes it otherwise more often.
+An absent or failing dictionary does
 not flag words. The word inspector shows dictionary meanings for Whisper's
 original, each native Whisper alternative and each proposed alternative, so you
 can compare them before accepting an edit. Meanings use the installed

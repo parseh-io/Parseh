@@ -203,6 +203,8 @@ MUST_SHIP += ("youtube/lib/appplayer.html",)
 # (tools/written/) never ships
 MUST_SHIP += ("data/written/README.md", "data/written/fa-en.written.tsv", "data/written/ar-en.written.tsv",
               "data/written/tr-en.written.tsv", "data/written/hi-en.written.tsv", "data/written/ja-en.written.tsv",
+              "data/written/zh-en.written.tsv",
+              "data/written/ca-en.written.tsv",
               # its record as a dictionary of its own: name, credit, licence (lib/writtensource.py)
               "data/written/source.json")
 # what a person runs by name or by a double click: executable, when shipped
@@ -213,6 +215,7 @@ CONTENT = ("books/", "youtube/videos/", "markdown/library/", "exercises/", "clip
            "stt/", "llm-scoring/", "arasaac/", "analysis/", "sentmodel/", "lexicon/", "glossmodel/",
            "texts/",     # the Texts shelf and its sentence store (a0.8.7)
            "words/",     # the Words door's learning state (a0.8.7)
+           "dictionary/",   # what is kept with the dictionaries' entries (a0.8.7; in no list before a0.8.11)
            "review/")    # the folders handed to an AI assistant for a review (lib/glossreview.py, a0.8.7)
 SCAFFOLDING = (".gitkeep", "README.md")
 # never in a release, whatever .gitattributes says

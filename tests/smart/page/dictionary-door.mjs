@@ -66,7 +66,7 @@ for (const form of ['desk', 'mobile']) {
     await t.open(at('it', 'casa'));
     const own = OWN + ' ul.dd-hits > li', card = BI + ' ul.dd-hits > li';
     t.eq([await t.count(own + ' :is([data-dd-card-act="translate"], [data-dd-translate])'), await t.count(own + ' :is([data-dd-card-act="gloss"], [data-dd-gloss])')], [1, 1], `${form}: an entry in the word's language can be translated and glossed there`);
-    t.eq(await t.texts(card + ' [data-dd-all]'), ['All 2 senses'], `${form}: a card that shows one of two senses says so`);
+    t.eq(await t.texts(card + ' [data-dd-all]'), ['Both senses'], `${form}: a card that shows one of two senses says so`);
     t.has(await t.text(card + ' [data-dd-said]'), 'Written in English, the language you read', `${form}: an entry in the reader's own language says it is`);
     t.eq(await t.count(card + ' :is([data-dd-card-act], [data-dd-translate], [data-dd-gloss])'), 0, `${form}: and offers nothing on itself`);
     await t.press(own + ' :is([data-dd-card-act="translate"], [data-dd-translate])');

@@ -5,5 +5,10 @@
   "_why": "Hindi puts the adjective before its noun (बड़ा घर) and its POSTpositions after it (घर में) -- so a postposition closes the phrase it follows rather than opening one.",
   "bind_forward": [],
   "min": 2,
-  "max": 5
+  "max": 5,
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["डॉ", "डा", "प्रो", "पं", "स्व", "मो", "कु"],
+    "before_number": ["रु", "नं", "पृ", "सं"]
+  }
 }

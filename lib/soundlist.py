@@ -308,7 +308,9 @@ def plan(key, *, probe=True):
     dest = _download(key)
     size = int(x.get("size") or 0)
     have = size if os.path.isfile(dest) else download.leftover(dest)
-    return download.plan(size, measured=True, kept=int(x.get("kept") or 0) or None, have=have)
+    kept = int(x.get("kept") or 0) or None
+    # the download stays until the end, and the VACUUM writes the new file a second time beside it
+    return download.plan(size, measured=True, kept=kept, have=have, peak=kept and max(size - have, 0) + 2 * kept)
 
 
 def _agent():

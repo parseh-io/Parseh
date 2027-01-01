@@ -207,6 +207,16 @@ Tested through the real exchange between two installs in `tests/test_sync_words_
   here or on a partner since) is left as it is. The placement marker comes back, and the `reset` mark goes, as a
   change of `pair.json`, unless a placement test was taken since.
 
+#### A backup put back, an export taken in (a0.8.11)
+
+docs/words-files.md. Both write the door's own files and touch them, so each is an ordinary change of its unit: a word
+the backup brings back is a change of its `wordprog`, one it has not is a deletion, and the partner takes either as it
+takes any change of a unit it has not changed since. A word answered on the partner since the two last agreed keeps
+that answer (the newest answer wins), and the page says so before the button is pressed. Two computers of one person
+that take in the same export write the same files by the same names (ids are made from what a thing is). What was there
+before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. Tested in
+`tests/smart/fn/words-backup.py`.
+
 #### On this device only, for a word or a pair (a0.8.4)
 
 The person may forget a word, or reset the pair, here only, with the partners keeping theirs
@@ -1128,8 +1138,11 @@ offers **Take <partner>'s version** (`take_version`: `Pull.take(force=True,
 why="newer")` under the partner's lock, this computer's kept for a day) or
 **Keep editing this one** (the next sync's newest change wins).
 
-The ops, on lane A's router: `rules.when {units}` → `{rows: {uid: {at, hash,
-deleted, vv}}}` (`vv` since a0.8.0), `rules.outbox {upto}`. The old ops
+The ops, on lane A's router: `rules.when {units, prefix}` → `{rows: {uid: {at, hash,
+deleted, vv}}, prefix}` (`vv` since a0.8.0; `prefix` since a0.8.11: every unit there whose
+name begins so, named or not, at most 50,000; an older Parseh ignores it and does not repeat
+it), `rules.outbox {upto}`. `newer_there(prefix)` asks every partner so, and says what each
+has newer (the Words, before a backup is put back). The old ops
 `rules.decided`, `rules.ask`, `rules.answer` and `rules.drop` still answer an
 older partner, harmlessly: nothing is recorded, nothing is asked.
 
@@ -1297,11 +1310,13 @@ that cannot says why. It asks `POST /__jobs/where {kind, args}`:
 
 ```
 {"ok", "kind", "send", "app", "here": {id: "here", name, label, can, why, has, time} | null,
- "computers": [{id, name, can: true|false|null, reachable, why, has, time}],
+ "computers": [{id, name, can: true|false|null, reachable, why, has, lacks, time}],
  "chosen": "here" | id | null, "lost": why the last choice is not taken, "kept", "off", "off_link"}
 ```
 
-`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `time` is that computer's own
+`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `lacks` (a0.8.11) the own
+dictionaries of the pair's two languages that it could have and has not (*without the Persian dictionary in Persian*), from
+its capability `own_missing`, "" where an older Parseh says nothing of them; `time` is that computer's own
 measured pace for the pair (the capability `gloss_pace`, only what was timed with the parts installed now), and *not
 timed yet on <name>* where nothing was measured: no number is made up. Other kinds have no time. Asked from another
 device's browser, `label` is the computer's name, since "this computer" would be the wrong one there. A page with
@@ -1434,9 +1449,14 @@ handled apart from the rest:
 
 **`choose` (a0.8.7) is the other quick kind:** what Parseh itself chose for a chunk's words, or for a word tapped in a
 Words sentence (`glosspage.here`), read for a device by a computer whose capabilities say `choose` and the pair under
-`gloss`.  The door does not hand the page a job: `syncjobs.ask_now(kind, args, lacks, deadline)` asks the first
-computer that can, waits inside the page's own request, and empties the record as it returns -> `(result, None)` or
-`(None, why in words)`.
+`gloss`.  Since a0.8.11 it is a job only towards an older Parseh: `syncjobs.choose_now(q, lacks, deadline)` asks the first
+computer that can by ONE CALL, `jobs.choose`, and the next where one is silent or refuses, inside the page's own request
+-> `(result, None)` or `(None, why in words)`.  A computer whose capabilities do not say `choose_now` is asked by the quick
+job (`ask_now`), whose record is emptied as it returns.
+
+**No sentence of a quick job is ever in `jobs.json`** (a0.8.11), on either side: `_save` writes such a record without its
+text and without its answer, which are held in memory alone (`_written`). So a restart ends it: the asker's is cancelled,
+and the one working on it answers `unknown`, as for any job it lost.
 
 ### The ops (registered through `syncroutes.register`)
 
@@ -1446,6 +1466,8 @@ jobs.offer  {"job": {id, kind, title, args, unit, unit_hash, asked_by_name}}
                                             -> {"ok", "taken", "name"?, "why"?, "retry"?}
 jobs.read   {"code","text","at","len"}      -> {"ok", "reading", "why", "token", "name"}: a word read in its
                                               sentence by this computer's analyzer (docs/dictionary.md); no job
+jobs.choose {"q": glosspage.here's question} -> {"ok", "result"}: what this computer chooses for a chunk's words (a0.8.11);
+                                              no job
 jobs.state  {"id"}                          -> {"ok", "state": running|done|failed|cancelled|unknown,
                                                 "say", "reason", "result"?, "outputs"? [{inner, sha, size}]}
 jobs.blob   {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes
@@ -1471,6 +1493,8 @@ capabilities(partner_id=None) -> {"whisper": [models], "latex": bool, "aligners"
         "send_only": bool, "known": bool,
         "translate": ["it-en", ...],   # the directions a translator that runs on it reads (a0.8.3)
         "gloss": {"fa-en": ["dictionary", "analyzer"], ...},   # the pairs Parseh glosses there, with the levels (a0.8.7)
+        "own_missing": ["fa", ...],   # the languages whose own dictionary it could have and has not (a0.8.11)
+        "choose": bool, "choose_now": bool,   # says what it would choose for a word; and in the call itself (a0.8.11)
         "gloss_count": ["fa-en", ...]}   # the pairs whose meanings it can count (a0.8.7)
         # None = this computer, worked out from what Settings has installed; a partner's = what it last said
 jobs() -> [{"id", "kind", "title", "state", "asked_by", "asked_by_name", "taken_by",

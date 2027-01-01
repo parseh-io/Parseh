@@ -294,6 +294,24 @@ def paired_now(_s):
     pair("Study desk")
 
 
+@settings.later("a draft is typed")
+def typed(_s):
+    import drafts
+    drafts.put("markdown:one", "being typed")
+
+
+@settings.later("the draft is gone")
+def untyped(_s):
+    import drafts
+    drafts.drop("markdown:one")
+
+
+@settings.later("the draft")
+def the_draft(_s):
+    import drafts
+    return (drafts.get("markdown:one") or {}).get("value")
+
+
 @scene("app/the walk of the shelves", shelf="device")
 def walking(s):
     """The start's walk of the shelves is not over: whether a backup is owed is not known yet."""

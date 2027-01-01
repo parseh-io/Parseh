@@ -58,6 +58,7 @@ CONVERT_SECONDS = 4 * 3600
 # a held film nobody adopted goes after this (see sweep)
 STAGED_DAYS = 2
 STAGING = ".incoming"
+WAITS = ".transcript.json"       # beside a film put back with the transcript that waits for it (lib/otherstores.py, a0.8.11)
 
 
 def ffprobe():
@@ -302,7 +303,17 @@ def release(path, videos_dir):
 
 def _pinned(folder):
     """A film a job sent to a computer still needs (lib/jobsdoors.py writes .job.json beside it, a0.7.5 P4.2): kept
-    whatever its age while that job is open -- or while it cannot be said that it is not."""
+    whatever its age while that job is open -- or while it cannot be said that it is not.  And one a backup brought with
+    a transcript that waits (WAITS), while it waits."""
+    waits = os.path.join(folder, WAITS)
+    if os.path.isfile(waits):
+        try:
+            import json
+            with open(waits, encoding="utf-8") as fh:
+                token = str(json.load(fh).get("transcript"))
+            return os.path.isfile(os.path.join(os.path.dirname(os.path.dirname(folder)), ".pending-transcriptions", token + ".json"))
+        except Exception:                               # noqa: BLE001 -- unsure: kept
+            return True
     pin = os.path.join(folder, ".job.json")
     if not os.path.isfile(pin):
         return False

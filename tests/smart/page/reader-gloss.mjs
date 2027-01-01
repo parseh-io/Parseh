@@ -97,7 +97,7 @@ page('the gear in the app: the written entries, and no dictionary', {scene: 'sen
   t.has(sum, 'written entries off', 'the theme says what is off');
   t.lacks(sum, 'no dictionary', 'and no more');
   const was = await help();
-  t.has(was, 'the written entries (AI model) for this language. No dictionary is installed for it.', 'the switch says where it looks');
+  t.has(was, 'the written entries (AI model) for this language. No dictionary is installed for this language.', 'the switch says where it looks');
   t.lacks(was, 'the dictionary installed for this language', 'and names no dictionary');
   await t.later('a dictionary is there');
   await t.reload();

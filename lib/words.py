@@ -441,6 +441,32 @@ def zh_twin(text, cut=False):
     return "".join(ts.get(c, c) for c in text)
 
 
+@functools.lru_cache(maxsize=1)
+def zh_back_chars():
+    """{simplified character: its traditional ones}: the twins' table read backwards (后: 後; 干: 乾 幹)."""
+    out = {}
+    for t, s in _zh_ts().items():
+        if t != s:
+            out.setdefault(s, []).append(t)
+    return {s: tuple(ts) for s, ts in out.items()}
+
+
+def zh_simple_only(ch):
+    """Is this a character only a simplified text writes (说, 气; not 后, 家 or 只)?"""
+    try:
+        return ch in zh_back_chars() and not ch.encode("big5")
+    except UnicodeEncodeError:
+        return True
+
+
+def zh_traditional(text):
+    """Is this Chinese text written in traditional characters?  By the characters only one of the two scripts writes
+    (後 against 说; 家, 千 and 后 are written in both, and Big5, the traditional character set, has them); a text with
+    none of either (山上有人) is no evidence, and is not."""
+    trad = sum(_zh_ts().get(ch, ch) != ch for ch in text or "")
+    return trad > sum(map(zh_simple_only, text or "")) if trad else False
+
+
 @functools.lru_cache(maxsize=None)
 def _zh_same_default(t):
     """For the cut: does the twin's commonest reading match the character's (裡 里 lǐ yes; 隻 zhī against 只 zhǐ no)?"""

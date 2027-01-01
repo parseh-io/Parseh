@@ -1681,7 +1681,11 @@ def written_html(v, tl, page=False):
     h = ['<div class="wd-written" data-wd-written>',
          '<p class="wd-dicts-head wd-written-head" data-wd-written-head>%s &mdash; not a published dictionary</p>'
          % esc(cr.get("name") or "Written entries (AI model)")]
+    before = None                   # the entry above: a word's second entry stands under it, the word not said again
     for x in v["written"]:
+        same = before is not None and before["head"] == x["head"]
+        pos = "" if same and before["pos"] == x["pos"] else x["pos"]
+        before = x
         cls = "wd-dl" + (" wd-dl-%s" % x["mark"] if x["mark"] else "")
         mark = ""
         if x["mark"]:
@@ -1689,11 +1693,13 @@ def written_html(v, tl, page=False):
             if page and x["n"]:
                 said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
             mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
-        h.append('<div class="wd-dent wd-went" data-wd-went><p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>'
-                 % (tl, esc(x["head"])))
-        if x["pos"]:
-            h.append(' <span class="wd-dent-pos">%s</span>' % esc(x["pos"]))
-        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
+        h.append('<div class="wd-dent wd-went" data-wd-went>')
+        said = [] if same else ['<b class="wd-dent-word" %s>%s</b>' % (tl, esc(x["head"]))]
+        if pos:
+            said.append('<span class="wd-dent-pos">%s</span>' % esc(pos))
+        if said:
+            h.append('<p class="wd-dent-head">%s</p>' % " ".join(said))
+        h.append('<ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
                  % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "",
                     '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(x["labels"])) if x["labels"] else "",
                     esc(x["meaning"]),
@@ -2337,6 +2343,12 @@ def _last_known(*keys):
     return lastknown.tag(*keys)
 
 
+def _keep():
+    """The card "Backup and export" (a0.8.11, lib/wordskeep.py): its place and its script."""
+    import wordskeep
+    return wordskeep
+
+
 def door_page(why="", want=""):
     """/words/: the door; words.js draws the chooser and the languages, and sends a chosen one to its pair.
     `why`: the address asked for a pair that cannot be (refusal); the door then stays, its chooser first with
@@ -2347,10 +2359,11 @@ def door_page(why="", want=""):
     return _shell("Words", "words", """<h1 class="idx">words</h1>
 <p class="wd-line">Vocabulary by level and topic, from sentences people translated.</p>
 <div id="wd-root" data-words-page="door"%s><p class="wd-dim">Loading&hellip;</p></div>
+%s
 <noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>
 <script id="langs-json" type="application/json">%s</script>
-%s""" % (attrs, json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c"),
-         _last_known("words-overview")))
+%s""" % (attrs, _keep().card(), json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c"),
+         _last_known("words-overview")), extra=_keep().TAGS)
 
 
 def pair_page(code, gloss):
@@ -2363,13 +2376,14 @@ def pair_page(code, gloss):
 <div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
  data-gloss-name="%(gname)s"><p class="wd-dim">Loading&hellip;</p></div>
 <div class="wd-tasks" data-wd-tasks hidden></div>
+%(keep)s
 <script id="langs-json" type="application/json">%(langs)s</script>
 %(lastknown)s""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
         # the English name after the language's own, in brackets, only when they differ: "Italiano (Italian)",
         # "English" (a0.8.5, the UI review D6: "ITALIANO ITALIAN" ran the two together)
         "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " (%s)" % esc(L.name),
-        "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
+        "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name), "keep": _keep().TAGS + "\n" + _keep().card(code, gloss),
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
         "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")},
@@ -3079,6 +3093,11 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             q = {k: body.get(k) for k in ("text", "sentence", "at", "hidden", "closed", "card", "translation")}
             got, why = glosspage.ask(dict(q, word=True, code=code, gloss=gloss))
             got = (got or {}).get("chose")
+            if got:                                # the meaning the cloud gives already is not said again above it
+                shown = look_word(code, gloss, q["text"] or "", closed=str(q["closed"] or ""), sentence=str(q["sentence"] or ""),
+                                  at=q["at"], compound=str(body.get("compound") or ""), read=bool(body.get("read")))
+                if glosspage.said_already(got, shown.get("entries")):
+                    got, why = None, "%s chose the meaning below." % got["on"] if got.get("on") else None
         except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
             sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
             got = None

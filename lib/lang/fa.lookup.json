@@ -429,6 +429,18 @@
   {
    "suffix": "ی",
    "note": "a final -i taken off: the indefinite, or the ezafe glide",
+   "and_the_word": {
+    "pos": [
+     "noun",
+     "adj"
+    ],
+    "rarer": 10,
+    "first_when": 10,
+    "first_after": [
+     "ا",
+     "و"
+    ]
+   },
    "class": "other",
    "safe": false,
    "label": "{stem}, with -ی taken off"

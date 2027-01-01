@@ -25,6 +25,7 @@ body[data-page=words-sentences] .wd-main{max-width:1120px}
 .ws-look-line{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--danger,#a32a3c)}
 .ws-src{margin:0;font-size:18px;color:var(--ink,#241e21)}
 .ws-dst{margin:2px 0 4px;color:var(--dim,#6b5f65)}
+.ws-of{margin:0 0 4px;font-size:.87em;color:var(--dim,#6b5f65);overflow-wrap:anywhere}
 .ws-links{list-style:none;margin:4px 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
 .ws-l-w{font-weight:600}
 .ws-tag{color:var(--dim,#6b5f65);font-size:12.5px}

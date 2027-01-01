@@ -31,7 +31,6 @@ A model already fetched whose pinned revision has changed is shown as older, and
 |---|---|
 | `format_version` | 1; another number is refused |
 | `models` | the models, one row each, in the order they are shown |
-| `verified_on` | the day the pins were checked; read by no code |
 
 | field of a row | what the code does with it |
 |---|---|
@@ -46,7 +45,7 @@ A model already fetched whose pinned revision has changed is shown as older, and
 | `fully_compatible` | true only for the two general ones: another model needs a report of tests on real sound before it may say so |
 | `architecture` | the network's sizes, compared with the files fetched |
 | `decoding` | how it is run: beam size, temperature, whether it reads its own previous text |
-| `package` | what is fetched: `repo`, `revision` and `files`, each with its `sha256` and `size`. A file with `bundled` is taken from Parseh's own folder; `file_sources` names another place for some files; `alignment_repair` says what was corrected in the attention heads that give word times, `licence` is the package's own licence. For a package got as an archive from this computer there are `distribution`, `package_name`, `package_sha256` and `package_size` (no model uses them today). `upstream_config`, in the Japanese row, is read by no code |
+| `package` | what is fetched: `repo`, `revision` and `files`, each with its `sha256` and `size`. A file with `bundled` is taken from Parseh's own folder; `file_sources` names another place for some files; `alignment_repair` says what was corrected in the attention heads that give word times, `licence` is the package's own licence. For a package got as an archive from this computer there are `distribution`, `package_name`, `package_sha256` and `package_size` (no model uses them today). |
 | `conversion` | how the package was made from the original; for whoever maintains it, not used when transcribing |
 | `availability_reason` | why a model without a `package` cannot be had |
 
