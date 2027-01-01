@@ -19,5 +19,11 @@
     "PRON": ["ben", "sen", "o", "biz", "siz", "onlar", "bana", "sana", "ona", "bize", "size", "onlara", "beni", "seni", "onu", "bizi", "sizi", "onları", "benim", "senin", "onun", "bizim", "sizin", "onların", "bende", "sende", "onda", "benden", "senden", "ondan", "kendi", "kendisi", "kim", "ne", "bu", "şu", "bunu", "şunu", "buna", "şuna", "bunlar", "şunlar", "burada", "orada", "şurada", "herkes", "hepsi", "biri", "birisi", "kimse"]
   },
   "light_verbs": ["^(et|ed|eyle|yap|ol)"],
-  "_light_verbs": "The verbs that make a verb of the noun before them, written apart and still one verb: `teşekkür ederim`, `yardım etmek`, `alışveriş yapmak`, `mutlu olmak` (docs/lang/tr.md: the noun of a compound belongs to its verb). Matched at the start of the word the dictionary calls a verb, or does not know."
+  "_light_verbs": "The verbs that make a verb of the noun before them, written apart and still one verb: `teşekkür ederim`, `yardım etmek`, `alışveriş yapmak`, `mutlu olmak` (docs/lang/tr.md: the noun of a compound belongs to its verb). Matched at the start of the word the dictionary calls a verb, or does not know.",
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["Dr", "Prof", "Doç", "Yrd", "Av", "Sn", "Hz", "Op", "Uzm", "Alb", "Gen", "Org", "St", "Mt", "Mr", "Mrs", "Ms"],
+    "never_last": ["Örn", "örn", "Bkz", "bkz"],
+    "before_number": ["No", "M.Ö", "M.S", "Tel", "sf"]
+  }
 }

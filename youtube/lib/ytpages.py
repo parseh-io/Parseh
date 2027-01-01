@@ -1756,7 +1756,7 @@ def _blank_parts(captions, missing, L):
     import draft
     want = [c for c in captions if not c["plain"]]
     return [{"start": want[k]["start"],
-             "chunks": [draft._blank_chunk(s, L) for s in draft.sentences(want[k]["text"])] or
+             "chunks": [draft._blank_chunk(s, L) for s in draft.sentences(want[k]["text"], L)] or
                        [draft._blank_chunk(want[k]["text"], L)]}
             for k in missing]
 

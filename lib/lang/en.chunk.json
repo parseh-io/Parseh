@@ -22,5 +22,11 @@
   "ties": ["of", "than"],
   "_ties": "Prepositions that tie a noun to the noun or adjective before them rather than opening a phrase of their own: `a pound of apples`, `bigger than me`. The seam before them leans toward joining, where before any other preposition it is a cut.",
   "enclitics": {"n't": "NEG", "'s": "AUX", "'re": "AUX", "'m": "AUX", "'ve": "AUX", "'d": "AUX", "'ll": "AUX"},
-  "_enclitics": "What English writes into the word before it. The token `I'd` is a pronoun to what precedes it and an auxiliary to what follows, so `I'd like` holds together as `he would like` does."
+  "_enclitics": "What English writes into the word before it. The token `I'd` is a pronoun to what precedes it and an auxiliary to what follows, so `I'd like` holds together as `he would like` does.",
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["Mr", "Mrs", "Ms", "Messrs", "Dr", "Drs", "Prof", "St", "Mt", "Ft", "Rev", "Fr", "Gen", "Col", "Lt", "Sgt", "Capt", "Cpl", "Maj", "Adm", "Cmdr", "Sen", "Gov", "Supt"],
+    "never_last": ["e.g", "i.e", "vs", "cf", "viz"],
+    "before_number": ["No", "Nos", "pp", "Fig", "Figs", "Vol", "Ch", "Jan", "Feb", "Apr", "Aug", "Sept", "Oct", "Nov", "Dec"]
+  }
 }

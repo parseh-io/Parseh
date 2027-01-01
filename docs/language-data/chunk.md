@@ -51,8 +51,10 @@ Every key is optional. Words are compared folded, as in a dictionary search: cas
 | `enclitics` | an object: what is written into the end of a word, with its class: `{"n't": "NEG", "'ll": "AUX"}` |
 | `closing` | the particles that end their phrase, so that a cut follows: Persian را. The tidier uses it too: a verb followed by one does not end the sentence |
 | `light_verbs` | regular expressions, matched on the folded word: the verbs that make a verb of the noun before them (فکر کردن, teşekkür etmek). The pair is not cut, and the glossing may take it as a compound verb |
-| `units_hold` | `false`: a compound verb or idiom that the glossing finds in the sentence does not forbid a cut inside itself. Anything else, or no key: it does, when the analyzer is helping |
+| `units_hold` | `false`: a compound verb, an idiom or a name that the glossing finds in the sentence does not forbid a cut inside itself. Anything else, or no key: it does, with the analyzer and without it. No shipped file sets it |
 | `unit_reach` | how many words such a unit may span and still forbid the cut. 5 where not said (`UNIT_REACH`). No shipped file sets it |
+| `units_apart` | expressions of the dictionary whose words, in a sentence, are mostly two things: French `pas que` (je ne veux **pas \| que** tu viennes). Read only where no analyzer helps, which would tell |
+| `abbreviations` | an object of three lists, each word without its full stop: `titles` (Mr, Prof), whose stop ends no sentence before a name; `never_last` (e.g, z.B), which always have something after them; `before_number` (No, pp), before a number. One rule reads them (`chunker.never_ends`), for a book's sentences, a video's lines and a phrase. Where nobody says the language, every file's words count |
 
 The classes of `function_words`:
 
@@ -131,7 +133,7 @@ A row of `ja.chunk.json`'s `hold`: `{"particle": "に", "then": ["なる"], "aft
 | `tr.chunk.json` | before the first commit | the same, with [the Turkish conventions](../lang/tr.md) | the same | no rule recorded |
 | `ja.chunk.json` | before the first commit; `hold`, `hold_pos`, `binds_back`, `negation`, `neg_adverbs` in a0.8.7 (0127d4a5, 4d78201d, 7690ef5b, 2026-12-25) | the particles, by the notes; the a0.8.7 keys from chunks that read wrong in development texts, and then in a fresh one | below | after the second fresh read, with nothing worse |
 | `zh.chunk.json` | before the first commit; `whole_entries` in a0.8.7 (d598692c, 2026-12-25) | punctuation and three sentence particles; 了 着 过 were tried and refused, with the sentences, in the file's note | below | a word the dictionary lacks (走不动) and a split idiom (中了…的意) are not reached |
-| `ar.chunk.json` | before the first commit; `units_hold` in a0.8.7 (351583d2, 2026-12-24) | the order of words, and question words | below, for `units_hold` | no function words: a gap |
+| `ar.chunk.json` | before the first commit; `units_hold` in a0.8.7 (351583d2, 2026-12-24), taken out in a0.8.11 | the order of words, and question words | below, for `units_hold` | no function words: a gap |
 | `es.chunk.json` | before the first commit | the order of words, and the pronouns before a verb | one sentence cut with and without the line, in the note | no function words: a gap |
 | `fr.chunk.json` | before the first commit | the order of words | not recorded | no function words: a gap |
 | `de.chunk.json` | before the first commit | the order of words | not recorded | no function words: a gap |
@@ -149,6 +151,10 @@ A row of `ja.chunk.json`'s `hold`: `{"particle": "に", "then": ["なる"], "aft
 **The dialects.** The sentences of `tests/fixtures/arabic-dialects/phrases/` were cut by hand *before* the lists were written, by an AI agent, not by a native speaker. Cuts that fell where the hand put them (a0.6.3): Moroccan 1 of 8 with its list, then 4 of 8 once the dialect's dictionary was read too; Egyptian 8 of 11; Levantine 5 of 9; Gulf 5 of 9 with the list, 3 of 9 with the dictionary (2abeb9ab, 2026-11-23).
 
 **`units_hold`** (a0.8.7). On unseen sentences in several languages, holding compound verbs and idioms together was preferred by blind readers 29 times, the old cut 6 times, neither 5 times (Turkish not counted: its texts turned out to be another group's test set). Arabic was the exception: in the last fresh draw the old cut won 4 of its 6 rows. Hence `false`. The cause of one of the four: رحمة الله عليه, held as an idiom, drew the word before it away from its own phrase.
+
+**Expressions and names, without an analyzer too** (a0.8.11). `chunker.wholes` says what of a sentence is one: what the glossing is sure of by the dictionary alone, what the book's or the video's own list of names has, a title and its name. 500 sentences of Tatoeba a language, each with its dictionary and no analyzer: cuts inside an expression the dictionary or a parse finds, before → after: ar 9 → 0, ca 10 → 0, de 9 → 1, en 78 → 57, es 52 → 13, fa 8 → 0, fr 69 → 21, hi 102 → 0, it 9 → 4, tr 18 → 0 by the dictionary; 240 → 91 in all by a parse (what English has left are verbs with a preposition and its noun, `look at | the girls`, which are two things). Blind readers of the sentences cut otherwise (fresh rows, en it fr es ca de hi fa tr ar): better 88 and 91 times, worse 18 and 18, and wrong 16 and 17 places against 84 and 81; once more on English, Italian and Arabic with the rule as it is, 43 better, 11 worse. The lines of a transcript follow the same rule (`youtube/lib/tidy.py`): of 87 lines that changed, with Japanese and Chinese among them, two readers found 71 and 69 better, 3 and 6 worse. Arabic's `units_hold: false` went with it: what had read wrong was a unit drawing the word before it away from its phrase, and a unit's edge no longer draws.
+
+**`abbreviations`** (a0.8.11). Common knowledge of each written language, not copied from a list. Each was looked for in Tatoeba's sentences, and one that ends a sentence there was left out. Japanese, Chinese and Persian have none: they write no such full stop.
 
 **Japanese `hold`** (a0.8.7). Read on 60 sentences of a novel that no rule had been made on (Sōseki, 坊っちゃん). The first read failed: the result was worse in 3 of 5 changed places. The mends were `neg_adverbs` and one in the look-up. On the second read 3 sentences were cut differently, and two blind readers gave 5 answers "better", 1 "same", 0 "worse". That is a small number.
 
@@ -196,11 +202,11 @@ No tool for this is in the repository; the one the release used compares two cop
 - **French, German, Spanish, Hindi, Arabic, Catalan:** no `function_words`, so no `elisions`, `ties` or `light_verbs` either. Without a dictionary they are cut at punctuation only. Mend: lists chosen by hand for the cut, and compared as above; the automatic lists were tried and were not better.
 - **French, German, Spanish, Hindi, Arabic, Catalan, Japanese:** the agreement with hand-made chunks was never measured.
 - **Hindi:** the file does not say `verb_final`, so the transcript tidier cannot end a sentence at its verb. **Chinese** gives the tidier no cue either.
-- **Arabic:** compound verbs and idioms may be cut (`units_hold`), until an idiom that stands beside another phrase no longer draws a word of it in.
 - **Gulf Arabic:** with the dialect's dictionary, a cut comes before وياي ("with me"), and وايد ("much") is joined to the clause before it: 3 of 9 cuts right, where the list alone gave 5. Mend: a rule in `lib/chunker.py` for a preposition that carries a pronoun and for adverbs of degree, measured on new sentences.
 - **All four dialects:** the hand's cuts should be checked by a native speaker.
 - **Turkish:** a long title before a long name stays one long chunk. Mend: a rule that cuts at the edge of the held unit, never inside it.
-- **Every spaced language:** compound verbs and idioms are kept whole only when the analyzer helps, which is off until a person turns it on. Without it, on simulated Turkish captions, 55 of 732 cuts fell inside one (29 of 795 where the captions had punctuation). That is an upper bound.
+- **Every spaced language:** without the analyzer, an expression whose parts stand apart (Turkish `yardım hiç etmedi`) and a compound verb in a form the dictionary does not list are still cut. The cuts that are left are in the count above.
+- **German, Turkish:** a number's full stop (14. Juli, II. Dünya Savaşı) still ends a sentence.
 - **Japanese:** an adverb that needs its negation is kept with the next word only; where the negation is several chunks away the first chunk still reads as if it were positive.
 
 ## 6. Which languages have it

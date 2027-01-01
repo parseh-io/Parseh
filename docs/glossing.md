@@ -958,7 +958,8 @@ the first and last piece of a multi-word unit that units are sure of is held: a 
 language. What differs is data: the units each language's dictionaries and recipe find, and `unit_reach` in
 `lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
 with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
-say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
+say on one chunk). `chunker.UNITS_HOLD` switches it off, `UNITS_HOLD_ALONE` where no analyzer helps: there only what the
+dictionary alone is sure of holds (`chunker.wholes`, a0.8.11), and the book's or the video's own list of names. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
 name of several words needs no parse): «n’a connu encore que le succès» is ne … que, not encore que «although».
 
 **Two more seams from the parse, every language.** A negation particle stays with the verb it negates, one or two
@@ -969,8 +970,8 @@ These two seams, and a unit's inside, HOLD rather than join, and no cut ever fal
 the language's longest (`max`). A rule that let the size rule part a held seam once a chunk ran two words past
 `max` was measured and reverted: it parted weit und breit, क्यों न हो, नहीं हो सकता है, बैठा न जाता था. A long title
 before a long name (Turkish) therefore stays one long chunk; a mend would cut at the unit's edge, never inside it.
-Arabic holds no unit (`"units_hold": false` in lib/lang/ar.chunk.json): its readers found the hold worse
-(رحمة الله عليه took حطم from بعضه بعضا). Only a mark that is a word of its own closes on its head; a proclitic و or
+Arabic holds its units too since a0.8.11 (`units_hold` was `false` there: a unit's edge drew a word of the next phrase to
+it, which it no longer does). Only a mark that is a word of its own closes on its head; a proclitic و or
 ف is its host's.
 
 **A unit the cut parted (`unit_links`).** `glossunits.unit_links(code, sentence, spans, analysis)` gives the

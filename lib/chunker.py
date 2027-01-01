@@ -641,7 +641,10 @@ def _sized(groups, lo, hi):
         best, where = None, None
         for k in range(1, len(g)):
             if lo <= k <= len(g) - lo:
-                key = (g[k][3], -abs(len(g) - 2 * k))
+                gap = g[k][3]
+                if gap > HOLD and len(g[k]) > 5 and g[k][5]:
+                    gap += UNIT_EDGE         # beside what is held, before the words next to it
+                key = (gap, -abs(len(g) - 2 * k))
                 if best is None or key > best:
                     best, where = key, k
         if where is None or best[0] <= HOLD:
@@ -659,7 +662,8 @@ def _clauses(text, L, R):
     toks = _tokens(text, L)
     if len(toks) < 2:
         return []
-    marked = [toks[0] + (CUT,)] + [toks[i] + (_mark_gap(toks[i - 1][0]) or JOIN,)
+    marked = [toks[0] + (CUT,)] + [toks[i] + (JOIN if never_ends(toks[i - 1][0], toks[i][0], L) else
+                                              _mark_gap(toks[i - 1][0]) or JOIN,)
                                    for i in range(1, len(toks))]
     groups, cur = [], [marked[0]]
     for m in marked[1:]:
@@ -787,42 +791,239 @@ def _assist(toks, analysis):
 # compound verb (make up one's mind, fare a meno, تصمیم گرفتن, karar vermek), a dictionary phrase (at once, de que),
 # an idiom, a split verb, a name of several words -- hold every seam between their first and last piece, where they
 # span no more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing)
-# and no mark of the writer's stands between; a language whose file says "units_hold": false holds none (Arabic, until
-# its readers' four rows are mended: cut-unseen3).  A unit units are not sure of holds nothing, nor one the parse does
-# not join (a name needs no parse): «n’a connu encore que le succès» is ne … que, no encore que «although».  Asked only beside an analysis
-# (the assisted cut), and anything that goes wrong there leaves the cut as it would have been.
+# and no mark of the writer's stands between; a language whose file says "units_hold": false holds none.  A unit units
+# are not sure of holds nothing.  Anything that goes wrong there leaves the cut as it would have been.
+#   BESIDE AN ANALYSIS (the assisted cut) a unit holds where the parse joins its pieces (a name needs no parse):
+#   «n’a connu encore que le succès» is ne … que, no encore que «although».
+#   WITHOUT ONE the dictionary alone speaks, and it finds the words of an entry where the sentence has two things:
+#   _stands_alone() says which of its units may hold.
 UNITS_HOLD = True
+UNITS_HOLD_ALONE = True
 UNIT_REACH = 5
+UNIT_EDGE = 1                   # of two seams equally strong, a chunk that is too long is parted at a held unit's edge
+                                # (no analyzer; beside a parse blind readers saw no gain).  At 20, as strong as the
+                                # next kind of seam, the readers' better and worse went from 89 and 14 to 91 and 18
 
 
-def _unit_seams(toks, text, L, R, analysis):
-    """{seam index: "hold"} for the seams inside a unit of units() (above)."""
-    if not UNITS_HOLD or analysis is None or R.get("units_hold") is False:
-        return {}
+def _entry_pos(L, u):
+    """The part of speech the bilingual dictionary files a unit's entry under, "" where it is another source's."""
+    e = u.get("entry") or {}
+    if e.get("dict") != "bilingual" or not isinstance(e.get("id"), int):
+        return ""
+    c = lookup._conn(L.code)
+    row = c.execute("SELECT pos FROM entry WHERE id = ?", (e["id"],)).fetchone() if c is not None else None
+    return (row[0] or "") if row else ""
+
+
+def _stands_alone(u, first, last, toks, L):
+    """May this unit hold with no parse to join its pieces?  Only where the text writes it as the dictionary does, its
+    pieces side by side, and its last word is not the opening of what comes after it:
+      - a verb and a preposition with a noun after them are the verb and that noun's phrase (look at | other girls:
+        the preposition is the girls'); with a verb after them they are one (hem de passar, acabo de llegar);
+      - words that end in a conjunction are one only where the dictionary has them as a conjunction (dès que, even
+        if), and one that opens with a verb only where it opens its clause (Visto che piove; ho visto | che);
+      - after an article there is a noun, never a verb and its preposition (lo Stato | a occuparsi);
+      - what a language's own list says is two, is two ("units_apart": ne veux pas | que);
+      - words that end in a determiner with a noun after it are not one (take that | risk);
+      - a grammar word written twice is two (Kabylen, die | die meisten ...)."""
+    if u.get("certainty") not in ("exact", "form"):
+        return False
+    n = last - first + 1
+    if n != len(u["pieces"]) and u.get("sort") != "pronominal verb":
+        return False
+    lex = _lexicon(L.key)
+    keys = [_key(lookup._bare(t[0], L), L) for t in toks[first:last + 1]]
+    if u.get("sort") == "doubled word" or len(set(keys)) == 1:
+        return keys[0] not in lex
+    if (u.get("lemma") or "").lower() in (rules(L.key).get("units_apart") or ()):
+        return False
+    ends = lex.get(keys[-1]) or [CLASS.get(p, "") for p in lookup.pos_of(L.code, keys[-1])[:1]]
+    after = toks[last + 1][0] if last + 1 < len(toks) and _mark_gap(toks[last][0]) is None else ""
+    nxt = _class(after, L.key) if after else ""
+    opens = first == 0 or _mark_gap(toks[first - 1][0]) is not None
+    if "CONJ" in ends[:1]:
+        return _entry_pos(L, u) in ("conj", "adv") and (opens or _class(toks[first][0], L.key) != "VERB")
+    if u.get("kind") in ("compound-verb", "split-verb"):
+        if not opens and "DET" in (lex.get(_key(lookup._bare(toks[first - 1][0], L), L)) or [])[:1]:
+            return False
+        if "ADP" in ends and after and nxt != "VERB":
+            return False
+    if "DET" in ends and nxt in ("NOUN", "ADJ", "NUM"):
+        return False
+    return True
+
+
+def wholes(text, lang, names=None, analysis=None):
+    """WHAT MUST NOT BE PARTED IN THIS TEXT, one rule for the phrases of a book or a video (_unit_seams), the lines of
+    a transcript (youtube/lib/tidy.py) and the lines a person moves (youtube/lib/reflow.py)
+    -> [{"start", "end", "said", "kind"}] in characters of `text`: an expression of several words the dictionary knows,
+    a name of several words it knows or `names` holds (a book's or a video's own list, lib/booknames.py), a title or an
+    abbreviation with the word it stands before (never_ends); and, for a language written without spaces, each word of
+    several characters.  [] where nothing can be said: no dictionary, or anything that goes wrong."""
+    L = languages.get_or_default(lang)
+    R = rules(L.key)
+    toks = _written_tokens(text) if L.spaced else []
+    out = []
+    for i in range(len(toks) - 1):
+        if never_ends(toks[i][0], toks[i + 1][0], L):
+            out.append({"start": toks[i][1], "end": toks[i + 1][2], "said": text[toks[i][1]:toks[i + 1][2]],
+                        "kind": "title"})
+    forms = [_key(lookup._bare(t[0], L), L) for t in toks] if names else ()
+    for name in names or ():                # a name of several words on the list, wherever the text writes it
+        want = [_key(w, L) for w in name.split()]
+        for i in range(len(forms) - len(want) + 1) if len(want) > 1 else ():
+            if forms[i:i + len(want)] == want:
+                start, end = toks[i][1], toks[i + len(want) - 1][2]
+                while end > start and not text[end - 1].isalnum() and not unicodedata.combining(text[end - 1]):
+                    end -= 1                # the full stop after it is not the name's
+                out.append({"start": start, "end": end, "said": text[start:end], "kind": "name"})
+    if not UNITS_HOLD or R.get("units_hold") is False:
+        return out
     try:
         import glossunits
-        got = glossunits.units(L.key, text, analysis=analysis)
+        got = glossunits.units(L.key, text, analysis=analysis, names=names or None)
     except Exception:
-        return {}
+        return out
     reach = int(R.get("unit_reach") or UNIT_REACH)
     starts = [t[1] for t in toks]
-    out = {}
     for u in got or ():
         pieces = u.get("pieces") or []
-        if len(pieces) < 2 or not u.get("sure") or u.get("kind") in ("word", "grammar"):
+        if not pieces or not u.get("sure"):
             continue
-        if u.get("checked") != "parse" and u.get("kind") != "name":
+        start, end = pieces[0][0], pieces[-1][1]
+        if not L.spaced:
+            if end - start > 1 and (len(pieces) == 1 or u.get("checked") == "parse" or u.get("certainty") == "exact") \
+                    and not any(_is_punct(ch) for ch in text[start:end]):
+                out.append({"start": start, "end": end, "said": text[start:end], "kind": u.get("kind") or "word"})
+            continue
+        if len(pieces) < 2 or u.get("kind") in ("word", "grammar"):
+            continue
+        if analysis is not None and u.get("checked") != "parse" and u.get("kind") != "name":
             continue            # a phrase the parse does not join holds nothing: «n’a connu encore que le succès»
                                 # is ne … que, no encore que «although»
-        first = bisect.bisect_right(starts, pieces[0][0]) - 1
+        first = bisect.bisect_right(starts, start) - 1
         last = bisect.bisect_right(starts, pieces[-1][0]) - 1
         if first < 0 or last <= first or last - first + 1 > reach:
             continue
         if any(_mark_gap(toks[k][0]) is not None for k in range(first, last)):
             continue
-        for seam in range(first + 1, last + 1):
-            out[seam] = "hold"
+        if analysis is None and u.get("kind") != "name":
+            try:
+                if not UNITS_HOLD_ALONE or not _stands_alone(u, first, last, toks, L):
+                    continue
+            except Exception:
+                continue
+        out.append({"start": toks[first][1], "end": toks[last][2], "said": text[toks[first][1]:toks[last][2]],
+                    "kind": u.get("kind") or "phrase"})
+        if analysis is None and u.get("kind") == "phrase":
+            out[-1]["class"] = CLASS.get(_entry_pos(L, u), "")
     return out
+
+
+def own_names(texts, lang):
+    """The names of several words that a text not yet on the shelf repeats (Skura Zirani), for wholes(): words with a capital
+    that stand together twice at least, inside a sentence.  A new book or video has no list of names yet; this is what
+    its own words say.  [] in a script without capitals, in a language whose nouns have them, and in a text that
+    writes capitals everywhere."""
+    L = languages.get_or_default(lang)
+    if not L.spaced or L.noun_capitals:
+        return []
+    seen, run, capitals, inner = collections.Counter(), [], 0, 0
+
+    def over():
+        if len(run) > 1:
+            seen[" ".join(run)] += 1
+        del run[:]
+    for text in texts or ():
+        opens = True
+        for token, _a, _b in _written_tokens(text):
+            bare = token.strip(_BEFORE_WORD + ".,;:!?…»”’\"')]")
+            named = bare[:1].isupper() and bare[1:2].islower() and not opens
+            inner += not opens
+            capitals += named
+            if not named or token[0] in _BEFORE_WORD:
+                over()
+            if named:
+                run.append(bare)
+            if not token[-1].isalnum():
+                over()
+            opens = token[-1:] in ".!?…:" and not never_ends(token, "X", L)
+        over()
+    return sorted(n for n, k in seen.items() if k > 1 and len(n.split()) < 5) if capitals * 4 < inner else []
+
+
+def _written_tokens(text):
+    return [(m.group(0), m.start(), m.end()) for m in re.finditer(r"\S+", text or "")]
+
+
+def _unit_seams(toks, text, L, R, analysis, names=None, after=False):
+    """({seam index: "hold", or "title" where the full stop there is a title's} for the seams inside what wholes()
+    says is one, {seam: how willing} for a seam at its edge).  What is one is read as one: several words the dictionary has as a postposition close their phrase like
+    को (भारत के लिए | रवाना), several it has as a conjunction open their clause like that (| de modo que no creo)."""
+    starts = [t[1] for t in toks]
+    out, edges = {}, {}
+    for w in wholes(text, L.key, names, analysis):
+        first = bisect.bisect_right(starts, w["start"]) - 1
+        last = bisect.bisect_left(starts, w["end"]) - 1
+        for seam in range(max(first, 0) + 1, last + 1):
+            out[seam] = "title" if w["kind"] == "title" or out.get(seam) == "title" else "hold"
+        if w.get("class") == "ADP" and after:
+            edges[last + 1] = JOIN
+        elif w.get("class") == "CONJ":
+            edges[first] = LEAN
+    return out, edges
+
+
+# A FULL STOP THAT ENDS NO SENTENCE: a title before a name (Mr. Brown, Sig. Rossi, डॉ. शर्मा), an abbreviation that always
+# has something after it (e.g., z.B.), one that is a number's (p. 12, n. 5).  ONE RULE AND ONE SET OF DATA for books
+# (lib/draft.py sentences) and for videos (youtube/lib/tidy.py): each language's own, lib/lang/<code>.chunk.json
+# "abbreviations": {"titles": [...], "never_last": [...], "before_number": [...]}, written without the full stop.
+_ABBREVIATIONS = {}
+_BEFORE_WORD = "(\"'«“‘¿¡[„"
+
+
+def _abbreviations(L):
+    """{kind: words} of one language, or of every language Parseh has where `L` is None (a text whose language the
+    caller does not say)."""
+    k = L.key if L is not None else tuple(languages.CODES)
+    if k not in _ABBREVIATIONS:
+        out = {"titles": set(), "never_last": set(), "before_number": set()}
+        for key in ([L.key] if L is not None else languages.CODES):
+            for kind, ws in (rules(key).get("abbreviations") or {}).items():
+                if kind in out and isinstance(ws, list):
+                    out[kind].update(w.rstrip(".") for w in ws if isinstance(w, str))
+        _ABBREVIATIONS[k] = out
+    return _ABBREVIATIONS[k]
+
+
+def never_ends(token, following, L=None):
+    """Is the full stop at the end of `token` an abbreviation's, with `following`, the word after it, so that no sentence,
+    line or phrase ends between them?  `L` None: by every language's list.
+
+    A title is one before a name: a capital where the script has them.  A transcript written in one case throughout
+    writes "mr. brown": both words in small letters are a title and its name where the language is known."""
+    token = (token or "").rstrip()
+    if not token.endswith(".") or token.endswith("..") or not (following or "").strip():
+        return False
+    bare = token.lstrip(_BEFORE_WORD)[:-1]
+    nxt = following.lstrip(_BEFORE_WORD)[:1]
+    if not bare or not nxt:
+        return False
+    have = _abbreviations(L)
+    low = L is not None and bare == bare.lower()
+
+    def listed(kind):
+        return bare in have[kind] or (low and any(bare == w.lower() for w in have[kind]))
+
+    if nxt.isdigit():
+        return listed("before_number") or listed("never_last")
+    if not nxt.isalpha():
+        return False
+    if listed("never_last"):
+        return True
+    if nxt.islower():
+        return low and listed("titles")
+    return bare in have["titles"]
 
 
 _PREPOSITIONS = {}      # {(language key, the dictionary's stamp): the prepositions of several words, folded}
@@ -860,7 +1061,7 @@ def _preposition_seams(keys, L, R, ends):
     return out
 
 
-def _spaced(text, L, R, have_dict, analysis=None):
+def _spaced(text, L, R, have_dict, analysis=None, names=None):
     """A sentence cut at the seams between its tokens -> [chunk]: its
     punctuation, the language's function words, and -- where a dictionary is
     installed -- the parts of speech it gives the rest.  `have_dict` False
@@ -899,8 +1100,9 @@ def _spaced(text, L, R, have_dict, analysis=None):
         nxt = guess[i + 1] if i + 1 < len(cands) else None
         cls.append(_in_context(c, cls[i - 1] if i else None, nxt, after, parts[i]))
     seams, known = _assist(toks, analysis) if analysis is not None else ({}, {})
-    for k, v in _unit_seams(toks, text, L, R, analysis).items():
-        if seams.get(k) != "join":
+    held, edges = _unit_seams(toks, text, L, R, analysis, names, after)
+    for k, v in held.items():
+        if seams.get(k) != "join" and v == "hold":
             seams[k] = v
     cls = [known.get(i, c) if c == "OTHER" else c for i, c in enumerate(cls)]
     left, right, lead = list(cls), list(cls), []
@@ -913,14 +1115,18 @@ def _spaced(text, L, R, have_dict, analysis=None):
         lead.append(pre or key)
     whole = _preposition_seams([key for _pre, _post, key in pieces], L, R, lambda k: "ADP" in cands[k]) \
         if have_dict and not after else ()
-    marked = [toks[0] + (CUT, right[0])]     # (tok, start, end, gap-before, class)
+    marked = [toks[0] + (CUT, right[0], False)]     # (tok, start, end, gap-before, class, at a held unit's edge)
     for i in range(1, len(toks)):
         gap = _gap(toks, left, right, lead, i, L, R, have_dict)
         if i in seams and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
             gap = JOIN if seams[i] == "join" else HOLD if seams[i] == "hold" else max(gap, CUT)
         if i in whole and _mark_gap(toks[i - 1][0]) is None:
             gap = JOIN
-        marked.append(toks[i] + (gap, right[i]))
+        if held.get(i) == "title":
+            gap = JOIN                       # Mr. | Brown: the full stop is the title's
+        if gap >= edges.get(i, CUT + 1) and i not in held:
+            gap = max(gap, CUT)
+        marked.append(toks[i] + (gap, right[i], analysis is None and i not in held and (i + 1 in held or i - 1 in held)))
     groups, cur = [], [marked[0]]
     for m in marked[1:]:
         if m[3] >= CUT_AT:
@@ -1323,12 +1529,12 @@ def _by_words(text, L, R):
     return [c.strip() for c in grown if c.strip()]
 
 
-def phrase(text, lang, analysis=None):
+def phrase(text, lang, analysis=None, names=None):
     """The sense groups of one sentence -> [str], or [] where nothing can be
     said (a spaced sentence with no dictionary and no punctuation to cut at,
     or nothing to cut).  `analysis`, a good analyzer.Result of exactly this text,
     is listened to by a spaced language; Japanese and Chinese are cut by their
-    own analyzers whatever is said here."""
+    own analyzers whatever is said here.  `names`: the book's or the video's own list of names, never parted."""
     L = languages.get_or_default(lang)
     if not (text or "").strip():
         return []
@@ -1345,7 +1551,7 @@ def phrase(text, lang, analysis=None):
     have_dict = _have_dict(L)
     if L.spaced:
         if analysis is not None or have_dict or _lexicon(L.key):
-            return _spaced(text, L, R, have_dict, analysis)
+            return _spaced(text, L, R, have_dict, analysis, names)
         # nothing to read a class from: the punctuation is all there is
         return _clauses(text, L, R)
     return _spaced(text, L, R, True) if have_dict else []
@@ -1404,16 +1610,16 @@ def verb_final(lang):
     return bool(rules(languages.get_or_default(lang).code).get("verb_final"))
 
 
-def chunk_all(texts, lang, how=DEFAULT_WAY, assist=None):
+def chunk_all(texts, lang, how=DEFAULT_WAY, assist=None, names=None):
     """Every sentence of a text, cut the asked-for way -> [[chunk, ...], ...].
 
     One entry point for a whole text, so a caller cannot accidentally cut a
-    book one way and one of its chapters another.  `assist` as in chunk().
+    book one way and one of its chapters another.  `assist` and `names` as in chunk().
     """
     if how not in WAYS:
         raise ValueError("no such way of chunking: %r (%s)"
                          % (how, ", ".join(WAYS)))
-    return [chunk(t, lang, how, assist) for t in (texts or [])]
+    return [chunk(t, lang, how, assist, names) for t in (texts or [])]
 
 
 def exact(chunks, text):
@@ -1441,7 +1647,7 @@ def assisting(code, variety=None):
     return lambda text: analyzer.analyze(code, text, syntax=True)
 
 
-def chunk(text, lang, how=DEFAULT_WAY, assist=None):
+def chunk(text, lang, how=DEFAULT_WAY, assist=None, names=None):
     """One sentence, cut the asked-for way.  Always reproduces `text`.
 
     `assist`, a function from text to analyzer.Result, is for new text only: an
@@ -1459,10 +1665,10 @@ def chunk(text, lang, how=DEFAULT_WAY, assist=None):
     if assist is not None:
         result = assist(text)
         if result is not None and result.ok and result.text == text:
-            got = phrase(text, lang, result) or []
+            got = phrase(text, lang, result, names) or []
             if got and exact(got, text):
                 return got
-    got = phrase(text, lang) or [text]
+    got = phrase(text, lang, None, names) or [text]
     return got if reproduces(got, text, lang) else [text]
 
 

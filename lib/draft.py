@@ -171,15 +171,6 @@ _SENT = re.compile(r"(?:[%s]+%s(?=\s|$)|[%s]+%s)"
                    % (re.escape(SENT_END), _CLOSERS,
                       re.escape(SENT_END_WIDE), _CLOSERS))
 _LAST_TOKEN = re.compile(r"\S+$")
-# A TITLE'S ABBREVIATION before a capitalised word (Mr. Bryant, Sig. Rossi, Hr. Müller, Sr. García) is no end of a
-# sentence: the titles of the registry's languages written with a full stop (fr M. is a lone letter, held already)
-_TITLES = frozenset((
-    "Mr", "Mrs", "Ms", "Messrs", "Dr", "St", "Prof",               # en
-    "Sig", "Sig.ra", "Sig.na", "Dott", "Dott.ssa", "Avv", "Ing",  # it
-    "Hr", "Fr", "Hrn",                                             # de (Dr., Prof. above)
-    "MM", "Mme", "Mlle",                                           # fr
-    "Sr", "Sra", "Srta", "Dra", "Sres", "Dña",                     # es, ca
-))
 
 
 # --------------------------------------------------------------- the basics
@@ -257,9 +248,9 @@ def paragraphs(text):
     compare (check_batch.norm, verify_book), and for a language without a
     word separator they drop it altogether.
 
-    Takes no language, and neither does `sentences`: both of these cuts are
-    the same in every script the toolbox sets, and a parameter nothing reads
-    would be a promise this module does not keep.
+    Takes no language: this cut is the same in every script the toolbox sets,
+    and a parameter nothing reads would be a promise this module does not
+    keep.
     """
     t = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not t:
@@ -270,7 +261,7 @@ def paragraphs(text):
     return [p for p in (re.sub(r"\s+", " ", b).strip() for b in blocks) if p]
 
 
-def sentences(text):
+def sentences(text, lang=None):
     """One paragraph (or one caption) as a list of sentences.
 
     Split after a run of terminators -- with a space or the end of the text
@@ -286,10 +277,14 @@ def sentences(text):
       * a full stop after a lone letter or digit is an initial or a list
         number ("J. Smith", "1. "), not an end.
 
-      * a title's abbreviation before a capital ("Mr. Brown", "Sig. Rossi":
-        _TITLES) is no end.
+      * an abbreviation's full stop is no end: a title before its name ("Mr.
+        Brown", "Sig. Rossi"), one that is never last ("z.B. Berlin"), one of
+        a number ("Nr. 5").  The rule and the words are chunker.never_ends'
+        and each language's own file's, the same for a video's lines
+        (youtube/lib/tidy.py); `lang` is the text's language (a code, a key or
+        a Lang), and without it every language's words count.
 
-    An abbreviation this does not know still ends a sentence
+    An abbreviation no file names still ends a sentence
     here, and that is a cheap mistake to live with: the chunks are joined
     back together for the fidelity check, so the text is intact either way,
     and merging two subparagraphs is a two-line edit.
@@ -297,6 +292,7 @@ def sentences(text):
     s = (text or "").strip()
     if not s:
         return []
+    L = lang if isinstance(lang, languages.Lang) or not lang else languages.get_or_default(lang)
     out, start = [], 0
     for m in _SENT.finditer(s):
         rest = s[m.end():].lstrip()
@@ -306,7 +302,7 @@ def sentences(text):
             tok = _LAST_TOKEN.search(s[start:m.start()])
             if tok and len(tok.group()) == 1 and tok.group().isalnum():
                 continue
-            if tok and tok.group().lstrip("(\"'«“‘¿¡") in _TITLES and rest[:1].isupper():
+            if tok and chunker.never_ends(tok.group() + ".", rest.split(None, 1)[0] if rest else "", L):
                 continue
         piece = s[start:m.end()].strip()
         if piece:
@@ -439,7 +435,8 @@ def _cut_all(texts, code, how, variety=None):
     assist = chunker.assisting(code, variety) if how != "sentence" else None
     if variety and languages.get_or_default(code).variety_of(variety):
         code = "%s.%s" % (languages.get_or_default(code).code, variety.strip().lower())
-    return chunker.chunk_all(texts, code, how, assist) if assist else chunker.chunk_all(texts, code, how)
+    names = {"names": chunker.own_names(texts, code) or None} if how == "phrase" else {}
+    return chunker.chunk_all(texts, code, how, assist, **names)
 
 
 def _how_used(cuts, code, how, variety=None):
@@ -469,7 +466,7 @@ def _cuts_for(paras, L, how, variety=None):
     """
     flat = [(i, k, sent)
             for i, para in enumerate(paras)
-            for k, sent in enumerate(sentences(para))]
+            for k, sent in enumerate(sentences(para, L))]
     got = _cut_all([f[2] for f in flat], L.code, how, variety)
     return {(i, k): c for (i, k, _s), c in zip(flat, got)}
 
@@ -492,7 +489,7 @@ def _chapter_tex(paras, L, G, chapter, how=chunker.DEFAULT_WAY, cuts=None,
     cuts = _cuts_for(paras, L, how) if cuts is None else cuts
     out, worded = [None, r"\chapopen{%s}" % lab, ""], False
     for i, para in enumerate(paras):
-        sents = sentences(para)
+        sents = sentences(para, L)
         pn = num(offset + i + 1)
         out.append(r"\parstart{%s.%s}{%s}" % (lab, pn, texesc.escape(_incipit(sents[0], L))))
         for k, s in enumerate(sents):
@@ -641,7 +638,7 @@ def book_from_text(text, lang, title, gloss="", slug=None, author="",
     for i, p in enumerate(paras):
         files["source/paras/ch%d_p%02d.txt" % (chapter, i)] = p + "\n"
 
-    n_sent = sum(len(sentences(p)) for p in paras)
+    n_sent = sum(len(sentences(p, L)) for p in paras)
     n_chunk = sum(len(v) for v in cuts.values())
     out = {"slug": slug, "language": L.code, "gloss": G.code, "folder": L.folder,
            "title": title, "chapter": chapter, "paragraphs": len(paras),
@@ -771,7 +768,7 @@ def add_to_book(book_dir, text, how=chunker.DEFAULT_WAY, chapter=None):
             "language": L.code, "gloss": G.code, "folder": L.folder,
             "chapter": n, "where": where, "how": how,
             "paragraphs": len(paras),
-            "sentences": sum(len(sentences(p)) for p in paras),
+            "sentences": sum(len(sentences(p, L)) for p in paras),
             "chunks": sum(len(v) for v in cuts.values()),
             "dir": book_dir, "files": sorted(written),
             **_how_used(list(cuts.values()), L.code, how, variety)}
@@ -923,7 +920,7 @@ def video_from_transcript(transcript, lang, gloss="", video_id=None, url="",
     # one's cut.
     flat = [(ci, si, sent)
             for ci, cap in enumerate(captions) if not cap["plain"]
-            for si, sent in enumerate(sentences(cap["text"]))]
+            for si, sent in enumerate(sentences(cap["text"], L))]
     vcuts = {(ci, si): c for (ci, si, _t), c
              in zip(flat, _cut_all([f[2] for f in flat], L.code, how,
                                    _variety(L, variety).get("variety")))}
@@ -938,7 +935,7 @@ def video_from_transcript(transcript, lang, gloss="", video_id=None, url="",
         else:
             sg["text"] = cap["text"]
             chunks = [_blank_chunk(c, L)
-                      for si, s in enumerate(sentences(cap["text"]))
+                      for si, s in enumerate(sentences(cap["text"], L))
                       for c in vcuts.get((ci, si)) or [s]]
             nchunks += len(chunks)
             sg["chunks"] = chunks
