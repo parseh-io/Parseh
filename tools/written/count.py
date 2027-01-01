@@ -20,13 +20,14 @@ Order: gaps per 1,000 sentences of their own source (alignment over its pairs; p
 Kept: alignment heads with gaps >= 3 and gap share >= 0.15 of their aligned occurrences; pilot heads with gaps >= 1
 that are units (two words or more) or that alignment did not meet at all. Nothing from the owner's shelf, his videos
 or any held-out list enters: the collections are public pairs, the pilot's prose was checked against eval-a's list."""
-import array, collections, json, multiprocessing, os, random, re, sqlite3, sys
+import array, collections, functools, json, multiprocessing, os, random, re, sqlite3, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402  (puts the repository's lib/ on the path)
 import glosslexicon  # noqa: E402
 import lookup  # noqa: E402
 import wordalign  # noqa: E402
+import words as wordslib  # noqa: E402
 import keys as rare  # noqa: E402
 import forms as formsof  # noqa: E402
 import examples  # noqa: E402
@@ -243,10 +244,20 @@ if CUTS:
 _rest = {}
 
 
+@functools.lru_cache(None)
+def closed_in_english(g):
+    """is `g`, in either script, what the English dictionary gives for a preposition, a particle, ... (里 and 裡: "in")?
+    Asked of it directly: the lexicon drops its row where the word's own dictionary says the same"""
+    both = {g, *wordslib.zh_back_chars().get(g, ())}
+    c = common.ro(os.path.join(common.DICT_DIR, "en.db"))
+    return any(c.execute("SELECT 1 FROM translation t JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND t.folded = ? AND e.pos IN (%s) LIMIT 1"
+                         % ",".join("?" * len(CLOSED)), (code, x, *sorted(CLOSED))).fetchone() for x in both)
+
+
 def rests(w):
     """the dictionary words left of `w` when a grammar word is taken off its start or its end"""
     if w not in _rest:
-        gr = lambda g: g in GRAMMAR or len(g) == 1 and (dict_keys(g) and _closed.get(g))  # noqa: E731
+        gr = lambda g: g in GRAMMAR or len(g) == 1 and (dict_keys(g) and _closed.get(g) or closed_in_english(g))  # noqa: E731
         _rest[w] = [x for i in range(1, len(w)) for g, x in ((w[:i], w[i:]), (w[i:], w[:i])) if x in ENTRIES and gr(g)]
     return _rest[w]
 
