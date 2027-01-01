@@ -187,7 +187,7 @@ LACKS = "%s cannot read this pair: it needs the dictionary, in its Settings \u21
 
 
 def here(q):
-    """What this computer chooses, for its own page or for a paired device's (the job `choose`): `q` {code, gloss,
+    """What this computer chooses, for its own page or for a paired device's (syncjobs.op_choose): `q` {code, gloss,
     variety, surface, text, sentence, at, translation} -> {"choices"}, or with `word` true (the Words door's tap, and
     its hidden, closed, card) -> {"chose"}."""
     code, gloss = str(q.get("code") or ""), str(q.get("gloss") or "en")
@@ -204,7 +204,7 @@ def here(q):
 
 def ask(q):
     """`here`'s answer wherever the page stands: on a computer, read here; on a device in the app mode, which has no
-    analyzer and no models to read a sentence with, asked of a computer the person has paired (syncjobs.ask_now; the
+    analyzer and no models to read a sentence with, asked of a computer the person has paired (syncjobs.choose_now; the
     sentence goes nowhere else and is kept nowhere) -> (the answer, None) or (None, why in words)."""
     import appmode
     if not appmode.on():
@@ -212,7 +212,7 @@ def ask(q):
     if not str(q.get("text") or "").strip() or len(str(q.get("sentence") or "")) > LONGEST:
         return here(dict(q, text="")), None
     import syncjobs
-    got, why = syncjobs.ask_now("choose", dict(q, surface=q.get("surface") or "book"), LACKS)
+    got, why = syncjobs.choose_now(dict(q, surface=q.get("surface") or "book"), LACKS)
     on = got.pop("on", "") if isinstance(got, dict) else ""
     if on:
         # WHICH COMPUTER ANSWERED is said (a0.8.8): the page offered no choice, so it says who was asked

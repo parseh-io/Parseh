@@ -164,6 +164,26 @@ class Where(unittest.TestCase):
         self.assertIn("for these 100 words", P.time_said("gloss", args, {"gloss_pace": {"fa-en": 1.2}}, "Mac"))
         self.assertEqual(P.time_said("book-build", {}, {}, "Mac"), "")
 
+    def test_the_dictionaries_a_computer_has_not(self):
+        """(a0.8.11) A gloss's pair, and the languages a computer said it has no own dictionary of."""
+        caps = {"accepts": True, "own_missing": ["fa", "it"]}
+        said = lambda code, gloss, c=caps: P.lacks("gloss", {"code": code, "gloss": gloss}, c)
+        self.assertEqual(said("fa", "en"), "without the Persian dictionary in Persian")
+        self.assertEqual(said("fa", "it"), "without the Persian dictionary in Persian and the Italian dictionary in Italian")
+        self.assertEqual([said("tr", "en"), said("fa", "en", {"accepts": True}), P.lacks("review", {"code": "fa"}, caps)], ["", "", ""],
+                         "it has them, an older Parseh does not say, another kind of job")
+        J._CAPS[LINUX]["caps"].update(caps)
+        rows = {r["id"]: r["lacks"] for r in P.rows("gloss", {"code": "fa", "gloss": "en"})}
+        self.assertEqual(rows, {LINUX: "without the Persian dictionary in Persian", OLD: ""})
+
+    def test_what_a_computer_says_it_has_not(self):
+        import appmode
+        import glossquality
+        with mock.patch.object(glossquality, "own_missing", lambda a, b: [a] if a in ("fa", "it") else []):
+            self.assertEqual(sorted(J._own_missing()), ["fa", "it"])
+            with mock.patch.object(appmode, "on", lambda: True):
+                self.assertEqual(J._own_missing(), [], "a device glosses nothing")
+
     def test_the_parts_have_the_names_of_their_cards(self):
         with open(os.path.join(ROOT, "lib", "glossladder.js"), encoding="utf-8") as fh:
             js = re.search(r"var NAMES = \{(.*?)\}", fh.read(), re.S).group(1)

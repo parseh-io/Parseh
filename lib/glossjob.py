@@ -165,18 +165,20 @@ def _translators_words(code, gloss):
         return ""
 
 
+def own_name(code):
+    """A language's own dictionary in words: "the French dictionary in French"."""
+    import languages
+    name = languages.get_or_default(code).name
+    return "the %s dictionary in %s" % (name, name)
+
+
 def _own_missing(code, gloss):
     """The own dictionaries of the pair not installed (glossquality.own_missing), each by the registry's names and
     the door it is fetched at: Reading help, at the language's card.
     -> [{"code", "name": "the French dictionary in French", "href": "/settings/reading-help/#lang-fr"}]"""
     import glossquality
-    import languages
-    out = []
-    for c in glossquality.own_missing(code, gloss):
-        name = languages.get_or_default(c).name
-        out.append({"code": c, "name": "the %s dictionary in %s" % (name, name),
-                    "href": "/settings/reading-help/#lang-%s" % c})
-    return out
+    return [{"code": c, "name": own_name(c), "href": "/settings/reading-help/#lang-%s" % c}
+            for c in glossquality.own_missing(code, gloss)]
 
 
 SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}

@@ -20,8 +20,12 @@ def fill(s, app):
     s.door(app=app)
     glossreview.STORE = str(s.tree / "review")
     if app:
-        scenes.LOADED["glosses-pages"].partners([{"name": "Study computer", "can": True}])
+        import syncjobs
+        scenes.LOADED["glosses-pages"].partners([{"name": "Study computer", "can": True, "levels": ["dictionary"]}])
+        syncjobs._CAPS["aaaa0"]["caps"].update(own_missing=["it"])
     kept(s, "fa", "او به خانه رفت.", {"او به خانه رفت.": [{"fa": "او به خانه", "en": "he … home"}, {"fa": "رفت.", "en": "went"}]}, "خانه")
+    s.note("new", "/texts/%s/%s/" % tuple((lambda t: (t["folder"], t["id"]))(s.doors.post("/texts/api/new", {
+        "text": "Piove.", "code": "it", "gloss": "en", "title": "Piove"}).json["text"])))
     kept(s, "zh", "我看书。", {"我看书。": [{"fa": "我看书。", "en": "I read a book"}]}, "书")
     s.opens(kept(s, "it", FOUR, {
         "Il gatto dorme.": [{"fa": "Il gatto", "en": "the cat"}, {"fa": "dorme.", "en": "is asleep"}],

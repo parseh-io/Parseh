@@ -1289,11 +1289,13 @@ that cannot says why. It asks `POST /__jobs/where {kind, args}`:
 
 ```
 {"ok", "kind", "send", "app", "here": {id: "here", name, label, can, why, has, time} | null,
- "computers": [{id, name, can: true|false|null, reachable, why, has, time}],
+ "computers": [{id, name, can: true|false|null, reachable, why, has, lacks, time}],
  "chosen": "here" | id | null, "lost": why the last choice is not taken, "kept", "off", "off_link"}
 ```
 
-`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `time` is that computer's own
+`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `lacks` (a0.8.11) the own
+dictionaries of the pair's two languages that it could have and has not (*without the Persian dictionary in Persian*), from
+its capability `own_missing`, "" where an older Parseh says nothing of them; `time` is that computer's own
 measured pace for the pair (the capability `gloss_pace`, only what was timed with the parts installed now), and *not
 timed yet on <name>* where nothing was measured: no number is made up. Other kinds have no time. Asked from another
 device's browser, `label` is the computer's name, since "this computer" would be the wrong one there. A page with
@@ -1426,9 +1428,14 @@ handled apart from the rest:
 
 **`choose` (a0.8.7) is the other quick kind:** what Parseh itself chose for a chunk's words, or for a word tapped in a
 Words sentence (`glosspage.here`), read for a device by a computer whose capabilities say `choose` and the pair under
-`gloss`.  The door does not hand the page a job: `syncjobs.ask_now(kind, args, lacks, deadline)` asks the first
-computer that can, waits inside the page's own request, and empties the record as it returns -> `(result, None)` or
-`(None, why in words)`.
+`gloss`.  Since a0.8.11 it is a job only towards an older Parseh: `syncjobs.choose_now(q, lacks, deadline)` asks the first
+computer that can by ONE CALL, `jobs.choose`, and the next where one is silent or refuses, inside the page's own request
+-> `(result, None)` or `(None, why in words)`.  A computer whose capabilities do not say `choose_now` is asked by the quick
+job (`ask_now`), whose record is emptied as it returns.
+
+**No sentence of a quick job is ever in `jobs.json`** (a0.8.11), on either side: `_save` writes such a record without its
+text and without its answer, which are held in memory alone (`_written`). So a restart ends it: the asker's is cancelled,
+and the one working on it answers `unknown`, as for any job it lost.
 
 ### The ops (registered through `syncroutes.register`)
 
@@ -1438,6 +1445,8 @@ jobs.offer  {"job": {id, kind, title, args, unit, unit_hash, asked_by_name}}
                                             -> {"ok", "taken", "name"?, "why"?, "retry"?}
 jobs.read   {"code","text","at","len"}      -> {"ok", "reading", "why", "token", "name"}: a word read in its
                                               sentence by this computer's analyzer (docs/dictionary.md); no job
+jobs.choose {"q": glosspage.here's question} -> {"ok", "result"}: what this computer chooses for a chunk's words (a0.8.11);
+                                              no job
 jobs.state  {"id"}                          -> {"ok", "state": running|done|failed|cancelled|unknown,
                                                 "say", "reason", "result"?, "outputs"? [{inner, sha, size}]}
 jobs.blob   {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes
@@ -1463,6 +1472,8 @@ capabilities(partner_id=None) -> {"whisper": [models], "latex": bool, "aligners"
         "send_only": bool, "known": bool,
         "translate": ["it-en", ...],   # the directions a translator that runs on it reads (a0.8.3)
         "gloss": {"fa-en": ["dictionary", "analyzer"], ...},   # the pairs Parseh glosses there, with the levels (a0.8.7)
+        "own_missing": ["fa", ...],   # the languages whose own dictionary it could have and has not (a0.8.11)
+        "choose": bool, "choose_now": bool,   # says what it would choose for a word; and in the call itself (a0.8.11)
         "gloss_count": ["fa-en", ...]}   # the pairs whose meanings it can count (a0.8.7)
         # None = this computer, worked out from what Settings has installed; a partner's = what it last said
 jobs() -> [{"id", "kind", "title", "state", "asked_by", "asked_by_name", "taken_by",

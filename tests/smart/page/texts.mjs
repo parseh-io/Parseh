@@ -55,6 +55,11 @@ for (const [form, scene] of FORMS) page(`texts: a part for the review, ${form}`,
   }
 });
 
+page('texts: what the computer that would gloss it has not', {scene: 'texts/in the app', form: 'phone'}, async t => {
+  await t.open(t.notes.new);
+  t.has(flat(await t.text('.tx-where')), 'Dictionaries · without the Italian dictionary in Italian', 'before the press: what it has, and the dictionary it is missing');
+});
+
 for (const form of ['phone', 'phone-sideways']) page(`texts: what another app shares, ${form}`, {scene: 'texts/shared', form, refusals: [/texts\/api\/gloss/]}, async t => {
   const ways = () => t.see(() => [...document.querySelectorAll('.ans-ways a b')].map(e => e.textContent));
   await t.open(t.notes['answer alone']);
