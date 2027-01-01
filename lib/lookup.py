@@ -2384,11 +2384,14 @@ def _and_the_word(c, one, L):
       first_after    the letters after which the ending is only a glide: the other word first, where the word as written
                      is no headword and no verb's form (آقای is آقا, not the old spelling آغا "eunuch"; خوای is "you want")
     Everywhere else the answers of today keep their place and it comes after them: measured on sentences of the public
-    collections, a word that is a headword means itself three to four times as often.  The counts are the sentence
-    collection's (corpus.py); with none installed it is given, and last.  One more than MAX_HITS at most.
+    collections, a word that is a headword means itself three to four times as often.  A hit added so says `beside`.
+    WITH AN ANALYZER it comes after every other (lookupassist.apply), and the sentence's reading is made without it
+    (lookupunits._units, `alone`): a treebank's model calls many an adjective in -ی a noun (شهری "urban", جنسی "sexual")
+    and its lemma would put شهر "city" first.  Read blind on 120 sentences, the right entry first: 74 so, 66 where the
+    part of speech decided, 65 where the lemma did.  The counts are the sentence collection's (corpus.py); with none installed it is given, and last.  One more than MAX_HITS at most.
     For a page only (lookupboth.panel): the glossing engine and the packs' builder keep their own reading."""
     rs = sys.modules.get("resolve")
-    if rs is None or not getattr(rs._ASKED, "panel", False) or one.get("kind") != "surface":
+    if rs is None or not getattr(rs._ASKED, "panel", False) or getattr(rs._ASKED, "alone", False) or one.get("kind") != "surface":
         return one
     hits = one.get("hits") or []
     w = _bare(one.get("word") or "", L)
@@ -2411,7 +2414,8 @@ def _and_the_word(c, one, L):
         glide = stem.endswith(tuple(how.get("first_after") or ("\0",))) and not any(h.get("pos") == "verb" for h in hits)
         first = min(tiers) > T_IS and (glide or n.get(stem, 0) >= how["first_when"] * max(
             [1] + [n.get(h["headword"], 0) for h in hits]) and not any(h.get("entry") in forms for h in hits))
-        found = [dict(h, note=rule.get("note") or "", _tier=min(tiers) - 0.5 if first else max(tiers) + 1) for h in found[:2]]
+        found = [dict(h, note=rule.get("note") or "", beside=True, _tier=min(tiers) - 0.5 if first else max(tiers) + 1)
+                 for h in found[:2]]
         one = dict(one, hits=(found + hits if first else hits + found)[:MAX_HITS + 1], tried=(one.get("tried") or []) + [stem])
     return one
 

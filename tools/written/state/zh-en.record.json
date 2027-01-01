@@ -122,7 +122,7 @@
    "heads": 300,
    "own_definitions_given": 180,
    "written": 258,
-   "kept": 93,
+   "kept": 92,
    "mended": 26,
    "kept_share": 0.41,
    "thrown": {
@@ -151,7 +151,7 @@
     "checkers": 420310,
     "total": 849357
    },
-   "taken_out_since": 4
+   "taken_out_since": 5
   },
   {
    "band": 4,
@@ -387,16 +387,16 @@
   "zh-20270101-1257"
  ],
  "totals": {
-  "kept_or_mended": 730,
-  "rows_in_data_file": 730,
+  "kept_or_mended": 729,
+  "rows_in_data_file": 729,
   "kept_share": 0.396,
   "tokens": 5237358,
-  "tokens_per_kept_entry": 7174
+  "tokens_per_kept_entry": 7184
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "038c24bd9701f8207b706048581c8f5bea68feea71884b554af40448ce97c11d"
+   "sha256": "9b370e83ef898efc17aca487ac2496851bc0857618b82d38d92c7ca7074387b8"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",

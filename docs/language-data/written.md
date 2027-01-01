@@ -40,13 +40,13 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 
 | file | entries | where it stopped |
 |---|---|---|
-| `fa-en.written.tsv` | 2,574 | at the ruler (0.05 gaps per 1,000 sentence pairs), 12 bands |
+| `fa-en.written.tsv` | 7,126 | at the owner's level (0.0095 gaps per 1,000 sentence pairs), 35 bands; 167 entries that repeated another of their word taken out again |
 | `ar-en.written.tsv` | 2,247 | at the ruler, 13 bands |
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
 | `ja-en.written.tsv` | 653 | at the ruler, 6 bands |
-| `zh-en.written.tsv` | 730 | at the ruler, 8 bands (the last two of 35 and 7 words); 34 entries taken out again when the look-up was mended |
-| `ca-en.written.tsv` | 1,053 | written to the ruler |
+| `zh-en.written.tsv` | 729 | at the ruler, 8 bands (the last two of 35 and 7 words); 35 entries taken out again, 34 when the look-up was mended and one that repeated another |
+| `ca-en.written.tsv` | 1,042 | written to the ruler; 11 entries that repeated another taken out again |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language

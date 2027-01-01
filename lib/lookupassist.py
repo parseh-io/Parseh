@@ -395,8 +395,25 @@ def apply(code, result, text, sentence="", mode="off", register=None):
     if not got.ok:
         return result
     c = lookup._conn(code)
-    at = offset
-    end_of_chunk = offset + len(source)
+    # A WORD GIVEN BESIDE ANOTHER (lookup._and_the_word: روز with its -ی, beside روزی) is set aside: the analyzer orders
+    # the word's own entries as it always did, and the other word comes after them
+    beside = []
+    for row in words:
+        extra = [h for h in row.get("hits") or [] if h.get("beside")]
+        if extra:
+            row["hits"] = [h for h in row["hits"] if not h.get("beside")]
+            beside.append((row, extra))
+    try:
+        _read(code, L, c, words, got, whole, offset, offset + len(source), spans, mode)
+    finally:
+        for row, extra in beside:
+            have = {h.get("entry") for h in row["hits"]}
+            row["hits"] = (row["hits"] + [h for h in extra if h.get("entry") not in have])[:lookup.MAX_HITS + 1]
+    return result
+
+
+def _read(code, L, c, words, got, whole, at, end_of_chunk, spans, mode):
+    """What the analysis says of each row, and the order of its entries."""
     for row in words:
         word = row.get("word") or ""
         start = whole.find(word, at, end_of_chunk) if word else -1
@@ -427,4 +444,3 @@ def apply(code, result, text, sentence="", mode="off", register=None):
             said["here"] = False
         elif not said["lemma"] and not said["readings"] and len(kinds) > 1:
             said["here"] = False        # a guess, over entries of several kinds: nobody knows which
-    return result

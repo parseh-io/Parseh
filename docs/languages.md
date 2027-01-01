@@ -2219,7 +2219,10 @@ the same thing.
   the verb it must be to come before a verb's form, `first_after` the
   letters after which the ending is only a glide, so that the other word
   comes first unless the written one is a verb's form. A headword of its own
-  keeps its place, and the other word follows it. The glossing engine and the
+  keeps its place, and the other word follows it. With an analyzer chosen for
+  the look-up, the other word comes after all the others: its reading takes
+  many an adjective in -ی for a noun, and its lemma would put شهر "city"
+  before شهری "urban". The glossing engine and the
   packs' builder do not see it.
 
   The file's other keys say what the source's rows mean and cannot say

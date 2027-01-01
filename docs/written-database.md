@@ -139,13 +139,13 @@ No translator's quality is measured here.
 
 | language | bands | heads considered | entries | kept share | tokens | state |
 |---|---|---|---|---|---|---|
-| Persian | 35 | 10,250 | 7,293 | 0.712 | 27.0 M | finished at the owner's level (2027-01-01): rank 9,361 of the recount |
+| Persian | 35 | 10,250 | 7,126 | 0.695 | 27.0 M | finished at the owner's level (2027-01-01): rank 9,361 of the recount; 167 more were kept and taken out again, each repeating another entry of its word |
 | Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands on 200,000 pairs, a sixth written as a measure; the newest count (2027-01-01, all 721,212 pairs) holds 281 heads above the ruler not yet met |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
-| Chinese | 8 | 1,842 | 730 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 34 more were kept and taken out again when the look-up was mended |
-| Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
+| Chinese | 8 | 1,842 | 729 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 35 more were kept and taken out again, 34 when the look-up was mended and one that repeated another |
+| Catalan | 6 | 1,503 (16 of them twice) | 1,042 | 0.693 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724; 11 more repeated another entry and were taken out again |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
 2027-01-01). Each record says what to do first under `status`.
@@ -162,7 +162,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 2. **Reuse the frontier, or recount.**
    - **When to reuse.** `fa-en.frontier.tsv` holds the newest count's heads that no band has met, in its order. Reuse it if the engine and the collections are still those the newest count names in `fa-en.counts.json`: its `engine_commit`, its `collections` and `dictionaries` (with their sha256).
    - **How to recount.** Run `count.py fa`, then `clean.py fa`. The dictionary folder must hold `en.db` beside the language's own files: the lexicon takes senses from it, and a count without it fills with false gaps and says nothing. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
-   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept does not leave the data because of a recount. It leaves in one case only: the program's own look-up was mended, and the dictionary now shows what the entry says (`takeout.py`, two counts of the same sentences, before and with the mend). Its ledger row then says `taken out:` and why, and the head is not asked again. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
+   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept does not leave the data because of a recount. It leaves in two cases only, both by `takeout.py`: the program's own look-up was mended, and the dictionary now shows what the entry says (two counts of the same sentences, before and with the mend); or it is not released yet and repeats another entry (step 6). Its ledger row then says `taken out:` and why, and the head is not asked again. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
    - **The new frontier.** It is the new count's heads that are not in the ledger, in the new count's order and with its ranks. A head that is no longer a gap is simply not in it.
    - **The new stop.** The ruler is read on the new count.
 
@@ -170,15 +170,16 @@ A release that enlarges one language (say Persian) touches only that language's 
    - the rank it reaches, and the heads and bands it adds;
    - the expected entries and tokens, from Persian's own kept share and tokens per kept entry.
 
-   A language with no band written uses the pooled measures of the others, and says so. Today, for Persian:
+   A language with no band written uses the pooled measures of the others, and says so. Today (2027-01-01) it says nothing is left
+   for Persian at any ruler it prints, from 0.05 down to 0.01: every head above them has been met. Below them the newest
+   count still lists 4,357 heads, of 3 or 4 gaps each in 523,094 pairs; what they would add is `coverage.py fa`'s to say:
 
-   | ruler | through rank | bands added | heads added | expected entries | expected tokens |
+   | bands more | heads | through rank | expected entries | expected tokens | covered, of the list's gaps |
    |---|---|---|---|---|---|
-   | 0.04 | 4,200 | 2 | 600 | 429 | 1.9 M |
-   | 0.03 | 5,100 | 5 | 1,500 | 1,072 | 4.6 M |
-   | 0.02 | 6,600 | 10 | 3,000 | 2,145 | 9.3 M |
-   | 0.01 | 10,200 | 22 | 6,600 | 4,719 | 20.4 M |
-
+   | 0 | – | 9,361 | – | – | 67.3 % |
+   | 5 | 1,500 | 10,865 | 1,043 | 4.0 M | 68.1 % |
+   | 10 | 3,000 | 12,368 | 2,086 | 7.9 M | 68.8 % |
+   | 15 (to the list's end) | 4,357 | 13,726 | 3,029 | 11.5 M | 69.3 % |
    Write the chosen ruler into the record's `rule` before the first band.
 
 4. **Cut the bands.** Run `python3 tools/written/bands.py write fa <band>` for each new band, numbered on from the last band in the record. It takes the frontier's next 300 heads and resolves each one's own definition.
@@ -192,6 +193,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 6. **Take in each band.** Run `python3 tools/written/intake.py fa <band> --tokens writers=N,checkers=M` as soon as its checkers have answered.
    - It prints the band's kept share.
    - Under the floor: stop and ask.
+   - After the last band, take out what only repeats: writers file a head under its dictionary form, so two heads can give one word the same entry, and the page shows both. `python3 tools/written/takeout.py fa --repeats <the last release's fa-en.written.tsv>` lists the unreleased entries whose every meaning another row of the same word and part of speech has; `--write` takes them out. A released row always stays, and the head still counts as covered, by the row that stays. On 2027-01-01 that was 167 in Persian, 11 in Catalan, 1 in Chinese and none in Japanese.
 
 7. **Run the checks.** Run `python3 tests/test_written_database.py`. It checks that:
    - every data row is a kept or mended head of the ledger, and every such head has its row;
@@ -220,12 +222,12 @@ An example is shown only when it quotes a collection named in `data/written/sour
 
 | language | rows | left out | pilot:prose | pilot:tatoeba | `<code>:pair` | `<code>:xpair` |
 |---|---|---|---|---|---|---|
-| fa | 2,574 | 52 | 9 | 3 | 6 | 34 |
+| fa (2027-01-01) | 7,126 | 52 | 9 | 3 | 6 | 34 |
 | ar | 2,247 | 9 | 2 | 1 | 6 | 0 |
 | hi | 493 | 19 | 9 | 2 | 7 | 1 |
 | tr | 999 | 55 | 28 | 1 | 26 | 0 |
 | ja | 355 | 0 | 0 | 0 | 0 | 0 |
-| zh (2027-01-01) | 730 | 0 | 0 | 0 | 0 | 0 |
+| zh (2027-01-01) | 729 | 0 | 0 | 0 | 0 | 0 |
 
 A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
