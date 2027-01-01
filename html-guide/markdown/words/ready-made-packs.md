@@ -47,7 +47,7 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
 - **A computer** with Linux, macOS or Windows. It needs nothing of Parseh: the program fetches Parseh for itself, and your
   own Parseh, if there is one, is neither used nor touched.
 - **Python 3.9 or newer.** Linux and macOS: `python3 --version` says it. Windows: from
-  [python.org](https://www.python.org/downloads/), and there every line on this page begins with `py` in the place of `python3`.
+  [python.org](https://www.python.org/downloads/), and there every line on this page that begins with `python3` begins with `py` instead; the rest of it stays as it is.
 - **Room on the disk:** about 11 GB for the first pair, while it works. Some 6 GB of it stay in `work/` for the next pairs, which then need
   much less: Turkish after Japanese asked for 2.5 GB. Each pack takes 0.2 GB more, in `built/`.
 - **Memory:** 4 GB free, for the sentence model. The most it was seen to use is 3.2 GB.
@@ -67,7 +67,8 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
 A computer that **goes to sleep** by itself stops working in the middle: for the night, turn the automatic suspend off in the system's power
 settings, and plug a laptop in.
 
-**Getting the folder**, once: `git clone https://github.com/parseh-io/parseh-packs`, or, without git, on that page **Code → Download ZIP**.
+**Getting the folder**, once: `git clone https://github.com/parseh-io/parseh-packs`, or, without git, on that page **Code → Download ZIP**. In the
+terminal, go into it before any other line: `cd parseh-packs` (`cd parseh-packs-main` for the ZIP's).
 Later, `git pull` in it brings the newest `pack.py`; whoever took the ZIP takes it again and puts the new `pack.py` in the place of the old one. Keep
 the folder anywhere but inside Parseh.
 
@@ -291,12 +292,16 @@ The report is also in the folder of the pack, as `report.txt`.
 ## Publishing
 
 At the end it asks *Publish it on GitHub? yes/no*. Nobody has to be there when it asks: it waits. **No** loses nothing, nor does a power cut while it
-waits: the pack is whole in `built/`, in a folder named by the pair and the day its building ended, and this line publishes it whenever you like (the line
-that builds would build again if a newer Parseh came out meanwhile):
+waits: the pack is whole in `built/`, in a folder named by the pair and the day its building ended (`-2` follows for a second one of the same day), and this
+line publishes it whenever you like. Use this one and not the line that builds: once the report is shown the build is finished, and that line
+begins a new one if a newer Parseh came out meanwhile:
 
 ```bash
 python3 pack.py publish built/tr-en-2027-01-01
 ```
+
+If this computer cannot publish, because `gh` is not signed in for instance, it says why in the place of asking. Put that right, and the same line publishes the
+pack.
 
 With **yes**, the files are sent as a draft nobody sees, downloaded again and compared, and only then published. At the very end the
 pair's line in the list changes, and no other line does. So the list never names a file that is not there. Cut in the middle, the list is as it was, and

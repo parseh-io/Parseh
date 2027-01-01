@@ -245,6 +245,7 @@ across the new pack: a word keeps its schedule and its answers when a
 sentence of it moves, is ranked lower or goes, when a meaning is added or
 taken away, or when the word loses its picture, and a sentence you marked
 bad stays bad.
+
 **A pack made before Parseh changed.** A pack built since a0.8.11 remembers what it was made with. When a new
 version of Parseh has other tables for the language, other rules, or other lists of everyday speech, the card says
 which of them changed, with **Build it again**. Only the computer that built the pack says this.
