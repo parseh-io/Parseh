@@ -85,6 +85,14 @@ def stand(s, app, empty):
         wordstore.make_set("it", "en", "Only here")
         return True
     sc.LOADED["words"].later("a set made here")(mine)
+
+    def since():
+        """A word of the backup answered here after it was made."""
+        import datetime
+        known = next(d["key"] for d in map(json.loads, (f.read_text() for f in sorted((s.tree / "words/it-en/schedule").glob("*.json")))) if d.get("history"))
+        wordstore.answer("it", "en", known, {"form": 2, "result": "right"}, datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5))
+        return True
+    sc.LOADED["words"].later("one word answered since")(since)
     return s
 
 
@@ -104,6 +112,24 @@ at("the export", "/words/it-en/export", app=True)
 at("the export, Persian", "/words/fa-en/export", app=True)
 at("settings", "/settings/backups/", empty=True)
 at("app settings", "/m/settings/backups/", empty=True, app=True)
+
+
+def learned(_s):
+    import wordstore
+    wordstore.add_confirm("it", "en", "lampione", "street lamp", own=True)
+    wordstore.answer("it", "en", "lampione", {"form": 2, "result": "right"})
+
+
+@scene("words-keep/app/a paired computer", shelf="words-own")
+def paired(s):
+    """A word was answered on the other computer, and has not come here."""
+    import wordstore
+    stand(s, True, False)
+    desk = s.partner("Study desk")
+    s.sync()
+    desk.do(learned)
+    wordstore._SCHED.clear()
+    s.opens("/words/?all")
 
 
 @scene("words-keep/let in", shelf="words-own")

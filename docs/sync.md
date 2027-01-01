@@ -1130,8 +1130,11 @@ offers **Take <partner>'s version** (`take_version`: `Pull.take(force=True,
 why="newer")` under the partner's lock, this computer's kept for a day) or
 **Keep editing this one** (the next sync's newest change wins).
 
-The ops, on lane A's router: `rules.when {units}` → `{rows: {uid: {at, hash,
-deleted, vv}}}` (`vv` since a0.8.0), `rules.outbox {upto}`. The old ops
+The ops, on lane A's router: `rules.when {units, prefix}` → `{rows: {uid: {at, hash,
+deleted, vv}}, prefix}` (`vv` since a0.8.0; `prefix` since a0.8.11: every unit there whose
+name begins so, named or not, at most 50,000; an older Parseh ignores it and does not repeat
+it), `rules.outbox {upto}`. `newer_there(prefix)` asks every partner so, and says what each
+has newer (the Words, before a backup is put back). The old ops
 `rules.decided`, `rules.ask`, `rules.answer` and `rules.drop` still answer an
 older partner, harmlessly: nothing is recorded, nothing is asked.
 

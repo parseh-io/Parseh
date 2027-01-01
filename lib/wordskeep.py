@@ -11,6 +11,8 @@ THE DOORS, under /words/api/ (serve.py hands them here before lib/wordspage.py):
     GET  backup                 the whole door in one zip (its day is kept: lib/backupdays.py)
     GET  file-state             what the card says: the size, the last backup, what was saved before one was put back,
                                 the pairs with something to export
+    GET  file-partners          the paired computers, and how many words each has newer than here: asked as the sheet of a
+                                backup opens, before "Put back" can be pressed
     GET  file-saved?name        one of those saved copies
     POST file-look              the chosen file as the body: what it is and what each button would do; nothing is
                                 changed.  Either kind of file is known for what it is, whichever button chose it
@@ -40,7 +42,7 @@ import wordstore
 HERE = os.path.dirname(os.path.realpath(__file__))
 STATIC = {"/words/lib/wordskeep.js": ("wordskeep.js", "text/javascript; charset=utf-8"),
           "/words/lib/wordskeep.css": ("wordskeep.css", "text/css; charset=utf-8")}
-GETS = ("backup", "file-state", "file-saved", "export-list", "export-file")
+GETS = ("backup", "file-state", "file-partners", "file-saved", "export-list", "export-file")
 POSTS = ("file-look", "file-look-saved", "file-do", "export-make")
 PAGE = re.compile(r"/words/([a-z0-9.-]+)/export/?")
 TAGS = ('<link rel="stylesheet" href="/words/lib/wordskeep.css">\n'
@@ -108,6 +110,14 @@ def _partners():
     return [str(p.get("name") or "another device") for p in wordlist._partners() or ()]
 
 
+def newer():
+    """Each paired computer, and how many words were learned there and have not come here (asked now, nothing exchanged)."""
+    import syncrules
+    return {"ok": True, "partners": [{"name": str(p["name"]), "asked": p["asked"],
+                                      "words": len({u.partition("/")[0] + "/" + wordsbackup._base("schedule/%s.json" % u.partition("/")[2])
+                                                    for u in p["newer"]})} for p in syncrules.newer_there("wordprog:")]}
+
+
 def state():
     import backupdays
     pairs = [dict(_pair_said(p)) for p in wordsbackup.pairs_here() if wordstore.pair_ok(p) and _has_own(p)]
@@ -140,7 +150,7 @@ def _look(path, name):
         kind, plan = "backup", wordsbackup.plan(wordsbackup.read(path))
         for row in plan["pairs"]:
             row.update(_pair_said(row["pair"]))
-        plan["only_here"] = [_pair_said(p) for p in plan["only_here"]]
+        plan["only_here"] = [dict(_pair_said(p), studied=len(wordsbackup._learned(wordsbackup._here(p)))) for p in plan["only_here"]]
     return {"ok": True, "kind": kind, "name": os.path.basename(str(name or "")) or "the file", "plan": plan,
             "size": os.path.getsize(path), "partners": _partners(), "token": _hold(path, kind=kind)}
 
@@ -193,6 +203,8 @@ def _route(h, method, path, W):
                 return h.send_json({"ok": False, "error": "There is nothing to back up yet: no word studied, no set and "
                                                           "no sentence of yours."}, 404)
             return _send(h, made)
+        if what == "file-partners":
+            return h.send_json(newer())
         if what == "file-state":
             return h.send_json(state())
         if what == "file-saved":

@@ -8,12 +8,15 @@ import os
 import re
 import zipfile
 from datetime import timedelta
+from unittest import mock
 
 from fn import test
 import scene
 import storeswap
+import syncrules
 import syncunits
 import wordsbackup
+import wordskeep
 import wordsentences
 import words_fixture
 import wordpack
@@ -328,7 +331,6 @@ def _(t, me):
 @test("words backup: every write or none, and what was written is told to the sync")
 @on(Two)
 def _(t, me):
-    from unittest import mock
     root = os.path.join(me.tmp, "store")
     os.makedirs(os.path.join(root, "it-en", "sets", "ab"))
     for rel in ("it-en/one.json", "it-en/sets/ab/two.json"):
@@ -399,7 +401,18 @@ def _(t):
     t.clock.move(60)
     desk.do(lambda _s: bool(wordstore.answer(*PAIR, "beta", {"form": 2, "result": "right"}, wordstore._clock(None))))
     t.clock.move(60)
+    desk.do(lambda _s: bool(wordstore.add_confirm(*PAIR, "delta", "meaning of delta", own=True)) and
+            bool(wordstore.answer(*PAIR, "delta", {"form": 2, "result": "right"})))
+    row = lambda: wordskeep.newer()["partners"]      # noqa: E731
+    t.eq(row(), [{"name": "Desk", "asked": True, "words": 2}], "before one is put back, the other computer is asked: a word answered there since, and one that is not known here")
+    with mock.patch.dict(syncrules.OPS, {"rules.when": None}), mock.patch.object(syncrules, "_call", lambda *a, **k: None):
+        t.eq(row(), [{"name": "Desk", "asked": False, "words": 0}], "one that does not answer is said to be silent, never to have nothing")
+    plan = wordsbackup.plan(wordsbackup.read(wordsbackup.saved_path(wordsbackup.saved()[0]["name"])))["pairs"][0]
+    t.eq([plan[k] for k in ("studied", "lose", "older")] + [plan["here"]["studied"]], [3, 0, 0, 2], "the numbers of a copy with more: nothing lost")
     saved = wordsbackup.saved()[0]["name"]
     wordsbackup.put_back(wordsbackup.read(wordsbackup.saved_path(saved)))
+    plan = wordsbackup.plan(wordsbackup.read(raw))["pairs"][0]
+    t.eq([plan[k] for k in ("studied", "lose", "older")] + [plan["here"]["studied"]], [2, 1, 1, 3], "and of an older one: one word goes, one returns to its earlier day")
     s.sync()
-    t.eq((has(s), desk.do(has)), ({"alfa": 2, "beta": 2, "gamma": 1},) * 2, "the copy of before put back: its words on both, and the answer given there since")
+    t.eq((has(s), desk.do(has)), ({"alfa": 2, "beta": 2, "gamma": 1, "delta": 1},) * 2, "the copy of before put back: its words on both, and the answer and the word learned there since")
+    t.eq(row(), [{"name": "Desk", "asked": True, "words": 0}], "then nothing newer is there")

@@ -311,11 +311,11 @@ def manifest_of(zf, name, fmt, what):
     return man, listed, infos
 
 
-def member(zf, infos, name, said):
+def member(zf, infos, name, said, most=MAX_FILE):
     """One listed file's bytes, held against its checksum."""
     info = infos.get(name)
     try:
-        if info is None or info.file_size > MAX_FILE:
+        if info is None or info.file_size > most:
             raise ValueError("missing")
         data = zf.read(info)
     except (zipfile.BadZipFile, OSError, EOFError, ValueError, RuntimeError, NotImplementedError):
@@ -497,9 +497,19 @@ def _unknown(pair):
     return not wordstore.pair_ok(pair)
 
 
+def _learned(side):
+    """{word: when it was last answered} of a pair's files, a word's senses together."""
+    import syncrules
+    out = {}
+    for rel, (_raw, d) in side.items():
+        if store_of(rel) == "progress" and d and _answered(d):
+            out[_base(rel)] = max(out.get(_base(rel), ""), syncrules._latest_answer(d))
+    return out
+
+
 def plan(got, whole=True, now=None):
     """What the two buttons would do -> {"made", "pairs": [{"pair", the backup's numbers, "here": this door's numbers,
-    "add": counts, "lose": words learned here that the backup does not have, "pack": a pack was there, "pack_here",
+    "add": counts, "lose": words learned here that the backup does not have, "older": words answered here since, "pack": a pack was there, "pack_here",
     "unknown"}], "only_here": [pairs the backup has not], "nothing": add would change nothing, "same": put back would}."""
     now = wordstore._clock(now)
     rows, nothing, same = [], True, True
@@ -508,10 +518,10 @@ def plan(got, whole=True, now=None):
         adds, counts = _add_pair(here, theirs, now)
         w, gone = _put_back_pair(here, theirs, now)
         nothing, same = nothing and not adds, same and not w and not gone
-        mine, back = ({_base(r) for r, (_b, d) in side.items() if store_of(r) == "progress" and d and _answered(d)}
-                      for side in (here, theirs))
+        mine, back = _learned(here), _learned(theirs)
         about = (got.manifest.get("pairs") or {}).get(pair) or {}
-        rows.append(dict(_numbers(got.docs(pair)), pair=pair, add=counts, lose=len(mine - back),
+        rows.append(dict(_numbers(got.docs(pair)), pair=pair, add=counts, lose=len(set(mine) - set(back)),
+                         older=sum(1 for w, at in mine.items() if w in back and at > back[w]),
                          here=_numbers({r: d for r, (_b, d) in here.items() if d}), unknown=_unknown(pair),
                          pack=about.get("pack") is not None, pack_here=_pack_built(pair) is not None))
     only = [p for p in pairs_here() if p not in got.pairs and _files(p)[0]] if whole else []

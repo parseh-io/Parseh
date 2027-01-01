@@ -129,7 +129,7 @@ def _credits(code, gloss, srcs):
                         "SELECT src, dst, source, origin, ref FROM sent WHERE source != 3 AND src IN (%s) "
                         "ORDER BY source, id" % ",".join("?" * len(part)), part):
                     o = wordgen.origin_of({"source": source, "origin": origin, "ref": ref})
-                    if o.get("book") or o.get("source") in ("chunk", "dictionary", "added", "mine"):
+                    if _of_their_own(o) or o.get("source") == "dictionary":
                         continue
                     o = {k: o[k] for k in CREDIT_FIELDS if o.get(k) not in (None, "", [])}
                     out.setdefault((src, dst), dict(o, of="both" if dst else "sentence"))
@@ -141,8 +141,13 @@ def _credits(code, gloss, srcs):
     return out
 
 
+def _of_their_own(o):
+    """An origin that is the person's own book, video or sentence: nobody's credit, and its name is never said."""
+    return bool(o.get("book") or o.get("slug")) or o.get("source") in ("chunk", "added", "mine")
+
+
 def _credit(found, src, dst, kept=None):
-    if isinstance(kept, dict) and kept:
+    if isinstance(kept, dict) and kept and not _of_their_own(kept):
         return {k: kept[k] for k in CREDIT_FIELDS if k in kept}
     return found.get((src, dst)) or found.get(src)
 

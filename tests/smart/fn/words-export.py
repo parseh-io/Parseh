@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """WHAT GOES TO OTHER PEOPLE FROM THE WORDS DOOR, AND WHAT COMES IN (a0.8.11; lib/wordsexport.py, docs/words-files.md): one person's
 computer is "ann", the other's "bob", each a folder of its own with its own pack or none."""
+import contextlib
 import io
 import json
 import os
 import re
+import sqlite3
 import zipfile
 from datetime import timedelta
 
@@ -120,6 +122,59 @@ def _(t, me):
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         t.all(z.infolist(), lambda i: i.date_time[3:] == (0, 0, 0), "and the zip's own list has no hour")
     t.ok(re.fullmatch(r"parseh-words-it-en-\d{8}\.zip", name), "its name says the pair and the day", name)
+
+
+@test("words export: words that came from a book say nothing of the book")
+@on(Two)
+def _(t, me):
+    """The pack was built with a book and a video of ann's; her words, a set and a sentence come from them, and their files
+    carry the book's name and id wherever a file of the door, this Parseh's or an older one's, could hold them."""
+    TITLE, SLUG = "La coscienza di Prova", "coscienza-prova-77"
+    line = "Lo zanzariere pende sopra il letto bianco."
+    origin = {"source": "chunk", "kind": "book", "book": TITLE, "slug": SLUG, "chapter": "Il fumo", "href": "/books/it/%s/#c4" % SLUG, "link": "/books/it/%s/" % SLUG,
+              "name": TITLE, "collection": TITLE}
+    with contextlib.closing(sqlite3.connect(wordpack.path_for(*PAIR))) as c, c:
+        cols = [r[1] for r in c.execute("PRAGMA table_info(sent)") if r[1] != "id"]
+        for src in (line, OWN["src"]):
+            c.execute("INSERT INTO sent (%s) SELECT %s FROM sent WHERE source = 3 LIMIT 1" % (", ".join(cols), ", ".join(
+                {"src": "?1", "origin": "?2", "ref": "?3"}.get(x, x) for x in cols)), (src, json.dumps(origin), "chunk:%s:4.1:%d" % (SLUG, len(src))))
+    wordstore._PACKS.clear()
+    wordstore.add_confirm(*PAIR, "zanzariere", "mosquito net", sentence=line, now=T0, own=True)
+    sid = wordstore.make_set(*PAIR, "Casa", now=T0)["id"]
+    wordstore.put_in_set(*PAIR, sid, "zanzariere", now=T0)
+    wordstore.put_in_set(*PAIR, sid, "lenzuolo", meaning="sheet", own=True, sentence=line, now=T0)
+    me.study(T0, n=2)
+    for doc in (OWN, VIDEO):
+        wordsentences.save(*PAIR, doc, now=T0)
+    me.fix(FIX)
+
+    def planted(x):
+        """A file of the door with the book named in every place one could be."""
+        x.update(source=origin, origin=origin, credit=dict(origin, **(x.get("credit") or {})), book=TITLE, slug=SLUG)
+        for k in ("added", "words"):
+            for y in [x[k]] if isinstance(x.get(k), dict) else x.get(k) or ():
+                y.update(source=origin, origin=origin, credit=dict(origin), book=TITLE)
+        return x
+    d, n = wordstore.pair_dir(*PAIR), 0
+    for here, _d, names in os.walk(d):
+        for name in names:
+            p = os.path.join(here, name)
+            with open(p, encoding="utf-8") as fh:
+                x = json.load(fh)
+            if isinstance(x, dict) and os.path.relpath(here, d).split(os.sep)[0] in ("sets", "sentences", "schedule", "meanings"):
+                n += 1
+                with open(p, "w", encoding="utf-8") as fh:
+                    json.dump(planted(x), fh)
+    wordstore._SCHED.clear()
+    t.ok(n >= 7, "the book is named in the door's own files", n)
+    doc, man = inside(me.export()[0])
+    t.eq([len(doc[g]) for g in ("sentences", "sets", "meanings")], [2, 1, 1], "what came from the book goes out")
+    t.has(json.dumps(doc), line, "with the sentence the word was met in, when that is ticked")
+    whole = json.dumps([doc, man], ensure_ascii=False)
+    for what, said in (("the book's title", TITLE), ("its id", SLUG), ("its chapter", "Il fumo"), ("an address of its page", "/books/"), ("the video's title", "Un video"), ("the video's id", "abc123")):
+        t.ok(said not in whole, what + " is nowhere in the file", whole if said in whole else "")
+    page = json.dumps(wordsexport.survey(*PAIR), ensure_ascii=False)
+    t.ok(TITLE not in page and SLUG not in page, "nor on the page that makes it")
 
 
 @test("words export: a collection's sentence goes with its credit, a video's with nobody's name")

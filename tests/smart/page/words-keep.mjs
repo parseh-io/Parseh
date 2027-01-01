@@ -81,6 +81,25 @@ for (const [form, app] of [['desk', ''], ['tablet-sideways', 'app/']]) page(`kee
   t.eq([k.pairs, k.before], [{'it-en': [0, ['Only here'], 0]}, 2], 'and that copy is put back the same way');
 });
 
+for (const form of ['phone', 'phone-sideways']) page(`keep: what putting back replaces is said first, ${form}`, at('app/a paired computer', form), async t => {
+  await t.later('one word answered since');
+  await choose(t, '[data-wk-put]', 'backup');
+  const b = await text(t, '[data-wk-put-back]'), p = await text(t, '[data-wk-partners]');
+  t.ok(/The \d+ words studied here are replaced by the \d+ in the backup\./.test(b) && /1 goes back to how well you knew it then/.test(b), 'how many words learned here, how many in it, and what returns to an earlier day', b);
+  t.has(b, /saved first, in this card’s list\. Study desk follows at the next sync\./, 'that it is saved, and that the paired computer follows');
+  t.has(p, 'Study desk has newer learning of 1 word that has not come here yet: it stays as learned there', 'and what was learned there since');
+  t.eq(await t.see(() => document.querySelector('[data-wk-put-back]').disabled), false, 'known, it can be pressed');
+  await inside(t, 'the choice'); await looks(t, SHEET, 'the choice', true);
+});
+page('keep: a paired computer that does not answer', at('app/a paired computer', 'phone', {faults: true}), async t => {
+  await t.later('one word answered since');
+  const h = t.holdAnswer(/GET \/words\/api\/file-partners/, {lose: 'before'});
+  await choose(t, '[data-wk-put]', 'backup');
+  h.open = false;
+  t.has(await text(t, '[data-wk-partners]'), /Study desk cannot be asked now: a word answered there and not synced yet keeps that answer/, 'its silence is said');
+  t.eq(await t.see(() => document.querySelector('[data-wk-put-back]').disabled), false, 'and never stops the person');
+});
+
 page('keep: files that cannot be used', at("another's door", 'desk', {refusals: [/file-look/]}), async t => {
   for (const [note, says] of [['damaged', /damaged/], ['newer', /newer Parseh/]]) {
     await choose(t, '[data-wk-put]', note);

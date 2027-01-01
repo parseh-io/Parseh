@@ -653,10 +653,19 @@ def on_deletion(case):
 
 
 # ------------------------------------------------------------------ the ops (what the partner calls)
+PREFIX_MOST = 50000
+
+
 def op_when(partner, payload, body):
     """{units} -> {rows: {uid: {at, hash, deleted, vv}}}: when each version was made here, and (a0.8.0) its vector,
-    which an editor opening on the partner compares with its own (other_versions)."""
-    rows = {}
+    which an editor opening on the partner compares with its own (other_versions).  {prefix} (a0.8.11): every unit here
+    whose name begins so, too, and the answer says `prefix`: what the partner does not know it could not name
+    (newer_there).  An older Parseh answers for `units` alone."""
+    rows, prefix = {}, payload.get("prefix")
+    if isinstance(prefix, str) and prefix:
+        synclog.flush()
+        rows = {r["unit"]: {"at": r.get("at"), "hash": r.get("hash"), "deleted": False, "vv": r.get("vv")}
+                for r in synclog.rows(prefix, deleted=False)[:PREFIX_MOST]}
     for uid in (payload.get("units") or [])[:1000]:
         uid = str(uid)
         r = synclog.get(uid)
@@ -665,7 +674,7 @@ def op_when(partner, payload, body):
             r = synclog.get(uid)
         if r:
             rows[uid] = {"at": r.get("at"), "hash": r.get("hash"), "deleted": r.get("deleted"), "vv": r.get("vv")}
-    return {"ok": True, "rows": rows}, None
+    return dict({"ok": True, "rows": rows}, **({"prefix": prefix} if prefix else {})), None
 
 
 # THE QUESTIONS' OPS, for an older partner (a0.8.0: sync asks no questions).  An older Parseh still asks, answers
@@ -848,6 +857,46 @@ def other_versions(uid, timeout=OTHER_TIMEOUT):
             out.append({"partner": pid, "name": partner_name(pid), "state": "newer" if c == "behind" else "both",
                         "at": r.get("at")})
     out.sort(key=lambda o: -(o.get("at") or 0))
+    return out
+
+
+def newer_there(prefix, timeout=8.0):
+    """WHAT A PAIRED COMPUTER HAS NEWER THAN THIS ONE, of the units whose names begin with `prefix` -> [{"name",
+    "asked": did it answer, "newer": [unit ids]}], a row a partner (a0.8.11: said before
+    a backup of the Words is put back, lib/wordskeep.py).  Nothing is exchanged.  All are asked at once and none is
+    waited for longer than `timeout`; an older Parseh is asked of what is known here, and cannot say what is not."""
+    import syncpeer
+    synclog.flush()
+    mine = {r["unit"]: r for r in synclog.rows(prefix)}
+    partners = [p for p in syncpeer.partners() if p.get("id") and not p.get("removed_you")]
+    can, got = set(_askable()), {}
+
+    def ask(pid):
+        rows, names = {}, [u for u, r in mine.items() if not r["deleted"]]
+        for k in range(0, max(1, len(names)), 1000):
+            a = _call(pid, "rules.when", dict({"units": names[k:k + 1000]}, **({} if k else {"prefix": prefix})), timeout=timeout)
+            if a is None:
+                return
+            rows.update(a.get("rows") or {})
+            if a.get("prefix") == prefix:
+                break
+        got[pid] = rows
+    threads = [threading.Thread(target=ask, args=(p["id"],), daemon=True) for p in partners if p["id"] in can]
+    for th in threads:
+        th.start()
+    end = time.monotonic() + timeout + 0.5
+    for th in threads:
+        th.join(max(0.0, end - time.monotonic()))
+    out = []
+    for p in partners:
+        rows, newer = got.get(p["id"]), []
+        for uid, r in (rows or {}).items():
+            if not uid.startswith(prefix) or not isinstance(r, dict) or r.get("deleted") or not isinstance(r.get("vv"), dict):
+                continue
+            m = mine.get(uid)
+            if m is None or (m.get("hash") != r.get("hash") and synclog.compare(m.get("vv"), r["vv"]) in ("behind", "both")):
+                newer.append(uid)
+        out.append({"name": p.get("name") or p["id"][:8], "asked": rows is not None, "newer": sorted(newer)})
     return out
 
 
