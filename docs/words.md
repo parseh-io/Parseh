@@ -1319,6 +1319,10 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
     follows it, on 7,569 lines. The last of a list loses its "or" ("a means, method, or trick").
   - **Common words say a gloss only together** (`RULE_GLOSS_WHOLE`, `first_gloss`, a0.8.11): şey is shown as "thing", not
     as "uh, you know", whose *you* is in every other sentence.
+    *be*, *have* and *do* push no first line out (شدن "to become", never its "to be").
+    The dictionary's first line is held to it too: رجل is "man", not "to go on foot" (*go*); *bir* "one", not "briefly, for a
+    minute". Of the public decks' words 883 change in Arabic, 196 in Turkish, 43 in Hindi; 150 read blind: 92 better, 29
+    worse, 29 as good, the wrong ones 40 before and 11 after.
     Tests: tests/test_words_own_verbs.py.
   - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
     words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.

@@ -61,6 +61,12 @@ class FirstGloss(unittest.TestCase):
         b.gx.set_function_words("you know thing to go me it".split())
         b.first_gloss = types.MethodType(wordpack._Builder.first_gloss, b)
         self.assertEqual(b.first_gloss([(0, "thing"), (1, "uh, you know")], ["Do you like this?", "Are you there?", "You did it.", "A good thing."]), "thing")
+        # the dictionary's first line too (Arabic رجل; an infinitive's "to" is not asked of a sentence)
+        men = ["The man has to go.", "A man came on Monday.", "That man has to sleep.", "Who is the man?"]
+        self.assertEqual(b.first_gloss([(0, "to go on foot, to walk"), (1, "man (adult male)")], men), "man")
+        self.assertEqual(b.first_gloss([(0, "to want, desire"), (1, "to ask for")], ["I want it.", "They want tea.", "He asked for tea.", "We want you."]), "to want, desire")
+        # "be" is in every other sentence and pushes no first line out (Persian شدن)
+        self.assertEqual(b.first_gloss([(0, "to become"), (1, "to be")], ["He is old.", "It was dark.", "They are here.", "It became late."]), "to become")
         self.assertEqual(b.first_gloss([(0, "quince"), (1, "to")], ["I go to school.", "Give it to me.", "To you."]), "to")
 
 

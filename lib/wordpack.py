@@ -471,6 +471,7 @@ RULE_COMPOUNDS_AS_READ = True
 # verb's pieces, and "to bury" was taught on sentences about cars (फिरना on फिर "again", सारना on सारा "all").  "सोच रहा
 # हूँ" is still सोचना's, though सोच is a noun's form here: "I'm thinking" names it
 RULE_OWN_TENSE = True
+_EN_HELPERS = frozenset(("be", "have", "do"))
 RULE_GLOSS_WHOLE = True             # a gloss of common words counts in a sentence that has all of one part (first_gloss)
 # B1: the pivot pairs' two ends train the model too, and count with the rest against ALIGN_MIN_PAIRS (default on)
 RULE_ALIGN_PIVOTS = True
@@ -6086,17 +6087,21 @@ class _Builder:
                 keys = set()
                 for part in re.split(r"[,;]", t):
                     pk = gx.keys(part) - _ARTICLES
-                    content = {k for k in pk if k not in stop}
+                    content = {k for k in pk if k not in stop and not (RULE_GLOSS_WHOLE and gx.english and k in _EN_HELPERS)}
                     keys |= content if content_only else pk
                 return sum(1 for d in docs if keys & d) if keys else 0
 
-            def whole(t):
+            def whole(t, first=False):
                 # (common words alone say a gloss only together: every other sentence has the "you" of şey's "uh, you
                 # know", and the seventeenth word of Turkish was not "thing")
-                parts = [p for p in (gx.keys(x) - _ARTICLES for x in re.split(r"[,;]", t)) if p]
+                parts = [p - {"to"} or p for p in (gx.keys(_PAREN_RE.sub(" ", x)) - _ARTICLES for x in re.split(r"[,;]", t)) if p]
+                if gx.english and not first:
+                    # (every other sentence has a "be": شدن "to become" is not pushed out by its "to be")
+                    parts = [p for p in parts if not p <= _EN_HELPERS]
                 return sum(1 for d in docs if any(p <= d for p in parts))
             # the dictionary's first stands where the sentences use it at all
-            if hits(glosses[0], False) < need:
+            # (رجل "to go on foot, to walk": every other sentence has a "go", and the man of its sentences was a walk)
+            if (whole(glosses[0], True) if RULE_GLOSS_WHOLE else hits(glosses[0], False)) < need:
                 for content_only in (True, False):
                     scored = [((hits(t, content_only) if content_only or not RULE_GLOSS_WHOLE else whole(t)), -i, t) for i, t in enumerate(glosses)]
                     n, _i, t = max(scored)
