@@ -628,7 +628,14 @@ releases, **Go back to <previous>**).
    must be `OK`. Commit, push.
 8. **Clear up**: `dist/` (ignored by git, and made again at will) and the
    downloads.
-9. **An announcement**, if this version is one to announce, is a piece of
+9. **The ready-made packs.** If `PACK_RULES` or `PACK_FORMAT` rose in
+   `lib/wordpack.py`, the packs already published were built under older
+   rules: the release's notes say so in one line, and
+   `python3 pack.py list` in the packs' repository (`parseh-packs`) names
+   them. Nothing is rebuilt by itself: each is one line of `pack.py`, when
+   the owner wants it
+   ([Making the ready-made packs](../html-guide/markdown/words/ready-made-packs.md)).
+10. **An announcement**, if this version is one to announce, is a piece of
    work of its own, not a step of this list.
 
 ## Where Parseh lives

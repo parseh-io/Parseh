@@ -147,6 +147,10 @@ Install one afterwards and press **Build it again** to use it. Your
 progress is untouched by a new build: it is kept by the word, not by the
 pack.
 
+Packs built once for everybody, to be downloaded ready, are being prepared; Parseh's
+pages will offer them from the next version. How they are made and published is on a page of
+its own: [Making the ready-made packs](ready-made-packs.md).
+
 ## Choosing your books and videos
 
 A book or video glossed badly teaches wrong meanings, and videos are often
