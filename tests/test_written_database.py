@@ -173,5 +173,16 @@ class Recount(unittest.TestCase):
             self.clean.register("xx", {"pairs": 1200, "steps": []}, new, [], made="2026-12-26T09:00+01:00")
 
 
+class Forms(unittest.TestCase):
+    def test_an_expression_s_forms_come_back_whole(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools", "written"))
+        try:
+            import ledger
+        finally:
+            sys.path.pop(0)
+        for forms in (["en línia", "en línies"], ["en solitari"], ["cop", "cops"], []):
+            self.assertEqual(ledger.split_forms(ledger.join_forms(forms)), forms)
+
+
 if __name__ == "__main__":
     unittest.main()
