@@ -8,6 +8,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -428,6 +430,11 @@ def _(t, me):
     t.eq(len(said["examples"]), 10, "ten of them in words")
     t.eq([x for x in said["examples"] if not (x["word"] and x["text"])], [], "each with its word and its text")
     t.eq((wordpack.CORPUS_DIR, lookup.DICT_DIR), before, "and Parseh's own folders are as they were")
+    # as pack.py runs it: a program of its own, which has only the folders it puts on its path itself
+    alone = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r)\nimport packbuild, packpublish\n"
+                            "with packpublish.empty_place(%r): pass" % (str(ROOT / "lib"), os.path.join(me.tmp, "alone"))],
+                           capture_output=True, text=True, cwd=me.tmp)
+    t.eq((alone.returncode, alone.stderr[-300:]), (0, ""), "in a program of its own it finds every part of Parseh it empties")
     me.planted(got, "words", "UPDATE sent SET at = 400, form = ''")
     with patch.object(wordgen, "make", side_effect=KeyError("trans")):
         bad = pp.tried(d, "fa-en", os.path.join(me.tmp, "empty2"), per_way=4)
