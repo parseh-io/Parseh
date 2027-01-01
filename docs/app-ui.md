@@ -449,7 +449,8 @@ with a turn or a full screen, the bar's buttons as they were. So whoever measure
 One element keeps it: a page's own header, or the kit's bar where the bar is the page's (the editor's page keeps it
 itself only while its bar is folded away); the kit's row *inside* a header never does, nor does it fold away without
 that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
-cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
+cloud stays below the top bar while it is shown, and inside the insets everywhere, at every zoom: its last step, a book's and
+a video's, is `Parseh.holdIn(top, height, roof, floor)`. `tests/smart/page/app-top.mjs`.
 
 **Held sideways, the page keeps out of the notch by one rule** (a0.8.11): `lib/devkit.css` gives `<html data-app>` the two side
 insets as its padding, so no page's column says it and a page added later has it. The bars in the page's flow run up under

@@ -5829,7 +5829,8 @@ function placeCloud(target, again) {
   }
   // a window too short for it on either side: inside the window, over the
   // chunk, rather than beside the chunk and out of reach
-  const top = Math.max(roof + 8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, floor - chh - 8));
+  const at = below ? r.bottom + 10 : r.top - chh - 10;
+  const top = window.Parseh && Parseh.holdIn ? Parseh.holdIn(at, chh, roof, floor) : Math.max(8, at);
   if (below) cloud.classList.add('below');
   const left = Math.min(Math.max(8 + edge.left, r.left + r.width / 2 - cw / 2),
                         vw - edge.right - cw - 8);

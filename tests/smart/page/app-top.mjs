@@ -128,3 +128,32 @@ for (const [what, box] of [['book', '#rgbox'], ['video', '#rgpanel']]) for (cons
   await t.press('.pj-panel .pj-row button:last-child');
   t.eq([await t.count('.pj-panel'), await t.shown(box)], [0, true], '«Not now» closes the question, and the sheet is still there');
 });
+
+/* THE CLOUD AT EVERY ZOOM, wherever its phrase stands: between the clock and the gesture bar, its foot no less than its head */
+for (const [form, edge] of Object.entries(EDGES)) for (const [what, where, sel, off] of [['a video', 'the player', '#segs .seg .w', [NO_WAVE]], ['a book', 'a reader (fa)', 'main .p1 .w[data-c="0"]', NO_SOUND]])
+  page(`the cloud inside the screen at every zoom: ${what}, ${form}`, {scene: 'app', form, refusals: [off].flat()}, async t => {
+    await t.open(t.notes.at[where]);
+    await insets(t, edge);
+    if (what === 'a book' && !await t.see(() => document.body.classList.contains('hovermode'))) { await flip(t, 'hover'); await shut(t); }
+    const zooms = await t.see(() => ParsehZoom.STEPS.filter(z => z <= ParsehZoom.allowedMax()));
+    t.eq(zooms.at(-1), form === 'phone' ? 110 : 200, 'up to the largest this width takes');
+    for (const zoom of zooms) {
+      const out = await t.see(([s, zoom, e]) => {
+        ParsehZoom.set(zoom);
+        const w = document.querySelector(s), c = document.querySelector('#cloud'), de = document.documentElement, bad = [];
+        const close = () => window.ParsehPlayer ? ParsehPlayer.ungloss() : closeCloud();
+        for (let k = 0; k <= 10; k++) {
+          close();
+          const H = de.clientHeight, W = de.clientWidth, y = e.top + (H - e.top - e.bottom - 24) * k / 10;
+          w.style.cssText = `position:fixed;z-index:60;left:${W / 2}px;top:${y}px`;
+          w.click();
+          const r = c.getBoundingClientRect();
+          if (c.hidden || r.top < e.top || r.bottom > H - e.bottom || r.left < e.left || r.right > W - e.right)
+            bad.push({phrase: Math.round(y), from: Math.round(r.top), to: Math.round(r.bottom), clock: e.top, bar: H - e.bottom});
+        }
+        close(); w.style.cssText = '';
+        return bad;
+      }, [sel, zoom, edge]);
+      t.eq(out, [], `${zoom} %: all of it between the clock and the gesture bar`);
+    }
+  });
