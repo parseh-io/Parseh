@@ -58,6 +58,7 @@ PACK_ROOM = 1_500_000_000       # what the build, the published files and their 
 RECIPES = {"dictionary": ("getdict.py", "languages.json"),
            "sentences": ("getcorpus.py", "corpus.py", "outside", "languages.json"),
            "frequency": ("getfreq.py",), "pictograms": ("getarasaac.py",), "wordnet": ("getsyn.py",),
+           "cutter": ("segmenter.py",),
            "analyzer": ("analysispins.py", "analyzerworker.py"), "model": ("sentmodelpins.py", "sentmodelworker.py")}
 
 
@@ -214,9 +215,11 @@ def _pieces(code, gloss, without=()):
     import getfreq
     import getsentmodel
     import getsyn
+    import getwords
     import analysispins
     import languages
     import lookup
+    import segmenter
     import sentmodelpins
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
     out = []
@@ -232,6 +235,14 @@ def _pieces(code, gloss, without=()):
         add("dictionary:%s" % key, "dictionary", "the dictionary of %s" % languages.get_or_default(key).name, [p_],
             os.path.isfile(p_), lambda key=key: getdict.plan(key),
             lambda p, key=key: getdict.build(key, say=say, progress=p), "CC BY-SA 4.0")
+    # and the models the program that cuts them asks for, which it would else look for in the middle of the work: without
+    # them every sentence is cut by the dictionary alone, and nothing says so (lookup._cutter_words)
+    for key in dict.fromkeys((L.code, G.code)):
+        if key in getwords.languages():
+            add("cutter:%s" % key, "cutter", "what divides %s into words" % languages.get_or_default(key).name,
+                [m["path"] + ".zip" for m in segmenter.models(key)], all(m["have"] for m in segmenter.models(key)),
+                lambda key=key: getwords.plan(key), lambda p, key=key: getwords.build(key, say=say, progress=p),
+                "MIT (spacy-pkuseg); its part-of-speech model names none")
     path = corpus.path_for(code, gloss)
     add("sentences:%s-%s" % (L.key, G.code), "sentences", "the sentences", [path], os.path.isfile(path),
         lambda: getcorpus.plan(code, gloss),
@@ -376,9 +387,33 @@ def get(code, gloss, piece, without=()):
         raise Stop("%s did not arrive." % p["title"].capitalize())
     if p["kind"] == "sentences":
         _all_collections(p["files"][0])
+        _well_cut(code, p["files"][0])
     return {"piece": piece, "recipe": _recipe(p["kind"]), "licence": p["licence"],
             "files": [{"path": os.path.relpath(f, ROOT).replace(os.sep, "/"), "bytes": os.path.getsize(f),
                        "sha256": packpublish.sha256_of(f)} for f in p["files"] if os.path.isfile(f)]}
+
+
+def _well_cut(code, path):
+    """THE SENTENCES OF A LANGUAGE WITHOUT SPACES ARE CUT BY ITS OWN PROGRAM, or the work stops.  On somebody's computer
+    the dictionary's longest match stands in for it; a pack for everybody is not made the poorer way without a word."""
+    import corpus
+    import languages
+    import lookup
+    import packpublish
+    L = languages.get_or_default(code)
+    want = corpus.CUT_RULES_FOR.get(L.code, 1)
+    if want < 2:
+        return
+    c = packpublish._ro(path)
+    try:
+        had = int(packpublish._meta(c).get("cut_rules") or 1)
+        some = [s for (s,) in c.execute("SELECT src FROM pair LIMIT 20")]
+    finally:
+        c.close()
+    if had < want or not any(lookup._cutter_words(s, L) for s in some):
+        os.unlink(path)
+        raise Stop("The program that divides %s into words did not do it. Nothing was built; the same line tries again."
+                   % L.name)
 
 
 def _all_collections(path):

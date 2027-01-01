@@ -4648,6 +4648,9 @@ language to English, English to each, and `VARIETIES`), `environment` (this tree
 - A piece has a `recipe`, the print of the code that makes it: another Parseh that makes it in another way fetches it again.
 - `set_aside`: the builder looks at what else is in `corpus/` and `dict/`, so another pair's files wait in `corpus-aside/` and
   `dict-aside/`. The same pack comes out whatever was built before.
+- The order is the dictionaries, what divides Chinese into words (`cutter:zh`, pkuseg's two models), then the sentences: those of a
+  language without spaces are cut by both. A corpus that was not cut by the language's own program stops the work (`_well_cut`), where
+  a computer of somebody's goes on with the dictionary's longest match.
 - On a computer of somebody's, a collection that does not answer is left out and the page says so. Here it stops the work.
 
 ### `packs.json`

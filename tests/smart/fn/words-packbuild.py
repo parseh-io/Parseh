@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import sqlite3
 from unittest.mock import patch
 
 from fn import test
@@ -89,8 +90,37 @@ def _(t):
     late = [(c, g) for c, g in pb.pairs() if ids(c, g).index("dictionary:%s" % languages.get(c).key)
             > next(i for i, x in enumerate(ids(c, g)) if x.startswith("sentences:"))]
     t.eq(late, [], "the dictionary of what is taught comes before its sentences: it cuts those written without spaces")
+    for c, g in (("zh", "en"), ("en", "zh")):
+        got = [x.split(":")[0] for x in ids(c, g)]
+        t.ok(got.index("cutter") < got.index("sentences"), "what cuts Chinese fetches its models before the sentences (%s, %s)" % (c, g), got)
+    t.eq([x for x in ids("ja", "en") + ids("fa", "en") if x.startswith("cutter")], [], "a language whose cutter needs none has no such step")
     kinds = {p["kind"] for c, g in pb.pairs() for p in pb._pieces(c, g)}
     t.eq(kinds - set(pb.RECIPES), set(), "every kind of piece has its recipe")
+
+
+@test("sentences written without spaces and not cut by their own program stop the work, and are not kept")
+def _(t):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for code, rule, words, stops in (("zh", "2", ["我", "喝茶"], False), ("zh", "1", ["我", "喝茶"], True), ("zh", "2", [], True),
+                                         ("ja", "2", [], True), ("fa", None, [], False)):
+            path = os.path.join(d, "c.db")
+            c = sqlite3.connect(path)
+            c.executescript("CREATE TABLE meta (key TEXT, value TEXT); CREATE TABLE pair (src TEXT); INSERT INTO pair VALUES ('x');")
+            if rule:
+                c.execute("INSERT INTO meta VALUES ('cut_rules', ?)", (rule,))
+            c.commit()
+            c.close()
+            why = ""
+            with patch.object(lookup, "_cutter_words", lambda *_a, words=words: words):
+                try:
+                    pb._well_cut(code, path)
+                except pb.Stop as e:
+                    why = str(e)
+            t.eq(("did not do it" in why, os.path.exists(path)), (stops, not stops),
+                 "%s, the cut of rule %s, %d words from the program" % (code, rule, len(words)))
+            if os.path.exists(path):
+                os.unlink(path)
 
 
 @test("a tree with anything of a person's is refused, and the empty one Parseh ships is not")
