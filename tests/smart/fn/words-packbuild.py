@@ -47,6 +47,7 @@ def _(t):
     code, said = run("needs", "fa", "it")
     t.eq((code, answer(said)["event"]), (1, "stop"), "another pair is refused")
     t.has(answer(said)["why"], "ar.egy en", "and the pairs are named")
+    t.eq((pb.name_of("ar.egy", "en"), pb.name_of("ar", "en")), ("Egyptian Arabic to English", "Arabic to English"), "a variety by its own name")
 
 
 @test("what the steps print is what pack.py reads: the names of the lines and of their parts")
@@ -77,6 +78,8 @@ def _(t):
         egy = ids("ar.egy", "en")
         t.eq([x for x in egy if x.startswith("dictionary")], ["dictionary:ar.egy", "dictionary:ar", "dictionary:en"],
              "a variety is looked up in its own dictionary and in its language's")
+        t.eq([p["title"] for p in pb._pieces("ar.egy", "en") if p["kind"] == "dictionary"],
+             ["the dictionary of Egyptian Arabic", "the dictionary of Arabic", "the dictionary of English"], "and each is said by its name")
         t.eq([x for x in ids("fa", "en") if x.startswith("analyzer")], ["analyzer:udpipe:fa"], "the analyzer of what is taught")
         t.eq([x for x in ids("en", "fa") if x.startswith("analyzer")], ["analyzer:udpipe:en"], "and not of the other side")
         t.eq([x for x in ids("fa", "en", ("model", "analyzer")) if x.startswith(("analyzer", "model"))], [], "left out when told")
@@ -180,6 +183,9 @@ def _(t, me):
         t.eq(here(), ["c/tr-en.db", "d/en.db", "d/tr.db"], "a list the pair does not want is set aside too")
         pb.set_aside("fa", "en")
         t.eq(here(), ["c/fa-en.db", "d/en.db", "d/fa.db"], "the next pair finds its own")
+        with patch.object(pb, "personal", lambda: []), patch.object(pb, "cannot", lambda *a: []):
+            got = {p["id"]: p["here"] for p in pb.needs("tr", "en")["pieces"]}
+        t.eq((got["sentences:tr-en"], got["dictionary:tr"]), (True, True), "and the one before, asked for again, is not to fetch")
     with patch.object(pb, "wants_list", lambda *a: True):
         pb.set_aside("tr", "en")
         t.eq(here(), ["c/tr-en.db", "c/tr.freq.json", "c/tr.freq.txt", "d/en.db", "d/tr.db"], "and with its list where it wants it")

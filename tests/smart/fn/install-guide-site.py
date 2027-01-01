@@ -167,6 +167,17 @@ def _(t):
     t.eq(["(latex.md)" in source["dialect-exercises/_index.md"], "dialect-exercises/latex.md" in source["dialect/latex-drawings.md"]], [True] * 2, "the pages about drawings lead to each other")
 
 
+@test("no page of the guide waits for something to be written in: an @PLACE@ is no text")
+def _(t):
+    place = re.compile(r"@[A-Z][A-Z0-9_]*@")
+    t.eq(place.findall("about @ROOM@ GB, by @B2_C@; somebody@example.org@, @media, a@B"), ["@ROOM@", "@B2_C@"], "what such a place is")
+    pages = sorted((GUIDE / "markdown").rglob("*.md"))
+    t.ok(len(pages) > 100, "the guide's pages are read", len(pages))
+    left = ["%s, line %d: %s" % (p.relative_to(GUIDE).as_posix(), n, ", ".join(place.findall(line)))
+            for p in pages for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if place.search(line)]
+    t.eq(left, [], "none has a place left empty")
+
+
 @test("the guide's look and theme are Parseh's")
 def _(t):
     def values(css):
