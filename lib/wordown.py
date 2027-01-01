@@ -1227,5 +1227,6 @@ def choose(code, gloss, choice):
     `shelf_build`), and followed by the deck -> the choice as it is stored."""
     import wordstore
     choice = wordpack.shelf_choice(choice)
-    wordstore.set_settings(code, gloss, {"shelf_study": choice})      # (into both, and asks for the pair: set_settings)
+    wordstore.set_settings(code, gloss, {"shelf_study": choice})      # (into both: set_settings)
+    wanted(code, gloss)
     return choice

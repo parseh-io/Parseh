@@ -515,9 +515,6 @@ def set_settings(code, gloss, changes):
             raise WordsError("At least one type of exercise stays ticked: with none, no word could be asked.")
         data["settings"] = cur
         _write_json(os.path.join(d, "pair.json"), data)
-    if shelf:
-        import wordown
-        wordown.wanted(code, gloss)
     return settings(code, gloss)
 
 
