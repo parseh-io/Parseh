@@ -82,7 +82,7 @@ book('looked up', 'ja', async t => {
   await shut(t);
   await sheet(t, 4);
   if (!await t.shown('#chside')) await t.press('#chsrc');
-  const line = Object.fromEntries(await t.see(() => SRC.map(r => [r[1], r[6] || null]))), asked = t.asked.filter(a => /__lookup$/.test(a.path) && !a.body.about).map(a => a.body);
+  const line = Object.fromEntries(await t.see(() => SRC.map(r => [r[1], r[6] || null]))), asked = t.asked.filter(a => /__lookup$/.test(a.path) && !a.body.about && !a.body.read_here).map(a => a.body);
   t.eq([asked.some(b => b.words), asked.some(b => !b.words), asked.filter(b => (b.words || null) !== line[b.text])], [true, true, []], 'each is asked with its chunk\'s line, and one without a line without');
 });
 book('looked up, in Chinese', 'zh', async t => {

@@ -17,6 +17,7 @@ tests/words_cgloss_fixture.py:
 """
 import json
 import os
+import sqlite3
 import sys
 import unittest
 from unittest import mock
@@ -233,8 +234,11 @@ class TheCloud(Built):
 
     def test_a_compound_the_pack_refused_opens_the_word_alone_first(self):
         row = self.sent(F.REFUSED, F.CARD)
-        self.assertEqual(self.c.execute("SELECT count(*) FROM compound WHERE sent = ?", (row["id"],)).fetchone()[0], 0,
-                         "the translation does not carry the compound: no row")
+        # (a pack with no row for it: one built before a0.8.11, or a compound the reading misses)
+        c = sqlite3.connect(wordpack.path_for("fa", "en"))
+        self.assertGreater(c.execute("DELETE FROM compound WHERE sent = ?", (row["id"],)).rowcount, 0)
+        c.commit()
+        c.close()
         d = self.look("تماس", sentence=F.REFUSED, read=True, closed=F.CARD)
         self.assertEqual([e["head"] for e in d["entries"]], ["تماس"], d)
         self.assertEqual([(a["with"], a["entry"]["head"]) for a in d["also"]], [("گرفتم", CALL)], d)

@@ -431,7 +431,47 @@ def _columns(code, gloss, table):
 
 
 # ------------------------------------------------------------------ words
-def words_of(code, text):
+# HOW AN UNSPACED LANGUAGE'S SENTENCES ARE CUT INTO WORDS (a0.8.7, lane order), written to the corpus's meta as
+# `cut_rules` at the build; a corpus without it counts as 1.  1: longest match against the dictionary's forms
+# (lookup._segment), which takes 都知 «Duzhi», a title, out of every 都知道 and 你我 out of 没有你我无法; 2: the
+# language's cutter (lookup._segment(cutter=True): pkuseg, SudachiPy), where it is installed.  A QUERY IS CUT AS ITS
+# INDEX WAS (cut_rules), so a corpus an older Parseh built keeps matching its own words until it is built again --
+# Settings says so on its row (cut_older; lib/lookuppage.py held_sentences) and nothing rebuilds by itself.  RAISE IT
+# BY HAND, per language, when the cut changes what an index holds.  A spaced language is split as it always was.
+CUT_RULES_FOR = {"zh": 2, "ja": 2}
+
+
+def _cut_here(code):
+    """The cut this computer would build `code`'s corpus by: its rules, or 1 where the cutter is not installed (the
+    corpus then says 1, and a later build with the cutter is newer)."""
+    want = CUT_RULES_FOR.get(languages.get_or_default(code).code, 1)
+    if want < 2:
+        return 1
+    try:
+        import segmenter
+        return want if segmenter.available(languages.get_or_default(code).code) else 1
+    except Exception:            # noqa: BLE001  no cutter: longest match
+        return 1
+
+
+def cut_rules(code, gloss):
+    """The cut this pair's index was built by (meta `cut_rules`; none written, or no corpus, is 1)."""
+    try:
+        return max(1, int((about(code, gloss) or {}).get("cut_rules") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def cut_older(code, gloss):
+    """Was this pair's index cut by an older Parseh than this computer would cut it by?  -> the reason in words for
+    Settings' row, "" where it was not (or no corpus is here, or the language is spaced)."""
+    if not available(code, gloss) or cut_rules(code, gloss) >= _cut_here(code):
+        return ""
+    return ("An older Parseh cut these sentences into words differently, and took some words for others. They can be cut "
+            "again here: nothing is downloaded.")
+
+
+def words_of(code, text, cut=1):
     """The words of a piece of text, folded, THE WAY THE DICTIONARY FOLDS
     THEM.
 
@@ -452,8 +492,9 @@ def words_of(code, text):
         # and the dictionary's own word list is the only cutter here.  With
         # no dictionary there is nothing to cut with, and the corpus was
         # built with nothing either, so both sides fall back together.
+        # `cut` 2 and up: the language's cutter, where it is installed (CUT_RULES_FOR); 1, longest match.
         c = lookup._conn(code) if lookup.available(code) else None
-        raw = lookup._segment(c, lookup._bare(text, L), L) if c else []
+        raw = lookup._segment(c, lookup._bare(text, L), L, cutter=(cut or 1) >= 2, alone=True) if c else []
     out, seen = [], set()
     for w in raw:
         w = lookup._fold(lookup._bare(w, L), L)
@@ -491,7 +532,7 @@ def look_up(code, gloss, text, limit=MAX_PAIRS, offset=0):
     if c is None:
         return out
     out["source"] = about(L.key, G.code)
-    words = words_of(L.code, text)[:MAX_WORDS]
+    words = words_of(L.code, text, cut=cut_rules(L.key, G.code))[:MAX_WORDS]    # cut as its index was
     if not words:
         return out
     total = int((out["source"].get("pairs") or "0") or 0) or 1

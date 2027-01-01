@@ -89,6 +89,8 @@ KINDS = collections.OrderedDict([
     ("wordsetword",   (CHOICE,    "a word in a set of your own in Words", "")),
     # a sentence of the learner's own (a0.8.5, the seven points: 6): words/<pair>/sentences/<id>.json
     ("wordsent",      (CHOICE,    "a sentence of your own in Words", "")),
+    # a deck's meaning corrected, or the correction taken back (a0.8.11, lib/wordfixes.py): words/<pair>/meanings/<stem>.json
+    ("wordmean",      (CHOICE,    "a corrected meaning in Words", "")),
     # the Texts shelf (a0.8.7, docs/texts.md): texts/<folder>/<id>.json and the sentence store under it; a sentence
     # the tidy-up removes is removed here only and never sent (texts.REMOVE, set by the server)
     ("text",          (CHOICE,    "a text on the Texts shelf", "")),
@@ -423,6 +425,9 @@ def _words(within=None):
         for f in _names(os.path.join(d, "sentences")):
             if f.endswith(".json") and _WORD_SET.fullmatch(f[:-5]):
                 yield unit("wordsent:%s/%s" % (pair, f[:-5]), d)
+        for f in _names(os.path.join(d, "meanings")):           # (a0.8.11: a meaning corrected)
+            if f.endswith(".json") and _word_stem_ok(f[:-5]):
+                yield unit("wordmean:%s/%s" % (pair, f[:-5]), d)
 
 
 # ---- the personal keys of config/ (docs/sync.md labels every key of every file)
@@ -594,9 +599,9 @@ def files_of(u):
         inner = name.split("/", 1)[1] + ".json"
         p = os.path.join(u.where, inner)
         return {inner: p} if os.path.isfile(p) else {}
-    if k in ("wordset", "wordsetword", "wordsent"):
+    if k in ("wordset", "wordsetword", "wordsent", "wordmean"):
         rest = name.split("/", 1)[1]
-        inner = ("sentences/%s.json" if k == "wordsent" else "sets/%s.json") % rest
+        inner = ("sentences/%s.json" if k == "wordsent" else "meanings/%s.json" if k == "wordmean" else "sets/%s.json") % rest
         p = os.path.join(u.where, *inner.split("/"))
         return {inner: p} if os.path.isfile(p) else {}
     if k in ("wordprog", "wordpair", "wordblock"):
@@ -800,7 +805,7 @@ def locate(uid):
         return unit(uid, S["anki"])
     if kind in ("wordpair", "wordblock") and len(parts) == 1 and word_pair_ok(parts[0]):
         return unit(uid, os.path.join(S["words"], parts[0]))
-    if kind == "wordprog" and len(parts) == 2 and word_pair_ok(parts[0]) and _word_stem_ok(parts[1]):
+    if kind in ("wordprog", "wordmean") and len(parts) == 2 and word_pair_ok(parts[0]) and _word_stem_ok(parts[1]):
         return unit(uid, os.path.join(S["words"], parts[0]))
     if kind in ("wordset", "wordsent") and len(parts) == 2 and word_pair_ok(parts[0]) \
             and _WORD_SET.fullmatch(parts[1]):

@@ -88,9 +88,11 @@ From the top:
   ([Choosing your books and videos](practice-pack.md#choosing-your-books-and-videos)).
 - **The placement test**: a short test, so you do not begin with words
   you already know ([The placement test](placement.md)).
+- **What this deck needs**: every part the pack is made with, here or not,
+  each with its button and its size, and **Get everything**.
 - **Where the levels come from** and **A machine's reading** say what
   ranks the words and what reads a sentence nobody translated. They are
-  folded, their heading naming what they offer, and a tap opens them.
+  folded, and a tap opens them.
 - **Settings of this pair** ([Settings](settings.md)).
 
 ## What it needs

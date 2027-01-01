@@ -12,7 +12,7 @@ const options = (t, sel) => t.see(s => [...document.querySelectorAll(s + ' optio
 const MENU = '#cloud .ddict .dvariety select';
 
 /* the cards of a word in the open cloud: [the entry, its sound, its note] */
-const cards = (t, word) => t.see(w => { const d = [...document.querySelectorAll('#cloud .ddict .dw')].find(d => d.querySelector('.dwd').textContent.trim() === w), x = (h, s) => (h.querySelector(s) || {textContent: ''}).textContent.trim();
+const cards = (t, word) => t.see(w => { const d = [...document.querySelectorAll('#cloud .ddict .dw')].find(d => d.querySelector('.dwd').firstChild.textContent.trim() === w), x = (h, s) => (h.querySelector(s) || {textContent: ''}).textContent.trim();
   return d && [...d.querySelectorAll(':scope > .dhit')].map(h => [x(h, '.dhead2').split(' ')[0], x(h, '.dhead2').split(' ').slice(1).join(' '), x(h, '.dnote')]); }, word);
 /* the translated sentences: what is said of them, and each one's translation and why it is there */
 const pairs = t => t.see(() => { const b = document.querySelector('#cloud .dpairs'), x = (h, s) => (h.querySelector(s) || {textContent: ''}).textContent; return b && [x(b, '.dpvar'), ...[...b.querySelectorAll('.dpair')].map(p => x(p, '.pdst').split(':')[0] + ' | ' + x(p, '.pwhy'))]; });

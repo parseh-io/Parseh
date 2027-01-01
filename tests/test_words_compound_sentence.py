@@ -170,6 +170,48 @@ class CarriedWhole(unittest.TestCase):
         self.assertEqual(got, "فکر کردن")
 
 
+class AsTheReadingFindsIt(Tree):
+    """a0.8.11 (RULE_COMPOUNDS_AS_READ): the compounds of a sentence are the reading's (lib/glossunits.py), and the builder's
+    own search finds only what the reading cannot see without a parse."""
+
+    def found(self, code, entries, rows):
+        """{sentence: {compound: its pieces as written}} of a pack built from `rows`."""
+        self.corpus(code, "en", rows)
+        self.dictionary(code, entries)
+        with mock.patch.object(wordpack, "RULE_NO_MEANING_FEW", False):
+            c = self.build(code, "en")
+        out = {}
+        for src, key, at, n in c.execute("SELECT DISTINCT s.src, c.key, c.at, c.len FROM sent s JOIN compound c ON "
+                                         "c.sent = s.id ORDER BY c.at"):
+            out.setdefault(src, {}).setdefault(key, []).append(src[at:at + n])
+        return out
+
+    HI = [(1, "कोशिश", "noun", "attempt", []), (2, "करना", "verb", "to do", ["कर", "करता", "की", "करो"]),
+          (3, "कोशिश करना", "verb", "to try", []), (4, "रहना", "verb", "to stay", ["रहा", "रही", "रहे"]),
+          (5, "दौड़ना", "verb", "to run", ["दौड़", "दौड़ रहा", "दौड़ रही"]), (6, "होना", "verb", "to be", ["है", "हैं", "हूँ"]),
+          (7, "लड़का", "noun", "boy", []), (8, "आज", "adv", "today", []), (9, "घर", "noun", "house", []),
+          (10, "बड़ा", "adj", "big", []), (11, "में", "postp", "in", [])]
+    TRY = ("लड़का आज घर में कोशिश करना है।", "An effort is for the boy in the house today.")
+    RUN = ("लड़का घर में दौड़ रहा है।", "The boy is running in the house.")
+
+    def rows(self, *own):
+        pad = [("यह घर बड़ा है।", "This house is big."), ("लड़का घर में है।", "The boy is in the house."),
+               ("लड़का आज कोशिश करता है।", "The boy tries today."), ("आज घर में कोशिश करो।", "Try in the house today."),
+               ("लड़का घर में कोशिश करता है।", "The boy tries in the house.")]
+        return list(own) + pad
+
+    def test_a_compound_the_reading_is_sure_of_asks_nothing_of_the_translation(self):
+        got = self.found("hi", self.HI, self.rows(self.TRY))
+        self.assertEqual(got.get(self.TRY[0]), {"कोशिश करना": ["कोशिश", "करना"]},
+                         "no word of the translation is the compound's \"to try\", and it is there all the same")
+        with mock.patch.object(wordpack, "RULE_COMPOUNDS_AS_READ", False):
+            self.assertEqual(self.found("hi", self.HI, self.rows(self.TRY)).get(self.TRY[0]), None, "as it was before")
+
+    def test_a_verb_with_its_helper_is_one_word(self):
+        self.assertEqual(self.found("hi", self.HI, self.rows(self.RUN)).get(self.RUN[0]), None,
+                         "दौड़ रहा है is दौड़ना and its helper, no compound")
+
+
 class PlacesInOrder(unittest.TestCase):
     """a0.8.5, found by the compound-gloss lane: cpd_in looked for every find's pieces from the sentence's start, so
     the same compound twice was written with its second at the first's offsets, and en-it «… had … to eat» put
@@ -180,7 +222,7 @@ class PlacesInOrder(unittest.TestCase):
         b._cpd_first = {"x": []}
         b._tf_memo = {src: (toks, finds)}
         b.cpd_named = lambda ek: True
-        b.cpd_carried = lambda ek, dst, together, linked=None: True
+        b.cpd_carried = lambda ek, dst, together, linked=None, idx=None: True
 
         def locate(src_, form, seq=None, forms=None, start=0):
             i = src_.lower().find(form, start)

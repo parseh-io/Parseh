@@ -15,7 +15,9 @@ A pair with no sentences says so on its page: *The door makes its
 exercises from sentences people translated (Tatoeba). There are none for
 Italian glossed in English on this computer yet.*
 
-1. Press **Get the sentences here · *size*…**. A sheet says what the download weighs, what will be
+1. In the card **What this deck needs**, press **Get the sentences here · *size*…** (or
+   **Get everything and build**, which gets every part that is missing, one after
+   another, and then builds the pack). A sheet says what the download weighs, what will be
    kept, and how much room the computer has left, before anything is
    fetched.
 2. Press **Get**. The line under the button follows the download.
@@ -128,7 +130,7 @@ not named.
   in ARASAAC's list of the language, or its English meaning, of the same
   part of speech — and never a little word (an adverb, a pronoun, a
   preposition…), so fewer words have a picture than before a0.8.3, and
-  fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
+  fewer show the wrong one. Without them the card **What this deck needs** says, in one sentence, *No pictograms are on this
   computer, so the exercises have no pictures*, with the way to get them
   there: **Get the pictures for Words · *size*…** for just the pictures this
   pack's words name, or **Settings → Pictograms** for every one. When a
@@ -233,7 +235,7 @@ that. Your progress is untouched either way: it is kept by the word, not
 by the pack.
 
 **A dictionary fetched before Parseh kept Wiktionary's examples** gives the
-pack none of them. The card **Where the levels come from** says so, with
+pack none of them. The card **What this deck needs** says so, with
 **Fetch the dictionary again · *size*…**: a sheet says what the download
 weighs and the room left before anything is fetched, and the dictionary
 you have is used until the new one is whole. Then build the pack again.

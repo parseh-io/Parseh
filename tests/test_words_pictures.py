@@ -267,10 +267,15 @@ class Pictures(Tree):
     def test_the_part_of_speech_is_the_taught_meanings(self):
         # پیش's first entry is a noun: with the word's first entry, 5367 (next to) and 9839 (past) passed the type test
         # and the function-word rule; the meaning taught (ago) is an adverb's, 4623
-        c = self.pack()
-        self.assertEqual(c.execute("SELECT pos FROM word WHERE key = 'پیش'").fetchone()[0], "noun")
-        self.assertTrue(self.rows(c, "پیش"))
-        self.assertEqual(wordgen._pictures(c, "پیش"), [])
+        # (the word itself is written an adverb since a0.8.11, RULE_POS_OF_GLOSS; the pictures do not lean on that: a pack
+        # that writes it a noun has none either)
+        for rule, pos in ((True, "adv"), (False, "noun")):
+            with self.subTest(pos=pos), patch.object(wordpack, "RULE_POS_OF_GLOSS", rule):
+                c = self.pack()
+                self.assertEqual(c.execute("SELECT pos FROM word WHERE key = 'پیش'").fetchone()[0], pos)
+                self.assertTrue(self.rows(c, "پیش"))
+                self.assertEqual(wordgen._pictures(c, "پیش"), [])
+                c.close()
 
     def test_a_pack_built_before_reads_as_before(self):
         self.pack().close()

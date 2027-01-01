@@ -138,10 +138,20 @@ def _behind(code, gloss, meta, pack_time):
         # a0.8.3 fixes of the Words evaluation took out (rules 2), or without what the owner's answers of
         # 2026-12-11 gave back (rules 3)
         return old
+    # WHAT PARSEH MAKES IT WITH MOVED (lib/madeof.py): the lookup rules, the spoken tables, the blocked sentences ... each
+    # by what its files say, as the pack recorded them (meta `made_of`); a pack without the record says nothing
+    import madeof
+    L = languages.get_or_default(code)
+    moved = madeof.changed(meta.get(madeof.KEY), madeof.pack(L.key, gloss)) if meta.get(madeof.KEY) else []
+    if moved:
+        return madeof.why(moved, L.name)
     cpath = corpus.path_for(code, gloss)
     if os.path.isfile(cpath):
         built = (corpus.about(code, gloss) or {}).get("built", "")
         t = _mtime(cpath)
+        # CUT INTO WORDS AGAIN where they are (lib/recut.py, Chinese and Japanese): the same sentences, other words
+        if corpus.cut_rules(code, gloss) != int(meta.get("corpus_cut") or 1) and built == meta.get("corpus_built", ""):
+            return "the sentences were cut into words again after the pack was built"
         if built != meta.get("corpus_built", "") or (t and pack_time and t > pack_time + SLACK):
             return "the sentences (the corpus) were fetched again after the pack was built"
     try:
