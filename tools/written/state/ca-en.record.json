@@ -190,6 +190,46 @@
     "total": 905599
    },
    "note": "Both writers made one Bash call against the rule of Read and Write only: `echo skip`, and an `ls` of the writer's own two input files. Read in their transcripts: neither read or changed anything else, and both wrote their entries with the Write tool, so their files were kept."
+  },
+  {
+   "band": 5,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    1171,
+    1457
+   ],
+   "heads": 287,
+   "own_definitions_given": 205,
+   "written": 239,
+   "kept": 186,
+   "mended": 21,
+   "kept_share": 0.721,
+   "thrown": {
+    "adds nothing": 30,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 13,
+    "misspelling": 1,
+    "name": 28,
+    "other": 6
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b05.c0.txt": "d6641b53f4ed788c",
+    "ca-b05.c1.txt": "dc57b39312520f89",
+    "ca-b05.w0.txt": "0a87d9447b32559e",
+    "ca-b05.w1.txt": "ddbe01512e3166e6"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 398810,
+    "checkers": 384536,
+    "total": 783346
+   }
   }
  ],
  "differs_from_the_method": [
@@ -198,15 +238,15 @@
   "The lexicon compiled at count time was not kept."
  ],
  "stopped": {
-  "heads_considered": 1200,
-  "bands": 4,
+  "heads_considered": 1487,
+  "bands": 5,
   "ruler_on_newest_count": {
    "count": "ca-20270101-1304",
    "ruler": 0.05,
    "bands": 5
   },
-  "frontier_heads_above_the_ruler": 287,
-  "finished_on_newest_count": false,
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
   "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
  },
  "status": {
@@ -220,16 +260,16 @@
   "ca-20270101-1304"
  ],
  "totals": {
-  "kept_or_mended": 834,
-  "rows_in_data_file": 834,
-  "kept_share": 0.695,
-  "tokens": 3827203,
-  "tokens_per_kept_entry": 4589
+  "kept_or_mended": 1041,
+  "rows_in_data_file": 1041,
+  "kept_share": 0.7,
+  "tokens": 4610549,
+  "tokens_per_kept_entry": 4429
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": "913e76fe5a570e7ad212f8959f7c6f0790b21ef870c483c3f2d66b9778081aa8"
+   "sha256": "2501c493c1bb274e0da3f719a4f4bb8288244ffcfb1a6323443c21e3b57f1c97"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",
