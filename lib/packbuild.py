@@ -48,11 +48,11 @@ VARIETIES = (("ar.egy", "en"),)
 # where a person's own things would be: a tree with one of them is somebody's Parseh, or has been used as one
 PERSONAL = ("books", "youtube/videos", "youtube/anki", "markdown/library", "exercises", "clips", "words", "texts", "config")
 NOBODYS = (".gitkeep", "README.md", ".gitignore")
-MODEL_MB = 4000                 # memory to have free for a build with the sentence model (measured: 2.25 GB in use)
+MODEL_MB = 4000                 # memory to have free for a build with the sentence model (measured: 3.2 GB at the most)
 PLAIN_MB = 2000                 # and without it
 # what of a tree holds what was fetched: pack.py takes it along when it puts another Parseh in its place
 KEEPS = ("corpus", "corpus-aside", "dict", "dict-aside", "arasaac", "mt", "analysis", "sentmodel", ".runtime")
-ENVIRONMENT = {"download": 900_000_000, "kept": 2_500_000_000}
+ENVIRONMENT = {"download": 900_000_000, "kept": 1_500_000_000}     # (measured: 1.33 GB kept)
 PACK_ROOM = 1_500_000_000       # what the build, the published files and their compressed copies take
 # the files of lib/ whose change makes a piece another thing: a piece made by other ones is fetched again
 RECIPES = {"dictionary": ("getdict.py", "languages.json"),
@@ -104,7 +104,8 @@ def pairs():
 
 def name_of(code, gloss):
     import languages
-    return "%s to %s" % (languages.get(code).name, languages.get(gloss).name)
+    L = languages.get(code)
+    return "%s to %s" % (L.variety_name_of(code.partition(".")[2]) or L.name, languages.get(gloss).name)
 
 
 def checked(code, gloss):

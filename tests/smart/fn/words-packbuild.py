@@ -47,6 +47,7 @@ def _(t):
     code, said = run("needs", "fa", "it")
     t.eq((code, answer(said)["event"]), (1, "stop"), "another pair is refused")
     t.has(answer(said)["why"], "ar.egy en", "and the pairs are named")
+    t.eq((pb.name_of("ar.egy", "en"), pb.name_of("ar", "en")), ("Egyptian Arabic to English", "Arabic to English"), "a variety by its own name")
 
 
 @test("what the steps print is what pack.py reads: the names of the lines and of their parts")
