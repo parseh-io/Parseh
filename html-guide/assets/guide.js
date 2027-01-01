@@ -324,6 +324,26 @@
     });
   }
 
+  // ------------------------------------------------------------ in Android's app
+  /* THE APP SPEAKS TO EVERY PAGE IT OPENS BY window.ParsehPage (docs/app.md; lib/appbridge.js on Parseh's own pages, which this
+     one does not load).  Without one the guide was never told how much the clock and the notch take, and its bar lay under
+     the clock, where Android answers every touch: ☰ and ◐ could not be pressed (a0.8.11).  The edges go to guide.css; back
+     puts away what is open over the page, and otherwise is the app's own. */
+  if (!window.ParsehPage) window.ParsehPage = {
+    setInsets: function (o) {
+      ['top', 'right', 'bottom', 'left'].forEach(function (s) {
+        root.style.setProperty('--app-inset-' + s, (Number((o || {})[s]) || 0) + 'px');
+      });
+    },
+    onBack: function () {
+      var box = $('.g-lightbox');
+      if (box) { box.click(); return true; }
+      if (root.classList.contains('g-drawer')) { drawerClose(); return true; }
+      return false;
+    },
+    onResume: function () {}
+  };
+
   // ------------------------------------------------------------ pictures, large
   function bindLightbox() {
     document.addEventListener('click', function (e) {
