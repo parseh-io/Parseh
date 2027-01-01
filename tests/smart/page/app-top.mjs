@@ -46,11 +46,12 @@ for (const [form, edge] of Object.entries(EDGES)) {
     await t.open(t.notes.at['a reader (fa)']);
     await insets(t, edge);
     if (!await t.see(() => document.body.classList.contains('hovermode'))) { await flip(t, 'hover'); await shut(t); }
-    const first = 'main .p1 .w[data-c="0"]', later = await t.see(() => `main .p1 .w[data-c="${[...document.querySelectorAll('main .p1 .w[data-c]')].find(e => e.getBoundingClientRect().top > innerHeight * 2).dataset.c}"]`);
+    const first = 'main .p1 .w[data-c="0"]', later = await t.see(() => `main .p1 .w[data-c="${[...document.querySelectorAll('main .p1 .w[data-c]')].find(e => { const r = e.getBoundingClientRect(); return r.top > innerHeight * 2 && r.right < innerWidth - 130; }).dataset.c}"]`);
     await t.press(first, {scroll: false});
     const c = await cloudAt(t), h = (await top(t)).foot;
     t.ok(h > edge.top && inside(c, h, edge), 'over the first line, it keeps off the bar', [c, h]);
-    /* the bar away, a word with just too little over it once the clock has its strip */
+    /* the bar away, a word (not one by the edge, where the floating pencil is) with just too little over it once the clock has its strip */
+    await t.see(() => closeCloud());                           // the first one's may lie over it
     await t.press(later);
     await t.see(s => {
       const room = document.querySelector('#cloud').offsetHeight + 22;
