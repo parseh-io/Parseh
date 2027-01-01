@@ -933,7 +933,9 @@ bar, built at once, the same control in the same words and place in every door t
 * **The computer away**: a door asks at once whether its computer answers (`/m/holds/api/reach`, one cheap ask, 4 s)
   and again every 20 s while it does not, and when the app comes back; while it does not, a line over the list says
   *<computer> cannot be reached now: what is on it can be taken when it answers again* with **Try again**, and every
-  card's Take waits.
+  card's Take waits. The line lies over the count, in the row of 48 px the count always has, and a card's own *<computer>
+  cannot be reached* stands beside its buttons: neither moves the list (a0.8.11). The next press on the bar gives the
+  line a row of its own, and the count is back.
 * **What is taken stays in sight**: a thing taken while **On <computer>** is the filter stays in the list, drawn as
   it is now (on this device), until the person changes a filter or the search; the filter the person chose is never
   changed for them.
@@ -945,9 +947,27 @@ bar, built at once, the same control in the same words and place in every door t
   under the finger); a search, a filter or a language chosen opens the groups that hold something. A
   list where every language holds one thing (the Words pairs) stays flat. One column on a phone, two from 600 px,
   three from 1000 px.
+* **Nothing that can be pressed moves by itself** (a0.8.11). On a device with a computer paired, the six lists (books,
+  videos, a channel's, documents, decks, the Words) stood open with the device's own things from about 65 ms, and were
+  put in groups with the computer's at 200 to 400 ms: of eight books held in between, eight were gone from under the
+  finger. Now the server, which knows that a computer is paired, sends such a page with its list out of sight
+  (`lib/appholds.py waiting`, put in the head by `serve.py send_html`: `<html data-ah-wait>`, the room kept, after half a
+  second a quiet *Putting together what is here and what is on <computer>…*). `lib/appholds.js` asks its questions all at
+  once (`gather`), waits for the page's own list where the page draws it (`data-drawn`), for the styles and the letters,
+  and groups, marks and shows the list in one step (`place`, `show`), at the place it was left.
+  * **Never left hidden**: the head's own script takes the mark off after two seconds (`WAIT`), whatever became of the
+    other scripts, the questions or the computer. The list is then as the page drew it, and stays so: when the answers
+    come, a line under the list says *31 books more on <computer>* with **Show** (`later`), and only that press, or the
+    page opened again, puts the list in order. A list that had nothing to press yet is put in order as it first comes.
+  * **As the last launch knew it** (the decks, the Words: `lib/lastknown.py`): in sight at once, faded, and not to be
+    pressed until this launch's is in its place; the Words' can be after the two seconds.
+  * **The app brought back**: what is on the computer is asked again; the same, nothing is drawn again; changed, the line
+    over the list says *What is on <computer> has changed*, with **Show**.
+  * With no computer paired, none of this is in the page. `tests/smart/page/sync-holds-steady.mjs` holds each answer back
+    in turn and looks, between any two tasks of the page, at everything that could be pressed.
 * **Kept per door on this device** (`localStorage parseh_takebar:<door>`): the search, the chips, the open groups,
   and the place -- the thing at the top of the screen and its offset, written on a scroll, a tap on a thing and
-  leaving the page. Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
+  leaving the page. The list goes back to it once, as it is shown, and not again a second later (a0.8.11). Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
 * **The items**: each line of an item set the way its own words run (a Persian title or description at the right),
   where the page gave it no direction; the shelf card's second line stands down when it only repeats the title and
   the author; a thing of the computer's shows its title in three lines at most (the whole of it in its label); a page

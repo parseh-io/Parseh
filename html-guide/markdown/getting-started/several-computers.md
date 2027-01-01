@@ -424,6 +424,10 @@ pairs and Settings → What this device holds — has the same bar at its head:
   **Show all** clears the search and the chips.
 - **Kept.** Open a thing, go back: the list is as you left it, the same search,
   chips and open groups, at the same place.
+- **Still under your finger.** A list appears once what is here and what is on the
+  computer are in order, and nothing in it moves by itself after that. If that takes
+  longer than two seconds, what is on this device appears as it is, and a line under
+  the list, *31 books more on Desk computer*, brings in the rest when you press **Show**.
 - **Take all, in the studio.** Under the bar, **Take all 37 shown · 12 MB** takes
   every document the search and the chips show that is still on the computer.
   It says the count and the size, and the room left on the device, before

@@ -14,7 +14,7 @@ const elsewhere = t => t.see(() => [...document.querySelectorAll('.app-else')].m
 const says = async (t, sel) => ((await t.text(sel)) || '').replace(/\s+/g, ' ');
 const fab = t => t.see(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length);
 /* a card held until it is ticked and the select bar is up */
-const pick = async (t, sel) => { await t.move(3000); await t.hold(sel); };             // (the list goes back to where it was left for its first 2.5 s)
+const pick = async (t, sel) => { await t.move(3000); await t.hold(sel); };
 const leave = async t => { await t.press(await called(t, SHEET, 'Leave on')); await t.move(3000); };
 
 page('holds: a book left on the computer, and taken again', at('/books/english/mini-far/reader/'), async t => {
