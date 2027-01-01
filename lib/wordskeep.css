@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — the Words door's files (a0.8.11, lib/wordskeep.js): the card "Backup and export", its sheet, and the page
+   where an export is chosen.  It stands in the Words pages and in both Settings, so it brings all its own shapes and
+   takes only the page's colours (lib/parseh.css: the three themes).  Start and end, never left and right. */
+.wk-card,.wk-export,.wk-sheet{font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--ink)}
+.wk-card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;margin:18px 0 12px}
+.wk-card:empty{display:none}
+.wk-h{font-size:16px;font-weight:600;margin:0 0 6px}
+.wk-h3{font-size:15px;font-weight:600;margin:0}
+.wk-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:16px 28px}
+.wk-part p,.wk-body p{margin:6px 0}
+.wk-dim{color:var(--dim)}
+.wk-day{font-size:13.5px}
+.wk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.wk-grow{flex:1 1 12rem;min-width:0}
+.wk-btn{font:inherit;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;
+  min-height:36px;padding:6px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);
+  cursor:pointer;text-decoration:none;text-align:center;-webkit-tap-highlight-color:transparent}
+.wk-btn:hover:not(:disabled){border-color:var(--accent)}
+.wk-btn:focus-visible,.wk-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wk-btn:disabled{opacity:.55;cursor:default}
+.wk-strong{font-weight:600}
+.wk-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg,#fff)}
+.wk-wide{width:100%;justify-content:flex-start;text-align:start}
+.wk-more{margin:6px 0}
+.wk-more summary{cursor:pointer;color:var(--dim);padding:4px 0}
+.wk-saved{border-top:1px solid var(--rule);padding-top:8px}
+.wk-said{min-height:1.5em;margin:6px 0 0}
+.wk-sheet .wk-said{margin:0;padding:0 16px}
+.wk-said:empty{min-height:0}
+.wk-bad{color:var(--danger)}
+.wk-note{background:var(--boxbg);border-inline-start:3px solid var(--accent);padding:6px 10px;border-radius:4px}
+.wk-list,.wk-pairs{margin:6px 0;padding-inline-start:20px}
+.wk-pairs{list-style:none;padding:0}
+.wk-pairs li{margin:0 0 8px}
+
+/* the sheet: a box over the page on a computer, from the foot on a phone; it scrolls inside itself */
+.wk-back{position:fixed;inset:0;z-index:95;background:rgba(20,12,16,.38);display:flex;align-items:center;justify-content:center;
+  padding:16px;box-sizing:border-box}
+.wk-sheet{background:var(--card);border-radius:14px;width:100%;max-width:580px;max-height:92%;display:flex;flex-direction:column;
+  box-shadow:0 10px 40px rgba(0,0,0,.25);overflow:hidden}
+.wk-head{display:flex;align-items:center;gap:8px;padding:10px 8px 2px 16px;padding-inline:16px 8px}
+.wk-head h2{flex:1;min-width:0;margin:0;font-size:17px}
+.wk-x{min-width:44px;min-height:44px;padding:0;border:0;background:none;font-size:22px}
+.wk-body{padding:4px 16px 8px;overflow:auto;overflow-wrap:anywhere;min-height:3em}
+.wk-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:8px 16px 14px}
+.wk-choice{flex:1 1 100%;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:8px 12px;min-height:48px}
+.wk-choice-label{font-weight:600}
+.wk-choice-note{font-size:13px;color:var(--dim);line-height:1.35}
+.wk-danger{border-color:var(--danger)}
+.wk-danger .wk-choice-label{color:var(--danger)}
+
+/* what goes in an export */
+.wk-group{border:1px solid var(--rule);border-radius:12px;background:var(--card);margin:0 0 12px;padding:10px 16px;min-width:0}
+.wk-group legend{padding:0;float:inline-start;width:100%}
+.wk-group legend + *{clear:both}
+.wk-group > p{margin:0 0 4px}
+.wk-all{font-weight:600}
+.wk-tick{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+.wk-tick input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);cursor:pointer}
+.wk-items{list-style:none;margin:0;padding:0}
+.wk-items li{border-top:1px solid var(--rule)}
+.wk-what{display:flex;flex-direction:column;min-width:0;flex:1;overflow-wrap:anywhere}
+.wk-src{font-size:17px}
+.wk-dst{color:var(--dim)}
+.wk-bar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;
+  background:var(--bg);border-top:1px solid var(--rule);padding:8px 0}
+.wk-bar .wk-said{margin:0;flex:1 1 14rem}
+
+/* a finger */
+html[data-mode=mobile] .wk-btn,html[data-app] .wk-btn{min-height:48px}
+html[data-mode=mobile] :is(.wk-tick,.wk-more summary),html[data-app] :is(.wk-tick,.wk-more summary){min-height:48px;box-sizing:border-box;padding-block:12px}
+html[data-mode=mobile] .wk-card .wk-row:not(.wk-saved) .wk-btn,html[data-app] .wk-card .wk-row:not(.wk-saved) .wk-btn{flex:1 1 100%}
+html[data-mode=mobile] .wk-back{align-items:flex-end;padding:0}
+html[data-mode=mobile] .wk-sheet{max-width:580px;border-radius:14px 14px 0 0;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--app-bottom,0px))}
+html[data-mode=mobile] .wk-acts .wk-btn{flex:1 1 auto}
+html[data-mode=mobile] .wk-acts .wk-choice{flex:1 1 100%}

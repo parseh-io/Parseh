@@ -9,10 +9,17 @@ ONE ZIP holding what every other backup holds, and what none did:
     videos.zip               the videos' own Backup (lib/shelf.py)
     studio.zip               the studio library's own Backup (markdown/app/store.py backup_files)
     decks.zip                the exercise decks' own Backup (markdown/app/decks.py backup_zip)
+    words.zip                the Words door's own Backup, the learning reached included (lib/wordsbackup.py)
+    texts.zip                the Texts shelf and its sentence store (lib/textsbackup.py)
     cards/...                the Anki card store, youtube/anki/, file by file (TO-DO §10.6)
     clips/...                the clip tray, clips/, file by file (TO-DO §10.14)
 
 A shelf with nothing on it is left out and named in the list (`empty`).
+
+`words.zip` AND `texts.zip` (a0.8.11) ARE LISTED APART, in the list's `more`, not in its `files`.  A Parseh before
+a0.8.11 refuses a whole backup whose `files` names a part it does not know; with the two in `more` it loads the rest.
+Both are checked like every other file.  A part a later Parseh adds belongs in `more` too: one that this Parseh
+does not know is named to the person (`unknown`) and left in the zip.
 
 THE CARD STORE AND THE CLIP TRAY ARE IN IT because their data lives on this
 computer's disk and no other backup holds it: a card waiting to go to Anki,
@@ -25,7 +32,7 @@ any name beginning with a dot (a crash's `.staging-*`).
 LOADING IT is each part through its own door, IN THIS ORDER: the settings
 first -- a language added on the old computer is what a book, a deck or a card
 in that language needs to be taken in at all -- then the books, the videos,
-the studio, the decks, the cards and the clips.  Each shelf keeps what it
+the studio, the decks, the words, the texts, the cards and the clips.  Each shelf keeps what it
 already has and names it, as its own Load from backup does, unless `replace`;
 the settings merge (lib/configbackup.py), and what differs and has no rule of
 its own is kept as it is here and listed, for the person to choose on the
@@ -64,6 +71,7 @@ import scratch
 FORMAT = "parseh-everything/1"
 MANIFEST = "parseh-everything.json"
 PARTS = ("settings", "books", "videos", "studio", "decks")     # the zips inside, in the order they go back
+MORE = ("words", "texts")                                      # and those since a0.8.11, listed in `more` (above)
 STORED = (".zip", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".flac", ".webm", ".mp4", ".png", ".jpg", ".jpeg",
           ".apkg", ".pdf")
 MAX_ENTRIES = 500000
@@ -131,10 +139,10 @@ def pack(env, version=""):
     the caller deletes the file."""
     fd, out = scratch.mkstemp(prefix="parseh-everything-", suffix=".zip")
     os.close(fd)
-    files, empty, notes = {}, [], []
+    files, more, empty, notes = {}, {}, [], []
     try:
         with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED, allowZip64=True) as zf:
-            for part in PARTS:
+            for part in PARTS + tuple(p for p in MORE if p in env.pack):
                 try:
                     got = _settings_part() if part == "settings" else env.pack[part]()
                 except Exception as e:          # noqa: BLE001  one shelf nobody can pack is said, not fatal
@@ -144,11 +152,13 @@ def pack(env, version=""):
                     empty.append(part)
                     continue
                 path = got[0]
+                if part in MORE:
+                    notes.extend(got[2])        # what its own packer left out, and why
                 try:
                     name = part + ".zip"
                     sha, size = _sha_file(path)
                     zf.write(path, name, zipfile.ZIP_STORED)
-                    files[name] = {"sha256": sha, "size": size}
+                    (more if part in MORE else files)[name] = {"sha256": sha, "size": size}
                 finally:
                     try:
                         os.unlink(path)
@@ -166,7 +176,7 @@ def pack(env, version=""):
             zf.writestr(MANIFEST, json.dumps({
                 "format": FORMAT, "software": "Parseh", "version": version,
                 "exported": datetime.now().isoformat(timespec="seconds"),
-                "files": files, "empty": empty, "notes": notes,
+                "files": files, "more": more, "empty": empty, "notes": notes,
                 "left_out": [{"name": "config/" + n, "why": w} for n, w in configbackup.LEFT_OUT]},
                 ensure_ascii=False, indent=1).encode("utf-8"), zipfile.ZIP_DEFLATED)
     except BaseException:
@@ -217,12 +227,15 @@ def check(source):
         listed = manifest.get("files")
         if not isinstance(listed, dict):
             raise BackupError("that backup's list of files cannot be read: the zip is damaged")
-        for name, said in sorted(listed.items()):
+        more = manifest.get("more", {})
+        if not isinstance(more, dict):
+            raise BackupError("that backup's list of files cannot be read: the zip is damaged")
+        for name, said in sorted(listed.items()) + sorted(more.items()):
             info = names.get(name)
             if info is None or not isinstance(said, dict):
                 raise BackupError("%s is in that backup's list and not in the zip: the backup is damaged, and "
                                   "nothing was loaded" % name)
-            if not (name in [p + ".zip" for p in PARTS] or
+            if name not in more and not (name in [p + ".zip" for p in PARTS] or
                     (name.startswith(("cards/", "clips/")) and _safe(name.split("/", 1)[1]))):
                 raise BackupError("%s is not something a backup of everything holds: nothing was loaded" % name)
             h, n = hashlib.sha256(), 0
@@ -356,7 +369,8 @@ def parts_of(source):
     zf, manifest = check(source)
     listed = manifest["files"]
     with zf:
-        out = [p for p in PARTS if p + ".zip" in listed]
+        more = manifest.get("more", {})
+        out = [p for p in PARTS if p + ".zip" in listed] + [p for p in MORE if p + ".zip" in more]
         if any(n.startswith("cards/") for n in listed):
             out.append("cards")
         if any(n.startswith("clips/") for n in listed):
@@ -379,8 +393,8 @@ def load(source, env, replace=False, skip=(), on_part=None):
         if on_part is not None:
             on_part(entry["part"], entry)
     zf, manifest = check(source)
-    listed = manifest["files"]
-    out = {"parts": [], "settings": None, "token": None, "made": manifest.get("exported", ""),
+    listed, more = manifest["files"], manifest.get("more", {})
+    out = {"parts": [], "unknown": sorted(n for n in more if n not in [p + ".zip" for p in MORE]), "settings": None, "token": None, "made": manifest.get("exported", ""),
            "version": manifest.get("version", ""), "empty": manifest.get("empty", [])}
     work = scratch.mkdtemp(prefix="parseh-everything-load-")
     try:
@@ -395,9 +409,9 @@ def load(source, env, replace=False, skip=(), on_part=None):
                           "kept": [], "warnings": got.notes})
                 except configbackup.BackupError as e:
                     done({"part": "settings", "error": str(e), "restored": [], "kept": [], "warnings": []})
-            for part in PARTS[1:]:
+            for part in PARTS[1:] + MORE:
                 name = part + ".zip"
-                if name not in listed or part in skip:
+                if name not in (more if part in MORE else listed) or part in skip:
                     continue
                 path = os.path.join(work, name)
                 _extract(zf, name, path)

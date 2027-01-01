@@ -1,0 +1,610 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE WORDS DOOR IN ONE FILE, FOR ONESELF (a0.8.11; docs/words-files.md): what the person did in every pair, the
+learning reached included.
+
+    path, name, notes = wordsbackup.pack()       a zip in a temporary file; the caller deletes it
+    got = wordsbackup.read(path_or_bytes)         checked whole, or BackupError in words; nothing is written
+    wordsbackup.plan(got)                         what either button would do, in numbers
+    wordsbackup.add(got)                          "Add what is missing": nothing done here changes
+    wordsbackup.put_back(got)                     "Put back as it was": the door becomes the backup's; what is here
+                                                  now is saved first under words/saved/ (saved(), saved_path())
+
+WHAT IS IN IT: every file of every pair's folder that is the person's (STORES, the one table of them), byte for byte.
+WHAT IS NOT: the practice packs, the dictionaries, the sounds and the models, which are built or fetched again; the
+list names the packs that were there, so the page can say which.
+
+AN EXPORT FOR SOMEBODY ELSE IS NOT THIS: lib/wordsexport.py, and it holds nothing of what was learned.
+
+EVERY WRITE IS AN ORDINARY CHANGE.  The files go in through lib/storeswap.py (all of them or none) and are touched for
+the sync like any answer, so a paired computer takes them by sync's own rules (docs/sync.md "The Words door"): what it
+has not changed since it last agreed follows; a word answered there since keeps that answer, the newest."""
+import contextlib
+import hashlib
+import io
+import json
+import os
+import re
+import sqlite3
+import zipfile
+from datetime import datetime
+
+import scratch
+import storeswap
+import wordpack
+import wordstore
+
+FORMAT = "parseh-words-backup/1"
+MANIFEST = "parseh-words-backup.json"
+SAVED_DIR = "saved"            # words/saved/<name>.zip: what was here before a backup was put back.  No pair's name
+SAVED_KEEP = 5
+MAX_ENTRIES = 500000
+MAX_FILE = 32 * 1024 * 1024    # one word's history, one undo copy of a whole pair
+MAX_TOTAL = 2 * 1024 * 1024 * 1024
+
+_PAIR = re.compile(r"[a-z][a-z0-9.-]{1,30}-[a-z][a-z0-9]{1,15}")
+_STEM = r"(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2})+"
+
+
+def _dict(v):
+    return isinstance(v, dict)
+
+
+# EVERY FILE OF A PAIR'S FOLDER THAT IS THE PERSON'S: its name, its place, whether its content is one, and the kinds of
+# lib/syncunits.py it is the unit of (tests/smart/fn/words-backup.py fails for a kind no row here names: a store added
+# later is never forgotten by the backup)
+STORES = (
+    ("progress", re.compile(r"schedule/(%s)\.json" % _STEM),
+     lambda d: _dict(d.get("state", {})) and isinstance(d.get("history", []), list), ("wordprog",)),
+    ("settings", re.compile(r"pair\.json"), lambda d: _dict(d.get("settings", {})), ("wordpair",)),
+    ("blocked", re.compile(r"blocked\.json"), lambda d: _dict(d.get("refs", {})), ("wordblock",)),
+    ("sets", re.compile(r"sets/([0-9a-f]{8})\.json"), lambda d: isinstance(d.get("name"), str), ("wordset",)),
+    ("set words", re.compile(r"sets/([0-9a-f]{8})/(%s)\.json" % _STEM), _dict, ("wordsetword",)),
+    ("sentences", re.compile(r"sentences/([0-9a-f]{8})\.json"),
+     lambda d: isinstance(d.get("src"), str) and isinstance(d.get("words"), list), ("wordsent",)),
+    ("forgotten", re.compile(r"undo/([0-9]{8}T[0-9]{6}-[0-9a-f]{8})\.json"), _dict, ()),     # this device's copies
+    ("here", re.compile(r"here\.json"), _dict, ()),                                          # and its own mark
+)
+
+
+class BackupError(Exception):
+    """A backup refused, in words for the person who chose it."""
+
+
+def store_of(rel):
+    """Which store a file of a pair's folder is (STORES' first column), or None."""
+    for name, rx, _ok, _kinds in STORES:
+        m = rx.fullmatch(rel)
+        if m:
+            if name in ("progress", "set words") and wordstore.key_of(rel.rpartition("/")[2]) is None:
+                return None
+            return name
+    return None
+
+
+def _shape_ok(rel, doc):
+    for _name, rx, ok, _kinds in STORES:
+        if rx.fullmatch(rel):
+            return isinstance(doc, dict) and bool(ok(doc))
+    return False
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def pairs_here():
+    """The folders of words/ that are a pair's, a language this Parseh lacks included."""
+    try:
+        names = sorted(os.listdir(wordstore.WORDS_DIR))
+    except OSError:
+        return []
+    return [n for n in names if _PAIR.fullmatch(n) and os.path.isdir(os.path.join(wordstore.WORDS_DIR, n))]
+
+
+def _files(pair):
+    """{rel: path} of a pair's files that are the person's; [names] of what else lies there."""
+    d = os.path.join(wordstore.WORDS_DIR, pair)
+    out, other = {}, []
+    for here, dirs, files in os.walk(d):
+        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+        rel = os.path.relpath(here, d).replace(os.sep, "/")
+        for n in sorted(files):
+            if n.startswith(".") or n.endswith(".tmp"):
+                continue
+            r = n if rel == "." else rel + "/" + n
+            if store_of(r):
+                out[r] = os.path.join(here, n)
+            else:
+                other.append(r)
+    return out, other
+
+
+@contextlib.contextmanager
+def _locks(pairs):
+    """Every pair's own lock, in one order: no answer is written while a pair is read or changed as a whole."""
+    got = []
+    try:
+        for p in sorted(set(pairs)):
+            lk = wordstore._lock(os.path.join(wordstore.WORDS_DIR, p))
+            lk.acquire()
+            got.append(lk)
+        yield
+    finally:
+        for lk in reversed(got):
+            lk.release()
+
+
+# ------------------------------------------------------------------ what a pair holds, in numbers
+def _base(rel):
+    return wordstore._base(wordstore.key_of(rel.rpartition("/")[2]) or "")
+
+
+def _answered(doc):
+    """Is anything learned in this schedule (wordstore.bring_back's own question)?"""
+    return bool(doc.get("history")) or (doc.get("state") or {}).get("state", "new") != "new"
+
+
+def _only_choice(doc):
+    """A file that holds only how a word never studied is asked (wordstore.keep_on_form1)."""
+    return wordstore._choice_only(dict(doc, state=doc.get("state") or {}, history=doc.get("history") or []))
+
+
+def _numbers(docs):
+    """{rel: doc} of a pair -> its words, those learned, its sets, sentences and forgotten words."""
+    words, studied = set(), set()
+    out = {"sets": 0, "sentences": 0, "forgotten": 0}
+    for rel, doc in docs.items():
+        kind = store_of(rel)
+        if kind == "progress" and not _only_choice(doc):
+            words.add(_base(rel))
+            if _answered(doc):
+                studied.add(_base(rel))
+        elif kind in ("sets", "sentences"):
+            out[kind] += 1
+        elif kind == "forgotten":
+            out["forgotten"] += doc.get("kind") in ("forget", "reset")
+    return dict(out, words=len(words), studied=len(studied))
+
+
+def _pack_built(pair):
+    """When the pair's practice pack here was built, or None where there is none."""
+    path = os.path.join(wordpack.CORPUS_DIR, pair + ".words.db")
+    if not os.path.isfile(path):
+        return None
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+        try:
+            r = c.execute("SELECT value FROM meta WHERE key = 'built'").fetchone()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return ""
+    return str(r[0]) if r else ""
+
+
+# ------------------------------------------------------------------ backing up
+def present():
+    """Whether there is anything of the person's here at all."""
+    return any(_files(p)[0] for p in pairs_here())
+
+
+def size():
+    """The bytes of every file a backup would hold (the app says it before packing)."""
+    n = 0
+    for p in pairs_here():
+        for path in _files(p)[0].values():
+            with contextlib.suppress(OSError):
+                n += os.path.getsize(path)
+    return n
+
+
+def pack(now=None, to=None):
+    """The whole door as one zip -> (path to a temporary file, its name, notes), or None where there is nothing.
+    A file that cannot be read is left out and said (`notes`), as the settings' backup does."""
+    import version
+    now = wordstore._clock(now)
+    pairs = pairs_here()
+    files, docs, notes, about = {}, {}, [], {}
+    with _locks(pairs):
+        for p in pairs:
+            have, other = _files(p)
+            docs[p] = {}
+            for rel, path in have.items():
+                try:
+                    with open(path, "rb") as fh:
+                        data = fh.read()
+                    doc = json.loads(data.decode("utf-8"))
+                    if not _shape_ok(rel, doc):
+                        raise ValueError("not what such a file is")
+                except (OSError, ValueError, RecursionError) as e:
+                    notes.append("words/%s/%s could not be read (%s), and is not in this backup" % (p, rel, e))
+                    continue
+                docs[p][rel] = doc
+                files["words/%s/%s" % (p, rel)] = data
+            for rel in other:
+                notes.append("words/%s/%s is not a file this Parseh knows, and is not in this backup" % (p, rel))
+    if not files:
+        return None
+    for p in pairs:
+        if docs[p]:
+            about[p] = dict(_numbers(docs[p]), pack=_pack_built(p))
+    manifest = {"format": FORMAT, "software": "Parseh", "version": version.VERSION,
+                "words_format": wordstore.WORDS_FORMAT, "exported": now.isoformat(timespec="seconds"),
+                "pairs": about, "files": {n: {"sha256": _sha(d), "size": len(d)} for n, d in files.items()},
+                "notes": notes}
+    if to is None:
+        fd, to = scratch.mkstemp(prefix="parseh-words-", suffix=".zip")
+        os.close(fd)
+    try:
+        with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+            zf.writestr(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8"))
+            for n, d in sorted(files.items()):
+                zf.writestr(n, d)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(to)
+        raise
+    return to, "parseh-words-backup-%s.zip" % now.strftime("%Y%m%d-%H%M"), notes
+
+
+# ------------------------------------------------------------------ reading one
+class Backup(object):
+    """A backup read and checked whole: `pairs` {pair: {rel: (bytes, doc)}}, the manifest, when it was made."""
+
+    def __init__(self, pairs, manifest):
+        self.pairs, self.manifest = pairs, manifest
+        self.made = str(manifest.get("exported") or "")
+
+    def docs(self, pair):
+        return {rel: d for rel, (_b, d) in self.pairs.get(pair, {}).items()}
+
+
+def _reads(stamp, fmt):
+    """None: another kind of file; False: a newer one; True: one this Parseh reads."""
+    name, _s, n = fmt.rpartition("/")
+    if not isinstance(stamp, str) or not re.fullmatch(re.escape(name) + r"/[0-9]{1,6}", stamp):
+        return None
+    return int(stamp.rpartition("/")[2]) <= int(n)
+
+
+def open_zip(source):
+    try:
+        return (zipfile.ZipFile(io.BytesIO(bytes(source))) if isinstance(source, (bytes, bytearray, memoryview))
+                else zipfile.ZipFile(source))
+    except (zipfile.BadZipFile, ValueError, OSError, EOFError):
+        raise BackupError("That is not a zip file.")
+
+
+def manifest_of(zf, name, fmt, what):
+    """The list of a zip of ours, its format judged, and {name: info} of what it lists, sizes sane."""
+    infos = {i.filename: i for i in zf.infolist() if not i.is_dir()}
+    if name not in infos:
+        raise BackupError("That zip is not %s." % what)
+    if len(infos) > MAX_ENTRIES or infos[name].file_size > 256 * 1024 * 1024:
+        raise BackupError("That zip is far larger than %s can be." % what)
+    try:
+        man = json.loads(zf.read(infos[name]).decode("utf-8"))
+    except (ValueError, zipfile.BadZipFile, OSError, EOFError, RecursionError, RuntimeError, NotImplementedError):
+        raise BackupError("The list inside that file cannot be read: the file is damaged, and nothing was taken from it.")
+    ok = _reads(man.get("format") if isinstance(man, dict) else None, fmt)
+    if ok is None:
+        raise BackupError("That zip is not %s this Parseh reads." % what)
+    if not ok:
+        raise BackupError("That file was made by a newer Parseh (%s; this one reads %s). Update Parseh, then choose it "
+                          "again." % (man["format"], fmt))
+    listed = man.get("files")
+    if not isinstance(listed, dict) or not all(isinstance(v, dict) for v in listed.values()):
+        raise BackupError("The list inside that file cannot be read: the file is damaged, and nothing was taken from it.")
+    if sum(infos[n].file_size for n in listed if n in infos) > MAX_TOTAL:
+        raise BackupError("That zip is far larger than %s can be." % what)
+    return man, listed, infos
+
+
+def member(zf, infos, name, said):
+    """One listed file's bytes, held against its checksum."""
+    info = infos.get(name)
+    try:
+        if info is None or info.file_size > MAX_FILE:
+            raise ValueError("missing")
+        data = zf.read(info)
+    except (zipfile.BadZipFile, OSError, EOFError, ValueError, RuntimeError, NotImplementedError):
+        raise BackupError("“%s” in that file cannot be read: the file is damaged, and nothing was changed here." % name)
+    if _sha(data) != said.get("sha256"):
+        raise BackupError("“%s” in that file is not what was put in it: the file is damaged, and nothing was changed "
+                          "here." % name)
+    return data
+
+
+def read(source):
+    """A backup of the Words door -> Backup; BackupError in words for anything that is not one this Parseh can put
+    back whole.  `source`: bytes or a path."""
+    with open_zip(source) as zf:
+        man, listed, infos = manifest_of(zf, MANIFEST, FORMAT, "a backup of your Words")
+        if isinstance(man.get("words_format"), int) and man["words_format"] > wordstore.WORDS_FORMAT:
+            raise BackupError("That backup was made by a newer Parseh, which keeps your words in a way this one does "
+                              "not read. Update Parseh, then choose it again.")
+        pairs = {}
+        for name, said in sorted(listed.items()):
+            top, _s, rest = name.partition("/")
+            pair, _s, rel = rest.partition("/")
+            if top != "words" or not _PAIR.fullmatch(pair) or not store_of(rel):
+                raise BackupError("“%s” is not something a backup of your Words holds: nothing was changed here." % name)
+            data = member(zf, infos, name, said)
+            try:
+                doc = json.loads(data.decode("utf-8"))
+            except (ValueError, RecursionError):
+                doc = None
+            if not _shape_ok(rel, doc):
+                raise BackupError("“%s” in that backup is not what such a file is: nothing was changed here." % name)
+            pairs.setdefault(pair, {})[rel] = (data, doc)
+    return Backup(pairs, man)
+
+
+# ------------------------------------------------------------------ what each button would do
+def _here(pair):
+    """{rel: (bytes, doc)} of a pair on this disk; an unreadable file is there with doc None."""
+    out = {}
+    for rel, path in _files(pair)[0].items():
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        try:
+            doc = json.loads(data.decode("utf-8"))
+        except (ValueError, RecursionError):
+            doc = None
+        out[rel] = (data, doc if isinstance(doc, dict) else None)
+    return out
+
+
+def _dump(doc):
+    return (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+
+
+def sentence_key(doc):
+    """What makes two sentences of one's own the same: both sides, their spaces made single."""
+    return tuple(" ".join(str(doc.get(k) or "").split()) for k in ("src", "dst"))
+
+
+def _add_pair(here, theirs, now):
+    """ADD WHAT IS MISSING in one pair -> ({rel: bytes}, counts).  `here`, `theirs`: {rel: (bytes, doc)}.
+    What was done here stays: a word answered here keeps its schedule whatever the backup says; a setting, a marker, a
+    set's name, a sentence here stay; only what this door has not is written."""
+    w, n = {}, {"words": 0, "words_kept": 0, "sets": 0, "sets_kept": 0, "sentences": 0, "sentences_kept": 0,
+                "blocked": 0, "forgotten": 0, "settings": 0}
+    # the sets first: one of the same name here (case ignored) is the same set, and its id stands for the other's
+    mine = {rel[5:13]: d for rel, (_b, d) in here.items() if store_of(rel) == "sets" and d}
+    by_name = {d["name"].casefold(): sid for sid, d in mine.items() if isinstance(d.get("name"), str)}
+    ids = {}
+    for rel, (raw, d) in sorted(theirs.items()):
+        if store_of(rel) != "sets":
+            continue
+        sid = rel[5:13]
+        ids[sid] = sid if sid in mine else by_name.get(d["name"].casefold(), sid)
+        if ids[sid] in mine:
+            n["sets_kept"] += 1
+        else:
+            w[rel] = raw
+            n["sets"] += 1
+    for rel, (raw, _d) in sorted(theirs.items()):
+        if store_of(rel) == "set words" and rel[5:13] in ids:
+            to = "sets/%s/%s" % (ids[rel[5:13]], rel.rpartition("/")[2])
+            if to not in here:
+                w[to] = raw
+    # the words, each as a whole: its senses are one schedule cut in parts, never half from here and half from there
+    words = {}
+    for rel, (raw, d) in theirs.items():
+        if store_of(rel) == "progress":
+            words.setdefault(_base(rel), {})[rel] = (raw, d)
+    local = {}
+    for rel, (raw, d) in here.items():
+        if store_of(rel) == "progress":
+            local.setdefault(_base(rel), {})[rel] = d
+    for word, got in words.items():
+        at = local.get(word, {})
+        if at and all(d is not None and _only_choice(d) for d in at.values()) and set(at) <= set(got):
+            pass                       # only its choice of form 1 is here: the word itself is missing
+        elif any(d is None or _answered(d) for d in at.values()) or set(at) - set(got) or (
+                at and not any(_answered(d) for _raw, d in got.values())):
+            n["words_kept"] += 1
+            continue
+        for rel, (raw, d) in got.items():
+            new = d
+            if isinstance((d.get("added") or {}).get("set") if _dict(d.get("added")) else None, str):
+                sid = ids.get(d["added"]["set"], d["added"]["set"])
+                if sid != d["added"]["set"]:
+                    new = dict(d, added=dict(d["added"], set=sid))
+            for k in ("added", "form1"):                       # a choice made here on a word not studied here stays
+                if at.get(rel) and k in at[rel] and k not in new:
+                    new = dict(new, **{k: at[rel][k]})
+            w[rel] = raw if new is d else _dump(new)
+        n["words"] += 1
+    have = {sentence_key(d) for rel, (_b, d) in here.items() if store_of(rel) == "sentences" and d}
+    for rel, (raw, d) in sorted(theirs.items()):
+        if store_of(rel) == "sentences":
+            if rel in here or sentence_key(d) in have:
+                n["sentences_kept"] += 1
+            else:
+                w[rel] = raw
+                n["sentences"] += 1
+        elif store_of(rel) == "forgotten" and rel not in here and _until(d, now):
+            w[rel] = raw
+            n["forgotten"] += 1
+    if "blocked.json" in theirs:
+        refs = dict((((here.get("blocked.json") or (b"", None))[1]) or {}).get("refs") or {})
+        new = {k: v for k, v in (theirs["blocked.json"][1].get("refs") or {}).items() if k not in refs}
+        if new and not ("blocked.json" in here and here["blocked.json"][1] is None):
+            w["blocked.json"] = _dump({"refs": dict(refs, **new)})
+            n["blocked"] = len(new)
+    if "pair.json" in theirs:
+        raw, d = theirs["pair.json"]
+        mine_raw, cur = here.get("pair.json") or (None, {})
+        if mine_raw is None:
+            w["pair.json"] = raw
+            n["settings"] = 1
+            if "here.json" in theirs and "here.json" not in here:
+                w["here.json"] = theirs["here.json"][0]
+        elif cur is not None:
+            new = dict(cur)
+            if not cur.get("settings") and d.get("settings"):
+                new["settings"] = d["settings"]
+                if "source_scale" in d:
+                    new["source_scale"] = d["source_scale"]
+                else:
+                    new.pop("source_scale", None)
+            if "placement" not in cur and "reset" not in cur and _dict(d.get("placement")):
+                new["placement"] = d["placement"]
+            if new != cur:
+                w["pair.json"] = _dump(new)
+                n["settings"] = 1
+    return w, n
+
+
+def _until(doc, now):
+    at = wordstore._parse(doc.get("until")) if doc.get("until") else None
+    return at is not None and at > now
+
+
+def _put_back_pair(here, theirs, now):
+    """PUT BACK AS IT WAS in one pair -> ({rel: bytes}, [rel]).  The copies of what was forgotten lately stay beside
+    the backup's: they change nothing of the door, and each can still be brought back."""
+    w = {rel: raw for rel, (raw, d) in theirs.items()
+         if (here.get(rel) or (None, None))[0] != raw and (store_of(rel) != "forgotten" or _until(d, now))}
+    return w, [rel for rel in here if rel not in theirs and store_of(rel) != "forgotten"]
+
+
+def _unknown(pair):
+    """A pair of a language this Parseh has not."""
+    return not wordstore.pair_ok(pair)
+
+
+def plan(got, whole=True, now=None):
+    """What the two buttons would do -> {"made", "pairs": [{"pair", the backup's numbers, "here": this door's numbers,
+    "add": counts, "lose": words learned here that the backup does not have, "pack": a pack was there, "pack_here",
+    "unknown"}], "only_here": [pairs the backup has not], "nothing": add would change nothing, "same": put back would}."""
+    now = wordstore._clock(now)
+    rows, nothing, same = [], True, True
+    for pair in sorted(got.pairs):
+        here, theirs = _here(pair), got.pairs[pair]
+        adds, counts = _add_pair(here, theirs, now)
+        w, gone = _put_back_pair(here, theirs, now)
+        nothing, same = nothing and not adds, same and not w and not gone
+        mine, back = ({_base(r) for r, (_b, d) in side.items() if store_of(r) == "progress" and d and _answered(d)}
+                      for side in (here, theirs))
+        about = (got.manifest.get("pairs") or {}).get(pair) or {}
+        rows.append(dict(_numbers(got.docs(pair)), pair=pair, add=counts, lose=len(mine - back),
+                         here=_numbers({r: d for r, (_b, d) in here.items() if d}), unknown=_unknown(pair),
+                         pack=about.get("pack") is not None, pack_here=_pack_built(pair) is not None))
+    only = [p for p in pairs_here() if p not in got.pairs and _files(p)[0]] if whole else []
+    return {"made": got.made, "version": str(got.manifest.get("version") or ""), "pairs": rows, "only_here": only,
+            "nothing": nothing, "same": same and not only, "notes": [str(x) for x in got.manifest.get("notes") or ()][:20]}
+
+
+# ------------------------------------------------------------------ the two buttons
+def _apply(changes):
+    """{pair: ({rel: bytes}, [rel])} put in place, all or none."""
+    writes, deletes = {}, []
+    for pair, (w, gone) in changes.items():
+        writes.update(("%s/%s" % (pair, rel), b) for rel, b in w.items())
+        deletes += ["%s/%s" % (pair, rel) for rel in gone]
+    return storeswap.apply(wordstore.WORDS_DIR, writes, deletes)
+
+
+def add(got, now=None):
+    """ADD WHAT IS MISSING -> {"changed": files, "pairs": {pair: counts}}."""
+    now = wordstore._clock(now)
+    with _locks(got.pairs):
+        changes, counts = {}, {}
+        for pair, theirs in got.pairs.items():
+            w, counts[pair] = _add_pair(_here(pair), theirs, now)
+            changes[pair] = (w, [])
+        return {"changed": _apply(changes), "pairs": counts}
+
+
+def put_back(got, whole=True, now=None):
+    """PUT BACK AS IT WAS -> {"changed": files, "saved": the name under words/saved/ of what was here, or None where
+    there was nothing}.  `whole`: a pair the backup has not goes too (the door becomes the backup's); False leaves such
+    a pair alone (the backup of everything, whose Replace is about what it holds).  What is here is saved BEFORE the
+    first change; where that fails nothing is changed."""
+    now = wordstore._clock(now)
+    pairs = set(got.pairs) | (set(pairs_here()) if whole else set())
+    with _locks(pairs | set(pairs_here())):
+        changes = {p: _put_back_pair(_here(p), got.pairs.get(p, {}), now) for p in pairs}
+        changes = {p: x for p, x in changes.items() if x[0] or x[1]}
+        if not changes:
+            return {"changed": 0, "saved": None}
+        saved_as = _save(now)
+        return {"changed": _apply(changes), "saved": saved_as}
+
+
+# ------------------------------------------------------------------ what was here before
+_SAVED = re.compile(r"parseh-words-before-[0-9]{8}-[0-9]{6}(?:-[0-9]{1,3})?\.zip")
+
+
+def _saved_dir():
+    return os.path.join(wordstore.WORDS_DIR, SAVED_DIR)
+
+
+def _save(now):
+    if not present():
+        return None
+    os.makedirs(_saved_dir(), exist_ok=True)
+    stem = "parseh-words-before-" + now.strftime("%Y%m%d-%H%M%S")
+    name, n = stem + ".zip", 1
+    while os.path.exists(os.path.join(_saved_dir(), name)):
+        n += 1
+        name = "%s-%d.zip" % (stem, n)
+    tmp = os.path.join(_saved_dir(), "." + name + ".tmp")
+    if pack(now, to=tmp) is None:
+        return None
+    storeswap._fsync(tmp)
+    os.replace(tmp, os.path.join(_saved_dir(), name))
+    for old in saved()[SAVED_KEEP:]:
+        with contextlib.suppress(OSError):
+            os.unlink(os.path.join(_saved_dir(), old["name"]))
+    return name
+
+
+def saved():
+    """What was here before each backup put back, the newest first -> [{"name", "at", "size"}]."""
+    out = []
+    try:
+        names = os.listdir(_saved_dir())
+    except OSError:
+        return out
+    for n in names:
+        if _SAVED.fullmatch(n):
+            p = os.path.join(_saved_dir(), n)
+            with contextlib.suppress(OSError):
+                st = os.stat(p)
+                when = datetime.strptime(n[20:35], "%Y%m%d-%H%M%S")
+                out.append({"name": n, "at": when.isoformat(), "size": st.st_size, "mtime": st.st_mtime_ns})
+    out.sort(key=lambda x: (x["at"], x.pop("mtime")), reverse=True)
+    return out
+
+
+def saved_path(name):
+    """The file of one of saved(), or BackupError."""
+    p = os.path.join(_saved_dir(), str(name or ""))
+    if not _SAVED.fullmatch(str(name or "")) or not os.path.isfile(p):
+        raise BackupError("That copy is not here any more: the last %d are kept." % SAVED_KEEP)
+    return p
+
+
+# ------------------------------------------------------------------ the backup of everything's own part
+def restore(path, replace=False):
+    """lib/wholebackup.py's door: each pair is one thing, kept and named when it is here and nothing was added to it."""
+    got = read(path)
+    if replace:
+        out = put_back(got, whole=False)
+        warn = ["what was here before is saved as words/%s/%s" % (SAVED_DIR, out["saved"])] if out["saved"] else []
+        return {"restored": sorted(got.pairs), "kept": [], "warnings": warn}
+    counts = add(got)["pairs"]
+    new = [p for p, n in counts.items() if any(v for k, v in n.items() if not k.endswith("_kept"))]
+    return {"restored": sorted(new), "kept": sorted(p for p in counts if p not in new), "warnings": []}
+
+
+def recover():
+    """At the server's start: a backup being put back when Parseh was stopped is undone whole."""
+    return storeswap.recover(wordstore.WORDS_DIR)

@@ -13,6 +13,8 @@ said "needs a look", never dropped.
     link = {"at", "len", "form", "pieces"?, "key", "head", "meaning", "trans", "own", "word_own"?, "ties": [[at, len]]}
 
     `form` the word as written in `src` (at, len); `pieces` the places of a compound whose pieces stand apart;
+    `taken` (true) and `credit` (a0.8.11): a sentence taken in from another person's export (lib/wordsexport.py), and
+    the collection it comes from word for word; both stay while the sentence is the same.
     `key` the pack's word (or, `word_own`, the word folded: a word the pack does not teach, studied as a word added
     by hand); `meaning` as he chose it, `trans` it folded as the pack folds a translation; `own` a meaning the pack
     does not give (typed by him); `ties` the answering words of `dst`.
@@ -153,7 +155,15 @@ def _view(c, gloss, doc):
         words.append(dict(link, state=f["state"], why=f["why"], unit=f["unit"]))
     return {"id": doc["id"], "src": doc["src"], "dst": doc.get("dst") or "", "made": doc.get("made") or "",
             "at": doc.get("at") or doc.get("made") or "", "words": words,
-            "look": any(w["state"] == "look" for w in words)}
+            "look": any(w["state"] == "look" for w in words), **_whose(doc)}
+
+
+def _whose(doc):
+    """{"taken", "credit_said"} of a sentence that came in an export, for the list; {} of one's own."""
+    if not doc.get("taken") and not doc.get("credit"):
+        return {}
+    import wordsexport
+    return {"taken": bool(doc.get("taken")), "credit_said": wordsexport.credit_said(doc.get("credit"))}
 
 
 # ---------------------------------------------------------------- reading what the page sends
@@ -242,20 +252,24 @@ def save(code, gloss, doc, sid=None, now=None):
     finally:
         if c is not None:
             c.close()
-    added = []
+    added, kept = [], {}
     with wordstore._lock(d):
         if sid:
             old = _doc(d, sid)
             if old is None:
                 raise WordsError("there is no such sentence (it may have been deleted on another device)")
             made = old.get("made") or wordstore._stamp(now)
+            if old.get("src") == src:                # edited, it is still the sentence that came, and its collection's
+                kept = {k: old[k] for k in ("taken", "credit") if old.get(k)}
+                if kept.get("credit") and old.get("dst") != dst:
+                    kept["credit"] = dict(kept["credit"], of="sentence")
         else:
             sid = secrets.token_hex(4)
             while os.path.exists(_path(d, sid)):
                 sid = secrets.token_hex(4)
             made = wordstore._stamp(now)
         wordstore._write_json(_path(d, sid), {"id": sid, "made": made, "at": wordstore._stamp(now), "src": src,
-                                              "dst": dst, "words": links})
+                                              "dst": dst, "words": links, **kept})
     for link in links:
         if link.get("word_own"):
             got = wordstore.add_confirm(code, gloss, link["form"], link["meaning"], sentence=src, now=now, own=True)
@@ -391,7 +405,8 @@ def candidates(code, gloss, unit, c=None):
                             "dst": dst, "form": link["form"], "at": link["at"], "len": link["len"], "hit": hit,
                             "level": (w or {}).get("level") or 0, "words": len(doc["src"].split()), "whole": 1,
                             "ref": "%s%s:%d" % (REF, doc["id"], n),
-                            "origin": json.dumps({"source": "mine", "id": doc["id"]}), "others": "[]", "help": "",
+                            "origin": json.dumps(dict(doc.get("credit") or {}, source="mine", id=doc["id"],
+                                                      taken=bool(doc.get("taken")))), "others": "[]", "help": "",
                             "mine": {"id": doc["id"], "meaning": link.get("meaning") or "",
                                      "own": bool(link.get("own")), "ties": link.get("ties") or [],
                                      "pieces": link.get("pieces") or []}})

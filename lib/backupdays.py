@@ -8,7 +8,7 @@ One moment per thing that can be backed up -- the four shelves, the settings,
 and the backup of everything -- written when the server has SENT the backup
 whole (serve.py marks it after the answer, never when the button is pressed:
 a download that failed half way is not a backup).  The backup of everything
-holds the four shelves and the settings, so it marks each of them too.
+holds the four shelves, the words and the settings, so it marks each of them too.
 
 KEPT BESIDE config/prefs.json, AND FOUND FROM IT.  The path is not a constant
 of its own but prefs.STORE's folder, so that every test harness that points
@@ -30,9 +30,9 @@ import storeguard
 NAME = "backups.json"
 STORE_FORMAT = 1
 # what can be backed up, in the order the pages list them
-SHELVES = ("book", "video", "studio", "decks", "settings", "everything")
+SHELVES = ("book", "video", "studio", "decks", "words", "settings", "everything")
 # what the backup of everything holds, each marked when it is taken
-IN_EVERYTHING = ("book", "video", "studio", "decks", "settings")
+IN_EVERYTHING = ("book", "video", "studio", "decks", "words", "settings")
 _LOCK = threading.Lock()
 
 
