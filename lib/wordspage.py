@@ -125,8 +125,6 @@ def helps(has, code="", lengths=None):
         if named:
             out.append("topics from %s" % (" and ".join(named) if len(named) < 3
                                           else "%s and %s" % (", ".join(named[:-1]), named[-1])))
-        if tb.get("shelf"):
-            out.append("your books and videos as topics")
     elif has.get("topics"):
         out.append("topics")
     if has.get("translation_tables") == "confirm" and has.get("table_confirmed"):
@@ -144,8 +142,6 @@ def helps(has, code="", lengths=None):
         out.append("word ranks from Hermit Dave's FrequencyWords (OpenSubtitles 2018, CC BY-SA 4.0)")
     if (used.get("pivots") if used is not None else has.get("pivots")):
         out.append("sentences through a third language")
-    if (used.get("chunks") if used is not None else has.get("chunks")):
-        out.append("your own glossed chunks")
     if used is not None and used.get("solo"):
         # the improvements' 5.3: the source named, and how many words it helps
         n = has.get("solo_words") or 0
@@ -1340,55 +1336,40 @@ def types_left_out(code, gloss, off):
         c.close()
 
 
-# ---------------------------------------------------------------- a0.8.3, item 8: which books and videos a pack uses
-
-def _by_title(rows):
-    return sorted(rows, key=lambda r: (r["kind"] != "book", r["title"].casefold()))
-
+# ---------------------------------------------------------------- your books and videos beside the deck (a0.8.11)
 
 def shelf_view(code, gloss):
-    """What the pair's card "Your books and videos" draws (docs/words.md "Which books and videos a pack uses"):
-    {"ok", "study": choice, "build": choice, "device",
-     "held": [{"topic", "kind", "title", "sentences", "words", "on"}]   the books and videos the pack holds,
-     "gone": words with no sentence left now, "build_gone": the same for the build's choice, on the pack as it is,
-     "shelf": [{"topic", "kind", "title", "chunks", "in_pack", "on"}] | None (on a device),
-     "rebuild": true when the pack and the build's choice disagree}."""
+    """What the pair's card "Your books and videos" draws (docs/words.md "Your books and videos beside the deck"):
+    {"ok", "pack": a deck is here, "choice": {"off", "videos"}, "gone": the words the choice leaves with no sentence,
+     "titles", "busy"} -- `titles` and `busy` as lib/wordown.py `state` gives them."""
+    import wordown
     cfg = wordstore.settings(code, gloss)
-    out = {"ok": True, "study": cfg["shelf_study"], "build": cfg["shelf_build"], "device": device(),
-           "held": [], "gone": 0, "build_gone": 0, "shelf": None, "rebuild": False, "pack": False}
+    st = wordown.state(code, gloss)
+    out = {"ok": True, "pack": False, "choice": cfg["shelf_study"], "gone": 0,
+           "titles": st.get("titles") or [], "busy": bool(st.get("busy"))}
     c = wordstore._open_pack(code, gloss)
     if c is not None:
         try:
             out["pack"] = True
-            held = wordstore.shelf_held(c)
-            sents, words = {}, {}
-            for key, ref in c.execute("SELECT key, ref FROM sent WHERE ref LIKE 'chunk:%'"):
-                n = wordstore._chunk_name(ref)
-                sents[n] = sents.get(n, 0) + 1
-                words.setdefault(n, set()).add(key)
-            off = wordstore.shelf_off(c, cfg)
-            out["held"] = _by_title([{"topic": t, "kind": t.partition(":")[0], "title": title,
-                                      "sentences": sents.get(t.partition(":")[2], 0),
-                                      "words": len(words.get(t.partition(":")[2], ())), "on": t not in off}
-                                     for t, title in held.items()])
-            out["gone"] = len(wordstore.shelf_gone(c, cfg, off))
-            out["build_gone"] = len(wordstore.shelf_gone(c, cfg, wordstore.shelf_off(c, cfg, cfg["shelf_build"])))
-            held_topics = set(held)
+            out["gone"] = len(wordstore.shelf_gone(c, cfg, {r["topic"] for r in out["titles"] if not r.get("on")}))
         finally:
             c.close()
-    else:
-        held_topics = set()
-    if not out["device"]:
-        rows = wordpack.shelf_list(code, gloss)
-        for r in rows:
-            r["in_pack"] = r["topic"] in held_topics
-            r["on"] = not wordpack.shelf_left_out(cfg["shelf_build"], r["topic"])
-        out["shelf"] = rows
-        if out["pack"]:
-            # BUILD AGAIN when the pack and the choice disagree: a book or video ticked that the pack does not hold, or
-            # one unticked that it holds (a video glossed later under Books only is out either way: nothing to do)
-            out["rebuild"] = any(r["on"] != (r["topic"] in held_topics) for r in rows)
     return out
+
+
+def _shelf_topic(topic):
+    topic = str(topic or "").strip()
+    if not topic.startswith(("book:", "video:")):
+        raise PageError("no book or video is named")
+    return topic
+
+
+def shelf_words(code, gloss, topic):
+    """The words of a title the deck does not have -> {"ok", "topic", "words"} (wordown.missing's rows, the commonest
+    first)."""
+    import wordown
+    topic = _shelf_topic(topic)
+    return {"ok": True, "topic": topic, "words": wordown.missing(code, gloss, topic)}
 
 
 # ---------------------------------------------------------------- a0.8.1 lane D: a word of the sentence, tapped
@@ -2873,8 +2854,8 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
-POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "shelf-words", "cram-plan", "cram", "entries", "choices")
+POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings", "shelf-choice", "shelf-read",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "read-here", "chose", "types-check", "found", "meaning-back")
 
 
@@ -2929,6 +2910,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             return h.send_json(dict(reach(code, gloss), ok=True))
         if what == "shelf":
             return h.send_json(shelf_view(code, gloss))
+        if what == "shelf-words":
+            return h.send_json(shelf_words(code, gloss, q.get("topic")))
         if what == "entries":
             # "IN THE DICTIONARY" AFTER THE ANSWER (a0.8.5, the meanings brief H): the page asks it only once the
             # exercise is answered (words.js afterAnswer), as the readers' doors; `card` the card's meaning
@@ -3135,6 +3118,16 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
     if what == "settings":
         cfg = wordstore.set_settings(code, gloss, body.get("changes"))
         return h.send_json({"ok": True, "settings": _public_settings(cfg)})
+    if what == "shelf-choice":
+        # one choice for the study and every deck (lib/wordown.py writes it into both settings, for an older Parseh)
+        import wordown
+        wordown.choose(code, gloss, body.get("choice"))
+        return h.send_json({"ok": True})
+    if what == "shelf-read":
+        # a title that could not be read, asked for again
+        import wordown
+        wordown.wanted(code, gloss, _shelf_topic(body.get("topic")))
+        return h.send_json({"ok": True})
     if what == "placement":
         return h.send_json(dict(wordstore.placement_items(code, gloss, seed=str(body.get("seed") or "")), ok=True))
     if what == "placement-done":

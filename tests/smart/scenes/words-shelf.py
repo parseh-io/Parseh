@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """WHICH BOOKS AND VIDEOS A PACK USES: tests/words_shelf_harness.py's tree -- Italian glossed in English by the real builder, a book and two videos, one of
-them badly glossed -- and the real builder behind Build it again."""
+them badly glossed -- read into the deck by lib/wordown.py itself."""
 import json
+import os
+import shutil
 
 import scene as sc
 from scene import scene, shelf
@@ -26,8 +28,32 @@ def stand(s, app=False):
     sc.LOADED["words"].later("every exercise")(lambda: study(s, {}))
     sc.LOADED["words"].later("the bad video")(lambda: study(s, {"topic": "video:vbad", "only": 1}))
     sc.LOADED["words"].later("the good video")(lambda: study(s, {"topic": "video:vgood", "only": 1}))
+    import words_shelf_fixture as SF
+    books_dir, videos_dir = H.shelf(s.tree)
+    sc.LOADED["words"].later("everything is read")(lambda: read(s))
+    sc.LOADED["words"].later("one more video is glossed")(lambda: SF.video(videos_dir, "vlater", "Un film nuovo", SF.GOOD_CHUNKS) and None)
+    sc.LOADED["words"].later("the video is removed")(lambda: shutil.rmtree(os.path.join(videos_dir, "italian", "vlater")))
+    sc.LOADED["words"].later("the book is changed")(lambda: changed(books_dir))
     sc.LOADED["words"].later("the pack's file")(lambda: (s.tree / "corpus" / "it-en.words.db").stat().st_mtime_ns)
     return W
+
+
+def read(s):
+    """The titles read, as the server's background does (lib/wordown.py)."""
+    import wordown
+    wordown.refresh("it", "en")
+
+
+def changed(books_dir):
+    import glob
+    for p in glob.glob(books_dir + "/**/*.tex", recursive=True):
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+        if "watches the sheep" in text:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text.replace("watches the sheep", "watches the cows"))
+            return
+    raise AssertionError("the book has no such line")
 
 
 def study(s, flt):
@@ -53,29 +79,4 @@ def at(name, set_up=None):
     scene("words-shelf/" + name, shelf="words-shelf")(go)
 
 
-def held(s, W):
-    """A build that ends only when the test says so."""
-    import threading
-    import wordpack
-    go, real = threading.Event(), wordpack.build
-
-    def build(*a, **k):
-        go.wait(60)
-        return real(*a, **k)
-    wordpack.build = build
-    W.later("the build may end")(lambda: go.set())
-
-
-def later(s, W):
-    """Books only at the build, the pack built, and then one more video glossed."""
-    import words_shelf_fixture as SF
-    import words_shelf_harness as H
-    import wordpack
-    W.settings(s, "it-en", shelf_build=dict(wordpack.SHELF_ALL, videos=False))
-    wordpack.build("it", "en", say=lambda *_a, **_k: None)
-    SF.video(H.shelf(s.tree)[1], "vlater", "Un film nuovo", SF.GOOD_CHUNKS)
-
-
 at("pair")
-at("a build held", held)
-at("a video glossed later", later)

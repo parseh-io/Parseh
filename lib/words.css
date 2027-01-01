@@ -365,7 +365,23 @@ html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizi
 /* your books and videos (a0.8.3, item 8): two parts, a box a book or video */
 .wd-shelf summary{cursor:pointer}
 html[data-mode=mobile] .wd-shelf summary{padding:12px 0;min-height:48px;box-sizing:border-box}
-.wd-shelf .wd-h3{font-size:1em;font-weight:600;margin:1em 0 .3em}
+/* a title: its box and name, then what it asks for (the words the deck does not have, a reading going on or failed) */
+.wd-shelf-item{border-top:1px solid var(--rule,#e3d9dd)}
+.wd-shelf-item .wd-set{border-top:0}
+.wd-shelf-item+.wd-row{margin-top:12px}
+.wd-shelf-more{margin:0 0 8px;padding-inline-start:30px}
+html[data-mode=mobile] .wd-shelf-more .wd-btn{min-height:44px}
+/* the words of a title the deck does not have */
+.wd-missing-list{list-style:none;margin:0;padding:0}
+.wd-missing-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--rule,#e3d9dd);
+  content-visibility:auto;contain-intrinsic-size:auto 60px}
+.wd-missing-word{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.wd-missing-word b{unicode-bidi:isolate}
+/* (the chunk stands under its word, on the page's own side, whichever way its language is written) */
+.wd-missing-chunk{display:block;text-align:left;font-size:.9em;color:var(--dim,#6b5f65)}
+.wd-missing-row .wd-btn{flex:none}
+html[data-mode=mobile] .wd-missing-row .wd-btn{min-height:44px}
+.wd-add-chunk [data-chunk-src],.wd-add-chunk [data-chunk-dst]{unicode-bidi:isolate}
 .wd-shelf-row span b{font-weight:600;overflow-wrap:anywhere}
 .wd-shelf-row span small{display:block;font-size:.85em;line-height:1.35}
 .wd-shelf-row input:disabled{opacity:.55;cursor:not-allowed}
