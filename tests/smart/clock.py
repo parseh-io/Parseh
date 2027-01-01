@@ -99,7 +99,15 @@ def _waits(t):
         return r[1]() and (r[0] is None or _now[0] < r[0])
     f = sys._current_frames().get(t.ident)
     return bool(f and f.f_code.co_name == "_worker" and f.f_code.co_filename.endswith("concurrent/futures/thread.py") and
-                f.f_lineno in _get_lines(f.f_code) and not _given.get(id(f.f_locals.get("work_queue"))))
+                f.f_lineno in _get_lines(f.f_code) and not _given.get(id(f.f_locals.get("work_queue"))) and
+                not _closed(f.f_locals.get("executor_reference")))
+
+
+def _closed(pool):
+    """Whether a worker's pool is closed, or gone: the word to end is in its queue, and the worker that has not had its turn
+    yet is at the line where it waits, on its way out (a0.8.11: a pool just closed was "a wait that nobody can end")."""
+    pool = pool and pool()
+    return pool is None or pool._shutdown
 
 
 _given = {}                                     # a pool's queue -> what it was given to do and no worker has begun: one that has just

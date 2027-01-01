@@ -205,6 +205,7 @@ for (const lose of ['before', 'after']) page(`a count is followed though an answ
 /* ================================================================ Your prompts, on the device */
 /* ================================================================ a backup brought in */
 page('a backup of everything, loaded', {scene: 'app/settings', form: 'phone', open: true}, async t => {
+  await t.later('a draft is typed');
   const zip = await t.see(() => fetch('/settings/api/backups/everything').then(r => r.arrayBuffer()).then(b => { let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }));
   const docs = async () => (await t.get('/studio/api/docs')).docs.length, all = await docs();
   await t.see(() => fetch('/studio/api/docs').then(r => r.json()).then(j => fetch('/studio/api/docs/' + j.docs[0].id, {method: 'DELETE'})).then(r => r.status));
@@ -213,7 +214,10 @@ page('a backup of everything, loaded', {scene: 'app/settings', form: 'phone', op
   t.app.files.push({name: 'parseh-everything.zip', type: 'application/zip', data: zip});
   await t.press('[data-load="everything"]');
   t.ok(new RegExp(all + ' documents').test(await t.text(SHEET + ' [data-holds]')) && await docs() === all - 1, 'it says what the backup holds before anything is loaded', await t.text(SHEET + ' [data-holds]'));
+  t.has(await t.text(SHEET + ' [data-holds]'), 'the drafts', 'what was being typed among it');
+  await t.later('the draft is gone');
   await press(t, SHEET, 'Load ·'); await t.move(5000);
   t.has(await said(t, 'backups'), 'The backup is loaded', 'and says when it is loaded');
+  t.eq(await t.later('the draft'), 'being typed', 'and the draft is back');
   t.eq(await docs(), all, 'the document is back');
 });

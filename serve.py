@@ -303,6 +303,10 @@ backupspage = lazymod.module("backupspage") # noqa: E402  Settings -> Backups
 devicespage = lazymod.module("devicespage") # noqa: E402  Settings -> Devices (a0.7.0, lane E)
 configbackup = lazymod.module("configbackup") # noqa: E402  the backup of config/, merged back
 wholebackup = lazymod.module("wholebackup") # noqa: E402  the backup of everything, for a new computer
+wordsbackup = lazymod.module("wordsbackup") # noqa: E402  the Words door's backup (a0.8.11, docs/words-files.md)
+otherstores = lazymod.module("otherstores") # noqa: E402  the smaller stores, in the backup of everything (a0.8.11)
+textsbackup = lazymod.module("textsbackup") # noqa: E402  the Texts shelf, in the backup of everything (a0.8.11)
+wordskeep = lazymod.module("wordskeep") # noqa: E402  the Words door's files: its backup and its export (a0.8.11)
 languagespage = lazymod.module("languagespage") # noqa: E402  Settings -> Languages
 
 
@@ -786,7 +790,10 @@ UPLOAD_ROUTES = ("/anki/sync/upload", "/books/__upload", "/exercises/api/import"
                  "/settings/api/update/upload",
                  # Settings -> Backups (§13.19): the backup of everything is
                  # every shelf at once, and the settings' one is spooled alike
-                 "/settings/api/backups/everything/load", "/settings/api/backups/settings/read")
+                 "/settings/api/backups/everything/load", "/settings/api/backups/settings/read",
+                 # a backup of the Words door, or somebody's export (a0.8.11): a person's words of years, looked at
+                 # before anything is taken from it (lib/wordskeep.py)
+                 "/words/api/file-look")
 
 # THE TEXT OF A BOOK COMES IN AS A FILE TOO (lib/making.py add_part, lib/sourcetext.py): a part for
 # the agent that makes a book, and more text onto a book that is already here -- a PDF of a whole
@@ -2311,7 +2318,7 @@ def backup_shelf(path):
     export is not the studio's backup."""
     return {"/books/__backup": "book", ytpages.BASE + "/api/backup": "video",
             STUDIO_BASE + "/api/export": "studio", DECKS_BASE + "/api/backup": "decks",
-            "/settings/api/backups/settings": "settings",
+            "/words/api/backup": "words", "/settings/api/backups/settings": "settings",
             "/settings/api/backups/everything": "everything"}.get(path)
 SKILLS_ROUTES = {
     "/settings/api/skills/state": "state",
@@ -3474,6 +3481,8 @@ def long_work(method, path, query, length=0):
     if method == "GET":
         if path == "/settings/api/backups/everything":
             return "backup", "Packing the backup of everything", None
+        if path == "/words/api/backup":
+            return "backup", "Packing the backup of your Words", None
         if path == "/books/__backup":
             return "backup", "Packing the backup of every book", None
         if path == yt + "/api/backup":
@@ -5155,6 +5164,8 @@ class Handler(SimpleHTTPRequestHandler):
             import namespage
             return namespage.route(self, method, path, book_dir, video_dir)
         if path == "/words" or path.startswith("/words/"):
+            if wordskeep.handles(path):         # THE DOOR'S FILES (a0.8.11): its backup, and its export for others
+                return wordskeep.route(self, method, path)
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
             return wordspage.route(self, method, path, studio_base=STUDIO_BASE, glossed=_glossed_in,
@@ -10716,6 +10727,7 @@ class Handler(SimpleHTTPRequestHandler):
         """The doors the backup of everything goes through (lib/wholebackup.py): each shelf's own packer and its own
         restore, as its page's buttons use them."""
         store, decks = studio.store, studio.decks
+        dictdoor._AT["root"] = ROOT         # (a backup may be asked for before any page of the dictionary)
 
         def books_or_videos(kind):
             return lambda: shelf.pack(kind) if shelf.items(kind) else None
@@ -10760,9 +10772,12 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("%s: load the studio's own backup from its page to choose the names" % e)
         return wholebackup.Env(
             pack={"books": books_or_videos("book"), "videos": books_or_videos("video"),
-                  "studio": pack_studio, "decks": pack_decks},
+                  "studio": pack_studio, "decks": pack_decks, "words": wordsbackup.pack, "texts": textsbackup.pack,
+                  **otherstores.PACK},
             restore={"books": restore_shelf("book"), "videos": restore_shelf("video"),
-                     "studio": restore_studio, "decks": lambda path, replace: decks.restore_zip(path, replace=replace)},
+                     "studio": restore_studio, "decks": lambda path, replace: decks.restore_zip(path, replace=replace),
+                     "words": wordsbackup.restore, "texts": textsbackup.restore,
+                     **otherstores.RESTORE},
             anki=ANKI, clips=clips.DIR)
 
     def _arasaac_picture(self, pid):
@@ -12090,6 +12105,18 @@ def main():
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
             sync_shelves["exercises"] = (EXERCISES if lazymod.pending(sys.modules["decks"])
                                          else str(sys.modules["decks"].DIR))
+        # a backup of Words or Texts being put back when Parseh was stopped is undone whole, before a page or the
+        # sync's first scan can see half of it (a0.8.11, lib/storeswap.py)
+        import storeswap
+        # (the dictionary's and the reviews' too: read without loading the modules that keep them)
+        loaded = {n: sys.modules[n] for n in ("dictdoor", "glossreview") if n in sys.modules and not lazymod.pending(sys.modules[n])}
+        for shelf_dir in (sync_shelves["words"], sync_shelves["texts"],
+                          (loaded["dictdoor"].STORE if "dictdoor" in loaded else None) or os.path.join(HERE, "dictionary"),
+                          loaded["glossreview"].STORE if "glossreview" in loaded else os.path.join(HERE, "review")):
+            n = storeswap.recover(shelf_dir)
+            if n:
+                print("!! a backup being put back was cut off: %d file(s) of %s are as they were before it"
+                      % (n, os.path.basename(shelf_dir)), flush=True)
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change --
         # since a0.7.5 after the bind, in sync_after_bind (AFTER_BIND); here

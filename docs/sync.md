@@ -199,6 +199,16 @@ Tested through the real exchange between two installs in `tests/test_sync_words_
   here or on a partner since) is left as it is. The placement marker comes back, and the `reset` mark goes, as a
   change of `pair.json`, unless a placement test was taken since.
 
+#### A backup put back, an export taken in (a0.8.11)
+
+docs/words-files.md. Both write the door's own files and touch them, so each is an ordinary change of its unit: a word
+the backup brings back is a change of its `wordprog`, one it has not is a deletion, and the partner takes either as it
+takes any change of a unit it has not changed since. A word answered on the partner since the two last agreed keeps
+that answer (the newest answer wins), and the page says so before the button is pressed. Two computers of one person
+that take in the same export write the same files by the same names (ids are made from what a thing is). What was there
+before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. Tested in
+`tests/smart/fn/words-backup.py`.
+
 #### On this device only, for a word or a pair (a0.8.4)
 
 The person may forget a word, or reset the pair, here only, with the partners keeping theirs
@@ -1120,8 +1130,11 @@ offers **Take <partner>'s version** (`take_version`: `Pull.take(force=True,
 why="newer")` under the partner's lock, this computer's kept for a day) or
 **Keep editing this one** (the next sync's newest change wins).
 
-The ops, on lane A's router: `rules.when {units}` → `{rows: {uid: {at, hash,
-deleted, vv}}}` (`vv` since a0.8.0), `rules.outbox {upto}`. The old ops
+The ops, on lane A's router: `rules.when {units, prefix}` → `{rows: {uid: {at, hash,
+deleted, vv}}, prefix}` (`vv` since a0.8.0; `prefix` since a0.8.11: every unit there whose
+name begins so, named or not, at most 50,000; an older Parseh ignores it and does not repeat
+it), `rules.outbox {upto}`. `newer_there(prefix)` asks every partner so, and says what each
+has newer (the Words, before a backup is put back). The old ops
 `rules.decided`, `rules.ask`, `rules.answer` and `rules.drop` still answer an
 older partner, harmlessly: nothing is recorded, nothing is asked.
 
