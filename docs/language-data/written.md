@@ -45,13 +45,13 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
 | `ja-en.written.tsv` | 355 | after 3 bands, a first measure; not at the ruler |
-| `ca-en.written.tsv` | 182 | being written in a0.8.11: 1 band of 300 |
+| `ca-en.written.tsv` | 1,053 | written to the ruler |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language
 
 Follow the runbook from "1. The count": `tools/written/count.py`, `clean.py`, `bands.py`, the writers and checkers, `intake.py`. The
-language needs a dictionary with English meanings and a collection of translated sentences. Chinese and Catalan are counted and
+language needs a dictionary with English meanings and a collection of translated sentences. Chinese is counted and
 prepared: only the writing is left.
 
 It works when `python3 tests/test_written_database.py` and `python3 -m unittest tests.test_written_modular` pass, and the Dictionary door shows
@@ -70,7 +70,7 @@ by language.
   of 60 sentences), and Arabic's changed too little to matter.
 - **Turkish, Hindi**: complete to the rule; not measured with the switch on.
 - **Japanese**: its word list needs mending before a fourth band.
-- **Catalan**: being written in a0.8.11.
+- **Catalan**: written to the ruler in a0.8.11.
 - **Chinese**: prepared only.
 - **German, French, Spanish, Italian**: not planned, because the dictionaries' English fits.
 

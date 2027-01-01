@@ -298,12 +298,13 @@
   },
   "frontier_heads_above_the_ruler": 0,
   "finished_on_newest_count": true,
-  "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
+  "note": "Band 5 is the ruler's last. Band 6 asks no new head: it is 16 heads of bands 1 to 5 asked once more (asked_again), because their one entry explained under a tenth of 50 gaps or more."
  },
  "status": {
-  "written": "being written",
-  "line": "recounted on 2027-01-01 and being written in a0.8.11 to the ruler 0.05",
-  "expected": "see tools/written/stops.py ca"
+  "written": "to the ruler",
+  "line": "finished at the ruler 0.05 on 2027-01-01 (a0.8.11): band 1 on ca-20270101-1147, kept share 0.607; bands 2 to 5 on ca-20270101-1304, 0.747, 0.707, 0.720 and 0.721; band 6, 16 heads asked once more, 0.750",
+  "expected": "nothing above the ruler; stops.py gives the cost of a lower one",
+  "prompts": "bands 5 and 6 were written and checked with the sentence that a meaning is the head's own, not what the English needed to say the whole sentence; the 834 entries of bands 1 to 4 were read through for that fault by the lane (Claude Opus 5.6) and none was found"
  },
  "counts": [
   "ca-20261225-0941",
