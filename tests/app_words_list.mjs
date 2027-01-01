@@ -20,6 +20,7 @@
         word again, as it was.
 
      deno run --allow-all tests/app_words_list.mjs */
+import { syncNow as syncOnce } from './lib/kitrest.mjs';
 import { startDevice } from './lib/applaunch.mjs';
 import { assert, eq, until, still, done } from './lib/check.mjs';
 
@@ -56,16 +57,7 @@ try {
   const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
 
   // ONE SYNC, started by the device as "Sync now" does, waited for to its end
-  async function syncNow() {
-    const before = Date.now() / 1000;
-    const r = await dev.devicePost('/settings/api/devices/sync-now', {});
-    if (r.status !== 200) throw Error('sync-now: ' + JSON.stringify(r));
-    return await until(async () => {
-      const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
-      const ps = Object.values((st && st.partners) || {});
-      return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
-    }, 'a sync to its end', {ms: 120000});
-  }
+  const syncNow = () => syncOnce(dev);
   await syncNow();
   eq(await names(DT + SCHED), onPC, 'the first sync brought every word to the device');
 
@@ -73,7 +65,13 @@ try {
   console.log('1 the list on the device');
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
-  await dev.open('/words/it-en/');
+  // a page is drawn at once as the last launch knew it, inert, and again when this launch's server answers (data-last-known,
+  // lib/words.js faded): only the second drawing is this launch's, and takes a tap
+  const open = async to => {
+    await dev.open(to);
+    await page.waitForFunction(() => document.querySelector('#wd-root, #wl-root') && !document.querySelector('[data-last-known]'), null, {timeout: 30000});
+  };
+  await open('/words/it-en/');
   await page.waitForSelector('[data-wl-open]');
   const all = (await devGet('/words/api/list?code=it&gloss=en&limit=1')).counts.all;
   assert(await page.textContent('[data-wl-open]') === `Your words (${all})`, 'the pair\'s page: "Your words (' + all + ')"');
@@ -147,7 +145,7 @@ try {
 
   /* ---------------- 3: forgotten on every device ---------------- */
   console.log('3 forget on every device');
-  await dev.open('/words/it-en/word/' + encodeURIComponent(w2.key));
+  await open('/words/it-en/word/' + encodeURIComponent(w2.key));
   await page.waitForSelector('#wd-root [data-wl-forget]');
   await page.locator('#wd-root [data-wl-forget]').last().tap();
   await page.locator('[data-wl-forget-sheet] [data-wl-where=everywhere]').tap();
@@ -160,7 +158,7 @@ try {
   const before = {};
   for (const x of await names(PT + SCHED)) before[x] = await read(PT + SCHED + x);
   assert(((await json(PT + PAIRJ)) || {}).placement, PC + ' holds a placement marker before the reset');
-  await dev.open('/words/it-en/list');
+  await open('/words/it-en/list');
   await page.waitForSelector('[data-wl-row]');
   // a search on: the button and the sheet still speak of the whole pair
   await page.locator('[data-wl-q]').fill('parola1');
@@ -188,7 +186,9 @@ try {
   await page.waitForSelector('#wl-root [data-wl-reset-line] [data-wl-bring-back]', {timeout: 15000});
   const line = await page.textContent('#wl-root [data-wl-reset-line]');
   assert(/Reset on \d+ \w+/.test(line), 'Your words: ' + line.replace(/\s+/g, ' '));
-  const kinds = await page.$$eval('[data-wl-row]', rs => [...new Set(rs.map(r => r.className))]);
+  let kinds = [];                              // (the line comes before the list asked again is drawn)
+  await until(async () => (kinds = await page.$$eval('[data-wl-row]', rs => [...new Set(rs.map(r => r.className))])).join() === 'wl-added',
+              'the list drawn again after the reset', {ms: 15000});
   assert(kinds.length === 1 && kinds[0] === 'wl-added' && await page.inputValue('[data-wl-q]') === '',
         'the list, its search emptied, holds only the words added by hand: ' + JSON.stringify(kinds));
   await syncNow();

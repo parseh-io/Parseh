@@ -16,6 +16,7 @@
      4  the set DELETED ON THIS DEVICE ONLY: gone here, the computer keeps it after a sync, and every schedule stays.
 
      deno run --allow-all tests/app_words_sets.mjs */
+import { syncNow as syncOnce } from './lib/kitrest.mjs';
 import { startDevice } from './lib/applaunch.mjs';
 import { assert, eq, until, done } from './lib/check.mjs';
 
@@ -62,16 +63,7 @@ try {
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   const PB = 'https://127.0.0.1:' + dev.partnerPort;
   const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
-  async function syncNow() {
-    const before = Date.now() / 1000;
-    const r = await dev.devicePost('/settings/api/devices/sync-now', {});
-    if (r.status !== 200) throw Error('sync-now: ' + JSON.stringify(r));
-    return await until(async () => {
-      const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
-      const ps = Object.values((st && st.partners) || {});
-      return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
-    }, 'a sync to its end', {ms: 120000});
-  }
+  const syncNow = () => syncOnce(dev);
   await syncNow();
   // the computer's GET doors, read from its own page in a browser (tests/app_device.py post only POSTs)
   desk = await (await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}})).newPage();
@@ -88,7 +80,13 @@ try {
   const pick = [...known].sort((a, b) => b.rank - a.rank).slice(0, 4);       // the curriculum's order reversed
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
-  await dev.open('/words/it-en/');
+  // a page is drawn at once as the last launch knew it, inert, and again when this launch's server answers (data-last-known,
+  // lib/words.js faded): only the second drawing is this launch's, and takes a tap
+  const open = async to => {
+    await dev.open(to);
+    await page.waitForFunction(() => document.querySelector('#wd-root, #wl-root') && !document.querySelector('[data-last-known]'), null, {timeout: 30000});
+  };
+  await open('/words/it-en/');
   await page.waitForSelector('[data-wl-sets-card]');
   await page.locator('[data-wl-set-new]').tap();
   await page.waitForSelector('[data-wl-new-set-sheet]');
@@ -98,7 +96,7 @@ try {
   const SID = await page.getAttribute('[data-wl-set]', 'data-wl-set');
   assert(/^[0-9a-f]{8}$/.test(SID), 'Colours is made on the device: ' + SID);
   for (const w of pick.slice(0, 3)) {
-    await dev.open('/words/it-en/word/' + w.file);
+    await open('/words/it-en/word/' + w.file);
     await page.waitForSelector('[data-wl-set-open]');
     await page.locator('[data-wl-set-open]').tap();
     await page.waitForSelector('[data-wl-set-sheet]');
@@ -117,7 +115,7 @@ try {
     assert(true, w.head + ' put in Colours from its page');
   }
   // + Add a word, its chooser "Put it in a set"
-  await dev.open('/words/it-en/');
+  await open('/words/it-en/');
   await page.waitForSelector('[data-wd-add-here]');
   await page.locator('[data-wd-add-here]').tap();
   await page.waitForSelector('[data-add-set] select[data-wl-set-choose]');
@@ -130,7 +128,7 @@ try {
   await page.locator('.wd-cand [data-add-go]').tap();
   await until(async () => (await devGet(`/words/api/sets?${P}&id=${SID}`)).set.words.some(w => w.key === 'arancione'), 'arancione in Colours', {ms: 8000});
   assert(true, 'arancione (orange), a word of one\'s own, put in Colours from Add a word');
-  await dev.open('/words/it-en/');
+  await open('/words/it-en/');
   await page.waitForSelector('[data-wl-set]');
   assert(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');
 
@@ -152,7 +150,7 @@ try {
 
   /* ---------------- 3: studied on the device ---------------- */
   console.log('3 the set studied on the device');
-  await dev.open('/words/it-en/');
+  await open('/words/it-en/');
   await page.waitForSelector('[data-wl-set-study]');
   await page.locator('[data-wl-set-study]').tap();
   await page.waitForURL(/\/study\?topic=set%3A/);
@@ -178,7 +176,7 @@ try {
   /* ---------------- 4: deleted on this device only ---------------- */
   console.log('4 the set deleted on this device only');
   const schedBefore = await names(DT + SCHED);
-  await dev.open('/words/it-en/');
+  await open('/words/it-en/');
   // Delete… is in the set's More… sheet (a0.8.5, the UI review D4)
   await page.waitForSelector('[data-wl-set-more]');
   await page.locator('[data-wl-set-more]').tap();
