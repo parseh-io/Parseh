@@ -1,13 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE LOOK-UP ASKS ONLY THE RULES WHOSE ENDING OR BEGINNING A WORD HAS (lib/lookup.py _may_peel, a0.8.11), and no answer changes:
 every rule it leaves out would have taken nothing off.  Counted, never timed."""
-import os
 import random
-import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(os.path.dirname(HERE), "lib")]
 import languages     # noqa: E402
 import lookup        # noqa: E402
 

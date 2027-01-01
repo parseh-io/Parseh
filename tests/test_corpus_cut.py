@@ -13,14 +13,11 @@ Fixtures of its own: a few Chinese sentences per export and a small dictionary, 
 import bz2
 import os
 import sqlite3
-import sys
 import tempfile
 import unittest
 import urllib.error
 from unittest.mock import patch
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import corpus      # noqa: E402
 import download    # noqa: E402
 import getcorpus   # noqa: E402
