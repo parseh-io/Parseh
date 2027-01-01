@@ -75,6 +75,16 @@ model judged each entry:
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
 - **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once. Each step is written into the count's record with what it removed.
+- **A language whose text the line's cutter cuts** (`common.CUTTER`; Japanese since a0.8.11) is counted by
+  `cutcount.py`, which `count.py` hands it to. The commands are the same. What differs is at the head of that file:
+  the words are the cutter's and counted by dictionary form; the gap is tested against the lemma's senses, the
+  dictionary's expressions that hold the word in that sentence, and the entries already written; English is taken to
+  its headword first; a word in kana joins a kanji headword only when the same English goes to both. Its expressions
+  are `expressions.py`'s, by the cutter's lemmas: the words side by side, only the last one inflected, and one in kana
+  counts only as written, and not where it begins with a particle (は and あり are not はあり, "winged ant"). It cleans as it
+  counts, so `clean.py` only registers it. Since that list takes the written entries as known, it writes a second file
+  beside it, `count-<code>.dictionary.json`, the same count as if no entry had been written: that one is given to
+  `coverage.py keep`. The other languages' count is unchanged.
 - **Registration.** `clean.py` then registers the count and writes the frontier.
 
 **2. The bands: `bands.py write`.**
@@ -85,10 +95,17 @@ model judged each entry:
     a0.8.11; the first ones met before it);
   - what the bilingual dictionary has;
   - what the language's own dictionary defines, found through `lib/resolve.py` at depths that do not guess.
+- **A last, short band: `--ruler`.** Only the heads above the ruler.
+- **A head asked once more: `--again`.** A kept entry can be right and leave most of its head's gaps (Japanese 度 had
+  "strength of lenses" and not "once, twice, again"). The band also takes the heads with an entry that have 50 gaps or
+  more on the newest count, of which the entry explains under a tenth; `coverage.py keep` comes first. The old entry is
+  shown among what the reader has, so that only an entry that says more is kept. The old one stays. The ledger holds the
+  head a second time, and the band's record entry names it in `asked_again`. No head is asked a third time.
 
 **3. Writers and checkers.** `tools/written/prompts/dispatch.md` says how each agent is started.
 - **Writers.** One writer per file: `claude-sonnet-5-6`, effort low, following `writer.md`. A writer may skip a head and must say why (a name, a sense the dictionary already has, not a word).
 - **Checkers.** One checker per file: `claude-opus-5-6` (`claude-opus-5-5` for the bands written in a0.8.7; each later band's record entry names its `models`), effort low, strict and blind, following `checker.md`. A checker sees numbered items (k = 1…N) and gives a verdict for each number.
+- **Two checkers compared.** 40 Japanese items `claude-opus-5-5` had judged (24 kept, 16 thrown) were judged again, blind, by `claude-opus-5-6`: 34 on the same side, 6 of the 24 now thrown as adding nothing, 1 of the 16 now kept. A kept share judged by 5.6 reads a little lower than one judged by 5.5.
 - **Tools.** Both have Read and Write only. Each agent's tool record is read when it ends.
 - **Pace.** At most four writers and two checkers at once.
 
@@ -120,7 +137,7 @@ No translator's quality is measured here.
 | Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
 | Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
-| Japanese | 3 | 900 | 355 | 0.394 | 2.6 M | three bands as a first measure; two mends named before band 4 |
+| Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 

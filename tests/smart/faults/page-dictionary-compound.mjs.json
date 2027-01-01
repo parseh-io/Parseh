@@ -1,0 +1,13 @@
+[
+ {
+  "in": "page/dictionary-compound.mjs",
+  "test": "cloud: nothing set up to look a word up",
+  "file": "lib/written.js",
+  "from": "var same = !!before && before.headword === e.headword;",
+  "to": "var same = false;",
+  "reddens": [
+   "a word's second entry stands under it: the word said once, and what it is only where that is another"
+  ],
+  "why": "the word again at each of its entries"
+ }
+]
