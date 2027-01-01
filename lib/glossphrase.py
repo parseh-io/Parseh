@@ -1375,6 +1375,14 @@ def _verb_it(base, f, form):
         got = form("it", lemma, "verb", {"auxiliary"}, default=None)
         return "essere" if got and _plain(got).startswith("ess") else "avere"
     tense, aspect, mood, fm = f.get("tense"), f.get("aspect"), f.get("mood"), f.get("form")
+    if f.get("voice") == "passive" and part(head) and fm not in ("gerund", "having"):
+        # è stato ucciso, sarà costruita, può essere mangiato: essere in the bundle's tense and the participle
+        pp = part(head)
+        if num == "plural" and pp.endswith("o"):
+            pp = pp[:-1] + "i"
+        g = Feats(f)
+        g.pop("voice")
+        return (_verb_it("essere", g, form) + " " + pp + (" " + " ".join(rest) if rest else "")).strip()
     if fm == "infinitive" or f.get("modal") == "want":
         out = head
     elif fm == "having":                    # ले: avendo preso
@@ -1435,6 +1443,11 @@ def verb(gloss, base, f, say_subject, form=None):
         if g.get("mood") == "conditional" and gloss == "en":
             g.pop("mood")
         return ("if " if gloss == "en" else "se ") + verb(gloss, base, g, say_subject, form)
+    if f.get("voice") == "passive" and gloss == "en" and base.startswith("be "):
+        f = Feats(f)                    # گفته شدن "to be called": the meaning says the passive already
+        f.pop("voice")
+    if gloss == "en" and base.startswith("be ") and not f.get("voice"):      # be chosen: we were chosen, I am not
+        return verb(gloss, "be", f, say_subject, form) + base[2:]
     if f.get("voice") == "causative" and gloss in ("en", "it"):  # ezdirmiş: had made crush; fa far schiacciare
         g = Feats(f)
         g.pop("voice")
@@ -1473,7 +1486,7 @@ def verb(gloss, base, f, say_subject, form=None):
     elif f.get("form") == "gerund" and not f.get("person"):
         words = ("not " if neg else "") + F("ing")
     elif f.get("form") == "infinitive" and not f.get("person"):
-        words = ("not to " if neg else "to ") + base
+        words = ("not to " if neg else "to ") + ("be " + F("pp") if f.get("voice") == "passive" else base)
     elif mood == "imperative":
         words = ("do not " if neg else "") + base
     elif f.get("voice") == "passive":   # was dismissed, has been sent, will be done, can be seen

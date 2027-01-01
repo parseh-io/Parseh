@@ -62,7 +62,9 @@ class Bookkeeping(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual([h for h, n in collections.Counter(r["head"] for r in L).items() if n > 1 + (h in dict(more))], [])
                 self.assertEqual(len(more), len(dict(more)), "asked a third time")
-                self.assertEqual([h for h, _b in more if first[h]["fate"] not in ("kept", "mended")], [])
+                # (or went since, unreleased, because another row of its word says all it said: takeout.py --repeats)
+                self.assertEqual([h for h, _b in more if first[h]["fate"] not in ("kept", "mended") and
+                                  not first[h]["fate"].startswith("taken out: repeats ")], [])
 
     def test_record_sums_are_the_ledgers(self):
         for code, rec, L, D, _F, _cs in self.each():

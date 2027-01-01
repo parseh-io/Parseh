@@ -9,5 +9,8 @@ for (const form of ['desk', 'phone']) page('pace: a build timed here is said the
   await t.press('[data-wd-build]', {settle: false});
   await t.move(8000);
   await t.settle();
+  t.eq(await t.count('[data-wd-build]') + await t.count(TIME), 0, form + ': just built, there is nothing to build and no time to say');
+  await t.later('the Japanese written entries grew');
+  await t.reload();
   t.has(flat(await t.text(TIME)), /^Building it takes less than a minute on this computer, as the last time \(\d+ \w+ \d{4}\)\.$/, form + ': built once, its own time');
 });

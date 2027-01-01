@@ -124,7 +124,14 @@ def _units(code, sentence, variety, register):
             return _READS[k]
     import glossunits
     COUNTS["readings"] += 1
-    got = glossunits.units(code, sentence, _analysis(code, sentence, variety), variety=variety, register=register)
+    read = _analysis(code, sentence, variety)
+    import resolve
+    was = getattr(resolve._ASKED, "alone", False)
+    resolve._ASKED.alone = was or read is not None      # with the analyzer, each word without another beside it
+    try:
+        got = glossunits.units(code, sentence, read, variety=variety, register=register)
+    finally:
+        resolve._ASKED.alone = was
     with _LOCK:
         _READS[k] = got
         while len(_READS) > _READS_MAX:

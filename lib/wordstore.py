@@ -71,6 +71,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
 import languages                                              # noqa: E402
+import onewriter                                              # noqa: E402
 import topicorder                                             # noqa: E402
 import wordgen                                                # noqa: E402
 import wordsense                                              # noqa: E402
@@ -349,8 +350,13 @@ _LOCKS_GUARD = threading.Lock()
 
 
 def _lock(d):
+    """The one lock of a pair's folder, of this process and of any other Parseh on it (lib/onewriter.py): a hidden
+    file beside the folder."""
     with _LOCKS_GUARD:
-        return _LOCKS.setdefault(d, threading.RLock())
+        got = _LOCKS.get(d)
+        if got is None:
+            got = _LOCKS[d] = onewriter.Lock(os.path.join(os.path.dirname(d), ".%s.lock" % os.path.basename(d)))
+        return got
 
 
 # THE SCHEDULES OF A PAIR, READ ONCE.  A phone's hub asks for the due count often

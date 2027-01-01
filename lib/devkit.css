@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-.dk-notices[data-dkit] { position: fixed; inset-inline: max(.5rem, env(safe-area-inset-left)) auto;
+.dk-notices[data-dkit] { position: fixed; inset-inline: max(.5rem, var(--dk-safe-l)) auto;
   bottom: max(.5rem, var(--dk-safe-b), var(--dk-kb-over, 0px)); z-index: 2147483000;
   max-width: min(26rem, calc(100% - 1rem)); max-height: 35dvh; overflow-y: auto; }
 /* waiting for a dialog, a sheet or a panel to be closed (lib/devkit.js, railCovers): in its place, and measured there */
@@ -99,6 +99,16 @@ body{
 html[data-app] :is(.parseh-bar.m-bar,.m-topbar),
 html[data-app]:is(.m-reader,.m-player) body > header{border-top:var(--dk-safe-t) solid transparent;
   border-left:var(--dk-safe-l) solid transparent;border-right:var(--dk-safe-r) solid transparent}
+/* AND THE PAGE ITSELF, EVERY PAGE (a0.8.11; tests/smart/page/app-notch.mjs).  A device held sideways has its camera at one side: the
+   page's own text and controls keep out of it by this one rule on <html>, so no page's column says it, and a page added
+   later has it.  The page's ground is the window's, so it still runs under the notch; so do the bars in the page's
+   flow (their insides keep clear by their own border or padding).  What is fixed to the window is not inside this: it
+   takes --dk-safe-l and --dk-safe-r itself.  A reader and a player beside an open side sheet end where the sheet begins
+   (--dk-side-open, lib/appmedia.css): the sheet has that edge then.  The player beside its video: lib/mobile.css */
+html[data-app]{--dk-page-l:var(--dk-safe-l);--dk-page-r:var(--dk-safe-r);padding-left:var(--dk-page-l);padding-right:var(--dk-page-r)}
+html[data-app]:is(.am-book,.m-player)[data-dk-side]{--dk-page-r:0px}
+html[data-app] body > :is(.dk-bar:not(.dk-bar-in),.parseh-bar.m-bar,.m-topbar,#typobar){margin-left:calc(-1*var(--dk-page-l));margin-right:calc(-1*var(--dk-page-r))}
+html[data-app] body > .dk-bar:not(.dk-bar-in){width:calc(100% + var(--dk-page-l) + var(--dk-page-r))}
 html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
 /* VERTICAL TEXT (section 3.10): a page that sets Japanese or Chinese in columns (the reader's Vertical level, a studio
    block marked vertical) never turns what the kit draws -- its sheets, bars and buttons are the interface's, read

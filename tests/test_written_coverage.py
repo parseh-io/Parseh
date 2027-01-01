@@ -50,7 +50,8 @@ class Coverage(unittest.TestCase):
         L = [("xx-1", 1, "a", 99, 1, "kept", "a b"), ("xx-1", 2, "old", 50, 1, "mended", "old"),
              ("xx-1", 3, "c", 30, 1, "thrown: adds nothing", "c"), ("xx-2", 2, "b", 30, 2, "kept", "b")]
         with open(os.path.join(self.tmp, "DATA", "xx-en.written.tsv"), "w", encoding="utf-8") as f:
-            f.write("head\tmeanings\tbatch\na b\tto use ; to employ\txx-b01\nold\tvillage\txx-b01\nb\ttown ; city\txx-b02\n")
+            f.write("head\tpos\tmeanings\trank\tbatch\na b\tVERB\tto use ; to employ\t1\txx-b01\nold\tNOUN\tvillage\t2\txx-b01\n"
+                    "b\tNOUN\ttown ; city\t2\txx-b02\n")
         en = sqlite3.connect(os.path.join(self.tmp, "DICT", "en.db"))
         en.executescript("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT); CREATE TABLE form (entry_id INTEGER, form TEXT,"
                          " note TEXT); INSERT INTO entry VALUES (1, 'use'), (2, 'city'); INSERT INTO form VALUES (1, 'used', 'past'),"
@@ -138,6 +139,40 @@ class Coverage(unittest.TestCase):
         with open(data, encoding="utf-8") as f:
             self.assertEqual(f.read(), once)
 
+    def test_an_entry_that_repeats_another_of_its_word_is_taken_out(self):
+        """not released, and another row of the word as the page folds it, of its part of speech, has its every meaning"""
+        with mock.patch.dict(sys.modules, coverage=self.cov):
+            import takeout
+        import record
+        data = os.path.join(self.tmp, "DATA", "xx-en.written.tsv")
+        released = os.path.join(self.tmp, "released.tsv")
+        shutil.copyfile(data, released)                             # bands 1 and 2 are out already
+        D, L = self.led.read_tsv(data), self.led.ledger("xx")
+        new = [("d", 4, 3, "ab", "VERB", "to employ"),              # the released "a b" says it
+               ("b", 5, 3, "b", "VERB", "town"),                    # another part of speech: stays
+               ("e", 6, 3, "f", "NOUN", "fee"), ("f", 7, 3, "f", "NOUN", "fee ; charge"), ("b", 8, 4, "F", "NOUN", "Charge"),
+               ("h", 9, 4, "f", "NOUN", "charge ; cost")]           # a meaning of its own: stays
+        for head, rank, band, entry, pos, says in new:
+            D.append({"head": entry, "pos": pos, "meanings": says, "rank": str(rank), "batch": "xx-b%02d" % band})
+            L.append({"count": "xx-2", "rank": str(rank), "head": head, "gaps": "10", "band": str(band), "fate": "kept", "entry_head": entry})
+        self.led.write_tsv(data, ["head", "pos", "meanings", "rank", "batch"], D)
+        self.led.write_tsv(self.led.path("xx", "ledger.tsv"), self.led.LEDGER_COLS, L)
+        F = self.led.frontier("xx")
+        self.led.write_tsv(self.led.path("xx", "frontier.tsv"), self.led.FRONTIER_COLS, [dict(r, per1000="1") for r in F])
+        for b, n, k in ((1, 3, 1), (2, 1, 1), (3, 4, 4), (4, 2, 2)):
+            record.set_band("xx", {"band": b, "heads": n, "kept": k, "mended": int(b == 1), "kept_share": 0.5})
+        got = takeout.repeats("xx", released)
+        self.assertEqual(got, {("d", 3): "repeats xx-b01 a b", ("e", 3): "repeats xx-b03 f", ("b", 4): "repeats xx-b03 f"})
+        self.assertEqual(takeout.take_out("xx", set(got), got), 3)
+        self.assertEqual([(r["head"], r["rank"]) for r in self.led.read_tsv(data)],
+                         [("a b", "1"), ("old", "2"), ("b", "2"), ("b", "5"), ("f", "7"), ("f", "9")])
+        self.assertEqual([r["fate"] for r in self.led.ledger("xx")[4:]], ["taken out: repeats xx-b01 a b", "kept",
+                         "taken out: repeats xx-b03 f", "kept", "taken out: repeats xx-b03 f", "kept"])
+        self.assertEqual(takeout.repeats("xx", released), {})
+        # the gaps of "d" are answered by the row that stays, so they are still covered
+        self.cov.keys.load_english(os.path.join(self.tmp, "DICT", "en.db"))
+        self.assertEqual(self.cov.explained("xx", dict(self.english, d={"used": 9}))["d"], 9)
+
     def test_a_count_that_takes_the_entries_as_known_is_measured_without_them(self):
         """its list gives b 6 gaps, what its entry does not say; the file counted by the dictionary alone its 30"""
         p = os.path.join(self.tmp, "WORK", "xx", "count-xx.json")
@@ -160,7 +195,7 @@ class Coverage(unittest.TestCase):
         self.led.write_tsv(self.led.path("xx", "ledger.tsv"), self.led.LEDGER_COLS, self.led.ledger("xx") + [
             {"count": "xx-2", "rank": 1, "head": "a", "gaps": 40, "band": 3, "fate": "kept", "entry_head": "a"}])
         with open(os.path.join(self.tmp, "DATA", "xx-en.written.tsv"), "a", encoding="utf-8") as f:
-            f.write("a\teven so\txx-b03\n")
+            f.write("a\tADV\teven so\t1\txx-b03\n")
         x = self.figures()
         self.assertEqual((x["covered"]["gaps"], x["covered"]["heads"], x["explained"]["gaps"]), (70, 2, 64))
 
