@@ -367,6 +367,7 @@ html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizi
 html[data-mode=mobile] .wd-shelf summary{padding:12px 0;min-height:48px;box-sizing:border-box}
 /* a title: its box and name, then what it asks for (the words the deck does not have, a reading going on or failed) */
 .wd-shelf-item{border-top:1px solid var(--rule,#e3d9dd)}
+.wd-shelf-item .wd-set{border-top:0}
 .wd-shelf-more{margin:0 0 8px;padding-inline-start:30px}
 html[data-mode=mobile] .wd-shelf-more .wd-btn{min-height:44px}
 /* the words of a title the deck does not have */

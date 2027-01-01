@@ -89,6 +89,7 @@ const FILES = {
   'hub-words':         'words/shots/hub-words.png',                      // the Words door (a0.8.0)
   'words-pair':        'words/shots/words-pair.png',                     // a pair's page: the pack ready, Study, the levels
   'words-keep':        'words/shots/words-keep.png',                     // the card Backup and export, with a set to export
+  'words-your-books':  'words/shots/words-your-books.png',               // the card Your books and videos, open
   'words-needs':       'words/shots/words-needs.png',                    // the card What this deck needs, open
   'hub-foot':          'getting-started/shots/hub-foot.png',             // the foot: the addresses, the version, the three links
   'modes-gif':         'getting-started/shots/modes.gif',                // a phone's hub: Mobile, the colours, Browser
@@ -1071,6 +1072,29 @@ for s, (whole, chunks) in json.loads(sys.argv[2]).items():
     await sleep(600);
     await save(page, 'words-needs', page.locator('[data-wd-needs]'));
     await ctx.close();
+  },
+  async 'words-your-books'() {
+    // an Italian book and a video beside the toolbox's own book, on the shelf for this picture alone: read into the deck by the door itself
+    const PUT = `import sys; sys.path.insert(0, 'tests')
+import words_shelf_fixture as SF
+SF.book(sys.argv[1] + '/root/books')
+SF.video(sys.argv[1] + '/root/youtube/videos', *SF.GOOD, SF.GOOD_CHUNKS)`;
+    await run([PY, '-c', PUT, WORK]);
+    const ctx = await context(DESK(900));
+    try {
+      const page = await newPage(ctx, {width: 900, height: 1200});
+      await page.goto(B + '/words/it-en/', {waitUntil: 'load'});
+      await page.waitForSelector('[data-wd-shelf]', {timeout: 15000});
+      await page.click('[data-wd-shelf] summary');
+      await page.waitForFunction(() => { const r = [...document.querySelectorAll('.wd-shelf-item')];
+        return r.length >= 3 && !document.querySelector('[data-shelf-reading], [data-shelf-failed]'); }, null, {timeout: 60000});
+      await page.evaluate(() => document.fonts.ready);
+      await sleep(600);
+      await save(page, 'words-your-books', page.locator('[data-wd-shelf]'));
+    } finally {
+      await ctx.close();
+      for (const d of ['books/italian/cane-gatto', 'youtube/videos/italian/vgood']) await Deno.remove(`${WORK}/root/${d}`, {recursive: true});
+    }
   },
   async 'hub-foot'() {
     const ctx = await context(DESK(1000));

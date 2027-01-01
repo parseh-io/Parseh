@@ -163,7 +163,7 @@ def _(t, me):
     me.look.has("senses split by translation with the dictionary's help", has)
     me.look.has("topics from WordNet", has)
     me.look.has("sentences through a third language", has)
-    me.look.has("your own glossed chunks", has)
+    me.look.eq([x for x in has if "glossed chunks" in x], [], "own chunks are beside the pack, not in it")
     me.look.lacks("Wiktionary's example sentences", has)       # the table is there, none was used
     me.look.has("ARASAAC's pictograms (through the words' English meanings)", has)
     H = wordspage.helps
@@ -171,7 +171,7 @@ def _(t, me):
                   "in another language)", H({"senses_by": "corpus", "dictionary": True}, "it"))
     me.look.has("senses split by translation from the sentences alone (no dictionary of the language is "
                   "installed)", H({"senses_by": "corpus", "dictionary": False}, "it"))
-    me.look.eq(H({"topics_by": {"wiktionary": 3, "wordnet": 9, "arasaac": 2, "shelf": 1}}, "it"), ["topics from Wiktionary's labels, WordNet and ARASAAC", "your books and videos as topics"])
+    me.look.eq(H({"topics_by": {"wiktionary": 3, "wordnet": 9, "arasaac": 2, "shelf": 1}}, "it"), ["topics from Wiktionary's labels, WordNet and ARASAAC"])
     me.look.eq(H({"pivots": True, "used": {"pivots": 0}}, "fa"), [])   # an empty pivot table
     # C8: the basic-concept check, in words for the page
     me.look.eq(wordspage.core_summary(""), None)

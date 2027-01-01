@@ -72,7 +72,7 @@ page('words: a pair with its pack', at('it-en'), async t => {
   t.has(await t.text('[data-hidden]'), '3 smaller topics not shown', 'topics too small to offer are counted, not shown');
   const said = await t.text('[data-status] p');
   t.has(said, /^Ready/, 'the pack is ready');
-  for (const [name, x] of [['the senses', /senses split by translation with the dictionary.s help/], ['the topics', 'topics from WordNet'], ['the third language', 'sentences through a third language'], ['your chunks', 'your own glossed chunks']])
+  for (const [name, x] of [['the senses', /senses split by translation with the dictionary.s help/], ['the topics', 'topics from WordNet'], ['the third language', 'sentences through a third language']])
     t.has(said, x, `and says which sources and helps its words have: ${name}`);
   t.lacks(said, 'Wiktionary', 'and says which sources and helps its words have: none it did not use');
 });

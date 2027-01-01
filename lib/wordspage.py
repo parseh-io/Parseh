@@ -125,8 +125,6 @@ def helps(has, code="", lengths=None):
         if named:
             out.append("topics from %s" % (" and ".join(named) if len(named) < 3
                                           else "%s and %s" % (", ".join(named[:-1]), named[-1])))
-        if tb.get("shelf"):
-            out.append("your books and videos as topics")
     elif has.get("topics"):
         out.append("topics")
     if has.get("translation_tables") == "confirm" and has.get("table_confirmed"):
@@ -144,8 +142,6 @@ def helps(has, code="", lengths=None):
         out.append("word ranks from Hermit Dave's FrequencyWords (OpenSubtitles 2018, CC BY-SA 4.0)")
     if (used.get("pivots") if used is not None else has.get("pivots")):
         out.append("sentences through a third language")
-    if (used.get("chunks") if used is not None else has.get("chunks")):
-        out.append("your own glossed chunks")
     if used is not None and used.get("solo"):
         # the improvements' 5.3: the source named, and how many words it helps
         n = has.get("solo_words") or 0
