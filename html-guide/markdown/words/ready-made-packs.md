@@ -76,6 +76,7 @@ A pair is two codes: the language that is learnt, then the language that explain
 | `python3 pack.py tr en --check` | says what is missing, how much is downloaded, the room, and whether you may publish. Builds nothing |
 | `python3 pack.py tr en` | builds the pair, tries it, shows the report, asks whether to publish it |
 | `python3 pack.py publish <folder>` | publishes a pack that is already built, here or by somebody else |
+| `python3 pack.py publish <folder> --sounds` | publishes the kept-back sounds of a pack that is published already: Persian only, and only if it is ever needed ([below](#sounds)) |
 | `python3 pack.py list` | the 23 pairs: what is published, from when, by which Parseh, and which are of older rules |
 | `python3 pack.py --clean` | deletes the downloads and the programs. The packs built stay |
 | `python3 pack.py` | explains itself |
@@ -143,6 +144,8 @@ start, and quicker: what the sentence model had said is kept. A run that was beg
   ordinary: the sources change. Many fewer is not.
 - **The ten exercises.** Read them. They are the best check there is: does the sentence say what its translation says, is the answer right, are
   the other choices wrong? One odd sentence in ten is ordinary; three are a reason to answer no.
+- **The words' sounds**, for Persian only: how many words have no sound, and why, first as the pack is published and then with KaamelDict's
+  sounds joined. No word is left out in silence: a word with no sound is still taught.
 - **LOOK AT THIS**, the last line, is there only when something is unusual, and then the program asks a second time: no level ready, more than a
   tenth of the words lost, a build without the model, a Parseh that is not a release.
 - *It says the same, word for word*: nothing changed since the published one, and nothing is offered.
@@ -161,6 +164,25 @@ python3 pack.py publish built/tr-en-2027-01-01
 With **yes**, the files are sent as a draft nobody sees, downloaded again and compared, and only then published. At the very end the
 pair's line in the list changes, and no other line does. So the list never names a file that is not there. Cut in the middle, the list is as it was, and
 `publish` with the same folder finishes the work.
+
+**Every build keeps its folder in `built/` until you delete it yourself.** Keep that of the pack that is published, above all a Persian one:
+its sounds are only there.
+
+### Persian's sounds, by themselves {#sounds}
+
+KaamelDict says how a Persian word is said where no dictionary does. Parseh does not pass its sounds on, because one of the dictionaries
+it was gathered from reserves all its rights. Each device is to fetch the list from its authors instead, and the next version of Parseh then joins
+the sounds to the pack by itself.
+
+The command still makes the file with every Persian pack and keeps it in the folder, as the way back. Should the fetching not work somewhere,
+the sounds of a pack **that is published already** are published by themselves, and nothing is built again:
+
+```bash
+python3 pack.py publish built/fa-en-2027-01-01 --sounds
+```
+
+It reads and tries the pack again, says why the sounds were kept back, and asks. The pack that is published does not change; the list
+then names the sounds beside it.
 
 ### Undoing a bad one {#undoing}
 
@@ -211,15 +233,14 @@ Learners lose nothing when a pack is replaced: what they know is kept by word an
 The pictures have a file of their own because their licence forbids commercial use, and the words' licence does not. A large file is sent compressed
 (`.gz`).
 
-**Persian's sounds are kept back**: one of the dictionaries KaamelDict was gathered from reserves all its rights. Without the file the Persian pack
-is whole, and a word no dictionary says simply shows no sound. Whoever wants them can have KaamelDict on their own computer
-([Dictionaries](../lookup-and-languages/dictionaries.md)).
+**Persian's sounds** are kept back, for the reason said [above](#sounds). Without them the pack is whole: a word no dictionary says shows
+no sound, until the device has fetched KaamelDict ([Reading help](../lookup-and-languages/reading-help.md#sounds-of-words-the-dictionary-lacks)).
 
 ## Where everything is
 
 | Where | What |
 |---|---|
-| `built/` | the packs this computer built, a folder each. Delete one by hand when you no longer want it |
+| `built/` | the packs this computer built, a folder each, kept until you delete it by hand |
 | `work/` | Parseh, its programs and the downloads. Safe to delete: `python3 pack.py --clean` |
 | `work/logs/` | what each step said, in full; the first place to look when something went wrong |
 | [the releases](https://github.com/parseh-io/parseh-packs/releases) | the published packs |
@@ -243,4 +264,5 @@ Nothing is written anywhere else on the computer.
 | *this account may not write to …* | Ask the owner for the right, or send them the folder |
 | *The list of packs … changed meanwhile* | Nothing: somebody else published at the same moment, and the program reads the list again by itself |
 | *This folder holds … somebody's Parseh* | `pack.py` was put inside a Parseh. Move it to a folder of its own |
+| *Publish this pack first*, after `--sounds` | The sounds go with a pack that is published: `python3 pack.py publish <folder>`, then the same line again |
 | *Another pack.py is at work in this folder* | One pair at a time. Wait for it, or stop it where it runs |
