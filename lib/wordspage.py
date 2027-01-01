@@ -2291,6 +2291,7 @@ def exercise_for_sentence(code, gloss, unit, ref):
 # ---------------------------------------------------------------- the pages
 
 def _shell(title, where, body, script=True, attrs="", extra=""):
+    # (lib/tasklist.js before lib/words.js: a drawing made before it was here followed no download, and never asked again)
     import mobile
     return """<!doctype html>
 <html lang="en"><head>
@@ -2304,6 +2305,7 @@ def _shell(title, where, body, script=True, attrs="", extra=""):
 <link rel="stylesheet" href="/lib/words.css">
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
+<script src="/lib/tasklist.js" defer></script>
 %(script)s
 %(extra)s
 </head><body class="index wd-page" data-mobile-page%(attrs)s>
@@ -2324,7 +2326,6 @@ def _shell(title, where, body, script=True, attrs="", extra=""):
 <main class="wd-main">
 %(body)s
 </main>
-<script src="/lib/tasklist.js" defer></script>
 </body></html>
 """ % {"title": esc(title), "app": APP, "apphead": mobile.app_head(), "modes": mobile.mode_switch(),
        "where": esc(where), "mwhere": esc(title), "body": body, "attrs": attrs,

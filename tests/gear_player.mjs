@@ -112,7 +112,10 @@ const CHAN = {folder: 'english', id: 'en-chan-f1a2b3', lang: 'en', title: 'A cha
 // ...and one whose channel is named and its page not known yet: the name, without a link, on every layout
 const CHANNO = {folder: 'english', id: 'en-chno-d4e5f6', lang: 'en', title: 'A channel not linked', channel: 'Nobody Known', caps: [
   {start: 0, text: 'One line.', chunks: [['One line.', 'one line']]}]};
-const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW, CHAN, CHANNO];
+// a language with nothing to look a word up in: no dictionary, and no written entries shipped (data/written/)
+const DE = {folder: 'german', id: 'de-none-b7c8d9', lang: 'de', title: 'Nothing to look in', caps: [
+  {start: 0, text: 'Eine Zeile.', chunks: [['Eine Zeile.', 'one line']]}]};
+const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW, CHAN, CHANNO, DE];
 // what the dictionaries hold: English's senses are English definitions (the switches under the
 // dictionary are offered only for it), Persian's are translations
 const DICTS = {
@@ -610,11 +613,18 @@ async function partB() {
   const zhRows = await drawnGroups(zh);
   eq(zhRows.find(g => g[0] === 'text')[2], ['fa', 'gl', 'width', 'lead', 'cjkSpace', 'reset'], 'a Chinese video: space between characters, and no furigana');
   eq(await zh.evaluate(() => document.querySelector('#aloud').textContent), 'pinyin only', 'and its button is «pinyin only»');
-  // nothing installed for Chinese: the switches are not drawn; the way to get one is
-  eq(zhRows.find(g => g[0] === 'looking')[2], ['help'], 'nothing installed: no dictionary switches, and the link to get one is still there');
-  eq(await zh.evaluate(() => [document.querySelector('#dictmode').hidden, document.querySelector('#lookupset').getAttribute('href')]),
-     [true, '/settings/reading-help/'], 'the page\'s own dictionary button is hidden for good, the reading-help link is in the page');
+  // no dictionary for Chinese, whose written entries come with Parseh: one switch, called what it looks in
+  eq([zhRows.find(g => g[0] === 'looking')[2], (await rowWords(zh, 'looking', 'dict')).name], [['dict', 'help'], 'Look words up in the written entries'],
+     'a Chinese video without a dictionary: the switch says it looks in the written entries');
   await zh.context().close();
+  // nothing installed for German, and nothing shipped: the switches are not drawn; the way to get one is
+  const de = await pageFor(DESK);
+  await open(de, DE);
+  await openGear(de);
+  eq((await drawnGroups(de)).find(g => g[0] === 'looking')[2], ['help'], 'nothing installed: no dictionary switches, and the link to get one is still there');
+  eq(await de.evaluate(() => [document.querySelector('#dictmode').hidden, document.querySelector('#lookupset').getAttribute('href')]),
+     [true, '/settings/reading-help/'], 'the page\'s own dictionary button is hidden for good, the reading-help link is in the page');
+  await de.context().close();
   await page.context().close();
 }
 

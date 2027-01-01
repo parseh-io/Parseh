@@ -578,7 +578,8 @@ try {
 {
   const {page, rec, context} = await open('ja', {yt_pin:'0', yt_dict:'1'}, {available:false});
   const L4 = LINES.ja['4:0'];
-  const asked = t => rec.lookup.filter(b => b.text === t && !b.corpus_only);
+  // (`read_here` is the cloud's own question, how the words it shows are read in their sentence: no look-up of the phrase)
+  const asked = t => rec.lookup.filter(b => b.text === t && !b.corpus_only && !b.read_here);
   await until(() => asked('駅まで').length && asked('少し').length, 'the look-ahead', {ms: 15000});
   eq([asked('駅まで')[0].words, 'words' in asked('少し')[0]], [L4, false], 'the look-ahead sends a chunk\'s word line, and none for a chunk without');
   await hover(page, 4, 0);
@@ -613,7 +614,7 @@ try {
   await page.waitForSelector('#cloud .esrc');
   await click(page, '#cloud .esrc');
   await until(() => rec.lookup.some(b => b.corpus_only && b.corpus_limit === 50 && b.text === '駅まで'), 'the sources and the chatbot\'s corpus pages');
-  const wrong = rec.lookup.filter(b => (b.text === '駅まで' && !(b.words === L4 || b.words === '駅まで(えきまで)')) || (b.text === '少し' && 'words' in b));
+  const wrong = rec.lookup.filter(b => !b.read_here && (b.text === '駅まで' && !(b.words === L4 || b.words === '駅まで(えきまで)') || b.text === '少し' && 'words' in b));
   eq(wrong, [], 'every lookup of a worded chunk carries its line, and none of a chunk without');
 
   // A VERB THAT IS MORE THAN ONE WORD HAS ITS OWN BUTTON.  The light verb
