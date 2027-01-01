@@ -54,10 +54,12 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
 - **Time.** Hours. Two pairs were built to measure it, on a fast desktop computer that was busy with other work too: Japanese took 2 hours,
   Turkish 4 and a half, and the first downloads some 15 minutes more. [The times of each step](#time) are below. A slower computer takes longer; how
   much was not measured. Persian was not built whole yet: its sentences are a larger download (314 MB, and Turkish's are 80), so give it a whole night.
-- **The internet**, for the first part only. The first pair downloads about 7 GB: half of it is the English dictionary,
+- **The internet**, for the first part, and again to publish. The first pair downloads about 7 GB: half of it is the English dictionary,
   a third the sentence model. The next pairs use both again.
 - **For Turkish**, a C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
-  Ubuntu, `xcode-select --install` on a Mac, Microsoft's free *C++ Build Tools* on Windows. Only Linux was tried. Without one, `--without analyzer`.
+  Ubuntu, `xcode-select --install` on a Mac, on Windows
+  Microsoft's free [C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with *Desktop development with C++* ticked. Only Linux
+  was tried: if it does not work elsewhere, `--without analyzer` builds the pack without it.
 - **To publish, and only for that:** GitHub's own program, `gh`, from [cli.github.com](https://cli.github.com), signed in
   once with `gh auth login` to an account that may write in the packs' repository. The program never asks for a
   password and never sees one.
@@ -79,7 +81,7 @@ A pair is two codes: the language that is learnt, then the language that explain
 |---|---|
 | `python3 pack.py tr en --check` | says what is missing, how much is downloaded, the room, and whether you may publish. Builds nothing |
 | `python3 pack.py tr en` | builds the pair, tries it, shows the report, asks whether to publish it |
-| `python3 pack.py publish <folder>` | publishes a pack that is already built, here or by somebody else |
+| `python3 pack.py publish <folder>` | publishes a pack that is already built, here or by somebody else. With the name of a build published before, goes back to it ([below](#undoing)) |
 | `python3 pack.py publish <folder> --sounds` | publishes the kept-back sounds of a pack that is published already: Persian only, and only if it is ever needed ([below](#sounds)) |
 | `python3 pack.py withdraw tr-en` | takes a pair out of the list: for a bad pack with no earlier build ([below](#undoing)) |
 | `python3 pack.py list` | the 23 pairs: what is published, from when, by which Parseh, and which are of older rules |
@@ -277,10 +279,11 @@ Japanese to English, ja-en-2027-01-01
   ordinary: the sources change. A tenth fewer is not.
 - **The ten exercises.** Read them. They are the best check there is: does the sentence say what its translation says, is the answer right, are
   the other choices wrong? One or two odd sentences in ten are ordinary; three are a reason to answer no.
+  Then send `report.txt` to whoever develops Parseh: the same Parseh would build the same pack again, and a newer one may not.
 - **The words' sounds**, for Persian only: how many words have no sound, and why, first as the pack is published and then with KaamelDict's
   sounds joined. No word is left out in silence: a word with no sound is still taught.
 - **LOOK AT THIS** is there, as the very last line, only when something is unusual, and then the program asks a second time: no level ready, more than a
-  tenth of the words lost, a build without the model, a Parseh that is not a release.
+  tenth of the words lost, a build without the model or the analyzer, a Parseh that is not a release.
 - *It says the same, word for word*: nothing changed since the published one, and nothing is offered.
 
 The report is also in the folder of the pack, as `report.txt`.
@@ -288,7 +291,8 @@ The report is also in the folder of the pack, as `report.txt`.
 ## Publishing
 
 At the end it asks *Publish it on GitHub? yes/no*. Nobody has to be there when it asks: it waits. **No** loses nothing, nor does a power cut while it
-waits: the pack is whole in `built/`, in a folder named by the pair and the day its building ended, and this line publishes it whenever you like:
+waits: the pack is whole in `built/`, in a folder named by the pair and the day its building ended, and this line publishes it whenever you like (the line
+that builds would build again if a newer Parseh came out meanwhile):
 
 ```bash
 python3 pack.py publish built/tr-en-2027-01-01
@@ -393,7 +397,7 @@ Nothing is written anywhere else on the computer.
 | The screen says | What to do |
 |---|---|
 | *… could not be had* | The place it comes from did not answer, three times. Type the same line later. What is published stays |
-| *The disk has too little room* | Make room, or `python3 pack.py --clean`, which deletes the downloads of other pairs too |
+| *The disk has too little room* | Make room, or `python3 pack.py --clean`, which deletes every download, and what a build that is half done had made |
 | *This computer has … of memory free* | Close what is open, the browser first. Or `--without model` |
 | *no C compiler is here* | Turkish only: install it, as said [above](#what-it-needs), or `--without analyzer` |
 | *PyTorch is no longer made for Macs with an Intel processor* | `--without model`, or another computer |
