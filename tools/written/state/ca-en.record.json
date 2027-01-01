@@ -77,11 +77,11 @@
   "heads_considered": 300,
   "bands": 1,
   "ruler_on_newest_count": {
-   "count": "ca-20270101-1147",
+   "count": "ca-20270101-1304",
    "ruler": 0.05,
    "bands": 5
   },
-  "frontier_heads_above_the_ruler": 1151,
+  "frontier_heads_above_the_ruler": 1187,
   "finished_on_newest_count": false,
   "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
  },
@@ -92,7 +92,8 @@
  },
  "counts": [
   "ca-20261225-0941",
-  "ca-20270101-1147"
+  "ca-20270101-1147",
+  "ca-20270101-1304"
  ],
  "totals": {
   "kept_or_mended": 182,

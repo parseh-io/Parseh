@@ -1,13 +1,13 @@
 rank	head	gaps	occ	per1000	source	forms	examples
-55	en línia	127	139	0.8467	expression	en línia en línies	covost:xpair:105641 covost:xpair:44198 covost:xpair:205047
+55	en línia	127	139	0.8467	expression	en línia|en línies|	covost:xpair:105641 covost:xpair:44198 covost:xpair:205047
 87	ingrés	99	101	0.6600	alignment	ingressos ingrés	covost:xpair:108102 covost:xpair:224181 covost:xpair:235725
 98	acord	89	272	0.5933	alignment	acord acords	covost:xpair:23340 covost:xpair:227832 covost:xpair:295236
 104	gestionar	84	172	0.5600	alignment	gestiona gestionar gestionat gestionada gestionen	covost:xpair:330116 covost:xpair:157403 covost:xpair:251252
-113	a tot	78	308	0.5200	expression	a tots a tot a totes a tota	covost:xpair:156084 covost:xpair:306851 covost:xpair:168352
+113	a tot	78	308	0.5200	expression	a tots|a tot|a totes|a tota|	covost:xpair:156084 covost:xpair:306851 covost:xpair:168352
 138	consultar	64	75	0.4267	alignment	consulteu consultar consultat consultades	covost:xpair:305131 globalvoices:xpair:334665 covost:xpair:116234
 150	reproduir	61	96	0.4067	alignment	reprodueix reproduir reprodueixen reproduït reproduïda	covost:xpair:130952 covost:xpair:200078 covost:xpair:180055
 156	desconèixer	58	58	0.3867	alignment	desconeix desconeixen	covost:xpair:170399 covost:xpair:107626 covost:xpair:284377
-162	en solitari	57	57	0.3800	expression	en solitari	covost:xpair:77152 covost:xpair:123944 covost:xpair:321764
+162	en solitari	57	57	0.3800	expression	en solitari|	covost:xpair:77152 covost:xpair:123944 covost:xpair:321764
 174	treure	56	125	0.3733	alignment	treure treu trau traient treuen	covost:xpair:75853 covost:xpair:158584 covost:xpair:183380
 180	compte	54	175	0.3600	alignment	compte comptes	covost:xpair:214682 covost:xpair:306963 covost:xpair:66914
 186	ferroviari	52	95	0.3467	alignment	ferroviari ferroviària ferroviàries ferroviaris	covost:xpair:256258 covost:xpair:168156 covost:xpair:248080
@@ -15,7 +15,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 200	discogràfic	48	48	0.3200	alignment	discogràfica discogràfic discogràfiques	covost:xpair:104139 covost:xpair:36453 covost:xpair:188169
 208	cant	46	54	0.3067	alignment	cant cants	covost:xpair:136256 covost:xpair:282574 covost:xpair:296071
 234	elevar	42	95	0.2800	alignment	elevat elevada eleva elevades elevar	covost:xpair:291321 covost:xpair:114342 covost:xpair:250433
-239	estar a punt	41	41	0.2733	expression	està a punt estava a punt estar a punt estan a punt estàs a punt	covost:xpair:112876 covost:xpair:214731 covost:xpair:231491
+239	estar a punt	41	41	0.2733	expression	està a punt|estava a punt|estar a punt|estan a punt|estàs a punt|	covost:xpair:112876 covost:xpair:214731 covost:xpair:231491
 242	supervisar	41	82	0.2733	alignment	supervisa supervisar supervisats supervisava supervisada	covost:xpair:68623 covost:xpair:77151 covost:xpair:17291
 243	advocat	40	167	0.2667	alignment	advocat advocats advocada	covost:xpair:309154 covost:xpair:124616 covost:xpair:273606
 249	durar	40	161	0.2667	alignment	durar dura duraria durava duren	covost:xpair:19009 covost:xpair:255723 covost:xpair:3299
@@ -26,7 +26,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 272	salt	37	99	0.2467	alignment	salt salts	covost:xpair:265925 covost:xpair:262821 covost:xpair:6341
 275	adonar	36	36	0.2400	alignment	adonar	tatoeba:pair:2869 covost:xpair:314656 covost:xpair:284981
 277	comercialitzar	36	44	0.2400	alignment	comercialitzar comercialitza comercialitzat comercialitzen comercialitzats	covost:xpair:19630 covost:xpair:281283 covost:xpair:188393
-282	així mateix	35	45	0.2333	expression	així mateix	covost:xpair:33359 covost:xpair:313175 covost:xpair:49240
+282	així mateix	35	45	0.2333	expression	així mateix|	covost:xpair:33359 covost:xpair:313175 covost:xpair:49240
 291	alimentació	34	52	0.2267	alignment	alimentació	covost:xpair:206003 covost:xpair:222947 covost:xpair:38784
 293	quantitat	34	191	0.2267	alignment	quantitat quantitats	covost:xpair:233084 covost:xpair:43240 covost:xpair:192981
 294	reduir	34	204	0.2267	alignment	reduir redueix reduït reduïda redueixen	covost:xpair:123264 covost:xpair:125382 covost:xpair:67176
@@ -187,7 +187,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 453	índex	22	62	0.1467	alignment	índex índexs	covost:xpair:83502 covost:xpair:328309 covost:xpair:193494
 454	acusar	21	105	0.1400	alignment	acusat acusar acusats acusada acusa	covost:xpair:219182 covost:xpair:306831 covost:xpair:113631
 455	adaptar	21	116	0.1400	alignment	adaptar adaptat adaptats adapta adaptada	covost:xpair:149509 covost:xpair:21533 covost:xpair:105034
-456	així i tot	21	21	0.1400	expression	així i tot	covost:xpair:28137 covost:xpair:89511 covost:xpair:317056
+456	així i tot	21	21	0.1400	expression	així i tot|	covost:xpair:28137 covost:xpair:89511 covost:xpair:317056
 457	aprenent	21	34	0.1400	alignment	aprenent aprenents	covost:xpair:8253 covost:xpair:104915 covost:xpair:302458
 458	assignació	21	21	0.1400	alignment	assignació	covost:xpair:70230 covost:xpair:250452 covost:xpair:159748
 459	atorgar	21	66	0.1400	alignment	atorga atorgar atorgada atorgat atorgava	covost:xpair:259826 covost:xpair:265467 covost:xpair:6113
@@ -256,9 +256,9 @@ rank	head	gaps	occ	per1000	source	forms	examples
 522	curar	19	109	0.1267	alignment	cura curar cures curen curat	covost:xpair:222981 covost:xpair:112354 covost:xpair:330904
 523	dibuixar	19	62	0.1267	alignment	dibuixar dibuixa dibuixant dibuixat dibuixen	covost:xpair:216783 covost:xpair:278360 covost:xpair:156461
 524	distribuir	19	124	0.1267	alignment	distribueix distribuir distribuït distribuïda distribuïdes	covost:xpair:171885 covost:xpair:68115 covost:xpair:91172
-525	donar lloc	19	25	0.1267	expression	donat lloc donar lloc donant lloc dona lloc donen lloc	covost:xpair:310138 covost:xpair:24136 covost:xpair:79879
+525	donar lloc	19	25	0.1267	expression	donat lloc|donar lloc|donant lloc|dona lloc|donen lloc|	covost:xpair:310138 covost:xpair:24136 covost:xpair:79879
 526	dot	19	24	0.1267	alignment	dot dots	covost:xpair:204044 covost:xpair:229620 covost:xpair:49378
-527	en concret	19	26	0.1267	expression	en concret	covost:xpair:124482 covost:xpair:102602 covost:xpair:132346
+527	en concret	19	26	0.1267	expression	en concret|	covost:xpair:124482 covost:xpair:102602 covost:xpair:132346
 528	espectador	19	70	0.1267	alignment	espectadors espectador	covost:xpair:202736 covost:xpair:288279 covost:xpair:288993
 529	girar	19	79	0.1267	alignment	girar girant giren gireu girava	covost:xpair:305505 covost:xpair:281326 covost:xpair:265148
 530	lleu	19	26	0.1267	alignment	lleus lleu	covost:xpair:105625 covost:xpair:68190 covost:xpair:76825
@@ -290,7 +290,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 556	enfrontar	18	84	0.1200	alignment	enfrontar enfronta enfronten enfrontava enfrontats	covost:xpair:142064 covost:xpair:263970 covost:xpair:126330
 557	enmig	18	45	0.1200	alignment	enmig	covost:xpair:76918 covost:xpair:18685 covost:xpair:181996
 558	escènic	18	25	0.1200	alignment	escèniques escènica escènic escènics	covost:xpair:173390 covost:xpair:269912 covost:xpair:172023
-559	foc artificial	18	18	0.1200	expression	focs artificials	covost:xpair:84355 covost:xpair:306010 covost:xpair:126463
+559	foc artificial	18	18	0.1200	expression	focs artificials|	covost:xpair:84355 covost:xpair:306010 covost:xpair:126463
 560	free	18	18	0.1200	alignment	free	covost:xpair:279948 covost:xpair:265646 covost:xpair:94889
 561	good	18	18	0.1200	alignment	good	covost:xpair:94492 covost:xpair:310480 covost:xpair:301122
 562	insígnia	18	49	0.1200	alignment	insígnia insígnies	covost:xpair:20691 covost:xpair:72260 covost:xpair:128656
@@ -300,7 +300,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 566	quilòmetre	18	51	0.1200	alignment	quilòmetres quilòmetre	covost:xpair:270249 covost:xpair:135970 covost:xpair:237160
 567	recaptar	18	25	0.1200	alignment	recaptar recapta recaptats recaptava	covost:xpair:217317 covost:xpair:304412 covost:xpair:186525
 568	rodeo	18	18	0.1200	alignment	rodeo	covost:xpair:243297 covost:xpair:271252 covost:xpair:215706
-569	si escau	18	20	0.1200	expression	si escau	covost:xpair:53866 covost:xpair:66987 covost:xpair:58372
+569	si escau	18	20	0.1200	expression	si escau|	covost:xpair:53866 covost:xpair:66987 covost:xpair:58372
 570	tonalitat	18	20	0.1200	alignment	tonalitat tonalitats	covost:xpair:262853 covost:xpair:23889 covost:xpair:30516
 571	xic	18	24	0.1200	alignment	xic xics xiques xica	covost:xpair:23784 covost:xpair:72864 covost:xpair:12404
 572	allunyar	17	40	0.1133	alignment	allunyar allunya allunyat allunyada allunyava	covost:xpair:134987 covost:xpair:212930 covost:xpair:276129
@@ -485,7 +485,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 753	discutir	14	59	0.0933	alignment	discutir discuteix discuteixen discutint discutida	covost:xpair:260908 covost:xpair:252389 covost:xpair:327264
 754	enlaire	14	14	0.0933	alignment	enlaire	covost:xpair:165008 covost:xpair:75062 covost:xpair:294308
 755	enregistrar	14	92	0.0933	alignment	enregistrar enregistrat enregistrada enregistrats enregistrades	covost:xpair:185496 covost:xpair:134877 covost:xpair:320866
-756	entrenador principal	14	16	0.0933	expression	entrenador principal entrenadors principals	covost:xpair:267400 covost:xpair:327209 covost:xpair:307724
+756	entrenador principal	14	16	0.0933	expression	entrenador principal|entrenadors principals|	covost:xpair:267400 covost:xpair:327209 covost:xpair:307724
 757	equipar	14	60	0.0933	alignment	equipats equipat equipar equipades equipada	covost:xpair:143327 covost:xpair:132366 covost:xpair:305915
 758	esculpir	14	24	0.0933	alignment	esculpeix esculpir esculpida esculpit esculpits	covost:xpair:280723 covost:xpair:274502 covost:xpair:310408
 759	explotació	14	33	0.0933	alignment	explotació explotacions	covost:xpair:2699 covost:xpair:96310 covost:xpair:290454
@@ -523,7 +523,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 791	sexual	14	84	0.0933	alignment	sexual sexuals	globalvoices:xpair:335717 globalvoices:xpair:336140 covost:xpair:33359
 792	suplent	14	20	0.0933	alignment	suplent suplents	covost:xpair:202506 covost:xpair:53191 covost:xpair:157774
 793	tacar	14	18	0.0933	alignment	taco tacades tacada tacar tacat	covost:xpair:56250 covost:xpair:101590 covost:xpair:193798
-794	tot arreu	14	34	0.0933	expression	tot arreu	covost:xpair:272104 covost:xpair:10493 covost:xpair:308052
+794	tot arreu	14	34	0.0933	expression	tot arreu|	covost:xpair:272104 covost:xpair:10493 covost:xpair:308052
 795	ubicar	14	53	0.0933	alignment	ubicada ubicat ubica ubiquen ubicava	covost:xpair:331670 covost:xpair:18635 covost:xpair:62176
 796	venerar	14	33	0.0933	alignment	venerat venerada venerats venera venerar	covost:xpair:230098 covost:xpair:223711 covost:xpair:316954
 797	vigilar	14	28	0.0933	alignment	vigilar vigila vigilava vigilen vigilada	covost:xpair:58840 covost:xpair:225966 covost:xpair:95468
@@ -586,7 +586,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 855	retenir	13	25	0.0867	alignment	retenir retingut retenia retinguts retinguda	covost:xpair:295513 covost:xpair:176579 covost:xpair:327282
 856	script	13	13	0.0867	alignment	scripts script	covost:xpair:59132 covost:xpair:214406 covost:xpair:325937
 857	sembrar	13	51	0.0867	alignment	sembra sembrar sembrat sembre sembraràs	covost:xpair:55404 covost:xpair:55079 covost:xpair:67331
-858	si bé	13	13	0.0867	expression	si bé	covost:xpair:39921 covost:xpair:65420 covost:xpair:322334
+858	si bé	13	13	0.0867	expression	si bé|	covost:xpair:39921 covost:xpair:65420 covost:xpair:322334
 859	sonar	13	58	0.0867	alignment	sona sonar sonava sonen sonant	covost:xpair:77251 covost:xpair:164163 covost:xpair:177681
 860	superintendent	13	13	0.0867	alignment	superintendent	covost:xpair:174667 covost:xpair:186562 covost:xpair:214806
 861	tall	13	43	0.0867	alignment	tall talls	covost:xpair:322740 covost:xpair:216591 covost:xpair:170456
@@ -598,7 +598,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 867	acumular	12	30	0.0800	alignment	acumular acumula acumulen acumulat acumulada	covost:xpair:56496 covost:xpair:98689 covost:xpair:166010
 868	adolescència	12	20	0.0800	alignment	adolescència	covost:xpair:309251 covost:xpair:101486 covost:xpair:224034
 869	afrontar	12	27	0.0800	alignment	afrontar afronta afronten afrontat afrontades	covost:xpair:20857 globalvoices:xpair:339048 covost:xpair:322174
-870	anar bé	12	36	0.0800	expression	va bé anar bé anirà bé van bé anat bé	covost:xpair:3136 covost:xpair:103450 covost:xpair:212105
+870	anar bé	12	36	0.0800	expression	va bé|anar bé|anirà bé|van bé|anat bé|	covost:xpair:3136 covost:xpair:103450 covost:xpair:212105
 871	assentir	12	14	0.0800	alignment	assentir assentint assenteix	covost:xpair:117167 covost:xpair:101253 covost:xpair:145655
 872	banyera	12	23	0.0800	alignment	banyera banyeres	covost:xpair:292403 covost:xpair:196146 covost:xpair:36785
 873	binar	12	12	0.0800	alignment	bin	covost:xpair:311835 covost:xpair:259888 covost:xpair:260356
@@ -911,7 +911,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1180	currículum	9	24	0.0600	alignment	currículum currículums	covost:xpair:17261 globalvoices:xpair:334167 covost:xpair:8937
 1181	cèlebre	9	10	0.0600	alignment	cèlebre cèlebres	covost:xpair:150664 covost:xpair:197195 covost:xpair:273192
 1182	cúmul	9	9	0.0600	alignment	cúmul cúmuls	covost:xpair:36385 covost:xpair:272751 covost:xpair:199035
-1183	de poc	9	18	0.0600	expression	de poca de poc de poques de pocs	covost:xpair:42488 covost:xpair:79494 covost:xpair:18987
+1183	de poc	9	18	0.0600	expression	de poca|de poc|de poques|de pocs|	covost:xpair:42488 covost:xpair:79494 covost:xpair:18987
 1184	dependència	9	26	0.0600	alignment	dependències dependència	covost:xpair:72505 covost:xpair:301119 covost:xpair:33702
 1185	descartar	9	16	0.0600	alignment	descartar descarta descarten descartat	covost:xpair:159301 covost:xpair:274532 covost:xpair:191119
 1186	despatx	9	19	0.0600	alignment	despatx despatxos	covost:xpair:49553 covost:xpair:50962 covost:xpair:282786
@@ -927,8 +927,8 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1196	dry	9	9	0.0600	alignment	dry	covost:xpair:105064 covost:xpair:139421 covost:xpair:141341
 1197	dubtar	9	49	0.0600	alignment	dubtes dubtar dubto dubten dubtava	covost:xpair:122120 covost:xpair:151513 covost:xpair:44368
 1198	emblemàtic	9	14	0.0600	alignment	emblemàtics emblemàtic	covost:xpair:77207 covost:xpair:48760 covost:xpair:258024
-1199	en particular	9	58	0.0600	expression	en particular seu particular	covost:xpair:142692 covost:xpair:208344 covost:xpair:99590
-1200	en voler	9	24	0.0600	expression	en vol en vull en vols seu vol en volia	covost:xpair:242958 tatoeba:pair:3004 tatoeba:pair:3235
+1199	en particular	9	58	0.0600	expression	en particular|seu particular|	covost:xpair:142692 covost:xpair:208344 covost:xpair:99590
+1200	en voler	9	24	0.0600	expression	en vol|en vull|en vols|seu vol|en volia|	covost:xpair:242958 tatoeba:pair:3004 tatoeba:pair:3235
 1201	encapçalar	9	12	0.0600	alignment	encapçala encapçalar encapçalat encapçalats	covost:xpair:265725 covost:xpair:276962 covost:xpair:176474
 1202	encreuament	9	30	0.0600	alignment	encreuament encreuaments	covost:xpair:120052 covost:xpair:310729 covost:xpair:302257
 1203	endins	9	10	0.0600	alignment	endins	covost:xpair:319701 covost:xpair:94683 covost:xpair:68972
@@ -1005,7 +1005,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1274	ribera	9	18	0.0600	alignment	ribera riberes	covost:xpair:11126 covost:xpair:42811 covost:xpair:46820
 1275	riera	9	14	0.0600	alignment	riera rieres	covost:xpair:32008 covost:xpair:33758 covost:xpair:65214
 1276	rumor	9	19	0.0600	alignment	rumors rumor	covost:xpair:226533 covost:xpair:161477 covost:xpair:170005
-1277	sala de cinema	9	10	0.0600	expression	sala de cinema sales de cinema	covost:xpair:118593 covost:xpair:28358 covost:xpair:146888
+1277	sala de cinema	9	10	0.0600	expression	sala de cinema|sales de cinema|	covost:xpair:118593 covost:xpair:28358 covost:xpair:146888
 1278	sencer	9	46	0.0600	alignment	sencer sencera sencers senceres	covost:xpair:196627 covost:xpair:262542 covost:xpair:36575
 1279	six	9	9	0.0600	alignment	six	covost:xpair:238870 covost:xpair:241455 covost:xpair:256608
 1280	soccer	9	9	0.0600	alignment	soccer	covost:xpair:93727 covost:xpair:192910 covost:xpair:189420
@@ -1014,7 +1014,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1283	surf	9	52	0.0600	alignment	surf	covost:xpair:227267 covost:xpair:133270 covost:xpair:113221
 1284	surfista	9	23	0.0600	alignment	surfista	covost:xpair:271030 covost:xpair:155045 covost:xpair:202860
 1285	teclista	9	9	0.0600	alignment	teclista	covost:xpair:304134 covost:xpair:161750 covost:xpair:171653
-1286	tenir vista	9	10	0.0600	expression	té vistes tenen vistes	covost:xpair:254938 covost:xpair:276717 covost:xpair:96566
+1286	tenir vista	9	10	0.0600	expression	té vistes|tenen vistes|	covost:xpair:254938 covost:xpair:276717 covost:xpair:96566
 1287	thriller	9	9	0.0600	alignment	thriller	covost:xpair:277336 covost:xpair:225187 covost:xpair:203044
 1288	timbre	9	16	0.0600	alignment	timbre	covost:xpair:289364 covost:xpair:35205 covost:xpair:88602
 1289	titularitat	9	12	0.0600	alignment	titularitat	covost:xpair:25386 covost:xpair:262386 covost:xpair:40951
@@ -1031,7 +1031,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1300	ximple	9	12	0.0600	alignment	ximple ximples	covost:xpair:312507 covost:xpair:100306 covost:xpair:210570
 1301	xoc	9	38	0.0600	alignment	xoc xocs	covost:xpair:132262 covost:xpair:268237 covost:xpair:159087
 1302	ya	9	9	0.0600	alignment	ya	covost:xpair:250227 covost:xpair:173707 covost:xpair:96055
-1303	"ésser igual"	8	33	0.0533	expression	és igual són iguals era igual ser igual eren iguals	covost:xpair:131934 covost:xpair:126348 covost:xpair:58213
+1303	"ésser igual"	8	33	0.0533	expression	és igual|són iguals|era igual|ser igual|eren iguals|	covost:xpair:131934 covost:xpair:126348 covost:xpair:58213
 1304	abaixar	8	8	0.0533	alignment	abaix abaixar	covost:xpair:133927 covost:xpair:169712 covost:xpair:241719
 1305	abandonat	8	36	0.0533	alignment	abandonat	covost:xpair:138828 covost:xpair:116713 covost:xpair:279022
 1306	abrupte	8	10	0.0533	alignment	abrupte abrupta abruptes	covost:xpair:238760 covost:xpair:42397 covost:xpair:85024
@@ -1079,22 +1079,22 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1348	destrossar	8	12	0.0533	alignment	destrossat destrossar destrossada destrosses destrossant	covost:xpair:176329 covost:xpair:130533 covost:xpair:116757
 1349	dictaminar	8	8	0.0533	alignment	dictaminar	covost:xpair:195456 covost:xpair:68886 covost:xpair:24412
 1350	die	8	8	0.0533	alignment	die	covost:xpair:116326 covost:xpair:98743 covost:xpair:195188
-1351	disc volador	8	9	0.0533	expression	disc volador discos voladors	covost:xpair:192164 covost:xpair:187065 covost:xpair:240629
+1351	disc volador	8	9	0.0533	expression	disc volador|discos voladors|	covost:xpair:192164 covost:xpair:187065 covost:xpair:240629
 1352	disfressar	8	42	0.0533	alignment	disfresses disfressat disfressada disfressades disfressar	covost:xpair:229718 covost:xpair:314357 covost:xpair:310856
 1353	donant	8	32	0.0533	alignment	donant donants	covost:xpair:275216 covost:xpair:240640 covost:xpair:292594
-1354	educació secundària	8	19	0.0533	expression	educació secundària	covost:xpair:225870 covost:xpair:119648 covost:xpair:121147
+1354	educació secundària	8	19	0.0533	expression	educació secundària|	covost:xpair:225870 covost:xpair:119648 covost:xpair:121147
 1355	elegibles	8	8	0.0533	alignment	elegibles	covost:xpair:183975 covost:xpair:98041 covost:xpair:185809
 1356	embolcall	8	10	0.0533	alignment	embolcall embolcalls	covost:xpair:318777 covost:xpair:96626 covost:xpair:63704
 1357	encaminador	8	8	0.0533	alignment	encaminador encaminadors	covost:xpair:271382 covost:xpair:250036 covost:xpair:144682
 1358	enganyar	8	31	0.0533	alignment	enganyar enganya enganyat enganyen enganyi	covost:xpair:15401 covost:xpair:30440 covost:xpair:57906
 1359	enginyós	8	12	0.0533	alignment	enginyós enginyoses enginyosa	covost:xpair:227762 covost:xpair:304110 globalvoices:xpair:338213
-1360	escola universitària	8	11	0.0533	expression	escola universitària	covost:xpair:272167 covost:xpair:321807 covost:xpair:272054
+1360	escola universitària	8	11	0.0533	expression	escola universitària|	covost:xpair:272167 covost:xpair:321807 covost:xpair:272054
 1361	esquema	8	44	0.0533	alignment	esquema esquemes	covost:xpair:223499 covost:xpair:14336 covost:xpair:274810
 1362	exhibició	8	24	0.0533	alignment	exhibició exhibicions	covost:xpair:256453 covost:xpair:276960 covost:xpair:181734
 1363	explorador	8	28	0.0533	alignment	explorador exploradors	covost:xpair:271862 covost:xpair:198352 covost:xpair:185614
 1364	explotar	8	53	0.0533	alignment	explotar explotat exploten explota explotades	covost:xpair:225045 covost:xpair:306451 covost:xpair:25578
 1365	farcit	8	10	0.0533	alignment	farcit	covost:xpair:54652 covost:xpair:3641 covost:xpair:192674
-1366	fer cosa	8	11	0.0533	expression	fent coses fer coses fa coses feia coses fan coses	covost:xpair:123372 covost:xpair:77384 covost:xpair:89214
+1366	fer cosa	8	11	0.0533	expression	fent coses|fer coses|fa coses|feia coses|fan coses|	covost:xpair:123372 covost:xpair:77384 covost:xpair:89214
 1367	ferrer	8	20	0.0533	alignment	ferrer ferrers	covost:xpair:318319 covost:xpair:55152 covost:xpair:48162
 1368	filmar	8	47	0.0533	alignment	filmar filmada filmats filmat filma	covost:xpair:310901 covost:xpair:195337 covost:xpair:252392
 1369	flat	8	8	0.0533	alignment	flat	covost:xpair:277353 covost:xpair:94135 covost:xpair:109604
@@ -1186,7 +1186,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1455	visualització	8	14	0.0533	alignment	visualització	covost:xpair:34331 covost:xpair:254585 covost:xpair:303586
 1456	wi	8	8	0.0533	alignment	wi	covost:xpair:299904 covost:xpair:79773 covost:xpair:238184
 1457	wicket	8	8	0.0533	alignment	wicket	covost:xpair:283480 covost:xpair:281959 covost:xpair:118012
-1458	a contracor	7	7	0.0467	expression	a contracor	covost:xpair:204867 covost:xpair:188642 covost:xpair:189262
+1458	a contracor	7	7	0.0467	expression	a contracor|	covost:xpair:204867 covost:xpair:188642 covost:xpair:189262
 1459	abocament	7	7	0.0467	alignment	abocament	covost:xpair:70132 covost:xpair:316204 covost:xpair:1785
 1460	accelerar	7	24	0.0467	alignment	accelerar accelerat accelerant accelera acceleren	covost:xpair:226456 covost:xpair:313887 covost:xpair:297398
 1461	acordar	7	36	0.0467	alignment	acordar acordat acorden acordats	covost:xpair:69272 covost:xpair:138843 covost:xpair:119850
@@ -1204,7 +1204,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1473	alto	7	10	0.0467	alignment	alto	covost:xpair:274382 covost:xpair:66275 covost:xpair:7580
 1474	altura	7	29	0.0467	alignment	altura altures	covost:xpair:36929 covost:xpair:319631 covost:xpair:306311
 1475	amant	7	37	0.0467	alignment	amant amants	covost:xpair:122333 covost:xpair:280841 covost:xpair:305741
-1476	antic alumne	7	8	0.0467	expression	antics alumnes antic alumne	covost:xpair:220606 covost:xpair:82526 covost:xpair:153349
+1476	antic alumne	7	8	0.0467	expression	antics alumnes|antic alumne|	covost:xpair:220606 covost:xpair:82526 covost:xpair:153349
 1477	anticipar	7	17	0.0467	alignment	anticipada anticipar anticipat anticipa anticipades	covost:xpair:217018 covost:xpair:97484 covost:xpair:56351
 1478	armada	7	42	0.0467	alignment	armada	covost:xpair:315989 covost:xpair:287415 covost:xpair:4667
 1479	arrasar	7	10	0.0467	alignment	arrasar arrasa arrasades arrasat arrasada	covost:xpair:139036 covost:xpair:258269 covost:xpair:163085
@@ -1245,7 +1245,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1514	curiosament	7	11	0.0467	alignment	curiosament	covost:xpair:6588 covost:xpair:229508 covost:xpair:218832
 1515	curiós	7	23	0.0467	alignment	curiós curiosa curiosos	covost:xpair:59799 covost:xpair:913 tatoeba:pair:2039
 1516	cérvol	7	32	0.0467	alignment	cérvol cérvols cero cérvola	covost:xpair:240903 covost:xpair:308857 covost:xpair:158216
-1517	de mala gana	7	7	0.0467	expression	de mala gana	covost:xpair:189883 covost:xpair:101555 covost:xpair:193614
+1517	de mala gana	7	7	0.0467	expression	de mala gana|	covost:xpair:189883 covost:xpair:101555 covost:xpair:193614
 1518	deduir	7	13	0.0467	alignment	deduir dedueix dedueixo	covost:xpair:204703 covost:xpair:104604 covost:xpair:95868
 1519	definitivament	7	18	0.0467	alignment	definitivament	covost:xpair:94775 covost:xpair:296988 covost:xpair:296767
 1520	delicadesa	7	9	0.0467	alignment	delicadesa delicadeses	covost:xpair:294550 covost:xpair:125369 covost:xpair:137771
@@ -1380,7 +1380,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1650	romanent	7	7	0.0467	alignment	romanent romanents	covost:xpair:185394 covost:xpair:3078 covost:xpair:205147
 1651	round	7	7	0.0467	alignment	round	covost:xpair:219425 covost:xpair:245692 covost:xpair:101266
 1652	ru	7	7	0.0467	alignment	ru	covost:xpair:159999 covost:xpair:131535 globalvoices:xpair:335931
-1653	saber fer	7	9	0.0467	expression	sap fer sap fa sé fer sabrà fer saber fet	covost:xpair:2920 covost:xpair:18370 covost:xpair:4525
+1653	saber fer	7	9	0.0467	expression	sap fer|sap fa|sé fer|sabrà fer|saber fet|	covost:xpair:2920 covost:xpair:18370 covost:xpair:4525
 1654	saldo	7	7	0.0467	alignment	saldo	covost:xpair:13560 covost:xpair:64961 covost:xpair:229825
 1655	saxo	7	7	0.0467	alignment	saxo	covost:xpair:92745 covost:xpair:176097 covost:xpair:78936
 1656	shell	7	7	0.0467	alignment	shell	covost:xpair:217253 covost:xpair:199054 covost:xpair:175820
@@ -1404,7 +1404,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1674	vincular	7	25	0.0467	alignment	vinculat vinculada vincula vinculant vinculades	covost:xpair:281748 covost:xpair:307063 covost:xpair:331425
 1675	visionar	7	7	0.0467	alignment	vision	covost:xpair:198976 covost:xpair:277336 covost:xpair:137099
 1676	xili	7	7	0.0467	alignment	xili xilis	covost:xpair:177849 covost:xpair:248695 covost:xpair:205140
-1677	"terra ferma"	6	6	0.0400	expression	terra ferma	covost:xpair:127680 covost:xpair:189902 covost:xpair:47326
+1677	"terra ferma"	6	6	0.0400	expression	terra ferma|	covost:xpair:127680 covost:xpair:189902 covost:xpair:47326
 1678	abocar	6	25	0.0400	alignment	aboca aboqueu abocant aboquen abocar	covost:xpair:332194 covost:xpair:194996 covost:xpair:137288
 1679	accent	6	30	0.0400	alignment	accent accents	covost:xpair:46867 covost:xpair:58774 covost:xpair:181205
 1680	aclaparador	6	19	0.0400	alignment	aclaparador aclaparadores aclaparadora aclaparadors	covost:xpair:193594 covost:xpair:200693 covost:xpair:306705
@@ -1472,7 +1472,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1742	crugia	6	6	0.0400	alignment	crugies	covost:xpair:51023 covost:xpair:62537 covost:xpair:47950
 1743	culminant	6	8	0.0400	alignment	culminant	covost:xpair:29678 covost:xpair:47522 covost:xpair:206502
 1744	dal	6	6	0.0400	alignment	dal	covost:xpair:316278 covost:xpair:50370 covost:xpair:148993
-1745	de luxe	6	18	0.0400	expression	de luxe de luxes	covost:xpair:174185 covost:xpair:189671 covost:xpair:81036
+1745	de luxe	6	18	0.0400	expression	de luxe|de luxes|	covost:xpair:174185 covost:xpair:189671 covost:xpair:81036
 1746	debatre	6	22	0.0400	alignment	debatre debatut debatuda debatent debaten	covost:xpair:138572 covost:xpair:114060 covost:xpair:118975
 1747	debutar	6	27	0.0400	alignment	debutar debutant debuta	covost:xpair:154472 covost:xpair:189727 covost:xpair:266737
 1748	dee	6	6	0.0400	alignment	dee	covost:xpair:199614 covost:xpair:152290 covost:xpair:117909
@@ -1625,7 +1625,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1895	oscil·lar	6	13	0.0400	alignment	oscil·lant oscil·laven oscil·la	covost:xpair:227488 covost:xpair:332950 covost:xpair:14594
 1896	palmarès	6	6	0.0400	alignment	palmarès	covost:xpair:28964 covost:xpair:46022 covost:xpair:25209
 1897	pamflet	6	6	0.0400	alignment	pamflets pamflet	covost:xpair:123121 covost:xpair:29732 covost:xpair:83941
-1898	passar factura	6	6	0.0400	expression	passar factura	covost:xpair:79899 covost:xpair:210305 covost:xpair:104440
+1898	passar factura	6	6	0.0400	expression	passar factura|	covost:xpair:79899 covost:xpair:210305 covost:xpair:104440
 1899	pegmatites	6	6	0.0400	alignment	pegmatites	covost:xpair:41929 covost:xpair:278948 covost:xpair:65842
 1900	penya	6	6	0.0400	alignment	penya	covost:xpair:305 covost:xpair:288344 covost:xpair:199337
 1901	pepper	6	6	0.0400	alignment	pepper	covost:xpair:129254 covost:xpair:97186 covost:xpair:257145
@@ -1636,7 +1636,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1906	playoffs	6	6	0.0400	alignment	playoffs	covost:xpair:291742 covost:xpair:309553 covost:xpair:223626
 1907	plor	6	9	0.0400	alignment	plors plor	covost:xpair:206531 covost:xpair:22214 covost:xpair:2497
 1908	polir	6	16	0.0400	alignment	polit polir polida polint	covost:xpair:48319 covost:xpair:168544 covost:xpair:329031
-1909	portar a terme	6	15	0.0400	expression	porta a terme portar a terme portat a terme portaran a terme porti a terme	covost:xpair:281097 covost:xpair:254917 covost:xpair:54270
+1909	portar a terme	6	15	0.0400	expression	porta a terme|portar a terme|portat a terme|portaran a terme|porti a terme|	covost:xpair:281097 covost:xpair:254917 covost:xpair:54270
 1910	prades	6	8	0.0400	alignment	prades	covost:xpair:9282 covost:xpair:24246 covost:xpair:4388
 1911	preceptiu	6	6	0.0400	alignment	preceptiva preceptius	covost:xpair:55979 covost:xpair:56523 covost:xpair:30248
 1912	preescolar	6	8	0.0400	alignment	preescolar	covost:xpair:314663 globalvoices:xpair:337303 covost:xpair:166641
@@ -1701,8 +1701,8 @@ rank	head	gaps	occ	per1000	source	forms	examples
 1971	voladís	6	6	0.0400	alignment	voladissos voladís	covost:xpair:56844 covost:xpair:35645 covost:xpair:23504
 1972	zoom	6	6	0.0400	alignment	zoom	covost:xpair:290036 covost:xpair:167355 covost:xpair:106578
 1973	àlgid	6	6	0.0400	alignment	àlgid	covost:xpair:235265 covost:xpair:127227 covost:xpair:171918
-1974	Timor Oriental	5	5	0.0333	expression	timor oriental	covost:xpair:28022 covost:xpair:284795 covost:xpair:288685
-1975	a dues	5	31	0.0333	expression	a dues	covost:xpair:73488 covost:xpair:44274 covost:xpair:30152
+1974	Timor Oriental	5	5	0.0333	expression	timor oriental|	covost:xpair:28022 covost:xpair:284795 covost:xpair:288685
+1975	a dues	5	31	0.0333	expression	a dues|	covost:xpair:73488 covost:xpair:44274 covost:xpair:30152
 1976	absoldre	5	14	0.0333	alignment	absolt absoldre absolts	covost:xpair:218108 covost:xpair:66876 covost:xpair:321868
 1977	accidentar	5	7	0.0333	alignment	accidentat accidentada	covost:xpair:93770 covost:xpair:13322 covost:xpair:236430
 1978	acidar	5	5	0.0333	alignment	acid	covost:xpair:244624 covost:xpair:186466 covost:xpair:292833
@@ -1928,12 +1928,12 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2198	lacar	5	7	0.0333	alignment	lac lacada	covost:xpair:146731 covost:xpair:116052 covost:xpair:275984
 2199	lamentablement	5	5	0.0333	alignment	lamentablement	covost:xpair:240938 covost:xpair:240182 covost:xpair:2356
 2200	lamentar	5	18	0.0333	alignment	lamentar lamentava lamenta lamento lamentant	covost:xpair:136117 covost:xpair:200597 covost:xpair:203038
-2201	lateral dret	5	6	0.0333	expression	lateral dret	covost:xpair:33018 covost:xpair:323199 covost:xpair:207555
+2201	lateral dret	5	6	0.0333	expression	lateral dret|	covost:xpair:33018 covost:xpair:323199 covost:xpair:207555
 2202	latham	5	5	0.0333	alignment	latham	covost:xpair:285994 covost:xpair:291410 covost:xpair:150609
 2203	latència	5	5	0.0333	alignment	latència	covost:xpair:155186 covost:xpair:228156 covost:xpair:250395
 2204	llebre	5	19	0.0333	alignment	llebre llebres	covost:xpair:248709 covost:xpair:75231 covost:xpair:174740
 2205	lleure	5	13	0.0333	alignment	lleure	covost:xpair:330593 covost:xpair:236032 covost:xpair:332237
-2206	llibre electrònic	5	6	0.0333	expression	llibre electrònic llibres electrònics	covost:xpair:61797 covost:xpair:192619 covost:xpair:150315
+2206	llibre electrònic	5	6	0.0333	expression	llibre electrònic|llibres electrònics|	covost:xpair:61797 covost:xpair:192619 covost:xpair:150315
 2207	longitudinals	5	5	0.0333	alignment	longitudinals	covost:xpair:246771 covost:xpair:17469 covost:xpair:220447
 2208	maig	5	7	0.0333	alignment	maig	covost:xpair:66094 covost:xpair:14990 covost:xpair:63168
 2209	maleir	5	17	0.0333	alignment	maleït maleïda maleïdes maleir	covost:xpair:332708 covost:xpair:103434 covost:xpair:320637
@@ -1970,7 +1970,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2240	perdiu	5	11	0.0333	alignment	perdiu perdius	covost:xpair:8042 covost:xpair:58991 covost:xpair:153974
 2241	pertinença	5	10	0.0333	alignment	pertinença pertinences	covost:xpair:142579 covost:xpair:12731 covost:xpair:237762
 2242	pesquer	5	7	0.0333	alignment	pesquer pesquers pesqueres	covost:xpair:188283 covost:xpair:3870 covost:xpair:29869
-2243	petit grup	5	16	0.0333	expression	petit grup petits grups	covost:xpair:143057 covost:xpair:103817 covost:xpair:294421
+2243	petit grup	5	16	0.0333	expression	petit grup|petits grups|	covost:xpair:143057 covost:xpair:103817 covost:xpair:294421
 2244	ping	5	5	0.0333	alignment	ping	covost:xpair:206370 covost:xpair:245175 covost:xpair:266442
 2245	planificar	5	33	0.0333	alignment	planificar planificat planificada planificades planificats	covost:xpair:190906 covost:xpair:19106 covost:xpair:299404
 2246	pole	5	5	0.0333	alignment	pole	covost:xpair:192339 covost:xpair:173031 covost:xpair:299357
@@ -2097,9 +2097,9 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2367	welch	5	5	0.0333	alignment	welch	covost:xpair:104911 covost:xpair:118439 covost:xpair:312831
 2368	whig	5	5	0.0333	alignment	whig	covost:xpair:144954 covost:xpair:311520 covost:xpair:256192
 2369	wight	5	5	0.0333	alignment	wight	covost:xpair:263029 covost:xpair:323015 covost:xpair:185595
-2370	xarxa neuronal	5	5	0.0333	expression	xarxes neuronals xarxa neuronal	covost:xpair:88288 covost:xpair:119137 covost:xpair:229782
+2370	xarxa neuronal	5	5	0.0333	expression	xarxes neuronals|xarxa neuronal|	covost:xpair:88288 covost:xpair:119137 covost:xpair:229782
 2371	zen	5	5	0.0333	alignment	zen	covost:xpair:162220 covost:xpair:205627 covost:xpair:242178
-2372	Sierra Leone	4	4	0.0267	expression	sierra leone	covost:xpair:318634 globalvoices:xpair:338805 globalvoices:xpair:336969
+2372	Sierra Leone	4	4	0.0267	expression	sierra leone|	covost:xpair:318634 globalvoices:xpair:338805 globalvoices:xpair:336969
 2373	abarrotar	4	4	0.0267	alignment	abarrotades abarrotada	covost:xpair:124570 covost:xpair:78479 covost:xpair:102288
 2374	abella	4	14	0.0267	alignment	abella	covost:xpair:39195 covost:xpair:44669 covost:xpair:24933
 2375	abeurador	4	7	0.0267	alignment	abeurador abeuradors	covost:xpair:214146 covost:xpair:124586 covost:xpair:77989
@@ -2262,7 +2262,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2532	docent	4	19	0.0267	alignment	docent docents	covost:xpair:58751 covost:xpair:201637 covost:xpair:52233
 2533	documentalment	4	4	0.0267	alignment	documentalment	covost:xpair:13470 covost:xpair:1602 covost:xpair:15899
 2534	dodo	4	4	0.0267	alignment	dodo	covost:xpair:262769 covost:xpair:218118 covost:xpair:205081
-2535	donar fe	4	4	0.0267	expression	done fe donen fe	covost:xpair:69697 covost:xpair:22852 covost:xpair:57436
+2535	donar fe	4	4	0.0267	expression	done fe|donen fe|	covost:xpair:69697 covost:xpair:22852 covost:xpair:57436
 2536	dovella	4	14	0.0267	alignment	dovelles dovella	covost:xpair:7638 covost:xpair:90281 covost:xpair:56704
 2537	dovellat	4	6	0.0267	alignment	dovellat dovellada	covost:xpair:66263 covost:xpair:34838 covost:xpair:67389
 2538	downing	4	4	0.0267	alignment	downing	covost:xpair:144858 covost:xpair:218182 covost:xpair:103673
@@ -2281,7 +2281,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2551	embarcador	4	4	0.0267	alignment	embarcador	covost:xpair:22671 covost:xpair:275264 covost:xpair:45272
 2552	emfatitzar	4	11	0.0267	alignment	emfatitza emfatitzar emfatitzen emfatitzava	covost:xpair:284092 covost:xpair:152719 covost:xpair:325655
 2553	emigrant	4	11	0.0267	alignment	emigrants emigrant	covost:xpair:157452 covost:xpair:148369 covost:xpair:190691
-2554	en antena	4	4	0.0267	expression	en antena	covost:xpair:62190 covost:xpair:218061 covost:xpair:230705
+2554	en antena	4	4	0.0267	expression	en antena|	covost:xpair:62190 covost:xpair:218061 covost:xpair:230705
 2555	encaix	4	4	0.0267	alignment	encaix	covost:xpair:267331 covost:xpair:39413 covost:xpair:221367
 2556	endemisme	4	4	0.0267	alignment	endemisme	covost:xpair:267635 covost:xpair:31627 covost:xpair:199363
 2557	endur	4	4	0.0267	alignment	endur	covost:xpair:314443 covost:xpair:251373 covost:xpair:274979
@@ -2318,7 +2318,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2588	estiuejants	4	4	0.0267	alignment	estiuejants	covost:xpair:198088 covost:xpair:109530 covost:xpair:176116
 2589	estremir	4	4	0.0267	alignment	estremir	covost:xpair:118862 covost:xpair:107428 covost:xpair:299291
 2590	estrena	4	25	0.0267	alignment	estrena	covost:xpair:68130 covost:xpair:139871 covost:xpair:277503
-2591	estudis de grau	4	5	0.0267	expression	estudis de grau	covost:xpair:86498 covost:xpair:256627 covost:xpair:52707
+2591	estudis de grau	4	5	0.0267	expression	estudis de grau|	covost:xpair:86498 covost:xpair:256627 covost:xpair:52707
 2592	etcètera	4	4	0.0267	alignment	etcètera	covost:xpair:51541 covost:xpair:66514 covost:xpair:38244
 2593	exalumne	4	4	0.0267	alignment	exalumne	covost:xpair:129711 covost:xpair:211896 covost:xpair:248806
 2594	excessiu	4	19	0.0267	alignment	excessiva excessiu excessius	covost:xpair:284174 covost:xpair:255821 covost:xpair:143201
@@ -2502,7 +2502,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2772	patinet	4	6	0.0267	alignment	patinet patinets	covost:xpair:278504 covost:xpair:201470 covost:xpair:278321
 2773	patronat	4	4	0.0267	alignment	patronat	covost:xpair:49455 covost:xpair:172549 covost:xpair:165352
 2774	pelar	4	16	0.0267	alignment	pela peleu pele pelada pelar	covost:xpair:103908 covost:xpair:65284 covost:xpair:113751
-2775	per poc	4	4	0.0267	expression	per poc	covost:xpair:257842 covost:xpair:203562 covost:xpair:330153
+2775	per poc	4	4	0.0267	expression	per poc|	covost:xpair:257842 covost:xpair:203562 covost:xpair:330153
 2776	pera	4	16	0.0267	alignment	peres pera	covost:xpair:58700 covost:xpair:113086 covost:xpair:173036
 2777	pergamí	4	6	0.0267	alignment	pergamí pergamins	covost:xpair:84106 covost:xpair:114806 covost:xpair:30579
 2778	persiana	4	6	0.0267	alignment	persianes persiana	covost:xpair:294615 covost:xpair:81730 covost:xpair:104977
@@ -2520,7 +2520,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2790	plantilla	4	16	0.0267	alignment	plantilla plantilles	covost:xpair:77223 covost:xpair:72526 covost:xpair:131169
 2791	plenament	4	13	0.0267	alignment	plenament	covost:xpair:34417 covost:xpair:330512 covost:xpair:236115
 2792	plum	4	4	0.0267	alignment	plum	covost:xpair:232359 covost:xpair:283300 covost:xpair:313282
-2793	poc a poc	4	4	0.0267	expression	poc a poc	covost:xpair:271839 covost:xpair:262426 covost:xpair:268618
+2793	poc a poc	4	4	0.0267	expression	poc a poc|	covost:xpair:271839 covost:xpair:262426 covost:xpair:268618
 2794	poetessa	4	4	0.0267	alignment	poetessa	covost:xpair:161593 covost:xpair:198666 covost:xpair:200941
 2795	polivalent	4	4	0.0267	alignment	polivalent	covost:xpair:194632 covost:xpair:244816 covost:xpair:93534
 2796	pollet	4	9	0.0267	alignment	pollets	covost:xpair:188245 covost:xpair:178603 covost:xpair:6482
@@ -2531,7 +2531,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2801	presencial	4	4	0.0267	alignment	presencial presencials	covost:xpair:15393 covost:xpair:68496 covost:xpair:68669
 2802	prest	4	5	0.0267	alignment	prest	covost:xpair:67881 covost:xpair:19135 covost:xpair:60160
 2803	prestatgeria	4	4	0.0267	alignment	prestatgeria	covost:xpair:191238 covost:xpair:103055 covost:xpair:283482
-2804	primer temps	4	4	0.0267	expression	primers temps	covost:xpair:29863 covost:xpair:324130 covost:xpair:297478
+2804	primer temps	4	4	0.0267	expression	primers temps|	covost:xpair:29863 covost:xpair:324130 covost:xpair:297478
 2805	privació	4	4	0.0267	alignment	privació privacions	covost:xpair:35741 covost:xpair:219061 covost:xpair:26712
 2806	privilegiat	4	10	0.0267	alignment	privilegiat privilegiats privilegiada privilegiades	covost:xpair:244833 covost:xpair:110350 covost:xpair:221474
 2807	problemàtic	4	15	0.0267	alignment	problemàtic problemàtiques problemàtics	covost:xpair:242407 covost:xpair:222702 covost:xpair:127504
@@ -2677,7 +2677,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2947	toro	4	13	0.0267	alignment	toro	covost:xpair:127937 covost:xpair:256458 covost:xpair:222262
 2948	torçar	4	5	0.0267	alignment	torçat torçar	covost:xpair:221562 covost:xpair:191026 covost:xpair:78724
 2949	towns	4	4	0.0267	alignment	towns	covost:xpair:112572 covost:xpair:251850 covost:xpair:289783
-2950	tracció davantera	4	4	0.0267	expression	tracció davantera	covost:xpair:99317 covost:xpair:209789 covost:xpair:155442
+2950	tracció davantera	4	4	0.0267	expression	tracció davantera|	covost:xpair:99317 covost:xpair:209789 covost:xpair:155442
 2951	tranquil·litat	4	4	0.0267	alignment	tranquil·litat	covost:xpair:82718 covost:xpair:10248 covost:xpair:81107
 2952	transportistes	4	4	0.0267	alignment	transportistes	covost:xpair:271743 covost:xpair:180797 covost:xpair:158818
 2953	traçar	4	11	0.0267	alignment	traçar traçades traçada	covost:xpair:228587 covost:xpair:134110 covost:xpair:67288
@@ -2717,8 +2717,8 @@ rank	head	gaps	occ	per1000	source	forms	examples
 2987	yvonne	4	4	0.0267	alignment	yvonne	covost:xpair:273646 covost:xpair:100413 covost:xpair:327728
 2988	íntim	4	21	0.0267	alignment	íntim íntima íntims	covost:xpair:117419 globalvoices:xpair:333542 covost:xpair:287134
 2989	òxid	4	22	0.0267	alignment	òxid òxids	covost:xpair:151485 covost:xpair:26657 covost:xpair:326067
-2990	a grans trets	3	3	0.0200	expression	a grans trets	covost:xpair:5456 covost:xpair:235098 covost:xpair:155593
-2991	a mitjan	3	13	0.0200	expression	a mitjan	covost:xpair:9531 covost:xpair:56779 covost:xpair:24333
+2990	a grans trets	3	3	0.0200	expression	a grans trets|	covost:xpair:5456 covost:xpair:235098 covost:xpair:155593
+2991	a mitjan	3	13	0.0200	expression	a mitjan|	covost:xpair:9531 covost:xpair:56779 covost:xpair:24333
 2992	abandó	3	6	0.0200	alignment	abandó	covost:xpair:56837 covost:xpair:34896 globalvoices:xpair:336169
 2993	abastament	3	5	0.0200	alignment	abastament	covost:xpair:141783 covost:xpair:145629 covost:xpair:141913
 2994	abatre	3	8	0.0200	alignment	abatut abatre	covost:xpair:93299 globalvoices:xpair:336953 covost:xpair:150524
@@ -2750,7 +2750,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3020	aguirre	3	3	0.0200	alignment	aguirre	covost:xpair:185144 covost:xpair:317872 covost:xpair:97721
 3021	agutzils	3	3	0.0200	alignment	agutzils	covost:xpair:266572 covost:xpair:204849 covost:xpair:149152
 3022	aiguardent	3	6	0.0200	alignment	aiguardent	covost:xpair:59247 covost:xpair:56166 covost:xpair:72134
-3023	aigües termals	3	4	0.0200	expression	aigües termals	covost:xpair:265813 covost:xpair:158245 covost:xpair:156897
+3023	aigües termals	3	4	0.0200	expression	aigües termals|	covost:xpair:265813 covost:xpair:158245 covost:xpair:156897
 3024	ajornar	3	4	0.0200	alignment	ajornar	covost:xpair:314976 covost:xpair:53681 covost:xpair:16300
 3025	ajust	3	7	0.0200	alignment	ajust ajusts	covost:xpair:309296 covost:xpair:197528 covost:xpair:120972
 3026	aka	3	3	0.0200	alignment	aka	covost:xpair:232916 covost:xpair:312367 covost:xpair:241816
@@ -2865,7 +2865,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3135	camioneta	3	6	0.0200	alignment	camioneta	covost:xpair:202601 covost:xpair:117902 covost:xpair:30138
 3136	camionetes	3	3	0.0200	alignment	camionetes	covost:xpair:247482 covost:xpair:218846 covost:xpair:24615
 3137	camussa	3	3	0.0200	alignment	camussa	covost:xpair:185387 covost:xpair:321672 covost:xpair:143767
-3138	camí ral	3	4	0.0200	expression	camí ral	covost:xpair:41750 covost:xpair:3504 covost:xpair:35072
+3138	camí ral	3	4	0.0200	expression	camí ral|	covost:xpair:41750 covost:xpair:3504 covost:xpair:35072
 3139	caneló	3	3	0.0200	alignment	canelons caneló	covost:xpair:17992 covost:xpair:14902 covost:xpair:3096
 3140	cantoner	3	9	0.0200	alignment	cantoner cantoners cantonera	covost:xpair:67673 covost:xpair:45520 covost:xpair:8221
 3141	capcer	3	3	0.0200	alignment	capcer	covost:xpair:4816 covost:xpair:46410 covost:xpair:72162
@@ -2972,15 +2972,15 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3242	còmput	3	3	0.0200	alignment	còmput	covost:xpair:65313 covost:xpair:53370 covost:xpair:100754
 3243	dacis	3	3	0.0200	alignment	dacis	covost:xpair:266963 covost:xpair:61235 covost:xpair:186436
 3244	dalits	3	3	0.0200	alignment	dalits	covost:xpair:242894 globalvoices:xpair:334071 globalvoices:xpair:334076
-3245	de pedra picada	3	8	0.0200	expression	de pedra picada	covost:xpair:57076 covost:xpair:46636 covost:xpair:5997
+3245	de pedra picada	3	8	0.0200	expression	de pedra picada|	covost:xpair:57076 covost:xpair:46636 covost:xpair:5997
 3246	decatleta	3	3	0.0200	alignment	decatleta	covost:xpair:107339 covost:xpair:182507 covost:xpair:237327
 3247	decaure	3	4	0.0200	alignment	decaient decaiguda decaure	covost:xpair:195825 globalvoices:xpair:337141 covost:xpair:85341
 3248	decent	3	3	0.0200	alignment	decent	covost:xpair:124718 covost:xpair:64219 covost:xpair:17938
 3249	decreixent	3	6	0.0200	alignment	decreixent decreixents	covost:xpair:22904 covost:xpair:26806 covost:xpair:21554
-3250	defensa central	3	5	0.0200	expression	defensa central	covost:xpair:323199 covost:xpair:85246 covost:xpair:243442
+3250	defensa central	3	5	0.0200	expression	defensa central|	covost:xpair:323199 covost:xpair:85246 covost:xpair:243442
 3251	defugir	3	3	0.0200	alignment	defugir	covost:xpair:289270 covost:xpair:311972 globalvoices:xpair:334962
 3252	deirdre	3	3	0.0200	alignment	deirdre	covost:xpair:216344 covost:xpair:229192 covost:xpair:289737
-3253	deixar de banda	3	8	0.0200	expression	deixar de banda deixa de banda deixant de banda	covost:xpair:112019 covost:xpair:73682 globalvoices:xpair:333795
+3253	deixar de banda	3	8	0.0200	expression	deixar de banda|deixa de banda|deixant de banda|	covost:xpair:112019 covost:xpair:73682 globalvoices:xpair:333795
 3254	deliberar	3	10	0.0200	alignment	deliberada deliberar deliberades	covost:xpair:207434 covost:xpair:202681 covost:xpair:310212
 3255	delight	3	3	0.0200	alignment	delight	covost:xpair:106150 covost:xpair:158333 covost:xpair:315923
 3256	desafortunat	3	9	0.0200	alignment	desafortunat desafortunada	covost:xpair:291922 covost:xpair:169475 globalvoices:xpair:337989
@@ -3022,7 +3022,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3292	ebenista	3	3	0.0200	alignment	ebenista	covost:xpair:48448 covost:xpair:76106 covost:xpair:314014
 3293	eclesiàstic	3	19	0.0200	alignment	eclesiàstica eclesiàstic eclesiàstiques eclesiàstics	covost:xpair:150108 covost:xpair:38000 covost:xpair:245820
 3294	educacional	3	3	0.0200	alignment	educacional	covost:xpair:321048 covost:xpair:66839 covost:xpair:33097
-3295	educació infantil	3	5	0.0200	expression	educació infantil	covost:xpair:302143 covost:xpair:153946 covost:xpair:193916
+3295	educació infantil	3	5	0.0200	expression	educació infantil|	covost:xpair:302143 covost:xpair:153946 covost:xpair:193916
 3296	ejectives	3	3	0.0200	alignment	ejectives	covost:xpair:248949 covost:xpair:229231 covost:xpair:197942
 3297	ela	3	3	0.0200	alignment	ela	covost:xpair:106200 covost:xpair:91792 covost:xpair:310751
 3298	elder	3	3	0.0200	alignment	elder	covost:xpair:196306 covost:xpair:200722 covost:xpair:297234
@@ -3036,8 +3036,8 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3306	emissor	3	4	0.0200	alignment	emissor emissors	covost:xpair:223379 covost:xpair:1794 covost:xpair:111394
 3307	emotiu	3	5	0.0200	alignment	emotiu emotiva	globalvoices:xpair:338413 covost:xpair:182008 covost:xpair:176637
 3308	emprenedor	3	11	0.0200	alignment	emprenedors emprenedor emprenedores	covost:xpair:321493 covost:xpair:158429 covost:xpair:267734
-3309	en extrem	3	9	0.0200	expression	seu extrem en extrem	covost:xpair:282479 covost:xpair:277403 covost:xpair:278733
-3310	en poques paraules	3	5	0.0200	expression	en poques paraules	covost:xpair:328919 covost:xpair:278974 covost:xpair:194556
+3309	en extrem	3	9	0.0200	expression	seu extrem|en extrem|	covost:xpair:282479 covost:xpair:277403 covost:xpair:278733
+3310	en poques paraules	3	5	0.0200	expression	en poques paraules|	covost:xpair:328919 covost:xpair:278974 covost:xpair:194556
 3311	encastar	3	3	0.0200	alignment	encastada encastades	covost:xpair:318537 covost:xpair:65226 covost:xpair:7778
 3312	enciam	3	4	0.0200	alignment	enciams enciam	covost:xpair:79276 covost:xpair:60554 covost:xpair:151651
 3313	encisador	3	4	0.0200	alignment	encisador encisadors	covost:xpair:106193 covost:xpair:80868 covost:xpair:230654
@@ -3083,7 +3083,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3353	esglaó	3	11	0.0200	alignment	esglaons esglaó	covost:xpair:243301 covost:xpair:181933 covost:xpair:9078
 3354	esmenar	3	3	0.0200	alignment	esmenar esmenat	covost:xpair:51364 covost:xpair:164643 covost:xpair:13756
 3355	esotèrics	3	3	0.0200	alignment	esotèrics	covost:xpair:39736 covost:xpair:270886 covost:xpair:139903
-3356	espai aeri	3	3	0.0200	expression	espai aeri	covost:xpair:199393 covost:xpair:128835 globalvoices:xpair:336640
+3356	espai aeri	3	3	0.0200	expression	espai aeri|	covost:xpair:199393 covost:xpair:128835 globalvoices:xpair:336640
 3357	esparver	3	6	0.0200	alignment	esparver esparvers	covost:xpair:74758 covost:xpair:74947 covost:xpair:23162
 3358	especulador	3	3	0.0200	alignment	especulador	covost:xpair:315609 covost:xpair:274871 covost:xpair:189702
 3359	especular	3	11	0.0200	alignment	especula especulat especular especulen	covost:xpair:313314 covost:xpair:9384 covost:xpair:5014
@@ -3105,7 +3105,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3375	estoig	3	4	0.0200	alignment	estoig estoigs	covost:xpair:221706 covost:xpair:261272 covost:xpair:307983
 3376	estrat	3	11	0.0200	alignment	estrats estrat	globalvoices:xpair:337888 covost:xpair:31590 covost:xpair:117711
 3377	estrògens	3	3	0.0200	alignment	estrògens	covost:xpair:239393 covost:xpair:84748 covost:xpair:316782
-3378	estudis universitaris	3	4	0.0200	expression	estudis universitaris	covost:xpair:99180 covost:xpair:13301 covost:xpair:222417
+3378	estudis universitaris	3	4	0.0200	expression	estudis universitaris|	covost:xpair:99180 covost:xpair:13301 covost:xpair:222417
 3379	esvelt	3	10	0.0200	alignment	esvelts esvelt esvelta	covost:xpair:308294 covost:xpair:146788 globalvoices:xpair:338633
 3380	etern	3	19	0.0200	alignment	etern eterna eterns	covost:xpair:129109 covost:xpair:128501 covost:xpair:144138
 3381	eufòric	3	3	0.0200	alignment	eufòric	covost:xpair:106631 covost:xpair:180752 covost:xpair:283275
@@ -3137,7 +3137,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3407	fast	3	3	0.0200	alignment	fast	covost:xpair:120865 covost:xpair:146450 globalvoices:xpair:335781
 3408	fecunditat	3	3	0.0200	alignment	fecunditat	covost:xpair:96784 covost:xpair:286380 covost:xpair:209533
 3409	fel	3	4	0.0200	alignment	fel	covost:xpair:72330 covost:xpair:52191 covost:xpair:8798
-3410	fer soroll	3	7	0.0200	expression	fa soroll fer soroll fer sorolls faci soroll	covost:xpair:66619 covost:xpair:3038 covost:xpair:300127
+3410	fer soroll	3	7	0.0200	expression	fa soroll|fer soroll|fer sorolls|faci soroll|	covost:xpair:66619 covost:xpair:3038 covost:xpair:300127
 3411	fermall	3	6	0.0200	alignment	fermall fermalls	covost:xpair:131659 covost:xpair:161032 covost:xpair:81749
 3412	festejar	3	4	0.0200	alignment	festejant festejar festeja	covost:xpair:8838 covost:xpair:56650 covost:xpair:71382
 3413	fibració	3	3	0.0200	alignment	fibració	covost:xpair:169691 covost:xpair:99978
@@ -3310,7 +3310,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3580	laguerre	3	3	0.0200	alignment	laguerre	covost:xpair:97752 covost:xpair:91892 covost:xpair:181203
 3581	lansdowne	3	3	0.0200	alignment	lansdowne	covost:xpair:270011 covost:xpair:321179 covost:xpair:196785
 3582	latent	3	4	0.0200	alignment	latent	covost:xpair:290205 covost:xpair:39936 covost:xpair:14319
-3583	lateral esquerre	3	8	0.0200	expression	lateral esquerra lateral esquerre laterals esquerres	covost:xpair:121692 covost:xpair:62229 covost:xpair:3808
+3583	lateral esquerre	3	8	0.0200	expression	lateral esquerra|lateral esquerre|laterals esquerres|	covost:xpair:121692 covost:xpair:62229 covost:xpair:3808
 3584	le	3	3	0.0200	alignment	le	covost:xpair:116307 covost:xpair:183423 covost:xpair:240314
 3585	lead	3	3	0.0200	alignment	lead	covost:xpair:245983 covost:xpair:325319
 3586	learning	3	3	0.0200	alignment	learning	covost:xpair:159190 covost:xpair:103414 covost:xpair:271735
@@ -3367,10 +3367,10 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3637	masoveria	3	3	0.0200	alignment	masoveria	covost:xpair:9177 covost:xpair:18807 covost:xpair:43469
 3638	match	3	3	0.0200	alignment	match	covost:xpair:167947 covost:xpair:232491 covost:xpair:197567
 3639	mckean	3	3	0.0200	alignment	mckean	covost:xpair:207228 covost:xpair:182868 covost:xpair:286730
-3640	mecànica de joc	3	3	0.0200	expression	mecànica de joc	covost:xpair:287702 covost:xpair:314344 covost:xpair:290202
+3640	mecànica de joc	3	3	0.0200	expression	mecànica de joc|	covost:xpair:287702 covost:xpair:314344 covost:xpair:290202
 3641	megàfon	3	3	0.0200	alignment	megàfon	covost:xpair:306401 covost:xpair:204845 covost:xpair:80969
 3642	memorials	3	3	0.0200	alignment	memorials	covost:xpair:63047 covost:xpair:222324 covost:xpair:125653
-3643	memòria intermèdia	3	3	0.0200	expression	memòria intermèdia	covost:xpair:96786 covost:xpair:281375 covost:xpair:232798
+3643	memòria intermèdia	3	3	0.0200	expression	memòria intermèdia|	covost:xpair:96786 covost:xpair:281375 covost:xpair:232798
 3644	menció	3	20	0.0200	alignment	menció mencions	covost:xpair:117358 covost:xpair:279224 covost:xpair:222547
 3645	menester	3	3	0.0200	alignment	menester	covost:xpair:16748 covost:xpair:62385 covost:xpair:15173
 3646	menjada	3	3	0.0200	alignment	menjada	covost:xpair:105063 covost:xpair:58915 covost:xpair:119928
@@ -3411,7 +3411,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3681	myspace	3	3	0.0200	alignment	myspace	covost:xpair:178165 covost:xpair:240853 covost:xpair:266385
 3682	màfia	3	7	0.0200	alignment	màfia	covost:xpair:273125 covost:xpair:81718 covost:xpair:328888
 3683	mànega	3	19	0.0200	alignment	mànega mànegues	covost:xpair:23659 covost:xpair:167048 covost:xpair:142872
-3684	màxim golejador	3	3	0.0200	expression	màxim golejador	covost:xpair:125439 covost:xpair:40659 covost:xpair:96117
+3684	màxim golejador	3	3	0.0200	expression	màxim golejador|	covost:xpair:125439 covost:xpair:40659 covost:xpair:96117
 3685	nano	3	11	0.0200	alignment	nana nanes nanos	covost:xpair:294883 covost:xpair:309290 covost:xpair:209036
 3686	nap	3	7	0.0200	alignment	nap naps	covost:xpair:66545 covost:xpair:66308 covost:xpair:322952
 3687	neoprè	3	5	0.0200	alignment	neoprè	covost:xpair:195388 covost:xpair:288479 covost:xpair:246454
@@ -3442,7 +3442,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3712	ornamentar	3	3	0.0200	alignment	ornamentades ornamentat	covost:xpair:51047 covost:xpair:292743 covost:xpair:8183
 3713	oïda	3	9	0.0200	alignment	oïda oïdes	covost:xpair:178822 covost:xpair:153412 covost:xpair:217904
 3714	padilla	3	3	0.0200	alignment	padilla	covost:xpair:184746 covost:xpair:144681 globalvoices:xpair:333019
-3715	palanca de control	3	3	0.0200	expression	palanca de control	covost:xpair:331021 covost:xpair:326613 covost:xpair:207737
+3715	palanca de control	3	3	0.0200	expression	palanca de control|	covost:xpair:331021 covost:xpair:326613 covost:xpair:207737
 3716	panchayat	3	3	0.0200	alignment	panchayat	covost:xpair:255621 covost:xpair:156951 covost:xpair:276001
 3717	panxa	3	12	0.0200	alignment	panxa	covost:xpair:142282 covost:xpair:115128
 3718	paracaigudes	3	11	0.0200	alignment	paracaigudes	covost:xpair:191149 covost:xpair:104865 covost:xpair:214639
@@ -3525,7 +3525,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3795	preuada	3	3	0.0200	alignment	preuada	covost:xpair:117951 covost:xpair:69504 covost:xpair:37447
 3796	preuat	3	3	0.0200	alignment	preuat	covost:xpair:135029 tatoeba:pair:4485 covost:xpair:273487
 3797	preuniversitari	3	3	0.0200	alignment	preuniversitari	covost:xpair:210265 covost:xpair:139463 covost:xpair:318458
-3798	primera línia	3	9	0.0200	expression	primera línia	covost:xpair:116713 covost:xpair:76785 covost:xpair:136067
+3798	primera línia	3	9	0.0200	expression	primera línia|	covost:xpair:116713 covost:xpair:76785 covost:xpair:136067
 3799	prioritari	3	3	0.0200	alignment	prioritari	covost:xpair:226874 covost:xpair:254599 covost:xpair:157875
 3800	proa	3	10	0.0200	alignment	proa	covost:xpair:244041 covost:xpair:303771 covost:xpair:130039
 3801	problemàtica	3	11	0.0200	alignment	problemàtica	covost:xpair:3047 covost:xpair:88248 globalvoices:xpair:334845
@@ -3639,7 +3639,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3909	ràpel	3	5	0.0200	alignment	ràpel	covost:xpair:215711 covost:xpair:183612 covost:xpair:113150
 3910	rítmic	3	17	0.0200	alignment	rítmica rítmic rítmiques	covost:xpair:273256 covost:xpair:31025 covost:xpair:147884
 3911	saba	3	7	0.0200	alignment	saba	covost:xpair:133756 covost:xpair:283491 covost:xpair:268318
-3912	sala de joc	3	5	0.0200	expression	sala de jocs sales de joc sales de jocs	covost:xpair:15362 covost:xpair:120450 covost:xpair:331408
+3912	sala de joc	3	5	0.0200	expression	sala de jocs|sales de joc|sales de jocs|	covost:xpair:15362 covost:xpair:120450 covost:xpair:331408
 3913	salar	3	6	0.0200	alignment	saleu	covost:xpair:60420 covost:xpair:67601 covost:xpair:18749
 3914	salat	3	16	0.0200	alignment	salada salat salats salades	covost:xpair:67601 covost:xpair:217142 covost:xpair:323179
 3915	saldar	3	3	0.0200	alignment	saldar	globalvoices:xpair:335652 covost:xpair:33541 covost:xpair:127975
@@ -3663,7 +3663,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 3933	senyoria	3	4	0.0200	alignment	senyoria	covost:xpair:281957 covost:xpair:184884 covost:xpair:37870
 3934	senzillament	3	18	0.0200	alignment	senzillament	covost:xpair:182748 covost:xpair:138889 covost:xpair:250631
 3935	sepulcral	3	3	0.0200	alignment	sepulcrals sepulcral	covost:xpair:291218 covost:xpair:9211 covost:xpair:286464
-3936	ser un gos	3	8	0.0200	expression	és un gos ser un gos era un gosset	covost:xpair:260301 covost:xpair:125619 covost:xpair:313636
+3936	ser un gos	3	8	0.0200	expression	és un gos|ser un gos|era un gosset|	covost:xpair:260301 covost:xpair:125619 covost:xpair:313636
 3937	seriosament	3	20	0.0200	alignment	seriosament	covost:xpair:191123 covost:xpair:81838 covost:xpair:164921
 3938	serpenteja	3	3	0.0200	alignment	serpenteja	covost:xpair:242807 covost:xpair:268460 covost:xpair:150634
 3939	serrar	3	3	0.0200	alignment	serrava serren	covost:xpair:149533 covost:xpair:3240 covost:xpair:165001
@@ -3739,7 +3739,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 4009	teló	3	6	0.0200	alignment	teló	covost:xpair:104391 covost:xpair:204801 covost:xpair:282341
 4010	temperamental	3	3	0.0200	alignment	temperamental	covost:xpair:115702 covost:xpair:116179 covost:xpair:161928
 4011	temàticament	3	3	0.0200	alignment	temàticament	covost:xpair:27693 covost:xpair:27097 covost:xpair:136297
-4012	tenir coneixement	3	9	0.0200	expression	té coneixement tenir coneixement té coneixements tenir coneixements tinc coneixement	covost:xpair:269686 covost:xpair:102342 covost:xpair:64448
+4012	tenir coneixement	3	9	0.0200	expression	té coneixement|tenir coneixement|té coneixements|tenir coneixements|tinc coneixement|	covost:xpair:269686 covost:xpair:102342 covost:xpair:64448
 4013	tenyir	3	6	0.0200	alignment	tenyit tenyir	covost:xpair:81737 covost:xpair:60190 covost:xpair:25587
 4014	termal	3	5	0.0200	alignment	termals termal	covost:xpair:312181 covost:xpair:329728 covost:xpair:236687
 4015	termenal	3	3	0.0200	alignment	termenal	covost:xpair:48399 covost:xpair:9378 covost:xpair:29854
@@ -3769,7 +3769,7 @@ rank	head	gaps	occ	per1000	source	forms	examples
 4039	trap	3	3	0.0200	alignment	trap	covost:xpair:130170 covost:xpair:320076 covost:xpair:298708
 4040	trava	3	3	0.0200	alignment	traves	covost:xpair:155467 covost:xpair:16437 covost:xpair:142515
 4041	travessia	3	6	0.0200	alignment	travessia	covost:xpair:117594 covost:xpair:78204 covost:xpair:138375
-4042	treball manual	3	4	0.0200	expression	treballs manuals	covost:xpair:32582 covost:xpair:24056 covost:xpair:154556
+4042	treball manual	3	4	0.0200	expression	treballs manuals|	covost:xpair:32582 covost:xpair:24056 covost:xpair:154556
 4043	tremolor	3	4	0.0200	alignment	tremolor tremolors	covost:xpair:36315 covost:xpair:852 globalvoices:xpair:338462
 4044	trencador	3	4	0.0200	alignment	trencador trencadora	covost:xpair:212946 covost:xpair:86641 covost:xpair:151447
 4045	tributari	3	7	0.0200	alignment	tributari tributaris	covost:xpair:52250 covost:xpair:49945 covost:xpair:222079
