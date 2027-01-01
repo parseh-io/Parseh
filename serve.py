@@ -11928,7 +11928,7 @@ def words_own_start():
     changed a book or a video."""
     import wordown
     wordown.start()
-    tasks.ENDED.append(wordown.shelf_changed)
+    tasks.AFTER_END.append(wordown.shelf_changed)
 
 
 START_AFTER_BIND = [
