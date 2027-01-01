@@ -88,8 +88,8 @@ waiting for a review, the drafts of the app. On the new computer, install %(name
 %(day_everything)s</div>
 <div class="actions"><button type="button" class="plain" data-load="everything"%(disabled)s>Load everything from a backup&hellip;</button>
 <label class="door"><input type="checkbox" data-replace%(disabled)s> <b>Replace</b> what is already here
-<span class="said">A book, a video, a document, a deck or a card deck already here is kept and named, unless this is
-ticked. Your Words get what they lack; with this ticked they become the backup&rsquo;s, and what was here is saved first. Your
+<span class="said">What is already here is kept and named, unless this is ticked. Your Words get what they lack;
+with this ticked they become the backup&rsquo;s, and what was here is saved first. Your
 settings are merged either way.</span></label></div>
 %(lock)s
 <div class="doing" data-said="everything" role="status"></div>
