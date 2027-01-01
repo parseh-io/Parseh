@@ -13,7 +13,7 @@ list, from the engine, the Words door or a build.
     on    = onlinedict.switched_on() / set_switch(on)  # "Look words up in online dictionaries", on by default
 
 An answer is one of
-    {"state": "entry", "entries": [{"headword", "pos", "senses": [{"definition", "labels", "examples"}]}], ...}
+    {"state": "entry", "entries": [{"headword", "pos", "senses": [{"definition", "labels", "examples", "examples_by"?}]}], ...}
     {"state": "list", "list": [{"headword", "path"}], ...}   a press on one asks for that one (Doha's matches)
     {"state": "absent", ...}       the dictionary has no such word: said so, and remembered for a day
     {"state": "unreadable", ...}   an answer the reader cannot read: said so, with the link; never guessed at
@@ -359,6 +359,14 @@ def _clean(s):
     return re.sub(r"\s+", " ", html.unescape(s or "")).strip()
 
 
+def _said_by(o, rd):
+    """The author of one example, "" where none is named: the row's `example_by` holds a name, or a list of records
+    each with its name under `example_by_name`."""
+    v = o.get(rd.get("example_by") or "") or ()
+    names = [(x.get(rd.get("example_by_name") or "") if isinstance(x, dict) else x) for x in (v if isinstance(v, (list, tuple)) else [v])]
+    return ", ".join(x for x in (_clean(str(n or "")) for n in names) if x)
+
+
 def read_json(text, rd):
     d = json.loads(text)
     if isinstance(d, dict) and rd.get("absent") in d:
@@ -375,12 +383,15 @@ def read_json(text, rd):
                 continue
             labels = [_clean(str(o.get(rd["label"]) or "")) for o in a.get(rd.get("labels") or "") or ()
                       if isinstance(o, dict)]
-            exs = []
+            exs, by = [], []
             for o in a.get(rd.get("examples") or "") or ():
                 t = _clean(str(o.get(rd["example"]) or ""))
                 if t:
                     exs.append(t)
+                    by.append(_said_by(o, rd))
             senses.append({"definition": df, "labels": [x for x in labels if x], "examples": exs})
+            if any(by):                     # who wrote each example, in the examples' order (a0.8.11)
+                senses[-1]["examples_by"] = by
         if hw and senses:
             out.append({"headword": hw, "pos": "", "senses": senses})
     return {"entries": out} if out else None
@@ -674,7 +685,8 @@ def as_entry(code, key, d, k=0):
             run, rest = opening_run(s["definition"], r.get("senses_open"))
             senses.append({"n": n, "definition": run, "citations": rest, "labels": s.get("labels") or [], "gov": "",
                            "examples": s.get("examples") or [],
-                           "cited": [{"text": x, "ref": "", "trans": ""} for x in s.get("examples") or ()],
+                           "cited": [{"text": x, "ref": (s.get("examples_by") or [""] * (m + 1))[m],
+                                      "trans": ""} for m, x in enumerate(s.get("examples") or ())],
                            "synonyms": [], "antonyms": []})
     return {"id": entry_id(code, key, d.get("word") or "", d.get("path") or None, k),
             "headword": first.get("headword") or d.get("word") or "", "pos": first.get("pos") or "", "kind": "word",

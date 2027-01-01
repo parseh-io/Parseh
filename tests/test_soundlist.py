@@ -390,5 +390,14 @@ class BuildCount(Listed):
         self.assertEqual(c.execute("SELECT at, len, sound FROM listed").fetchall(), [(4, 6, "xodetān")])
         self.assertEqual(c.execute("SELECT COUNT(*) FROM reading").fetchone()[0], 0)      # no gap: it was read
 
+class Room(T.Dict):
+    def test_the_room_asked_for_is_what_the_build_reaches(self):
+        """The download stays until the new file is whole, and the VACUUM writes that file twice: 33.7 MB were reached on a
+        device where the plan said 22.0 (a0.8.11)."""
+        p = soundlist.plan("fa.kaamel")
+        self.assertEqual(p["disk_peak"], p["download"] + 2 * p["kept"])
+        self.assertGreaterEqual(p["disk_peak"], 33700000)
+
+
 if __name__ == "__main__":
     unittest.main()

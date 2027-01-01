@@ -26,8 +26,9 @@ WHAT IS LEFT OUT is what belongs to the computer and not to the person: who may
 reach it and the devices it let in, with their tokens (network.json: a token
 copied is a device let in on a computer that never let it in), what phones
 keep, by this computer's paths (digests.json, wheres.json), what the updater
-last found (updates.json), the paths of this computer's own interpreter and
-model (lm-likelihood.json), the retired LLM connection that may hold a key
+last found (updates.json), whom it is paired with and its own keys (peers.json,
+sync/), the work it has begun (tasks/, adding/, answers/), the paths of this
+computer's own interpreter and model (lm-likelihood.json), the retired LLM connection that may hold a key
 (llm.json), and the days of this computer's own backups (backups.json).
 
 LOADING MERGES, BY EACH STORE'S OWN RULES.  What the backup has and this
@@ -100,6 +101,16 @@ LEFT_OUT = (
     ("lm-likelihood.json", "the paths of this computer's own interpreter and model files"),
     ("llm.json", "the LLM connection of a0.6.2 and before: no longer read, and it may hold a key"),
     ("backups.json", "the days of this computer's own backups"),
+    ("online-dictionaries.json", "whether this computer may look words up in online dictionaries: chosen on each"),
+    ("peers.json", "the computers and devices this one is paired with: the pairing is between two computers, and a copy "
+                   "of it would be a third with one's name"),
+    ("sync/", "this computer's own identity and keys in the sync, what it exchanged with whom, and its one-day copies"),
+    ("tasks/", "the long work begun on this computer and not ended"),
+    ("glosspace.json", "how long glossing and a practice pack take on this computer"),
+    ("drafts.json", "what is being typed in the app: in the backup of everything, not in this one"),
+    ("drafts/", "the long ones of them, likewise"),
+    ("answers/", "a chatbot's answer shared to this device, kept a week for the page that waits for it"),
+    ("adding/", "the files of a book or a video being added in the app, until it is added"),
     ("lastknown.json", "what this device's pages last knew, drawn at its next launch until the fresh answers come"),
 )
 

@@ -150,6 +150,20 @@ def _(t):
     t.eq(got, list(range(200)), "and two hundred pieces of work waited for, none taken for a wait that nobody ends")
 
 
+@test("the clock: a pool's worker told to end is not at rest")
+def _(t):
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(1)
+    pool.submit(abs, 1).result()
+    clock.rest()
+    worker = next(iter(pool._threads))
+    t.ok(clock._waits(worker), "with its pool open it waits for work")
+    pool._shutdown = True                     # closed, and the worker has not had its turn yet
+    t.ok(not clock._waits(worker), "with its pool closed it is on its way out")
+    pool.shutdown()
+    t.ok(not worker.is_alive(), "and it ends")
+
+
 @test("what another thread prints while a request is answered is its own")
 def _(t):
     import contextlib

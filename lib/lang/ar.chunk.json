@@ -8,8 +8,6 @@
   ],
   "min": 2,
   "max": 5,
-  "_units_hold": "a unit of units() holds no seam in Arabic: in the fresh twenty of a0.8.7 the hold read worse (رحمة الله عليه took حطم from بعضه بعضا); off until mended",
-  "units_hold": false,
   "_question_words": "The words that open a question, for tidy.py alone: an automatic transcript that carries no punctuation gets a question mark where a sentence opens (or, in a verb-final language, ends) with one of these, and a full stop otherwise. A language whose transcript IS punctuated needs none of this -- the mark is already in the text -- so only the languages YouTube leaves bare list them.",
   "question_words": [
     "هل",
@@ -28,5 +26,9 @@
   "question_any": [
     "هل",
     "أليس"
-  ]
+  ],
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["أ.د"]
+  }
 }

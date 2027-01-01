@@ -2007,13 +2007,26 @@ def origin_of(s, added=None, own=False):
             o["licence"] = LICENCES[src]
         if src == "added" and own:
             o["says"] = "A sentence and its meaning, both typed by you."
+        # TAKEN IN FROM ANOTHER PERSON'S EXPORT (a0.8.11, lib/wordsexport.py): theirs, never said to be the learner's;
+        # a collection's sentence keeps the collection's credit and licence
+        if src == "mine" and raw.get("taken") is True:
+            o["says"] = "A sentence from another person's Words, with their translation and the meaning they gave."
+        if src == "added" and (added or {}).get("taken"):
+            o["says"] = "A sentence and its meaning from another person's Words."
+        if src in ("mine", "added") and raw.get("licence"):
+            o["licence"] = raw["licence"]
     elif added and own:
         o = {"source": "added", "says": "The word and its meaning, both typed by you."}
     else:
         o = {"source": "dictionary", "says": "The word alone, with its meaning from the dictionary."}
     if added:
         o["added"] = (added.get("at") or "")[:10]
-        o["says"] = "Added by you on %s. %s" % (o["added"], o["says"])
+        if added.get("taken"):
+            if s is None and own:
+                o["says"] = "The word and its meaning, from another person's Words."
+            o["says"] = "Taken in by you on %s. %s" % (o["added"], o["says"])
+        else:
+            o["says"] = "Added by you on %s. %s" % (o["added"], o["says"])
     return o
 
 
@@ -4540,7 +4553,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
                       "form": own[at:at + len(word["head"])], "at": at, "len": len(word["head"]),
                       "hit": "", "level": word["level"], "words": len(own.split()), "whole": 0,
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
-                      "origin": "{}", "others": "[]"}]
+                      "origin": json.dumps(added.get("credit") or {}), "others": "[]"}]
     keep = None
     if keep_meaning_of and cands:
         # THE MEANING OF THE SENTENCE IN FRONT ("Another sentence"): what that sentence carries, as the meaning
@@ -5044,7 +5057,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             and _clean(added["meaning"]) in ex["markdown"]:
         # a door's sentence, and the meaning the learner typed shown with it (a meaning choice,
         # say): the sentence is the door's, the meaning theirs, and the sheet says which is which
-        ex["origin"]["says"] += " The meaning \u201c%s\u201d is the one you typed." % _clean(added["meaning"])
+        ex["origin"]["says"] += " The meaning \u201c%s\u201d %s." % (
+            _clean(added["meaning"]), "came with the word" if added.get("taken") else "is the one you typed")
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     # the line under the exercise before the answer (fixes.md 18): `footnotes` once it is given.  A picture held for

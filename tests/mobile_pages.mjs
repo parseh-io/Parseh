@@ -310,6 +310,11 @@ const tops = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(s
   .filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().top)), sel);
 
 // ======== shelf ========
+/* a press that goes to another page: the page it came to is read, so one that goes nowhere, or elsewhere, is red by name */
+async function lands(page, path, press, what) {
+  await Promise.all([page.waitForURL(B + path, {timeout: 10000}).catch(() => {}), press()]);
+  eq(new URL(page.url()).pathname, path, what);
+}
 async function partShelf() {
   for (const [opts, tag] of [[PHONE, 'phone'], [NARROW, 'narrow'], [LAND, 'landscape'], [DESK, 'desktop']]) {
     console.log(`\n== shelf, ${tag}`);
@@ -319,8 +324,7 @@ async function partShelf() {
     await setMode(page, 'browser');
     await page.reload();
     if (tag === 'phone') {
-      await Promise.all([page.waitForURL(B + '/books/'), tap(page, '.hub-browser a.door[href="/books/"]')]);
-      assert(true, 'the browser hub: Books opens the library, /books/');
+      await lands(page, '/books/', () => tap(page, '.hub-browser a.door[href="/books/"]'), 'the browser hub: Books opens the library, /books/');
       await page.goto(B + '/');
     }
     // the switch in the browser bar, pressed as a person presses it
@@ -337,8 +341,7 @@ async function partShelf() {
              'sideways: the hub\'s doors two to a row ' + JSON.stringify(doors));
       assert(await sideways(page) <= 0, 'and the hub does not scroll sideways');
     }
-    await Promise.all([page.waitForURL(B + '/m/books/'), tap(page, '.hub-mobile a.m-door[href="/books/"]')]);
-    assert(true, 'the mobile hub: Books opens the mobile shelf, /m/books/');
+    await lands(page, '/m/books/', () => tap(page, '.hub-mobile a.m-door[href="/books/"]'), 'the mobile hub: Books opens the mobile shelf, /m/books/');
     if (tag === 'desktop') {
       await page.goto(B + '/');
       const [tab] = await Promise.all([page.context().waitForEvent('page'),
@@ -471,8 +474,7 @@ async function partShelf() {
 
     // ---- e) Browser
     await reveal(page);
-    await Promise.all([page.waitForURL(B + '/books/'), tap(page, '.m-bar [data-parseh-mode=browser]')]);
-    assert(true, 'Browser pressed on the shelf: the library, /books/');
+    await lands(page, '/books/', () => tap(page, '.m-bar [data-parseh-mode=browser]'), 'Browser pressed on the shelf: the library, /books/');
     await page.goto(B + '/m/books/');
     assert(await isDrawn(page, '.m-elsewhere'), 'opened in the browser mode, the shelf says it is the mobile one');
     eq(await page.evaluate(() => location.pathname), '/m/books/', 'and stays: nothing redirects at load');
@@ -668,8 +670,7 @@ async function partReader() {
         await page.reload();
         await page.waitForFunction(() => document.querySelector('[data-parseh-gear]'));
         await reveal(page);
-        await Promise.all([page.waitForURL(B + '/m/books/'), tap(page, 'header a.home:not(.glyph)')]);
-        assert(true, 'zh: ▤ goes to the mobile shelf');
+        await lands(page, '/m/books/', () => tap(page, 'header a.home:not(.glyph)'), 'zh: ▤ goes to the mobile shelf');
       }
     }
     await page.context().close();
@@ -2433,33 +2434,34 @@ async function partOffline() {
     window.fetch = function (input, init) {
       const u = String((input && input.url) || input || '');
       if (!/\/__activity/.test(u)) return real.call(this, input, init);
-      return new Promise(ok => setTimeout(() => ok(real.call(window, input, init)), 2000));
+      // when its answer came, and how many were asked by then: the page is held to the answer, never to a clock
+      return new Promise(ok => setTimeout(() => ok(real.call(window, input, init)), 2000))
+        .then(r => { window.__answered = window.__answered || performance.now(); return r; });
     };
     window.__away = [];
     (function look() {
       const t = Math.round(performance.now());
       window.__away.push([t, !!(document.documentElement &&
                                 document.documentElement.hasAttribute('data-parseh-away'))]);
-      if (t < 5000) setTimeout(look, 50);
+      if (t < 60000) setTimeout(look, 50);
     })();
   });
   const carried = await carrier.newPage();
   await carried.goto(B + '/m/books/', {timeout: 30000});
-  await carried.waitForFunction(() => window.__away && window.__away.length &&
-                                window.__away[window.__away.length - 1][0] >= 4000,
+  await carried.waitForFunction(() => window.__answered && window.__away.filter(([t]) => t > window.__answered).length > 20,
                                 null, {timeout: 30000});
-  const seen = await carried.evaluate(() => window.__away);
+  const [seen, answered] = await carried.evaluate(() => [window.__away, window.__answered]);
   // the first moment the page said "away", and it can only be the memory:
   // the one ask that could have said so is still two seconds out
   const first = seen.find(([, on]) => on) || [];
-  const held = seen.filter(([t, ]) => t >= first[0] && t < 1800);
-  const after = seen.filter(([t]) => t > 3000);
-  assert(first.length && first[0] < 1500 && held.length > 3 && held.every(([, on]) => on),
+  const held = seen.filter(([t, ]) => t >= first[0] && t < answered - 1);
+  const after = seen.filter(([t]) => t > answered).slice(4);          // the answer read and drawn: four looks of it
+  assert(first.length && held.length > 3 && held.every(([, on]) => on),
          'the shelf opens offline because the page before it was, ' + first[0] +
          'ms in and with nothing yet asked of the computer');
   assert(after.length > 3 && after.every(([, on]) => !on),
          'and the probe corrects it the moment the computer answers: ' +
-         JSON.stringify(after.slice(-4)));
+         'it answered at ' + Math.round(answered) + ', ' + JSON.stringify(after.slice(0, 4)));
   eq(await carried.evaluate(() => {
     const r = JSON.parse(localStorage.getItem('parseh_away') || 'null');
     return r ? r.away : null;
@@ -3151,8 +3153,7 @@ async function cramAnswerBar(page, tag, rail) {
     eq(await page.locator('#cram-wrong-list .dk-cram-meta').first().textContent(), 'wrong once, then skipped',
        'the one answered wrong says so, and that it was skipped after');
   await tap(page, '#cram-skipped-list .dk-cram-item');
-  await page.waitForSelector('#cram-skipped-list .dk-cram-solved:not([hidden]) .exercise');
-  assert(true, 'a tap on one shows it solved');
+  assert(await page.waitForSelector('#cram-skipped-list .dk-cram-solved:not([hidden]) .exercise', {timeout: 10000}).then(() => true, () => false), 'a tap on one shows it solved');
   await shot(page, `cram-${tag}-end`);
 }
 

@@ -135,6 +135,27 @@ import installed                                                 # noqa: E402
 REAL_DICT = installed.folder("dict")        # real entries, those of tests/small
 
 
+class TagsSaidOnce(unittest.TestCase):
+    """A form's note is its rows' tags joined; what a longer one says already is not said again on a page (a0.8.11:
+    "imperfect indicative third-person singular, imperfect, indicative")."""
+
+    def shown(self, note):
+        given = {"words": [{"hits": [{"note": note}]}]}
+        got = lookup.for_page(given)["words"][0]["hits"][0]["note"]
+        self.assertEqual(given["words"][0]["hits"][0]["note"], note, "the engine's own hit is left as it was")
+        return got
+
+    def test_it(self):
+        for note, seen in (
+                ("imperfect indicative third-person singular, imperfect, indicative", "imperfect indicative third-person singular"),
+                ("indicative, imperfect indicative", "imperfect indicative"),
+                ("genitive plural, plural genitive", "genitive plural"),
+                ("plural, genitive plural", "plural, genitive plural"),             # two forms, not one
+                ("genitive singular, genitive plural", "genitive singular, genitive plural"),
+                ("error-unrecognized-form present, present", "present"), ("past stem", "past stem"), ("", "")):
+            self.assertEqual(self.shown(note), seen)
+
+
 class TheExtractorsOwnNote(unittest.TestCase):
     """A tag that begins "error-" is the extractor's note about itself (Wiktionary's error-unrecognized-form): never
     in what a page draws, for any language (a0.8.6 showed it under است: "error-unrecognized-form, present, ...");

@@ -1401,6 +1401,9 @@ body.reflowing .rf-pause::after{content:"\2016";color:var(--link,var(--accent));
 #rfnote{color:var(--dim);font-size:12px;margin:-2px 0 6px;line-height:1.35}
 #rfnote[hidden]{display:none}
 #rfpop .rfgo small{display:block;color:var(--dim);font-size:12px;margin-top:2px;line-height:1.35}
+/* what the choice would part: said in the ink of the text, not dimmed, with a mark of its own */
+#rfpop .rfgo small.rfone{color:var(--ink);padding-inline-start:8px;border-inline-start:3px solid var(--accent)}
+#rfpop .rfgo small.rfone[hidden]{display:none}
 #rfpop .rfgo:hover:not(:disabled),#rfpop .rfgo:focus-visible{border-color:var(--accent);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 #rfpop .rfgo:disabled{opacity:.6;cursor:not-allowed}
 #rfdock{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:14px;

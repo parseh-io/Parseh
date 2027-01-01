@@ -27,6 +27,17 @@ at('taking one', 'settings/backups', {}, async t => {
   t.has(await t.see(() => document.body.textContent), 'last backup: today', 'and the studio’s Backup menu');
 });
 
+at('what is in none', 'settings/backups', {}, async t => {
+  const box = '#everything details';
+  t.eq(await t.see(s => document.querySelector(s).open, box), false, 'the list of what is left out is folded');
+  await t.press(box + ' summary');
+  const s = await t.text(box);
+  t.ok(['dictionary/online/', 'corpus/', 'stt/'].every(x => s.includes(x)), 'opened, it names each store', s);
+  t.ok((await t.see(x => [...document.querySelectorAll(x + ' li')].map(l => l.textContent.split(' — ')[1] || ''), box)).every(x => x.length > 15), 'each with its reason');
+  t.has((await t.text('#everything')).replace(/\s+/g, ' '), 'the transcripts waiting for a review', 'and what the smaller parts are is said above it');
+  t.eq(await t.sideways(), 0, 'no sideways scroll');
+});
+
 at('loading the settings', 'settings/backups', {}, async t => {
   await load(t, 'settings', 'settings');
   const row = s => t.see(x => (document.querySelector('[data-plan]').innerText.split('\n').find(l => l.includes(x)) || '').trim(), s);
@@ -56,6 +67,8 @@ at('loading everything', 'settings/backups', {}, async t => {
   t.eq(['settings', 'studio'].filter(p => !s.includes(p + ':')), [], 'and what became of each part');
   t.has(s, '1 already here and kept', 'what was here already is kept, and named');
   t.lacks(s, 'not loaded', 'no part was refused');
+  t.has(s, 'what you kept of dictionary entries: 1 put back', 'a translation kept with a dictionary entry is back');
+  t.has(s, 'drafts: 0 put back, 1 already here and kept', 'a draft that is here is kept');
   t.has(await said(t, 'settings'), 'differ from the backup’s and were kept as they are here', 'the settings that differ are offered below');
 });
 

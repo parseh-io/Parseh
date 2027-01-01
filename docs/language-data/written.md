@@ -45,14 +45,14 @@ record of each language is `tools/written/state/<code>-en.record.json`, with a l
 | `tr-en.written.tsv` | 999 | at the ruler after 5 bands; a sixth was written as a measure |
 | `hi-en.written.tsv` | 493 | at the end of its list; a newer count holds 90 words not yet met |
 | `ja-en.written.tsv` | 653 | at the ruler, 6 bands |
+| `zh-en.written.tsv` | 730 | at the ruler, 8 bands (the last two of 35 and 7 words); 34 entries taken out again when the look-up was mended |
 | `ca-en.written.tsv` | 1,053 | written to the ruler |
 | `source.json`, `README.md` | — | by hand, a0.8.7: the source's name, credit and licences |
 
 ## 4. Making one for a new language
 
 Follow the runbook from "1. The count": `tools/written/count.py`, `clean.py`, `bands.py`, the writers and checkers, `intake.py`. The
-language needs a dictionary with English meanings and a collection of translated sentences. Chinese is counted and
-prepared: only the writing is left.
+language needs a dictionary with English meanings and a collection of translated sentences.
 
 It works when `python3 tests/test_written_database.py` and `python3 -m unittest tests.test_written_modular` pass, and the Dictionary door shows
 *Written entries (AI model)* under a word of the file.
@@ -70,13 +70,14 @@ by language.
   the same.
 - **Persian, Arabic, Turkish, Hindi**: complete to the rule.
 - **Japanese**: written to the ruler in a0.8.11, on a word list cut and counted again.
+- **Chinese**: complete to the rule (a0.8.11); not measured with the switch on. Its phrases are in the Dictionary and the reading help,
+  not in a Words pack: a sentence written without spaces is cut by the dictionary's words, and a phrase it lacks is never one.
 - **Catalan**: written to the ruler in a0.8.11.
-- **Chinese**: prepared only.
 - **German, French, Spanish, Italian**: not planned, because the dictionaries' English fits.
 
 ## 6. Which languages have it
 
-Five languages with no file have none by decision or because their turn has not come; part 5 says which. English is the language the
+Four languages with no file have none by decision or because their turn has not come; part 5 says which. English is the language the
 meanings are written in.
 
 <!-- languages:begin -->
@@ -92,8 +93,8 @@ meanings are written in.
 | English | `en` | — |
 | Hindi | `hi` | `data/written/hi-en.written.tsv` |
 | Spanish | `es` | — |
-| Chinese | `zh` | — |
+| Chinese | `zh` | `data/written/zh-en.written.tsv` |
 | Catalan | `ca` | `data/written/ca-en.written.tsv` |
 
-Without one: `it`, `fr`, `de`, `en`, `es`, `zh`.
+Without one: `it`, `fr`, `de`, `en`, `es`.
 <!-- languages:end -->

@@ -89,6 +89,7 @@ TABLE = {
     'test_llamaruntime.py': ('gate', 'its own temporary folders; pip, the environment and the tasks are stand-ins; one test stops a sleeping sh'),
     'test_lm_likelihood.py': ('full', 'sleeps, waits on a deadline'),
     'test_lookup_absent_classes.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
+    'test_lookup_and_the_word.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_lookup_by_language.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_lookup_slot.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_lookup_stamped.py': ('full', 'sleeps'),

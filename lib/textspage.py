@@ -70,7 +70,7 @@ def text_view(folder, tid):
     c = texts.code_of(t["code"], t.get("variety"))
     levels, stamp, can = _here(t["code"], t["gloss"], t.get("variety"))
     paras, n, glossed, again = [], 0, 0, 0
-    for para in texts.split(t["text"]):
+    for para in texts.split(t["text"], c):
         row = []
         for s in para:
             rec = texts.sentence(c, t["gloss"], s)

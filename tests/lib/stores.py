@@ -47,7 +47,7 @@ def _constants(tree):
 # product by TheStoresAreFound (a rename fails it).  Every other place of the checkout is the sandbox's: under the
 # runner tests/sandbox.py points it, and test_sandbox's InAChild says which one a module left.
 OUTSIDE_CONFIG = {("glosscorpus", "CORPUS_DIR"), ("glosscorpus", "LEXICON_DIR"), ("glosslexicon", "LEXICON_DIR"),
-                  ("texts", "STORE")}
+                  ("texts", "STORE"), ("glossreview", "STORE")}     # (the backup of everything reads and writes the reviews, a0.8.11)
 
 
 def stores_of(lib=ROOT / "lib"):

@@ -74,7 +74,7 @@ model judged each entry:
 - **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
 - **The order.** Heads by that number, largest first.
 - **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
-- **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once. Each step is written into the count's record with what it removed.
+- **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once, where the pair is sure (`scripts.py`). Each step is written into the count's record with what it removed.
 - **A language whose text the line's cutter cuts** (`common.CUTTER`; Japanese since a0.8.11) is counted by
   `cutcount.py`, which `count.py` hands it to. The commands are the same. What differs is at the head of that file:
   the words are the cutter's and counted by dictionary form; the gap is tested against the lemma's senses, the
@@ -116,7 +116,9 @@ model judged each entry:
 - **A kept row with a fault found later: `mend.py`.** `ask` gives the row, with its sentences, to a checker again, told
   the fault as a rule to look for; `take` applies its mend to that row alone. The row keeps its id, and its proof
   and the record say so. First used on Japanese 昔: its "used to" was how English says the whole sentence, and a
-  gloss showed it as the word's own meaning.
+  gloss showed it as the word's own meaning. A row of the last release judged "thrown" as "too free" cannot leave,
+  since a learner's card may point at it: `take` with `"<head>=<meaning>"` takes out that one meaning where the same
+  verdict calls the rest right, puts nothing in its place, and keeps the verdict as it was (Turkish eskiden).
 - **A lost verdict.** An entry without one is carried into the next band's check (`bands.py carry`), never dropped.
 
 **5. The rule for stopping.**
@@ -137,12 +139,12 @@ No translator's quality is measured here.
 
 | language | bands | heads considered | entries | kept share | tokens | state |
 |---|---|---|---|---|---|---|
-| Persian | 12 | 3,600 | 2,574 | 0.715 | 11.1 M | finished at the ruler |
-| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
-| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
-| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
+| Persian | 35 | 10,250 | 7,293 | 0.712 | 27.0 M | finished at the owner's level (2027-01-01): rank 9,361 of the recount |
+| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
+| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands on 200,000 pairs, a sixth written as a measure; the newest count (2027-01-01, all 721,212 pairs) holds 281 heads above the ruler not yet met |
+| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
-| Chinese | 0 | 0 | 0 | — | — | counted and prepared |
+| Chinese | 8 | 1,842 | 730 | 0.396 | 5.2 M | finished at the ruler (a0.8.11); bands 7 and 8 are 35 and 7 heads; 34 more were kept and taken out again when the look-up was mended |
 | Catalan | 6 | 1,503 (16 of them twice) | 1,053 | 0.701 | 4.8 M | finished at the ruler (2027-01-01); band 1 on an earlier count, 0.607, bands 2 to 5 on the recount, 0.724 |
 
 Japanese is finished, Chinese and Catalan are written to the ruler, and Persian is enlarged, in a0.8.11 (the owner,
@@ -159,8 +161,8 @@ A release that enlarges one language (say Persian) touches only that language's 
 
 2. **Reuse the frontier, or recount.**
    - **When to reuse.** `fa-en.frontier.tsv` holds the newest count's heads that no band has met, in its order. Reuse it if the engine and the collections are still those the newest count names in `fa-en.counts.json`: its `engine_commit`, its `collections` and `dictionaries` (with their sha256).
-   - **How to recount.** Run `count.py fa`, then `clean.py fa`. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
-   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept **never** leaves the data. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
+   - **How to recount.** Run `count.py fa`, then `clean.py fa`. The dictionary folder must hold `en.db` beside the language's own files: the lexicon takes senses from it, and a count without it fills with false gaps and says nothing. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
+   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept does not leave the data because of a recount. It leaves in one case only: the program's own look-up was mended, and the dictionary now shows what the entry says (`takeout.py`, two counts of the same sentences, before and with the mend). Its ledger row then says `taken out:` and why, and the head is not asked again. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
    - **The new frontier.** It is the new count's heads that are not in the ledger, in the new count's order and with its ranks. A head that is no longer a gap is simply not in it.
    - **The new stop.** The ruler is read on the new count.
 
@@ -180,6 +182,7 @@ A release that enlarges one language (say Persian) touches only that language's 
    Write the chosen ruler into the record's `rule` before the first band.
 
 4. **Cut the bands.** Run `python3 tools/written/bands.py write fa <band>` for each new band, numbered on from the last band in the record. It takes the frontier's next 300 heads and resolves each one's own definition.
+   - **Before its writers start, read its first 40 heads yourself** in `<work>/fa-bNN.items.json`, each against what the dictionary says of it (`dictionary`, `own_dictionary`). More than a few that the dictionary already explains are no gaps: stop, and find what the count misses (a word cut, a spelling the look-up does not follow, an English form it does not meet) before spending tokens on the band. The Chinese bands were not read so, and a hole in the look-up (后 never led to 後 "after") was found only after them.
 
 5. **Write and check.** For each band:
    - start the writers, then the checkers (`bands.py check fa <band>` builds their files), as `prompts/dispatch.md` says;
@@ -222,6 +225,7 @@ An example is shown only when it quotes a collection named in `data/written/sour
 | hi | 493 | 19 | 9 | 2 | 7 | 1 |
 | tr | 999 | 55 | 28 | 1 | 26 | 0 |
 | ja | 355 | 0 | 0 | 0 | 0 | 0 |
+| zh (2027-01-01) | 730 | 0 | 0 | 0 | 0 | 0 |
 
 A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
@@ -333,7 +337,7 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
   away since makes the pack behind, in the words the pair's page uses for a pack that can be built again
   (`lib/wordjobs.py` `_written_behind`). A pack built with both rules off records nothing and is never behind for it.
 - **Every language, no code.** The builder names no language: a file `data/written/<code>-<gloss>.written.tsv` is all a
-  pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja; made-up ones for de and zh; a
+  pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja, zh; a made-up one for de; a
   language with no file builds the same pack, meta and all, with the rules on and off).
 - **Older readers** (they lose the credit and break nothing). An older Parseh (a0.8.6) and the Android app (pinned to a0.8.6's code) read such a pack as
   format 3 and never refuse one of newer rules. They ignore `wentry`, `wmeaning` and `meaning.kind`. A new unit

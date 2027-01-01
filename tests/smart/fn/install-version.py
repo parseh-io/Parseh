@@ -117,8 +117,8 @@ KEPT = {"books/": "book reading timings review annot glossing", "youtube/videos/
         "exercises/": "exercise-deck schedule", "clips/": "clips", "youtube/anki/": "anki", "texts/": "texts sentences", "words/": "words", "texmf/": "texmf", "dict/": "dictionary", "corpus/": "corpus",
         "mt/": "synonyms", "components/": "components", "arasaac/": "arasaac",
         "config/": "analysis prefs network languages digests wheres updates latex prompts llm lm-likelihood speech backups drafts glosspace online-dictionaries tasks",
-        "stt/": "", "llm-scoring/": "", "analysis/": "", "sentmodel/": "", "lexicon/": "", "glossmodel/": "", "review/": ""}
-TRAVEL = "bundle shelf narration exercise-shelf latex-theme prompt config everything"     # not a store: a file made to be handed on
+        "stt/": "", "llm-scoring/": "", "analysis/": "", "sentmodel/": "", "lexicon/": "", "glossmodel/": "", "review/": "", "dictionary/": ""}
+TRAVEL = "bundle shelf narration exercise-shelf latex-theme prompt config everything words-backup words-export texts-backup personal-backup"     # not a store: a file made to be handed on
 
 
 @test("the shapes of what Parseh writes are numbered")
