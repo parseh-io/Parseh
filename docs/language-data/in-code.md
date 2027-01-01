@@ -35,7 +35,7 @@ have changed the engine on the eve of a release.
 ## The tables
 
 <!-- languages:begin -->
-180 tables in 42 modules.
+184 tables in 43 modules.
 
 | module | table | fa | ar | it | ja | fr | de | tr | en | hi | es | zh | ca |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -54,6 +54,10 @@ have changed the engine on the eve of a release.
 | `lib/glossagree.py` | `NEAR` | · | · | ● | · | · | · | · | ● | · | · | · | · |
 | `lib/glossagree.py` | `LIGHT` | · | · | ● | · | · | · | · | ● | · | · | · | · |
 | `lib/glossback.py` | `BACKWARDS` | ● | · | · | · | · | · | ● | · | · | ● | · | · |
+| `lib/glossdefine.py` | `_UNSPACED` | · | · | · | ● | · | · | · | · | · | · | ● | · |
+| `lib/glossdefine.py` | `_ARTICLE` | · | · | ● | · | ● | ● | · | ● | · | ● | · | ● |
+| `lib/glossdefine.py` | `_SENTENCE` | · | · | · | · | · | · | · | ● | · | · | · | · |
+| `lib/glossdefine.py` | `_GENERAL` | · | · | · | · | · | · | · | ● | · | · | · | · |
 | `lib/glossendings.py` | `NAMES` | · | · | ● | · | · | · | · | ● | · | · | · | · |
 | `lib/glossforms.py` | `BUILT` | ● | · | ● | · | ● | ● | ● | · | · | ● | · | ● |
 | `lib/glossforms.py` | `INVARIANT` | · | · | · | · | · | · | · | · | · | · | ● | · |

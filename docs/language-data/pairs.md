@@ -17,15 +17,16 @@ the other share is taken where the model puts it nearer by more than 0.02 (`glos
 
 | file | who reads it | when a change is seen |
 |---|---|---|
-| `glosspairs.json` | `lib/glossing.py`: `line_for` (which line), `translators_wanted` (how many translators it needs), `_similar_wanted`. They share `_pair_rows`, which keeps the file for the life of the program. Also `lib/glossreview.py`, which tells a reviewer whether the pair has the joint line | at the next start |
+| `glosspairs.json` | `lib/glossing.py`: `line_for` (which line), `translators_wanted` (how many translators it was measured with), `_similar_wanted`. They share `_pair_rows`, which keeps the file for the life of the program. Also `lib/glossreview.py`, which tells a reviewer whether the pair has the joint line | at the next start |
 | `glossquality.json` | `lib/glossquality.py`: `rows`, `of_pair`, `reached`, `way`, `needs`, `said`. Used by `lib/glossjob.py` (the sheet) and `lib/glossladder.py` (the card *Install what this pair needs* on Settings → Reading help) | at once: the file is read again when its date changes |
 | `glossmodelchoose.gate.json` | `lib/glossmodelchoose.py`: `gate`, read at each question | at once |
 
 `lib/dictdoor.py` asks `line_for` too, for the Dictionary door's sentences.
 
-**The joint line runs only where its translators are installed.** `line_for` counts the translators that run on the computer, have
-the pair and are installed. With fewer than the row asks for, the pair is read by the old line, whatever the row says. *Similar*
-acts only under the joint line, and changes nothing where the sentence model is not installed.
+**The joint line runs where a translator is installed.** `line_for` counts the translators that run on the computer, have the
+pair and are installed. One is enough; with none, the pair is read by the old line, whatever the row says. With fewer than the
+row was measured with, the line is less sure, and no page says that the pair's measured quality is reached. *Similar* acts
+only under the joint line, and changes nothing where the sentence model is not installed.
 
 **A pair with no row** in `glosspairs.json` keeps the old line. With no row in `glossquality.json` nothing is said of its quality,
 and the sheet proposes the outside language model first instead of Parseh's own glossing. With no row in the gate, the model may
@@ -50,9 +51,9 @@ again.
 | field of a row | what the code does with it |
 |---|---|
 | `pair` | the key, `<text>-<gloss>` |
-| `joint` | true: the joint line, where the translators are there |
+| `joint` | true: the joint line, where a translator is there |
 | `similar` | true: the sentence model has its say in the choice |
-| `translators` | how many installed translators the joint line needs; absent means 2 |
+| `translators` | how many translators the joint line was measured with and wants (one is enough to run it); absent means 2 |
 | `doubt` | for a pair kept on the old line by measure: what that line records of a chunk's doubt, of `glossing.OLD_DOUBT` (`refused`, `unfound`, `left`, `thin`), each true (marked on the page too) or false (it ranks the review only); absent: nothing is recorded |
 | `why`, `measured` | for a person; no code reads them, a test does (part 4) |
 

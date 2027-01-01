@@ -3747,7 +3747,7 @@ class TheLinePerPairIsData(unittest.TestCase):
         for r in rows.values():                         # every other joint row: both, and says so to a person
             if r["joint"] and r["pair"] != "en-ca":
                 self.assertNotIn("translators", r, r)
-                self.assertIn("needs both translators for this pair", r["why"], r)
+                self.assertIn("measured with both translators", r["why"], r)
 
     def test_the_constants_override(self):
         self.assertEqual(self.line("fa", "en", joint=False), {"joint": False, "similar": False})
