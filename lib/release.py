@@ -203,6 +203,7 @@ MUST_SHIP += ("youtube/lib/appplayer.html",)
 # (tools/written/) never ships
 MUST_SHIP += ("data/written/README.md", "data/written/fa-en.written.tsv", "data/written/ar-en.written.tsv",
               "data/written/tr-en.written.tsv", "data/written/hi-en.written.tsv", "data/written/ja-en.written.tsv",
+              "data/written/zh-en.written.tsv",
               # its record as a dictionary of its own: name, credit, licence (lib/writtensource.py)
               "data/written/source.json")
 # what a person runs by name or by a double click: executable, when shipped
