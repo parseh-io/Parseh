@@ -32,10 +32,10 @@ page('translators: a pair\'s rows', at('four'), async t => {
   says('quickmt', /MB to download/, /Runs on the computer Parseh runs on/, 'Get it');
   says('nllb', /GB to download/, /non-commercial use only/, 'Get it');
   says('fixedline', /Runs on the computer Parseh runs on/, /CC0 \(a test fixture\)/);
-  says('pageline', /Runs inside the reader itself/, 'Use this one');
+  says('pageline', /Runs inside the reader itself/, 'Show this one');
   says('everypair', /1\.4 GB to download/, /one download for every pair it translates/, /needs about 2\.4 GB of memory while it works/, /non-commercial use only/, /Runs on the computer Parseh runs on/);
   t.eq([r.nllb.nc, r.everypair.nc, r.fixedline.nc], [true, true, false], 'a licence for no commerce is marked, on those that have one');
-  t.eq([r.fixedline.used, r.pageline.used, r.fixedline.state, r.pageline.state.includes('✓ Installed'), r.fixedline.buttons.includes('Use this one')], [true, false, ['✓ Installed', '● In use'], true, false], 'the one in use says so; the other that is here can be chosen');
+  t.eq([r.fixedline.used, r.pageline.used, r.fixedline.state, r.pageline.state.includes('✓ Installed'), r.fixedline.buttons.includes('Show this one')], [true, false, ['✓ Installed', '● Shown'], true, false], 'the one in use says so; the other that is here can be chosen');
   t.lacks(r.all.map(x => x.text).join(' '), /better|more accurate|more reliable|best/i, 'and nothing compares them');
   r = await pick(t, 'fa', 'en');
   t.eq([r.fixedline.state.includes('– No model'), r.fixedline.buttons, /has no model for Persian → English/.test(r.fixedline.text), r.pageline.buttons], [true, [], true, []], 'Persian → English: one that cannot have it says why, and has no button');
@@ -50,7 +50,7 @@ page('translators: another chosen, and every open page is told', at('four'), asy
   await t.press(row('it-en', 'pageline') + ' [data-prefer]');
   t.eq(t.wrote(/mt\/api\/prefer$/).map(a => a.body), [{from: 'it', to: 'en', provider: 'pageline'}], 'the computer is asked to use it');
   const r = await pick(t, 'it', 'en');
-  t.eq([r.pageline.used, /In use for Italian → English, as you chose\./.test(r.pageline.text), r.fixedline.buttons.includes('Use this one')], [true, true, true], 'it is in use, as chosen, and the other can be chosen');
+  t.eq([r.pageline.used, /Its translation is the one shown for Italian → English, as you chose\./.test(r.pageline.text), r.fixedline.buttons.includes('Show this one')], [true, true, true], 'it is in use, as chosen, and the other can be chosen');
   t.eq(await t.see(() => window.__told), [{forget: ['it', 'en']}], 'the other open pages are told');
 });
 /* what each page that asks for a reading says, and whose it is */
@@ -124,7 +124,11 @@ page('translators: the licences', at('four'), async t => {
 page('translators: one here, and pairs beside it', at('own'), async t => {
   await t.open(DOOR);
   let r = await pick(t, 'it', 'en');
-  t.eq([r.mozilla.used, r.mozilla.state.includes('● In use'), /In use for Italian → English\./.test(r.mozilla.text), r.mozilla.buttons.includes('Use this one')], [true, true, true, false], 'the only one says that it is in use, and there is nothing to choose');
+  t.eq([r.mozilla.used, r.mozilla.state.includes('● Shown'), /Its translation is the one shown for Italian → English\./.test(r.mozilla.text), r.mozilla.buttons.includes('Show this one')], [true, true, true, false], 'the only one says that it is in use, and there is nothing to choose');
+  const both = async p => (await t.text(`[data-together="${p}"]`)).replace(/\s+/g, ' ');
+  const head = await both('it-en');
+  t.eq([/Translators for Italian → English/, /Both wanted/, /Not a choice between them/, /with both quickmt and NLLB-200/, /Neither is installed yet: get both\./].filter(x => !x.test(head)).map(String), [], 'above the two the glossing reads: they are not a choice, and both are missing');
+  t.eq([/Glossing does not use it\./.test(r.mozilla.text), /asks for it\./.test(r.quickmt.text), /asks for it\./.test(r.nllb.text)], [true, true, true], 'each row says what the glossing does with it');
   const prog = await t.see(() => ((JSON.parse(document.getElementById('rh-state').textContent).sizes || {})['model:it-en~quickmt'] || {}).program || 0);
   t.eq([/the program that runs it, got with the first model that needs it/.test(r.quickmt.text), /<from>|<to>/.test(r.quickmt.text)], [prog > 0, false], 'the size of one to get says what of it is the program that runs it, where that is still to come');
   r = await pick(t, 'fa', 'it');
@@ -168,7 +172,7 @@ page('translators: on a device whose app has one', at('four, on a device', {form
   const r = await onDevice(t, 'it', 'en');
   t.eq(r.all.map(x => x.id), ['mozilla', 'opusmt', 'fixedline', 'pageline', 'everypair', 'appline'], 'a row for each, the app\'s own among them');
   t.eq([r.opusmt.na, r.opusmt.get, /MB/.test(r.opusmt.text), /not published/.test(r.opusmt.text)], [false, true, true, false], 'OPUS-MT can be got, and says its size');
-  t.eq([r.fixedline.used, /In use/.test(r.fixedline.text), r.fixedline.use, r.pageline.use, r.appline.use], [true, true, false, true, true], 'the one in use says so, the others here can be chosen');
+  t.eq([r.fixedline.used, /Shown/.test(r.fixedline.text), r.fixedline.use, r.pageline.use, r.appline.use], [true, true, false, true, true], 'the one in use says so, the others here can be chosen');
   t.eq([/Runs in the Parseh app/, /560 MB/, /150 MB of memory/].filter(x => !x.test(r.appline.text)).concat([/Runs on the computer Parseh runs on/, /CC0 \(a test fixture\)/].filter(x => !x.test(r.fixedline.text))).map(String), [], 'where each runs, its size, its memory, its licence');
   t.eq([/One download for every pair/, /non-commercial use only/, /1\.4 GB/].filter(x => !x.test(r.everypair.text)).map(String).concat(r.everypair.get ? [] : ['Get']), [], 'the one for every pair says that it is');
   const fold = await t.text('[data-lang-card="it"] [data-fold-said]'), h = /([\d.]+) (KB|MB|GB) here/.exec(fold);
@@ -199,7 +203,7 @@ page('translators: on a device, a pair without English', at('four, on a device',
 });
 page('translators: on a device with one', at('own, on a device', {form: 'phone'}), async t => {
   let r = await onDevice(t, 'it', 'en');
-  t.eq([r.all.length, r.mozilla.used, /In use/.test(r.mozilla.text), r.mozilla.use], [1, true, true, false], 'it is in use, and there is nothing to choose');
+  t.eq([r.all.length, r.mozilla.used, /Shown/.test(r.mozilla.text), r.mozilla.use], [1, true, true, false], 'it is in use, and there is nothing to choose');
   r = await onDevice(t, 'fa', 'it');
   t.eq([r.none.na, /Where to turn/.test(r.none.text), /any two of its languages/.test(r.none.text), r.none.get], [true, true, true, false], 'Persian → Italian, which none has: where to turn, and no button');
 });

@@ -77,7 +77,8 @@ const FILES = {
   'own-tab':           'studio/shots/own-tab.png',                       // the preview in a tab of its own: the finished page and its strip
   'study-gif':         'exercises/shots/study.gif',                      // a card turned over, rated, and the next
   // Settings -> Reading help, with a shelf of dictionaries, sentences and models (a hub of its own, see READING_HELP)
-  'reading-help':      'lookup-and-languages/shots/reading-help.png',    // the top: the space, a Persian card with everything, a Japanese one with less
+  'reading-help':      'lookup-and-languages/shots/reading-help.png',    // the top: the space, and what Parseh glosses Persian with
+  'reading-help-translators': 'lookup-and-languages/shots/reading-help-translators.png',   // a pair's translators, one of the two here
   // the pages of the doors
   'library':           'books/shots/library.png',                        // the Books page: the chips and a card per book
   'decks':             'exercises/shots/decks.png',                      // the Exercises page, the first deck's ⋯ menu open
@@ -179,6 +180,12 @@ for row in extra.get('mt') or []:
     (d / 'meta.json').write_text(json.dumps(row['meta']))
     with open(d / 'model.bin', 'wb') as f:
         f.truncate(row['bytes'])                              # a sparse file: it weighs what the page says and takes no room
+if extra.get('translators'):                                  # the translators that read a pair here, by their modules
+    import glosstranslate, translators
+    for pid in extra['translators']:
+        translators.get(pid).available = lambda a, b: (a, b) == ('fa', 'en')
+        translators.get(pid).size = lambda a, b: 411_000_000
+        translators.get(pid).about = lambda a, b: {'built': '2026-12-20'}
 if extra.get('engine'):
     Path(getmt.ENGINE_DIR).mkdir(parents=True, exist_ok=True)
     for name in getmt.ENGINE_FILES:
@@ -901,7 +908,7 @@ const PICS = {
     // a hub of its own over the same toolbox, whose dictionaries, sentences, models and kanji pack are the ones the page is about
     const WIKT = 'Wiktionary, extracted by kaikki.org (wiktextract)';
     const rows = {...DICTS, ja: [['猫', 'neko', 'noun', 'cat'], ['犬', 'inu', 'noun', 'dog']]};
-    const shelf = {tag: '-rh', engine: true,
+    const shelf = {tag: '-rh', engine: true, translators: ['quickmt'],
       dict: {fa: {meta: {entries: '16942', source: WIKT, licence: 'CC BY-SA 4.0', built: '2026-09-02'}},
              ja: {older: true, meta: {entries: '43000', source: WIKT, licence: 'CC BY-SA 4.0', built: '2026-06-11'}}},
       corpus: [{code: 'fa', gloss: 'en', meta: {pairs: '8454', source: 'Tatoeba (tatoeba.org)', licence: 'CC BY 2.0 FR', built: '2026-09-02'}}],
@@ -926,13 +933,13 @@ const PICS = {
       await page.waitForSelector('.rh .card, .rh section', {timeout: 15000});
       await page.evaluate(() => document.fonts.ready);
       await sleep(1200);
-      // down to the end of Persian's first two translators (a0.8.3: one row per translator, each by name); the cards
-      // grew with the translators and the frequency list, so the end is measured, not a number
-      const end = await page.evaluate(() => {
-        const r = document.querySelector('#lang-fa [data-row="model:fa-en~quickmt"]') || document.querySelector('#lang-fa');
-        return Math.ceil(r.getBoundingClientRect().bottom + scrollY) + 8;
-      });
-      await save(page, 'reading-help', {x: 0, y: 0, width: 960, height: Math.min(end, 1880)});
+      // down to the end of what Parseh glosses Persian with: measured, not a number
+      const ends = sel => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.floor(r.top + scrollY), Math.ceil(r.bottom + scrollY)]; }, sel);
+      await save(page, 'reading-help', {x: 0, y: 0, width: 960, height: (await ends('[data-gl-pair="fa-en"]'))[1] + 8});
+      // and Persian's translators: the heading over them, and a row for each (a0.8.10)
+      const top = (await ends('#lang-fa [data-together="fa-en"]'))[0], last = (await ends('#lang-fa [data-row="model:fa-en~nllb"]'))[1];
+      await page.setViewportSize({width: 960, height: last + 40});
+      await save(page, 'reading-help-translators', {x: 0, y: top - 2, width: 960, height: last - top + 8});
       await ctx.close();
     } finally { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status.catch(() => {}); await Deno.remove(COPY, {recursive: true}).catch(() => {}); }
   },

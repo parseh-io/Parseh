@@ -47,6 +47,13 @@ its makers call it a research model.
   sentences, each is translated, and the answers are joined again.
 - **The same answer every time** for the same sentence.
 
+## With the other translator, for glossing
+
+When Parseh itself glosses, it reads each sentence with this translator and
+with [quickmt](translator-quickmt.md), and each checks the other. They are not a choice between two: for
+glossing, install both
+([The translators](reading-help.md#the-translators)).
+
 ## Getting it
 
 On [the reading-help page](reading-help.md), the pair's card has a row for

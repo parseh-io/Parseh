@@ -17,6 +17,12 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.10 — not yet released
 
+- **Glossing by Parseh: both translators, and it says so.** quickmt and NLLB-200 are not one or the other: Parseh's glossing reads each sentence with both, and each checks the other. **Settings → Reading help** now says it above their rows, names the one that is missing, and **Get everything** gets both. What you choose there is only whose translation is shown to you, and its button says that: **Show this one**. [The translators](../lookup-and-languages/reading-help.md#the-translators).
+- **Better glosses with one translator.** With only one of the two installed, Parseh went back to taking each meaning from the dictionaries, word by word. Now one is enough for it to read the whole sentence. What was glossed before stays as it is: **gloss a stretch** with **re-gloss** ticked does it again. [Glossing with Parseh itself](../books/glossing-with-parseh.md).
+- **The dictionary in the language's own words, used.** A word that only that dictionary explains, such as پشت‌صحنه, had no meaning for the glossing. Its explanation is now translated: it gives the word's meaning, and shows which words of the translation are that word's.
+- **No word left out in silence.** When a sentence's translation is divided among its chunks, a chunk could lose its *not*, or its only word. Parseh now sees it and takes that chunk's own words instead. Where a meaning is put together word by word and nothing explains one of the words, its place is shown as **[…]**.
+- **Phrases cut in the right place.** A chunk no longer ends in the middle of a preposition of several words: قبل از ضبط stays whole, as do *à cause de la pluie* and *in spite of the rain*. This is for what is cut from now on.
+
 ## a0.8.9 — 31 December 2026
 
 - **Mostly for whoever wants to work on Parseh.** The check of the whole code can be

@@ -20,6 +20,7 @@ for (const dark of [false, true]) for (const width of dark ? [1280] : [1280, 390
     t.has(miss, /word analyzer/i, 'the analyzer is named'); t.eq(await t.attr(CARD + ' [data-gl-missing] a', 'href'), '/settings/analysis/', 'with the way to its own page');
     t.ok(await contrast(t, CARD + ' [data-gl-missing] a') >= 4.5, 'which can be read', await contrast(t, CARD + ' [data-gl-missing] a'));
     t.has((await t.texts(CARD + ' .gl-step')).find(x => /LaBSE/.test(x)) || 'no step', /Second sentence model[^]*after the dictionary/, 'the second sentence model is a step of its own, after the dictionary');
+    t.has((await t.texts(CARD + ' .gl-step')).find(x => /^Translators:/.test(x.trim())) || 'no step', /quickmt and NLLB-200[^]*Both are used, each checking the other: not one or the other/, 'the two translators are one step, and not a choice');
     await t.press(CARD + ' [data-gl-all]');
     const total = await flat(t, CARD + ' .gl-total');
     t.has(total, /^This gets a dictionary/, 'the button, pressed, says first what it would get: a dictionary');

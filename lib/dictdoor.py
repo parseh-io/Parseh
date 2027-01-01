@@ -1006,7 +1006,7 @@ def store_gloss(code, to, e):
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
-                    better.append("both translators, installed since it was glossed")
+                    better.append("it reads the whole sentence now, not word by word")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
                              "made": made[0], "on": jobplace.on_said([m.get("on") for m in made if isinstance(m, dict)]),
                              "alone": alone, "measured": measured, "better": better}
@@ -1178,7 +1178,7 @@ def _sig(lang, to):
 
 def _needs(lang, to):
     """What a person is told BEFORE a gloss where this install lacks the translators the pair's quality was measured
-    with (glossladder.wanted, the install card's own answer): the gloss would be word by word.  "" where it does not."""
+    with (glossladder.wanted, the install card's own answer): the gloss would be word by word (none is here), or read by one alone (a0.8.10).  "" where nothing is short."""
     with contextlib.suppress(Exception):
         import glossladder
         p = glossladder.ladder(texts_code(lang), to)
@@ -1186,6 +1186,9 @@ def _needs(lang, to):
             return ("The translators for %s into %s are not all installed, so Parseh would gloss word by word from the "
                     "dictionaries, which may be hard to follow." % (languages.get_or_default(lang).name,
                                                                    languages.get_or_default(to).name))
+        if p["runs"] == "joint" and p["readers"] < p["want"] and any(g["level"] == "translator" for g in p["get"]):
+            return ("One translator reads %s into %s here. Parseh glosses best with two, each checking the other."
+                    % (languages.get_or_default(lang).name, languages.get_or_default(to).name))
     return ""
 
 

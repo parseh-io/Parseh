@@ -90,7 +90,7 @@ class Fixture(unittest.TestCase):
 class ARowIsReachedOnlyOnItsLine(unittest.TestCase):
     """A row says which line it was measured on ("line": "joint"; absent = any): it is reached, and makes Parseh the
     default, only where that line applies for the pair on this install (glossing.line_for): with one translator fa-en
-    gets the old line, so nothing is said and the LLM stays the default; en-ca was measured with NLLB alone."""
+    is one reading short of its measure, so nothing is said and the LLM stays the default; en-ca was measured with NLLB alone."""
 
     PARTS = ["dictionary", "analyzer", "translator"]
 
@@ -123,7 +123,7 @@ class ARowIsReachedOnlyOnItsLine(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_one_translator_the_old_line_nothing_said(self):
+    def test_one_translator_short_of_the_measure_nothing_said(self):
         self.install([])
         self.assertIsNone(glossquality.reached("fa", "en", self.PARTS))
         self.assertEqual(glossquality.way("fa", "en", self.PARTS), "llm")
@@ -291,7 +291,9 @@ class WhatAPairNeeds(unittest.TestCase):
                             self.assertEqual(len(got["translators"]["fetch"]), 1, "the one short, named")
                         self.assertEqual(glossquality.way(code, gloss, have, variety), "llm", (kind, what))
                         if kind == "translator":
-                            self.assertEqual(got["runs"]["line"], "old", "one translator short: the old line")
+                            self.assertEqual((got["runs"]["line"], got["runs"]["translators"]),
+                                             ("joint" if want > 1 else "old", want - 1),
+                                             "one translator short: its line on one reading, and it says how many")
                     finally:
                         self.stop(ps)
 
@@ -319,7 +321,26 @@ class WhatAPairNeeds(unittest.TestCase):
                                         {"part": "translator", "have": True, "choice": False},
                                         {"part": "sentence", "have": False, "choice": False}])
         self.assertEqual((got["own_dictionaries"], got["ready"], got["runs"]), (["fr"], False,
-                                                                                 {"line": "old", "row": None}))
+                                                                                 {"line": "joint", "translators": 1, "row": None}))
+
+    def test_get_everything_gets_every_translator_the_glossing_asks_for(self):
+        # a0.8.10 (the owner: "the fact that one needs to install both is not clear enough"): with one here it fetched no more
+        import glosstranslate
+        import serve
+        import translators
+        ps = [mock.patch("corpus.available", lambda *a: True), mock.patch("translators.available", lambda *a, **k: True)]
+        for p in ps:
+            p.start()
+        try:
+            for here, want in (((), ["quickmt", "nllb"]), (("quickmt",), ["nllb"]), (("quickmt", "nllb"), [])):
+                asked = {"want": 2, "ids": ["quickmt", "nllb"], "reads": list(here)}
+                with mock.patch.object(glosstranslate, "asked_for", lambda c, g, asked=asked: asked), \
+                        mock.patch.object(translators, "get", lambda p, here=here: mock.Mock(available=lambda *a: p in here)):
+                    got = [k for what, k in serve.queue_steps("fa", "en") if what == "model"]
+                self.assertEqual(got, ["fa-en~" + p for p in want], here)
+        finally:
+            for p in ps:
+                p.stop()
 
     def test_a_pair_that_keeps_the_old_line(self):
         ps = self.install(["p1", "p2"], [])

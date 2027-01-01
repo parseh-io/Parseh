@@ -142,18 +142,18 @@ def _(t):
     d = A.door(t)
     import lookup
     import serve
-    log, made, names = [], [], ("getdict", "owndict", "getdecomposition", "getcorpus", "getmt")
+    log, made, names = [], [], ("getdict", "owndict", "getdecomposition", "getcorpus", "getquickmt", "getnllb", "getmt")
     mods = {n: getter(n, log=log, write=made.append if n == "getdict" else None) for n in names}
     with with_(**mods), mock.patch.object(lookup, "available", lambda code: code in made):
         r = d.post("/lookup/api/plan", {"all": "ja", "gloss": "en"}).json
-        t.eq([[s["kind"] for s in r["steps"]], r["download"]], [["dict", "own", "components", "corpus", "model"], 10 * MB], "Japanese: its dictionary first, for its sentences are cut into words with it; and what all of it comes to")
+        t.eq([[s["kind"] for s in r["steps"]], r["download"]], [["dict", "own", "components", "corpus", "model", "model", "model"], 14 * MB], "Japanese: its dictionary first, for its sentences are cut into words with it; both translators its glossing reads with and the page's; and what all of it comes to")
         t.eq(d.post("/lookup/api/getall", {"code": "ja", "gloss": "en"}).json["ok"], True, "begun")
         t.eq([e["label"] for e in serve.activity_now()["running"] if e["id"].startswith("lookup:all:ja@")], ["Getting everything for Japanese"], "it is said as one thing")
         t.clock.move(120)
     t.eq([x[1] for x in log if x[0] == "start"], list(names), "each step ran")
-    t.eq([x[0] for x in log], ["start", "end"] * 5, "one after the other")
+    t.eq([x[0] for x in log], ["start", "end"] * 7, "one after the other")
     t.eq(serve.QUEUES["ja"]["running"], False, "and it is over")
-    with with_(**{n: getter(n, steps=300) for n in ("getdict", "getcorpus", "getmt", "owndict")}):
+    with with_(**{n: getter(n, steps=300) for n in ("getdict", "getcorpus", "getmt", "getquickmt", "getnllb", "owndict")}):
         d.post("/lookup/api/getall", {"code": "it", "gloss": "en"})
         t.clock.move(3)
         t.eq([serve.DICT_JOBS["it"]["running"], serve.CORPUS_JOBS["it-en"]["waiting"]], [True, True], "Italian: the first runs and the others wait")

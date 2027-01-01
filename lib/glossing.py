@@ -52,7 +52,7 @@ CHOSE = ("sense", "unit", "grammar", "template", "translation", "first")
 EN_FROM = ("alone", "span", "composed")
 EVIDENCE_V = 1
 # RAISE IT when the choosing changes: the record says which rules wrote a gloss.
-RULES = 1
+RULES = 2       # 2 (a0.8.10): a word's definition in its own language read, one translator enough, no word dropped
 
 # The analyzer's part of speech -> the dictionaries' words for it.
 UPOS = {"NOUN": ("noun",), "PROPN": ("name", "propn", "noun"), "VERB": ("verb",), "AUX": ("verb", "aux"),
@@ -444,10 +444,13 @@ def _pair_rows():
 
 
 def line_for(code, gloss):
-    """-> {"joint", "similar"}: which line this pair is read by.  "joint" only where the pair's row says so AND as
-    many translators are installed here as the row was measured with (its "translators", absent 2; else the old line); "similar" only under joint (the sentence model
-    asked: no model here, nothing changes)."""
+    """-> {"joint", "similar", "short"}: which line this pair is read by.  "joint" only where the pair's row says so AND
+    a translator is installed here; "short": how many fewer than the row was measured with (its "translators", absent
+    2), so that no page calls the pair's measure reached (a0.8.10: until then one translator of the two meant the old
+    line, which drops and misreads more; docs/glossing.md "One translator"); "similar" only under joint (the sentence
+    model asked: no model here, nothing changes)."""
     row = _pair_rows().get("%s-%s" % (code, gloss)) or {}
+    short = 0
     if JOINT is not None:
         joint = bool(JOINT)
     elif os.environ.get("PARSEH_JOINT") == "1":
@@ -455,18 +458,20 @@ def line_for(code, gloss):
     else:
         joint = False
         want = translators_wanted(code, gloss)
-        if want:                        # as many translators installed as the row was measured with
+        if want:
             import glosstranslate
             try:
-                joint = sum(p["have"] for p in glosstranslate.server_providers(code, gloss)) >= want
+                have = sum(1 for p in glosstranslate.server_providers(code, gloss) if p["have"])
             except Exception:           # noqa: BLE001  no translators: the old line
-                joint = False
-    return {"joint": joint, "similar": joint and _similar_wanted(code, gloss)}
+                have = 0
+            joint, short = have > 0, max(0, want - have)
+    return {"joint": joint, "similar": joint and _similar_wanted(code, gloss), "short": short}
 
 
 def translators_wanted(code, gloss):
-    """How many server translators the pair's joint line needs (lib/glosspairs.json: a row with "joint", its
-    "translators", absent 2); 0: the pair keeps the old line.  line_for and glossquality.needs read it."""
+    """How many server translators the pair's joint line was measured with and wants (lib/glosspairs.json: a row with
+    "joint", its "translators", absent 2); 0: the pair keeps the old line.  One is enough to run it, not to be as
+    sure.  line_for and glossquality.needs read it."""
     row = _pair_rows().get("%s-%s" % (code, gloss)) or {}
     return int(row.get("translators") or 2) if row.get("joint") else 0
 
@@ -615,6 +620,11 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         elif JOINT_RAW_SHARE:
             line = prop.get("text") or None
         line = _no_end_mark(line)
+        lost = _lost(gloss, words, mine, line, composed_en) if line and LOST_REFUSED else None
+        if lost:                        # a word of the chunk went missing in the division: its own words say it
+            doubt.setdefault("judgement", {"outcome": "refuse"})["lost"] = lost
+            doubt["spoke"] = "composed"
+            return composed_en, composed_from, doubt
         if line:
             doubt["spoke"] = "share"
             return line, "span", doubt
@@ -639,6 +649,31 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         return en, "written", doubt
     doubt["spoke"] = "composed"
     return composed_en, composed_from, doubt
+
+
+# WHAT A SHARE LOSES (a0.8.10; the owner: a known word "simply was dropped from the gloss").  The judge notes the
+# units a share does not name, and most such shares are right (پرداخت کرد «paid»).  Two signs alone are a loss: the
+# chunk's verb is negative and the share is not (زندگی نکرد «lived»); the share has no content word, and the chunk, no verb
+# in it, has one the dictionary knows (و پدر «and»).  The composed line then stands, where it says what was lost.
+LOST_REFUSED = True
+_NOT_SAID = re.compile(r"(?i)\b(un(?!til|der|it|ion|iq|cle)\w{3,}|\w{3,}less|hardly|barely|scarcely|fail\w*|refus\w*)\b")
+
+
+def _lost(gloss, words, mine, line, composed):
+    """"negation" | "word" | None: what the share `line` leaves out of the chunk and its composed line says."""
+    says_not = lambda t: bool(NEG_EQ.search(t) or NEGATION.search(t) or _NOT_SAID.search(t))         # noqa: E731
+    line, composed = (str(t or "").replace("\u2019", "'") for t in (line, composed))
+    if gloss in ("en", "it") and not says_not(line) and says_not(composed) and any(
+            e.get("key") == "negative" for i in mine for e in words[i].get("endings") or ()):
+        return "negation"
+    bare = lambda t: re.findall(r"(?i)\bwhy\b", t) + _content(gloss, re.sub(r"['’](?:s|m|re|ve|ll|d|t)\b", "", t))     # noqa: E731
+    # ("that's why" says la ragione)
+    content = [i for i in mine if words[i].get("upos") not in JUDGE_SMALL_POS]
+    if gloss in STOP and content and not bare(line) and bare(composed) and not any(
+            words[i].get("upos") == "VERB" or "verb" in str((words[i].get("unit") or {}).get("kind") or "")
+            for i in content) and any(bare(words[i].get("equivalent") or "") for i in content):
+        return "word"
+    return None
 
 
 def _silent_refused(sentence, s, e, words, mine, code="en"):
@@ -808,7 +843,7 @@ def doubt_stored(doubt, words_kept):
             out["tl"] = tl
     jd = doubt.get("judgement")
     if isinstance(jd, dict) and jd:
-        out["judge"] = {k: jd[k] for k in ("outcome", "silent", "repairs", "why") if k in jd}
+        out["judge"] = {k: jd[k] for k in ("outcome", "silent", "repairs", "why", "lost") if k in jd}
         if "unnamed" in jd:
             out["judge"]["unnamed"] = [{k: u.get(k) for k in ("lemma", "upos", "certainty")}
                                        for u in jd.get("unnamed") or ()]
@@ -932,6 +967,67 @@ def _candidates(code, gloss, variety, u):
             out.append({"sense": s, "eq": e})
     for c in _written_candidates(code, gloss, variety, u, out):
         out.append(c)
+    return out
+
+
+def _define(code, gloss, variety, us, translations):
+    """What the language's own dictionary and the translators say of the units whose meaning here the sources do not
+    give (none at all, or none that a translation of the sentence shows) -> {lemma: glossdefine's}, and the
+    translations' words the units say, each with its unit: (defined, [(unit's index, word)])."""
+    import glossdefine
+    ask, have, said = [], set(), []
+
+    def shows(t):
+        return any(_found(gloss, t, tw) for tw in translations)
+    for i, u in enumerate(us):
+        if u.get("kind") in ("grammar", "name") or u.get("sort") == "name":
+            continue
+        try:
+            eqs = [c["eq"]["text"] for c in _candidates(code, gloss, variety, u) if c["eq"].get("text")]
+        except Exception:               # noqa: BLE001  a word with no candidates
+            eqs = []
+        shown = False
+        for tw in translations:
+            for e in eqs:
+                hit = _found(gloss, e, tw)
+                if hit:
+                    shown = True
+                    said += [(i, tw[k]) for k in hit]
+        if not shown:
+            ask.append(u["lemma"])
+            if eqs:
+                have.add(u["lemma"])
+    try:
+        return glossdefine.define(code, gloss, ask, have, shows), said
+    except Exception:                   # noqa: BLE001  no translator, no dictionary: as without them
+        return {}, said
+
+
+def _defined_candidates(code, gloss, variety, u, ctx, cands):
+    """The unit's candidates by its definition in its own language (lib/glossdefine.py), in _candidates' shape."""
+    d = (ctx.get("defined") or {}).get(u["lemma"])
+    if not d or u["kind"] in ("grammar", "name"):
+        return []
+    import glossdefine
+    import glosslexicon
+    mine = next((i for i, x in enumerate(ctx.get("units") or ()) if x is u or x.get("span") == u.get("span")), None)
+    taken = {x for i, x in ctx.get("defined_said") or () if i != mine}
+    upos = _upos_at(ctx.get("analysis"), u["span"])
+    got = glossdefine.candidates(code, gloss, u["lemma"], d, ctx.get("tws") or [], [c["eq"]["text"] for c in cands], taken,
+                                 verb=u["kind"] in ("compound-verb", "split-verb") or
+                                 {"": None}.get(upos, upos in ("VERB", "AUX")), several=len(u.get("words") or ()) > 1)
+    if not got:
+        return []
+    own = [s for s in glosslexicon.senses(code, gloss, u["lemma"], variety=variety) if s["origin"] == "own"]
+    out = []
+    for r, g in enumerate(got):
+        s = next((x for x in own if str(x["entry"]) == str(g["entry"]) and x["line"] == g["n"]), None) if g["entry"] else None
+        if s is None:                   # the translators alone: no dictionary's sense, and it says so
+            s = {"id": "translator:" + u["lemma"], "n": 0, "origin": "translator", "entry": "", "line": -1, "pos": "",
+                 "definition": "", "labels": "", "seen": 0, "share": 0.0, "neighbours": {}, "equivalents": []}
+        out.append({"sense": s, "eq": {"text": g["text"], "rank": r, "trust": glossdefine.TRUST, "agree": 1,
+                                       "proof": [{"kind": "definition" if g["why"] == "definition" else "translated",
+                                                  "ref": g["ref"], "count": 0, "score": 0.0}]}})
     return out
 
 
@@ -1148,6 +1244,11 @@ def _choose(code, gloss, variety, u, ctx):
     entry, else {"gloss", "base", "label"})."""
     ctx.pop("_function", None)
     w, endings = _choose_word(code, gloss, variety, u, ctx)
+    if w is not None and not w.get("explanation"):
+        d = (ctx.get("defined") or {}).get(u["lemma"])
+        if d:
+            import glossdefine
+            w["explanation"] = glossdefine.explanation(d)
     f = ctx.pop("_function", None)
     if f is not None and _on("GRAMMAR_VOC") and w is not None:
         try:
@@ -1269,6 +1370,7 @@ def _choose_word(code, gloss, variety, u, ctx):
     cands = _candidates(code, gloss, variety, u)
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
+    cands += _defined_candidates(code, gloss, variety, u, ctx, cands)
     if u["kind"] == "grammar":
         cands = [c for c in cands if len(clean(c["eq"]["text"]).split()) <= 2 and c["eq"]["trust"] <= 4]
     if not cands and fallback is not None:
@@ -2007,6 +2109,11 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
     import glossphrase
     bc = languages.get_or_default(code).code.split(".")[0]
     modals = glossphrase.MODALS.get(bc, {})
+    # THE PERSIAN FUTURE (a0.8.10): خواهد رفت is «will go», its خواستن an auxiliary and no «want» (می‌خواهد برود is);
+    # taken for the modal it was said twice, "will want to go"
+    future = {i for i, w in enumerate(words) if bc == "fa" and w.get("aux") == "خواستن" and
+              glossphrase.features(w["endings"]).get("tense") == "future"}
+    modal = lambda i: words[i].get("aux") in modals and i not in future                 # noqa: E731
 
     def verbish(i):
         w = words[i]
@@ -2018,8 +2125,8 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         if g.get("kind") != "verb-group":
             continue
         idx = [i for i in g.get("units") or () if i < len(words)]
-        aux = [i for i in idx if words[i].get("aux") and words[i]["aux"] not in modals]
-        mod = [i for i in idx if words[i].get("aux") in modals]
+        aux = [i for i in idx if words[i].get("aux") and not modal(i)]
+        mod = [i for i in idx if modal(i)]
         main = [i for i in idx if i not in aux and i not in mod]
         main = [i for i in main if verbish(i) or bc == "it" and _is_participle(code, words[i]) or
                 words[i]["upos"] in ("VERB", "AUX")]      # è stata qui: the parse's head is a predicate, no verb
@@ -2050,23 +2157,24 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             pairs.append((k + 1, [k], []))
             taken |= {k, k + 1}
             continue
-        reach = k + (5 if w["aux"] in modals else 3)     # نمی‌تونن نقشه یا تابلو بخونن: the modal's verb further on
+        reach = k + (5 if modal(k) else 3)     # نمی‌تونن نقشه یا تابلو بخونن: the modal's verb further on
         for m in list(range(k + 1, min(len(words), reach))) + ([k - 1] if bc == "fa" and k else []):
             if m in taken or words[m].get("marker") is not None:
                 continue
-            if w["aux"] in modals and m > k + 2 and any(verbish(x) for x in range(k + 1, m)):
+            if modal(k) and m > k + 2 and any(verbish(x) for x in range(k + 1, m)):
                 break                   # another verb between: the modal's own is that one
             if words[m].get("aux") and not (bc == "it" and w["aux"] in modals and m > k and
                                              _is_infinitive(words[m])):
                 continue                # può essere: an auxiliary's infinitive after a modal is the verb
             fm = glossphrase.features(words[m]["endings"])
             ok = (bc == "it" and w["aux"] not in modals and _is_participle(code, words[m])) or \
-                 (w["aux"] in modals and m > k and (fm.get("mood") == "subjunctive" or fm.get("form") == "infinitive"
+                 (modal(k) and m > k and (fm.get("mood") == "subjunctive" or fm.get("form") == "infinitive"
                                                     or bc == "it" and _is_infinitive(words[m]))) or \
-                 (bc == "fa" and w["aux"] not in modals and m == k - 1 and (fm.get("aspect") == "perfect" or
+                 (k in future and m > k and verbish(m)) or \
+                 (bc == "fa" and not modal(k) and k not in future and m == k - 1 and (fm.get("aspect") == "perfect" or
                   _a_bare_participle(words[m])))
             if ok:
-                pairs.append((m, [] if w["aux"] in modals else [k], [k] if w["aux"] in modals else []))
+                pairs.append((m, [] if modal(k) else [k], [k] if modal(k) else []))
                 taken |= {k, m}
                 break
     for (m, aux, mod) in pairs:
@@ -2489,14 +2597,16 @@ def _learner_rules(code, gloss, order, words, said):
     for i in order:                     # a word nothing reads
         w = words[i]
         if not w["equivalent"] and w["unit"]["kind"] != "grammar" and w.get("marker") is None and \
-                w.get("absorbed") is None and not name_like(w) and said.get(i):
-            w["unread"] = True
+                w.get("absorbed") is None and not name_like(w) and (said.get(i) or SOUND_NEVER_MEANING):
+            w["unread"] = True          # marked also where _phrase already said nothing: never left out in silence
             # NAME_NO_DROP: never left out; its own sound, plain, stands in its place (a name of a sign has its
             # capital by _phrase); with no sound it is left out as before
             if SOUND_NEVER_MEANING and not w.get("spelt_as") and not (w.get("as_written") and
                                                                       _one_script(code, gloss)):
-                said[i] = ""            # fa 105 «godihā», en-fa «ˈʤɛnərəsli»: a word's sound is no meaning; the
-                continue                # chunk stays composed (the writer is asked), else says nothing for it
+                # fa 105 «godihā», en-fa «ˈʤɛnərəsli»: a word's sound is no meaning; its place is shown (a0.8.10: until then
+                # it was left out with no mark, and «پشت‌صحنه قبل» read "before")
+                said[i] = GAP if GAP_SHOWN else ""
+                continue
             said[i] = w["spelt_as"] if w.get("spelt_as") else \
                 (text(i) if w.get("as_written") and w.get("said") else (w.get("said") or "").casefold()) \
                 if NAMES and NAME_NO_DROP else ""     # with no sound it is left out, as before
@@ -2994,6 +3104,8 @@ def _name_like(said, word, strict=False):
 
 
 NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each part alone switchable for the A/B:
+GAP_SHOWN = True        # the place of a word nothing explains is shown in the composed line, and the chunk is marked
+GAP = "[\u2026]"
 SOUND_NEVER_MEANING = True      # a word's sound never stands for its meaning in a meaning line (fa 105 «godihā»;
                                 # 19 of en-fa's 59 wrong): a name keeps its sound or spelling, any other word none
 
@@ -4121,6 +4233,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "frequent": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("book_names") or ()},
            "units": us, "names": names or None, "register": register, "bounds": bounds}   # as units() got them, for
     #                                                                                    endings()
+    ctx["tws"] = [tw] if tw else []     # every translation of the sentence here: each may show a word's meaning
+    if translation and "translator" in use and not context.get("translation"):
+        import glosstranslate
+        for pid in glosstranslate.others(code, gloss):
+            t2 = glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
+            if t2:
+                ctx["tws"].append([re.sub(r"['’]s$", "", t2[a:b].casefold()) for a, b in _tspans(t2)])
+    ctx["defined"], ctx["defined_said"] = _define(code, gloss, variety, us, ctx["tws"]) if "translator" in use \
+        else ({}, [])
     words, of_unit = [], []
     table_ts = None
     for u in us:

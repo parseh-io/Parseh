@@ -3003,7 +3003,15 @@ def queue_steps(code, gloss):
     if gloss != code and gloss in languages.LANGS:
         if not corpus.available(code, gloss):
             steps.append(("corpus", "%s-%s" % (code, gloss)))
-        if translators.can(code, gloss) and not translators.available(code, gloss):
+        # every translator the pair's glossing asks for (a0.8.10: "everything" fetched one of the two)
+        import glosstranslate
+        wants = [p for p in glosstranslate.asked_for(code, gloss)["ids"]
+                 if not translators._safe(translators.get(p).available, code, gloss)]
+        steps += [("model", "%s-%s~%s" % (code, gloss, p)) for p in wants]
+        # and the one a reader is shown by, the small one inside the page where it does the pair (a device reads by it
+        # away from the computer): last, for the one got last is the one shown
+        if translators.can(code, gloss) and not translators.available(code, gloss) and \
+                translators.pid(translators.offering(code, gloss)) not in wants:
             steps.append(("model", "%s-%s" % (code, gloss)))
     return steps
 

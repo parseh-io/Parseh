@@ -1,5 +1,16 @@
 ## [a0.8.10] - unreleased
-### Added
+### Changed
+- Glossing by Parseh reads the whole sentence with one translator installed too, not only with two
+- Reading help: the two translators are said to work together for glossing, which one is missing, and "Get everything" gets both
+- "Glossing by Parseh": its translators are one row that names both, and is installed only when both are
+- The choice between translators says what it is: whose translation is shown
+### Fixed
+- "Glossing by Parseh": Install on the translator's row got the one inside the reader, which glossing never uses
+- Glossing: a word the bilingual dictionary lacks gets its meaning from the dictionary in the language's own words
+- Glossing: a "not", or the only word of a chunk, lost when the translation is divided is said again from the dictionary
+- Glossing: a word nothing explains is shown as […], no longer left out with no mark
+- Glossing: a Persian future put together word by word is "will go", no longer "will want to go"
+- A chunk no longer ends inside a preposition of several words (قبل از, à cause de, in spite of)
 
 ## [a0.8.9] - 2026-12-31
 ### Changed

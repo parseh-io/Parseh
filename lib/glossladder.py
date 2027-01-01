@@ -32,7 +32,7 @@ ADDS = {
     "dictionary": "the meaning of every word, from a dictionary: without it Parseh glosses nothing",
     "analyzer": "word forms: an ending or a prefix read back to the word the dictionary has",
     "corpus": "sentences people translated: how a word was translated in context",
-    "translator": "the whole sentence translated, and the meaning that fits the translation",
+    "translator": "the whole sentence translated, and the meaning that fits it",
     "sentence": "a sentence model: the meaning that fits the sentence, where a word has several",
     "similar": "a second sentence model, which chooses between the two translations where they differ",
     "writing": "a small language model that makes a phrase read naturally where the parts above hesitate; optional, "
@@ -169,7 +169,40 @@ def may_install_program(prog, where=None):
     return settingspage.may(key, network.SELF if where is None else where)
 
 
-def _step(name, code, gloss, variety, have, where=None):
+def _translators(code, gloss, t):
+    """The translators' step, from needs' `translators`: the ones the pair's glossing reads, each by name with whether
+    it is here, and one press for the ones missing (a0.8.10; the owner: "the fact that one needs to install both … is
+    not clear enough").  Until then one of two read "installed", and its button got the first translator Parseh knows,
+    which runs inside the reader and no glossing reads."""
+    here, fetch = list(t.get("have") or []), list(t.get("fetch") or [])
+    if not here and not fetch:
+        return {"installed": False, "what": "" if t.get("providers") else "no translator Parseh knows for glossing does this pair"}
+    out = {"installed": not fetch, "two": [], "some": bool(here) and bool(fetch), "what": "", "install": None}
+    sizes = []
+    for pid in here + fetch:
+        name, size = _translator_said(code, gloss, pid)
+        if pid in fetch:
+            sizes.append(size)
+        out["two"].append({"name": name, "here": pid in here, "say": "here" if pid in here else "not here yet" + (
+            ", %s to fetch" % _size_text(size) if size else "")})
+    if len(here) + len(fetch) > 1:
+        out["adds"] = "the whole sentence translated, and each chunk's meaning taken from it. " + (
+            "Both are used, each checking the other: not one or the other" if len(here) + len(fetch) == 2 else
+            "All are used, each checking the others")
+    if fetch:
+        body = lambda pid: {"post": "/lookup/api/getmodel",                 # noqa: E731
+                            "body": {"code": code, "gloss": gloss, "provider": pid}}
+        out.update(install=body(fetch[0]), installs=[body(p) for p in fetch], size=sum(sizes) if all(sizes) else None,
+                   button="Install both" if len(fetch) == 2 else "Install the other" if here else "Install")
+    return out
+
+
+def _size_text(n):
+    import download                     # as the page says a size (glossladder.js MB): 1.5 GB, never 1530 MB
+    return "%s GB" % (round(n / 1e8) / 10) if n >= 1e9 else download.size_text(n)
+
+
+def _step(name, code, gloss, variety, have, where=None, needs=None):
     key = "%s.%s" % (code, variety) if variety else code
     out = {"level": name, "adds": ADDS[name], "installed": name in have, "href": WHERE[name](code, gloss, key),
            "size": None, "install": None, "what": ""}
@@ -180,12 +213,7 @@ def _step(name, code, gloss, variety, have, where=None):
         out["size"] = _plan_size("corpus", "%s-%s" % (key, gloss))
         out["install"] = {"post": "/lookup/api/getcorpus", "body": {"code": key, "gloss": gloss}}
     elif name == "translator":
-        import translators
-        if translators.can(code, gloss):
-            out["size"] = _plan_size("model", "%s-%s" % (code, gloss))
-            out["install"] = {"post": "/lookup/api/getmodel", "body": {"code": code, "gloss": gloss}}
-        else:
-            out["what"] = "no translator Parseh knows does this pair"
+        out.update(_translators(code, gloss, needs or {}))
     elif name == "sentence":
         body, size, what = _sentence(code)
         out.update(size=size, what=what, install={"post": "/settings/api/sentence-model/get", "body": body})
@@ -281,7 +309,7 @@ def wanted(code, gloss, variety, have, steps):
     if "dictionary" not in have:
         runs = "none"
     return {"get": get, "choose": choose, "cannot": cannot, "short": short, "want": int(t.get("want") or 0),
-            "complete": bool(n.get("complete")), "has_row": bool(n.get("measured")), "runs": runs,
+            "complete": bool(n.get("complete")), "has_row": bool(n.get("measured")), "runs": runs, "readers": int((n.get("runs") or {}).get("translators") or 0),
             "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "", "aim_line": n.get("line") or ""}
 
 
@@ -316,9 +344,10 @@ def ladder(code, gloss, variety=None, where=None):
     import glossjob
     inst = glossjob.installed(code, gloss, variety)
     have = set(inst["levels"])
-    steps = [_step(n, code, gloss, variety, have, where) for n in STEPS]
     import glossquality
-    sim = (glossquality.needs(code, gloss, variety, sorted(have)).get("similar") or {})
+    needs = glossquality.needs(code, gloss, variety, sorted(have))
+    steps = [_step(n, code, gloss, variety, have, where, needs.get("translators")) for n in STEPS]
+    sim = needs.get("similar") or {}
     if sim.get("want"):                 # a step only of the pairs read with it, after the part "sentence"
         steps.insert(STEPS.index("sentence") + 1,
                      _step("similar", code, gloss, variety, have | ({"similar"} if sim.get("have") else set())))

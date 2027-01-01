@@ -49,8 +49,8 @@ each checked first ([A review of Parseh's glosses](../studio/skills.md#a-review-
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole video** is the other choice.
 
-For most pairs Parseh notes a doubt only where two translators read the whole
-sentence. A video glossed with each meaning taken from the dictionaries alone
+For most pairs Parseh notes a doubt only where a translator reads the whole
+sentence, and more of them where two do and differ. A video glossed with each meaning taken from the dictionaries alone
 has nothing noted: the review says so, and links to **Settings → Reading
 help**, which says what the pair is missing. Four pairs were measured no
 better that way (Catalan to English; English to Japanese, Chinese and

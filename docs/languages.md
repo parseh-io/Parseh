@@ -2759,7 +2759,9 @@ the same thing.
   keeps, a `shared` one counted once.
 
   **What the rows say** (a0.8.3 phase 2): the one in use says so even when it
-  is the only one installed; *Use this one* only where two or more are. A
+  is the only one installed; *Show this one* only where two or more are. Where the glossing of the pair asks for two
+  (`glosstranslate.asked_for`), a heading above them says that they are not a choice but work together, and which is
+  missing (`lookuppage.translators_together`, a0.8.10); "Get everything" fetches both. A
   plan's `program` and `program_kept` (`ct2translate.plan`, and the first
   provider's engine in `getmt.plan`) are the share of the download that is the
   program running the models, got with the first model that needs it and not

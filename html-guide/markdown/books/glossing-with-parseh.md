@@ -37,8 +37,12 @@ needed but a dictionary:
 - **Sentences people translated** (a corpus, or a Words practice pack).
   They show which meaning people chose beside which words, and which
   meaning is the commonest. [Translated sentences](../lookup-and-languages/translated-sentences.md).
-- **A translator.** The meaning the sentence's translation uses is one more
-  witness, and it helps write the chunk's phrase. [Translation models](../lookup-and-languages/translation-model.md).
+- **Two translators.** They read the whole sentence, and each chunk's
+  meaning is its part of what they read, checked against the dictionaries.
+  This is what makes the largest difference. For most pairs Parseh asks for
+  two, **quickmt and NLLB-200**: not one or the other, but both, each checking
+  the other. One alone already does most of it.
+  [The translators](../lookup-and-languages/reading-help.md#the-translators).
 - **A sentence model.** It weighs a sentence against each meaning's
   definition and examples, and finds which word of the translation answers
   which. [Models](../lookup-and-languages/models.md).
@@ -46,9 +50,14 @@ needed but a dictionary:
   meanings, or makes a phrase read naturally, but only the jobs it has shown,
   on this computer, that it does well for the language. [Models](../lookup-and-languages/models.md).
 
+A word the bilingual dictionary lacks is often explained in the language's own
+dictionary. Parseh translates that explanation and takes the word's meaning
+from it, and it finds by it which words of the translation are that word's.
+
 Where the sources agree it takes that meaning; where only one speaks, the
 meaning is still written and the vocabulary line is left empty. A meaning
-nothing chose is never invented. The sheet says, for the book's language,
+nothing chose is never invented: where a meaning is put together word by word and
+nothing explains one of them, its place is shown as **[…]**. The sheet says, for the book's language,
 what this computer has, and links to the Settings pages that hold the rest.
 
 ## The sheet
@@ -123,8 +132,8 @@ each checked first ([A review of Parseh's glosses](../studio/skills.md#a-review-
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole book** is the other choice.
 
-For most pairs Parseh notes a doubt only where two translators read the whole
-sentence. A book glossed with each meaning taken from the dictionaries alone
+For most pairs Parseh notes a doubt only where a translator reads the whole
+sentence, and more of them where two do and differ. A book glossed with each meaning taken from the dictionaries alone
 has nothing noted: the review says so, and links to **Settings → Reading
 help**, which says what the pair is missing. Four pairs were measured no
 better that way (Catalan to English; English to Japanese, Chinese and

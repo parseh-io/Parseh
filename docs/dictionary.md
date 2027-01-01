@@ -545,9 +545,9 @@ or `keys`), those written in the headword's language. On a computer a press take
 - **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
   translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the
   record's levels does not say it: the old word-by-word line has it too. A gloss not measured says "Glossed word by
-  word from the dictionaries: the two translators were not installed when it was glossed, so it may be hard to
-  follow.", and where this install now runs the line, **Gloss again** offers it with the reason "both translators,
-  installed since it was glossed" (the page never says "line": the word is ours, not the reader's).
+  word from the dictionaries: no translator was used when it was glossed, so it may be hard to
+  follow.", and where this install now runs the line, **Gloss again** offers it with the reason "it reads the
+  whole sentence now, not word by word" (the page never says "line": the word is ours, not the reader's).
 
 - **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
   split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,

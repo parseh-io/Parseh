@@ -105,6 +105,7 @@ def installed(code, gloss, variety=None):
     got = glosslevels.installed(code, gloss, variety)
     j = got.as_json()
     names = list(got.names())
+    one_of_two = _translators_words(code, gloss) if "translator" in names else ""
     d = j.get("dictionary") or {}
     have = []
     for n in names:
@@ -116,7 +117,7 @@ def installed(code, gloss, variety=None):
         elif n == "writing" and isinstance(j.get("writing"), dict):
             have.append(_writing_words(j["writing"], code, gloss))
         else:
-            have.append(_LEVEL_WORDS.get(n, n))
+            have.append((one_of_two if n == "translator" else "") or _LEVEL_WORDS.get(n, n))
     missing = [_LEVEL_WORDS[n] for n in LEVELS_ORDER if n not in names]
     L = languages.get_or_default(code)
     G = languages.gloss_or_default(gloss)
@@ -144,6 +145,24 @@ def installed(code, gloss, variety=None):
             "measures": [dict(r, said=glossquality.said(r, _LEVEL_WORDS))
                          for r in glossquality.of_pair(L.code, gloss, variety)],
             "way": glossquality.way(L.code, gloss, names, variety) if can else "llm"}
+
+
+def _translators_words(code, gloss):
+    """The translators that read for the pair, by number where its glossing asks for two (a0.8.10): "one translator of
+    the two it is best with (NLLB-200 is the other)", or "both translators"; "" where it asks for one."""
+    try:
+        import glosstranslate
+        import translators
+        a = glosstranslate.asked_for(code, gloss)
+        gone = [p for p in a["ids"] if p not in a["reads"]]
+        if a["want"] < 2 or not a["reads"]:
+            return ""
+        if not gone:
+            return "both translators" if len(a["reads"]) == 2 else "%d translators" % len(a["reads"])
+        return "one translator of the two it is best with (%s is the other)" % translators.get(gone[0]).PROVIDER["name"] \
+            if a["want"] == 2 else ""
+    except Exception:                   # noqa: BLE001 -- the words are a courtesy
+        return ""
 
 
 def _own_missing(code, gloss):

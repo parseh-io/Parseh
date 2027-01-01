@@ -825,6 +825,41 @@ def _unit_seams(toks, text, L, R, analysis):
     return out
 
 
+_PREPOSITIONS = {}      # {(language key, the dictionary's stamp): the prepositions of several words, folded}
+
+
+def _said_prepositions(L):
+    """The prepositions the language's dictionary writes in several words (قبل از, a causa de, out of), folded."""
+    c = lookup._conn(L.code)
+    if c is None:
+        return frozenset()
+    k = (L.code, lookup._stamp(lookup.path_for(L.code)))
+    if k not in _PREPOSITIONS:
+        try:
+            rows = c.execute("SELECT DISTINCT headword FROM entry WHERE pos = 'prep' AND headword LIKE '% %'").fetchall()
+        except Exception:               # a dictionary of another shape names none
+            rows = []
+        _PREPOSITIONS.clear()
+        _PREPOSITIONS[k] = frozenset(tuple(_key(w, L) for w in r[0].split()) for r in rows)
+    return _PREPOSITIONS[k]
+
+
+def _preposition_seams(keys, L, R, ends):
+    """The seams inside a preposition of several words that ends in one of the language's own (`قبل از ضبط`, before the
+    taping: never قبل | از ضبط) -> {seam index}.  `keys`: the tokens, folded; `ends`: which of them are
+    adpositions.  One that ends in another word (en face) may be an adverb and closes nothing."""
+    said = _said_prepositions(L)
+    out = set()
+    if not said:
+        return out
+    for i in range(len(keys)):
+        for n in (4, 3, 2):
+            if i + n < len(keys) and ends(i + n - 1) and tuple(keys[i:i + n]) in said:
+                out.update(range(i + 1, i + n))
+                break
+    return out
+
+
 def _spaced(text, L, R, have_dict, analysis=None):
     """A sentence cut at the seams between its tokens -> [chunk]: its
     punctuation, the language's function words, and -- where a dictionary is
@@ -876,11 +911,15 @@ def _spaced(text, L, R, have_dict, analysis=None):
         if post:
             right[i] = (R.get("enclitics") or {}).get(post) or cls[i]
         lead.append(pre or key)
+    whole = _preposition_seams([key for _pre, _post, key in pieces], L, R, lambda k: "ADP" in cands[k]) \
+        if have_dict and not after else ()
     marked = [toks[0] + (CUT, right[0])]     # (tok, start, end, gap-before, class)
     for i in range(1, len(toks)):
         gap = _gap(toks, left, right, lead, i, L, R, have_dict)
         if i in seams and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
             gap = JOIN if seams[i] == "join" else HOLD if seams[i] == "hold" else max(gap, CUT)
+        if i in whole and _mark_gap(toks[i - 1][0]) is None:
+            gap = JOIN
         marked.append(toks[i] + (gap, right[i]))
     groups, cur = [], [marked[0]]
     for m in marked[1:]:

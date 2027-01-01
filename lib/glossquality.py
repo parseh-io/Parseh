@@ -36,12 +36,14 @@ _CACHE = {}                             # (FILE, mtime) -> rows
 
 def _on_its_line(code, gloss, r):
     """A row measured on the joint line is reached only where the joint division applies for the pair here (its
-    translators installed, lib/glosspairs.json): with fewer the reader gets the old line, which the row says nothing of."""
+    translators installed, lib/glosspairs.json): with fewer the line runs on one reading alone, which the row says
+    nothing of."""
     if r.get("line") != "joint":
         return True
     try:
         import glossing
-        return bool(glossing.line_for(code, gloss)["joint"])
+        line = glossing.line_for(code, gloss)
+        return bool(line["joint"]) and not line.get("short")
     except Exception:                   # noqa: BLE001  no answer: the row is not reached
         return False
 
@@ -173,7 +175,8 @@ def needs(code, gloss, variety=None, installed=None):
                    (lib/glosspairs.json "similar"), and whether LaBSE is here (glosstranslate.similar_ready).  The
                    part "sentence" is met by the light model too, which does not do this,
         "complete": measured, ready, and LaBSE here where the pair is read with it -- the only state in which a page may say everything the pair needs is here,
-        "runs": {"line": the line the engine reads the pair by now, "row": the row reached now or None}}."""
+        "runs": {"line": the line the engine reads the pair by now, "translators": how many read for it now, "row": the
+                 row reached now or None}}."""
     import glossing
     import glosstranslate
     if installed is None:
@@ -203,6 +206,7 @@ def needs(code, gloss, variety=None, installed=None):
             "ready": bool(m) and _met(m), "measured": row is not None, 
             "complete": row is not None and bool(m) and _met(m) and similar["have"] == similar["want"],
             "runs": {"line": "joint" if glossing.line_for(code, gloss)["joint"] else "old",
+                     "translators": sum(1 for p in provs if p["have"]),
                      "row": reached(code, gloss, have, variety)}}
 
 

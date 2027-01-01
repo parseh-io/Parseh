@@ -68,6 +68,33 @@ class Ladder(unittest.TestCase):
         self.assertEqual([c["level"] for c in got["choose"]], ["analyzer"], "the analyzer is chosen on its own page")
         self.assertFalse(got["complete"])
 
+    def test_one_translator_of_two_is_not_installed_and_the_button_gets_the_other(self):
+        # the owner, 2027-01-01: "the fact that one needs to install both quickmt and NLLB-200 also is not clear enough":
+        # one of the two read "installed", and the step's own button got the page's translator, which no glossing reads
+        said = lambda code, gloss, pid: ({"a": "Alpha", "b": "Beta"}[pid], 1000)        # noqa: E731
+        with mock.patch.object(glossladder, "_translator_said", said):
+            def step(here, fetch):
+                return glossladder._step("translator", "fa", "en", None, {"translator"}, None,
+                                         {"want": 2, "providers": ["a", "b"], "have": here, "fetch": fetch})
+            one, none, both = step(["b"], ["a"]), step([], ["a", "b"]), step(["a", "b"], [])
+        self.assertEqual((one["installed"], one["some"], one["button"]), (False, True, "Install the other"))
+        self.assertEqual([i["body"]["provider"] for i in one["installs"]], ["a"])
+        self.assertEqual([(x["name"], x["here"]) for x in one["two"]], [("Beta", True), ("Alpha", False)])
+        self.assertEqual((none["installed"], none["button"], none["size"]), (False, "Install both", 2000))
+        self.assertEqual([i["body"]["provider"] for i in none["installs"]], ["a", "b"])
+        self.assertIn("not one or the other", none["adds"])
+        self.assertEqual((both["installed"], both["install"]), (True, None))
+
+    def test_the_translator_inside_the_page_is_none_of_the_glossings(self):
+        import glosslevels
+        with mock.patch("translators.available", lambda *a, **k: True), \
+                mock.patch("glosstranslate.server_providers", lambda *a: [{"id": "a", "have": False}]):
+            self.assertFalse(glosslevels._translator("fa", "en"))
+        got = glossladder._step("translator", "fa", "en", None, set(), None,
+                                {"want": 0, "providers": [], "have": [], "fetch": []})
+        self.assertEqual((got["installed"], got["install"]), (False, None))
+        self.assertIn("no translator", got["what"])
+
     def test_a_translator_not_here_yet_says_its_size(self):
         # nothing installed: the total said "417 MB in all, and 2 more whose size is asked" over rows of 540 MB and 1.5 GB
         import translators

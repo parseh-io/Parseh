@@ -15,7 +15,8 @@ depend on one another: a person may have a translator and no corpus.  A witness 
                  lane's reader, `owndict.available`)
     analyzer     an analyzer for the language (lib/analyzer.py available); never for a variety
     corpus       the pair's corpus (corpus/<key>-<gloss>.db) and/or its Words pack (<key>-<gloss>.words.db)
-    translator   a translator language -> learner's language (lib/translators.py available)
+    translator   a translator language -> learner's language that runs on this computer (lib/glosstranslate.py): the one
+                 inside the reader's page is never read by the glossing, so it is not counted (a0.8.10)
     sentence     a sentence model that knows the language: the light one or LaBSE, as the models' door says
                  (`glossmodel.installed`), LaBSE alone where that door is not there
     writing      a writing model, with the jobs it EARNED on this computer for this language (`glossmodel`)
@@ -70,8 +71,8 @@ def _pack(key, gloss):
 
 
 def _translator(code, gloss):
-    import translators
-    return translators.available(code, gloss)
+    import glosstranslate
+    return glosstranslate.translator(code, gloss) is not None
 
 
 def _labse(code):

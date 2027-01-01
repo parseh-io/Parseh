@@ -66,6 +66,7 @@ sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import decomposition                                           # noqa: E402
 import corpus                                                  # noqa: E402
+import glosstranslate   # noqa: E402  which of them the glossing of a pair asks for
 import translators      # noqa: E402  every translation model, whoever provides it (lib/translators.py)
 import getstt                                                  # noqa: E402
 import getsyn                                                  # noqa: E402
@@ -283,7 +284,7 @@ def models():
         # for the pair picked -- one per translator, installed or not, or why it has no model -- and the pairs
         # beside it that keep a translator's download of their own (a shared one, one download for every pair, is
         # shown under the pair picked only: it is not a download of the others')
-        per, more = {}, []
+        per, more, heads = {}, [], {}
         for g in languages.LANGS.values():
             p = translators.offering(L.code, g.code)
             if p is not None:
@@ -294,12 +295,44 @@ def models():
             if g.code == L.code:
                 continue
             full = translators.rows(L.code, g.code)
-            per[g.code] = [{k: r[k] for k in ROW_KEYS} for r in full]
+            asked = glosstranslate.asked_for(L.code, g.code)
+            said = translators_together(L, g, full, asked)
+            per[g.code] = said["rows"]
+            if said["head"]:
+                heads[g.code] = said["head"]
             if any(r["installed"] and not r["shared"] for r in full):
                 more.append(g.code)
         out.append({"code": L.code, "name": L.name, "native": L.native,
-                    "have": rows, "can": can, "by": by, "why": why, "translators": per, "more": more})
+                    "have": rows, "can": can, "by": by, "why": why, "translators": per, "more": more, "together": heads})
     return out
+
+
+def translators_together(L, g, rows, asked):
+    """THE TRANSLATORS OF A PAIR ARE NOT A CHOICE (a0.8.10, the owner: "one would think one can choose the one he
+    prefers from the reading help"): every one installed that runs on the computer is read by the glossing, each
+    checking the other; the choice is only whose translation a reader is shown.  Said once here, for the computer's
+    page and the device's -> {"rows": what each page is told of each (ROW_KEYS, `wanted`: the pair's glossing asks for
+    it, `glossing`: what the glossing does with it), "head": {"text", "missing"} where it asks for two, or None}."""
+    arrow = "%s → %s" % (L.name, g.name)
+    out, want = [], []
+    for r in rows:
+        ids = r["provider"] in asked["ids"]
+        say = "" if not r["can"] else "Glossing does not use it." if r.get("runs") != "server" else \
+            "Glossing uses it." if r["installed"] else "Glossing %s asks for it." % arrow if ids else ""
+        out.append(dict({k: r[k] for k in ROW_KEYS}, wanted=ids, glossing=say))
+        if ids:
+            want.append(r)
+    head = None
+    if len(want) > 1:
+        names = [r["name"] for r in want]
+        gone = [r["name"] for r in want if not r["installed"]]
+        head = {"missing": len(gone), "of": len(want), "text": " ".join((
+            "Not a choice between them: for %s, Parseh’s glossing reads each sentence with both %s, and each checks the "
+            "other." % (arrow, " and ".join(names)),
+            "Both are installed." if not gone else "Neither is installed yet: get both." if len(gone) == len(want) else
+            "%s is not installed yet: with one of the two Parseh still glosses, but less surely." % " and ".join(gone),
+            "What can be chosen below is only whose translation is shown under a sentence."))}
+    return {"rows": out, "head": head}
 
 
 # what a page is told of each translator for a pair (lib/translators.py rows) -- what changes from pair to pair;
@@ -589,6 +622,7 @@ def view(state=None, jobs=None, queues=None):
             "models": mods[L.code]["have"], "can_model": mods[L.code]["can"],
             "model_by": mods[L.code]["by"], "model_why": mods[L.code]["why"],
             "translators": mods[L.code]["translators"], "model_more": mods[L.code]["more"],
+            "together": mods[L.code]["together"],
             "pack": decomposition.PREFERRED.get(L.code),
             "word_models": wm.get(L.code),
             # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
@@ -749,6 +783,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .nw{white-space:nowrap}
 .rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .rh .it-pair .it-name{font-size:14px}
+.rh .it-pair .it-name .st{margin-inline-start:.5em}
 .rh .it-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .rh .it.busy{background:var(--hl);--link:var(--on-hl);--faint:var(--dim)}
 .rh .it .note{font-size:12.5px;color:var(--dim);margin-top:4px}
@@ -1076,7 +1111,7 @@ SCRIPT = r"""
     // order (lib/translators.py rows): what it is, whose models, where it runs, its size before anything is
     // fetched and the memory it needs, its licence; Get and Remove through the same doors, naming the translator
     // ("it-en~<id>").  One that cannot have the pair says why, with no button.  Where two or more are here for a
-    // direction, the one in use says so and each other one offers "Use this one".  Nothing compares them.
+    // direction, the one in use says so and each other one offers "Show this one".  Nothing compares them.
     var mpairs = [g];
     (L.model_more || []).forEach(function (gl) { if (mpairs.indexOf(gl) < 0) mpairs.push(gl); });
     mpairs.forEach(function (gl) {
@@ -1094,7 +1129,11 @@ SCRIPT = r"""
       var ts = translatorRows(L, gl, arrow);
       // THE PAIR'S TRANSLATORS AS A PLACE A LINK LANDS (a0.8.4): a reader whose translator refused for memory links
       // here, /settings/reading-help/#translators-fa-en (lib/mt.js failure)
-      if (gl === g && ts.length) ts[0].anchorTr = 'translators-' + L.code + '-' + gl;
+      var tg = gl === g ? (L.together || {})[gl] : null;     // said by the server (translators_together)
+      if (tg) rows.push({kind: 'head', key: L.code + '-' + gl, pair: arrow, name: 'Translators for ' + arrow,
+                         'for': tg.text, together: true, missing: tg.missing,
+                         anchorTr: 'translators-' + L.code + '-' + gl});
+      else if (gl === g && ts.length) ts[0].anchorTr = 'translators-' + L.code + '-' + gl;
       if (gl !== g) {
         ts = ts.filter(function (r) { return r.have && !r.shared; });
         if (!ts.length) return;
@@ -1137,20 +1176,21 @@ SCRIPT = r"""
                'for': 'The whole sentence read by a machine.', na: true, naWord: 'No model',
                why: (L.model_why || {})[gl] || 'No translator Parseh knows has a model for ' + arrow + '.'}];
     }
+    var wantsSome = ts.some(function (t) { return t.wanted; });
     return ts.map(function (t) {
       var where = t.needs === 'app' ? 'Runs in the Parseh app, on this device: nothing leaves it.'
         : t.runs === 'server' ? 'Runs on the computer Parseh runs on: nothing leaves it.'
         : 'Runs inside the reader itself: nothing leaves the machine.';
       var r = {kind: 'model', key: L.code + '-' + gl + '~' + t.provider, name: t.name, lang: L.code, pair: arrow,
                provider: t.provider, code: L.code, gloss: gl, shared: !!t.shared, nc: !!t.noncommercial,
-               'for': 'The whole sentence read by a machine. ' + where,
+               'for': 'The whole sentence read by a machine. ' + where + (t.glossing ? ' ' + t.glossing : ''),
                have: !!(t.can && t.installed), credit: lic['model:' + t.provider] || null, norebuild: true,
                kept: t.installed ? t.size : 0, get: 'getmodel', drop: 'dropmodel',
                body: {code: L.code, gloss: gl, provider: t.provider}, ex: 'model',
-               // not the one a "get everything" fetches for the pair: counted apart from the card's own (counts)
-               alt: t.provider !== by,
+               // not one a "get everything" fetches for the pair: counted apart from the card's own (counts)
+               alt: wantsSome ? !t.wanted : t.provider !== by, wanted: !!t.wanted,
                // THE ONE IN USE SAYS SO, ALONE OR AMONG OTHERS (the review's fault 2: with one installed the page
-               // never said that it makes the pair's reading); "Use this one" only where there is a choice
+               // never said that it makes the pair's reading); "Show this one" only where there is a choice
                inUse: !!(t.can && t.installed && t.in_use), chosen: here.length > 1 && !!t.chosen,
                choose: here.length > 1 && t.installed && !t.in_use};
       var bits = [];
@@ -1265,7 +1305,9 @@ SCRIPT = r"""
   /* ---- one row */
   function row(r) {
     // a pair beside the one picked: its heading, over the translators it keeps
-    if (r.kind === 'head') return '<div class="it-pair" data-beside="' + esc(r.key) + '"><div class="it-name">' + esc(r.name) +
+    if (r.kind === 'head') return '<div class="it-pair" ' + (r.anchorTr ? 'id="' + esc(r.anchorTr) + '" ' : '') +
+      (r.together ? 'data-together="' : 'data-beside="') + esc(r.key) + '"><div class="it-name">' + esc(r.name) +
+      (r.together ? ' ' : '') + (r.together ? r.missing ? pill('part', '◐', r.missing > 1 ? 'Both wanted' : 'One is missing') : pill('ok', '✓', 'All here') : '') +
       '</div><div class="it-for">' + esc(r['for']) + '</div></div>';
     var st = stateOf(r), j = r.job || {}, id = r.kind + ':' + r.key, facts, note = '', act = '';
     var q = asking[id];
@@ -1334,10 +1376,10 @@ SCRIPT = r"""
       if (!may('reading.get')) act = '';
     }
     // THE TRANSLATOR IN USE, AND THE CHOICE (a0.8.3): only where two or more are here for the direction
-    if (r.inUse) note += '<div class="note" data-in-use>In use for ' + esc(r.pair) + (r.chosen ? ', as you chose.' : '.') + '</div>';
+    if (r.inUse) note += '<div class="note" data-in-use>Its translation is the one shown for ' + esc(r.pair) + (r.chosen ? ', as you chose.' : '.') + '</div>';
     if (r.choose && !j.running && !j.waiting) {
-      note += '<div class="note" data-not-in-use>Installed, not in use for ' + esc(r.pair) + '.</div>';
-      if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Use this one</button>' + act;
+      note += '<div class="note" data-not-in-use>Installed: its translation is not the one shown for ' + esc(r.pair) + '.</div>';
+      if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Show this one</button>' + act;
     }
     if (r.nc) note += '<div class="note" data-nc>Its licence allows non-commercial use only.</div>';
     if (q) note += ask(q, id, r);
@@ -1355,7 +1397,7 @@ SCRIPT = r"""
        : r.anchorTr ? ' id="' + esc(r.anchorTr) + '"' : r.anchorId ? ' id="' + esc(r.anchorId) + '"' : '') + '>' +
       (anchorRow === id ? '<span id="character-components"></span>' : '') +
       '<div class="it-main"><div class="it-head"><span class="it-name">' + esc(r.name) + '</span>' +
-      pill(st.cls, st.glyph, st.word) + (r.inUse ? pill('run', '●', 'In use') : '') + '</div>' +
+      pill(st.cls, st.glyph, st.word) + (r.inUse ? pill('run', '●', 'Shown') : '') + '</div>' +
       '<div class="it-for">' + esc(r['for']) + '</div>' +
       (facts ? '<div class="it-facts">' + facts + '</div>' : '') + note + credit + '</div>' +
       (fig || '<span></span>') + '<div class="it-act">' + (q ? '' : act) + '</div></div>';

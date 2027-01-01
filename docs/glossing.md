@@ -735,8 +735,36 @@ How each rung is read, for one headword (a word, or a unit's lemma):
    looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
 
-5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 (`explanation`) for
-the translator. A word is compiled in about 10 ms once the files are open (fa-it `دست`, 12 senses: 0.18 s cold).
+5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 is the translator's
+reading of a definition (*The definition*, below), made while a sentence is glossed and kept in no lexicon table: each
+text translated is kept in `<pair>.mt.db`. A word is compiled in about 10 ms once the files are open (fa-it `دست`, 12 senses: 0.18 s cold).
+
+**The definition** (`lib/glossdefine.py`, a0.8.10). The rung above takes only what the bilingual dictionary already has:
+a definition that explains gave nothing, and پشت‌صحنه, whose only entry in the lexicon is the Persian Wiktionary's, had no
+meaning at all (owner, 2027-01-01: "The persian only dictionary MUST BE USED IN THE GLOSSING"; "it serves the goal of
+understanding the meaning as well as matching the translator"). With the level `translator`, `glossing._define` asks, for
+every unit whose equivalents no translation of the sentence shows, in two steps (`define`): the word alone; then the
+definitions, cut where one line numbers its senses, of the words with no equivalent, and, of the others, only where a
+translation shows the word alone. `candidates` gives the chooser, in this order: what a translation of the sentence
+shows, word for word; what two translators say alike; a definition's short piece; the word alone where its definition
+names it. Never the word alone with nothing beside it (عزل, "the Departure of Iran"). Over the dictionary's own
+equivalents it takes only what a translation shows AND the definition or a second translator bears out (کرگدن, rhinoceros: one
+translator said "raven", alone and in the sentence). A unit written as several
+words takes a definition only where a translation shows it or two sources agree (yemek vermek is "to invite to dinner", and she gave a
+warm meal). A verb is given a verb in its base form (`as_verb`). The
+candidates then vote as any other, and through them the spans match the translation. Proof kinds `definition` and
+`translated`, trust 7. General: any language with an own dictionary; one whose licence forbids derivatives (zh.moe) is
+left out by `owndict.entries` itself. Cost: on twelve sentences of `set-fa` with one translator, 1.5 s a sentence before and
+2.2 s with it, the first time a word is met.
+
+**What a share loses** (`glossing._lost`, a0.8.10). A division can leave a word of the chunk out: زندگی نکرد «lived», و پدر
+«and». The judge's `unnamed` notes every unit a share does not name, but most such shares are right (پرداخت کرد «paid»), so two signs
+alone refuse a share: the chunk's verb is negative and the share says no negation; or the share has no content word while
+the chunk, with no verb in it, has one the dictionary knows. The composed line then stands, only where it says what was
+lost; the doubt's judgement keeps `lost`.
+
+**A word nothing explains** (`glossing.GAP_SHOWN`) stands in a composed line as `[…]`, and the chunk is `unread` and weak. Its
+sound is never printed for it (`SOUND_NEVER_MEANING`); until a0.8.10 it was left out with no mark.
 
 ### D. Units and endings (`units`)
 
@@ -1838,15 +1866,36 @@ with two or more meanings were asked. The chooser asks it only where nothing els
 
 **The line per pair** (`lib/glosspairs.json`, a0.8.7; read in one place, `glossing.line_for`). Which line a pair is
 read by is data, a row per pair: `{"pair": "fa-en", "joint": true, "similar": true, "why": …, "measured": …}`.
-`joint` runs the joint division (the translations divided among the chunks at once), only where as many
-translators are installed on this computer as the row was measured with: its `translators`, the fewest installed
-translators the measure used, absent = 2; with fewer, the old line, as before (no measure, no switch). English →
-Catalan carries `"translators": 1` (measured with NLLB alone: no second translator has Catalan); every other joint
-row was measured with both, and its `why` says "needs both translators for this pair". `similar` holds a chunk against each
+`joint` runs the joint division (the translations divided among the chunks at once) wherever a translator of the pair
+is installed on this computer. `translators` (absent = 2) is how many the row was measured with. With fewer the line
+runs all the same, on one reading with nothing to check it; `line_for` says how many are `short`, and no page calls the
+measure reached (*One translator*, below). English → Catalan carries `"translators": 1` (measured with NLLB alone: no
+second translator has Catalan); every other joint row was measured with both, and its `why` says "needs both
+translators for this pair". `similar` holds a chunk against each
 translator's share with the sentence model (margin 0.02, `glossdistribute.SIMILAR_MARGIN`), only under `joint` and
 only where the sentence model is installed. A pair not named keeps the old line. `glossing.JOINT` and
 `glossing.SIMILAR_CHOICE` are only a test's or a tool's override (`None`: the file decides; `PARSEH_JOINT=1`,
 `PARSEH_SIMILAR_CHOICE=1` turn them on for an arm). A later release changes one row.
+
+**One translator** (a0.8.10; until then a pair fell back to the old line with one of its two). The joint line reads
+with what is here: one translator divides its own translation, with nothing to check it against (`line_for`'s `short`, said as
+such by the pages and noted as no quality measured). Measured on fresh public sentences, none of them read while it was
+made (Tatoeba, Mizan, Global Voices, CoVoST, StoryWeaver; phrase cuts), with NLLB-200 alone, by an automatic count against the human
+translation: the share of the human's content words the glosses say / the share of the glosses' content words that are
+the human's. It ranks ways; it is no count of right and wrong glosses.
+
+| pair | sentences, chunks | old line, one translator | joint line, one | joint line, two |
+|---|---|---|---|---|
+| fa → en | 180, 568 | 50.8 / 44.4 % | 59.1 / 56.9 % | 60.4 / 58.7 % |
+| tr → en | 70, 214 | 69.2 / 61.0 % | 76.5 / 76.1 % | not measured |
+| it → en | 70, 231 | 83.4 / 81.3 % | 89.2 / 89.0 % | not measured |
+
+Judged blind by a reader (right / usable / **wrong**), on 297 chunks of 90 other fresh Persian sentences that no rule was
+made on: the old line with one translator 141 / 80 / **76**, the joint line with one 208 / 52 / **37**, with two 232 / 42 / **23**. (On 194
+chunks of the first set, before `_lost`, which was made on them: 54, 34 and 28 wrong.)
+
+The definitions (*The definition*, below) do not move these counts (they touch 15 of the 568 Persian chunks); what they
+change is the vocabulary line, and a word nothing else explains.
 
 **The chooser between the two translators' shares** (`lib/glossmodelchoose.py`, a0.8.7; `glossing.CHOOSER`, off;
 `PARSEH_CHOOSER=1` turns it on as well). Under JOINT, a chunk whose two shares differ (lowercase, spaces and stops
@@ -1883,7 +1932,7 @@ a kind the row sets true, one seen on at most about a fifth of the chunks (84 ch
 in the review only; `unfound` 6 to 19 %, but 38 % in en-zh; `left` never; `thin` 6 to 19 %, 38 % in en-zh, kept off so that
 two kinds do not add up). The record keeps the choice (`page`), so a changed row acts on what is glossed after it. None is a
 measured chance of being wrong, and no gloss moves. The sentence's translation is kept once, on its first chunk (`tl`).
-A joint pair with too few translators here still records nothing: its page says which part is missing.
+A joint pair with no translator here still records nothing: its page says which part is missing.
 
 **A verb phrase in its citation form** (`lib/glossverbphrase.py`). Where the whole sentence is a verb in its dictionary
 form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in

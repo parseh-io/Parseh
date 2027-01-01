@@ -1171,8 +1171,8 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   English, which the same model translates.* (the row's `keeps_for`) in place of the size to download again.
 * The one in use says *● In use*, alone or among others (a0.8.3 phase 2: with one installed the page never said
   that it makes the pair's reading); where two or more are here for the direction, *, as you chose* after a choice,
-  and each other one has **Use this one** (`POST /mt/api/prefer`). An installed row's buttons stand in one column at
-  its end (`.as-acts`: **Use this one** over **Remove**), in every form.
+  and each other one has **Show this one** (`POST /mt/api/prefer`). An installed row's buttons stand in one column at
+  its end (`.as-acts`: **Show this one** over **Remove**), in every form.
 * A licence is a link wherever it names one the licences page links (`notices.licence_links`: OPUS-MT's *CC-BY-4.0
   or Apache-2.0, by model* links both), drawn as the text it stands in, underlined, never the browser's blue.
 * No translator the device has can have the pair picked (Persian glossed in Italian in the app): one more row,

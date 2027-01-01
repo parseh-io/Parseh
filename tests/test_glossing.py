@@ -652,6 +652,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("Mekgungāl", en)
         if G.SOUND_NEVER_MEANING:
             self.assertNotIn("porofosor", en)
+            self.assertIn("[…]", en)            # a0.8.10: and its place is shown, never closed up in silence
         r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
                             context={"translation": "Then he went back to Professor McGonagall and Hagrid."})
         self.assertIn("Hagrid", r["chunks"][0]["en"])
@@ -1297,10 +1298,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", s, [[0, a], [a, a + len(c)], [a + len(c), len(s)]],
                             levels=["dictionary", "analyzer"])
         self.assertNotIn("god", r["chunks"][1]["en"].casefold())
+        self.assertIn("[…]", r["chunks"][1]["en"])
+        self.assertTrue(r["chunks"][1]["evidence"]["weak"])
         s = "He smiled generously at her."
         r = G.read_sentence("en", "fa", s, None, levels=["dictionary", "analyzer"])
         if any(w["lemma"] == "generously" and not w["equivalent"] for w in r["words"]):
             self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]|generously")
+
+    def test_the_persian_future_is_will_and_no_want(self):
+        # a0.8.10: «خواهد انجامید» "will want to complete", «خواهم رفت» "will want to go", in every composed future
+        needs_dictionaries(self, "en", "fa")
+        for s, c in (("من فردا به مدرسه خواهم رفت.", "خواهم رفت."), ("آن‌ها فردا به خانه نخواهند رفت.", "نخواهند رفت.")):
+            a = s.index(c)
+            en = G.read_sentence("fa", "en", s, [[0, a], [a, len(s)]], levels=["dictionary", "analyzer"])["chunks"][1]["en"]
+            self.assertIn("will", en)
+            self.assertIn("go", en)
+            self.assertNotIn("want", en)
+        s = "او می‌خواهد به خانه برود."
+        en = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertIn("want", en)
 
     def test_a_closed_lists_word_the_translation_confirms_stays_a_meaning(self):
         # en-fr 75 «she said.» → «dit.», 95 «For there was» → «il y avait», 0 «my curiosity.» → «curiosité.»: the
@@ -3628,9 +3644,43 @@ class ANameInTheSameScriptIsTheBooks(unittest.TestCase):
         self.assertEqual(G.book_names("fa", "en", self.units(tr), translation=tr), {"هاگرید": "Hagrid"})
 
 
+class WhatAShareLoses(unittest.TestCase):
+    """a0.8.10, the owner: a word "perfectly well-known, simply was dropped from the gloss".  Two signs, no more: most
+    shares that leave a unit unnamed are right."""
+
+    def word(self, upos, eq, negative=False, kind="word"):
+        return {"upos": upos, "equivalent": eq, "unit": {"kind": kind}, "endings": [{"key": "negative"}] if negative else []}
+
+    def lost(self, words, line, composed, gloss="en"):
+        return G._lost(gloss, words, range(len(words)), line, composed)
+
+    def test_a_lost_not(self):
+        live = [self.word("VERB", "to live", True)]                                    # زندگی نکرد
+        self.assertEqual(self.lost(live, "lived", "did not live"), "negation")
+        for said in ("didn't live", "didn\u2019t live", "never lived", "was unable to live", "failed to live"):
+            self.assertIsNone(self.lost(live, said, "did not live"), said)
+        self.assertEqual(self.lost(live, "lived until then", "did not live"), "negation", "until says no not")
+        self.assertIsNone(self.lost([self.word("VERB", "to live")], "lived", "lived"))
+        self.assertIsNone(self.lost(live, "lived", "live"), "the composed line does not say it either")
+
+    def test_a_lost_word(self):
+        father = [self.word("CCONJ", "and"), self.word("NOUN", "father")]              # و پدر
+        self.assertEqual(self.lost(father, "and", "and father"), "word")
+        self.assertIsNone(self.lost(father, "and his dad", "and father"), "said in another word")
+
+    def test_what_is_right_with_a_unit_unnamed_stays(self):
+        self.assertIsNone(self.lost([self.word("NOUN", "payment"), self.word("VERB", "to do")], "paid", "did payment"))
+        self.assertIsNone(self.lost([self.word("PRON", "what"), self.word("NOUN", "to work", kind="compound-verb")],
+                                    "what to do", "what to work"), "a verb said by a small word: چه کار کند")
+        self.assertIsNone(self.lost([self.word("PRON", "he")], "him", "he"), "a pronoun has no content to lose")
+        self.assertIsNone(self.lost([self.word("NOUN", "")], "and", "and […]"), "nothing knows the word")
+        self.assertIsNone(self.lost([self.word("DET", "that"), self.word("NOUN", "reason")], "That's why", "that is the reason"),
+                          "quella è la ragione")
+
+
 class TheLinePerPairIsData(unittest.TestCase):
     """THE NEW LINE PER PAIR, AS DATA (lib/glosspairs.json, the coordinator 12-25): a row per pair says whether the
-    joint division runs ("joint", only where the pair's two translators are installed) and whether the chunk is held
+    joint division runs ("joint", only where a translator of the pair is installed) and whether the chunk is held
     against each share by the sentence model ("similar"); a pair not named keeps the old line; G.JOINT and
     G.SIMILAR_CHOICE are only a test's or a tool's override (None: the file decides)."""
 
@@ -3642,7 +3692,9 @@ class TheLinePerPairIsData(unittest.TestCase):
                 mock.patch.object(G, "JOINT", over.get("joint")), \
                 mock.patch.object(G, "SIMILAR_CHOICE", over.get("similar")), \
                 mock.patch.dict(os.environ, {"PARSEH_JOINT": "", "PARSEH_SIMILAR_CHOICE": ""}):
-            return G.line_for(code, gloss)
+            got = G.line_for(code, gloss)
+            self.short = got.pop("short")
+            return got
 
     def test_the_shipped_rows(self):
         rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
@@ -3660,8 +3712,18 @@ class TheLinePerPairIsData(unittest.TestCase):
     def test_a_pair_not_named_keeps_the_old_line(self):
         self.assertEqual(self.line("xx", "en"), {"joint": False, "similar": False})
 
-    def test_joint_needs_the_pair_s_two_translators(self):
-        self.assertEqual(self.line("fa", "en", two=False), {"joint": False, "similar": False})
+    def test_one_translator_runs_the_joint_line_and_says_it_is_one_short(self):
+        # a0.8.10: with NLLB alone fa-en fell to the old line, which glossed «پشت‌صحنه قبل» "before"
+        self.assertEqual(self.line("fa", "en", two=False), {"joint": True, "similar": True})
+        self.assertEqual(self.short, 1)
+        self.line("fa", "en")
+        self.assertEqual(self.short, 0)
+
+    def test_no_translator_keeps_the_old_line(self):
+        import glosstranslate
+        with mock.patch.object(glosstranslate, "server_providers", lambda c, g: [{"id": "nllb", "have": False}]), \
+                mock.patch.object(G, "JOINT", None), mock.patch.dict(os.environ, {"PARSEH_JOINT": ""}):
+            self.assertEqual(G.line_for("fa", "en"), {"joint": False, "similar": False, "short": 2})
 
     def test_spanish_to_english_is_on_the_joint_line(self):
         with open(G.PAIRS_FILE, encoding="utf-8") as f:
@@ -3679,6 +3741,7 @@ class TheLinePerPairIsData(unittest.TestCase):
     def test_a_row_measured_with_one_translator_takes_it_alone(self):
         # en-ca was measured with NLLB alone (no second translator has Catalan): its row says "translators": 1
         self.assertEqual(self.line("en", "ca", two=False), {"joint": True, "similar": False})
+        self.assertEqual(self.short, 0)
         rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
         self.assertEqual(rows["en-ca"]["translators"], 1)
         for r in rows.values():                         # every other joint row: both, and says so to a person

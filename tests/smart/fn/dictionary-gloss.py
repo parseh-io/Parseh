@@ -101,7 +101,7 @@ def _(t):
             g = next(iter(dictdoor.entry('fa', me.e['id'], 'en')['kept']['gloss'].values()))
         look.no(g['alone'])
         t.eq(bool(g['measured']), False, "a gloss made without the two translators' line shown as the full gloss")
-        look.eq(any(('both translators, installed since' in w for w in g['better'])), joint)
+        look.eq(any(('the whole sentence now' in w for w in g['better'])), joint)
         look.no(any(('line' in w for w in g['better'])))
     me.doubt = True
     with mock.patch.object(glossing, 'line_for', lambda c, g: {'joint': True, 'similar': False}):

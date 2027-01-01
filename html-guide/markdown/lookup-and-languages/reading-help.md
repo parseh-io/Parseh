@@ -11,7 +11,7 @@ in the meantime. It is the same page for books and for videos, and it is
 laid out by language: a card for each language on your shelf, saying what
 it has and what it could have.
 
-![The top of the reading-help page: the doors of Settings, the space kept and the space free, and the card of Persian, a language on the shelf — its dictionary and one translator's models installed and in use, and the rows not yet installed (the frequency list, the sentences people translated, another translator), each with its size and beside an example of what it adds](shots/reading-help.png)
+![The top of the reading-help page: the doors of Settings, the space kept and the space free, and the card of what Parseh glosses Persian with — the dictionaries installed, the two translators on one row with the one that is still missing, and the other parts, each with its size and its button](shots/reading-help.png)
 
 ## Getting there
 
@@ -231,13 +231,28 @@ A translator that cannot have the pair says why in one sentence and has no
 button. Nothing on the page ranks the translators: they are described by
 their size, where they run, their languages and their licence.
 
-**Which one reads.** When two or more are here for a pair, the row of the one
-in use says **● In use**, and each other one has **Use this one**. Pressing it
-makes that translator read the pair from then on, everywhere Parseh reads
-a sentence by machine: the reader and the player, Words' **Show a machine's
+**For glossing, they are not a choice: install both.** When Parseh itself
+glosses, every translator here that runs on the computer reads the whole
+sentence, and each checks the other. Where a pair's glossing asks for two
+(quickmt and NLLB-200, for most pairs), a heading above their rows names them and says
+**All here**, **One is missing** or **Both wanted**. With one of the two Parseh glosses in
+the same way, less surely; with none, it takes each meaning from the
+dictionaries alone, which is much worse. Each row says whether glossing uses
+it: the translator inside the reader is never used for that. **Get
+everything**, on the language's card, gets both. At the top of the page, the
+pair's card says the same on one row: **Translators: quickmt and NLLB-200**,
+which of them is here, and one button for what is missing.
+
+![The translators of Persian → English: a heading that says they are not a choice between them, that glossing reads each sentence with both, and that one is missing; under it a row for each translator, with whether glossing uses it](shots/reading-help-translators.png)
+
+**Which one you are shown.** What you can choose is whose translation is
+shown to you. When two or more are here for a pair, the row of that
+one says **● Shown**, and each other one has **Show this one**. Pressing it
+shows that translator's reading from then on, everywhere Parseh shows
+a sentence read by machine: the reader and the player, Words' **Show a machine's
 reading**, and the rest. A reader already open in another tab takes the new
-one for its next line. Until you choose, the one you got last is in use;
-remove the one in use and the next one here takes over. Each reading names
+one for its next line. Until you choose, it is the one you got last;
+remove it and the next one here takes over. Each reading names
 the translator that made it.
 
 ### Sizes before anything is fetched

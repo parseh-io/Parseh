@@ -57,6 +57,17 @@ def server_providers(code, gloss):
     return out
 
 
+def asked_for(code, gloss):
+    """WHICH TRANSLATORS THE PAIR'S GLOSSING ASKS FOR (Settings' rows and "Get everything"; lib/glosspairs.json) ->
+    {"want": how many its line was measured with (0: none asked for), "ids": those, the installed ones first, "reads":
+    every installed one that runs on this computer: all of them read}."""
+    import glossing
+    provs = server_providers(code, gloss)
+    here = [p["id"] for p in provs if p["have"]]
+    want = min(glossing.translators_wanted(code, gloss), len(provs))
+    return {"want": want, "ids": (here + [p["id"] for p in provs if not p["have"]])[:max(want, 0)], "reads": here}
+
+
 def translator(code, gloss):
     """The id of a translator that translates code -> gloss on this computer, or None."""
     return next((p["id"] for p in server_providers(code, gloss) if p["have"]), None)
