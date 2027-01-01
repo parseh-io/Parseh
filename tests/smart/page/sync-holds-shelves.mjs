@@ -194,3 +194,23 @@ page('holds: no + Add on the page that adds', at('/m/videos/add/'), async t => {
   await t.open('/');
   t.has(await says(t, '.m-door[href="/studio/"] .m-dwhat'), 'Documents you read and write', 'what the hub says the studio is');
 });
+
+/* A SHELF THAT FOLDS IS FOLDED BEFORE IT CAN BE PRESSED (a0.8.11): with the computer's books the list is a long one, its languages closed.  It was
+   asked of this device's few first, stood open, and closed 60 ms later under the finger: a book held then was no longer there. */
+page('holds: a long shelf never stands open first', {...at('/m/books/'), scene: 'holds/a computer with a long shelf'}, async t => {
+  await t.page.addInitScript(() => { const seen = window.__seen = [], c = new MessageChannel(); let asked = false;      // (what stands between two tasks can be drawn, and pressed)
+    c.port1.onmessage = () => { asked = false; if (!document.querySelector('.tb-bar')) return; const k = [...document.querySelectorAll('.tb-shelf .m-book')].filter(b => b.getClientRects().length).length; if (seen[seen.length - 1] !== k) seen.push(k); };
+    new MutationObserver(() => { if (!asked) { asked = true; c.port2.postMessage(0); } }).observe(document, {childList: true, subtree: true, attributes: true}); });
+  await t.open('/m/books/'); await t.move(3000);
+  t.ok(await t.count('.tb-shelf .app-else') >= 30, 'the computer’s books are on it');
+  t.eq(await t.see(() => window.__seen), [0], 'from the moment the list is grouped, no book of a closed language is in sight');
+  const mine = '.tb-shelf .m-book[data-ah-item^="book:english/"]';
+  await t.press('.tb-head[data-tb-group="en"]'); await pick(t, mine);
+  t.eq([await t.shown(BAR), await t.count(mine + '.dk-chosen')], [true, 1], 'its language opened, a book held is ticked, and the select bar is up');
+});
+page('holds: a list its own page draws again is folded at once', {...at('/m/books/'), scene: 'holds/a computer with a long shelf'}, async t => {
+  t.eq(await t.see(async () => { const l = document.createElement('div'); document.body.append(l); const put = n => { for (let i = 0; i < n; i++) l.append(Object.assign(document.createElement('p'), {textContent: 'x'})); };
+    const turn = () => new Promise(go => { const c = new MessageChannel(); c.port1.onmessage = go; c.port2.postMessage(0); }), lit = () => [...l.querySelectorAll('p')].filter(b => b.getClientRects().length).length;
+    put(20); ParsehTakeBar.mount({door: 'a test', list: () => l, describe: n => ({lang: [...l.children].indexOf(n) % 2 ? 'it' : 'en', where: 'here'}), languages: [{code: 'en', name: 'English'}, {code: 'it', name: 'Italian'}], noun: ['thing', 'things']});
+    const few = lit(); put(20); await turn(); return [few, lit()]; }), [20, 0], 'twenty stand open; twenty more, and they are folded before anything is drawn');
+});
