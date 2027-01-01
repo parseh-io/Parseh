@@ -3278,6 +3278,10 @@ class DictionaryPhrasesJoined(Base):
         a = _fa_parse(s, [("NOUN", "بنا", "obj", 5), ("NOUN", "التماس", "nmod", 0), ("CCONJ", "و", "cc", 3),
                           ("NOUN", "تضرع", "conj", 1), ("ADP", "را", "case", 0), ("VERB", "گذاشتن", "root", None)])
         self.assertIn(("بنا گذاشتن", ["بنای", "گذاشت"]), self.lexical_heads("fa", s, a))
+        # the noun no dictionary lists alone: no key of the word carries it, and the entry is asked by its verb
+        _add("fa", [(659, "کردن", "verb", "to do", ["کرد"], "past")])
+        self.own([("o7", "بیتوته کردن", "compound-verb")])
+        self.assertIn(("بیتوته کردن", ["بیتوته\u200cی", "کرد"]), self.lexical_heads("fa", "بیتوته\u200cی کتاب را کرد"))
         # a person after the ezafe owns the noun: دستِ رون را کشید is «pulled Ron's hand», no دست کشیدن
         _add("fa", [(657, "دست", "noun", "hand", []), (658, "کشیدن", "verb", "to pull", ["کشید"], "past")])
         self.own([("o2", "بنا گذاشتن", "compound-verb"), ("o4", "دست کشیدن", "compound-verb")])
