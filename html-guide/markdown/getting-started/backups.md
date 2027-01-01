@@ -99,8 +99,11 @@ two buttons:
 - **Add what is missing.** Nothing that is here changes.
 - **Put back as it was.** Your Words become the backup's. Before you press it,
   Parseh says how many words that replaces, and whether a paired computer has
-  newer learning: paired computers follow at the next sync. What was here is
-  saved first, and the same card lists it, so you can put that back too.
+  newer learning: that stays, and comes back here at the next sync. What was
+  here is saved first, and the same card lists it, so you can put that back too.
+
+Either goes in whole or not at all, also if the computer is switched off in the
+middle. If a file here cannot be read or cannot be put back, the page names it.
 
 **Export for others…** is another thing: a file of one language for somebody
 else who uses Parseh, with the sentences, sets, words and meanings you tick.
