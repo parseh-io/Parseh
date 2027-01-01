@@ -1,4 +1,4 @@
-## [a0.8.10] - unreleased
+## [a0.8.10] - 2027-01-01
 ### Changed
 - Glossing by Parseh reads the whole sentence with one translator installed too, not only with two
 - Reading help: the two translators are said to work together for glossing, which one is missing, and "Get everything" gets both

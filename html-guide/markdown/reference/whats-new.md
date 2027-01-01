@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.10 — not yet released
+## a0.8.10 — 1 January 2027
 
 - **Glossing by Parseh: both translators, and it says so.** quickmt and NLLB-200 are not one or the other: Parseh's glossing reads each sentence with both, and each checks the other. **Settings → Reading help** now says it above their rows, names the one that is missing, and **Get everything** gets both. What you choose there is only whose translation is shown to you, and its button says that: **Show this one**. [The translators](../lookup-and-languages/reading-help.md#the-translators).
 - **Better glosses with one translator.** With only one of the two installed, Parseh went back to taking each meaning from the dictionaries, word by word. Now one is enough for it to read the whole sentence. What was glossed before stays as it is: **gloss a stretch** with **re-gloss** ticked does it again. [Glossing with Parseh itself](../books/glossing-with-parseh.md).
