@@ -198,6 +198,37 @@ class Recount(unittest.TestCase):
         with self.assertRaises(SystemExit):                        # a count is never recorded twice
             self.clean.register("xx", {"pairs": 1200, "steps": []}, new, [], made="2026-12-26T09:00+01:00")
 
+    def test_what_the_cleaning_said_of_a_head_comes_back_with_it(self):
+        """Japanese cut_note, Chinese scripts: kept in the frontier, given back when the band is cut, and still there
+        after a band is taken in; a list without any keeps its file as it was"""
+        def header():
+            with open(os.path.join(self.tmp, "STATE", "xx-en.frontier.tsv"), encoding="utf-8") as f:
+                return f.readline().rstrip("\n").split("\t")
+        self.assertEqual(header(), self.ledger.FRONTIER_COLS)
+        two = {"traditional": "網絡", "simplified": "网络"}
+        new = [{"head": "网络", "gaps": 90, "occ": 100, "forms": ["网络"], "examples": [], "scripts": two},
+               {"head": "ねん", "gaps": 80, "occ": 100, "forms": [], "examples": [], "cut_note": "a cut"},
+               {"head": "n3", "gaps": 70, "occ": 100, "forms": [], "examples": []}]
+        self.clean.register("xx", {"pairs": 1200, "steps": []}, new, [], made="2026-12-27T09:00+01:00")
+        self.assertEqual(header(), self.ledger.FRONTIER_COLS + ["facts"])
+        L = {h["head"]: h for h in self.ledger.newest_count("xx")[1]}
+        self.assertEqual((L["网络"]["scripts"], L["ねん"]["cut_note"]), (two, "a cut"))
+        self.assertFalse({"scripts", "cut_note"} & set(L["n3"]))
+        self.ledger.set_band("xx", 2, [{"count": "xx-20261227-0900", "rank": 1, "head": "网络", "gaps": 90, "occ": 100, "band": 2,
+                                        "fate": "kept", "entry_head": "网络"}])
+        L = {h["head"]: h for h in self.ledger.newest_count("xx")[1]}
+        self.assertEqual((sorted(L), L["ねん"]["cut_note"]), (["n3", "ねん"], "a cut"))
+
+    def test_the_own_dictionary_s_senses_are_never_the_bilingual_s(self):
+        """a writer and a checker are told what the two-language dictionary gives; the language's own dictionary's words
+        reach them as `own_dictionary`, and nowhere else"""
+        import bands
+        said = [{"origin": "bilingual", "definition": "work", "equivalents": [{"text": "work"}], "pos": "noun"},
+                {"origin": "own", "definition": "کوشش", "equivalents": [], "pos": "noun"},
+                {"origin": "en", "definition": "job", "equivalents": [{"text": "job"}], "pos": "noun"}]
+        with mock.patch.object(bands.glosslexicon, "senses", lambda code, gloss, w: said):
+            self.assertEqual([x["definition"] for x in bands.bilingual("fa", ["کار"])], ["work", "job"])
+
 
 if __name__ == "__main__":
     unittest.main()

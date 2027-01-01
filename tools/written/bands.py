@@ -148,8 +148,8 @@ def heads(code, b, size=BAND):
 
 
 def two_scripts(code, head):
-    """Chinese: {"scripts": ...} or {"scripts_guess": ...} of a head (scripts.py), worked out here: the frontier file
-    does not hold it, and the head written may be another than the head asked; {} for every other language"""
+    """Chinese: {"scripts": ...} or {"scripts_guess": ...} of a head (scripts.py); {} for every other language.  A head of
+    the list brings its own (ledger.FACTS); asked here for the head as it was written, which may be another"""
     if code != "zh":
         return {}
     import scripts
@@ -189,7 +189,8 @@ def write(code, b, size=BAND):
                       "gaps": h["gaps"], "occ": h.get("occ"),
                       "sentences": [{"id": x["id"], "text": x["text"][:400], "trans": (x.get("trans") or "")[:400]}
                                     for x in sents],
-                      **({"note": h["cut_note"]} if h.get("cut_note") else {}), **two_scripts(code, h["head"]),
+                      **({"note": h["cut_note"]} if h.get("cut_note") else {}),
+                      **{k: h[k] for k in ("scripts", "scripts_guess") if h.get(k)},
                       "dictionary": bilingual(code, words + other_script(code, h["head"], words)), "own_dictionary": (own_entry_resolved if b >= RESOLVE_FROM.get(code, 1) else own_entry)(code, dbs, words)})
     brief = open(os.path.join(common.PROMPTS, "writer.md"), encoding="utf-8").read()
     for k in range(0, len(items), PER):

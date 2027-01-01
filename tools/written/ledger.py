@@ -9,6 +9,8 @@
                              gaps THERE (for good), its fate, the head the entry was written under.
     <code>-en.frontier.tsv   the newest count's heads that the ledger does not hold, in that count's order, with
                              their forms and their sentences by id (read again from the corpus when a band is cut).
+                             A last column, `facts`, only where a head has any: what the cleaning said of it for
+                             its writer (FACTS: Japanese cut_note, Chinese scripts), as JSON.
     <code>-en.record.json    the record: method, rule, where it stopped, per band and totals (record.py writes it).
 
 A ledger row is never edited except to fill a fate a band left open (a lost verdict found again)."""
@@ -20,6 +22,7 @@ import common
 
 LEDGER_COLS = ["count", "rank", "head", "gaps", "occ", "band", "fate", "entry_head"]
 FRONTIER_COLS = ["rank", "head", "gaps", "occ", "per1000", "source", "forms", "examples"]
+FACTS = ("cut_note", "scripts", "scripts_guess")      # what clean.py may say of a head, read back when its band is cut
 KEPT = ("kept", "mended")
 csv.field_size_limit(10 ** 9)
 
@@ -91,7 +94,8 @@ def newest_count(code):
                 if got:
                     ex.append({"id": i, "text": got[0], "trans": got[1]})
         out.append({"head": r["head"], "rank": int(r["rank"]), "gaps": int(r["gaps"]), "occ": r["occ"],
-                    "forms": [f for f in (r.get("forms") or "").split(" ") if f] or [r["head"]], "examples": ex})
+                    "forms": [f for f in (r.get("forms") or "").split(" ") if f] or [r["head"]], "examples": ex,
+                    **(json.loads(r["facts"]) if r.get("facts") else {})})
     return cs[-1]["id"], out
 
 
@@ -105,9 +109,20 @@ def write_frontier(code, count_id, heads, pairs):
         rows.append({"rank": h.get("rank", n), "head": h["head"], "gaps": h["gaps"], "occ": h.get("occ", ""),
                      "per1000": "%.4f" % (1000.0 * h["gaps"] / pairs), "source": h.get("source", ""),
                      "forms": " ".join(h.get("forms") or []),
-                     "examples": " ".join(x["id"] for x in (h.get("examples") or []) if x.get("trans"))})
-    write_tsv(path(code, "frontier.tsv"), FRONTIER_COLS, rows)
+                     "examples": " ".join(x["id"] for x in (h.get("examples") or []) if x.get("trans")),
+                     "facts": facts_of(h)})
+    write_tsv(path(code, "frontier.tsv"), frontier_cols(rows), rows)
     return rows
+
+
+def facts_of(h):
+    got = {k: h[k] for k in FACTS if h.get(k)}
+    return json.dumps(got, ensure_ascii=False, sort_keys=True) if got else ""
+
+
+def frontier_cols(rows):
+    """the `facts` column only where a head has any: a language without them keeps its file as it was"""
+    return FRONTIER_COLS + (["facts"] if any(r.get("facts") for r in rows) else [])
 
 
 def ruler_stop(band_end_gaps, pairs, ruler, band=common.BAND):
@@ -125,7 +140,7 @@ def set_band(code, b, rows):
     write_tsv(path(code, "ledger.tsv"), LEDGER_COLS, keep + rows)
     # the frontier loses the heads the ledger now holds
     fr = [r for r in frontier(code) if r["head"] not in {x["head"] for x in rows}]
-    write_tsv(path(code, "frontier.tsv"), FRONTIER_COLS, fr)
+    write_tsv(path(code, "frontier.tsv"), frontier_cols(fr), fr)
 
 
 def no_verdict(code):

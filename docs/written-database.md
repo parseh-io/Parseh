@@ -144,6 +144,7 @@ A release that enlarges one language (say Persian) touches only that language's 
    Write the chosen ruler into the record's `rule` before the first band.
 
 4. **Cut the bands.** Run `python3 tools/written/bands.py write fa <band>` for each new band, numbered on from the last band in the record. It takes the frontier's next 300 heads and resolves each one's own definition.
+   - **Before its writers start, read its first 40 heads yourself** in `<work>/fa-bNN.items.json`, each against what the dictionary says of it (`dictionary`, `own_dictionary`). More than a few that the dictionary already explains are no gaps: stop, and find what the count misses (a word cut, a spelling the look-up does not follow, an English form it does not meet) before spending tokens on the band. The Chinese bands were not read so, and a hole in the look-up (后 never led to 後 "after") was found only after them.
 
 5. **Write and check.** For each band:
    - start the writers, then the checkers (`bands.py check fa <band>` builds their files), as `prompts/dispatch.md` says;

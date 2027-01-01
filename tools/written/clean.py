@@ -152,7 +152,7 @@ def clean(code, heads):
             got = scripts.of(w)
             other = [v for v in (got.get("scripts") or {}).values() if v != w and v in listed and v not in done]
             done.update([w] + other)
-            out.append(merged(w, [h] + [listed[v] for v in other]))
+            out.append(dict(merged(w, [h] + [listed[v] for v in other]), **got))
             pair["met in both" if other else "paired" if "scripts" in got else "a guess" if "scripts_guess" in got
                  else "the same in both, or none known"] += 1
         steps.append({"step": "twins", "merged": len(j) - len(out), "scripts": pair})
