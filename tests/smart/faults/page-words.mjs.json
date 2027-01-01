@@ -46,6 +46,17 @@
  },
  {
   "in": "page/words.mjs",
+  "test": "words: an older pack whose books changed since",
+  "file": "lib/wordjobs.py",
+  "from": "    if old:\n        # BUILT BY OLDER RULES",
+  "to": "    if meta.get(\"shelf_read\"):\n        return \"your books and videos changed after the pack was built\"\n    if old:\n        # BUILT BY OLDER RULES",
+  "reddens": [
+   "an older pack whose books changed since is not behind",
+   "and nothing asks for a build because of them"
+  ]
+ },
+ {
+  "in": "page/words.mjs",
   "test": "words: a pack behind, its sentences not here",
   "file": "lib/words.js",
   "from": "        'which are not on ' + HERE + ': the button below gets them, and the pack is built again from them.' :",
