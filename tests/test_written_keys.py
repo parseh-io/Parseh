@@ -83,5 +83,36 @@ class Keys(unittest.TestCase):
             os.environ.pop("PARSEH_WRITTEN_DICT") if was is None else os.environ.__setitem__("PARSEH_WRITTEN_DICT", was)
 
 
+class Forms(unittest.TestCase):
+    """which word a form is counted under (tools/written/forms.py)"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+        import forms
+        self.forms = forms
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE form (form TEXT, lemma TEXT)")
+        c.executemany("INSERT INTO form VALUES (?, ?)", [("diverses", "diversa"), ("diversa", "divers"), ("havia", "heure/haver"), ("sap", "saber")])
+        self.t = forms.table([c])
+        c.close()
+
+    def tearDown(self):
+        sys.path.remove(TOOLS)
+        sys.modules.pop("forms", None)
+
+    def test_a_lemma_that_is_only_a_form_is_followed(self):
+        self.assertEqual(self.forms.lemmas("diverses", self.t, {"divers"}), ["divers", "diversa"])
+        self.assertEqual(self.forms.lemmas("diverses", self.t, {"divers", "diversa"}), ["diversa"])
+
+    def test_two_spellings_written_as_one_lemma(self):
+        self.assertEqual(self.forms.lemmas("havia", self.t, {"haver"}), ["haver", "heure"])
+
+    def test_the_other_word_only_where_the_sentences_mean_it(self):
+        self.assertEqual(self.forms.meant(0, {"saber": 200}, 220), "saber")
+        self.assertIsNone(self.forms.meant(0, {"desar": 6}, 618), "a few chance matches")
+        self.assertIsNone(self.forms.meant(1500, {"donar": 400}, 2026), "woman, more often than gives")
+        self.assertIsNone(self.forms.meant(0, {}, 10))
+
+
 if __name__ == "__main__":
     unittest.main()
