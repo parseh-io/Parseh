@@ -24,6 +24,7 @@ LEDGER_COLS = ["count", "rank", "head", "gaps", "occ", "band", "fate", "entry_he
 FRONTIER_COLS = ["rank", "head", "gaps", "occ", "per1000", "source", "forms", "examples"]
 FACTS = ("cut_note", "scripts", "scripts_guess")      # what clean.py may say of a head, read back when its band is cut
 KEPT = ("kept", "mended")
+REPEATS = "taken out: repeats "                 # ... "<batch> <head>": the row of the same word that says it all (takeout.py)
 csv.field_size_limit(10 ** 9)
 
 

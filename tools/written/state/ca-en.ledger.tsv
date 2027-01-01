@@ -175,7 +175,7 @@ ca-20270101-1147	173	actuació	58	230	1	kept	actuació
 ca-20270101-1147	174	assolir	58	59	1	kept	assolir
 ca-20270101-1147	175	concret	58	67	1	kept	en concret
 ca-20270101-1147	176	femení	58	136	1	kept	femení
-ca-20270101-1147	177	llista	58	382	1	kept	llista de reproducció
+ca-20270101-1147	177	llista	58	382	1	taken out: repeats ca-b01 llista de reproducció	llista de reproducció
 ca-20270101-1147	178	mínim	57	157	1	thrown: adds nothing	com a mínim
 ca-20270101-1147	179	preferir	57	157	1	thrown: adds nothing	preferit
 ca-20270101-1147	180	segell	57	108	1	kept	segell
@@ -203,9 +203,9 @@ ca-20270101-1147	201	llavor	51	146	1	kept	des de llavors
 ca-20270101-1147	202	natal	51	54	1	kept	natal
 ca-20270101-1147	203	primari	51	180	1	kept	escola primària
 ca-20270101-1147	204	probablement	51	218	1	thrown: adds nothing	probablement
-ca-20270101-1147	205	reprodueix	51	62	1	kept	reproduir
+ca-20270101-1147	205	reprodueix	51	62	1	taken out: repeats ca-b02 reproduir	reproduir
 ca-20270101-1147	206	inferior	50	167	1	thrown: adds nothing	inferior
-ca-20270101-1147	207	junior	50	50	1	kept	júnior
+ca-20270101-1147	207	junior	50	50	1	taken out: repeats ca-b02 júnior	júnior
 ca-20270101-1147	208	consulteu	49	50	1	kept	consultar
 ca-20270101-1147	209	dedicar	49	248	1	kept	dedicar-se a
 ca-20270101-1147	210	dolç	49	99	1	thrown: adds nothing	aigua dolça
@@ -306,7 +306,7 @@ ca-20270101-1304	104	gestionar	84	172	2	kept	gestionar
 ca-20270101-1304	113	a tot	78	308	2	kept	a tot
 ca-20270101-1304	138	consultar	64	75	2	kept	consultar
 ca-20270101-1304	150	reproduir	61	96	2	kept	reproduir
-ca-20270101-1304	156	desconèixer	58	58	2	kept	desconèixer-se
+ca-20270101-1304	156	desconèixer	58	58	2	taken out: repeats ca-b01 desconèixer-se	desconèixer-se
 ca-20270101-1304	162	en solitari	57	57	2	kept	en solitari
 ca-20270101-1304	174	treure	56	125	2	thrown: too free	treure
 ca-20270101-1304	180	compte	54	175	2	mended	en comptes
@@ -416,7 +416,7 @@ ca-20270101-1304	381	ciclista	26	77	2	thrown: adds nothing	ciclista
 ca-20270101-1304	382	derivar	26	171	2	kept	derivat
 ca-20270101-1304	383	desestimar	26	26	2	kept	desestimar
 ca-20270101-1304	384	fama	26	85	2	kept	fama
-ca-20270101-1304	385	hop	26	26	2	kept	hip-hop
+ca-20270101-1304	385	hop	26	26	2	taken out: repeats ca-b02 hip-hop	hip-hop
 ca-20270101-1304	386	independentment	26	35	2	kept	independentment de
 ca-20270101-1304	387	invers	26	38	2	kept	a la inversa
 ca-20270101-1304	388	topar	26	28	2	kept	top
@@ -558,7 +558,7 @@ ca-20270101-1304	523	dibuixar	19	62	2	kept	dibuixant
 ca-20270101-1304	524	distribuir	19	124	2	kept	distribuir
 ca-20270101-1304	525	donar lloc	19	25	2	kept	donar lloc a
 ca-20270101-1304	526	dot	19	24	2	thrown: adds nothing	dot
-ca-20270101-1304	527	en concret	19	26	2	kept	en concret
+ca-20270101-1304	527	en concret	19	26	2	taken out: repeats ca-b01 en concret	en concret
 ca-20270101-1304	528	espectador	19	70	2	kept	espectador
 ca-20270101-1304	529	girar	19	79	2	kept	girar
 ca-20270101-1304	530	lleu	19	26	2	kept	lleu
@@ -843,7 +843,7 @@ ca-20270101-1304	811	coll	13	79	3	kept	a coll
 ca-20270101-1304	812	comentar	13	51	3	kept	comentar
 ca-20270101-1304	813	comparar	13	85	3	thrown: adds nothing	comparar
 ca-20270101-1304	814	considerable	13	75	3	thrown: adds nothing	considerable
-ca-20270101-1304	815	consulta	13	34	3	kept	consultar
+ca-20270101-1304	815	consulta	13	34	3	taken out: repeats ca-b01 consultar	consultar
 ca-20270101-1304	816	correctament	13	31	3	mended	correctament
 ca-20270101-1304	817	court	13	13	3	skipped: name	
 ca-20270101-1304	818	davanter	13	42	3	kept	davanter
@@ -856,7 +856,7 @@ ca-20270101-1304	824	empinar	13	13	3	kept	empinat
 ca-20270101-1304	825	establiment	13	63	3	kept	establiment
 ca-20270101-1304	826	estavellar	13	13	3	kept	estavellar-se
 ca-20270101-1304	827	etc	13	13	3	kept	etc.
-ca-20270101-1304	828	exitosa	13	13	3	kept	exitós
+ca-20270101-1304	828	exitosa	13	13	3	taken out: repeats ca-b03 exitós	exitós
 ca-20270101-1304	829	expressió	13	80	3	kept	expressió
 ca-20270101-1304	830	fortalesa	13	60	3	thrown: adds nothing	fortalesa
 ca-20270101-1304	831	generalitzar	13	33	3	kept	generalitzat
@@ -1205,7 +1205,7 @@ ca-20270101-1304	1173	concretar	9	19	5	kept	concretar
 ca-20270101-1304	1174	condicional	9	14	5	kept	llibertat condicional
 ca-20270101-1304	1175	consegüentment	9	9	5	kept	consegüentment
 ca-20270101-1304	1176	contemplar	9	18	5	kept	contemplar
-ca-20270101-1304	1177	contractistes	9	9	5	kept	contractista
+ca-20270101-1304	1177	contractistes	9	9	5	taken out: repeats ca-b03 contractista	contractista
 ca-20270101-1304	1178	coral	9	43	5	kept	coral
 ca-20270101-1304	1179	criadors	9	9	5	thrown: adds nothing	criador
 ca-20270101-1304	1180	currículum	9	24	5	kept	currículum
@@ -1218,7 +1218,7 @@ ca-20270101-1304	1186	despatx	9	19	5	kept	despatx
 ca-20270101-1304	1187	despertar	9	52	5	mended	despertar
 ca-20270101-1304	1188	desprès	9	9	5	skipped: misspelling	
 ca-20270101-1304	1189	desviar	9	17	5	kept	desviar-se
-ca-20270101-1304	1190	detectors	9	9	5	kept	detector
+ca-20270101-1304	1190	detectors	9	9	5	taken out: repeats ca-b04 detector	detector
 ca-20270101-1304	1191	deteriorar	9	25	5	kept	deteriorar-se
 ca-20270101-1304	1192	dictamen	9	9	5	kept	dictamen
 ca-20270101-1304	1193	distintiu	9	47	5	thrown: adds nothing	distintiu
@@ -1367,7 +1367,7 @@ ca-20270101-1304	1335	consumat	8	8	5	kept	consumat
 ca-20270101-1304	1336	contractació	8	19	5	kept	contractació
 ca-20270101-1304	1337	controlador	8	24	5	kept	controlador
 ca-20270101-1304	1338	corps	8	8	5	skipped: name	
-ca-20270101-1304	1339	cowboy	8	8	5	kept	cowboy
+ca-20270101-1304	1339	cowboy	8	8	5	taken out: repeats ca-b03 cowboy	cowboy
 ca-20270101-1304	1340	crash	8	8	5	skipped: name	
 ca-20270101-1304	1341	curació	8	8	5	kept	curació
 ca-20270101-1304	1342	debò	8	23	5	thrown: adds nothing	de debò

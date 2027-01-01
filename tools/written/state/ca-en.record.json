@@ -39,7 +39,7 @@
    "heads": 300,
    "own_definitions_given": 285,
    "written": 290,
-   "kept": 174,
+   "kept": 171,
    "mended": 8,
    "kept_share": 0.607,
    "thrown": {
@@ -65,7 +65,8 @@
     "writers": 508539,
     "checkers": 550632,
     "total": 1059171
-   }
+   },
+   "taken_out_since": 3
   },
   {
    "band": 2,
@@ -77,7 +78,7 @@
    "heads": 300,
    "own_definitions_given": 266,
    "written": 289,
-   "kept": 206,
+   "kept": 203,
    "mended": 18,
    "kept_share": 0.747,
    "thrown": {
@@ -106,7 +107,8 @@
     "writers": 457996,
     "checkers": 500888,
     "total": 958884
-   }
+   },
+   "taken_out_since": 3
   },
   {
    "band": 3,
@@ -118,7 +120,7 @@
    "heads": 300,
    "own_definitions_given": 245,
    "written": 272,
-   "kept": 194,
+   "kept": 192,
    "mended": 18,
    "kept_share": 0.707,
    "thrown": {
@@ -146,7 +148,8 @@
     "writers": 445186,
     "checkers": 458363,
     "total": 903549
-   }
+   },
+   "taken_out_since": 2
   },
   {
    "band": 4,
@@ -201,7 +204,7 @@
    "heads": 287,
    "own_definitions_given": 205,
    "written": 239,
-   "kept": 186,
+   "kept": 183,
    "mended": 21,
    "kept_share": 0.721,
    "thrown": {
@@ -229,7 +232,8 @@
     "writers": 398810,
     "checkers": 384536,
     "total": 783346
-   }
+   },
+   "taken_out_since": 3
   },
   {
    "band": 6,
@@ -312,16 +316,16 @@
   "ca-20270101-1304"
  ],
  "totals": {
-  "kept_or_mended": 1053,
-  "rows_in_data_file": 1053,
-  "kept_share": 0.701,
+  "kept_or_mended": 1042,
+  "rows_in_data_file": 1042,
+  "kept_share": 0.693,
   "tokens": 4773677,
-  "tokens_per_kept_entry": 4533
+  "tokens_per_kept_entry": 4581
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": "1007e5d780f43ec8d913ed40b10f037033655e27d76517ea5dff43fac2e5189f"
+   "sha256": "3b4e38d38e726a126d798188ebab947a3ce09e0b76a09db0a2ed3b174fe3657c"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",
