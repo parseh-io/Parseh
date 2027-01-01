@@ -81,3 +81,9 @@
 /* a0.8.3 item 5: Settings -> What this device holds, one list under the take bar (lib/takebar.js): rows, one column */
 .ah-holdlist.tb-list.tb-list { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
 .ah-holdlist > .tb-head { margin-top: .5rem; }
+
+/* a0.8.11: what came from the computer after the list was shown: a line under the list, which puts all of it in order when
+   the person says so (lib/appholds.js later()) */
+.ah-late{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:12px 0;padding:0 0 0 14px;
+  border:1px solid var(--dk-rule,#d9cdd2);border-radius:12px;color:var(--dk-ink,inherit)}
+.ah-late .dk-btn{min-height:48px;margin:3px}

@@ -965,6 +965,7 @@ function initDecks() {
     strayLine(data.stray || []);
     refreshChips();
     applyLangFilter();
+    cardsEl.setAttribute("data-drawn", "");   // (lib/appholds.js, on a device, shows the list now)
   }
 
   /* THE DECKS AS THE LAST LAUNCH KNEW THEM (a0.8.0, the app mode only: serve.py writes them into the page,

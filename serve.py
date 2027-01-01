@@ -4166,6 +4166,12 @@ class Handler(SimpleHTTPRequestHandler):
         return "/"
 
     def send_html(self, text, code=200):
+        if code == 200 and appmode.on():
+            # a list with things of a paired computer's: sent out of sight until it is in order (lib/appholds.py waiting)
+            import appholds
+            wait = appholds.waiting(urllib.parse.urlsplit(self.path).path)
+            if wait:
+                text = text.replace("</head>", wait + "</head>", 1)
         self.send_bytes(text.encode("utf-8"), "text/html; charset=utf-8", code)
 
     send_page = send_html                # what the player's pages call it
