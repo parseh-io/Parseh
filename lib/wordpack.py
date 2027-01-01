@@ -626,6 +626,8 @@ TATOEBA_LICENCE = "CC BY 2.0 FR"
 # dozens, a sentence of 6-15 words a handful; twenty is more than a learner reads in the list the answer is
 # shown against, and keeps one runaway line from swelling the pack.
 ALT_MAX = 20
+# a form with a character's page of its own is that page's word, before any word that names it only as an alternative (a0.8.11)
+RULE_CHARACTER_PAGE = True
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -1898,6 +1900,12 @@ class _Builder:
                     return (self.fold_head(entries[en[0]][0]) != f, bool(_STALE_NOTE.search(en[1])),
                             -head_df(en[0]), en[0])
                 words_.sort(key=by_dict)
+                if RULE_CHARACTER_PAGE and L.code in _CHARACTER_WORDS \
+                        and all(_STALE_NOTE.search(n or "") and self.fold_head(entries[e][0]) != f for e, n in live):
+                    # A CHARACTER'S OWN PAGE IS ITS WORD (家 "home", 加 "to add"), however a rare word may also be
+                    # written with it: 虼 "flea" names 家 as an alternative of its own, and 家 was a form of it
+                    live = [(e, n) for e, n in opts if entries[e][1] == "character"
+                            and self.fold_head(entries[e][0]) == f] + live
                 best = words_[0]
                 head = entries[best[0]][0]
                 small = [en for en in words_ if entries[en[0]][0][:1] == entries[en[0]][0][:1].lower()

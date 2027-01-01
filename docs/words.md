@@ -202,6 +202,13 @@ format 2):
 English learnt is where the size goes (Tatoeba's English is huge and little of it is translated into a given
 language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
+**A Chinese character's own page is its word** (a0.8.11, `RULE_CHARACTER_PAGE`). That dictionary files most one-character
+words under "character", which the pack sets aside where another word's page claims the form. A word that names the character
+only as an alternative of its own took it: 家 "home" and 加 "to add" stood under 虼 "flea", and 你 "you" was in no deck. Now
+the character's page comes first there; a page whose simplified writing it is (傢) still comes before it. In 105,054 public
+sentences 32 forms changed, in 14,266 places (`load_words` alone, the rule off and on).
+Tests: tests/test_words_character_page.py.
+
 ## How an unspaced language's sentences are cut (a0.8.11; `lib/corpus.py`, `lib/recut.py`)
 
 `corpus.words_of(code, text, cut)` cuts a sentence of Chinese or Japanese into the words its `tok`, `ptok`, `stok` and
