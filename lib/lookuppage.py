@@ -92,8 +92,9 @@ def older(code):
             names = {r[1] for r in con.execute("PRAGMA index_list(form)")}
             try:
                 got = con.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()
+                made = con.execute("SELECT value FROM meta WHERE key = 'made_of'").fetchone()
             except sqlite3.Error:
-                got = None
+                got = made = None
         finally:
             con.close()
     except sqlite3.Error:
@@ -105,7 +106,11 @@ def older(code):
         rules = int(got[0]) if got and got[0] not in (None, "") else 1
     except (TypeError, ValueError):
         rules = 1
-    return "rules" if rules < getdict.rules_for(code) else ""
+    if rules < getdict.rules_for(code):
+        return "rules"
+    import madeof
+    # (made before this Parseh's sounds or spelling rules of the language: lib/madeof.py, by what their files say)
+    return "rules" if made and madeof.changed(made[0], madeof.dictionary(languages.get_or_default(code).key)) else ""
 
 
 def dictionaries():

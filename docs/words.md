@@ -204,6 +204,10 @@ language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
 
+**What it was made with** (a0.8.11, meta `made_of`): the digests of the language's sounds (`ipa.json`, `romaji.json`) and
+spelling rules (`letters.json`), by what they say; either one changed gives `"rules"` below, for that language alone. See
+"What a pack was made with".
+
 **`DICT_RULES`** (a0.8.5, 1): written to the dictionary's meta as `rules` at the build; one without it counts as 1.
 It is raised by hand when a change to what `getdict` WRITES cannot be applied when the dictionary is read
 (`lib/lookup.py`) or when a pack is built (`lib/wordpack.py`). `lookuppage.older(code)` then gives a reason, not a
@@ -353,6 +357,7 @@ span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card'
                              -- index span_ix; a0.8.1, additive (no format raise): see "A sentence goes to a
                              -- meaning only when its translation supports it" below
    -- meta gains `rules` (wordpack.PACK_RULES; a pack built before has none, read as 0)
+   -- meta gains `made_of` (a0.8.11, JSON {part: digest}; a pack built before has none): "What a pack was made with"
 reading(src_h INTEGER /* a sentence of the pack: wordgen.sentence_hash(src), 64 bits of its SHA-1 */,
         at INTEGER, len INTEGER /* a word of it the line leaves unread */,
         sound TEXT /* the analyzer's reading of it at assembly, '' where none */)
@@ -3561,6 +3566,34 @@ the numbers, nothing when `over` is empty:
 - the card says the build's story once (pack_state adds `numbers`, the line without its action): where the card
   already draws the missed piece's own line ("The last build went without X (why). The next build tries again." /
   "…, which is here now.") or the pack is behind, the check gives its numbers alone; a device always does.
+
+### What a pack was made with (a0.8.11, `lib/madeof.py`)
+
+A pack is behind when its sentences or its dictionary are newer (their dates are in its meta), and when Parseh makes it
+otherwise now. The second was a number somebody had to raise. Now the build writes `made_of`, a short digest of each part
+of Parseh it was made with, and the pair's page names the parts that say something else today: *the tables of everyday
+speech changed in Parseh after the pack was built (Persian)*.
+
+| part | what it is |
+|---|---|
+| `lookup` | the language's `lookup`, `verbs`, `words`, `simplified` and `unihan` files of `lib/lang/` |
+| `spoken` | its `spoken.*` tables |
+| `sounds` | its `ipa` and `romaji` files |
+| `grammar` | its `chunk` and `grammar` files |
+| `letters` | its block of `lib/letters.json` |
+| `concepts` | the list of first meanings (`en.concepts.json`) |
+| `blocked` | its sentences in `lib/words-blocked.json` |
+| `rules` | the builder's switches and numbers: the constants of `wordpack.py` and `wordsense.py` |
+| `rules_written`, `rules_spoken` | those of them about written entries and everyday speech, for a pair that has them |
+
+- **By what the files say, for that language**: a note, a comment, the order of the keys change nothing (`lib/langstamp.py`),
+  and an edit for Turkish leaves the Hindi packs alone.
+- **A pack without the stamp says nothing of it**, so no pack is called behind for having been built before. It has the
+  stamp from its next build.
+- **Only on the computer that built it.** A pack that came from another computer may be older or newer than this Parseh, and
+  a digest does not say which: its own computer calls it behind, and the new one comes with the sync.
+- **`PACK_RULES` stays** for a change that is neither in a file nor a constant, and for what an older pack lacks, in words.
+- `tests/test_madeof.py` builds small packs and fails on any data file a build opens that no part counts.
 
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 

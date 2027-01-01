@@ -319,6 +319,7 @@ class WrittenInThePack(Tree):
         p = wordpack.path_for("fa", "en")
         w = sqlite3.connect(p)
         w.execute("UPDATE meta SET value = '6' WHERE key = 'rules'")    # as a0.8.6 built it
+        w.execute("DELETE FROM meta WHERE key = 'made_of'")
         w.commit()
         w.close()
         # (rules 8, a0.8.8, are another matter, asked in tests/test_words_function_words.py: off here)

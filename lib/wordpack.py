@@ -33,6 +33,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import languages                                              # noqa: E402
+import madeof                                                 # noqa: E402
 
 CORPUS_DIR = os.path.join(ROOT, "corpus")
 
@@ -1336,6 +1337,7 @@ class _Builder:
         self.say = say or (lambda *_a: None)
         self.meter = download.Meter(progress, cancel)
         self.cancel = cancel
+        self.made_of = madeof.pack(self.L.key, self.G.code)                # what it is made with, as the build begins (lib/madeof.py)
         self.has = {}
         self.dsound = []                                      # (key, entry, source): rows of `dsound`
         self._sense_keys = {}
@@ -8891,6 +8893,7 @@ class _Builder:
                      ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True)),
                      ("shelf_read", json.dumps(getattr(self, "shelf_read", {}), sort_keys=True)),
                      ("shelf_kept", json.dumps(self.shelf_kept(o), sort_keys=True)),
+                     (madeof.KEY, json.dumps(self.made_of, sort_keys=True)),
                      ("check", json.dumps(check, ensure_ascii=False, sort_keys=True))) + (
                 (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
                 if getattr(self, "model_meta", None) is not None else ()) + (

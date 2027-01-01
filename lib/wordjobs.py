@@ -138,6 +138,13 @@ def _behind(code, gloss, meta, pack_time):
         # a0.8.3 fixes of the Words evaluation took out (rules 2), or without what the owner's answers of
         # 2026-12-11 gave back (rules 3)
         return old
+    # WHAT PARSEH MAKES IT WITH MOVED (lib/madeof.py): the lookup rules, the spoken tables, the blocked sentences ... each
+    # by what its files say, as the pack recorded them (meta `made_of`); a pack without the record says nothing
+    import madeof
+    L = languages.get_or_default(code)
+    moved = madeof.changed(meta.get(madeof.KEY), madeof.pack(L.key, gloss)) if meta.get(madeof.KEY) else []
+    if moved:
+        return madeof.why(moved, L.name)
     cpath = corpus.path_for(code, gloss)
     if os.path.isfile(cpath):
         built = (corpus.about(code, gloss) or {}).get("built", "")

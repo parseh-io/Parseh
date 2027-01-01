@@ -69,6 +69,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import download                                                # noqa: E402
 import languages                                               # noqa: E402
+import madeof                                                  # noqa: E402
 
 OWN_RULES = 2
 # A FORMAT'S OWN RULES, above OWN_RULES: an edition's dump read by lib/wikiparse.py is 3 since the parser takes the
@@ -85,6 +86,13 @@ def _cut(text, most):
 
 def rules_for(fmt):
     return max(OWN_RULES, FORMAT_RULES.get(fmt or "", 0))
+
+
+
+def recipe_of(code, x):
+    """The file of lib/lang an edition of Wiktionary is read by (lib/wikiparse.py); "" for a source with none."""
+    return (x.get("recipe") or "%s.ownwiki.json" % code) if x.get("format") == "wikimedia-dump" else ""
+
 
 KINDS = ("word", "phrase", "idiom", "proverb", "compound-verb")
 RELS = ("syn", "ant", "idiom", "proverb", "compound-verb", "derived", "see")
@@ -1743,7 +1751,8 @@ def about(key):
     out.update({"have": True, "size": size, "entries": num("entries"), "senses": num("senses"),
                 "idioms": num("idioms") + num("proverbs"), "compounds": num("compounds"), "sounds": num("sounds"),
                 "built": meta.get("built", ""), "revision": meta.get("revision", ""),
-                "older": num("rules") < rules_for(meta.get("format")),
+                "older": num("rules") < rules_for(meta.get("format")) or bool(madeof.changed(
+                    meta.get(madeof.KEY), madeof.own(code, recipe_of(code, x)))),
                 "yield": json.loads(meta["yield"]) if meta.get("yield") else None})
     return out
 
@@ -1917,7 +1926,7 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
             yld = read_moe(path, code, w, meter=meter, size=size)
         elif x.get("format") == "wikimedia-dump":
             import wikiparse
-            yld = wikiparse.read_dump(path, code, x.get("recipe") or "%s.ownwiki.json" % code, w, meter=meter,
+            yld = wikiparse.read_dump(path, code, recipe_of(code, x), w, meter=meter,
                                       size=size)
         else:
             raise SystemExit("Parseh cannot read a dictionary of the form %r" % x.get("format"))
@@ -1927,6 +1936,7 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
         w.close({"name": x.get("name") or "", "source": cr.get("by", ""), "licence": cr.get("licence", ""),
                  "url": url, "revision": rev, "sha256": sha, "built": time.strftime("%Y-%m-%d"),
                  "rules": str(rules_for(x.get("format"))), "language": code, "format": x.get("format"),
+                 madeof.KEY: json.dumps(madeof.own(code, recipe_of(code, x)), sort_keys=True),
                  "yield": json.dumps(yld, ensure_ascii=False)})
         os.replace(part, target)
     except BaseException:
