@@ -1183,9 +1183,14 @@ def assign(dst, translations, gx, aligned=None):
     return "", ""
 
 
-def shown_forms(dsts_hits, translations, gx=None):
+_EN_DO_NOT = re.compile(r"\b(?:do not|don['\u2019]t)\b", re.I)
+_EN_DO_NOT_HIT = frozenset(("don't", "doesn't", "didn't"))
+
+
+def shown_forms(dsts_hits, translations, gx=None, negative=False):
     """Each translation's `shown`: the spelling its sentences use most,
-    in lower case wherever the sentences ever write it so."""
+    in lower case wherever the sentences ever write it so.  `negative`: the word is no verb and its dictionary says "do not"
+    (Hindi मत): the "do" of its sentences is their "don't", and is shown so, never as the verb (a0.8.11)."""
     tally = {}
     for trans, hit in dsts_hits:
         if trans and hit:
@@ -1196,6 +1201,10 @@ def shown_forms(dsts_hits, translations, gx=None):
         if not got:
             continue
         if gx is not None:
+            if negative and gx.english and t.trans == "do" \
+                    and all(h.lower().replace("\u2019", "'") in _EN_DO_NOT_HIT for h in got):
+                t.shown = "don't"
+                continue
             if gx.english and t.trans in _EN_BASE.values():
                 t.shown = t.trans              # be, not "isn't"; go, not "went"
                 continue

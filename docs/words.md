@@ -2252,6 +2252,9 @@ As built (lane D):
   left-to-right gloss, and in a right-to-left gloss (one `{rtl}` run, where bold is not read) the line becomes
   one segmented colour run, `[[before[hit]{crimson}after]]` (`_glossline`). The page's Hint offers the
   gloss word only when the line shows neither.
+- A wrong meaning is never one the asked word's own dictionary line names (a0.8.11, `_named`: Hindi मत, "not, do not", had
+  "not" among its wrong answers); and a word that is no verb and that its dictionary gives as "do not" is shown "don't",
+  never "do" (`wordpack.says_do_not`, `wordsense.shown_forms(negative=)`). Tests: tests/test_words_character_page.py.
 - Distractors (`_distractors`): similar rarity (a window of 200 ranks, widened when short), the same topic,
   the same part of speech where known. A mature word's (form 5, and form 1 with typed answers off) are
   harder: the same part of speech first, then the words that look most like it (`difflib` ratio of the

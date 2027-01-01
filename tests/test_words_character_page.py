@@ -31,5 +31,40 @@ class CharacterPage(Tree):
         self.assertEqual(self.key_of("家", [(1, "家", "character", "queen", []), (2, "傢", "noun", "home", [("家", "Simplified-Chinese")])]), ["傢"])
 
 
+class DoNot(Tree):
+    """Hindi मत is "not, do not": taught as "do" from the sentences' "don't", with "not" among its wrong answers (a0.8.11)."""
+
+    def test_the_negative_word_is_dont_and_the_verb_stays_do(self):
+        import types
+        import wordpack
+        import wordsense as ws
+        gx = types.SimpleNamespace(english=True, fold=str.lower)
+        for hits, negative, shown in ((["Don't", "don\u2019t"], True, "don't"), (["Don't"], False, "do"), (["Don't", "do"], True, "do")):
+            t = ws.Translation("do")
+            ws.shown_forms([("do", h) for h in hits], [t], gx, negative=negative)
+            self.assertEqual(t.shown, shown, (hits, negative))
+        self.dictionary("hi", [(1, "मत", "particle", "not, do not; prohibitive particle", []), (2, "मत", "noun", "vote", []),
+                               (3, "न करना", "verb", "do not do", []), (4, "नहीं", "adv", "not; no", [])])
+        import lookup
+        c = sqlite3.connect(lookup.path_for("hi"))
+        b = types.SimpleNamespace(gx=gx, dict=c, ws=ws, entries={e: (h, p) for e, h, p in c.execute("SELECT id, headword, pos FROM entry")})
+        says = lambda *ids: wordpack._Builder.says_do_not(b, types.SimpleNamespace(entries=ids))
+        self.assertEqual([says(1), says(1, 2), says(2), says(3), says(4), says()], [True, True, False, False, False, False])
+        c.close()
+
+    def test_a_meaning_its_own_line_names_is_no_wrong_answer(self):
+        import random
+        import wordgen
+        words = [("काम", "work"), ("घर", "house"), ("पानी", "water"), ("बड़ा", "big")]
+        self.dictionary("hi", [(1, "बड़ा", "adj", "big, large (in size); the great", []), (2, "विशाल", "adj", "great", []), (3, "मोटा", "adj", "large", [])]
+                        + [(10 + i, w, "noun", g, []) for i, (w, g) in enumerate(words[:3])])
+        self.corpus("hi", "en", [("%s %s है।" % (a, w), "The %s is %s." % (g, x)) for w, g in words[:3] for a, x in (("बड़ा", "big"), ("विशाल", "great"), ("मोटा", "large"))])
+        c = self.build("hi", "en", sentence_model=False)
+        word = wordgen._word(c, "बड़ा")
+        shown = {v for i in range(30) for v, _k in wordgen._distractors(c, word, 3, random.Random(i), want="gloss")}
+        self.assertTrue(shown)
+        self.assertFalse(shown & {"great", "large"}, shown)
+
+
 if __name__ == "__main__":
     unittest.main()

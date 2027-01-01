@@ -1577,6 +1577,12 @@ def form_tag(text):
     return "base"
 
 
+def _named(line):
+    """The meanings a dictionary's line lists, folded: "not, do not; prohibitive particle" -> not, do not, ..."""
+    bare = re.sub(r"\([^()]*\)", " ", line or "")
+    return {m for m in (re.sub(r"^(?:to|an?|the) ", "", " ".join(x.split()).casefold()) for x in re.split("[,;/\n]", bare)) if m}
+
+
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
                  here=None, code="", like=None, right_meant=""):
     """`n` other words for a bank or a choice: of similar rarity, of the same topic
@@ -1600,6 +1606,9 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     forms = _forms(pack, key) | {key}
     topics = _topics(pack, key)
     right = {r.casefold() if isinstance(r, str) else r for r in right if r}
+    if want == "gloss":
+        # nor one the word's own line of the dictionary names (Hindi मत, "not, do not": "not" was a wrong answer, a0.8.11)
+        right |= _named(word.get("gloss") if hasattr(word, "get") else "")
     # A MATURE WORD'S DISTRACTORS ARE HARDER (the specification's "Which form a word gets": "5
     # Meaning choice, harder distractors").  Its rules for every distractor still hold -- similar
     # rarity, the same topic, the same part of speech where known -- and on top of them, a word

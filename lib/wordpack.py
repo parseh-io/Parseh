@@ -2099,6 +2099,17 @@ class _Builder:
             w.entries = sorted(ids)
             w.pos = entries[w.entries[0]][1]
             if entries[e][1] in _NOT_WORDS and w.entries[0] != e:
+    def says_do_not(self, w):
+        """Whether the word is a negative one the dictionary gives as "do not" (Hindi मत, "not, do not"): no verb's page,
+        where "don't" is the verb's own "do" negated."""
+        if not self.gx.english or self.dict is None:
+            return False
+        pages = [e for e in w.entries if e in self.entries]
+        if not pages or any(self.entries[e][1] == "verb" for e in pages):
+            return False
+        return any(self.ws._EN_DO_NOT.search(s or "") for (s,) in self.dict.execute(
+            "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(pages)), pages))
+
                 # written as its word's page writes it, not as an affix's (gate, not -gate)
                 w.head = entries[w.entries[0]][0]
             if w.head[:1] == "-" or w.head[-1:] == "-":
@@ -6876,7 +6887,7 @@ class _Builder:
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
                 hits.append((s["trans"], s["hit"]))
-            ws_mod.shown_forms(hits, trs, gx)
+            ws_mod.shown_forms(hits, trs, gx, negative=self.says_do_not(w))
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not w.multi and self.said_as_interjection(w, trs, cands):
