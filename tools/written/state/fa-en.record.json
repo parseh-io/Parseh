@@ -531,7 +531,8 @@
    "bands": 32
   },
   "frontier_heads_above_the_ruler": 6650,
-  "finished_on_newest_count": false
+  "finished_on_newest_count": false,
+  "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asks for 6,650 heads more, and band 13 on are still to be written."
  },
  "totals": {
   "kept_or_mended": 2574,
