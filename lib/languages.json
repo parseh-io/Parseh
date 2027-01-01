@@ -75,7 +75,8 @@
                   "paper": "Kaamel-Dict: A Comprehensive Persian G2P Dictionary, arXiv:2409.08554",
                   "home": "https://huggingface.co/datasets/MahtaFetrat/KaamelDict",
                   "licence": "GPL (the dataset card names no version)",
-                  "said": "Kaamel-Dict is distributed under the GNU General Public License, making it freely available for redistribution and modification under the same terms as its source materials. All source dictionaries are licensed for redistribution.",
+                  "said": "To the best of our knowledge, the GNU General Public License (GPL) is an appropriate license for distributing the combined dataset, considering the licensing requirements of its constituent resources. Users are encouraged to consult the original licenses of the individual resources listed in the References section for their exact licensing terms and obligations.", "read": "2027-01-01",
+                  "note": "Its sources have licences of their own, one of them reserving all rights.",
                   "sources": "Tihu, ipa-dict, Wiktionary, Zaya (peykaregan.ir), the Jame` glossary (farhang.apll.ir) and three G2P projects"}}
     ]
   },

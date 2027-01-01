@@ -327,7 +327,8 @@ known (every id with `refresh`), writes their words into a `partial` index for a
 list is not here, and marks the install `subset` in `manifest.json` (never `complete`); an update of a
 subset install is `get_pictures(every id, refresh=True)`, and a `get` of a language makes it whole.
 `start(locales, resolution, ids=[…])` runs it as the Settings job. `status()` gains `subset` and
-`partial`. Readers: `getarasaac.categories(pid=None)`, `arasaacsearch.categories(pid)`,
+`partial`. `build(locales, lists_only=True)` (a0.8.11) fetches the word lists and the records and no picture, which is
+all a pack is built from; the install then says it is not whole. Readers: `getarasaac.categories(pid=None)`, `arasaacsearch.categories(pid)`,
 `arasaacsearch.named(locale, word) -> [pid, …]` (keyword or plural, folded, exact).
 
 ## WordNet classes (`lib/getsyn.py`)
@@ -364,6 +365,11 @@ trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEG
       dict_sense INTEGER /* line of the entries' senses, -1 */, split INTEGER /* 1: own unit */)
 syn(key TEXT, other TEXT)    -- target words that share a translation: never a distractor, "another word"
 topic(key TEXT, topic TEXT, source TEXT /* wiktionary|arasaac|wordnet|book:<slug>|video:<id> */)
+leftout(form TEXT PRIMARY KEY, why TEXT)   -- a0.8.11, additive, absent before: the forms of the sentences the builder left
+     -- out ON PURPOSE, and why (wordpack.LEFT_OUT: name, grammar, interjection, affix, script, contraction).  A form that is
+     -- neither here nor in `form` is a word the pack simply does not know
+variant(key TEXT, trans TEXT, word TEXT)   -- a0.8.11, additive, absent before: the other words of the gloss language a
+     -- translation is recognised by in a sentence (wordsense.Translation.variants: its forms, a synonym that stands for it)
 sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5, 6 the word alone (not a row) */,
      src TEXT, dst TEXT, form TEXT /* the word as the sentence has it: the answer */,
      at INTEGER, len INTEGER /* where it is in src, in characters */, hit TEXT /* the gloss word matched in dst */,
@@ -4559,6 +4565,103 @@ sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/
   px, 390 and 320 px, light and dark), `tests/app_words_own_sentences.mjs` (the app on a phone and a tablet, light
   and dark, Android's back; the pair's card and the study page's ⓘ and door), `tests/words_own_study.mjs` (the
   study page and the pair's page: a computer and 320 px, light and dark; his sentence in front and earlier).
+
+## Ready-made packs (`lib/packpublish.py`, `lib/packbuild.py`, a0.8.11)
+
+A practice pack built on a computer for everybody, published in a repository of its own, `parseh-io/parseh-packs`. That
+repository holds one program, `pack.py`, and the list of what is published, `packs.json`. **No page of Parseh offers such a
+pack yet**: that is a0.8.12's. What is here is what a pack built today must have, so that a0.8.12 reads it as it is. How a
+person uses `pack.py`: the guide's page *Making the ready-made packs* (`html-guide/markdown/words/ready-made-packs.md`) and
+that repository's README.
+
+Who does what: `pack.py` keeps the order of the steps, the record, the report and the publishing, and has none of Parseh's
+code; `lib/packbuild.py` is each step; `lib/packpublish.py` is the form of the published files. The pack itself is
+`lib/wordpack.py`'s, as any computer builds it, in a tree with no books, videos, words or settings.
+
+### The published form
+
+| File | What is in it | Licence |
+|---|---|---|
+| `<pair>.words.db` | every table of the pack but the next ones | CC BY-SA 4.0; each source's own, named in meta `credits` |
+| `<pair>.pict.db` | `pict`, and the topics that are ARASAAC's | CC BY-NC-SA 4.0 |
+| `<pair>.sounds.db` | `listed`, `dsound` and the sounds themselves (`said`), for a language that declares a list of sounds | the list's own: the GPL for KaamelDict |
+
+- **A table left out is dropped, not emptied** (`LEFT_TABLES`): a reader of a pack with an empty `listed` takes it that the list
+  was asked and had nothing, and would not ask the computer's own.
+- The list of sounds is **not asked during the build** (`soundlist.not_asked()`), but after it, of the finished words, by the builder's
+  own two functions (`wordpack.list_reads`, `entry_list_sound`). So no sound of it is ever in the words' file. A pack built with the
+  list on is refused by `split`.
+- Meta `published`, the same in the three: `{form, pair, build, parseh, inputs: [{id, date, licence, sha256}]}`. `build` is the
+  build's name, `<pair>-<date>` and `-2` after it for a second of the day. Meta `credits`: made from what the file holds, never from a
+  list typed by hand. Meta `has` of each file promises only what that file carries.
+- A file made twice from one pack, by one SQLite, is the same byte for byte: its tables are written anew in a fixed order.
+- `pressed(path)`: a file is sent compressed (`.gz`) where that saves a third of it or more; the list has both sha256.
+
+**What a device with no dictionary could not work out** is written into the words' file by `split`, while the dictionary and the
+analyzers are there (`MADE_HERE`; a pack built for oneself has none of these, and nothing draws from them yet but the joining):
+
+| Table | What it is for |
+|---|---|
+| `ask` (src_h, at, len, alts), `ask_entry` (key, entry) | the places of the sentences, and the dictionary's entries, a list of sounds may be asked about: the words nothing reads (`alts` empty) and those the dictionary reads by the first of several sounds (`alts`, JSON). Only for a language that declares a list |
+| `dform` (form, key) | the forms the dictionary gives the pack's words, beside those its sentences have (`form`): a sentence of somebody's own book may hold one |
+| `line` (src_h, words) | the line under each sentence in a script that needs one, `[[at, len, said], …]`, the kana for Japanese; what there is to show where `wordgen.sentence_reading` can make none |
+
+With `variant` (the builder's) and `leftout`, they are what a0.8.12's own books need of a hosted pack: a pack already published
+cannot be given them later.
+
+**The guard** (`guard(folder)`) reads the files themselves and answers in sentences, all of them: a source that is not in `SOURCES`, or
+whose licence is no longer the one somebody read for it; anything that names a source declared `"derive": false`; a book's or a
+video's sentence, a word of somebody's shelf, a machine's reading; a folder of a computer; a table, a record or a figure it does not
+know. So a table or a figure added to the builder has to be put in one of `WORDS_TABLES`, `LEFT_TABLES`, `HAS…`: a test is red until it is.
+
+**Joining** (`join(words, dest, pict, sounds, from_list)`) gives one ordinary pack, equal row by row to the one a computer with
+everything builds. A part that is missing or damaged is left out, and meta `parts` says so. Nothing calls it yet but the trial below.
+
+- **The sounds come from our file or from the list itself.** With `from_list` and no file, the list that is on this device, fetched
+  from its authors (`soundlist.build`), is asked about the places of `ask` and `ask_entry` (`sounds_from_list`, which also makes our
+  file, so the two cannot differ: the joined packs are the same row for row). No dictionary is needed. Compare rows (`rows_say`), never a
+  digest of the files: SQLite writes its version into each. Meta `parts` then says `list` for the sounds, and not a sha256 that no
+  published file has.
+- **No word is dropped in silence.** `join` returns `unsaid`: how many of the pack's words have no sound and why (`NO_SOUND`:
+  `no_list`, `not_in_list`, `two_words`, `no_entry`, `by_rule`), the commonest of them, and the same count for the words of the sentences.
+  `unsaid_said` says it in a sentence. None for a language with no list.
+
+**The trial** (`tried(folder, pair, work)`): the files joined in an empty place, opened by Parseh's own code, and exercises made of each
+kind, in both directions, with pictures and without. Where there is a file of sounds, it is joined once from the file and once from the
+list, and a difference stops the work.
+
+`PUBLISH_SOUNDS` is off: one of the dictionaries KaamelDict gathers reserves all rights. The file is built, its line in the record
+says why it is kept back (`held`). A device gets these sounds by itself, from the list's authors, and this file is kept in case that
+ever fails. Proved on 2027-01-01 in the app's own Python on an Android emulator, with a small pack: the list's rows and those of every
+table of the joined pack are a computer's. Not proved: a real ARM device, mobile data, a full-size pack. If it fails, the sounds of a
+pack **already published** can be published by themselves, with nothing built again: `python3 pack.py publish <folder> --sounds`. They
+are a release of their own, `<build>-sounds`, since a published one is never changed, and the pair's line in `packs.json` then gives
+`files.sounds` an address and no `held`. So every build's folder is kept until the person deletes it.
+
+### The steps, a contract with `pack.py`
+
+`python3 lib/packbuild.py <step> …` prints JSON objects, one a line; the module's first lines name them. `CONTRACT` is raised when
+yesterday's `pack.py` could not read them, and `pack.py` then asks for its own newest version. The steps: `pairs` (worked out: each
+language to English, English to each, and `VARIETIES`), `environment` (this tree's own `.runtime/`, never one found elsewhere), `needs`,
+`get`, `build`, `sounds`, `split` (the guard is in it), `try`, `guard`.
+
+- A piece has a `recipe`, the print of the code that makes it: another Parseh that makes it in another way fetches it again.
+- `set_aside`: the builder looks at what else is in `corpus/` and `dict/`, so another pair's files wait in `corpus-aside/` and
+  `dict-aside/`. The same pack comes out whatever was built before.
+- The order is the dictionaries, what divides Chinese into words (`cutter:zh`, pkuseg's two models), then the sentences: those of a
+  language without spaces are cut by both. A corpus that was not cut by the language's own program stops the work (`_well_cut`), where
+  a computer of somebody's goes on with the dictionary's longest match.
+- On a computer of somebody's, a collection that does not answer is left out and the page says so. Here it stops the work.
+
+### `packs.json`
+
+`{"form": 1, "packs": {"<pack format>": {"<pair>": line}}}`. A line: `build`, `date`, `parseh`, `rules`, `format`, `sentences_date`,
+`dictionary_date`, `inputs` (a print of each), `levels` (`level`, `words`, `usable`, `ready`, `sentences`, `pictures`), `words`, `sentences`,
+`pictures`, `content` (the sha256 of what the pack says, dates aside), `without`, and `files`: for `words`, `pict` and (kept back)
+`sounds`, its `bytes`, `sha256`, `licence`, `credits` and `download` (`url`, `bytes`, `sha256`, `gzip`). A format's last build stays
+in the list when a newer format comes, so an older Parseh still finds its own. Unknown keys are to be passed by.
+
+Tests: `tests/smart/fn/words-publish.py`, `tests/smart/fn/words-packbuild.py`; those of `pack.py` are in its repository.
 
 ## A meaning corrected (a0.8.11; `lib/wordreview.py`, `lib/wordfixes.py`)
 

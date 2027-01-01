@@ -188,7 +188,7 @@ def affix_ways(code, word, entries=None, own_by=None):
         return {}
     import lookup                                                # noqa: E402
     c = lookup._conn(L.code)
-    if c is None:
+    if c is None and own_by is None:                             # a list of sounds says the stems with no dictionary here
         return {}
     # a prefix or an ending written apart (نمی بینی, بخش هایی) is the same word
     w = lookup._trim(lookup._bare(word or "", L)).replace(" ", "\u200c")

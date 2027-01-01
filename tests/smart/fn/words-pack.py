@@ -3686,3 +3686,21 @@ def _(t, me):
     syn = {tuple(r) for r in c.execute("SELECT key, other FROM syn")}
     me.look.lacks((care, car), syn)
     me.look.lacks((car, care), syn)
+
+
+@test("the pack: a form left out on purpose is named, with why, and a form of a word of the pack never is")
+@on(Sentences)
+def _(t, me):
+    rows = CANE + FILLER_IT + [("Ehi, il cane di Roma è qui 24/7.", "Hey, the dog of Rome is here 24/7."),
+                               ("Il super cane dorme bene.", "The super dog sleeps well.")]
+    me.corpus("it", "en", rows)
+    me.dictionary("it", ITALIAN_DICT + [(20, "il", "article", "the", []), (21, "ehi", "intj", "ugh, eh", []),
+                                        (22, "super", "prefix", "super-", []), (23, "Roma", "name", "Rome", [])])
+    c = me.build()
+    left = {r[0]: r[1] for r in c.execute("SELECT form, why FROM leftout")}
+    me.look.eq({f: left.get(f) for f in ("tom", "roma", "il", "ehi", "super", "24/7")},
+               {"tom": "name", "roma": "name", "il": "grammar", "ehi": "interjection", "super": "affix", "24/7": "script"})
+    me.look.eq(set(left.values()) - set(wordpack.LEFT_OUT), set())
+    mine = {r[0] for r in c.execute("SELECT form FROM form")}
+    me.look.ok("cane" in mine and not mine & set(left))
+    me.look.eq(left.get("abbaiano"), None)          # a word the pack simply lacks: nobody left it out

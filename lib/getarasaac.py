@@ -911,11 +911,15 @@ def stop_all(wait=2.0):
             time.sleep(0.05)
 
 
-def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, progress=None, cancel=None):
+def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, lists_only=False, say=print, progress=None,
+          cancel=None):
     """Fetch what is missing: the word list of each language not here (every one, for an
     update), then each picture whose record is not confirmed, then the manifest and the
     credit.  A stop leaves the pictograms.json and manifest.json of the moment, and
-    nothing that is half written under its own name."""
+    nothing that is half written under its own name.
+    `lists_only` (a0.8.11): the word lists and the records, and no picture -- all that building a practice pack asks
+    of ARASAAC (lib/wordpack.py load_pictograms), a few MB and not 160.  The install then says it is not whole
+    ("complete": false), and a later build() fetches the pictures."""
     locales = check_locales(locales)
     resolution = check_resolution(resolution)
     os.makedirs(tmp_dir(), exist_ok=True)
@@ -988,6 +992,10 @@ def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, pr
     if not records:
         raise ArasaacError("no-language", "Choose at least one language: the pictures are found by their words.")
     write_manifest(False)
+    if lists_only:
+        write_licence(fetched, resolution)
+        say("the words of %s pictograms, and none of their pictures" % format(len(records), ","))
+        return len(records)
     # ---- the pictures
     todo = [pid for pid in sorted(records) if _wants(pid, records[pid])]
     total = len(records)

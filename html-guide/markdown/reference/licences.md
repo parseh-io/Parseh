@@ -44,7 +44,7 @@ its licence, which travels with it.
 | Hazm's lists of informal Persian words and verbs, as `hazm` rows of the spoken-Persian tables, `fa.spoken.words.tsv` and `fa.spoken.verbs.tsv` | `lib/lang/` | © 2013 Alireza Nourian | MIT |
 | OpenCC's table of traditional and simplified Chinese characters (release ver.1.4.2, `TSCharacters.txt`, each row's first candidate, as JSON): the Words line cuts and reads a traditional sentence through its simplified twin | `lib/lang/zh.simplified.json` | © Carbo Kuo (BYVoid) and the OpenCC contributors | Apache License 2.0 |
 | Unicode's Unihan table of traditional and simplified Chinese characters (Unicode 18.0.0, `Unihan_Variants.txt`, the fields kSimplifiedVariant and kTraditionalVariant, as JSON): a Chinese word no dictionary holds as written is looked for in the other script | `lib/lang/zh.unihan.json` | © 1991–2026 Unicode, Inc. | Unicode License v3 |
-| The written entries' example sentences: each written entry (meanings in English of Persian, Arabic, Turkish, Hindi and Japanese words, phrases and compound verbs, written for Parseh by an AI model and checked by a second; not a published dictionary, and Parseh's own, under its licence) quotes one sentence and its translation from a collection of human translations | `data/written/` | CoVoST 2, Mizan, Tatoeba, Global Voices, African Storybook, StoryWeaver | each collection's own: CC0 (CoVoST 2), CC BY 4.0 (Mizan, StoryWeaver), CC BY 2.0 FR (Tatoeba), CC BY 3.0 (Global Voices, African Storybook) |
+| The written entries' example sentences: each written entry (meanings in English of Persian, Arabic, Turkish, Hindi and Japanese words, phrases and compound verbs, written for Parseh by an AI model and checked by a second; not a published dictionary, and Parseh's own, under its licence and CC BY-SA 4.0 as well) quotes one sentence and its translation from a collection of human translations | `data/written/` | CoVoST 2, Mizan, Tatoeba, Global Voices, African Storybook, StoryWeaver | each collection's own: CC0 (CoVoST 2), CC BY 4.0 (Mizan, StoryWeaver), CC BY 2.0 FR (Tatoeba), CC BY 3.0 (Global Voices, African Storybook) |
 | The Swadesh list of 207 basic concepts with their English words, from Wiktionary's Appendix:English Swadesh list (the Words door checks which of them a pack's first levels have no word for) | `lib/lang/en.concepts.json` | Wiktionary's contributors | CC BY-SA 4.0 |
 | Conjugation rows, and sentences with their machine translations, in the tests' data | `tests/fixtures/verbs/`, `tests/fixtures/align/` | Wiktionary's contributors; Tatoeba's contributors | CC BY-SA 4.0 (Wiktionary); CC BY 2.0 FR (Tatoeba) |
 
@@ -177,9 +177,10 @@ names it, as it asks:
 licence and is no part of Parseh: Mahta Fetrat Qharabagh, Zahra Dehghanian and Hamid R. Rabiee (Sharif University of
 Technology), *Kaamel-Dict: A Comprehensive Persian G2P Dictionary*, arXiv:2409.08554, from
 [Hugging Face](https://huggingface.co/datasets/MahtaFetrat/KaamelDict), pinned to one revision and its checksum;
-**GPL** (its card names no version: *"distributed under the GNU General Public License, making it freely available
-for redistribution and modification under the same terms as its source materials"*). It gathers Tihu, ipa-dict,
-Wiktionary, Zaya, the Jame` glossary and three G2P projects. It holds sounds only, no meanings; a Words pack built
+**GPL** (its card names no version, and says, as read on 2027-01-01: *"To the best of our knowledge, the GNU General
+Public License (GPL) is an appropriate license for distributing the combined dataset, considering the licensing
+requirements of its constituent resources"*). It gathers Tihu, ipa-dict, Wiktionary, Zaya, the Jame` glossary and three
+G2P projects; its sources have licences of their own, one of them reserving all rights. It holds sounds only, no meanings; a Words pack built
 with it carries the sounds it gave to the words of its sentences, each said to be KaamelDict's.
 
 **The sentence model**, fetched only if you ask on [Settings → Models](../words/sentence-model.md), keeps
