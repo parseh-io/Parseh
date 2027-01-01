@@ -83,5 +83,75 @@ class Keys(unittest.TestCase):
             os.environ.pop("PARSEH_WRITTEN_DICT") if was is None else os.environ.__setitem__("PARSEH_WRITTEN_DICT", was)
 
 
+class Forms(unittest.TestCase):
+    """which word a form is counted under (tools/written/forms.py)"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+        import forms
+        self.forms = forms
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE form (form TEXT, lemma TEXT)")
+        c.executemany("INSERT INTO form VALUES (?, ?)", [("diverses", "diversa"), ("diversa", "divers"), ("havia", "heure/haver"), ("sap", "saber")])
+        self.t = forms.table([c])
+        c.close()
+
+    def tearDown(self):
+        sys.path.remove(TOOLS)
+        sys.modules.pop("forms", None)
+
+    def test_a_lemma_that_is_only_a_form_is_followed(self):
+        self.assertEqual(self.forms.lemmas("diverses", self.t, {"divers"}), ["divers", "diversa"])
+        self.assertEqual(self.forms.lemmas("diverses", self.t, {"divers", "diversa"}), ["diversa"])
+
+    def test_two_spellings_written_as_one_lemma(self):
+        self.assertEqual(self.forms.lemmas("havia", self.t, {"haver"}), ["haver", "heure"])
+
+    def test_a_form_of_several_words_goes_to_the_one_meant(self):
+        self.assertEqual(self.forms.by_meaning(["altro", "altre"], {"altre": 900, "altro": 2}), ["altre", "altro"])
+        self.assertEqual(self.forms.by_meaning(["estar", "ser"], {}), ["estar", "ser"], "the look-up's order where nothing tells")
+
+    def test_the_other_word_only_where_the_sentences_mean_it(self):
+        self.assertEqual(self.forms.meant(0, {"saber": 200}, 220), "saber")
+        self.assertIsNone(self.forms.meant(0, {"desar": 6}, 618), "a few chance matches")
+        self.assertIsNone(self.forms.meant(1500, {"donar": 400}, 2026), "woman, more often than gives")
+        self.assertIsNone(self.forms.meant(0, {}, 10))
+
+
+class Examples(unittest.TestCase):
+    """which sentences a writer is shown (tools/written/examples.py)"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+        import examples
+        self.ex = examples
+        self.kept = {}
+        for en, ref, text in (("apart", "t:1", "the first met, of a rare meaning"), ("most", "t:2", "a long sentence of the commonest meaning, longer"),
+                              ("most", "t:3", "a sentence of the commonest one"), ("most", "t:4", "too short"), ("member", "t:5", "a sentence of the second meaning"),
+                              ("members", "t:6", "another of it, in the plural form")):
+            examples.add(self.kept, en, ref, text, "")
+        self.counts = {"apart": 1, "most": 20, "member": 7, "members": 8}
+        self.base = lambda w: {"members": "member"}.get(w, w)
+
+    def tearDown(self):
+        sys.path.remove(TOOLS)
+        sys.modules.pop("examples", None)
+
+    def ids(self, n=3):
+        return [x["id"] for x in self.ex.pick(self.kept, self.counts, self.base, n)]
+
+    def test_one_of_each_of_the_commonest_meanings(self):
+        self.assertEqual(self.ids(2), ["t:3", "t:6"])           # most; member and members are one meaning
+        self.assertEqual(self.ids(3), ["t:3", "t:6", "t:1"])
+
+    def test_one_meaning_only_gives_several_of_its_sentences(self):
+        self.counts = {"most": 20}
+        self.assertEqual(self.ids(), ["t:3", "t:2", "t:4"])
+
+    def test_a_sentence_taken_away_leaves_the_next(self):
+        self.ex.drop(self.kept, "t:3")
+        self.assertEqual(self.ids(1), ["t:2"])
+
+
 if __name__ == "__main__":
     unittest.main()

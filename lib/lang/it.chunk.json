@@ -19,5 +19,11 @@
   "ties": ["di", "d'", "del", "dello", "della", "dei", "degli", "delle", "dell'"],
   "_ties": "The preposition that ties a noun to the noun before it -- `un pezzo di legno`, `il nome della rosa` -- where every other preposition opens a phrase of its own and is cut before.",
   "elisions": ["l'", "un'", "dell'", "all'", "dall'", "nell'", "sull'", "d'", "c'", "s'", "m'", "t'", "v'", "n'", "quest'", "quell'"],
-  "_elisions": "What Italian writes into the next word: the token `l'uomo` is an article to what precedes it and a noun to what follows, and `c'era` a pronoun and a verb."
+  "_elisions": "What Italian writes into the next word: the token `l'uomo` is an article to what precedes it and a noun to what follows, and `c'era` a pronoun and a verb.",
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["Sig", "sig", "Sig.ra", "sig.ra", "Sig.na", "sig.na", "Sigg", "sigg", "Dott", "dott", "Dott.ssa", "dott.ssa", "Dr", "Prof", "prof", "Prof.ssa", "prof.ssa", "Avv", "avv", "Ing", "ing", "Geom", "geom", "Arch", "Rag", "On", "Mons", "mons", "Gen", "Col", "Cap", "Mr", "Mrs", "Ms"],
+    "never_last": ["es", "Es", "cfr", "Cfr", "ca"],
+    "before_number": ["pag", "pagg", "cap", "art", "artt", "vol", "fig", "nn", "tel"]
+  }
 }

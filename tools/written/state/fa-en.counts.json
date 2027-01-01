@@ -306,6 +306,186 @@
     3,
     3
    ]
+  },
+  {
+   "id": "fa-20270101-1321",
+   "made": "2027-01-01T13:21+01:00",
+   "engine_commit": "3e2b738f6c8771b82c87dea874849a15c76ee400",
+   "collections": [
+    {
+     "key": "covost",
+     "name": "CoVoST 2",
+     "licence": "CC0",
+     "url": "https://huggingface.co/datasets/fixie-ai/covost2/resolve/17c8c81e331e7a6929118121771a58c7ef7331d8/",
+     "fetched": "2026-12-18",
+     "pairs_in_corpus": 246141
+    },
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-18",
+     "pairs_in_corpus": 692
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-fa.xml.gz",
+     "fetched": "2026-12-18",
+     "pairs_in_corpus": 1645
+    },
+    {
+     "key": "mizan",
+     "name": "Mizan",
+     "licence": "CC BY 4.0",
+     "url": "https://object.pouta.csc.fi/OPUS-MIZAN/v1/moses/en-fa.txt.zip",
+     "fetched": "2026-12-18",
+     "pairs_in_corpus": 266102
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/pes/pes_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-18",
+     "pairs_in_corpus": 8514
+    }
+   ],
+   "left_out": [],
+   "pairs": 523094,
+   "heads": 13778,
+   "list_sha256": "ade4b6d5c2ce92fcf6b0416466b8de593b9ee1b2ae213fa8f7f91a9319a0053b",
+   "dictionaries": [
+    {
+     "name": "fa.db",
+     "bytes": 22503424,
+     "sha256": "669518c9944f77a164ad8e4d7933d9de06ee024f107662b5dcb9459f761eadc9",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "fa.own.wiktionary.db",
+     "bytes": 32841728,
+     "sha256": "29246fc6cae44f77b23999bf977c0c52fa01a5d8b34644e23e9df11c87ec93be",
+     "modified": "2026-12-28T09:59+01:00"
+    }
+   ],
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "English words met by the English dictionary's forms (keys.ekeys)"
+    },
+    {
+     "step": "the words tried for a form are the app's own look-up's (headwords.answers)"
+    },
+    {
+     "step": "a form of several words counted under the one its sentences mean (forms.by_meaning)",
+     "forms": 4159,
+     "changed": 495
+    },
+    {
+     "step": "a headword that is another word's form tested against both, counted where its sentences mean it",
+     "changed": 116
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 302
+    },
+    {
+     "step": "names no dictionary has",
+     "removed": 390,
+     "such as": [
+      "نیوزلند",
+      "نوبل",
+      "مردستون",
+      "کاپرفیلد",
+      "ایالات‌متحده",
+      "وگاس",
+      "نیواورلئان",
+      "آرتمس",
+      "دوبریکاسار",
+      "نیوانگلند"
+     ]
+    },
+    {
+     "step": "expressions",
+     "named by a dictionary": 33603,
+     "met in the sentences": 6206,
+     "with English already": 1930,
+     "with a gap": 2524,
+     "with a grammar word, their English scattered": 48,
+     "occurrences that say a meaning known": 1121,
+     "occurrences that say what the words say": 16296,
+     "added": 908,
+     "gaps taken from single words": 13085,
+     "single words that leave the list": 93,
+     "gaps of single words an expression with English answers": 58262,
+     "single words that leave the list by it": 95
+    },
+    {
+     "step": "grammar",
+     "removed": 48
+    }
+   ],
+   "band_end_gaps": [
+    278,
+    149,
+    102,
+    77,
+    60,
+    49,
+    41,
+    34,
+    30,
+    26,
+    22,
+    20,
+    18,
+    16,
+    14,
+    13,
+    12,
+    11,
+    10,
+    9,
+    9,
+    8,
+    7,
+    7,
+    6,
+    6,
+    6,
+    5,
+    5,
+    5,
+    5,
+    4,
+    4,
+    4,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
   }
  ]
 }

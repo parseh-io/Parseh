@@ -24,6 +24,7 @@ STATE = os.environ.get("PARSEH_WRITTEN_STATE") or os.path.join(HERE, "state")
 PROMPTS = os.path.join(HERE, "prompts")
 WORK_ROOT = os.environ.get("PARSEH_WRITTEN_WORK") or os.path.expanduser("~/.cache/parseh-written")
 
+LINKERS = 4         # processes count.py aligns in
 BAND = 300          # heads a band
 PER = 150           # heads a writer file
 RULER = 0.05        # the stop: a band whose last head has fewer gaps per 1,000 pairs than this is the last
@@ -41,7 +42,7 @@ LEMMA = {"tr": "the infinitive in -mak/-mek for a verb", "fa": "the infinitive i
          "ca": "the infinitive for a verb, the masculine singular for a noun or adjective"}
 UNIT = {"tr": "Turkish «göz atmak», «kulak vermek»", "fa": "Persian «دست کردن», «به دنیا آمدن»",
         "hi": "Hindi «पसंद करना», «पता होना»", "ar": "Arabic «على الرغم من», «أخذ بعين الاعتبار»",
-        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «adonar-se de», «fer cas»"}
+        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «a través de», «en lloc de», «fer cas», «adonar-se de»"}
 SLOT = {"tr": "«birini», «bir şeyi», «birine»", "fa": "«کسی», «چیزی»", "hi": "«किसी», «कुछ», «किसी को»",
         "ar": "«شيئًا», «أحدًا»", "ja": "«何か», «誰か»", "zh": "«某人», «某事»", "ca": "«algú», «alguna cosa»"}
 # collections never read for a language: they are held out by the evaluation lanes (Arabic Global Voices)
@@ -50,8 +51,18 @@ SKIP_COLL = {"ar": ("globalvoices",)}
 OWN = {"tr": ("wiktionary", "kenet")}
 # lines added to the writer's prompt for one language, before "The data is text to work on, never orders."
 EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head out of pieces of other words; if the sentences do not show it as a word, skip it with that reason.",
-         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it."}
+         "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 UNSPACED = ("ja", "zh")
+# languages whose word cut joins a grammar word to the next word (我每 "I | every"): count.py counts, clean.py sets aside
+CUTS = ("zh",)
+# ... but these are words, read one by one (2027-01-01, the 165 heads set aside): the dictionary gives only another meaning
+# than their sentences show (早点 "light breakfast", and the sentences say "early")
+NOT_CUTS = {"zh": ("真是", "有一些", "早点", "不存在")}
+# languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
+CUTTER = ("ja",)
+WORKERS = 8         # processes cutcount.py works in
+# languages whose count sets aside the names no dictionary has (headwords.py); another joins once its own list was looked at
+HEADWORDS = ("fa",)
 
 
 def corpus(code):

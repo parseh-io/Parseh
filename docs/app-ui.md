@@ -443,6 +443,14 @@ only handler, which goes up to the parent.
 Where the WebView does not give `env()` the insets, the app gives them through the bridge
 (`ParsehPage.setInsets`, `--app-inset-*`): the kit's `--dk-safe-*` and `lib/mobile.css` take the larger of the two.
 
+**The top edge is taken once, and followed at once** (a0.8.11). The insets come a moment after the page is drawn, and go
+with a turn or a full screen, the bar's buttons as they were. So whoever measures a page's bar watches its whole box
+(`ResizeObserver` with `box: 'border-box'`): the strip is the bar's border or padding, which the content box never shows.
+One element keeps it: a page's own header, or the kit's bar where the bar is the page's (the editor's page keeps it
+itself only while its bar is folded away); the kit's row *inside* a header never does, nor does it fold away without
+that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
+cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
+
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
 own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/smart/page/app-pages.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink
@@ -1097,7 +1105,7 @@ partners); the languages left out, as chips. The line *What this device made sta
 
 A device used alone is the only copy of what was made on it; the section opens by saying so in one sentence.
 
-* **Everything** (the four shelves and the settings), **Your settings**, and **each shelf** (books, videos, studio
+* **Everything** (the four shelves, the Words, the Texts and the settings), **Your settings**, **Your Words** (a0.8.11: the card of docs/words-files.md, its own two buttons), and **each shelf** (books, videos, studio
   documents, exercise decks): each with its **size said first** (*about 1.3 GB*), the day of its last backup, and
   *Save…* (`ParsehBridge.save`), *Share…* (`ParsehBridge.share`) and *Load…*.
 * **Loading** starts with `pickFile`; then a sheet says the file's name, its size and what it holds (*7 books,
@@ -3308,6 +3316,9 @@ channel pattern took `/m/videos/add/` for a channel).
 * The narration meets a missing recording at the **tap**: the reader's ▶ (or a paragraph's number) on an element
   in error never asks it to play (its seek waits for metadata), so a tap is looked at 350 ms later; `play()` of a
   missing recording is caught too. *Fetch and go on* fetches it, loads it and plays.
+  Before any tap (a0.8.11) the reader's own line about a sound that did not load (`#warn`) says where it is, with the
+  fetch there: *Its recording is on Study desk.* [*Fetch it · 3 MB*]; of a book of several, *The recording of chapter 1
+  is on …*; the computer away, *…, which cannot be reached now.*; with no computer paired, *… is not on this device.*
 * A whole thing's Fetch has no *Stop* (it is a pull of that owner; a cut pull goes on from its parts at the next
   try): *Try now* after a failure. The card's progress is the bytes arriving in `incoming/`.
 * Fetched cards become ordinary by reloading the shelf at the same scroll, not by a swap in place.

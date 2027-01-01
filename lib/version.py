@@ -242,6 +242,12 @@ FORMATS = {
     "parseh-config": ("lib/configbackup.py", "FORMAT", "a backup of your settings, config/, as one zip"),
     "parseh-everything": ("lib/wholebackup.py", "FORMAT",
                           "a backup of everything -- every shelf, the settings, the cards and the clips -- as one zip"),
+    "parseh-words-backup": ("lib/wordsbackup.py", "FORMAT", "a backup of your Words, with how far you have learned them"),
+    "parseh-words-export": ("lib/wordsexport.py", "FORMAT", "one language's sentences, sets, words and meanings, exported for somebody else"),
+    "parseh-texts-backup": ("lib/textsbackup.py", "FORMAT", "the Texts shelf, in a backup of everything"),
+    "parseh-personal-backup": ("lib/otherstores.py", "FORMAT",
+                               "the translations kept with dictionary entries, the reviews, the waiting transcripts or the "
+                               "drafts, in a backup of everything"),
     "parseh-backups": ("lib/backupdays.py", "STORE_FORMAT",
                        "the day of each shelf's last backup (config/backups.json)"),
     # the long work that outlives the server: one record a task (a0.7.5, lib/tasks.py; numbered in a0.8.7)

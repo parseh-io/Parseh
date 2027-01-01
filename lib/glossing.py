@@ -2982,6 +2982,15 @@ def _head_sound(code, lemma, entry=None):
                                           (lemma,)).fetchall()
     except Exception:                   # noqa: BLE001  no such table or dictionary: the look-up's sound alone
         pass
+    try:                                          # a simplified character's common word is on its traditional page:
+        c = lookup._conn(code)                    # 听 tīng is 聽's, and 听's own page says yǐn "laughing"
+        twins = lookup.twin_entries(c, lemma) if entry not in {r[0] for r in rows} else {}
+        got = c.execute("SELECT translit FROM entry WHERE id = ?", (entry,)).fetchone() if entry in twins else None
+        got = [got[0]] if got else lookup.page_sounds(code, lemma) if twins else []
+        if got and _a_reading(got[0]):
+            return got[0]
+    except Exception:                   # noqa: BLE001
+        pass
     if entry is not None:
         own = next((r for r in rows if r[0] == entry), None)
         if own and own[1] != "character" and _a_reading(own[2]):

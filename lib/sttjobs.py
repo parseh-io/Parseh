@@ -2194,7 +2194,7 @@ def _finish(job, msg):
             if word['text'] != original.get('text'):
                 _end(job, FAILED, 'source-changed', 'The source transcript changed during the Whisper second pass.')
                 return
-            for key in ('dictionary', 'dictionary_state', 'dictionary_miss'):
+            for key in ('dictionary', 'dictionary_state', 'dictionary_miss', 'near_name'):
                 if key in original:
                     word[key] = original[key]
         review_evidence['dictionary'] = first.get('dictionary', {})

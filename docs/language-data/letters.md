@@ -29,8 +29,7 @@ text may carry (`text_marks` in [the lookup rules](lookup.md)), and the characte
 
 ## 2. The form, field by field
 
-Besides the languages' blocks the file has three keys: `_comment`, a note no code reads; `v`, the form's number, 1, which no code reads
-either; and `classes`, named groups of letters that a row may ask for (the five groups of Hindi stops).
+Besides the languages' blocks the file has two keys: `_comment`, a note no code reads; and `classes`, named groups of letters that a row may ask for (the five groups of Hindi stops).
 
 A block has any of these:
 

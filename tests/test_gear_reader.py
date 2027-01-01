@@ -288,7 +288,7 @@ class TheLayer(unittest.TestCase):
     def test_it_says_what_each_theme_is_set_to_for_the_sheets_index(self):
         # a0.5.4: the summaries the phone's sheet shows under each theme's name
         for needle in ("var SHORT = {", "short: SHORT.gloss", "short: SHORT.hover", "short: SHORT.cont", "short: SHORT.loop",
-                       "short: SHORT.dictmode", "'no glosses'", "'cloud'", "'no diacritics'", "'no dictionary'",
+                       "short: SHORT.dictmode", "'no glosses'", "'cloud'", "'no diacritics'", "looksIn().state(false)",
                        "'get one \\u2192'", "{bdi: it.name}", "' text ' + amount(f, x.get()[f.name])"):
             self.assertIn(needle, self.CODE, needle)
 
@@ -332,8 +332,8 @@ class TheLayer(unittest.TestCase):
                 "When the recording reaches the start of a new chapter or section it stops and waits for you to press ▶, so you can take in the heading and get ready.",
                 "Plays the recording by itself: nothing is highlighted or scrolled and your reading place stays put. A seek bar appears so you can start anywhere.",
                 # looking a word up
-                "label: 'Look words up in a dictionary'", "label: 'Show the dictionary's definitions'",
-                "Where a chunk has not been glossed, click or tap it to look its words up in the dictionary installed for this language. Remembered for this book.",
+                "label: function () { return looksIn().label; }", "label: 'Show the dictionary's definitions'",
+                "looksIn().help('chunk') + ' Remembered for this book.'",
                 "Under each word it finds, the dictionary's own definition in ",
                 "Translate the definitions into ", "label: 'Get a dictionary for this language →'",
                 "by the translation model on this computer: a machine's reading, not a gloss.",

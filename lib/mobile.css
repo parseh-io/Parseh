@@ -927,9 +927,9 @@ html.m-player.m-vfullon[data-kind=audio][data-mode=mobile] body #vid{width:min(9
   html.m-player[data-mode=mobile] body.sbs main #segs{max-width:none}
   /* "gloss a stretch" over the video's half: the stretch is picked on the captions, and on the right, where a
      computer has it, the panel covered every one of them */
-  html.m-player[data-mode=mobile] body.sbs #rgpanel{left:8px;right:auto;top:calc(var(--headh,52px) + 8px);
+  html.m-player[data-mode=mobile] body.sbs #rgpanel{--edge:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));left:calc(8px + var(--edge));right:auto;top:calc(var(--headh,52px) + 8px);
     bottom:calc(max(8px,env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)) + var(--pj-room,0px));
-    width:calc(var(--sidew,46%) - 16px);max-height:none}
+    width:calc(var(--sidew,46%) - 16px - var(--edge));max-height:none}
 }
 /* the app's floating ✎ (the bar gone up) lay on the panel's own words */
 html.m-player[data-mode=mobile] body.rgpicking #am-edit-float{display:none!important}

@@ -7,8 +7,10 @@ Steps, in this order, each with the heads it removed or merged (all DATA-driven;
                several words found -> a joined piece, out; one kana -> a piece the cut left, out; a 1-2 kana particle
                of the grammar table stuck before or after a word -> the word; heads of one lemma merged
   joined       Chinese and Japanese: a head no dictionary of the language has that splits into two pieces that are, out
-  twins        Chinese: the same word in the two scripts counted once (lib/lang/zh.simplified.json); the head keeps
-               `scripts` {traditional, simplified} where the table pairs every character one to one
+  cut          Chinese: a head the word cut made of a grammar word and its neighbour (我每 "I | every"), by what count.py
+               counted of its gaps (`cut_gaps`), out
+  twins        Chinese: the same word in the two scripts counted once, where scripts.py pairs the two spellings surely
+               (lib/letters.py variants without a label); two spellings it only guesses at (发: 發 髮) stay two heads
   cut note     Japanese: a head of 1-2 kana, or one met only as 1-2 kana, is MARKED (`cut_note`) for the writer's skip
                rule, never thrown here
 Then: ranks, the count's record (ledger.add_count: id, when, engine commit, collections, pairs, steps, the gaps of
@@ -76,6 +78,10 @@ def clean(code, heads):
         keep, order = {}, []
         for h in heads:
             w = h["head"]
+            if h.get("source") == "expression":         # several words on purpose (expressions.py)
+                keep.setdefault(w, []).append(dict(h, orig=w))
+                order += [w] * (len(keep[w]) == 1)
+                continue
             if KANA1.match(w):
                 n["one kana piece"] += 1
                 continue
@@ -136,30 +142,25 @@ def clean(code, heads):
         j = [h for h in out if not (len(h["head"]) >= 2 and h["head"] not in ent and simp(h["head"]) not in ent and any(
             h["head"][:i] in ent and h["head"][i:] in ent for i in range(1, len(h["head"]))))]
         steps.append({"step": "joined", "removed": len(out) - len(j)})
-        groups, order = {}, []
+        words = common.NOT_CUTS.get(code, ())
+        j2 = [h for h in j if h["head"] in words or not (h.get("cut_gaps", 0) * 2 >= h["gaps"] and h["gaps"] >= 0.8 * h["occ"])]
+        steps.append({"step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the "
+                              "other word's meaning, the head's own in under a fifth of its uses", "removed": len(j) - len(j2)})
+        j = j2
+        import scripts
+        listed = {h["head"]: h for h in j}
+        out, done, pair = [], set(), {"met in both": 0, "paired": 0, "a guess": 0, "the same in both, or none known": 0}
         for h in j:
-            k = simp(h["head"])
-            if k not in groups:
-                groups[k] = []
-                order.append(k)
-            groups[k].append(h)
-        out, pair = [], {"met in both": 0, "by the table": 0, "same in both": 0, "no pair": 0}
-        for k in order:
-            hs = groups[k]
-            m = merged(hs[0]["head"], hs)
-            trad = [h["head"] for h in hs if h["head"] != k]
-            if trad:
-                m["scripts"] = {"traditional": trad[0], "simplified": k}
-                pair["met in both"] += 1
-            elif all(not rev.get(ch) for ch in k):
-                pair["same in both"] += 1
-            elif all(len(rev.get(ch, ())) <= 1 for ch in k):
-                m["scripts"] = {"traditional": "".join(next(iter(rev[ch])) if rev.get(ch) else ch for ch in k), "simplified": k}
-                pair["by the table"] += 1
-            else:
-                pair["no pair"] += 1
-            out.append(m)
-        steps.append({"step": "twins", "merged": sum(len(v) - 1 for v in groups.values()), "scripts": pair})
+            w = h["head"]
+            if w in done:
+                continue
+            got = scripts.of(w)
+            other = [v for v in (got.get("scripts") or {}).values() if v != w and v in listed and v not in done]
+            done.update([w] + other)
+            out.append(dict(merged(w, [h] + [listed[v] for v in other]), **got))
+            pair["met in both" if other else "paired" if "scripts" in got else "a guess" if "scripts_guess" in got
+                 else "the same in both, or none known"] += 1
+        steps.append({"step": "twins", "merged": len(j) - len(out), "scripts": pair})
     return out, steps
 
 
@@ -200,5 +201,5 @@ if __name__ == "__main__":
     code = sys.argv[1]
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(common.work(code), "count-%s.json" % code)
     raw = json.load(open(src, encoding="utf-8"))
-    L, steps = clean(code, raw["heads"])
+    L, steps = (raw["heads"], []) if raw.get("cleaned") else clean(code, raw["heads"])   # cutcount.py cleans as it counts
     print(code, "count", register(code, raw, L, steps), "heads", len(L), json.dumps(steps, ensure_ascii=False))

@@ -194,8 +194,8 @@ class TheRowsTests(unittest.TestCase):
         self.assertIn("if (r.id === 'below' && opts.below && opts.flow) out.push('side by side');", self.code)
 
     def test_looking_a_word_up_hangs_each_row_from_the_one_above(self):
-        self.in_order("label: 'Look words up in a dictionary'",
-                      "Where a phrase has not been glossed, its cloud looks its words up in the dictionary installed for this language.",
+        self.in_order("label: function () { return looksIn().label; }",
+                      "looksIn().help('phrase') + ' Remembered on this device.'",
                       "indent: 1, label: 'Show the dictionary’s definitions'", "Under each word it finds, the dictionary’s own definition in ",
                       "indent: 2,", "'Translate the definitions into ' + G.name",
                       "a machine’s reading, not a gloss.", "href: '/settings/reading-help/'",
@@ -348,7 +348,7 @@ class TheSheetsIndexTests(unittest.TestCase):
 
     def test_the_themes_say_their_own_summaries(self):
         for needle in ("watching.summary = function", "looking.summary = function", "playback.summary = function", "text.summary = function",
-                       "'video ' + Math.round(sizeShare()) + ' %'", "'no dictionary'", "'no diacritics'", "'skip ' + playback.rows[0].get() + ' s'"):
+                       "'video ' + Math.round(sizeShare()) + ' %'", "looksIn().state(false)", "'no diacritics'", "'skip ' + playback.rows[0].get() + ' s'"):
             self.assertIn(needle, self.code, needle)
 
     def test_aa_is_at_text_when_text_is_the_theme_on_stage(self):

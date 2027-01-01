@@ -5,5 +5,13 @@
   "_why": "French usually puts the adjective after the noun (la maison blanche) and its prepositions before it (dans la maison). The short adjectives that come first (grand, petit, bon) are the exception, as in Italian.",
   "bind_forward": [],
   "min": 2,
-  "max": 5
+  "max": 5,
+  "_units_apart": "Expressions of the dictionary whose words, in a sentence, are mostly two things: je ne veux pas | que tu viennes, je veux dire | que oui. Only the cut without an analyzer reads this.",
+  "units_apart": ["pas que", "dire que"],
+  "_abbreviations": "Words written with a full stop that ends no sentence, without it (lib/chunker.py never_ends; docs/language-data/chunk.md): titles before a name, abbreviations that always have something after them, abbreviations of a number. Common knowledge of the written language, checked against Tatoeba's sentences: none here ends one there.",
+  "abbreviations": {
+    "titles": ["MM", "Mme", "Mmes", "Mlle", "Mlles", "Mgr", "Dr", "Pr", "St", "Ste", "Mr", "Mrs", "Ms"],
+    "never_last": ["c.-à-d", "cf", "Cf", "env", "av"],
+    "before_number": ["pp", "chap", "vol", "art", "fig", "tél"]
+  }
 }
