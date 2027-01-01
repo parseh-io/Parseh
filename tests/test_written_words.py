@@ -128,6 +128,17 @@ class WrittenInThePack(Tree):
         self.assertEqual([tuple(r) for r in c.execute("SELECT key, head, meaning FROM wentry WHERE key = '網絡'")],
                          [("網絡", "网络", "the internet; online")])
 
+    def test_a_simplified_character_is_its_traditional_word_in_a_pack(self):
+        """后 has a page of its own ("queen"), and the sentences mean 後 "after" (lookup.twin_entries)."""
+        self.dictionary("zh", [(1, "后", "character", "queen; empress", []), (2, "後", "character", "later; after", []),
+                               (3, "朋友", "noun", "friend", []), (4, "今天", "noun", "today", [])])
+        self.corpus("zh", "en", [("三年后，他的朋友来了。", "Three years later his friend came."),
+                                 ("两天后，我们去看你的朋友。", "Two days later we went to see your friend."),
+                                 ("今天下课后我去找朋友。", "Today after class I am going to see a friend."),
+                                 ("吃饭后，他们去看电影了。", "After dinner they went to see a film.")])
+        c = self.build("zh", "en", sentence_model=False)
+        self.assertEqual([r[0] for r in c.execute("SELECT key FROM form WHERE form = '后'")], ["後"])
+
     def test_without_a_file_the_pack_is_as_before(self):
         c = self.built()
         self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)

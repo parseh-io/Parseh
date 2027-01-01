@@ -1850,6 +1850,7 @@ class _Builder:
                 if f in df and eid in entries and not _ABBREV_NOTE.search(note or "") \
                         and not _a_symbol(f, entries[eid][0], note):
                     cands.setdefault(f, []).append((sp.get(eid, eid), note or ""))
+            twin_rank = self.twin_pages(df, cands, entries, sp)
             if getattr(self, "written_units_of", None):
                 # (b) A WRITTEN WORD ENTERS ONLY WHERE THE DICTIONARY HAS NEITHER ITS HEADWORD NOR IT AS A FORM: a
                 # form of a dictionary's entry stays that entry's, by the pack's own rules
@@ -1889,7 +1890,11 @@ class _Builder:
                 if not words_:
                     names.add(f)         # only ever a proper noun: not vocabulary
                     continue
+                rank = twin_rank.get(f, {})
+
                 def by_dict(en):
+                    if rank:             # 后 is 後 "after" before it is 后 "queen": the look-up's own order
+                        return (rank.get(en[0], len(rank)), False, 0, en[0])
                     return (self.fold_head(entries[en[0]][0]) != f, bool(_STALE_NOTE.search(en[1])),
                             -head_df(en[0]), en[0])
                 words_.sort(key=by_dict)
@@ -2070,6 +2075,26 @@ class _Builder:
         at(1.0)
 
     # -- forms no headword or form row names ------------------------------
+    def twin_pages(self, df, cands, entries, sp):
+        """The traditional pages a simplified form writes and the dictionary's rows do not name (后: 後, 里: 裡,
+        仅: 僅; lookup.twin_entries), put among the form's candidates -> {form: {entry: place}}, the look-up's order,
+        for those forms and for the ones whose traditional word comes first (异).  {} for any other language."""
+        lk, out = self.lookup, {}
+        first = lk._twin_first(self.L.code)
+        if first is None:
+            return out
+        for f in df:
+            twins = [e for e in lk.twin_entries(self.lk_conn, f) if e in entries]
+            have = {e for e, _n in cands.get(f, ())}
+            lack = [e for e in twins if sp.get(e, e) not in have]
+            if not lack and not (twins and f in first):
+                continue
+            cands.setdefault(f, []).extend((sp.get(e, e), "Simplified-Chinese") for e in lack)
+            out[f] = {}
+            for h in lk.headwords(self.L.code, f):
+                out[f].setdefault(sp.get(h["entry"], h["entry"]), len(out[f]))
+        return out
+
     def head_df(self, e):
         """How many sentences hold this entry's headword as written."""
         return self.df.get(self.fold_head(self.entries[e][0]), 0)
@@ -6390,7 +6415,7 @@ class _Builder:
         if got is not False:
             return got
         ids = [e for (e,) in self.dict.execute("SELECT entry_id FROM form WHERE form = ?", (f,))]
-        ids += self.by_head.get(f, [])
+        ids += self.by_head.get(f, []) + list(self.lookup.twin_entries(self.lk_conn, f))
         if not ids:
             e = self.peel(f)
             ids = [e] if e is not None else []
