@@ -1463,7 +1463,7 @@
   },
   "frontier_heads_above_the_ruler": 0,
   "finished_on_newest_count": true,
-  "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asked for 6,650 heads more from band 13 on, and frontier_heads_above_the_ruler says how many are still to be written."
+  "note": "Finished at the owner's level of 2027-01-01 (the rule): bands 1 to 12 went to the ruler 0.05 of a0.8.7 on the earlier counts; bands 13 to 35 (6,650 heads, the last band 50) went to rank 9,361 of the recount, which is rank 10,200 of the count the owner chose on. The bands are more than the ruler's own on the newest count mainly because 829 heads considered before are no longer a gap in it."
  },
  "totals": {
   "kept_or_mended": 7293,
