@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The written entries' figures as the guide shows them (html-guide/, "Written entries: how they are made").
     guide.py                     the JSON, on standard output: every language that has a file of entries
-Read from the state files and the data alone, no work file and no model; html-guide/engine/written.py runs it at every
+Read from the state files and the data alone, no work file and no model; html-guide/engine/written.py reads it at every
 compile made in a checkout, and keeps the answer in html-guide/written.json for an install, which has no tools/.
 
 EVERY LANGUAGE BY THE SAME LIST: the newest count, as if no entry had been written.  It is put together again from what

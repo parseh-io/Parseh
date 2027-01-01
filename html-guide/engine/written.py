@@ -12,8 +12,8 @@ checkout, committed beside site/ and held to the sources by tests/smart/fn/insta
 file of entries comes or goes is in or out of every table with no change here or in the page.
 Standard library only."""
 import datetime
+import importlib.util
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -27,13 +27,26 @@ _read = {}
 
 
 def measure():
-    """What the tool says of the files there are now, as text; None in an install, which has no tool."""
+    """What the tool says of the files there are now, as text; None in an install, which has no tool.  Read in this
+    process, and its modules let go after: their names are short ones ("common"), and somebody else's may be here."""
     if not TOOL.is_file():
         return None
-    r = subprocess.run([sys.executable, str(TOOL)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if r.returncode:
-        raise RuntimeError(r.stderr.decode("utf-8", "replace").strip().split("\n")[-1])
-    return r.stdout.decode("utf-8").replace("\r\n", "\n")
+    folder = str(TOOL.parent)
+    before, path = dict(sys.modules), list(sys.path)
+    for name in [p.stem for p in TOOL.parent.glob("*.py")]:
+        sys.modules.pop(name, None)
+    sys.path.insert(0, folder)
+    try:
+        spec = importlib.util.spec_from_file_location("written_guide", str(TOOL))
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        return tool.said()
+    finally:
+        sys.path[:] = path
+        for p in TOOL.parent.glob("*.py"):
+            sys.modules.pop(p.stem, None)
+            if p.stem in before:
+                sys.modules[p.stem] = before[p.stem]
 
 
 def keep():

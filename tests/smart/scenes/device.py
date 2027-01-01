@@ -53,7 +53,8 @@ def every_door(s):
         "/m/books/": "getting-started/mobile-mode.html", "/m/videos/": "getting-started/mobile-mode.html",
         "/studio/": "studio/library.html", "/studio/prompt": "studio/llm-prompt.html", "/studio/new": "studio/editor.html",
         "/exercises/": "exercises/decks-page.html", deck + "/": "exercises/deck-page.html", deck + "/study": "exercises/studying.html", deck + "/cram": "exercises/cram.html",
-        "/words/?all": "words/index.html", "/anki/sync/": "cards-and-anki/card-store.html", "/settings/": "", "/later/": "", "/licences/": ""})
+        "/words/?all": "words/index.html", "/words/it-en/export": "words/backup-and-export.html", "/texts/": "texts/index.html", "/dictionary/": "lookup-and-languages/dictionary-door.html",
+        "/anki/sync/": "cards-and-anki/card-store.html", "/settings/": "", "/later/": "", "/licences/": ""})
     import nastaliqwords
     s.note("nastaliq", [w for _k, w in nastaliqwords.WORDS])
     s.note("persian", m["readers"]["fa"])

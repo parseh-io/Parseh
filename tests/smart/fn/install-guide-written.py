@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """THE WRITTEN ENTRIES' FIGURES ON THE GUIDE (html-guide/engine/written.py, tools/written/guide.py): none is typed, the copy an install reads
 is what the state files say today, and an install, which has no tools/, compiles the same page."""
-import importlib.util
 import json
 import re
 import sys
@@ -12,14 +11,11 @@ GUIDE = ROOT / "html-guide"
 PAGE = GUIDE / "markdown/lookup-and-languages/written-entries.md"
 sys.path.insert(0, str(GUIDE))
 from engine import site, written      # noqa: E402
-spec = importlib.util.spec_from_file_location("written_guide", written.TOOL)
-tool = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(tool)           # (here, not as the program a compile runs: a test starts none)
 
 
 @test("the kept figures are today's, and hold every language with entries")
 def _(t):
-    now = json.loads(tool.said())
+    now = json.loads(written.measure())
     t.eq(json.loads(written.KEPT.read_text(encoding="utf-8")), now, "html-guide/written.json (python3 html-guide/build.py brings it up to date)")
     t.eq(sorted(x["code"] for x in now["languages"]), sorted(p.name.split("-")[0] for p in (ROOT / "data/written").glob("*-en.written.tsv")), "languages")
     for x in now["languages"]:
@@ -35,7 +31,7 @@ def _(t):
     (src / "_index.md").write_text("---\ntitle: G\n---\n", encoding="utf-8")
     (src / "w.md").write_text(text, encoding="utf-8")
     measure, made = written.measure, []
-    for name, says in (("here", tool.said), ("there", lambda: None)):
+    for name, says in (("here", written.measure), ("there", lambda: None)):
         written.measure = says
         written._read.clear()
         try:
