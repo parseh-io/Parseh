@@ -8921,21 +8921,23 @@ def other_sides(lang, pack):
     return sides
 
 
-def list_reads(code, src, firsts, unread):
+def list_reads(code, src, firsts, unread, asks=None):
     """WHAT THE LANGUAGE'S LIST OF SOUNDS SAYS OF ONE SENTENCE of a pack, as rows of `listed` without the sentence's
     hash, (at, len, sound, alts, several, source, name, stem): those of the words the dictionary read by its first sound
     where the list says which (`firsts`, wordgen.list_over_first), and those of the words nothing else read (`unread`,
     [(start, end)]).  One function for the build (readings) and for a published pack's own file of sounds
-    (lib/packpublish.py), so the two can never say different things."""
+    (lib/packpublish.py), so the two can never say different things.  `asks(code, word, at)`: who is asked, where the
+    places were worked out before (packpublish's `ask`), else wordgen.list_sound."""
     import wordgen                                               # noqa: E402
+    asks = asks or wordgen.list_sound
     over, filled = [], []
     for a, b, alts in firsts:
-        ls = wordgen.list_sound(code, src[a:b], a)
+        ls = asks(code, src[a:b], a)
         if wordgen.list_over_first(ls, "", alts):
             over.append((a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False), 0,
                          ls["source"]["key"], ls["source"]["name"], ""))
     for a, b in unread:
-        ls = wordgen.list_sound(code, src[a:b], a)
+        ls = asks(code, src[a:b], a)
         if ls:
             filled.append((a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
                            1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"],
@@ -8943,14 +8945,14 @@ def list_reads(code, src, firsts, unread):
     return over, filled
 
 
-def entry_list_sound(code, head):
+def entry_list_sound(code, head, asks=None):
     """(sound, whose) the language's list of sounds gives a dictionary entry's headword that no dictionary gives a
     sound, ("", "") where it says nothing: the build (entry_rows) and a published pack's file of sounds ask the same."""
     if not head or " " in head:
         return "", ""
     import wordgen                                               # noqa: E402
     try:
-        ls = wordgen.list_sound(code, head, 0)
+        ls = (asks or wordgen.list_sound)(code, head, 0)
     except Exception:                                            # noqa: BLE001 -- a help, never a fault
         ls = None
     if ls and ls.get("sound"):

@@ -102,6 +102,7 @@ TOOLS = ("analyzer", "model")
 # the tables of lib/wordpack.py's SCHEMA, each put in one of the two: test words-publish is red when one is in neither
 WORDS_TABLES = ("meta", "word", "form", "trans", "syn", "topic", "sent", "alt", "span", "register", "reading", "ezafe",
                 "choice", "compound", "role", "meaning", "dentry", "wentry", "wmeaning", "leftout")
+ASK_TABLES = ("ask", "ask_entry")          # made here, not by the builder (ASK, below)
 LEFT_TABLES = {"pict": "the pictograms belong in the file of pictures",
                "listed": "the sounds of a list belong in the file of sounds",
                "dsound": "the sounds of a list belong in the file of sounds",
@@ -317,6 +318,10 @@ def split(pack, folder, build, parseh="", inputs=(), tools=(), sounds=True, say=
         for t in WORDS_TABLES[1:]:
             if t in have:
                 tables.append(_copied(c, t, "WHERE source != 'arasaac'" if t == "topic" else ""))
+        asks = _asks(c, meta)
+        if asks is not None:
+            say("the places a list of sounds may be asked about")
+            tables += [(sql, name, cols, rows) for (name, sql, cols), rows in zip(ASK, asks)]
         kept = {t[1] for t in tables}
         for name, tbl, sql in c.execute("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL "
                                         "ORDER BY name"):
@@ -342,7 +347,8 @@ def split(pack, folder, build, parseh="", inputs=(), tools=(), sounds=True, say=
         c.close()
     got = {"words": words, "pict": pict, "sounds": None}
     if sounds:
-        got["sounds"] = _sounds(words, folder, pub, say)
+        say("the sounds' file: the list asked for the words no dictionary says")
+        got["sounds"] = sounds_from_list(words, os.path.join(folder, pair + ".sounds.db"))
     return got
 
 
@@ -352,42 +358,87 @@ def _credit(key, licence, **more):
                  "home": s.get("home") or ""}, **more)
 
 
-def _sounds(words, folder, pub, say):
-    """<pair>.sounds.db: what the language's list of sounds says of the finished pack's words, by the builder's own two
-    functions (wordpack.list_reads, entry_list_sound), or None where the language has no list or it is not here."""
+# THE PLACES A LIST OF SOUNDS MAY BE ASKED ABOUT, in the words' file of a language that has such a list.  Which words of a
+# sentence nothing reads, and which the dictionary reads by the first of several sounds, only a computer with the
+# dictionary can work out; a device has the list and the pack.  So they are worked out here, once, and whoever has the
+# list (from its authors, or from our file) asks it the same questions and hears the same.  `alts`: the dictionary's own
+# sounds of the word, JSON, or '' where nothing read it.  `ask_entry`: the dictionary's entries with no sound
+ASK = (("ask", "CREATE TABLE ask (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, alts TEXT NOT NULL DEFAULT '')",
+        ["src_h", "at", "len", "alts"]),
+       ("ask_entry", "CREATE TABLE ask_entry (key TEXT NOT NULL, entry INTEGER NOT NULL)", ["key", "entry"]))
+SAID = ("said", "CREATE TABLE said (key TEXT NOT NULL, entry INTEGER NOT NULL, sound TEXT NOT NULL)", ["key", "entry", "sound"])
+# why a word of a joined pack has no sound
+NO_SOUND = {"no_list": "no list of sounds is here", "not_in_list": "the list does not have it",
+            "two_words": "it is more than one word, and the list has single words",
+            "no_entry": "no dictionary has it", "by_rule": "its ending is read by a rule, and the rest by nothing"}
+
+
+def _sentences(c):
+    import wordgen
+    return {wordgen.sentence_hash(src): src for (src,) in c.execute("SELECT DISTINCT src FROM sent ORDER BY src")}
+
+
+def _asks(c, meta):
+    """The rows of the two tables of ASK for the pack `c`, by this computer's dictionary; None where the language has no
+    list of sounds.  A word the ezafe's own rule reads is nobody's to ask about (wordgen.list_sound)."""
     import soundlist
     import wordgen
+    import wordpack
+    import wordsound
+    L = languages.get_or_default(meta.get("lang") or "")
+    if not soundlist.lists(L.code):
+        return None
+    read = {}
+    for h, at, n, sound in c.execute("SELECT src_h, at, len, sound FROM reading WHERE sound != ''"):
+        read.setdefault(h, set()).add((at, at + n))
+    sides, places = wordpack.other_sides(L.code, c), []
+    for h, src in (_sentences(c) if wordsound.has_table(L.key) else {}).items():
+        firsts = []
+        unread, _n = wordgen.line_gaps(L.key, src, sides.get(src), listed=wordgen.NO_LIST, firsts=firsts)
+        for a, b, alts in firsts:
+            if not wordgen.glide_reads(L.key, src[a:b]):
+                places.append((h, a, b - a, _dump(sorted(alts))))
+        for a, b in unread:
+            if (a, b) not in read.get(h, ()) and not wordgen.glide_reads(L.key, src[a:b]):
+                places.append((h, a, b - a, ""))
+    entries = [(key, entry) for key, entry, head, sound in c.execute("SELECT key, entry, head, sound FROM dentry ORDER BY rowid")
+               if not sound and head and " " not in head and not wordgen.glide_reads(L.key, head)]
+    return [[(i,) + r for i, r in enumerate(rows, 1)] for rows in (places, entries)]
+
+
+def sounds_from_list(words, path):
+    """A file of sounds at `path` for the published words' file `words`, out of the list of sounds that is HERE, or None
+    where the language has none or it is not here.  It needs no dictionary (ASK), so a device that fetched the list from
+    its authors makes the very file this project makes and keeps (split)."""
+    import soundlist
     import wordpack
     c = _ro(words)
     try:
         meta = _meta(c)
-        code = meta.get("lang")
-        if not soundlist.installed_lists(languages.get_or_default(code).code):
+        L = languages.get_or_default(meta.get("lang") or "")
+        if not soundlist.installed_lists(L.code) or not {"ask", "ask_entry"} <= set(_tables(c)):
             return None
-        say("the sounds' file: the list asked for the words no dictionary says")
-        L = languages.get_or_default(code)
-        read = {}
-        for h, at, n, sound in c.execute("SELECT src_h, at, len, sound FROM reading"):
-            read.setdefault(h, {})[(at, at + n)] = sound
-        sides = wordpack.other_sides(L.code, c)
-        listed, lists, filled_n, i = [], {}, 0, 0
-        import wordsound
-        srcs = [r[0] for r in c.execute("SELECT DISTINCT src FROM sent ORDER BY src")] if wordsound.has_table(L.key) else []
-        for src in srcs:
-            firsts = []
-            unread, _n = wordgen.line_gaps(L.key, src, sides.get(src), listed=wordgen.NO_LIST, firsts=firsts)
-            h = wordgen.sentence_hash(src)
-            over, filled = wordpack.list_reads(L.key, src, firsts, [x for x in unread if not (read.get(h) or {}).get(x)])
+        heard = {}
+
+        def asks(_code, word, _at):
+            if word not in heard:
+                heard[word] = soundlist.listed(L.key, word)
+            return heard[word]
+        srcs, places = _sentences(c), {}
+        for h, at, n, alts in c.execute("SELECT src_h, at, len, alts FROM ask ORDER BY rowid"):
+            places.setdefault(h, ([], []))[0 if alts else 1].append(
+                (at, at + n, set(_json(alts, []))) if alts else (at, at + n))
+        listed, lists, filled_n = [], {}, 0
+        for h, (firsts, unread) in places.items():
+            over, filled = wordpack.list_reads(L.key, srcs[h], firsts, unread, asks)
             filled_n += len(filled)
             for row in over + filled:
                 lists[row[5]] = row[6]
-                i += 1
-                listed.append((i, h) + row)
+                listed.append((len(listed) + 1, h) + row)
         said, whose = [], []
-        for key, entry, head, sound in c.execute("SELECT key, entry, head, sound FROM dentry ORDER BY rowid"):
-            if sound:
-                continue
-            s, name = wordpack.entry_list_sound(L.key, head)
+        for key, entry, head in c.execute("SELECT a.key, a.entry, d.head FROM ask_entry a JOIN dentry d ON d.key = a.key "
+                                          "AND d.entry = a.entry ORDER BY a.rowid"):
+            s, name = wordpack.entry_list_sound(L.key, head, asks)
             if s:
                 said.append((len(said) + 1, key, entry, s))
                 whose.append((len(whose) + 1, key, entry, name))
@@ -396,12 +447,12 @@ def _sounds(words, folder, pub, say):
             line = dict(line, gaps=line["gaps"] - filled_n)
         back = {"sound_lists": [{"key": k, "name": v} for k, v in sorted(lists.items())],
                 "sound_lists_words": len(listed)} if lists else {}
-        decl = [x for x in soundlist.lists(L.code)]
-        cr = (decl[0].get("credit") or {}) if decl else {}
-        path = os.path.join(folder, pub["pair"] + ".sounds.db")
+        decl = soundlist.lists(L.code)
+        cr = decl[0].get("credit") or {}
         schema = _schema_of(("listed", "dsound"))
         _write_db(path, [
-            _meta_table({"published": pub, "has": back, "line_words": line, "licence": cr.get("licence") or "",
+            _meta_table({"published": _json(meta.get("published"), {}), "has": back, "line_words": line,
+                         "licence": cr.get("licence") or "",
                          "credits": [{"key": "sounds:%s.%s" % (L.code, x["key"]), "name": x.get("name") or x["key"],
                                       "as": "how a word is said, where no dictionary says it",
                                       "licence": (x.get("credit") or {}).get("licence") or "",
@@ -410,11 +461,39 @@ def _sounds(words, folder, pub, say):
             (schema["listed"], "listed", ["src_h", "at", "len", "sound", "alts", "several", "source", "name", "stem"],
              listed),
             (schema["dsound"], "dsound", ["key", "entry", "source"], whose),
-            ("CREATE TABLE said (key TEXT NOT NULL, entry INTEGER NOT NULL, sound TEXT NOT NULL)", "said",
-             ["key", "entry", "sound"], said)])
+            (SAID[1], SAID[0], SAID[2], said)])
         return path
     finally:
         c.close()
+
+
+def unsaid(c, heard):
+    """HOW MANY WORDS OF A JOINED PACK HAVE NO SOUND, AND WHY, so that a page can say it and no word is dropped in silence ->
+    {"words", "without", "why": {a key of NO_SOUND: number}, "examples": [the commonest twenty], "line": {"words",
+    "without"}}; None for a language with no list of sounds.  `words` are the pack's words, `line` the words of its
+    sentences.  `heard`: whether a list of sounds was joined."""
+    import soundlist
+    meta = _meta(c)
+    L = languages.get_or_default(meta.get("lang") or "")
+    if not soundlist.lists(L.code):
+        return None
+    asked = {k for (k,) in c.execute("SELECT DISTINCT key FROM ask_entry")} if "ask_entry" in _tables(c) else set()
+    entries = {}
+    for key, head, sound in c.execute("SELECT key, head, sound FROM dentry"):
+        entries.setdefault(key, []).append((head, sound))
+    why, without, n = {}, [], 0
+    for key, head in c.execute("SELECT key, head FROM word ORDER BY rank, key"):
+        n += 1
+        mine = entries.get(key) or []
+        if any(s for _h, s in mine):
+            continue
+        k = "no_entry" if not mine else ("not_in_list" if heard else "no_list") if key in asked else \
+            "two_words" if all(" " in h for h, _s in mine) else "by_rule"
+        why[k] = why.get(k, 0) + 1
+        without.append(head)
+    line = _json(meta.get("line_words"), {})
+    return {"words": n, "without": len(without), "why": why, "examples": without[:20],
+            "line": {"words": line.get("words", 0), "without": line.get("gaps", 0)}}
 
 
 def _schema_of(names):
@@ -464,11 +543,12 @@ def _whole(path, tables):
     return None
 
 
-def join(words, dest, pict=None, sounds=None):
-    """ONE ORDINARY PACK at `dest` out of the published files -> {"pict": bool, "sounds": bool}: which of the two parts is
-    in it.  A part that is missing, damaged, or of another build is left out and the pack is whole without it: with no
+def join(words, dest, pict=None, sounds=None, from_list=False):
+    """ONE ORDINARY PACK at `dest` out of the published files -> {"pict": bool, "sounds": bool, "unsaid": unsaid()'s}:
+    which of the two parts is in it, and how many words have no sound and why.  `from_list`: with no file of sounds given,
+    the list of sounds that is here, fetched from its authors, is asked in its place, and says the very same.  A part that is missing, damaged, or of another build is left out and the pack is whole without it: with no
     pictures it names none, with no sounds a computer that has the list asks its own.  Meta `parts` says what each
-    part was (its sha256, "" for one left out), so that a page can offer again what is missing.  PublishError, and
+    part was (its sha256, "" for one left out; the list asked here makes the very file), so that a page can offer again what is missing.  PublishError, and
     nothing at `dest`, when the words' own file is not one."""
     import soundlist
     c = _whole(words, ("word", "sent"))
@@ -508,6 +588,9 @@ def join(words, dest, pict=None, sounds=None):
                 has["topics_by"].update(by)
             got["pict"], parts["pict"] = True, sha256_of(pict)
         o.execute("CREATE INDEX pict_ix ON pict(key)")
+        made = dest + ".sounds"
+        if from_list and not sounds:
+            sounds = sounds_from_list(words, made)
         s = _whole(sounds, SOUND_TABLES)
         L = languages.get_or_default(meta.get("lang") or "")
         if of_this_build(s):
@@ -532,6 +615,7 @@ def join(words, dest, pict=None, sounds=None):
             # no list exists for the language: nothing was left out, and the tables say "nothing" as the builder's do
             o.execute(schema["listed"])
             o.execute(schema["dsound"])
+        got["unsaid"] = unsaid(o, got["sounds"])
         for x in (p, s):
             if x is not None:
                 x.close()
@@ -543,8 +627,9 @@ def join(words, dest, pict=None, sounds=None):
     finally:
         with contextlib.suppress(Exception):
             o.close()
-        if os.path.exists(part):
-            os.unlink(part)
+        for x in (part, dest + ".sounds"):
+            if os.path.exists(x):
+                os.unlink(x)
     return got
 
 
@@ -658,7 +743,7 @@ def _licensed(key, licence, where):
 def _guard_words(c, meta, never):
     bad = []
     tables = set(_tables(c))
-    for t in sorted(tables - set(WORDS_TABLES)):
+    for t in sorted(tables - set(WORDS_TABLES) - set(ASK_TABLES)):
         bad.append("it holds the table `%s`: %s." % (t, LEFT_TABLES.get(
             t, "a table nobody has read for a published pack (lib/packpublish.py WORDS_TABLES)")))
     for t in ("word", "form", "trans", "sent", "topic", "dentry"):
@@ -938,12 +1023,17 @@ def tried(folder, pair, work, per_way=40, seed="tried"):
     """THE PUBLISHED FILES TRIED, before anybody is asked to publish them: joined in `work` (an empty folder, the
     caller's), opened by Parseh's own code with nothing else there, and some hundreds of exercises made, of each kind the
     pair has, in both directions, with pictures and without -> {"made", "kinds": {name: number}, "none", "faults":
-    [sentences], "examples": [ten exercises in words]}.  Words of every level, drawn by `seed`: the same pack gives
+    [sentences], "examples": [ten exercises in words], "unsaid": unsaid()'s without a list, "unsaid_with": and with its
+    sounds}.  Words of every level, drawn by `seed`: the same pack gives
     the same trial."""
+    import lookup
+    import soundlist
     import wordgen
     import wordpack
     import wordstore
     code, _, gloss = pair.rpartition("-")
+    here = [soundlist.path_for("%s.%s" % (languages.get_or_default(code).code, x["key"]))
+            for x in soundlist.installed_lists(languages.get_or_default(code).code)]
     out = {"made": 0, "none": 0, "kinds": {}, "faults": [], "examples": []}
     with empty_place(work):
         dest = wordpack.path_for(code, gloss)
@@ -951,6 +1041,7 @@ def tried(folder, pair, work, per_way=40, seed="tried"):
         got = join(at("words"), dest, at("pict"), None if not PUBLISH_SOUNDS else at("sounds"))
         if not got["pict"]:
             out["faults"].append("the file of pictures could not be joined")
+        out["unsaid"] = got["unsaid"]
         c = wordpack.open(code, gloss)
         if c is None:
             out["faults"].append("Parseh cannot open the joined pack")
@@ -999,6 +1090,19 @@ def tried(folder, pair, work, per_way=40, seed="tried"):
                         out["examples"].append(examples[k].pop(rng.randrange(len(examples[k]))))
         finally:
             c.close()
+        if os.path.isfile(at("sounds")):
+            # a device that fetches the list itself, and has no dictionary, must hear what the file of sounds says
+            one, other = os.path.join(work, "file.db"), os.path.join(work, "list.db")
+            got = join(at("words"), one, at("pict"), at("sounds"))
+            out["unsaid_with"] = got["unsaid"]
+            if not got["sounds"]:
+                out["faults"].append("the file of sounds could not be joined")
+            elif here:
+                for p in here:
+                    shutil.copy(p, os.path.join(lookup.DICT_DIR, os.path.basename(p)))
+                join(at("words"), other, at("pict"), from_list=True)
+                if sha256_of(one) != sha256_of(other):
+                    out["faults"].append("the list of sounds fetched from its authors does not say what the file of sounds says")
     if not out["made"]:
         out["faults"].append("no exercise could be made of it")
     return out

@@ -32,6 +32,7 @@ TOOLS = [{"key": "analyzer:udpipe", "name": "UDPipe", "as": "how each word of a 
 NAMES = [("ادوارد دیروز به شیکاگو رفت.", "Edward went to the big city yesterday."),
          ("اتومبیل ادوارد در شیکاگو است.", "His car is in the big city."),
          ("من با اتومبیل به دهکده رفتم.", "I went to the village by car."),
+         ("اتومبیل‌ها در شیکاگو هستند.", "The cars are in the big city."),
          ("دهکده ما خیلی بزرگ است.", "Our village is very big."),
          ("این دهکده یک کتابخانه دارد.", "This village has a library.")]
 
@@ -84,7 +85,7 @@ class Published(W.Tree):
     def joined(self, got, **without):
         dest = os.path.join(self.tmp, "joined.db")
         said = pp.join(got["words"], dest, **{k: got[k] for k in ("pict", "sounds") if k not in without})
-        return dest, said
+        return dest, {k: said[k] for k in ("pict", "sounds")}
 
     def read_by_the_list(self, got):
         """(sentence, place, word) of a word of the pack that only the list of sounds reads."""
@@ -129,6 +130,8 @@ def _(t, me):
     t.ok(a["pict"] and a["listed"] and a["dsound"] and a["wentry"] and a["leftout"],
          "the pack of this test holds pictures, a list's sounds, written entries and words left out",
          {k: len(v) for k, v in a.items()})
+    for name in pp.ASK_TABLES:
+        t.ok(b.pop(name), "%s: the places a list may be asked about are in the published one alone" % name)
     for name in sorted(set(a) | set(b)):
         if name != "meta":
             t.eq(b.get(name), a.get(name), "the table %s is the same, row by row" % name)
@@ -220,6 +223,35 @@ def _(t, me):
     soundlist._CONNS.__dict__.clear()
     t.eq(heard(sounds=1), None, "a device with no list hears nothing of it")
     t.eq((heard() or {}).get("sound"), says, "and with the sounds' file it does")
+
+
+@test("a pack to publish: a device that fetched the list, and has no dictionary, makes the same pack as with our file")
+@on(Published)
+def _(t, me):
+    _d, got = me.split()
+    one, other, none = (os.path.join(me.tmp, n) for n in ("file.db", "list.db", "none.db"))
+    a = pp.join(got["words"], one, got["pict"], got["sounds"])
+    os.makedirs(os.path.join(me.tmp, "device", "dict"))
+    shutil.copy(soundlist.path_for("fa.kaamel"), os.path.join(me.tmp, "device", "dict"))
+    with patch.object(lookup, "DICT_DIR", os.path.join(me.tmp, "device", "dict")):
+        t.eq(lookup.available("fa"), False, "the device has no dictionary")
+        b = pp.join(got["words"], other, got["pict"], from_list=True)
+        os.unlink(soundlist.path_for("fa.kaamel"))
+        soundlist._CONNS.__dict__.clear()
+        n = pp.join(got["words"], none, got["pict"], from_list=True)
+    t.eq((a["sounds"], b["sounds"], n["sounds"]), (True, True, False), "the file's, the list's, and neither")
+    t.ok(sqlite3.connect(one).execute("SELECT 1 FROM listed WHERE stem != ''").fetchone(), "the list read a word through its ending too")
+    t.eq(Path(other).read_bytes() == Path(one).read_bytes(), True, "the two packs are the same byte for byte")
+    t.eq(b["unsaid"], a["unsaid"], "and say the same of what has no sound")
+    w, heads = a["unsaid"], {h for (h,) in sqlite3.connect(one).execute(
+        "SELECT w.head FROM word w WHERE NOT EXISTS (SELECT 1 FROM dentry d WHERE d.key = w.key AND d.sound != '')")}
+    t.eq((w["without"], sum(w["why"].values())), (len(heads), len(heads)), "every word with no sound is counted, each with its reason")
+    t.ok(set(w["examples"]) <= heads and w["examples"], "and named", w)
+    t.eq("no_list" in w["why"], False, "the list was there: a word it lacks is one it lacks")
+    t.ok(n["unsaid"]["why"].get("no_list") and n["unsaid"]["without"] > w["without"]
+         and n["unsaid"]["line"]["without"] > w["line"]["without"],
+         "without a list more words have none, and it says that no list is here", n["unsaid"])
+    t.eq(set(n["unsaid"]["why"]) <= set(pp.NO_SOUND), True, "each reason has its words")
 
 
 # ---------------------------------------------------------------- the guard: each forbidden thing, by itself
@@ -349,6 +381,7 @@ def _(t, me):
     before = (wordpack.CORPUS_DIR, lookup.DICT_DIR)
     said = pp.tried(d, "fa-en", os.path.join(me.tmp, "empty"), per_way=20)
     t.eq(said["faults"], [], "nothing is wrong with it")
+    t.ok(said["unsaid"]["without"] > said["unsaid_with"]["without"], "it says how many words have no sound, and how many with the list", said)
     t.ok(said["made"] >= 100, "a hundred exercises at least", said)
     t.eq(sorted(said["kinds"]), sorted(wordgen.FORMS.values()), "of every kind there is")
     t.eq(len(said["examples"]), 10, "ten of them in words")
