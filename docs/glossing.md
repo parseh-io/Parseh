@@ -1490,7 +1490,13 @@ same, and 20 of 20 hyphen partings better.
 (glossgrammar.compounds) are one unit since a0.8.11 (`GRAMMAR_COMPOUNDS`): بالرغم من is "despite", not "to force" and
 "of". They are kept whole even where they end in a preposition (Catalan davant de). Read blind on 146 fresh sentences
 that hold one (ar, fa, hi, de, fr, ca, it; one translator): 72 passages changed, 71 better, 1 worse, wrong notes 44 → 13. With two translators: 71
-changed, 48 better, 2 worse (both به صورت before an adjective: "in a … way", never "in the form of"), wrong 41 → 14. A grammar word
+changed, 48 better, 2 worse (both به صورت before an adjective: "in a … way", never "in the form of"), wrong 41 → 14.
+A possessive holds the first word of one in itself (Hindi उनके is "of them"; the grammar data's `holds`), so what stands
+after उनके, मेरे, अपनी is the compound postposition the dictionary has with के or की before it, and not its words one by one:
+उनके बारे में is "about them", never "time", and मेरे लिए "for me", never "to take" (`_held_compounds`). Read blind on 90 fresh
+Hindi sentences that hold one: one translator, 86 passages changed, 84 better, 1 worse, wrong notes 15 → 5; two translators, 86
+changed, 85 better, 1 worse, wrong 16 → 5.
+A grammar word
 whose own rows are a character's never takes for its class another word's alternative spelling (才, never 儕).
 
 **What I would change in the contract** (lane `core` decides):

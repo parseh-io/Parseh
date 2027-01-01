@@ -43,3 +43,30 @@ def _(t):
         t.eq(got, [unit], code + ': one unit')
         t.eq([r['gloss'] for r in glossgrammar.compounds(code) if r['head'] == unit], [meaning], code + ': its meaning')
     glossunits._ENTRIES.clear()
+
+
+@test("glosses: compounds: a possessive holds the compound postposition's first word (Hindi उनके बारे में)")
+def _(t):
+    back(LX, corpus, lookup, owndict, wordpack, glossunits)
+    t.door()
+    d = os.path.join(str(t.tmp), 'dict')
+    os.makedirs(d, exist_ok=True)
+    for m, k, v in ((lookup, 'DICT_DIR', d), (corpus, 'CORPUS_DIR', d), (wordpack, 'CORPUS_DIR', d),
+                    (LX, 'LEXICON_DIR', os.path.join(str(t.tmp), 'lexicon'))):
+        mock.patch.object(m, k, v).start()
+    c = lookup.create(os.path.join(d, 'hi.db'))
+    for w, pos, said in (('बारे', 'noun', 'time'), ('लिए', 'verb', 'to take'), ('घर', 'noun', 'house'),
+                         ('में', 'postp', 'in'), ('के बारे', 'postp', 'about'), ('के बारे में', 'postp', 'about'),
+                         ('के लिए', 'postp', 'for')):
+        i = c.execute("INSERT INTO entry (headword, pos, sense) VALUES (?, ?, ?)", (w, pos, said)).lastrowid
+        c.execute("INSERT INTO form (form, entry_id) VALUES (?, ?)", (w, i))
+    c.commit()
+    c.close()
+    glossunits._ENTRIES.clear()
+
+    def units(s):
+        return [(u['lemma'], ' '.join(u['words'])) for u in glossunits.units('hi', s, analysis=False)][1:]
+    t.eq(units('उनके बारे में'), [('के बारे में', 'बारे में')], 'about them: never "time"')
+    t.eq(units('मेरे लिए'), [('के लिए', 'लिए')], 'for me: never "to take"')
+    t.eq(units('घर लिए'), [('लिए', 'लिए')], 'a word that holds no के')
+    glossunits._ENTRIES.clear()

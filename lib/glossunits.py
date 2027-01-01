@@ -5944,6 +5944,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
         out = _en_periphrastic(code, out, L)
+    out = _held_compounds(code, out)
     if L.code == "hi":
         out = _hi_auxiliaries(code, out, words, L)
     _grade(code, out, words, lex, L)
@@ -6149,6 +6150,46 @@ def _hi_auxiliaries(code, out, words, L):
                 hit = _hi_entry("देना", "verb")
                 if hit:
                     res[k] = dict(res[k], lemma="देना", entry=_entry_of(hit.get("entry"), "देना"), kind="word")
+    return res
+
+
+def _held_compounds(code, out):
+    """A COMPOUND POSTPOSITION WHOSE FIRST WORD THE WORD BEFORE HOLDS (the grammar data's `holds`; Hindi: उनके is "of
+    them", so उनके बारे में has the के of के बारे में "about" in itself): what stands after is that compound, with its
+    entry, and not its words one by one (बारे "time", लिए "to take").  The possessive stays a unit of its own.  A unit
+    that reaches further (साथ आया: to come along) is left as it is."""
+    import glossgrammar
+    c = lookup._conn(code)
+    try:
+        holds = glossgrammar.table(code)["data"].get("holds") or {}
+    except Exception:           # noqa: BLE001  no table: nothing held
+        holds = {}
+    if not holds or c is None:
+        return out
+    first = {f: w for w, forms in holds.items() for f in forms}
+    res, k = [], 0
+    while k < len(out):
+        u = out[k]
+        res.append(u)
+        k += 1
+        held = first.get(u["words"][-1])
+        if not held or u["kind"] == "name":
+            continue
+        for n in (3, 2, 1):             # the longest: के बारे में before के बारे
+            us = out[k:k + n]
+            words = [w for x in us for w in x["words"]]
+            if len(us) < n or len(words) > 3 or any(x["kind"] == "name" for x in us):
+                continue
+            head = " ".join([held] + words)
+            row = c.execute("SELECT id FROM entry WHERE headword = ? AND pos = 'postp' LIMIT 1", (head,)).fetchone()
+            if row:
+                pieces = [list(p) for x in us for p in x["pieces"]]
+                res.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": "phrase", "lemma": head,
+                            "entry": _entry_of(row[0], head), "checked": "dictionary", "words": words,
+                            "sort": "set phrase", "sure": True, "source": "dictionary", "relation": "",
+                            "attested": False, "certainty": "exact"})
+                k += n
+                break
     return res
 
 

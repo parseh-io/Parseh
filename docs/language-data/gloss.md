@@ -68,6 +68,7 @@ until it is asked for again.
 | `reflexive_verbs` | verb lemmas whose reflexive pronoun English leaves unsaid (German *sich erinnern*, remember). Used by the condition `reflexive` |
 | `persons` | nouns that are people (*Arzt*, *amigo*). Used by the condition `ante_person`, to choose "who" over "that" |
 | `proclitics` | small words written onto the next one (Arabic و, ف). A word with no row is looked up again without them |
+| `holds` | a compound postposition's first word and the forms that hold it in themselves (Hindi `"के"`: मेरे, उनके …), so that उनके बारे में is found as के बारे में |
 
 The keys that begin with an underscore are notes for people and are never read.
 
