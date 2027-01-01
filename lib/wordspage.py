@@ -45,6 +45,7 @@ import sys
 import sqlite3
 import threading
 import time
+import traceback
 import unicodedata
 import urllib.parse
 
@@ -369,7 +370,7 @@ def corpus_state(code, gloss):
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
             "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
             "collections": colls, "changed": bool(gone),
-            "new": news.get("new") or [], "older": news.get("older") or []}
+            "new": news.get("new") or [], "older": news.get("older") or [], "cut_older": c.cut_older(code, gloss)}
 
 
 def pack_state(code, gloss, corpus_built=""):
@@ -615,6 +616,7 @@ def state(code, gloss, now=None, where=None):
         out["topics"] = tp.get("topics") or []
         out["topics_hidden"] = tp.get("hidden") or 0
         out["topic_min"] = tp.get("min_words") or wordstore.TOPIC_MIN
+        out["review"] = review_view(code, gloss)
     out["placement"] = wordstore.placement_rank(code, gloss) or None   # as this device counts it (a0.8.4)
     out.update(level_sources(code, gloss, studyable(ps)))
     # what only serves a build is not said on a device (its sentences serve the reading help alone)
@@ -631,6 +633,8 @@ def state(code, gloss, now=None, where=None):
     # source, licence and sizes from the measured tables (no request), and the card's words; None for a pair with
     # English, on a device, and before the sentences are here (the note under "Get the sentences" says it then)
     out["bridge_plan"] = bridge_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    import wordpace
+    out["build_time"] = wordpace.view(code, gloss) if cs.get("installed") and not out["device"] else None
     out["corpus_note"] = "" if cs.get("installed") or out["device"] else _corpus_note(code, gloss)
     out["sentmodel"] = None if out["device"] else sentmodel_view(code, gloss)
     out["analysis"] = None if out["device"] else analysis_view(code)
@@ -650,7 +654,15 @@ def state(code, gloss, now=None, where=None):
     out["machine"] = machine_state(code, gloss)
     import wordmachine
     out["pack_machine"] = wordmachine.state(code, gloss)
+    out["needs"] = None if out["device"] else _needs(out)          # last: it reads what is above
     return out
+
+
+def _needs(out):
+    """lib/deckneeds.py's answer for the page: what this deck needs, each part here or not (a0.8.11)."""
+    import deckneeds
+    ahead = None if out["corpus"].get("installed") else bridge_plan(out["code"], out["gloss"])
+    return dict(deckneeds.needs(dict(out, bridge_ahead=ahead)), english=(ahead or out.get("bridge_plan") or {}).get("said"))
 
 
 # A MACHINE'S READING (the after-the-second-evaluation brief, 5.2): the pair's page offers the translation model a
@@ -928,7 +940,7 @@ def build_task(code, gloss):
     return out
 
 
-def _build_work(t, code, gloss, resumed=False):
+def _build_work(t, code, gloss, resumed=False, everything=False):
     def say(line):
         t(str(line)[:300])
 
@@ -944,6 +956,13 @@ def _build_work(t, code, gloss, resumed=False):
         # every resumed download does (lib/metered.py); one the person started goes at once
         import metered
         metered.hold(t, left)
+    # "GET EVERYTHING" (a0.8.11, lib/deckneeds.py): what the build below does not get by itself comes first, on this bar
+    every, pictures = {"fetched": [], "missing": {}}, False
+    if everything:
+        import deckneeds
+        now = state(code, gloss)
+        pictures = "pictures" in (now.get("needs") or {}).get("get", ())
+        every = deckneeds.fetch(now, say, progress, cancel, hold if resumed else None)
     # A PAIR WITHOUT ENGLISH GETS ENGLISH'S MATERIAL BEFORE ANYTHING ELSE (a0.8.4, the owner's rule; lib/wordbridge.py):
     # the sentences of xx-en and en-yy, then the English dictionary, on this bar and with this Stop.  A piece that
     # cannot be had does not fail the build: the pack is built without it and records why (meta `bridge`)
@@ -968,7 +987,12 @@ def _build_work(t, code, gloss, resumed=False):
     kw = {"missing": bridge["missing"]} if bridge["missing"] else {}
     if not wordstore.settings(code, gloss).get("sentence_model", True):
         kw["sentence_model"] = False
+    # HOW LONG IT TOOK is kept for the next time (a0.8.11, lib/wordpace.py): the build alone, without what was fetched
+    import wordpace
+    sig, pairs, began = wordpace.signature(code, gloss, *wordpace.parts_here(code, gloss)), \
+        wordpace.pairs_here(code, gloss), time.monotonic()
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel, **kw)
+    wordpace.note(sig, time.monotonic() - began, pairs)
     # the pieces wordpack does not name itself (the gloss language's dictionary) get their line in meta `bridge`
     wordbridge.record(path, code, gloss, bridge["missing"])
     # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --
@@ -978,6 +1002,13 @@ def _build_work(t, code, gloss, resumed=False):
                                                                         ROOT)}
     L = languages.get_or_default(code)
     notes = []
+    if pictures:
+        import wordjobs
+        try:
+            if pictures_for_pack(pack_state(code, gloss)):
+                wordjobs.start_pictures()       # Settings' own job: it goes on by itself
+        except Exception:                                      # noqa: BLE001 -- the pack is ready without them
+            traceback.print_exc()
     # WHAT DID NOT COME is kept apart (`missing`), each with its reason: the pair's page says it ONCE, in the line
     # of the thing the next build gets first (the UI review's finding 14); the note says only what came
     missing = {}
@@ -999,6 +1030,8 @@ def _build_work(t, code, gloss, resumed=False):
     if bridge["missing"]:
         out["line"] = "The practice pack is ready, without some of English's material"
         missing.update(bridge["missing"])
+    for k, why in every["missing"].items():
+        missing.setdefault({"dictionary": "dict"}.get(k, k), why)
     if notes:
         out["note"] = " ".join(notes)
     if missing:
@@ -1020,25 +1053,33 @@ def _why_not(said, what):
     return said
 
 
-def build_start(code, gloss):
-    """Build (or build again) the pair's practice pack, as a task -> its id."""
+def build_start(code, gloss, everything=False):
+    """Build (or build again) the pair's practice pack, as a task -> its id.  `everything`: get first what the deck needs
+    and is not here (lib/deckneeds.py), the sentences too."""
     if device():
         raise PageError("A practice pack is made on a computer, and comes to this device from a paired one.", 409)
     if not can_build():
         raise PageError("This %s cannot build a practice pack yet." % APP, 501)
-    if not _corpus().available(code, gloss):
+    if not everything and not _corpus().available(code, gloss):
         raise PageError("Get the sentences first: the pack is made from them.", 409)
     T = _tasks()
     pair = wordstore.pair_name(code, gloss)
+    # "GET EVERYTHING" WHILE ONE OF ITS PARTS IS COMING from its own button: the two would write the same file
+    doors = {tuple(r["door"]) for r in (state(code, gloss).get("needs") or {"rows": ()})["rows"] if r.get("door")} if everything else ()
     with _BUILD_LOCK:
         for t in T.live():
             if t.get("kind") == "words" and t.get("pair") == pair:
                 return t["id"]
+        for t in T.live() if doors else ():
+            a = t.get("resume") or {}
+            steps = [(a.get("what"), a.get("key"))] + [tuple(x[:2]) for x in t.get("queue") or () if isinstance(x, list)]
+            if doors & set(steps):
+                raise PageError("%s: wait for its end, or stop it, then press again." % (t.get("label") or "A part is being fetched"), 409)
         L, G = languages.get(code), languages.get(gloss)
         label = "Building the practice pack: %s glossed in %s%s" % (L.name, G.name, jobplace.here_said())
         rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
-        return T.start("words", "Starting", lambda t: _build_work(t, code, gloss), expect=rel,
-                       resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair)
+        return T.start("words", "Starting", lambda t: _build_work(t, code, gloss, **({"everything": True} if everything else {})), expect=rel,
+                       resume=dict({"kind": TASK_KIND, "code": L.key, "gloss": G.code}, **({"everything": True} if everything else {})), label=label, pair=pair)
 
 
 def rebuild_after_corpus(code, gloss):
@@ -1058,7 +1099,7 @@ def rebuild_after_corpus(code, gloss):
 
 def build_resume(t):
     """lib/tasks.py's resumer for a build a restart stopped: build it again from the start."""
-    return _build_work(t, t.args["code"], t.args["gloss"], resumed=True)
+    return _build_work(t, t.args["code"], t.args["gloss"], resumed=True, **({"everything": True} if t.args.get("everything") else {}))
 
 
 # ---------------------------------------------------------------- an exercise, drawn
@@ -1463,7 +1504,7 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     if out and first:
         out.insert(0, out.pop(first))
     notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], []),
-              "written": bool(m.get("written"))}
+              "written": bool(m.get("written")), "fixed": m.get("fixed") or None, "trans": m["trans"]}
              for m in meanings if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
     # THE WRITTEN ENTRIES (a0.8.7, lane written-use): an AI model's, checked, drawn apart from the dictionary's and
     # credited as what they are; each marked by the meaning the pack teaches with it, as a dictionary line is
@@ -1533,6 +1574,10 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     # (a word they brought is said to be in no dictionary once, above: its meanings then say only where they come from)
     said_not = "" if v.get("word_written") else "Not in the dictionary: "
     for x in v["notin"]:
+        if x.get("fixed"):          # a meaning corrected (a0.8.11, lib/wordfixes.py): what it was, and the way back
+            parts.append(fixed_html(x, v["key"], code, gloss))
+            parts.append(pics(x.get("pics"), x["shown"]))
+            continue
         whose = ("this card&rsquo;s meaning, &ldquo;%s&rdquo;," if x["this"] else
                  "its meaning, &ldquo;%s&rdquo;," if not said_not else "&ldquo;%s&rdquo;, also taught,") % esc(x["shown"])
         parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>%s%s comes from %s.</p>'
@@ -1598,6 +1643,33 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
         parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
     parts.append("</section>")
     return "".join(parts)
+
+
+def fixed_html(x, key, code, gloss):
+    """A meaning an AI assistant's review corrected (a0.8.11): said so wherever the word's meanings stand, with what the
+    pack says and its own Take back (words.js, [data-wd-fix-back])."""
+    f = x["fixed"]
+    if f["outcome"] == "dropped":
+        return ('<p class="wd-dicts-notin wd-fixed" data-wd-fixed>The pack also says &ldquo;%s&rdquo;: an AI assistant found it '
+                'wrong, and it is not taught.%s <button type="button" class="wd-btn wd-small" data-wd-fix-back data-code="%s" '
+                'data-gloss="%s" data-key="%s" data-trans="%s">Take back</button></p>'
+                % (esc(f.get("was") or x["trans"]), ' <span class="wd-dim">%s</span>' % esc(f["why"]) if f.get("why") else "",
+                   esc(code), esc(gloss), esc(key), esc(x["trans"])))
+    return ('<p class="wd-dicts-notin wd-fixed%s" data-wd-fixed>%s &ldquo;%s&rdquo; was corrected by an AI assistant: the '
+            'pack says &ldquo;%s&rdquo;.%s <button type="button" class="wd-btn wd-small" data-wd-fix-back data-code="%s" '
+            'data-gloss="%s" data-key="%s" data-trans="%s">Take back</button></p>'
+            % (" wd-dl-this" if x["this"] else "", "This card&rsquo;s meaning," if x["this"] else "The meaning",
+               esc(x["shown"]), esc(f.get("was") or x["trans"]),
+               ' <span class="wd-dim">%s</span>' % esc(f["why"]) if f.get("why") else "",
+               esc(code), esc(gloss), esc(key), esc(x["trans"])))
+
+
+def review_view(code, gloss):
+    """The line under the pack (a0.8.11, lib/wordreview.py): how many meanings Parseh is least sure of, and how many are
+    corrected; None with no pack, or nothing to say."""
+    import wordreview
+    got = wordreview.summary(wordstore.pair_name(code, gloss))
+    return got if got and any(got.values()) else None
 
 
 def written_html(v, tl, page=False):
@@ -2315,7 +2387,8 @@ def pair_page(code, gloss):
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
         "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")},
-        extra=_wordlist_tags())
+        extra=_wordlist_tags() + \
+        '<script src="/lib/jobs.js" defer></script><script src="/lib/glossreview.js" defer></script>')
 
 
 def _wordlist_tags():
@@ -2387,7 +2460,10 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             parts.append('<li><b>%s</b> <span class="wd-dim">&middot; %d sentence%s%s</span></li>'
                          % (esc(s.get("shown") or s.get("trans")), s.get("n") or 0, "" if s.get("n") == 1 else "s",
                             " &middot; a unit of its own" if s.get("unit", "").count("|") else ""))
+            if s.get("fixed"):
+                parts.append("<li>%s</li>" % fixed_html(dict(s, this=False), w["key"], code, gloss))
         parts.append("</ul>")
+    parts += [fixed_html(t, w["key"], code, gloss) for t in w.get("dropped") or ()]
     parts.append('<h2 class="wd-h2">Schedule</h2>')
     units = w.get("units") or []
     if not units:
@@ -2401,6 +2477,7 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             parts.append('<p class="wd-dim">Not studied yet.</p>')
     else:
         parts.append('<ul class="wd-list">')
+        corrected = {s["trans"]: s["shown"] for s in w.get("senses") or () if s.get("fixed")}
         for u in units:
             bits = [esc(u["stage"])]
             if u.get("retired"):
@@ -2413,6 +2490,7 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             if isinstance(u.get("added"), dict):
                 bits.append("added by you %s" % esc(on_day(when_said(u["added"].get("at") or ""))))
             name = u["key"].partition("|")[2]
+            name = corrected.get(name, name)
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
@@ -2797,7 +2875,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
 POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "chose", "types-check", "found")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "read-here", "chose", "types-check", "found", "meaning-back")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -2809,6 +2887,16 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         except ValueError as e:
             raise PageError("the request is not JSON: %s" % e)
         return wordlist.api(h, method, what, _q(h), body if isinstance(body, dict) else {}, pair_of)
+    if what.startswith("review/"):
+        # THE PACK'S LEAST SURE MEANINGS, READ BY AN AI ASSISTANT (a0.8.11; lib/wordreview.py), by the door a book's has
+        if method != "POST":
+            return h._method_not_allowed()
+        try:
+            body = h._json_body()
+        except ValueError as e:
+            raise PageError("the request is not JSON: %s" % e)
+        body = body if isinstance(body, dict) else {}
+        return h._review("deck", wordstore.pair_name(*pair_of(body)), what[len("review/"):], body)
     import wordsafter
     if what in wordsafter.DOORS:
         # AFTER THE ANSWER (a0.8.3): the readers' dictionary door and a sentence's live reading -- lib/wordsafter.py
@@ -2890,6 +2978,11 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling")),
                             "spoken": bool(d.get("spoken"))})
     code, gloss = pair_of(body)
+    if what == "meaning-back":
+        # a corrected meaning taken back (a0.8.11): the pack's own again
+        import wordfixes
+        d = wordfixes.take_back(code, gloss, str(body.get("key") or ""), str(body.get("trans") or ""))
+        return h.send_json({"ok": True, "was": d["was"]})
     if what == "cram-next":
         # A CRAM'S EXERCISE (a0.8.5): made as a session makes it, and nothing written -- its own door, not a flag on next
         started()
@@ -2973,6 +3066,22 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                     if single and dict_says_all(v, first.get("meanings")):
                         got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
+    if what == "read-here":
+        # HOW THE TAPPED WORD IS READ IN THIS SENTENCE (a0.8.11, lib/readhere.py), asked after the cloud is drawn: by the
+        # pack's own choices first, so it says what the line of the exercise says
+        import readhere
+        at, sentence, word = body.get("at"), str(body.get("sentence") or "")[:1000], str(body.get("text") or "")[:80]
+        if not isinstance(at, int) or sentence[at:at + len(word)] != word or not word:
+            return h.send_json({"ok": True, "read": None})
+        pack = wordstore._open_pack(code, gloss)
+        try:
+            got = readhere.word(code, sentence, at, len(word), pack=pack)
+        except Exception:                       # noqa: BLE001  a reading is a help, never a fault
+            got = None
+        finally:
+            if pack is not None:
+                pack.close()
+        return h.send_json({"ok": True, "read": got})
     if what == "chose":
         # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: read here,
         # or on a device by a computer paired with it (glosspage.ask); with none the cloud keeps the pack's answer
@@ -3067,7 +3176,7 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             ok, why = may_get()
             if not ok:
                 return h.send_json({"ok": False, "error": why}, 403)
-        return h.send_json({"ok": True, "task": build_start(code, gloss)})
+        return h.send_json({"ok": True, "task": build_start(code, gloss, everything=body.get("everything") is True)})
     if what == "machine-make":
         # THE PACK'S MACHINE READINGS (a0.8.3, lib/wordmachine.py): made or made again on this computer, as a task of
         # their own (the pair's page draws it with every download's piece: its bar, Stop, Start again).  Under the same

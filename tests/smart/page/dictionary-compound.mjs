@@ -12,7 +12,7 @@ for (const [what, at, heads] of [['book', '.p1 [data-c="0"]', ['old man', 'the',
     await t.open(t.notes.path);
     if (what === 'book') { await t.see(() => { setHover(true); if (!DICT.on) dictSwitch(DICT, dictBtn, 'dict', true); }); await t.settle(); await t.over(at); }
     else { await t.see(s => document.querySelector(s).scrollIntoView({block: 'end'}), at); await t.settle(); const {x, y} = await t.at(at); await t.page.mouse.move(x, y); await t.settle(); }
-    const drawn = await t.see(() => [...document.querySelector('#cloud .ddict').children].map(x => { const k = ['dcpd', 'dalone', 'dw'].find(c => x.classList.contains(c)); return k && [k, k === 'dalone' ? x.textContent.trim() : x.querySelector('.dwd').textContent.trim()]; }).filter(Boolean));
+    const drawn = await t.see(() => [...document.querySelector('#cloud .ddict').children].map(x => { const k = ['dcpd', 'dalone', 'dw'].find(c => x.classList.contains(c)); return k && [k, k === 'dalone' ? x.textContent.trim() : x.querySelector('.dwd').firstChild.textContent.trim()]; }).filter(Boolean));
     t.eq(drawn.slice(0, 2).map(d => d[0]), ['dcpd', 'dalone'], 'the entry of several words first, then the words one by one');
     t.eq(drawn[1][1], 'each word alone', 'said so');
     t.eq(drawn.filter(d => d[0] === 'dcpd').length, 1, 'it is there once');

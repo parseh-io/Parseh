@@ -63,10 +63,21 @@ def on(s, p, sents, keys=(), forms=(), not_=()):
     raise AssertionError("; ".join(tried))
 
 
-def at(name, shelf_, p, sents, app=False, **how):
+def unfound(s, p, sents):
+    """The pack did not find the compound of these sentences (one built before a0.8.11, or a compound the reading misses)."""
+    c = sqlite3.connect(str(s.tree / "corpus" / (p + ".words.db")))
+    n = c.execute("DELETE FROM compound WHERE sent IN (SELECT id FROM sent WHERE src IN (%s))" % ",".join("?" * len(sents)), sents).rowcount
+    c.commit()
+    c.close()
+    assert n, "the pack has no compound there to lose"
+
+
+def at(name, shelf_, p, sents, app=False, lost=False, **how):
     for a, n in ((False, "words-tap/" + name), (True, "words-tap/app/" + name))[:2 if app else 1]:
         def go(s, a=a):
             stand(s, shelf_, a)
+            if lost:
+                unfound(s, p, sents)
             W().settings(s, p, direction="comprehension")
             on(s, p, sents, **how)
             s.opens("/words/%s/study" % p)
@@ -75,7 +86,7 @@ def at(name, shelf_, p, sents, app=False, **how):
 
 C = "words-tap"
 at("a compound", C, "fa-en", ["من سه ساعت پیش با شما تماس گرفتم."], True, keys=["پیش"], forms=[5])
-at("no row", C, "fa-en", ["من دو ساعت پیش با او تماس گرفتم."], True, keys=["پیش"], forms=[5])
+at("no row", C, "fa-en", ["من دو ساعت پیش با او تماس گرفتم."], True, lost=True, keys=["پیش"], forms=[5])
 OTHERS = ["پیش", "ساعت", "شما", "او", "ما", "سه", "دو", "هم", "و", "آنجا", "من", "با"]
 at("two compounds", C, "fa-en", ["فکر می\u200cکنم او با شما تماس گرفت."], keys=OTHERS, forms=[1, 2, 5])
 at("the non-joiner", C, "fa-en", ["فکر می\u200cکنم شما سه ساعت پیش آنجا بودید."], keys=OTHERS, forms=[1, 2, 5])

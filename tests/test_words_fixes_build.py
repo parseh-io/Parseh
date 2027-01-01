@@ -562,6 +562,18 @@ class Level1Length(Built):
         self.corpus("it", "en", self.SHORT[:1] + self.LONG + FILLER_IT)
         self.assertIn(self.LONG[0][0], [s["src"] for s in self.sents(self.build(), "forno")])
 
+    def test_the_limit_is_the_languages_own(self):
+        """Japanese prefers nine words and more (lens), and level 1 took eight at most: no sentence fitted both, and its
+        commonest words had three each (a0.8.11, RULE_LEVEL1_OWN_LENGTH)."""
+        import types
+        b = object.__new__(wordpack._Builder)
+        w = types.SimpleNamespace(level=1, forms={"本"})
+        said = {}
+        for shortest in (5, 6, 7, 9):
+            b.lens = {"min": shortest}
+            said[shortest] = [n for n in range(5, 15) if not b.too_hard({"source": 1, "n": n}, w)][-1]
+        self.assertEqual(said, {5: 8, 6: 8, 7: 9, 9: 11})
+
     def test_an_example_is_held_to_its_words_level(self):
         import types
         b = object.__new__(wordpack._Builder)

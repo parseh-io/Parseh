@@ -12,7 +12,7 @@ const norm = s => String(s || '').replace(/[\u200c\u200d]/g, '').replace(/\s+/g,
 /* the row of a word in the open cloud, as drawn */
 const row = (t, word) => t.see(word => {
   const n = s => String(s || '').replace(/[\u200c\u200d]/g, '').replace(/\s+/g, ' ').trim(), x = (e, s) => { const f = e && e.querySelector(s); return f ? f.textContent : null; };
-  const d = [...document.querySelectorAll('#cloud .ddict .dw')].find(d => n(x(d, '.dwd')) === n(word)); if (!d) return null;
+  const d = [...document.querySelectorAll('#cloud .ddict .dw')].find(d => n(x(d, '.dwd') && d.querySelector('.dwd').firstChild.textContent) === n(word)); if (!d) return null;
   return {header: x(d, '.dsreadings'), cards: [...d.querySelectorAll(':scope > .dhit')].map(h => {
     const c = getComputedStyle(h), b = h.querySelector('.dspoken:not(.dsame)'), two = h.querySelector('.dspoken.dsame'), head = h.querySelector('.dhead2');
     return {head: (x(h, '.dhead2') || '').trim().split(' ')[0], closed: !!head && getComputedStyle(head).display === 'none', num: x(h, '.dsnum'), small: h.classList.contains('dsmall'), tint: h.classList.contains('dspk'), edge: c.borderInlineStartStyle, bg: c.backgroundColor,

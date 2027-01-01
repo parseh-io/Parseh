@@ -508,6 +508,16 @@ NAME_CAPS = 0.8
 RULE_COLON_GLOSS = True
 # (a line ending at its colon whose first part has at most this many words is a gloss heading the lines under it)
 COLON_HEAD_WORDS = 3
+# A GLOSS WITH ITS EXPLANATION AFTER A COLON names by the gloss (a0.8.11): हम "we: first-person plural personal pronoun,
+# plural of मैं" was taught as "plural of मैं".  Only words alone before the colon ("through, via:"), and only where what
+# follows opens as an explanation does ("marks purpose: for, to" has its gloss after the colon); and a heading in the
+# word's own writing (Japanese kana's "霊媒: A spiritualist or medium") is no gloss, what follows is
+RULE_HEAD_EXPLAINED = True
+_LATIN = re.compile(r"[A-Za-z]")
+_HEAD_WRITING = re.compile(r"^\s*(?P<hd>[^:;()]+?)\s*:\s*(?P<gl>\S.*)$")
+_HEAD_EXPLAINED = re.compile(r"^\s*(?P<hd>(?:(?:to|an?|the)\s+)?[^\s:;,()\"“]+(?:,\s*(?:(?:to|an?|the)\s+)?[^\s:;,()\"“]+)*)\s*:\s+"
+                             r"(?P<gl>(?:an?|the|any|one who|someone|something|used|followed|being|denoting|"
+                             r"(?:first|second|third|general)[- ]\S+)\s+\S.*)$", re.I)
 _COLON_LINE = re.compile(r"^\s*(?P<ex>[^:()]*?\S\s+\S[^:()]*?)\s*:\s*(?P<gl>[^:]*?)\s*\.?\s*$")
 _EN_GENUS = frozenset((
     "person people someone somebody something thing things one act action activity state quality condition kind "
@@ -627,6 +637,13 @@ def colon_gloss(text):
     its colon -> ""; any other line as it is."""
     if not RULE_COLON_GLOSS or ":" not in (text or ""):
         return text
+    if RULE_HEAD_EXPLAINED:
+        m = _HEAD_WRITING.match(text)
+        if m and not _LATIN.search(m.group("hd")) and _LATIN.search(m.group("gl")):
+            return m.group("gl")
+        m = _HEAD_EXPLAINED.match(text)
+        if m and len(m.group("gl").split()) >= 3:
+            return m.group("hd").strip()
     m = _COLON_LINE.match(text)
     if not m:
         return text
@@ -655,10 +672,12 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
         # line is read as every line is (its bracket, its synonyms)
         k, s = alone
         return [k], {k}, {k: "gloss"}, {k: s}
-    for part in _parts(text):
+    for i, part in enumerate(_parts(text)):
         kind, got = read_part(part, gx, closed)
         if kind == "none":
             continue
+        if i and gx.english:
+            part = re.sub(r"^\s*(?:or|and)\s+", "", part)      # the last of a list: "a means, method, or trick"
         if kind == "small":
             kind = "gloss"              # (find marks it: small_names)
         whole = re.sub(r"^(?:(?:a|an|the)\s+)?(?:to\s+)?", "", part.strip(), flags=re.I).strip(" .:")
@@ -687,6 +706,10 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
 # meaning is kept as a function word's small word is (`small`), though the word is one of the gloss language's
 # commonest: nothing in such a line can be a slip.  A line of more words names its common words as before
 RULE_ALONE_WORD = True
+# ... A VERB'S "TO" AND AN ARTICLE ASIDE (a0.8.11): "to go" is one word alone as "go" is, and so is the first of a list that opens with one
+# ("to come, move closer"; "to know, be informed of").  go, come, know, say, want are among English's commonest words: left
+# out, gitmek "to go" was taught as "lead", "deteriorate" and "pass away"; थोड़ा "some, a little" as "not the case"
+RULE_ALONE_TO = True
 # (never named alone: the English articles, prepositions and placeholders of the noise list; "one" is a numeral's gloss)
 _ALONE_NEVER = _EN_NOISE - {"one"}
 
@@ -696,6 +719,9 @@ def alone_word(text, gx):
     if not RULE_ALONE_WORD:
         return None
     bare = " ".join(_PAREN.sub(" ", text or "").split()).strip(" .;:,")
+    if RULE_ALONE_TO and gx.english:
+        m = re.match(r"(?:to|an?|the)\s+(?=\S)", bare)
+        bare = bare[m.end():] if m else bare
     if not bare or any(ch in bare for ch in ",;:"):
         return None
     toks = [(w, k) for w, k in gx.tokens(bare) if k]
@@ -715,6 +741,8 @@ def alone_list(text, gx):
     if len(parts) < 2:
         return ()
     got = [alone_word(p, gx) for p in parts]
+    if RULE_ALONE_TO and gx.english and got[0] is not None and parts[0].strip()[:3] == "to ":
+        return tuple(g[0] for g in got if g is not None)
     return () if any(g is None for g in got) else tuple(g[0] for g in got)
 
 
@@ -1128,7 +1156,7 @@ def helper_keys(dst, gx):
     return frozenset(helper - other)
 
 
-def assign(dst, translations, gx, aligned=None):
+def assign(dst, translations, gx, aligned=None, negative=False):
     """(trans, hit) for one sentence: the first translation it holds and the
     gloss word as the sentence writes it (what the page highlights), or
     ('', '') for an unsorted sentence.  With `aligned` (keys, phrases,
@@ -1136,7 +1164,14 @@ def assign(dst, translations, gx, aligned=None):
     a sentence that holds `beach` because it is about spiaggia is not
     novello's `beach`; a translation a dictionary sense named is then still
     looked for in the whole sentence.  A translation standing in the sentence
-    only as a helper of another verb (helper_keys) is not found there."""
+    only as a helper of another verb (helper_keys) is not found there.  `negative`: the word is "do not" (shown_forms):
+    the sentence's "don't" is its translation, there the helper of every other word, and a "do" without it is not."""
+    own = next((t.trans for t in translations if t.trans in ("do", "do not")), "") if negative and gx.english else ""
+    if own:
+        at = _EN_DO_NOT.search(dst)
+        if at:
+            return own, at.group(0)
+        translations = [t for t in translations if t.trans != "do"]
     helpers = helper_keys(dst, gx)
     if helpers:
         translations = [t for t in translations if t.trans not in helpers]
@@ -1183,9 +1218,14 @@ def assign(dst, translations, gx, aligned=None):
     return "", ""
 
 
-def shown_forms(dsts_hits, translations, gx=None):
+_EN_DO_NOT = re.compile(r"\b(?:do not|don['\u2019]t)\b", re.I)
+_EN_DO_NOT_HIT = frozenset(("don't", "do not", "doesn't", "didn't"))
+
+
+def shown_forms(dsts_hits, translations, gx=None, negative=False):
     """Each translation's `shown`: the spelling its sentences use most,
-    in lower case wherever the sentences ever write it so."""
+    in lower case wherever the sentences ever write it so.  `negative`: the word is no verb and its dictionary says "do not"
+    (Hindi मत): the "do" of its sentences is their "don't", and is shown so, never as the verb (a0.8.11)."""
     tally = {}
     for trans, hit in dsts_hits:
         if trans and hit:
@@ -1196,6 +1236,10 @@ def shown_forms(dsts_hits, translations, gx=None):
         if not got:
             continue
         if gx is not None:
+            if negative and gx.english and t.trans == "do" \
+                    and all(h.lower().replace("\u2019", "'") in _EN_DO_NOT_HIT for h in got):
+                t.shown = "don't"
+                continue
             if gx.english and t.trans in _EN_BASE.values():
                 t.shown = t.trans              # be, not "isn't"; go, not "went"
                 continue
@@ -1313,7 +1357,8 @@ def dictionary_spelling(translations, several=True):
     if not RULE_SHOWN_DICTIONARY:
         return
     for t in translations:
-        if t.dict_sense >= 0 and t.spelled and t.kind in ("gloss", "head"):
+        if t.dict_sense >= 0 and t.spelled and t.kind in ("gloss", "head") and (t.trans, t.shown) != ("do", "don't"):
+            # (a negative word's "don't", shown_forms, is its "do not": the line's own "do" is the verb's)
             t.shown = t.spelled if several else " ".join(_PAREN.sub(" ", t.spelled).split()) or t.shown
 
 

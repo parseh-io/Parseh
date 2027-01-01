@@ -6,13 +6,13 @@ import { nth } from '../../lib/words_answer.mjs';
 
 const at = form => ({scene: 'words-computers/pair', form, open: true});
 const GET = '[data-wd-get]', NOW = '[data-pack-state="current"]', DEL = '[data-wd-pack-delete]', SHEET = '.wd-sheet';
-const primary = (t, s) => t.see(s => [...document.querySelectorAll('[data-status] ' + s)].map(b => b.classList.contains('wd-primary')), s);
+const primary = (t, s) => t.see(s => [...document.querySelectorAll('[data-status] ' + s + ', [data-wd-needs] ' + s)].map(b => b.classList.contains('wd-primary')), s);
 const pack = async t => (await t.get('/words/api/state?code=it&gloss=en')).pack;
 for (const form of ['desk', 'mobile']) page(`computers: a pack the office has, ${form}`, at(form), async t => {
   t.eq([(await t.later('on the disk'))[0], await t.count(NOW)], [false, 0], form + ': a sync does not bring by itself a pack one does not have');
   t.has(await t.text(GET), /^Get it from the office · \d/, form + ': the page offers it, and says how much it is');
   t.has(await t.text('[data-pack-state="missing"]'), /already built.*get the sentences and build one here/s, form + ': it says that the office has it built, and that one can be built here');
-  t.eq([await primary(t, GET), await primary(t, '[data-get-corpus]'), await t.count('[data-status] .wd-primary')], [[true], [false], 1], form + ': taking it is the first choice, the sentences stay beside it');
+  t.eq([await primary(t, GET), await primary(t, '[data-get-corpus]'), await t.count('[data-status] .wd-primary, [data-wd-needs] .wd-primary')], [[true], [false], 1], form + ': taking it is the first choice, the sentences stay beside it');
   t.ok(await t.see(([a, b]) => { const r = s => document.querySelector(s).getBoundingClientRect(); return r(a).top < r(b).top || r(a).top === r(b).top && r(a).left < r(b).left; }, [GET, '[data-get-corpus]']), form + ': and stands first');
 });
 page('computers: taken, and kept up to date', at('desk'), async t => {

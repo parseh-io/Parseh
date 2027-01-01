@@ -70,6 +70,7 @@ def point(tmp):
     import wordpack
     import wordstore
     corpus.CORPUS_DIR = wordpack.CORPUS_DIR = str(tmp / "corpus")
+    corpus._cut_here = lambda code: 1           # as where no program cuts Japanese or Chinese, whatever is on this computer
     wordstore.WORDS_DIR = str(tmp / "words")
     lookup.DICT_DIR = str(tmp / "dict")
     getarasaac.ARASAAC_DIR = str(tmp / "arasaac")

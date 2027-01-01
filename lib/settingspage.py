@@ -334,6 +334,7 @@ ROUTES = {
     "/lookup/api/getwords": ("reading.get",),
     "/lookup/api/dropwords": ("reading.remove",),
     "/lookup/api/getfreq": ("reading.get",),
+    "/lookup/api/getcut": ("reading.get",),      # the sentences here cut into words again (lib/recut.py)
     "/lookup/api/getsounds": ("reading.get",),
     "/lookup/api/getown": ("reading.get",),      # a0.8.7, lane dict: the dictionary in its own language
     "/lookup/api/getall": ("reading.get",),

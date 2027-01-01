@@ -68,11 +68,14 @@ class Two(W.Store):
 
 
 def files(d=None):
-    """{rel: bytes} of the store, what a kill leaves beside it included."""
+    """{rel: bytes} of the store, what a kill leaves beside it included; a pair's lock (lib/onewriter.py: .it-en.lock,
+    empty, no one's data) is not of it."""
     out = {}
     top = d or wordstore.WORDS_DIR
     for here, _dirs, names in os.walk(top):
         for n in names:
+            if here == top and re.fullmatch(r"\.[\w-]+\.lock", n):
+                continue
             with open(os.path.join(here, n), "rb") as fh:
                 out[os.path.relpath(os.path.join(here, n), top)] = fh.read()
     return out

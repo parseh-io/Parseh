@@ -10,7 +10,8 @@
     /texts/api/change             POST  {folder, id, text?, title?, code?, variety?, gloss?} -> {text}
     /texts/api/delete             POST  {folder, id}
     /texts/api/gloss              POST  {folder, id, again?} -> {task} here, or the gloss job (409 / 202 lent)
-    /texts/api/words              GET   ?code&variety&chunk -> {words}: a chunk's words as the look-up divides it
+    /texts/api/words              GET   ?code&variety&chunk -> {words}: a chunk's words as the look-up divides it;
+                                        with &sentence -> {read}: how each is read in that sentence
     /texts/api/task               GET   ?id -> the task glossing here
 
 One page for every way it is opened: a computer's browser, another device's browser, the app.  A device never
@@ -111,6 +112,17 @@ def chunk_words(code, chunk, variety=None):
     return [w for w in (w.strip(marks) for w in got) if w]
 
 
+def words_read(q):
+    """[{"sound", "likely"?, "alts"?} or None] for each of chunk_words' words of `chunk`, as its `sentence` reads them."""
+    code, variety, chunk = q.get("code") or "", q.get("variety") or None, (q.get("chunk") or "")[:400]
+    try:
+        import readhere
+        V = languages.LANGS[code].with_variety(variety) if variety and code in languages.LANGS else None
+        return readhere.rows(V.key if V else code, chunk, q["sentence"][:1000], chunk_words(code, chunk, variety))
+    except Exception:                   # noqa: BLE001 -- a reading is a help, never a fault
+        return []
+
+
 def _level_words(levels):
     try:
         import glossjob
@@ -168,6 +180,8 @@ def route(h, method, path, lend=None):
             return h.send_json(dict(got, ok=True))
         if method == "GET" and what == "words":
             q = _q(h)
+            if q.get("sentence"):               # how each of those words is read there (lib/readhere.py), asked after them
+                return h.send_json({"ok": True, "read": words_read(q)})
             return h.send_json({"ok": True, "words": chunk_words(q.get("code") or "", q.get("chunk") or "",
                                                                  q.get("variety") or None)})
         if method == "GET" and what == "task":
@@ -270,6 +284,7 @@ def page(folder=None, tid=None):
 <script src="/lib/later.js"></script>
 <script src="/lib/vocline.js"></script>
 <script src="/lib/glossreview.js"></script>
+<script src="/lib/glosspage.js"></script>
 </head><body class="tx-page">
 %(bar)s
 <main class="tx-main" id="tx">

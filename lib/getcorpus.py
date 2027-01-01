@@ -591,6 +591,17 @@ def newly_offered(code, gloss, keys):
             for c in collections_for(code, gloss) if c["ticked"] and c["key"] not in keys]
 
 
+_CUT = {}
+
+
+def _words(L, text):
+    """A sentence's words as this build cuts them (lib/corpus.py CUT_RULES_FOR: an unspaced language by its cutter,
+    where it is installed), the same cut the corpus's meta `cut_rules` records."""
+    if L.code not in _CUT:
+        _CUT[L.code] = corpus._cut_here(L.code)
+    return corpus.words_of(L.code, text, cut=_CUT[L.code])
+
+
 def fetched_older(code, gloss, state, meta=None):
     """SENTENCES FETCHED BY AN OLDER PARSEH (the new-collections brief B): the collections of the recorded `state`
     (meta `outside`) taken by fetch rules lower than today's (collect.FETCH_RULES; none written counts as 1), and
@@ -982,7 +993,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             # a sentence with several translations is one sentence for SOLO_NEED: counted once
             new = hash(s[0]) not in texts
             texts.add(hash(s[0]))
-            words = corpus.words_of(L.code, s[0])
+            words = _words(L, s[0])
             wkeys.setdefault(hash(tuple(words)), "tatoeba")
             if words:
                 c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)",
@@ -1019,7 +1030,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                  mid_text[(m, x)][0], _number(x), len(ms), mid_text[(m, x)][1]))
             new = hash(st) not in texts
             texts.add(hash(st))
-            words = corpus.words_of(L.code, st)
+            words = _words(L, st)
             wkeys.setdefault(hash(tuple(words)), "tatoeba")
             for w in words if new else ():
                 have[w] = have.get(w, 0) + 1
@@ -1044,6 +1055,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                      ("solo_lengths", "%d-%d" % (solo["lo"], solo["hi"])),
                      ("outside", json.dumps(xstate, sort_keys=True)),
                      ("tatoeba_rules", str(TATOEBA_RULES)),
+                     ("cut_rules", str(corpus._cut_here(L.code))),
                      ("outside_pairs", str(xtaken)),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("url", _url(files[0][0], files[0][1]))):
@@ -1158,7 +1170,7 @@ def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel, wkey
                 h = hash(text)
                 if h in seen or not mine(text):
                     continue
-                words = corpus.words_of(L.code, text)
+                words = _words(L, text)
                 if not lo <= len(words) <= hi:
                     continue
                 if wkeys is not None and hash(tuple(words)) in wkeys:
@@ -1242,10 +1254,10 @@ def _outside_pairs(c, L, G, colls, done, texts, wkeys, have, lens, tmp, xstate, 
         try:
             for i, p in enumerate(collect.fetch(
                     key, L.code, G.code, tmp, counts, say=say, cancel=cancel, extra=extra, meter=meter,
-                    fits=lambda t: lo <= len(corpus.words_of(L.code, t)) <= hi)):
+                    fits=lambda t: lo <= len(_words(L, t)) <= hi)):
                 if i % 2000 == 0:
                     download.check(cancel)
-                words = corpus.words_of(L.code, p.src)
+                words = _words(L, p.src)
                 if not lo <= len(words) <= hi:
                     counts.leave("outside the corpus's length range")
                     continue
@@ -1336,7 +1348,7 @@ def _outside_solos(c, L, G, colls, solo, texts, wkeys, have, lens, tmp, xstate, 
             for i, p in enumerate(collect.fetch(key, L.code, G.code, tmp, counts, say=say, cancel=cancel)):
                 if i % 2000 == 0:
                     download.check(cancel)
-                words = corpus.words_of(L.code, p.text)
+                words = _words(L, p.text)
                 if not lo <= len(words) <= hi:
                     counts.leave("outside the corpus's length range")
                     continue
