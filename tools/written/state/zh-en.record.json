@@ -69,6 +69,46 @@
     "checkers": 401612,
     "total": 871935
    }
+  },
+  {
+   "band": 2,
+   "count": "zh-20270101-1134",
+   "ranks": [
+    301,
+    600
+   ],
+   "heads": 300,
+   "own_definitions_given": 193,
+   "written": 280,
+   "kept": 118,
+   "mended": 17,
+   "kept_share": 0.45,
+   "thrown": {
+    "adds nothing": 143,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 2,
+    "name": 10,
+    "not a word": 4,
+    "other": 4
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "zh-b02.c0.txt": "70ac5bbd2831145f",
+    "zh-b02.c1.txt": "bdadf566eef8ed12",
+    "zh-b02.w0.txt": "abbe3b9804e2eb7d",
+    "zh-b02.w1.txt": "4809356b4c1be545"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 438087,
+    "checkers": 451493,
+    "total": 889580
+   }
   }
  ],
  "differs_from_the_method": [
@@ -79,14 +119,14 @@
   "Counted with a second English key (tools/written/keys.py key2, common.KEYS2), which brings a word and its regular forms together, and with the cuts of a grammar word and its neighbour set aside (common.CUTS)."
  ],
  "stopped": {
-  "heads_considered": 300,
-  "bands": 1,
+  "heads_considered": 600,
+  "bands": 2,
   "ruler_on_newest_count": {
    "count": "zh-20270101-1134",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 1401,
+  "frontier_heads_above_the_ruler": 1101,
   "finished_on_newest_count": false,
   "note": "In work (a0.8.11): bands to the ruler."
  },
@@ -100,16 +140,16 @@
   "zh-20270101-1134"
  ],
  "totals": {
-  "kept_or_mended": 143,
-  "rows_in_data_file": 143,
-  "kept_share": 0.477,
-  "tokens": 871935,
-  "tokens_per_kept_entry": 6097
+  "kept_or_mended": 278,
+  "rows_in_data_file": 278,
+  "kept_share": 0.463,
+  "tokens": 1761515,
+  "tokens_per_kept_entry": 6336
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "df49011a9801866e492d7f935915270073378c0051b27812edcd963a27c1b778"
+   "sha256": "e5434d2f3c91763ce6141d4a6489233eb58e294ed40a8c1d611f74ac31b267ce"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",
