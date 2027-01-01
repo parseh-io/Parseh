@@ -1079,7 +1079,7 @@ def build_start(code, gloss, everything=False):
         label = "Building the practice pack: %s glossed in %s%s" % (L.name, G.name, jobplace.here_said())
         rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
         return T.start("words", "Starting", lambda t: _build_work(t, code, gloss, **({"everything": True} if everything else {})), expect=rel,
-                       resume=dict({"kind": TASK_KIND, "code": L.key, "gloss": G.code}, **({"everything": True} if everything else {})), label=label, pair=pair)
+                       resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code, **({"everything": True} if everything else {})}, label=label, pair=pair)
 
 
 def rebuild_after_corpus(code, gloss):

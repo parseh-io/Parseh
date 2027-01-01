@@ -3,6 +3,7 @@
 and the sentence hash the store and the Dictionary door share."""
 import json
 import os
+import pathlib
 import shutil
 import sys
 import tempfile
@@ -293,6 +294,99 @@ class Doors(Tree):
             self.assertEqual(texts.gloss_sentences("fa", "en", ["یک.", "دو."], "t:a", again=True), "T")
         self.assertTrue(done[0]["again"])
         self.assertEqual([x for x in done[0]["sentences"] if texts._wanted(texts.sentence("fa", "en", x), True)], ["یک."])
+
+
+class KeptByTheSplitBefore(Tree):
+    """A text glossed by a0.8.10, which ended a sentence at «z.B.»: its gloss, and a correction in it, are still shown."""
+    TEXT = "Er mag Städte, z.B. Berlin. Er lacht."
+    BEFORE, TODAY = ["Er mag Städte, z.B.", "Berlin.", "Er lacht."], ["Er mag Städte, z.B. Berlin.", "Er lacht."]
+
+    H, call = Doors.H, Doors.call
+
+    def setUp(self):
+        super().setUp()
+        import textspage
+        self.t = texts.new_text(self.TEXT, "de", "en")
+        for m in (mock.patch.object(textspage, "_app", lambda: False),
+                  mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary"], "S1", True))):
+            m.start()
+            self.addCleanup(m.stop)
+
+    def keep(self, *sentences, by="parseh", **chunk):
+        for x in sentences:
+            texts.keep_sentence("de", "en", x, {"chunks": [dict({"fa": x, "en": "<%s>" % x}, **chunk)], "by": by,
+                                                "made": {"levels": ["dictionary"], "sources": "S1"}}, None)
+
+    def view(self):
+        got = self.call("GET", "text", q="?folder=german&id=" + self.t["id"])[1]
+        row = self.call("GET", "list")[1]["texts"][0]
+        self.assertEqual((row["glossed"], row["count"]), (got["glossed"], got["count"]), "the shelf and the text's page")
+        return [x["s"] for para in got["paras"] for x in para], got["glossed"], got["again"]
+
+    def press(self, again):
+        asked = []
+        with mock.patch.object(texts, "gloss_sentences", lambda c, g, ss, *a, **k: asked.append(ss) or "T"):
+            self.call("POST", "gloss", {"folder": "german", "id": self.t["id"], "again": again})
+        return asked[0]
+
+    def files(self):
+        return {p: p.read_bytes() for p in pathlib.Path(texts.STORE).rglob("*") if p.is_file()}
+
+    def test_it_is_shown_whole_and_gloss_again_cuts_it_as_today(self):
+        self.assertEqual(texts.split(self.TEXT, "de"), [self.TODAY])
+        self.assertEqual(texts.split_before(self.TEXT), [self.BEFORE])
+        self.keep(*self.BEFORE[1:])
+        self.assertEqual(self.view(), (self.TODAY, 1, 0), "one sentence of the old split is not glossed: today's split")
+        self.keep(self.BEFORE[0])
+        was = self.files()
+        self.assertEqual(self.view(), (self.BEFORE, 3, 2), "all of the old split is glossed, and two are cut better now")
+        self.assertEqual(self.press(False), self.BEFORE, "nothing is left to gloss")
+        self.assertEqual(self.press(True), self.TODAY[:1])
+        self.assertEqual(self.files(), was, "looking writes nothing")
+        self.keep(self.TODAY[0])
+        self.assertEqual(self.view(), (self.TODAY, 2, 0))
+
+    def test_a_correction_in_it_is_never_put_out_of_view(self):
+        for how in ({"by": "person"}, {"reviewed": {"by": "an AI assistant", "outcome": "changed"}}):
+            self.keep(*self.BEFORE)
+            self.keep(self.BEFORE[2], **how)            # the same sentence in both splits: it stays, whichever is shown
+            self.assertEqual(self.view(), (self.BEFORE, 3, 2))
+            self.assertEqual(self.press(True), self.TODAY[:1])
+            self.keep(self.BEFORE[0], **how)            # a sentence today's split does not have
+            self.assertEqual(self.view(), (self.BEFORE, 3, 0), "Gloss again is not offered: it would hide the correction")
+            self.assertEqual(self.press(True), [])
+            with mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary"], "S2", True)):
+                self.assertEqual(self.press(True), self.BEFORE[1:2], "the others, where a dictionary changed, as they are cut")
+            self.keep(self.TODAY[0])                    # glossed for another text that has it
+            self.assertEqual(self.view()[0], self.BEFORE)
+            shutil.rmtree(os.path.join(texts.STORE, "sentences"))
+
+    def test_the_tidy_up_keeps_what_either_split_names(self):
+        self.keep(*self.BEFORE + self.TODAY)
+        for paras in (self.BEFORE, self.TODAY):         # the file keeps the split of the day it was written
+            rec = dict(texts.read_text("german", self.t["id"]), paras=[[texts.sentence_hash("de", "en", x) for x in paras]])
+            texts._write(os.path.join(texts.STORE, "german", self.t["id"] + ".json"), rec)
+            texts.tidy(1000.0)
+            self.assertEqual(texts.tidy(1000.0 + 40 * 86400), [])
+            for x in self.BEFORE + self.TODAY:
+                self.assertEqual(texts.sources("de", "en", texts.sentence_hash("de", "en", x)), ["text:german/" + self.t["id"]])
+
+    def test_a_job_and_a_review_read_the_sentences_shown(self):
+        import glossreview
+        import syncjobs
+        import syncunits
+        self.keep(*self.BEFORE)
+        asked = []
+        with mock.patch.dict(syncunits.SHELVES, {"texts": texts.STORE}), \
+                mock.patch.object(texts, "gloss_sentences", lambda c, g, ss, *a, **k: asked.append(ss)):
+            for again in (False, True):
+                syncjobs._run_gloss({"unit": "text:german/" + self.t["id"], "args": {"surface": "text", "again": again}},
+                                    lambda line: None)
+        self.assertEqual(asked, [self.BEFORE, self.TODAY])
+        where = "german/" + self.t["id"]
+        self.assertEqual([u["s"] for u in glossreview._text_units(where)[0]], self.BEFORE)
+        self.assertEqual(len(glossreview.stored_records("text", where)), 3)
+
 
 class ChunkWords(unittest.TestCase):
     def test_a_chunk_is_its_words_as_the_look_up_divides_it(self):

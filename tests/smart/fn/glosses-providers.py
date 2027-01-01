@@ -564,7 +564,7 @@ DATA = ("books", "config", "corpus", "dict", "mt", "words", "exercises", "clips"
         "markdown/library", "markdown/latex", "youtube/videos", "youtube/anki", ".tmp", ".tls")
 
 
-OTHER = re.compile(r"Mozilla\s+Common\s+Voice|Mozilla\s+Data\s+Collective|mozilla\.org/MPL|Mozilla/5\.0"
+OTHER = re.compile(r"Mozilla\s+Common\s+Voice|commonvoice\.mozilla\.org|Mozilla\s+Data\s+Collective|mozilla\.org/MPL|Mozilla/5\.0"
                    r"|Mozilla's\s+request\s+not\s+to\s+re-share\s+its\s+datasets"
                    # a0.8.3, yt-firefox-link: Mozilla as the Parseh link extension's signer, its store and its tool
                    r"|Mozilla\s+(?:has\s+)?sign(?:s|ed)\b|signed\s+by\s+Mozilla|with\s+Mozilla\b"

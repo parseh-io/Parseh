@@ -297,6 +297,12 @@ learner would notice).
   for the pack's usual rules. A Persian pack has about a thousand more
   cards this way. Its page says *Not in the dictionary: this
   word comes from the written entries (an AI model's, checked by another)*.
+- **Chinese and Japanese phrases too**, since a0.8.11. These languages write no
+  spaces, and a phrase such as 没有人, "nobody", was cut into its words and never
+  found whole. Now Parseh looks for it in the sentences. Of the {{< written "zh" "deck-of" >}} Chinese
+  words and phrases that only the written entries have, a pack used to teach
+  {{< written "zh" "deck-before" >}} and now teaches {{< written "zh" "deck-after" >}}; of the {{< written "ja" "deck-of" >}} Japanese ones, {{< written "ja" "deck-before" >}} and now
+  {{< written "ja" "deck-after" >}}. Most of the rest are in no sentence of the collections.
 
 Either way the entries themselves are shown under their own heading,
 *Written entries (AI model) — not a published dictionary*, after the
