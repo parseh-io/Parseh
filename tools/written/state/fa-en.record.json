@@ -949,6 +949,48 @@
     "checkers": 326386,
     "total": 684910
    }
+  },
+  {
+   "band": 24,
+   "count": "fa-20270101-1321",
+   "ranks": [
+    5982,
+    6286
+   ],
+   "heads": 300,
+   "own_definitions_given": 186,
+   "written": 259,
+   "kept": 188,
+   "mended": 22,
+   "kept_share": 0.7,
+   "thrown": {
+    "adds nothing": 47,
+    "too free": 1,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 5,
+    "misspelling": 4,
+    "name": 29,
+    "not a word": 1,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "fa-b24.c0.txt": "91c777ebeb90fab1",
+    "fa-b24.c1.txt": "f7d065f24330e2fb",
+    "fa-b24.w0.txt": "054b458c63885da3",
+    "fa-b24.w1.txt": "5df728861048ba8c"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 348865,
+    "checkers": 358081,
+    "total": 706946
+   }
   }
  ],
  "differs_from_the_method": [
@@ -970,28 +1012,28 @@
   "fa-20270101-1321"
  ],
  "stopped": {
-  "heads_considered": 6900,
-  "bands": 23,
+  "heads_considered": 7200,
+  "bands": 24,
   "ruler_on_newest_count": {
    "count": "fa-20270101-1321",
    "ruler": 0.0095,
    "bands": 32
   },
-  "frontier_heads_above_the_ruler": 3350,
+  "frontier_heads_above_the_ruler": 3050,
   "finished_on_newest_count": false,
   "note": "Not finished: bands 1 to 12 went to the ruler 0.05 of a0.8.7; the owner's level of 2027-01-01 (the rule) asked for 6,650 heads more from band 13 on, and frontier_heads_above_the_ruler says how many are still to be written."
  },
  "totals": {
-  "kept_or_mended": 4962,
-  "rows_in_data_file": 4962,
-  "kept_share": 0.719,
-  "tokens": 19386432,
-  "tokens_per_kept_entry": 3907
+  "kept_or_mended": 5172,
+  "rows_in_data_file": 5172,
+  "kept_share": 0.718,
+  "tokens": 20093378,
+  "tokens_per_kept_entry": 3885
  },
  "files": {
   "data": {
    "name": "data/written/fa-en.written.tsv",
-   "sha256": "a9fde72afe268b2e735d43390afaf85305ec9ea291ede72c6f35c05f3d20516c"
+   "sha256": "9d7dbf339d45ac6b6a9d34799e08074201a851e2a3dce12e16b91a73a06cd5e5"
   },
   "ledger": "tools/written/state/fa-en.ledger.tsv",
   "frontier": "tools/written/state/fa-en.frontier.tsv",
