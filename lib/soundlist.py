@@ -19,6 +19,7 @@ the hand list, and before the name guess, and the pack keeps what it said (lib/w
 sound the dictionary gives.  A list has no meanings: every page that shows its sound says so, and says whose it is.
 """
 import ast
+import contextlib
 import csv
 import io
 import os
@@ -41,6 +42,19 @@ LIST_RULES = 2
 GUESS_SEVERAL = "this spelling has more than one sound"
 _ZW = "\u200c"
 _CONNS = threading.local()
+_NOT_ASKED = threading.local()
+
+
+@contextlib.contextmanager
+def not_asked():
+    """Inside it no list of sounds is asked, whatever is installed (this thread only): a pack that will be published is
+    built so (lib/packpublish.py), since a list's sounds travel in a file of their own, under the list's own licence."""
+    before = getattr(_NOT_ASKED, "on", False)
+    _NOT_ASKED.on = True
+    try:
+        yield
+    finally:
+        _NOT_ASKED.on = before
 
 
 # ---------------------------------------------------------------- what a language declares
@@ -83,6 +97,9 @@ def installed(key):
 
 
 def installed_lists(code):
+    """The lists of `code` that are here and may be asked (not_asked)."""
+    if getattr(_NOT_ASKED, "on", False):
+        return []
     return [x for x in lists(code) if installed("%s.%s" % (code, x["key"]))]
 
 
@@ -207,7 +224,7 @@ def listed(code, word, upos="", stems=True):
     an ending the table of affix sounds knows ("" for the word itself)}.  A run of two words is never read."""
     L = languages.get_or_default(code)
     w = (word or "").strip()
-    if not w or " " in w or not L.code or not lists(L.code):
+    if not w or " " in w or not L.code or not lists(L.code) or getattr(_NOT_ASKED, "on", False):
         return None
     import lookup                                              # noqa: E402
     w = lookup._bare(w, L)

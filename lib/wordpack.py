@@ -758,6 +758,10 @@ CREATE TABLE wentry (key TEXT NOT NULL, wid TEXT NOT NULL, nth INTEGER NOT NULL,
 CREATE INDEX wentry_ix ON wentry(key);
 CREATE TABLE wmeaning (key TEXT NOT NULL, trans TEXT NOT NULL, wid TEXT NOT NULL);
 CREATE INDEX wmeaning_ix ON wmeaning(key);
+-- a0.8.11 (the ready-made packs): the forms of the sentences the builder left out ON PURPOSE, and why (LEFT_OUT): what
+-- a pack's own tables cannot tell from a word it simply lacks, and a page must, before it offers to add one.  A form
+-- of a word of the pack is never here.  A pack built before has no such table, and nothing is then known of a form
+CREATE TABLE leftout (form TEXT PRIMARY KEY, why TEXT NOT NULL);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -775,6 +779,12 @@ CREATE INDEX reading_ix ON reading(src_h);
 CREATE INDEX ezafe_ix ON ezafe(src_h);
 CREATE INDEX choice_ix ON choice(src_h);
 """
+
+
+# why a form is in `leftout`: a name of somebody or something; an article, a preposition or a particle whose whole use is
+# grammar; an interjection that is not a social word; a page that is only an affix's, a letter's or a symbol's; another
+# script, or no letter at all; what a text cut off a contraction
+LEFT_OUT = ("name", "grammar", "interjection", "affix", "script", "contraction")
 
 
 def level_of(rank):
@@ -1364,6 +1374,7 @@ class _Builder:
         # forms that are no word of the pack (3.4 an affix's or a symbol's page only, 3.5 another script) and
         # the interjections left out (3.7)
         self.not_words, self.interjections = set(), set()
+        self.left_why = {}            # form -> why it was left out on purpose (LEFT_OUT, table `leftout`)
         self.interjection_forms_kept = 0          # fixes.md 21: forms an interjection left that stay another word's
         self.lens = lengths_from({})          # Italian's, until the corpus's own are read
         self._early = {}
@@ -1817,6 +1828,7 @@ class _Builder:
             if self.foreign(f) or not any(ch.isalpha() for ch in f):
                 names.add(f)
                 self.not_words.add(f)
+                self.left_why[f] = "script"
         if self.dict is not None:
             dtabs = _tables(self.dict)
             self.has["examples"] = "example" in dtabs
@@ -1875,6 +1887,7 @@ class _Builder:
                     # (peel_rest).  In Japanese and Chinese a character's entry is the written word itself,
                     # and stays one
                     self.not_words.add(f)
+                    self.left_why[f] = "affix"
                     continue
                 live = live or opts
                 if L.re_chars is not None:
@@ -2612,6 +2625,7 @@ class _Builder:
         for f in pieces:
             self.not_words.add(f)
             names.add(f)
+            self.left_why[f] = "contraction"
         self.pieces = pieces
         self.has["contraction_pieces"] = len(pieces)
 
@@ -2637,6 +2651,7 @@ class _Builder:
                 if form_key.get(f) == k:
                     del form_key[f]
                     names.add(f)
+                    self.left_why[f] = "script"
             del words[k]
             gone += 1
         self.has["other_script_left_out"] = gone
@@ -2697,6 +2712,7 @@ class _Builder:
                         self.interjection_forms_kept += 1
                     else:
                         names.add(f)
+                        self.left_why[f] = "interjection"
             self.interjections.add(k)
             del words[k]
         self.__dict__.pop("_form_cands", None)
@@ -4671,16 +4687,11 @@ class _Builder:
                     sound = translit.tidy_roman(self.L.code, src, head=head) if src else ""
                 except Exception:                             # noqa: BLE001
                     sound = src
-            if not sound and head and " " not in head:
+            if not sound:
                 # a list of sounds (a0.8.5): the entry's headword as the list holds it, marked whose in `dsound`
-                import wordgen                                # noqa: E402
-                try:
-                    ls = wordgen.list_sound(self.L.code, head, 0)
-                except Exception:                             # noqa: BLE001 -- a help, never a fault
-                    ls = None
-                if ls and ls.get("sound"):
-                    sound = ls["sound"]
-                    self.dsound.append((w.key, eid, (ls.get("source") or {}).get("name") or ""))
+                sound, whose = entry_list_sound(self.L.code, head)
+                if sound:
+                    self.dsound.append((w.key, eid, whose))
             lines = []
             tl = (tags or "").split("\n")
             for i, text in enumerate((sense or "").split("\n")):
@@ -6756,6 +6767,7 @@ class _Builder:
                 self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
             cands = self.tatoeba(w)
             if not w.multi and self.is_name(w, cands):
+                self.leave_out(w, "name")
                 continue
             cands += self.examples(w)
             cands += self.own_chunks(w)
@@ -6771,6 +6783,7 @@ class _Builder:
                     cands += more
                     short = self.short_of_three(cands, w) if self.solo else False
             if not w.multi and self.gloss_name(w, cands):
+                self.leave_out(w, "name")
                 continue
             self.line_pos, self.line_tier, self.aux_here = {}, {}, set()
             self.line_src, self.backward_blocked = {}, {}
@@ -6869,9 +6882,11 @@ class _Builder:
             if not w.multi and self.said_as_interjection(w, trs, cands):
                 self.interjections.add(w.key)
                 self.interjections_by_translation += 1
+                self.leave_out(w, "interjection")
                 continue
             if self.grammatical(w, trs, senses, [s["dst"] for s in cands]):
                 self.grammar_left_out += 1
+                self.leave_out(w, "grammar")
                 continue
             # a translation only the sentences name that is one of the gloss language's own
             # articles and prepositions is a collocate where the dictionary names another:
@@ -6925,6 +6940,7 @@ class _Builder:
                         "inside an expression", 0) + 1
                 solos = kept_solos
             if solos and self.is_name(w, cands + solos):
+                self.leave_out(w, "name")
                 continue
             cands = self.helpable(cands + solos, w.key)
             kept = self.choose(cands, w)
@@ -7153,6 +7169,18 @@ class _Builder:
             return False
         words = self.ws.en_words(s["src"])
         return any(x == f and self.ws.en_helper(words, i) for i, x in enumerate(words))
+
+    def leave_out(self, w, why):
+        """A word of the sentences that is no word of the pack, on purpose: each of its forms, for `leftout`."""
+        for f in w.forms | {w.key}:
+            self.left_why[f] = why
+
+    def left_out_rows(self):
+        """`leftout`, once the pack's own forms are known: [(form, why)] in the forms' order."""
+        mine = {f for (f,) in self.out.execute("SELECT form FROM form")}
+        rows = {f: "name" for f in self.names}
+        rows.update(self.left_why)
+        return sorted((f, why) for f, why in rows.items() if f not in mine and f in self.df)
 
     def flush(self, *lists):
         o = self.out
@@ -8506,13 +8534,7 @@ class _Builder:
         o = self.out
         t0 = time.time()
         srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
-        # a name the other side writes is read (wordnames, a0.8.5): the count is the card's, which reads it there
-        sides = {}
-        if self.L.code in ("ar", "fa"):
-            import wordnames                                     # noqa: E402
-            for src, dst, origin in o.execute("SELECT src, dst, origin FROM sent ORDER BY id"):
-                if src not in sides:
-                    sides[src] = wordnames.other_side(dst, origin)
+        sides = other_sides(self.L.code, o)
         self.say("  the transliteration line's unread words, %d sentences%s" % (
             len(srcs), ", read by the analyzer" if ask else ""))
         rows, lrows = [], []
@@ -8527,27 +8549,14 @@ class _Builder:
             unread, nw = wordgen.line_gaps(code, src, sides.get(src), listed=wordgen.NO_LIST, firsts=firsts)
             words_n += nw
             h = wordgen.sentence_hash(src)
-            for a, b, alts in firsts:
-                # a word the dictionary read by its first sound: the list's, if it says which (list_over_first)
-                ls = wordgen.list_sound(code, src[a:b], a)
-                if wordgen.list_over_first(ls, "", alts):
-                    lists[ls["source"]["key"]] = ls["source"]["name"]
-                    lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False), 0,
-                                  ls["source"]["key"], ls["source"]["name"], ""))
+            said = wordsound.analyzer_readings(code, src, unread) if ask and unread else {}
+            over, filled = list_reads(code, src, firsts, [x for x in unread if not said.get(x)])
+            for row in over + filled:
+                lists[row[5]] = row[6]
+                lrows.append((h,) + row)
             if not unread:
                 continue
-            said = wordsound.analyzer_readings(code, src, unread) if ask else {}
-            h = wordgen.sentence_hash(src)
-            for a, b in unread:
-                if said.get((a, b)):
-                    continue
-                ls = wordgen.list_sound(code, src[a:b], a)
-                if ls:
-                    said[(a, b)] = None
-                    lists[ls["source"]["key"]] = ls["source"]["name"]
-                    lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
-                                  1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"],
-                                  ls.get("stem") or ""))
+            said.update({(row[0], row[0] + row[1]): None for row in filled})
             # the count is the card's: a word the analyzer or a list read here is drawn on every device (A1)
             gaps_n += sum(1 for a, b in unread if (a, b) not in said or said[(a, b)] == "")
             # a word a list of sounds read is in `listed`, not a gap: no row here, or the pair page (which counts the
@@ -8844,6 +8853,7 @@ class _Builder:
         self.choices()
         self.roles()
         self.collections_used()
+        o.executemany("INSERT INTO leftout VALUES (?,?)", self.left_out_rows())
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation
         core = self.core_check()
@@ -8897,6 +8907,55 @@ class _Builder:
                 (("bridge", json.dumps(self.bridge_meta, ensure_ascii=False, sort_keys=True)),)
                 if self.through_english() else ()):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
+
+
+def other_sides(lang, pack):
+    """{sentence: the names its other side writes} of a pack's sentences, for the languages whose line reads a name
+    there (wordnames, a0.8.5): the line's count is the card's, which reads it there.  {} for any other."""
+    sides = {}
+    if lang in ("ar", "fa"):
+        import wordnames                                         # noqa: E402
+        for src, dst, origin in pack.execute("SELECT src, dst, origin FROM sent ORDER BY id"):
+            if src not in sides:
+                sides[src] = wordnames.other_side(dst, origin)
+    return sides
+
+
+def list_reads(code, src, firsts, unread):
+    """WHAT THE LANGUAGE'S LIST OF SOUNDS SAYS OF ONE SENTENCE of a pack, as rows of `listed` without the sentence's
+    hash, (at, len, sound, alts, several, source, name, stem): those of the words the dictionary read by its first sound
+    where the list says which (`firsts`, wordgen.list_over_first), and those of the words nothing else read (`unread`,
+    [(start, end)]).  One function for the build (readings) and for a published pack's own file of sounds
+    (lib/packpublish.py), so the two can never say different things."""
+    import wordgen                                               # noqa: E402
+    over, filled = [], []
+    for a, b, alts in firsts:
+        ls = wordgen.list_sound(code, src[a:b], a)
+        if wordgen.list_over_first(ls, "", alts):
+            over.append((a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False), 0,
+                         ls["source"]["key"], ls["source"]["name"], ""))
+    for a, b in unread:
+        ls = wordgen.list_sound(code, src[a:b], a)
+        if ls:
+            filled.append((a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
+                           1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"],
+                           ls.get("stem") or ""))
+    return over, filled
+
+
+def entry_list_sound(code, head):
+    """(sound, whose) the language's list of sounds gives a dictionary entry's headword that no dictionary gives a
+    sound, ("", "") where it says nothing: the build (entry_rows) and a published pack's file of sounds ask the same."""
+    if not head or " " in head:
+        return "", ""
+    import wordgen                                               # noqa: E402
+    try:
+        ls = wordgen.list_sound(code, head, 0)
+    except Exception:                                            # noqa: BLE001 -- a help, never a fault
+        ls = None
+    if ls and ls.get("sound"):
+        return ls["sound"], (ls.get("source") or {}).get("name") or ""
+    return "", ""
 
 
 def build(code, gloss="en", say=print, progress=None, cancel=None, missing=None, sentence_model=None):
