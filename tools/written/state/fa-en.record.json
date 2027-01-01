@@ -23,8 +23,8 @@
   "measures": "kept share (kept + mended over a band's heads) and tokens per kept entry, on the language's own bands: a development set, not a held-out one; no translator's quality is measured"
  },
  "rule": {
-  "words": "Write bands of 300 heads in rank order. Stop at the first band whose last head has fewer than 0.05 gaps per 1,000 sentence pairs (the ruler). Stop a language early, and ask, if a band keeps under 0.3 of its heads (the floor).",
-  "ruler_gaps_per_1000_pairs": 0.05,
+  "words": "The owner's level of 2027-01-01, \"reach rank 10,200 for Persian\", set on the count fa-20261225-0653, whose head of that rank had 5 gaps: write bands of 300 heads in rank order on the newest count down to its last head with 5 gaps (0.0095 per 1,000 sentence pairs, the ruler). On fa-20270101-1321 that is rank 9,361, 6,650 heads not met yet: 22 bands after band 12, and the 50 heads left. Stop early, and ask, if a band keeps under 0.3 of its heads (the floor). Bands 1 to 12 were written to the ruler 0.05 of a0.8.7.",
+  "ruler_gaps_per_1000_pairs": 0.0095,
   "kept_share_floor": 0.3,
   "band_heads": 300
  },
@@ -511,22 +511,27 @@
   "Grammar words were not taken out before drawing (clean.py's first step did not exist yet).",
   "The checkers' items were not numbered yet; no entry of Persian lost its verdict.",
   "Band 7's writer w0 wrote its answer file with a Python script, typing each entry itself (its tool record shows it read only its two files); kept. From band 8 the dispatch says 'no Bash, no script'.",
-  "The lexicon glosslexicon compiled from the dictionaries at count time was not kept; its sha256 is not recorded."
+  "The lexicon glosslexicon compiled from the dictionaries at count time was not kept; its sha256 is not recorded.",
+  "From band 13 on (a0.8.11): the count fa-20270101-1321, made with en.db's form table for the English side, the app's own look-up for the words tried for a form, and Persian's expressions of several words that a dictionary names without English (tools/written/expressions.py; 908 entered the list, 596 of them among the 6,600 heads to write). Names no dictionary has are set aside beyond the keep rule's (a name in half the uses or more): 390, such as the ten the count's steps name.",
+  "The list moved from 17,919 heads to 13,778, 12,100 in both; 829 of the 3,600 heads considered before are no longer gaps, 496 of them with an entry, which stays.",
+  "From band 13 on the checker is claude-opus-5-6 and the own-language definition comes through lib/resolve.py; each band names its models.",
+  "مدام (band 6): \"keep (doing)\" was how English says the sentence; the row was mended by a second check (mend.py)."
  ],
  "counts": [
   "fa-20261225-0434",
-  "fa-20261225-0653"
+  "fa-20261225-0653",
+  "fa-20270101-1321"
  ],
  "stopped": {
   "heads_considered": 3600,
   "bands": 12,
   "ruler_on_newest_count": {
-   "count": "fa-20261225-0653",
-   "ruler": 0.05,
-   "bands": 12
+   "count": "fa-20270101-1321",
+   "ruler": 0.0095,
+   "bands": 32
   },
-  "frontier_heads_above_the_ruler": 0,
-  "finished_on_newest_count": true
+  "frontier_heads_above_the_ruler": 6650,
+  "finished_on_newest_count": false
  },
  "totals": {
   "kept_or_mended": 2574,
