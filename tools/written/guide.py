@@ -154,13 +154,22 @@ def in_use():
     return out
 
 
+def in_a_deck():
+    """{code: {"before", "after", "of"}}: of the entries' heads the dictionary lacks, how many were words of a practice pack
+    before Parseh looked for phrases in an unspaced language's sentences, and how many are since (written-database.md)"""
+    with open(os.path.join(common.HERE, "..", "..", "docs", "written-database.md"), encoding="utf-8") as f:
+        said = re.search(r"in the deck before -> after (.{0,90})", " ".join(f.read().split()))
+    return {c: {"before": int(a), "after": int(b), "of": int(n)}
+            for c, a, b, n in re.findall(r"([a-z]+)-en (\d+) -> (\d+) of (\d+)", said[1] if said else "")}
+
+
 def codes():
     tail = "-en.written.tsv"
     return sorted(n[:-len(tail)] for n in os.listdir(common.DATA) if n.endswith(tail))
 
 
 def said():
-    return json.dumps({"rule": {"gaps": coverage.MIN_GAPS, "share": coverage.MIN_SHARE, "band": common.BAND}, "words": words(), "in_use": in_use(),
+    return json.dumps({"rule": {"gaps": coverage.MIN_GAPS, "share": coverage.MIN_SHARE, "band": common.BAND}, "words": words(), "in_use": in_use(), "in_a_deck": in_a_deck(),
                        "languages": sorted((language(c) for c in codes()), key=lambda x: -x["entries"])}, ensure_ascii=False, indent=1) + "\n"
 
 

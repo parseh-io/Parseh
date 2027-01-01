@@ -123,6 +123,8 @@ The rest can wait: [where an exercise came from](origin.md),
 [adding a word by hand](adding-a-word.md), [a word's page](word-page.md),
 [the settings](settings.md), [Words on another device](other-devices.md), and
 [a backup, or a file for somebody else](backup-and-export.md).
+Whoever makes packs for everybody to download has a page too:
+[Making the ready-made packs](ready-made-packs.md).
 
 {{< details summary="How is Words different from Exercises?" >}}
 A deck of the **Exercises** door holds exercises you wrote or copied, and

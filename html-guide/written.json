@@ -108,6 +108,18 @@
    "on": true
   }
  },
+ "in_a_deck": {
+  "zh": {
+   "before": 1,
+   "after": 128,
+   "of": 162
+  },
+  "ja": {
+   "before": 2,
+   "after": 180,
+   "of": 211
+  }
+ },
  "languages": [
   {
    "code": "fa",
