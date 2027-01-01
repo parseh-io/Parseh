@@ -132,10 +132,9 @@ def stand(s, app=False, turkish=None):
         meta = {"lang": code, "built": time.strftime("%Y-%m-%d"), "core": json.dumps(CORE), "corpus_built": (corpus.about(code, gloss) or {}).get("built", ""),
                 "corpus_cut": str(corpus.cut_rules(code, gloss)),
                 "dict_built": (lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else ""}
-        # (the written entries a pair has are put down as a build puts them down, wordpack.written_table: whichever pairs
-        # Parseh brings them for, a pack just built is not behind them)
-        has = json.loads((c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone() or ["{}"])[0] or "{}")
-        meta["has"] = json.dumps(dict(has, written=writtensource.stamp(code, gloss) or {}))
+        row = c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()
+        written = writtensource.stamp(code, gloss)             # as the real builder records the pair's written entries
+        meta["has"] = json.dumps(dict(json.loads(row[0]) if row else {}, **({"written": written} if written else {})))
         c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", meta.items())
         c.commit()
         c.close()
