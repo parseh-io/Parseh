@@ -7,6 +7,10 @@ shell posts the bytes to `POST /__answers/incoming?name=…`; this keeps them, f
 given to it (`GET /__answers/?for=<its draft key>`), adds it to its answer box and claims it, so an answer is added
 once, and arrives even when the shell's "open" was lost.
 
+OR A TEXT TO READ (a0.8.11): what another app shares as text need not be an answer.  Every page that waits asks for
+JSON, so what holds none (looks_like_answer) is given to no page by itself: the page that opens offers the waiting
+pages and "Read it in Texts" (/texts/?shared=<token>), which puts it in the Texts shelf's paste box.
+
 WHERE: beside the drafts (`config/answers/`, one JSON file per answer), worked out from drafts.STORE at every call,
 so whatever points the drafts at a test's tree points these there too.  NEVER SYNCED (they are this device's
 half-done work, as the drafts are); kept KEEP_DAYS, at most MAX_KEPT of them.
@@ -40,6 +44,7 @@ TYPES = ("text/plain", "application/json", "text/markdown", "text/x-markdown", "
          "text/json", "")
 _TOKEN = re.compile(r"[a-f0-9]{24}")
 _LOCK = threading.Lock()
+NO_NAME = "shared answer"          # what was shared as text, with no file's name
 
 
 def store_dir():
@@ -100,7 +105,7 @@ def type_ok(ctype):
 def clean_name(name):
     name = os.path.basename(str(name or "").replace("\\", "/")).strip()
     name = re.sub(r"[\x00-\x1f\x7f]", "", name)[:120]
-    return name or "shared answer"
+    return name or NO_NAME
 
 
 def as_text(raw):
@@ -124,12 +129,20 @@ def as_text(raw):
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+_JSON = re.compile(r"[\[{]\s*[\"\[{}\]]")
+
+
+def looks_like_answer(text, name=""):
+    """Is this a chatbot's answer to a prompt of Parseh's?  Every page that waits for one asked for JSON."""
+    return (name or "").lower().endswith(".json") or bool(_JSON.search(text))
+
+
 def receive(raw, name=None):
-    """Keep a shared answer and give it to the page waiting for one, when exactly one waits."""
+    """Keep what was shared; an answer is given to the page waiting for one, when exactly one waits."""
     text = as_text(raw)
     waits = drafts.waiting()
     rec = {"token": secrets.token_hex(12), "name": clean_name(name), "chars": len(text), "at": round(time.time(), 3), "ns": time.time_ns(),
-           "for": waits[0]["key"] if len(waits) == 1 else "", "claimed": False, "text": text}
+           "for": waits[0]["key"] if len(waits) == 1 and looks_like_answer(text, name) else "", "claimed": False, "text": text}
     with _LOCK:
         _save(rec)
         _sweep()
@@ -221,6 +234,7 @@ _PAGE = """<!doctype html>
 .ans-ways a b{display:block}
 .ans-ways a span{display:block;font-size:.85rem;color:var(--dim);margin-top:2px}
 .ans-fact{color:var(--dim)}
+.ans-said{margin:8px 0;padding:8px 12px;border-inline-start:3px solid var(--rule);white-space:pre-line;overflow-wrap:anywhere}
 </style>
 </head><body class="m-page">
 <main class="ans-page" id="answers-choose">
@@ -236,9 +250,20 @@ def _ago(at):
     return "just now" if s < 60 else ("%d min ago" % (s // 60) if s < 3600 else "%d h ago" % (s // 3600))
 
 
+def _in_texts(r):
+    """"Read it in Texts": a way for the list, or the line that says why not."""
+    import texts
+    n = r.get("chars") or 0
+    if n > texts.TEXT_MAX:
+        return "", ("<p>It is too long to read in Texts: a text there has at most %s characters.</p>"
+                    % format(texts.TEXT_MAX, ","))
+    return ('<li><a href="/texts/?shared=%s" data-ans-texts><b>Read it in Texts</b><span>Parseh glosses it, and it '
+            "stays on your Texts shelf</span></a></li>" % r["token"]), ""
+
+
 def choose_page(token, pick=None):
     """(status, html, redirect): with `pick` the answer is given to that page and the page opens (a redirect);
-    without, the page lists the pages waiting for an answer, or says none waits."""
+    without, the page lists the pages waiting for an answer, or says none waits, and offers to read it in Texts."""
     r = get(token) if _TOKEN.fullmatch(token or "") else None
     if not r:
         return 404, _PAGE % {"title": "That answer is not here", "body":
@@ -252,16 +277,32 @@ def choose_page(token, pick=None):
                 return 303, "", _with_answer(w["href"], token)
     fact = '<p class="ans-fact">%s · %s characters · %s</p>' % (
         html.escape(r.get("name") or ""), format(r.get("chars") or 0, ","), _ago(r.get("at")))
+    answer = looks_like_answer(r.get("text") or "", r.get("name"))
+    read, long_ = _in_texts(r)
+    if not answer and r.get("name") == NO_NAME:
+        fact = fact.replace(NO_NAME, "a shared text", 1)
+    if not answer:                      # its first words, so that the person sees which text it is
+        said = (r.get("text") or "").strip()
+        fact += '<p class="ans-said" dir="auto">%s</p>' % html.escape(said[:160] + ("…" if len(said) > 160 else ""))
     if not waits:
-        body = (fact + "<p>No page is waiting for a chatbot’s answer. The answer is kept for %d days: on the page "
+        video = ('<li><a href="/m/videos/add/"><b>Add a video</b><span>Start an add, and use '
+                 'the answer there</span></a></li>')
+        body = (fact + long_ + '<ul class="ans-ways">' + (video + read if answer else read + video) +
+                '<li><a href="/"><b>Back to Parseh</b></a></li></ul>'
+                "<p>%s is kept for %d days: on the page "
                 "that asked for it, the answer step offers it (<b>Use it</b>), or choose it there with "
-                "<b>Choose the answer file</b>.</p>" % KEEP_DAYS +
-                '<ul class="ans-ways"><li><a href="/m/videos/add/"><b>Add a video</b><span>Start an add, and use '
-                'the answer there</span></a></li><li><a href="/"><b>Back to Parseh</b></a></li></ul>')
-        return 200, _PAGE % {"title": "No page is waiting for this answer", "body": body}, None
+                "<b>Choose the answer file</b>.</p>" % ("The answer" if answer else "A chatbot’s answer", KEEP_DAYS))
+        return 200, _PAGE % {"title": "No page is waiting for this answer" if answer else
+                             "What should Parseh do with this text?", "body": body}, None
     items = "".join('<li><a href="/__answers/choose?%s"><b>%s</b><span>%s · %s</span></a></li>' % (
         html.escape(urllib.parse.urlencode({"token": token, "pick": w["key"]})),
         html.escape(w.get("title") or w["href"]), html.escape(w.get("what") or w["href"]), _ago(w.get("at")))
         for w in waits)
+    if not answer:
+        return 200, _PAGE % {"title": "What should Parseh do with this text?", "body": fact + long_ +
+                             '<ul class="ans-ways">' + read + "</ul>" +
+                             "<p>Or, where it is a chatbot’s answer, give it to the page that waits for one:</p>"
+                             '<ul class="ans-ways" id="answers-waiting">' + items + "</ul>"}, None
     return 200, _PAGE % {"title": "Which page is this answer for?",
-                         "body": fact + '<ul class="ans-ways" id="answers-waiting">' + items + "</ul>"}, None
+                         "body": fact + '<ul class="ans-ways" id="answers-waiting">' + items + "</ul>" + long_ +
+                         ('<ul class="ans-ways">' + read + "</ul>" if read else "")}, None
