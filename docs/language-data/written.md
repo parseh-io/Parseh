@@ -63,7 +63,7 @@ by language.
 
 ### What is left, language by language
 
-- **Persian, Arabic**: the switch is on since a0.8.11: an entry corrects a meaning of the dictionary where a translation of the
+- **Persian, Arabic, Turkish, Hindi, Japanese**: the switch is on since a0.8.11: an entry corrects a meaning of the dictionary where a translation of the
   sentence says it. The numbers are in the runbook, "Before the switch".
 - **The others**: the switch is off until the pair's own measure has passed. An entry is shown in the Dictionary door and the panels all
   the same.

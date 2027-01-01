@@ -14,6 +14,7 @@
    "pair": "tr-en",
    "joint": true,
    "similar": true,
+   "written": true,
    "why": "measured with both translators; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 36/36/17"
   },
@@ -21,6 +22,7 @@
    "pair": "hi-en",
    "joint": true,
    "similar": true,
+   "written": true,
    "why": "measured with both translators; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 21/16/8"
   },
@@ -50,6 +52,7 @@
    "pair": "ja-en",
    "joint": true,
    "similar": true,
+   "written": true,
    "why": "measured with both translators; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 17/23/6"
   },
