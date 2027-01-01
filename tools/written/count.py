@@ -29,6 +29,7 @@ import lookup  # noqa: E402
 import wordalign  # noqa: E402
 import keys as rare  # noqa: E402
 import forms as formsof  # noqa: E402
+import examples  # noqa: E402
 lookup.DICT_DIR = common.DICT_DIR
 
 code = sys.argv[1]
@@ -248,7 +249,7 @@ RUN = 0                               # running words of the language's side, ev
 seen = collections.Counter()          # the second source: heads met in running text, aligned or not
 forms = collections.defaultdict(collections.Counter)
 eng = collections.defaultdict(collections.Counter)
-ex = collections.defaultdict(list)
+ex = collections.defaultdict(dict)     # head -> the English its gap went to -> sentences (examples.py)
 import time as _time
 _T0 = _time.time()
 for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
@@ -295,8 +296,7 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
         if not met:
             gap[head] += 1
             eng[head][" ".join(en)] += 1
-            if len(ex[head]) < 6:
-                ex[head].append({"id": ref, "text": s, "trans": t})
+            examples.add(ex[head], " ".join(en), ref, s, t)
 moved = []
 for w in list(occ):                   # a form whose sentences mean the other word more often than itself: counted there
     l = formsof.meant(own_hit[w], lem_hit[w], occ[w]) if w in lem_hit else None
@@ -306,7 +306,7 @@ for w in list(occ):                   # a form whose sentences mean the other wo
             cn[l] += cn.pop(w, 0)
         for cn in (forms, eng):
             cn[l].update(cn.pop(w, {}))
-        ex[l] = (ex[l] + ex.pop(w, []))[:6]
+        examples.merge(ex[l], ex.pop(w, {}))
 print(code, "headwords counted under the word they are a form of", len(moved), "with gaps", sum(g for _w, _l, g in moved), flush=True)
 NA = len(rows)
 heads, noise = {}, []
@@ -319,7 +319,7 @@ for h, g in gap.items():
             continue
         heads[h] = {"head": h, "source": "alignment", "gaps": g, "occ": occ[h], "per1000": 1000.0 * g / NA,
                     "forms": [f for f, _k in forms[h].most_common(5)], "english": [e for e, _k in eng[h].most_common(5)],
-                    "examples": sorted(ex[h], key=lambda x: len(x["text"]))[:3], "dict_any": dict_keys(h)[0]}
+                    "examples": examples.pick(ex[h], eng[h], rare.base), "dict_any": dict_keys(h)[0]}
 # the pilot's development glosses: units and expressions, and heads alignment never met
 # the pilot's heads as the first count took them in (state/<code>-en.pilot.tsv: head, gaps, sentences), kept so a
 # recount adds the same ones; the pilot's sentences and translators' text are not kept (no example from them)
