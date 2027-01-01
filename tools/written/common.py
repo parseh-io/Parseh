@@ -41,7 +41,7 @@ LEMMA = {"tr": "the infinitive in -mak/-mek for a verb", "fa": "the infinitive i
          "ca": "the infinitive for a verb, the masculine singular for a noun or adjective"}
 UNIT = {"tr": "Turkish «göz atmak», «kulak vermek»", "fa": "Persian «دست کردن», «به دنیا آمدن»",
         "hi": "Hindi «पसंद करना», «पता होना»", "ar": "Arabic «على الرغم من», «أخذ بعين الاعتبار»",
-        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «adonar-se de», «fer cas»"}
+        "ja": "Japanese «気になる», «手を出す»", "zh": "Chinese «打招呼», «看不起»", "ca": "Catalan «a través de», «en lloc de», «fer cas», «adonar-se de»"}
 SLOT = {"tr": "«birini», «bir şeyi», «birine»", "fa": "«کسی», «چیزی»", "hi": "«किसी», «कुछ», «किसी को»",
         "ar": "«شيئًا», «أحدًا»", "ja": "«何か», «誰か»", "zh": "«某人», «某事»", "ca": "«algú», «alguna cosa»"}
 # collections never read for a language: they are held out by the evaluation lanes (Arabic Global Voices)
