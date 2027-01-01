@@ -5792,11 +5792,15 @@ function placeCloud(target, again) {
   // THE ROOM IS THE PAGE'S OWN (a0.8.11): what the top bar stands over while it is there, and what the phone keeps for its
   // clock, its notch and its gesture bar, are none of it -- over the first line the cloud lay on the bar and the clock
   const edge = window.Parseh && Parseh.insets ? Parseh.insets() : {top: 0, right: 0, bottom: 0, left: 0};
-  const roof = Math.max(edge.top, document.body.classList.contains('barhidden') ? 0 : document.querySelector('header').offsetHeight);
+  let roof = Math.max(edge.top, document.body.classList.contains('barhidden') ? 0 : document.querySelector('header').offsetHeight);
   const floor = vh - edge.bottom;
-  const up = r.top - 18 - roof, down = floor - r.bottom - 18;
+  let up = r.top - 18 - roof;
+  const down = floor - r.bottom - 18;
   // the least the cloud can be made, its panel cut but not below a slit
   const least = chh - (panel ? Math.max(0, panel.offsetHeight - PANEL_LEAST) : 0);
+  // but where all there is under the bar is less than the cloud -- at 200 % the bar is 219 of a window's 400px, and the
+  // cloud's foot went out of the window -- it lies over the bar rather than out of reach
+  if (least + 16 > floor - roof) { roof = edge.top; up = r.top - 18 - roof; }
   // open towards the top of the page, and below only when the chunk hugs
   // the top of the viewport so that the cloud would bury it; placed again,
   // it stays on the side it is on
