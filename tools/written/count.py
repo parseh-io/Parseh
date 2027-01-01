@@ -5,8 +5,8 @@
 Over the pair's own collections of human translations (pair = Tatoeba, xpair = the other collections; read-only), IBM
 Model 1 both ways (the Words door's own lib/wordalign.py, its train and links) says which English words a word of the
 sentence went to. An occurrence is a GAP when those English words (content words, by keys.ekeys) are
-among none of the dictionary's senses for the word: glosslexicon.senses of the form and of its lemma(s) by the own
-dictionary's form table. A word with no sense at all counts its every aligned occurrence as a gap.
+among none of the dictionary's senses for the word: glosslexicon.senses of the form and of the headwords the app's own
+look-up answers with (headwords.py); for a word it finds nothing for, of its lemma(s) by the own dictionary's form table. A word with no sense at all counts its every aligned occurrence as a gap.
 A headword that is ALSO a form of another word (Catalan sap, a heather, and "knows", of saber) is tested against both,
 and counted under the other where its sentences mean the other more often (form_lemmas).
 The own-language dictionary's definitions are no English: they answer no gap (the lexicon holds them since a0.8.10).
@@ -163,6 +163,10 @@ PREF = {"fa": ["نمی", "می"], "hi": [], "tr": [], "ca": [], "ja": [], "zh": 
 
 
 def lemmas(w):
+    a = headwords.answers(code, w, fs)
+    shown = a[1] if a and not a[2] else []
+    if w not in _lem and a and not a[2] and (a[0] or code not in headwords.OWN_ENDINGS_FIRST):
+        _lem[w] = [] if a[0] else shown     # the words the app's own look-up answers with (headwords.py)
     if w not in _lem and w in LEXH:
         _lem[w] = []   # a word the dictionary gives senses for keeps itself (var is not varmak, زن is not زدن)
     if w not in _lem:
@@ -197,7 +201,9 @@ def lemmas(w):
                     found.append(cnd + e)
             if len(found) >= 3:
                 break
-        _lem[w] = [l for l in dict.fromkeys(headwords.more(code, w, ls + found, fs)) if l and l != w][:4]
+        if not a and fs[w] > 1:
+            ls = headwords.bare(code, w, fs) or ls
+        _lem[w] = [l for l in dict.fromkeys(ls + found + shown) if l and l != w][:4]
     return _lem[w]
 
 
@@ -215,7 +221,8 @@ def english(ss):
 def dict_keys(w):
     if w not in _keys:
         pool, have, closed = set(), False, False
-        for h in [w] + lemmas(w):
+        a = headwords.answers(code, w, fs) or (False, [], False)
+        for h in [w] + lemmas(w) + (a[1] if a[2] else []):     # a guess of the look-up's is shown to the reader too
             try:
                 ss = glosslexicon.senses(code, "en", h)
             except Exception:  # noqa: BLE001
@@ -270,14 +277,10 @@ cut = collections.Counter()
 
 
 def form_lemmas(w):
-    """the other words a headword is a form of, by the own dictionary's form table, where the dictionary has senses for
-    them too; none for a language written without spaces (its cut already chose the word)"""
-    if UNSPACED or w not in LEXH:
-        return []
-    ls = OWNFORM.get(w, [])
-    if code == "ar":
-        ls = [HARAKAT.sub("", l) for l in ls]
-    return [l for l in dict.fromkeys(ls) if l != w and l in LEXH]
+    """the other words a headword is a form of, as the app's look-up lists them beside it, where the dictionary has senses
+    for them too; none for a language written without spaces (its cut already chose the word)"""
+    a = headwords.answers(code, w, fs)
+    return [l for l in a[1] if dict_keys(l)[0]] if a and a[0] and not a[2] else []
 
 
 own_hit, lem_hit = collections.Counter(), collections.defaultdict(collections.Counter)   # which reading the sentences mean
@@ -300,6 +303,35 @@ LOT = 2000
 with multiprocessing.get_context("fork").Pool(common.LINKERS) as _pool:
     LINKS = [x for part in _pool.imap(_linked, range(0, len(P), LOT)) for x in part]
 print("linked", _time.strftime("%H:%M:%S"), flush=True)
+
+
+def said(n, js):
+    """the English words a word went to, less those that name no meaning"""
+    en = []
+    for j in js:
+        x = T[n][j]
+        en += ["not", NEG[x]] if x in NEG else ([] if x in STOP else [x])
+    return en
+
+
+SEVERAL = collections.defaultdict(collections.Counter)   # a form that can be of several words -> how often each is meant
+for n, (ids, _idt) in enumerate(P):
+    for_i = collections.defaultdict(set)
+    for i, j in zip(*[iter(array.array("H", LINKS[n]))] * 2):
+        for_i[i].add(j)
+    for i, js in for_i.items():
+        w = S[n][i]
+        if len(w) < MINLEN or not SCRIPT.match(w) or w in FRAG or w in SNAME or len(lemmas(w)) < 2:
+            continue
+        ks = {k for x in said(n, sorted(js)) for k in rare.ekeys(x)}
+        for l in lemmas(w):
+            SEVERAL[w][l] += bool(ks & dict_keys(l)[1])
+turned = 0
+for w, met_by in SEVERAL.items():
+    ls = formsof.by_meaning(_lem[w], met_by)
+    turned += ls[0] != _lem[w][0]
+    _lem[w] = ls
+print(code, "forms of several words", len(SEVERAL), "counted under another than the first", turned, _time.strftime("%H:%M:%S"), flush=True)
 _T0 = _time.time()
 for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
     if n and n % 5000 == 0:   # a line every 5,000 pairs: a count that crawls is seen in minutes
@@ -321,10 +353,7 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
         if ids[i] == US:
             continue
         js = sorted(by.get(i, ()))
-        en = []
-        for j in js:
-            x = T[n][j]
-            en += ["not", NEG[x]] if x in NEG else ([] if x in STOP else [x])
+        en = said(n, js)
         if not en or all(x in AUX or x == "not" for x in en):
             continue
         caps = [j for j in js if T[n][j] in NAMEW]
@@ -425,6 +454,8 @@ json.dump({"code": code, "pairs": len(rows), "running_words": RUN,
 for r, x in enumerate(L, 1):
     x["rank"] = r
 steps = [{"step": "align"}, {"step": "English words met by the English dictionary's forms (keys.ekeys)"},
+         {"step": "the words tried for a form are the app's own look-up's (headwords.answers)"},
+         {"step": "a form of several words counted under the one its sentences mean (forms.by_meaning)", "forms": len(SEVERAL), "changed": turned},
          {"step": "a headword that is another word's form tested against both, counted where its sentences mean it", "changed": len(moved)},
          {"step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"}, {"step": "closed-class noise", "removed": len(noise)}] + added
 json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "steps": steps,

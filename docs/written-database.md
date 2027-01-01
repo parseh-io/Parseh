@@ -48,7 +48,12 @@ model judged each entry:
 **1. The count (no tokens): `count.py`, then `clean.py`.**
 - **What it reads.** Every pair of the language's collections of human translations, the corpus the Words door reads. Collections an evaluation holds out are left out (`SKIP_COLL` in `common.py`).
 - **The alignment.** The Words door's own IBM Model 1 aligner (`lib/wordalign.py`), both ways, says which English words each word went to.
-- **What a gap is.** An occurrence whose aligned English meets no sense the dictionary gives for the word or its lemma.
+- **What a gap is.** What a reader would not find: an occurrence whose aligned English meets no sense of the words the
+  app's own look-up answers with for it (`headwords.py`; its forms, spelling rules, endings and prefixes), in every
+  language written with spaces. Since a0.8.11: before it the count had its own list of forms, and Hindi's जा and कहा
+  were gaps the reader never had. A form of several words (Catalan *altres*, of *altro* and of *altre*) is counted under
+  the one its sentences mean most often. An answer the look-up guesses (read as spoken) can meet a gap too, but the word is not
+  counted under it.
   Two English words meet when one is a form of the other by the English dictionary's own form table (used and use, lives and
   life; `keys.py`), or when they share a light stem's first five letters. A headword that is also a form of another word
   (Catalan *sap*, a heather, and "knows", of *saber*) is tested against both and counted under the one its sentences
@@ -56,11 +61,10 @@ model judged each entry:
 - **The dictionaries a count needs.** The pair's (`<code>.db`), the English one (`en.db`) and the language's own
   (`<code>.own.*.db`), all in the folder `PARSEH_WRITTEN_DICT` names. `count.py` refuses to run without one of them, and
   the count's record gives each one's sha256.
-- **Headwords and names (`headwords.py`).** In the languages `HEADWORDS` of `common.py` names (Persian), a form the pair's
-  dictionary does not list goes to the headword the engine's own lookup finds (نشنیدم: شنیدن), only by a step that is no
-  guess. A word no dictionary has goes to itself without its plural, where the sentences write it so too. A word no
-  dictionary has, translated by a name in half its gaps or more, is a name and leaves the list. Another language joins
-  once its own list was looked at.
+- **Endings and names (`headwords.py`).** A Persian word no dictionary has goes to itself without its plural, where the
+  sentences write it so too. In the languages `HEADWORDS` of `common.py` names (Persian), a word no dictionary has,
+  translated by a name in half its gaps or more, is a name and leaves the list. Another language joins once its own list
+  was looked at.
 - **Expressions (`expressions.py`).** A headword of several words that a dictionary names and that has no English in the
   bilingual dictionary or the English tables (زیر پا گذاشتن) is a head like any other, in the same list and by the same
   measure. It is found as the reading finds its units (`lib/glossunits.py`): inflected, and for a verb with words

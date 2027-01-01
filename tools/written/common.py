@@ -61,8 +61,7 @@ NOT_CUTS = {"zh": ("真是", "有一些", "早点", "不存在")}
 # languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
 CUTTER = ("ja",)
 WORKERS = 8         # processes cutcount.py works in
-# languages whose count takes a word to the headword the engine's lookup gives, and sets aside the names no dictionary has
-# (headwords.py); another language joins once its own list was looked at
+# languages whose count sets aside the names no dictionary has (headwords.py); another joins once its own list was looked at
 HEADWORDS = ("fa",)
 
 
