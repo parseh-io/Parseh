@@ -114,5 +114,40 @@ class Forms(unittest.TestCase):
         self.assertIsNone(self.forms.meant(0, {}, 10))
 
 
+class Examples(unittest.TestCase):
+    """which sentences a writer is shown (tools/written/examples.py)"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+        import examples
+        self.ex = examples
+        self.kept = {}
+        for en, ref, text in (("apart", "t:1", "the first met, of a rare meaning"), ("most", "t:2", "a long sentence of the commonest meaning, longer"),
+                              ("most", "t:3", "a sentence of the commonest one"), ("most", "t:4", "too short"), ("member", "t:5", "a sentence of the second meaning"),
+                              ("members", "t:6", "another of it, in the plural form")):
+            examples.add(self.kept, en, ref, text, "")
+        self.counts = {"apart": 1, "most": 20, "member": 7, "members": 8}
+        self.base = lambda w: {"members": "member"}.get(w, w)
+
+    def tearDown(self):
+        sys.path.remove(TOOLS)
+        sys.modules.pop("examples", None)
+
+    def ids(self, n=3):
+        return [x["id"] for x in self.ex.pick(self.kept, self.counts, self.base, n)]
+
+    def test_one_of_each_of_the_commonest_meanings(self):
+        self.assertEqual(self.ids(2), ["t:3", "t:6"])           # most; member and members are one meaning
+        self.assertEqual(self.ids(3), ["t:3", "t:6", "t:1"])
+
+    def test_one_meaning_only_gives_several_of_its_sentences(self):
+        self.counts = {"most": 20}
+        self.assertEqual(self.ids(), ["t:3", "t:2", "t:4"])
+
+    def test_a_sentence_taken_away_leaves_the_next(self):
+        self.ex.drop(self.kept, "t:3")
+        self.assertEqual(self.ids(1), ["t:2"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,7 @@ STATE = os.environ.get("PARSEH_WRITTEN_STATE") or os.path.join(HERE, "state")
 PROMPTS = os.path.join(HERE, "prompts")
 WORK_ROOT = os.environ.get("PARSEH_WRITTEN_WORK") or os.path.expanduser("~/.cache/parseh-written")
 
+LINKERS = 4         # processes count.py aligns in
 BAND = 300          # heads a band
 PER = 150           # heads a writer file
 RULER = 0.05        # the stop: a band whose last head has fewer gaps per 1,000 pairs than this is the last
@@ -55,6 +56,9 @@ UNSPACED = ("ja", "zh")
 # languages whose text the count cuts with the line's own cutter and tests by lemma (cutcount.py); the others: count.py
 CUTTER = ("ja",)
 WORKERS = 8         # processes cutcount.py works in
+# languages whose count takes a word to the headword the engine's lookup gives, and sets aside the names no dictionary has
+# (headwords.py); another language joins once its own list was looked at
+HEADWORDS = ("fa",)
 
 
 def corpus(code):

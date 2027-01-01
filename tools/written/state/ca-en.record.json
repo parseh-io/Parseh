@@ -13,7 +13,7 @@
    "dispatch": "tools/written/prompts/dispatch.md"
   },
   "checker": {
-   "model": "claude-opus-5-5",
+   "model": "claude-opus-5-6",
    "effort": "low",
    "prompt": "tools/written/prompts/checker.md",
    "blind": "the checker sees the entry and the evidence, not who wrote it",
@@ -28,43 +28,83 @@
   "kept_share_floor": 0.3,
   "band_heads": 300
  },
- "bands": [],
+ "bands": [
+  {
+   "band": 1,
+   "count": "ca-20270101-1147",
+   "ranks": [
+    1,
+    300
+   ],
+   "heads": 300,
+   "own_definitions_given": 285,
+   "written": 290,
+   "kept": 174,
+   "mended": 8,
+   "kept_share": 0.607,
+   "thrown": {
+    "adds nothing": 106,
+    "invented": 2
+   },
+   "skipped": {
+    "name": 9,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b01.c0.txt": "768c2526342a8e57",
+    "ca-b01.c1.txt": "fb20c8d81aa50701",
+    "ca-b01.w0.txt": "927631e34f4306e2",
+    "ca-b01.w1.txt": "fd4238a76b824b77"
+   },
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 508539,
+    "checkers": 550632,
+    "total": 1059171
+   }
+  }
+ ],
  "differs_from_the_method": [
   "Counted on 150,000 pairs of the collections (the seeded shuffle's first 150,000), not all.",
-  "Bands 1 to 7 are built, none written.",
+  "The bands cut in a0.8.7 from the count of 2026-12-25 were never written; all bands are cut from the recount of 2027-01-01.",
   "The lexicon compiled at count time was not kept."
  ],
  "stopped": {
-  "heads_considered": 0,
-  "bands": 0,
+  "heads_considered": 300,
+  "bands": 1,
   "ruler_on_newest_count": {
-   "count": "ca-20261225-0941",
+   "count": "ca-20270101-1147",
    "ruler": 0.05,
-   "bands": 7
+   "bands": 5
   },
-  "frontier_heads_above_the_ruler": 2003,
+  "frontier_heads_above_the_ruler": 1151,
   "finished_on_newest_count": false,
-  "note": "Not finished: counted and prepared on 2026-12-25; to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)."
+  "note": "Being written in a0.8.11 (the owner, 2027-01-01)."
  },
  "status": {
-  "written": "none",
-  "line": "counted and prepared on 2026-12-25; to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)",
+  "written": "being written",
+  "line": "recounted on 2027-01-01 and being written in a0.8.11 to the ruler 0.05",
   "expected": "see tools/written/stops.py ca"
  },
  "counts": [
-  "ca-20261225-0941"
+  "ca-20261225-0941",
+  "ca-20270101-1147"
  ],
  "totals": {
-  "kept_or_mended": 0,
-  "rows_in_data_file": 0,
-  "kept_share": 0,
-  "tokens": 0,
-  "tokens_per_kept_entry": "not recorded"
+  "kept_or_mended": 182,
+  "rows_in_data_file": 182,
+  "kept_share": 0.607,
+  "tokens": 1059171,
+  "tokens_per_kept_entry": 5820
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": ""
+   "sha256": "b3fbf1c98d88c9e598b775d8cfd14c4f786f9bfabe8795e9dfc0f379090361a8"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",

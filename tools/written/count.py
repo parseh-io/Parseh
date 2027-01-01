@@ -20,7 +20,7 @@ Order: gaps per 1,000 sentences of their own source (alignment over its pairs; p
 Kept: alignment heads with gaps >= 3 and gap share >= 0.15 of their aligned occurrences; pilot heads with gaps >= 1
 that are units (two words or more) or that alignment did not meet at all. Nothing from the owner's shelf, his videos
 or any held-out list enters: the collections are public pairs, the pilot's prose was checked against eval-a's list."""
-import collections, json, os, random, re, sqlite3, sys
+import array, collections, json, multiprocessing, os, random, re, sqlite3, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402  (puts the repository's lib/ on the path)
@@ -29,6 +29,9 @@ import lookup  # noqa: E402
 import wordalign  # noqa: E402
 import keys as rare  # noqa: E402
 import forms as formsof  # noqa: E402
+import examples  # noqa: E402
+import expressions  # noqa: E402
+import headwords  # noqa: E402
 lookup.DICT_DIR = common.DICT_DIR
 
 code = sys.argv[1]
@@ -193,7 +196,7 @@ def lemmas(w):
                     found.append(cnd + e)
             if len(found) >= 3:
                 break
-        _lem[w] = [l for l in dict.fromkeys(ls + found) if l and l != w][:4]
+        _lem[w] = [l for l in dict.fromkeys(headwords.more(code, w, ls + found, fs)) if l and l != w][:4]
     return _lem[w]
 
 
@@ -252,14 +255,27 @@ RUN = 0                               # running words of the language's side, ev
 seen = collections.Counter()          # the second source: heads met in running text, aligned or not
 forms = collections.defaultdict(collections.Counter)
 eng = collections.defaultdict(collections.Counter)
-ex = collections.defaultdict(list)
+ex = collections.defaultdict(dict)     # head -> the English its gap went to -> sentences (examples.py)
 import time as _time
+_T0 = _time.time()
+
+
+def _linked(k):
+    """the links of the pairs k..k+LOT, each as i, j, i, j (16 bits): worked in a few processes, the slow part of a count"""
+    return [array.array("H", [x for ij in wordalign.links(a, b, fwd, bwd, NS, NT) for x in ij]).tobytes() for a, b in P[k:k + LOT]]
+
+
+LOT = 2000
+with multiprocessing.get_context("fork").Pool(common.LINKERS) as _pool:
+    LINKS = [x for part in _pool.imap(_linked, range(0, len(P), LOT)) for x in part]
+print("linked", _time.strftime("%H:%M:%S"), flush=True)
 _T0 = _time.time()
 for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
     if n and n % 5000 == 0:   # a line every 5,000 pairs: a count that crawls is seen in minutes
         _dt = _time.time() - _T0
         print("link", n, "of", len(rows), _time.strftime("%H:%M:%S"), "%.1f s per 1,000 pairs" % (1000 * _dt / n), flush=True)
-    L = wordalign.links(ids, idt, fwd, bwd, NS, NT)
+    L = array.array("H", LINKS[n])
+    L = zip(L[::2], L[1::2])
     by = collections.defaultdict(set)
     for i, j in L:
         by[i].add(j)
@@ -299,8 +315,7 @@ for n, ((ids, idt), (ref, s, t)) in enumerate(zip(P, rows)):
         if not met:
             gap[head] += 1
             eng[head][" ".join(en)] += 1
-            if len(ex[head]) < 6:
-                ex[head].append({"id": ref, "text": s, "trans": t})
+            examples.add(ex[head], " ".join(en), ref, s, t)
 moved = []
 for w in list(occ):                   # a form whose sentences mean the other word more often than itself: counted there
     l = formsof.meant(own_hit[w], lem_hit[w], occ[w]) if w in lem_hit else None
@@ -310,7 +325,7 @@ for w in list(occ):                   # a form whose sentences mean the other wo
             cn[l] += cn.pop(w, 0)
         for cn in (forms, eng):
             cn[l].update(cn.pop(w, {}))
-        ex[l] = (ex[l] + ex.pop(w, []))[:6]
+        examples.merge(ex[l], ex.pop(w, {}))
 print(code, "headwords counted under the word they are a form of", len(moved), "with gaps", sum(g for _w, _l, g in moved), flush=True)
 NA = len(rows)
 heads, noise = {}, []
@@ -323,7 +338,10 @@ for h, g in gap.items():
             continue
         heads[h] = {"head": h, "source": "alignment", "gaps": g, "occ": occ[h], "per1000": 1000.0 * g / NA,
                     "forms": [f for f, _k in forms[h].most_common(5)], "english": [e for e, _k in eng[h].most_common(5)],
-                    "examples": sorted(ex[h], key=lambda x: len(x["text"]))[:3], "dict_any": dict_keys(h)[0]}
+                    "examples": examples.pick(ex[h], eng[h], rare.base), "dict_any": dict_keys(h)[0]}
+added = [headwords.names(globals())]             # names no dictionary has, out (headwords.py)
+heads.update(expressions.add(globals()))         # expressions a dictionary names with no English, by the same measure
+added = [x for x in added + [EXPRESSIONS] if x]
 # the pilot's development glosses: units and expressions, and heads alignment never met
 # the pilot's heads as the first count took them in (state/<code>-en.pilot.tsv: head, gaps, sentences), kept so a
 # recount adds the same ones; the pilot's sentences and translators' text are not kept (no example from them)
@@ -367,15 +385,15 @@ json.dump({"code": code, "pairs": len(rows), "running_words": RUN,
            "gap_by_head": dict(gap.most_common()), "occ_by_head": {h: occ[h] for h in gap}, "seen_by_head": {h: seen[h] for h in gap}, "seen_top": seen.most_common(20000),
            "listed": [x["head"] for x in L if x["source"] == "alignment"],
            # the English each head's gaps went to, whole (coverage.py: what an entry's meanings explain)
-           "english_by_head": {h: dict(eng[h]) for h in gap if gap[h] >= 3},
+           "english_by_head": dict({h: dict(eng[h]) for h in gap if gap[h] >= 3}, **EXPR_ENGLISH),
            "second_source": second}, open(out.replace(".json", ".stats.json"), "w", encoding="utf-8"), ensure_ascii=False)
 for r, x in enumerate(L, 1):
     x["rank"] = r
 steps = [{"step": "align"}, {"step": "English words met by the English dictionary's forms (keys.ekeys)"},
          {"step": "a headword that is another word's form tested against both, counted where its sentences mean it", "changed": len(moved)},
-         {"step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"}, {"step": "closed-class noise", "removed": len(noise)}]
+         {"step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"}, {"step": "closed-class noise", "removed": len(noise)}] + added
 json.dump({"code": code, "closed_noise": noise, "pairs": NA, "pilot_sentences": NPS, "steps": steps,
            "dictionaries": common.dictionaries(code), "heads": L}, open(out, "w", encoding="utf-8"),
           ensure_ascii=False, indent=0)
-print(code, "gap list", len(L), "alignment", sum(1 for x in L if x["source"] == "alignment"), "pilot", sum(1 for x in L if x["source"] == "pilot"),
+print(code, "gap list", len(L), "alignment", sum(1 for x in L if x["source"] == "alignment"), "expressions", sum(1 for x in L if x["source"] == "expression"), "pilot", sum(1 for x in L if x["source"] == "pilot"),
       "pilot units", units, "closed-class noise set aside", len(noise), "dict-silent", sum(1 for x in L if not x["dict_any"]))
