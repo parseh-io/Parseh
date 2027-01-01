@@ -143,7 +143,7 @@ def _(t, me):
     me.at("bob", words_fixture.italian)
     got = wordsexport.read(raw)
     n = wordsexport.take_in(got, now=T0)
-    t.eq((n["sentences"], n["sets"], n["look"], n["words_here"]), (3, 1, 0, 0), "three sentences and a set, none to look at")
+    t.eq((n["sentences"], n["sets"], n["look"], n["words_here"]), (3, 1, 0, 0), "three sentences and a set, none to look at, and nothing said to be here already")
     sets = {s["name"]: s for s in wordstore.sets(*PAIR, now=T0)}
     t.eq(sorted(sets), ["Animals", "Words from others"], "the words in no set have one of their own")
     t.eq([w["head"] for w in wordstore.set_words(*PAIR, sets["Animals"]["id"])["words"]], ["topo", "gatto", "gattaccio"], "the order is hers")
@@ -311,5 +311,5 @@ def _(t, me):
     got, notes = wordsexport._gather(*zh)
     t.eq([x["src"] for x in got["sentences"].values()], ["我是學生。"], "a sentence Parseh translated from one of its entries stays; one's own goes")
     t.ok("學生" in got["words"] and "老師" not in got["words"], "a piece of its entry given as a meaning stays", sorted(got["words"]))
-    t.has(" ".join(notes), re.compile("2 thing.*licence"), "and it is said that they were left out")
+    t.has(" ".join(notes), re.compile("2 things were left out.*licence"), "and it is said that they were left out")
     t.ok(wordsexport.names_barred({"meaning": "x", "from": ["zh.moe:3"]}), "whatever names it, in any field")

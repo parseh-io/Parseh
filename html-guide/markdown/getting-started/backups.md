@@ -9,7 +9,7 @@ Parseh keeps four shelves of your own, and each has a pair of buttons on
 its own page: one that downloads the whole shelf as a single zip, and one
 that puts such a zip back. Beside them, **Settings → Backups** has two more:
 a backup of **your settings**, and **one backup of everything** for moving to
-a new computer. Beside every Backup button is the day it was last pressed —
+a new computer. Your **Words** have a backup of their own, on the Words page and there. Beside every Backup button is the day it was last pressed —
 *last backup: 3 days ago*, or *never backed up*.
 
 ## The four shelves
@@ -84,10 +84,32 @@ Press **Load these** to load it, or **Cancel**. A prompt whose name you have
 used already for another comes in as *name (2)*. A language Parseh itself now
 has is left out, and said: Parseh's own is the one read.
 
+### Your Words
+
+**Back up my Words**, on the Words page, on a language's page there and in
+**Settings → Backups**, downloads one file with every language you study: how
+far you have learned each word, your sets, your sentences, the words you
+forgot and can bring back, and your settings there. The practice packs, the
+dictionaries, the sounds and the models are not in it: they are built or
+fetched again, and the page says which packs were there.
+
+**Put a backup back…** reads the file and says what is in it. Then there are
+two buttons:
+
+- **Add what is missing.** Nothing that is here changes.
+- **Put back as it was.** Your Words become the backup's. What was here is
+  saved first, and the same card lists it, so you can put that back too.
+
+**Export for others…** is another thing: a file of one language for somebody
+else who uses Parseh, with the sentences, sets, words and meanings you tick.
+It never holds how far you have learned a word. They press **Take in
+someone's export…**, which adds what they do not have and changes nothing of
+theirs.
+
 ### Everything, for a new computer
 
 **Backup everything** downloads one zip holding the four shelves' own
-backups, your settings, the **Anki card store** and the **clip tray** — the
+backups, your Words, your Texts, your settings, the **Anki card store** and the **clip tray** — the
 two that no shelf holds: a card that never reached Anki, or a clip not yet
 on a card, exists nowhere else. Of the card store, the decks Parseh built for
 Anki and the files dropped in its inbox are left out: they are made again, or
@@ -97,7 +119,7 @@ On the new computer, install Parseh, open **Settings → Backups** and press
 **Load everything from a backup…**. Your settings go back first — a book, a
 deck or a card in a language you added needs that language — then the
 books, the videos, the studio, the decks, the cards and the clips, each
-through its own Load from backup. The answer says, part by part, what was
+through its own Load from backup, and then your Words and your Texts. The answer says, part by part, what was
 put back and what was already there.
 
 **What is already there is kept and named**, as on every shelf, unless
@@ -112,7 +134,8 @@ at all is loaded.
 
 **Loading a backup is done on the computer Parseh runs on.** Another device
 that has been let in sees the page, the days and the Backup buttons, and a
-lock where the Load buttons are.
+lock where the Load buttons are. Your Words are the exception: any device you
+study on can put their backup back.
 
 ## What each one holds
 
@@ -123,7 +146,8 @@ lock where the Load buttons are.
 | **Studio documents** | every document with its record — its id, its tags, its dates — its pictures and recordings, and its built PDF | nothing |
 | **Exercise decks** | every deck with its own id, its settings, every picture and recording it has, and its scheduling — every answer you ever gave | nothing |
 | **Your settings** | the six stores listed above, and your languages' files | what belongs to the computer, listed above |
-| **Everything** | all five above, the Anki card store and the clip tray | what each of them leaves out |
+| **Your Words** | every language you study: what you have learned, your sets, your sentences, your settings there | the practice packs, the dictionaries, the sounds and the models |
+| **Everything** | all six above, your Texts, the Anki card store and the clip tray | what each of them leaves out |
 
 **A book comes back with its recordings**, in the backup of everything
 too: every recording in its `audio/` folder, its timings, its alignment

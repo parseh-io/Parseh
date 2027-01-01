@@ -176,6 +176,16 @@ sentence. "On this device only" is `change_quietly`, as for a set. A word of his
 schedule. The title names the sentence: "Words, Italian–English: your sentence «Il cane dorme sul divano.»" (60
 characters at most). Tested through the real exchange in `tests/test_sync_words_sentences.py`.
 
+#### A backup put back, an export taken in (a0.8.11)
+
+docs/words-files.md. Both write the door's own files and touch them, so each is an ordinary change of its unit: a word
+the backup brings back is a change of its `wordprog`, one it has not is a deletion, and the partner takes either as it
+takes any change of a unit it has not changed since. A word answered on the partner since the two last agreed keeps
+that answer (the newest answer wins), and the page says so before the button is pressed. Two computers of one person
+that take in the same export write the same files by the same names (ids are made from what a thing is). What was there
+before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. Tested in
+`tests/smart/fn/words-backup.py`.
+
 #### A reset, a forgotten word, and bringing them back (a0.8.4)
 
 docs/words.md "Your words, forgetting a word, resetting a pair" says what the person sees; here, what travels.

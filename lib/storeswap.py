@@ -110,9 +110,21 @@ def apply(root, writes, deletes=()):
         _undo(root, work)
         raise
     shutil.rmtree(work, ignore_errors=True)
-    for _rel, dest, _data in plan:
+    for _rel, dest, data in plan:
+        if data is None:
+            _emptied(root, os.path.dirname(dest))
         _touch(dest)
     return len(plan)
+
+
+def _emptied(root, folder):
+    """A folder whose last file was removed goes too, and the one it was in (never `root`)."""
+    while os.path.abspath(folder).startswith(os.path.abspath(root) + os.sep):
+        try:
+            os.rmdir(folder)
+        except OSError:                                  # something is in it, or it is gone already
+            return
+        folder = os.path.dirname(folder)
 
 
 def _undo(root, work):

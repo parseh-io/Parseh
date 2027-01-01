@@ -4294,6 +4294,14 @@ word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets
   sentence blocked is the one change), `tests/test_sync_words.py` (Study again between two installs),
   `tests/words_cram.mjs` (the pages) and `tests/app_words_cram.mjs` (the app, offline).
 
+## The files: a backup for oneself, an export for others (a0.8.11)
+
+docs/words-files.md: the two formats, what each holds and never holds, and how each is taken in. The card **Backup and
+export** stands on `/words/`, on a pair's page and in both Settings → Backups; `/words/<pair>/export` is where an
+export is chosen (`lib/wordskeep.py`, `.js`, `.css`). **A new store of the door gets its row in
+`wordsbackup.STORES`** (a test fails for a sync kind no row names), and a place in `lib/wordsexport.py` only if somebody
+else could use it.
+
 ## Your own sentences (a0.8.5)
 
 The owner asked to add sentences of his own to a pair, each word tied to its word or words in the translation, its
@@ -4367,9 +4375,12 @@ sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/
 - **The doors** (`lib/wordsentences.py`): `GET /words/api/own-list?code&gloss&q`, `own-get?id`, `own-count`,
   `own-delete-plan?id` or `?all=1`; `POST own-words {code, gloss, src, dst}`, `own-align`, `own-save {id?, src,
   dst, words}`, `own-delete {id, where}`, `own-delete-all {where, confirm: true}`.
-- **No export.** The brief asked for them in "the pair's export where sets are": there is none (sets are in no
-  export, and `lib/wholebackup.py` has no `words/` shelf at all). Sync carries them; a backup of the Words door is a
-  follow-up of its own.
+- **In a file** (a0.8.11, docs/words-files.md): they are in the backup of one's Words, and in an export for other
+  people with the sets. One taken in from somebody's export carries `taken: true`, and `credit` when it is a
+  collection's (Tatoeba's numbers, its licence; `of: "sentence"` when only the sentence is, the translation being a
+  person's own). Both stay through an edit while `src` stays; another sentence written in its place drops them, and a
+  changed translation makes the credit the sentence's alone. The list shows them under the sentence, and ⓘ says
+  "another person's" in place of "your own". An older Parseh ignores the two fields.
 - **Tests.** `tests/test_words_own_sentences.py` (the store, a rebuild, the proposals, the candidates, the draw),
   `tests/test_sync_words_sentences.py` (two installs), `tests/words_own_sentences.mjs` (the pages: a computer, 820
   px, 390 and 320 px, light and dark), `tests/app_words_own_sentences.mjs` (the app on a phone and a tablet, light

@@ -225,8 +225,8 @@ def _gather(code, gloss):
         out["sets"][sid] = {"name": doc["name"], "words": rows}
     notes = []
     if left:
-        notes.append("%d thing(s) were left out: they hold text of a dictionary whose licence allows no altered "
-                     "version" % left)
+        notes.append("%s left out: %s text of a dictionary whose licence allows no altered version"
+                     % (("1 thing was", "it holds") if left == 1 else ("%d things were" % left, "they hold")))
     return out, notes
 
 
@@ -407,6 +407,7 @@ def _work_out(got, now):
     sets = {sid: wordstore._set_doc(d, sid) for sid in wordstore._set_ids(d)}
     names = {x["name"].casefold(): sid for sid, x in sets.items() if x}
     members = {sid: {m["key"] for m in wordstore._set_members(d, sid)} for sid, x in sets.items() if x}
+    before = have.union(*members.values())              # the words that were here, in a set or not, before this file
     c = wordstore._open_pack(code, gloss)
 
     def key_of(x):
@@ -500,7 +501,7 @@ def _work_out(got, now):
                 continue
             seen.add(key)
             if key in have or key in in_any:
-                n["words_here"] += 1
+                n["words_here"] += key in before         # (else it came a moment ago, with a set of this same file)
                 continue
             sid, _new = the_set(FROM_OTHERS)
             put(sid, x)

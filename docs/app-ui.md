@@ -1097,7 +1097,7 @@ partners); the languages left out, as chips. The line *What this device made sta
 
 A device used alone is the only copy of what was made on it; the section opens by saying so in one sentence.
 
-* **Everything** (the four shelves and the settings), **Your settings**, and **each shelf** (books, videos, studio
+* **Everything** (the four shelves, the Words, the Texts and the settings), **Your settings**, **Your Words** (a0.8.11: the card of docs/words-files.md, its own two buttons), and **each shelf** (books, videos, studio
   documents, exercise decks): each with its **size said first** (*about 1.3 GB*), the day of its last backup, and
   *Save…* (`ParsehBridge.save`), *Share…* (`ParsehBridge.share`) and *Load…*.
 * **Loading** starts with `pickFile`; then a sheet says the file's name, its size and what it holds (*7 books,

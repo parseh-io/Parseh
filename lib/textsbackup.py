@@ -40,6 +40,11 @@ def _kind(rel):
     return "sentence" if _SENT.fullmatch(rel) else "names" if _NAMES.fullmatch(rel) else None
 
 
+def _text_v(man):
+    v = man.get("text_v") or 1
+    return v if isinstance(v, int) else 1
+
+
 def _shape_ok(kind, d):
     if not isinstance(d, dict):
         return False
@@ -130,7 +135,7 @@ def read(source):
     """{rel: (bytes, doc)}, checked whole; BackupError in words."""
     with wordsbackup.open_zip(source) as zf:
         man, listed, infos = wordsbackup.manifest_of(zf, MANIFEST, FORMAT, "a backup of your Texts")
-        if (man.get("text_v") or 1) > texts.TEXT_V or (man.get("sentence_v") or 1) > texts.SENTENCE_V:
+        if _text_v(man) > texts.TEXT_V or (man.get("sentence_v") or 1) > texts.SENTENCE_V:
             raise BackupError("That backup was made by a newer Parseh, which keeps texts in a way this one does not "
                               "read. Update Parseh, then choose it again.")
         out = {}

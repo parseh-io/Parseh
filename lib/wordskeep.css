@@ -67,12 +67,24 @@
   background:var(--bg);border-top:1px solid var(--rule);padding:8px 0}
 .wk-bar .wk-said{margin:0;flex:1 1 14rem}
 
+/* the app's bar says the page's name and has its way back (lib/appbar.js) */
+html.ab-wordexport .wd-main :is(h1.idx,.wd-back-line){display:none}
+
 /* a finger */
 html[data-mode=mobile] .wk-btn,html[data-app] .wk-btn{min-height:48px}
 html[data-mode=mobile] :is(.wk-tick,.wk-more summary),html[data-app] :is(.wk-tick,.wk-more summary){min-height:48px;box-sizing:border-box;padding-block:12px}
 html[data-mode=mobile] .wk-card .wk-row:not(.wk-saved) .wk-btn,html[data-app] .wk-card .wk-row:not(.wk-saved) .wk-btn{flex:1 1 100%}
 html[data-mode=mobile] .wk-back{align-items:flex-end;padding:0}
-html[data-mode=mobile] .wk-sheet{max-width:580px;border-radius:14px 14px 0 0;
-  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--app-bottom,0px))}
+html[data-mode=mobile] .wk-sheet{border-radius:14px 14px 0 0;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px))}
 html[data-mode=mobile] .wk-acts .wk-btn{flex:1 1 auto}
 html[data-mode=mobile] .wk-acts .wk-choice{flex:1 1 100%}
+
+/* a low screen, as a phone on its side: the two ways stand side by side, and what the file holds has the room */
+@media (max-height:480px){
+  .wk-back,html[data-mode=mobile] .wk-back{padding:0 8px;align-items:flex-end}
+  .wk-sheet,html[data-mode=mobile] .wk-sheet{max-width:820px;max-height:97%}
+  .wk-head{padding-block:2px 0}
+  .wk-acts{padding-block:4px 6px;gap:6px 8px}
+  .wk-choice,html[data-mode=mobile] .wk-acts .wk-choice{flex:1 1 40%;padding-block:5px}
+}

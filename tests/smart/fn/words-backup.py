@@ -301,3 +301,53 @@ def _(t):
     t.has(inside, "兩個例子", "another dictionary's is in it")
     t.lacks(inside, "一個例子", "the barred one is not")
     t.has(" ".join(notes), re.compile("licence"), "and that is said")
+
+
+@test("words backup: a paired computer takes a backup put back, and never undoes it")
+def _(t):
+    s = t.stand()
+    desk = s.partner("Desk")
+
+    def study(_s, words, at):
+        wordstore._SCHED.clear()
+        for w in words:
+            wordstore.add_confirm(*PAIR, w, "meaning of " + w, now=at, own=True)
+            wordstore.answer(*PAIR, w, {"form": 2, "result": "right"}, at)
+
+    def has(_s):
+        """A word -> how many answers it has."""
+        d, out = os.path.join(wordstore.pair_dir(*PAIR), "schedule"), {}
+        for n in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+            with open(os.path.join(d, n), encoding="utf-8") as fh:
+                doc = json.load(fh)
+            out[doc["head"]] = len(doc["history"])
+        return out
+    with_pack = lambda _s: words_fixture.italian(wordpack.path_for(*PAIR)).close()      # noqa: E731
+    with_pack(s)
+    desk.do(with_pack)
+    now = wordstore._clock(None)
+    study(s, ["alfa", "beta"], now)
+    path, _name, _notes = wordsbackup.pack()
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    t.clock.move(3600)
+    later = wordstore._clock(None)
+    study(s, ["gamma"], later)
+    wordstore.answer(*PAIR, "alfa", {"form": 2, "result": "wrong"}, later)
+    s.sync()
+    t.eq(desk.do(has), {"alfa": 2, "beta": 1, "gamma": 1}, "synced: the other computer has the three words")
+    t.clock.move(60)
+    wordsbackup.put_back(wordsbackup.read(raw))
+    t.eq(has(s), {"alfa": 1, "beta": 1}, "put back: a later answer is gone, and a later word")
+    s.sync()
+    t.eq((has(s), desk.do(has)), ({"alfa": 1, "beta": 1},) * 2, "the other computer follows, and brings nothing back")
+    desk.sync()
+    t.eq((has(s), desk.do(has)), ({"alfa": 1, "beta": 1},) * 2, "asked from the other side too")
+    # a word answered there and not synced yet keeps that answer
+    t.clock.move(60)
+    desk.do(lambda _s: bool(wordstore.answer(*PAIR, "beta", {"form": 2, "result": "right"}, wordstore._clock(None))))
+    t.clock.move(60)
+    saved = wordsbackup.saved()[0]["name"]
+    wordsbackup.put_back(wordsbackup.read(wordsbackup.saved_path(saved)))
+    s.sync()
+    t.eq((has(s), desk.do(has)), ({"alfa": 2, "beta": 2, "gamma": 1},) * 2, "the copy of before put back: its words on both, and the answer given there since")
