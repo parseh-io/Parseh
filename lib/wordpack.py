@@ -314,6 +314,10 @@ def _pict_types_fit(pos, ts, want):
 # with fewer than three keeps them (choose, too_hard).  A book's or a video's own chunk is not judged.
 RULE_LEVEL1_LENGTH = True
 LEVEL1_MAX_WORDS = 8
+# ... counted as the language's sentences are (a0.8.11): Italian's 8 is two words above the shortest it prefers, and so is
+# every language's (level1_max).  Japanese prefers nine words and more: none was short enough for level 1 and long enough
+# for the pack, and its 490 commonest words had the three sentences of the last resort each.
+RULE_LEVEL1_OWN_LENGTH = True
 RULE_EXAMPLE_LEVEL = True
 # fixes.md 17 helps: on a sentence with no translation (source 5) only its one harder word is helped, as on a
 # translated sentence -- not every other word by its card's first meaning -- and never a form written with a
@@ -1215,6 +1219,29 @@ def _a_symbol(form, head, note):
 # (zarūrat)", "alternative spelling of colour", "preconsonantal masculine singular form of bello"; a
 # person's female form is a word apart (Gattin, "female form of Gatte")
 _SPELLING_ONLY = re.compile(r"^([^()]*?\b)?(?:form|spelling)\s+of\s+(\S+)\s*(?:\([^()]*\))?\s*[.;:]?$", re.I)
+# ... and a page that is only an inflected form of another word (a0.8.11), said in grammar's words alone: Japanese いた "past
+# tense and perfective aspect of いる", くれ "imperfective and stem (or continuative) forms of くれる", している "-te iru form of する:
+# is doing", Turkish dilinde "second-person singular (“your”) possessive form of dil in the locative case".  Each was a word
+# of the deck, its "meaning" to be typed.  A participle or a plural is not in the list: it is often a word of its own.
+RULE_FORM_PAGE = True
+_FORM_ONLY = re.compile(r"^((?:[^();:]|\([^()]*\))+?)\s+of\s+(\S+?)\s*(?:\([^()]*\))?\s*(?:\bin the [a-z]+(?: and [a-z]+)?(?: case)?)?"
+                        r"\s*(?::\s[^;]*)?[.;:]?$", re.I)
+_FORM_WORDS = frozenset(("first-person second-person third-person singular plural possessive past present future tense "
+                         "perfective imperfective aspect and stem polite hypothetical imperative volitional conditional "
+                         "subjunctive indicative conjugation form forms -te iru negative").split())
+
+_FORM_WORDS_WEAK = frozenset(("singular", "plural", "past", "present", "future", "and", "indicative", "imperative", "negative",
+                              "polite", "possessive", "hypothetical", "conditional", "stem", "-te"))
+
+
+def _only_a_form(line):
+    """The word a dictionary's line says this is a form of, where it says nothing else (_FORM_ONLY); ''."""
+    m = _FORM_ONLY.match(line) if RULE_FORM_PAGE else None
+    said = {x.lower() for x in re.split(r"[\s/,]+", _PAREN_RE.sub(" ", m.group(1))) if x} if m else ()
+    # ("plural of Madam", "Indicative of wrenching": one such word alone says too little)
+    return m.group(2) if said and said <= _FORM_WORDS and said - _FORM_WORDS_WEAK else ""
+
+
 # 3.7: the meanings that keep an interjection, read against the dictionary's English meaning whatever the
 # gloss (hola, ciao, adeu, はい), and against the word itself in an English pack; and the Chinese dictionary's
 # characters that are an interjection's (嗯 "Used as an interjection to express doubt")
@@ -2346,19 +2373,24 @@ class _Builder:
         """{entry: the entry it stands for} of the dictionary's entries whose every meaning is another
         word's spelling or form (2.5): Hindi जरूरत is "nuqtaless form of ज़रूरत", Persian استمنا an
         "unhamzated form of" استمناء, Italian bel a "preconsonantal masculine singular form of bello".
-        Such a page is no word apart: its sentences, its rank and its gloss are the word's.  Not a
+        Or an inflected form of one, said in grammar's words (_only_a_form): Japanese いた, "past tense and
+        perfective aspect of いる".  Such a page is no word apart: its sentences, its rank and its gloss are the word's.  Not a
         person's female form (German Gattin "female form of Gatte" is a word of its own), nor a page
         whose word the dictionary does not have as a word (an affix, a name, a phrase)."""
         out = {}
         if self.dict is None:
             return out
         entries, by_head = self.entries, self.by_head
-        for eid, sense in self.dict.execute("SELECT id, sense FROM entry WHERE sense LIKE '%form of %' "
-                                            "OR sense LIKE '%spelling of %'"):
+        for eid, sense in self.dict.execute("SELECT id, sense FROM entry WHERE sense LIKE '% of %'" if RULE_FORM_PAGE else
+                                            "SELECT id, sense FROM entry WHERE sense LIKE '%form of %' OR sense LIKE '%spelling of %'"):
             if eid not in entries or entries[eid][1] in _NOT_WORDS or entries[eid][1] == "name":
                 continue
             targets = set()
             for line in (sense or "").split("\n"):
+                form = _only_a_form(line.strip())
+                if form:
+                    targets.add(form.strip(".,;:"))
+                    continue
                 m = _SPELLING_ONLY.match(line.strip())
                 if not m or (entries[eid][1] == "noun" and _PERSON_FORM.search(m.group(1) or "")):
                     targets = None
@@ -3202,6 +3234,13 @@ class _Builder:
         self.lens = lengths_from(hist)
         return self.lens
 
+    def level1_max(self):
+        """The most different words a sentence of level 1 has without being ranked last (RULE_LEVEL1_LENGTH)."""
+        if not RULE_LEVEL1_OWN_LENGTH:
+            return LEVEL1_MAX_WORDS
+        lens = getattr(self, "lens", None) or {"min": SENT_MIN_WORDS}
+        return max(LEVEL1_MAX_WORDS, lens["min"] + LEVEL1_MAX_WORDS - SENT_MIN_WORDS)
+
     def score(self, others_ranks, nwords):
         """Lower is better: other words commoner, a middling length."""
         if others_ranks:
@@ -3248,7 +3287,7 @@ class _Builder:
         cur_pid, first, bag = None, 0, []
 
         short_n, max_n = self.lens["short"], self.lens["max"]
-        xgrp, xlow = self.xgrp, self.xlow
+        xgrp, xlow, level1_max = self.xgrp, self.xlow, self.level1_max()
         # C (a0.8.5): with the sentence model a pool is weighed without the group, so that a later group's more
         # faithful pair is not pushed out before its score is known; rank_pass puts the band and the group in
         ranked_later = self.scoring is not None
@@ -3298,7 +3337,7 @@ class _Builder:
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                     if xgrp and not ranked_later:
                         s += GROUP_STEP * xgrp.get(pid, 0)
-                    if pid in xlow or (RULE_LEVEL1_LENGTH and band == 1 and n > LEVEL1_MAX_WORDS):
+                    if pid in xlow or (RULE_LEVEL1_LENGTH and band == 1 and n > level1_max):
                         s += LOW_STEP
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
                     offered.add(k)
@@ -7654,12 +7693,12 @@ class _Builder:
 
     def too_hard(self, s, w):
         """Why a sentence is ranked last for its word's level (fixes.md 9 level1-length), or "": at level 1 one of more
-        than LEVEL1_MAX_WORDS different words (RULE_LEVEL1_LENGTH); a dictionary example with more words harder than
+        than level1_max() different words (RULE_LEVEL1_LENGTH); a dictionary example with more words harder than
         its word's band than a sentence may hold glossed (RULE_EXAMPLE_LEVEL: held to its word's level, as every
         other sentence is).  A book's or a video's own chunk is the learner's text, and is not judged."""
         if s.get("source") == 3 or w is None:              # no word: choose() asked of sentences alone
             return ""
-        if RULE_LEVEL1_LENGTH and w.level == 1 and (s.get("n") or 0) > LEVEL1_MAX_WORDS:
+        if RULE_LEVEL1_LENGTH and w.level == 1 and (s.get("n") or 0) > self.level1_max():
             return "level1-length"
         if RULE_EXAMPLE_LEVEL and s.get("source") == SOURCE_EXAMPLE and s.get("words"):
             harder = [f for f in dict.fromkeys(s["words"])

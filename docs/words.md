@@ -765,6 +765,11 @@ These run in `load_words`, where the words and their ranks are made, before any 
   `RULE_SPOKEN_CANDIDATE`; never for a form the door's name test takes for a name); Arabic وقد goes to قد
   (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
+- **A page that is only a form of another word is no word apart** (a0.8.11, `RULE_FORM_PAGE`, `_only_a_form`, in
+  `spelling_pages`): Japanese いた, "past tense and perfective aspect of いる", くれ, している, Turkish *dilinde*, "possessive form of
+  dil in the locative case", were cards whose meaning to type was that line. Their sentences are the word's. Only a line in
+  grammar's words alone counts, never a participle or a plural: 207 pages of the Japanese dictionary, 30 French, 20 Turkish,
+  7 Italian.
 - **A page that only names a letter heads no word that has another page** (a0.8.11, `RULE_LETTER_PAGE`): Turkish *ve*,
   "and", was headed by "The name of the Latin script letter V/v."; Spanish *de* and Persian *بی* have such a page too.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
@@ -4867,7 +4872,10 @@ The block list (29) always removes.
   translation of this quotation)") is no translation, and the example is left out (`getdict.placeholder`,
   `RULE_EXAMPLE_PLACEHOLDER`; its number still counts, so every ref stays).
 - **Level 1** (9): a sentence of more than `LEVEL1_MAX_WORDS` (8) different words is ranked last
-  (`RULE_LEVEL1_LENGTH`); a dictionary example with more words harder than its word's band than `HELP_WORDS` is
+  (`RULE_LEVEL1_LENGTH`), counted from a0.8.11 as the language's sentences are (`level1_max`, `RULE_LEVEL1_OWN_LENGTH`): two
+  words above the shortest the corpus prefers (`lengths_from`), as 8 is in Italian. Japanese 11; Hindi, Persian, Chinese,
+  German, French, Spanish, Catalan 9; Turkish, Arabic 8. Japanese prefers nine words and more, so none fitted both, and each
+  of its 490 commonest words had only the three sentences of the last resort; a dictionary example with more words harder than its word's band than `HELP_WORDS` is
   ranked last at any level (`RULE_EXAMPLE_LEVEL`). A book's or a video's own chunk is not judged (`too_hard`).
 - **Expressions and names** (26): an expression that is no verb is found only where its pieces stand side by side
   (`multis`, `RULE_EXPRESSION_ADJACENT`; a verb's pieces may stand apart: "ruft dich morgen an", a Persian

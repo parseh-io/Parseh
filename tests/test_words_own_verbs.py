@@ -104,6 +104,33 @@ class LettersPage(Tree):
         self.assertEqual((got["te"][0], got["ce"][0]), ("noun", "noun"))      # (the only page; a page that says more)
 
 
+class AFormsPage(Tree):
+    """Japanese いた, "past tense and perfective aspect of いる", was a word of the deck, its "meaning" to be typed; so was Turkish
+    dilinde, "on your tongue"."""
+    YOUR = "second-person singular (“your”) possessive form of dil in the locative case."
+
+    def test_which_lines_say_only_a_form(self):
+        for line, of in (("past tense and perfective aspect of いる (iru)", "いる"), ("volitional of する (suru, “to do”)", "する"),
+                         ("imperfective and stem (or continuative) forms of くれる (kureru)", "くれる"), ("past/perfective of ない (nai, “no”)", "ない"),
+                         ("-te iru form of する (suru): is doing", "する"), (self.YOUR, "dil"),
+                         ("second-person plural present indicative/imperative of guider", "guider"),
+                         ("plural of Madam", ""), ("Indicative of wrenching", ""), ("Resembling a possum or some aspect of it.", ""),
+                         ("passive participle of سَعَدَ", ""), ("Any of several electrochemical forms of analysis", ""), ("contraction of とは (to wa)", "")):
+            self.assertEqual(wordpack._only_a_form(line), of, line)
+
+    def test_it_is_no_word_apart(self):
+        self.dictionary("tr", [(1, "dil", "noun", "tongue, language", []), (2, "dilinde", "noun", self.YOUR, [])])
+        self.corpus("tr", "en", [("Türk dilinde yeni kelimeler var.", "There are new words in the Turkish language."),
+                                 ("Arap dilinde bir kitap okudu.", "He read a book in the Arabic language."),
+                                 ("Alman dilinde çok zor sesler var.", "There are very hard sounds in the German language."),
+                                 ("Yeni bir dil öğrenmek istiyorum.", "I want to learn a new language.")])
+        c = self.build("tr", "en", sentence_model=False)
+        words = {k for k, in c.execute("SELECT key FROM word")}
+        self.assertIn("dil", words)
+        self.assertNotIn("dilinde", words)
+        self.assertIn("dilinde", {f for f, in c.execute("SELECT form FROM sent WHERE key = 'dil'")})
+
+
 class AParticlesUse(Tree):
     """Turkish mı, "used to form interrogatives", was a card of its own: "once", a colloquial sense one sentence had."""
 
