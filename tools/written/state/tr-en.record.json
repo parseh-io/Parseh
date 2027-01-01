@@ -281,19 +281,20 @@
   "heads_considered": 1800,
   "bands": 6,
   "ruler_on_newest_count": {
-   "count": "tr-20261225-0117",
+   "count": "tr-20270101-1353",
    "ruler": 0.05,
-   "bands": 5
+   "bands": 2
   },
-  "frontier_heads_above_the_ruler": 0,
-  "finished_on_newest_count": true,
-  "note": "The ruler stops Turkish after band 5 (rank 1,500) on the count of 01:17; band 6 was written as well, as a measure of two prompt shapes (see differs_from_the_method), and is kept. The count is of 200,000 pairs only: a count of all 721,212 would rank the heads anew (a recount, docs/written-database.md)."
+  "frontier_heads_above_the_ruler": 281,
+  "finished_on_newest_count": false,
+  "note": "Turkish was written to its ruler after band 5 (rank 1,500) on the count tr-20261225-0117, of 200,000 pairs; band 6 was written as well, as a measure of two prompt shapes (see differs_from_the_method), and is kept. The count of 2027-01-01 (tr-20270101-1353), of all 721,212 pairs, registered in a0.8.11 with nothing written and not comparable with the old one, ranks 281 heads above the ruler that the bands never met: an enlargement of Turkish starts with them (the frontier)."
  },
  "counts": [
   "tr-20261225-0014",
   "tr-20261225-0033",
   "tr-20261225-0059",
-  "tr-20261225-0117"
+  "tr-20261225-0117",
+  "tr-20270101-1353"
  ],
  "totals": {
   "kept_or_mended": 999,

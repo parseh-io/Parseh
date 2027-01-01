@@ -141,7 +141,7 @@ No translator's quality is measured here.
 |---|---|---|---|---|---|---|
 | Persian | 12 | 3,600 | 2,574 | 0.715 | 11.1 M | finished at the ruler |
 | Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler of its first count; the newest (2027-01-01) holds 612 heads above it not yet met |
-| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
+| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands on 200,000 pairs, a sixth written as a measure; the newest count (2027-01-01, all 721,212 pairs) holds 281 heads above the ruler not yet met |
 | Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count (2027-01-01) holds 125 heads not yet met |
 | Japanese | 6 | 1,533 (31 of them twice) | 653 | 0.426 | 4.7 M | finished at the ruler (2027-01-01); bands 4 and 5, on the recount, 0.465 |
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
