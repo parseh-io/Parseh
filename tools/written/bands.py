@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One band of 300 heads of the written database: its writer files, its checker files, its score.
     bands.py write <code> <b>     the next 300 heads of the newest count that the ledger does not hold -> writer files
+                                  (write <code> <b> <n>: the next n only, for the few heads a recount leaves over the ruler)
     bands.py check <code> <b>     the writers' entries -> the strict checker's files (numbered items, masked ids)
     bands.py score <code> <b>     the checkers' verdicts -> kept and mended rows into data/written/<code>-en.written.tsv,
                                   right-no-new-sense rows into state/, the band's counts into <work>/<code>-bNN.score.json
@@ -123,17 +124,17 @@ def more_sentences(code, forms, have, n):
     for f in forms[:3]:
         for tab in ("pair", "xpair"):
             skip = SKIP_COLL.get(code, ())
-            q = "SELECT id, src, dst FROM %s WHERE src LIKE ?%s LIMIT 40" % (
-                tab, (" AND coll NOT IN (%s)" % ",".join("?" * len(skip))) if tab == "xpair" and skip else "")
-            for i, s, t in c.execute(q, ("%" + f + "%",) + (tuple(skip) if tab == "xpair" else ())):
+            q = "SELECT id, src, dst, %s FROM %s WHERE src LIKE ?%s LIMIT 40" % (      # its collection, as the count names it
+                "coll" if tab == "xpair" else "'tatoeba'", tab, (" AND coll NOT IN (%s)" % ",".join("?" * len(skip))) if tab == "xpair" and skip else "")
+            for i, s, t, coll in c.execute(q, ("%" + f + "%",) + (tuple(skip) if tab == "xpair" else ())):
                 if (f in s if code in common.UNSPACED else re.search(r"(?<![\w\u200c])" + re.escape(f) + r"(?![\w\u200c])", s, re.I)) and s not in have:
-                    got.append({"id": "%s:%s:%d" % (code, tab, i), "text": s, "trans": t})
+                    got.append({"id": "%s:%s:%d" % (coll, tab, i), "text": s, "trans": t})
         if len(got) >= n:
             break
     return sorted(got, key=lambda x: len(x["text"]))[:n]
 
 
-def heads(code, b):
+def heads(code, b, size=BAND):
     """the next 300 heads of the newest count (state/<code>-en.counts.json names it; its list in WORK) that neither
     the ledger nor an earlier band in work holds: a head is asked once, whatever count ranked it"""
     import ledger
@@ -143,7 +144,7 @@ def heads(code, b):
         p = "%s/%s-b%02d.items.json" % (B, code, k)
         if os.path.exists(p):
             done |= {it["head"] for it in json.load(open(p, encoding="utf-8"))}
-    return [dict(h, count=cid) for h in L if h["head"] not in done][:BAND]
+    return [dict(h, count=cid) for h in L if h["head"] not in done][:size]
 
 
 def two_scripts(code, head):
@@ -166,9 +167,9 @@ EXTRA = {"ja": "- `note`, on some items: the word cut may have made this head ou
          "zh": "- `scripts`, where known: the head in traditional and in simplified characters (one word); write `head` as the sentences write it. `scripts_guess`, on some items: spellings the head may have in the other script, a guess only: never a reason for a meaning."}
 
 
-def write(code, b):
+def write(code, b, size=BAND):
     dbs = owndbs(code)
-    hs = heads(code, b)
+    hs = heads(code, b, size)
     if b >= RESOLVE_FROM.get(code, 1):          # the own entry through the one resolver (lib/resolve.py)
         import resolve
         ws = sorted({w for h in hs for w in [h["head"]] + h["forms"][:3]})
@@ -403,4 +404,4 @@ def carry_build(code, b):
 if __name__ == "__main__":
     use(sys.argv[2])
     {"write": write, "check": check, "score": score, "carry": carry_build,
-     "recheck": lambda c, b: check(c, b, True)}[sys.argv[1]](sys.argv[2], int(sys.argv[3]))
+     "recheck": lambda c, b: check(c, b, True)}[sys.argv[1]](sys.argv[2], int(sys.argv[3]), *map(int, sys.argv[4:5]))

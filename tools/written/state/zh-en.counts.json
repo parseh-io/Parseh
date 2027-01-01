@@ -293,6 +293,115 @@
    "log": "zh gap list 4024 alignment 4024 pilot 0 pilot units 0 closed-class noise set aside 170 dict-silent 0",
    "engine_note": "the engine of 85dcbccc; what differs from zh-20270101-1124 is the count itself: the second English key and the cuts set aside (the steps). zh.moe was not in the folder.",
    "against_the_count_before": "1701 heads over the ruler, 2,047 before. The second English key took off 310 of the raw list's heads with 5 gaps or more (40 drawn and read: each one's meaning is in its dictionary line); the cuts took off 102 (all read: about ten are words, which keep their dictionary lines)."
+  },
+  {
+   "id": "zh-20270101-1158",
+   "made": "2027-01-01T11:58+01:00",
+   "engine_commit": "e52adb6bf097a7038e261d8d553382c455d00582",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 224
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-zhs.xml.gz",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 11262
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 78106
+    }
+   ],
+   "left_out": [],
+   "pairs": 89592,
+   "heads": 3395,
+   "list_sha256": "17a9692938aaae12a41fa80ed2c518f43cbe3c645e74630c78e6d05ee35b9269",
+   "dictionaries": [
+    {
+     "name": "zh.db",
+     "bytes": 67276800,
+     "sha256": "68d279c499ace17504bd12ff2bc9830589bc55ba778e5191cec808a41a591f34",
+     "modified": "2027-01-01T11:17+01:00"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "zh.own.wiktionary.db",
+     "bytes": 52625408,
+     "sha256": "010e1e97c041eb6ec3b157384e3e170e1869d583b516311b698856aee329d381",
+     "modified": "2027-01-01T11:17+01:00"
+    }
+   ],
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "English words met by the English dictionary's forms (keys.ekeys)"
+    },
+    {
+     "step": "a headword that is another word's form tested against both, counted where its sentences mean it",
+     "changed": 0
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 169
+    },
+    {
+     "step": "grammar",
+     "removed": 197
+    },
+    {
+     "step": "joined",
+     "removed": 35
+    },
+    {
+     "step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the other word's meaning, the head's own in under a fifth of its uses",
+     "removed": 141
+    },
+    {
+     "step": "twins",
+     "merged": 308,
+     "scripts": {
+      "met in both": 308,
+      "paired": 1382,
+      "a guess": 275,
+      "the same in both, or none known": 1430
+     }
+    }
+   ],
+   "band_end_gaps": [
+    20,
+    11,
+    8,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ]
   }
  ]
 }

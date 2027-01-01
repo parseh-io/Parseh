@@ -283,12 +283,12 @@
   "heads_considered": 1800,
   "bands": 6,
   "ruler_on_newest_count": {
-   "count": "zh-20270101-1134",
+   "count": "zh-20270101-1158",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 0,
-  "finished_on_newest_count": true,
+  "frontier_heads_above_the_ruler": 35,
+  "finished_on_newest_count": false,
   "note": "In work (a0.8.11): bands to the ruler."
  },
  "status": {
@@ -298,7 +298,8 @@
  "counts": [
   "zh-20261225-0941",
   "zh-20270101-1124",
-  "zh-20270101-1134"
+  "zh-20270101-1134",
+  "zh-20270101-1158"
  ],
  "totals": {
   "kept_or_mended": 747,
@@ -310,7 +311,7 @@
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "a22e394ccaceb1cb3c5a4966f8fbcbd953dad44d240c0084bebb5bfe84e71a02"
+   "sha256": "8007659b5119931c9502f4f0e807ba248196999dd847a7cff335ce0c665fd4fa"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",
