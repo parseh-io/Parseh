@@ -1334,6 +1334,9 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
 ### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
 
 `lib/wordalign.py`, used by `_Builder.align_pass` / `aligned_for` and `wordsense.find` / `assign`.
+A language written without spaces reads its pairs' words from `tok` 900 pairs at a time (a0.8.11): `tok` has no index by
+pair, and one reading a pair was the whole table each time (Japanese: 150,000 pairs, 2.2 million rows; the alignment took
+hours, now 75 s). Test: tests/test_words_build_reads.py.
 IBM Model 1 trained by EM in both directions over each word's best `TRAIN_PER_WORD` (8) pairs,
 seeded by the dictionary (a compound's base word's gloss seeds it too); a link both directions agree
 on, grown to neighbouring gloss words, then any word left unlinked takes its likeliest free gloss

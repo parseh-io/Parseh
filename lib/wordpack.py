@@ -1705,6 +1705,8 @@ class _Builder:
                     retok[pid] = s2
         c.executemany("UPDATE temp.%s SET src = ?, dst = ? WHERE id = ?" % table, fixes)
         c.executemany("UPDATE temp.%s SET grp = ? WHERE id = ?" % table, regroup)
+        if retok:
+            c.execute("CREATE INDEX temp.tok_pair ON tok(pair_id)")     # (else each of them reads the whole table)
         for pid, text in retok.items():
             old = [w for (w,) in c.execute("SELECT word FROM temp.tok WHERE pair_id = ? ORDER BY rowid", (pid,))]
             new = self.words_of(text)
@@ -4988,14 +4990,19 @@ class _Builder:
         for k in range(0, len(ids), 900):
             self.check()
             chunk = ids[k:k + 900]
+            words_of = {}
+            if not spaced:
+                # (the chunk's words in one reading: `tok` has no index by pair, and one reading a pair was the whole
+                # table, 2.2 million rows, for each of Japanese's 150,000: hours)
+                for pid, f in self.c.execute("SELECT pair_id, word FROM tok WHERE pair_id IN (%s) ORDER BY rowid" % (
+                        ",".join("?" * len(chunk))), chunk):
+                    words_of.setdefault(pid, []).append(f)
             for pid, src, dst in self.c.execute("SELECT id, src, dst FROM pair WHERE id IN (%s)" % (
                     ",".join("?" * len(chunk))), chunk):
                 if spaced:
                     keys = list(dict.fromkeys(self.align_keys(self.sent_toks(src))))
                 else:
-                    first, cnt = chosen[pid]
-                    keys = [fk.get(f, f) for f in self.joined(pid, [f for (f,) in self.c.execute(
-                        "SELECT word FROM tok WHERE pair_id = ?", (pid,))])]
+                    keys = [fk.get(f, f) for f in self.joined(pid, words_of.get(pid, []))]
                 model.add(keys, [key for _s, key in self.gx.tokens(dst)])
         direct = len(model.pairs)
         if RULE_ALIGN_PIVOTS and self.pivots:
