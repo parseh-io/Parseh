@@ -46,12 +46,13 @@
  },
  {
   "in": "page/words.mjs",
-  "test": "words: a pack behind its shelf",
+  "test": "words: an older pack whose books changed since",
   "file": "lib/wordjobs.py",
-  "from": "            return \"your books and videos changed after the pack was built (%s)\" % \", \".join(",
-  "to": "            return \"your books and videos changeq after the pack was built (%s)\" % \", \".join(",
+  "from": "    if old:\n        # BUILT BY OLDER RULES",
+  "to": "    if meta.get(\"shelf_read\"):\n        return \"your books and videos changed after the pack was built\"\n    if old:\n        # BUILT BY OLDER RULES",
   "reddens": [
-   "a pack whose shelf moved is behind and names the video"
+   "an older pack whose books changed since is not behind",
+   "and nothing asks for a build because of them"
   ]
  },
  {
