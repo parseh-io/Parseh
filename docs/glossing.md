@@ -1548,7 +1548,8 @@ WordChoice for a span.
   itself (also, why: `meant_alone` in the learner's language's row) counts as said where the translation has it; an
   English comparative is said by its adjective. Read blind, what changed beside a0.8.11's written entries, on sentences
   the rule was not made on (160 ar, 180 tr/hi/ja with one translator; 149 fa/ar/tr with two): 21 chunks, 17 better, 3
-  worse, 1 the same; wrong notes 19 → 7, and it rose in none. Most of it is Arabic (11 better, 2 worse; 12 → 3).
+  worse, 1 the same; wrong notes 19 → 7, and it rose in none. Most of it is Arabic (11 better, 2 worse; 12 → 3). Read again on 360 fresh
+  Persian and Arabic sentences drawn by chance (one translator): 13 chunks changed, 11 better, 2 worse, wrong 14 → 5.
   `READINGS = False` turns it off. Tests: `tests/smart/fn/glosses-readings.py`.
 - A sense whose label is in `STALE` loses to any other.
 - **The translator and the sentence model** (`lib/glosstranslate.py`). Only a translator that runs on the computer is
