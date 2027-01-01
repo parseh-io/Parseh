@@ -632,6 +632,8 @@ def state(code, gloss, now=None, where=None):
     # source, licence and sizes from the measured tables (no request), and the card's words; None for a pair with
     # English, on a device, and before the sentences are here (the note under "Get the sentences" says it then)
     out["bridge_plan"] = bridge_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    import wordpace
+    out["build_time"] = wordpace.view(code, gloss) if cs.get("installed") and not out["device"] else None
     out["corpus_note"] = "" if cs.get("installed") or out["device"] else _corpus_note(code, gloss)
     out["sentmodel"] = None if out["device"] else sentmodel_view(code, gloss)
     out["analysis"] = None if out["device"] else analysis_view(code)
@@ -969,7 +971,12 @@ def _build_work(t, code, gloss, resumed=False):
     kw = {"missing": bridge["missing"]} if bridge["missing"] else {}
     if not wordstore.settings(code, gloss).get("sentence_model", True):
         kw["sentence_model"] = False
+    # HOW LONG IT TOOK is kept for the next time (a0.8.11, lib/wordpace.py): the build alone, without what was fetched
+    import wordpace
+    sig, pairs, began = wordpace.signature(code, gloss, *wordpace.parts_here(code, gloss)), \
+        wordpace.pairs_here(code, gloss), time.monotonic()
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel, **kw)
+    wordpace.note(sig, time.monotonic() - began, pairs)
     # the pieces wordpack does not name itself (the gloss language's dictionary) get their line in meta `bridge`
     wordbridge.record(path, code, gloss, bridge["missing"])
     # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --

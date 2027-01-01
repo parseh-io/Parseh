@@ -3005,6 +3005,15 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/smart/page/words.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
+### How long a build takes (a0.8.11; `lib/wordpace.py`)
+
+Above **Build the practice pack** and **Build it again** the card says how long it takes: as the last build of this very pack
+took on this computer, with the same parts (the sentence model, the analyzer, a dictionary), by as many more or fewer
+sentences as there are now. Where none was timed, or the sentences are over twice or under half what they were, it says
+that the time is not known yet: another pack's pace would be a guess (the public Hindi and Persian collections have 8,661
+and 8,514 usable pairs, and Persian's build takes about four times as long). Only the build is timed, not what is fetched
+first; a build that was stopped or failed leaves no time. Kept with glossing's paces in `config/glosspace.json`, never synced.
+
 ### A pair with few sentences says so (4 December 2026; brief after the second evaluation, workstream 4)
 
 `wordspage.few_sentences(bands)` reads the pack's meta `bands` (per level `words` and `usable`: the words with
