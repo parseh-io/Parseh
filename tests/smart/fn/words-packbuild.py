@@ -86,6 +86,9 @@ def _(t):
     for kind, names in pb.RECIPES.items():
         for n in names:
             t.ok(os.path.exists(os.path.join(pb.LIB, n)), "the code of %s is at lib/%s" % (kind, n))
+    late = [(c, g) for c, g in pb.pairs() if ids(c, g).index("dictionary:%s" % languages.get(c).key)
+            > next(i for i, x in enumerate(ids(c, g)) if x.startswith("sentences:"))]
+    t.eq(late, [], "the dictionary of what is taught comes before its sentences: it cuts those written without spaces")
     kinds = {p["kind"] for c, g in pb.pairs() for p in pb._pieces(c, g)}
     t.eq(kinds - set(pb.RECIPES), set(), "every kind of piece has its recipe")
 

@@ -224,16 +224,18 @@ def _pieces(code, gloss, without=()):
     def add(pid, kind, title, files, here, plan, get, licence, **more):
         out.append(dict({"id": pid, "kind": kind, "title": title, "files": files, "here": bool(here), "plan": plan,
                          "get": get, "licence": licence}, **more))
-    path = corpus.path_for(code, gloss)
-    add("sentences:%s-%s" % (L.key, G.code), "sentences", "the sentences", [path], os.path.isfile(path),
-        lambda: getcorpus.plan(code, gloss),
-        lambda p: getcorpus.build(code, gloss, say=say, progress=p), "each collection's own")
+    # the dictionaries first: the sentences of a language written without spaces are cut into words by its dictionary, and
+    # refused without it (getcorpus.build)
     # a variety has its own dictionary and its language's (lib/lookup.py _with_variety)
     for key in dict.fromkeys((L.key, L.code, G.code)):
         p_ = lookup.path_for(key)
         add("dictionary:%s" % key, "dictionary", "the dictionary of %s" % languages.get_or_default(key).name, [p_],
             os.path.isfile(p_), lambda key=key: getdict.plan(key),
             lambda p, key=key: getdict.build(key, say=say, progress=p), "CC BY-SA 4.0")
+    path = corpus.path_for(code, gloss)
+    add("sentences:%s-%s" % (L.key, G.code), "sentences", "the sentences", [path], os.path.isfile(path),
+        lambda: getcorpus.plan(code, gloss),
+        lambda p: getcorpus.build(code, gloss, say=say, progress=p), "each collection's own")
     wants = wants_list(code, gloss)
     if wants is not False:
         files = [getfreq.path_for(code), getfreq.meta_for(code)]
