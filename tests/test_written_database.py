@@ -13,6 +13,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools", "written")
@@ -54,10 +55,16 @@ class Bookkeeping(unittest.TestCase):
                 self.assertEqual(kept - rows, collections.Counter(), "kept heads with no row")
 
     def test_no_head_considered_twice(self):
-        for code, _rec, L, _D, _F, _cs in self.each():
-            dup = [h for h, n in collections.Counter(r["head"] for r in L).items() if n > 1]
+        """but one the record names as asked again: its first entry was kept, and stays"""
+        for code, rec, L, _D, _F, _cs in self.each():
+            more = [(h, b["band"]) for b in rec["bands"] for h in b.get("asked_again", ())]
+            first = {r["head"]: r for r in L if (r["head"], int(r["band"])) not in more}
             with self.subTest(code=code):
-                self.assertEqual(dup, [])
+                self.assertEqual([h for h, n in collections.Counter(r["head"] for r in L).items() if n > 1 + (h in dict(more))], [])
+                self.assertEqual(len(more), len(dict(more)), "asked a third time")
+                # (or went since, unreleased, because another row of its word says all it said: takeout.py --repeats)
+                self.assertEqual([h for h, _b in more if first[h]["fate"] not in ("kept", "mended") and
+                                  not first[h]["fate"].startswith("taken out: repeats ")], [])
 
     def test_record_sums_are_the_ledgers(self):
         for code, rec, L, D, _F, _cs in self.each():
@@ -74,6 +81,7 @@ class Bookkeeping(unittest.TestCase):
                     self.assertEqual(b["no_verdict"], fates["no verdict"], "band %d" % b["band"])
                     self.assertEqual(sum(b["thrown"].values()), sum(v for k, v in fates.items() if k.startswith("thrown")))
                     self.assertEqual(sum(b["skipped"].values()), sum(v for k, v in fates.items() if k.startswith("skipped")))
+                    self.assertEqual(b.get("taken_out_since", 0), sum(v for k, v in fates.items() if k.startswith("taken out")))
 
     def test_ledger_rows_name_a_recorded_count(self):
         for code, _rec, L, _D, _F, cs in self.each():
@@ -102,6 +110,36 @@ class Bookkeeping(unittest.TestCase):
                 self.assertEqual(st["finished_on_newest_count"], above == 0)
                 if above or st["bands"] != want:
                     self.assertTrue(st.get("note"), "a stop elsewhere than the ruler says why in the record")
+
+
+class TheListOfChinese(unittest.TestCase):
+    """what makes a head a gap that is none: a word cut in the wrong place, two spellings held to be one word on a guess
+    (an English word its own form does not meet: test_written_keys.py)"""
+
+    def setUp(self):
+        sys.path.insert(0, TOOLS)
+
+    def test_a_cut_is_set_aside_and_a_word_is_not(self):
+        import clean
+        h = lambda w, gaps, occ, cut: {"head": w, "gaps": gaps, "occ": occ, "cut_gaps": cut, "forms": [w], "examples": []}  # noqa: E731
+        with mock.patch.object(clean, "entries_of", lambda code: {"我每", "只要", "把握", "每", "我"}), \
+                mock.patch.object(clean, "grammar_words", lambda code: set()):
+            got, _steps = clean.clean("zh", [h("我每", 116, 116, 112), h("只要", 46, 60, 40), h("把握", 20, 20, 3), h("早点", 20, 20, 20)])
+        # (早点 "early" is a word read and named, common.NOT_CUTS: its dictionary line says only "light breakfast")
+        self.assertEqual([x["head"] for x in got], ["只要", "把握", "早点"])
+
+    def test_the_other_script_only_where_it_is_sure(self):
+        import letters
+        import scripts
+        said = {"喜欢": [("喜歡", "the traditional spelling of 喜欢")],
+                "发": [("發", "script: the traditional spelling, one of several: 发: 發 髮"),
+                      ("髮", "script: the traditional spelling, one of several: 发: 發 髮")],
+                "關係": [("關系", "script: the traditional spelling"), ("关系", "the simplified spelling of 關係")]}
+        with mock.patch.object(letters, "variants", lambda code, w: said.get(w, [])):
+            self.assertEqual(scripts.of("喜欢"), {"scripts": {"traditional": "喜歡", "simplified": "喜欢"}})
+            self.assertEqual(scripts.of("发"), {"scripts_guess": ["發", "髮"]})
+            self.assertEqual(scripts.of("關係"), {"scripts": {"traditional": "關係", "simplified": "关系"}})
+            self.assertEqual(scripts.of("人"), {})
 
 
 class Recount(unittest.TestCase):
@@ -167,6 +205,48 @@ class Recount(unittest.TestCase):
         self.assertEqual(int(F[50]["rank"]), 50 + (300 - 10) + 1)   # h300 at its rank in the NEW count
         with self.assertRaises(SystemExit):                        # a count is never recorded twice
             self.clean.register("xx", {"pairs": 1200, "steps": []}, new, [], made="2026-12-26T09:00+01:00")
+
+    def test_what_the_cleaning_said_of_a_head_comes_back_with_it(self):
+        """Japanese cut_note, Chinese scripts: kept in the frontier, given back when the band is cut, and still there
+        after a band is taken in; a list without any keeps its file as it was"""
+        def header():
+            with open(os.path.join(self.tmp, "STATE", "xx-en.frontier.tsv"), encoding="utf-8") as f:
+                return f.readline().rstrip("\n").split("\t")
+        self.assertEqual(header(), self.ledger.FRONTIER_COLS)
+        two = {"traditional": "網絡", "simplified": "网络"}
+        new = [{"head": "网络", "gaps": 90, "occ": 100, "forms": ["网络"], "examples": [], "scripts": two},
+               {"head": "ねん", "gaps": 80, "occ": 100, "forms": [], "examples": [], "cut_note": "a cut"},
+               {"head": "n3", "gaps": 70, "occ": 100, "forms": [], "examples": []}]
+        self.clean.register("xx", {"pairs": 1200, "steps": []}, new, [], made="2026-12-27T09:00+01:00")
+        self.assertEqual(header(), self.ledger.FRONTIER_COLS + ["facts"])
+        L = {h["head"]: h for h in self.ledger.newest_count("xx")[1]}
+        self.assertEqual((L["网络"]["scripts"], L["ねん"]["cut_note"]), (two, "a cut"))
+        self.assertFalse({"scripts", "cut_note"} & set(L["n3"]))
+        self.ledger.set_band("xx", 2, [{"count": "xx-20261227-0900", "rank": 1, "head": "网络", "gaps": 90, "occ": 100, "band": 2,
+                                        "fate": "kept", "entry_head": "网络"}])
+        L = {h["head"]: h for h in self.ledger.newest_count("xx")[1]}
+        self.assertEqual((sorted(L), L["ねん"]["cut_note"]), (["n3", "ねん"], "a cut"))
+
+    def test_the_own_dictionary_s_senses_are_never_the_bilingual_s(self):
+        """a writer and a checker are told what the two-language dictionary gives; the language's own dictionary's words
+        reach them as `own_dictionary`, and nowhere else"""
+        import bands
+        said = [{"origin": "bilingual", "definition": "work", "equivalents": [{"text": "work"}], "pos": "noun"},
+                {"origin": "own", "definition": "کوشش", "equivalents": [], "pos": "noun"},
+                {"origin": "en", "definition": "job", "equivalents": [{"text": "job"}], "pos": "noun"}]
+        with mock.patch.object(bands.glosslexicon, "senses", lambda code, gloss, w: said):
+            self.assertEqual([x["definition"] for x in bands.bilingual("fa", ["کار"])], ["work", "job"])
+
+
+class Forms(unittest.TestCase):
+    def test_an_expression_s_forms_come_back_whole(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools", "written"))
+        try:
+            import ledger
+        finally:
+            sys.path.pop(0)
+        for forms in (["en línia", "en línies"], ["en solitari"], ["cop", "cops"], []):
+            self.assertEqual(ledger.split_forms(ledger.join_forms(forms)), forms)
 
 
 if __name__ == "__main__":

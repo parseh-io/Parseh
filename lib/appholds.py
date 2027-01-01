@@ -69,6 +69,52 @@ def href_of(owner):
     return ""
 
 
+# ------------------------------------------------------------------ a list shown once it is in order
+WAIT = 2000                      # ms: after this the list is shown as it stands, whatever became of the scripts
+_LISTS = re.compile(r"/(?:m/books/|m/videos/(?:(?!add/)[^/]+/)?|studio/|exercises/|words/)")
+_HIDES = ".m-shelf,.tb-shelf,.tb-bar,#cards,#deck-cards,.wd-langs"
+
+
+def waiting(path):
+    """What the head of a page with a list carries on a device that has a paired computer; "" elsewhere (a0.8.11).
+
+    The list was in sight from the first paint, and was put in groups with the computer's things 200 to 400 ms later:
+    a finger that came down in between pressed something else.  So it is sent out of sight, its room kept, with a quiet
+    word in its place if that lasts, and lib/appholds.js shows it in the step that groups it.  The page carries the
+    whole of it: its own script hides the list and shows it again after WAIT by its own timer, so a page whose
+    other scripts never come, or whose questions are never answered, has the device's own list all the same.
+
+    The decks and the Words as the last launch knew them (lib/lastknown.py) are in sight at once all the same, faded:
+    they cannot be pressed, so nothing goes from under a finger.  After WAIT the Words' can.
+
+    A finger that is down when the list appears presses nothing of it (`early`): it came down on an empty page."""
+    if not _LISTS.fullmatch(path):
+        return ""
+    names = [p.get("name") or "your computer" for p in _partners()]
+    if not names:
+        return ""
+    say = "".join(c if c.isalnum() or c == " " else "\\%06x" % ord(c)
+                  for c in "Putting together what is here and what is on %s\u2026" % names[0])
+    # (the two sheets that lib/appbridge.js asks for by itself, here where nothing is painted before they are in: they give
+    # the cards their height)
+    return ("""%(sheets)s
+<style>html[data-ah-wait] :is(%(hides)s){visibility:hidden!important;position:relative}
+html[data-ah-wait] :is(#deck-cards[data-last-known],[data-was-known] .wd-langs){visibility:visible!important;pointer-events:none}
+html[data-ah-wait] :is(#deck-cards[data-last-known],[data-was-known] .wd-langs)::before{content:none!important}
+html[data-ah-wait] :is(main .parseh-langs,.shelf-find,.m-empty,main .empty){visibility:hidden!important}
+html[data-ah-wait] :is(.m-shelf,#cards,#deck-cards,.wd-langs)::before{content:"%(say)s";visibility:visible;position:absolute;top:12px;left:4px;right:4px;
+font-size:15px;line-height:1.4;opacity:0;animation:ah-wait .2s .5s forwards}
+@keyframes ah-wait{to{opacity:.75}}</style>
+<script>(function(h){h.setAttribute('data-ah-wait','');var W=window.ParsehShelfWait={on:true,end:function(){if(W.on){W.on=false;
+early=down;h.removeAttribute('data-ah-wait')}}},down=0,early=0;setTimeout(W.end,%(ms)d);
+addEventListener('pointerdown',function(){down=1;early=0},true);
+['pointerup','pointercancel'].forEach(function(e){addEventListener(e,function(){down=0;setTimeout(function(){early=0},400)},true)});
+['click','contextmenu'].forEach(function(e){addEventListener(e,function(v){if(early&&v.target.closest&&v.target.closest('%(hides)s')){
+v.preventDefault();v.stopImmediatePropagation()}},true)})})(document.documentElement)</script>
+""" % {"sheets": "" if path == "/words/" else '<link rel="stylesheet" href="/lib/appshelf.css"><link rel="stylesheet" href="/lib/appholds.css">',
+       "hides": _HIDES, "say": say, "ms": WAIT})
+
+
 # ------------------------------------------------------------------ the shelves
 def _channel_slug(name):
     """The slug of a video's channel, as /m/videos/<slug>/ spells it (ytpages.channel_slug); "" when the partner

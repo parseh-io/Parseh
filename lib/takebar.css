@@ -34,7 +34,7 @@
             text-decoration: underline; cursor: pointer; }
 .tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--tb-accent); color: var(--tb-on); font: inherit;
               font-weight: 600; font-size: 1.02rem; padding: 0 1rem; cursor: pointer;
-              margin-bottom: env(safe-area-inset-bottom, 0px); }
+              margin-bottom: var(--dk-safe-b, 0px); }
 .tb-tasks:empty { display: none; }
 
 /* the list: one column on a phone, two from a tablet upright, three sideways; the headings across */
@@ -89,6 +89,15 @@ a.tb-sub::after { content: ' ›'; }
            color: var(--tb-ink); display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: .95rem; }
 .tb-note[hidden] { display: none; }
 .tb-note .tb-clear { min-height: 48px; }
+/* a0.8.11: the row under the chips keeps its height, and what comes to be said while the list stands before the person lies
+   over the count, in the same room: no card moves (lib/takebar.js drawNote) */
+.tb-line { position: relative; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
+.tb-notetext { min-width: 0; }
+.tb-note.tb-quiet { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 0; flex-wrap: nowrap; z-index: 1; }
+.tb-quiet .tb-notetext { flex: 1 1 auto; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+                         line-clamp: 2; overflow: hidden; }
+.tb-quiet .tb-clear { flex: 0 0 auto; padding-right: 0; }
+.tb-note.tb-quiet:not([hidden]) ~ .tb-said { visibility: hidden; }
 /* review 7: a page with the floating Add keeps room under its list, so the last card's Take can come out from under it */
 body:has(.dk-fab) .tb-list.tb-list { padding-bottom: calc(88px + var(--dk-safe-b, 0px)); }
 /* review 9: the studio's own count under its list ("2 documents", the documents here) stands down: the bar's line says it */

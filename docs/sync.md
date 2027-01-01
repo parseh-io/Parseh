@@ -150,6 +150,7 @@ and an untouched one is deleted there too.
 | `sets/<id>.json` (a set of your own: its name; a0.8.4) | `wordstore.make_set`, `rename_set`, `delete_set` | **a set of your own in Words** · `wordset:<pair>/<id>` | choice (the newest name wins); its deletion against a word put in it on the other side brings the set back whole |
 | `sets/<id>/<file>.json` (a word in a set, the order it was put in) | `wordstore.put_in_set`, `remove_from_set` | **a word in a set of your own in Words** · `wordsetword:<pair>/<id>/<file>` | choice; a removal is a deletion every partner takes; owned by its set (`owner_of`) |
 | `sentences/<id>.json` (a sentence of your own, its translation and its words' ties; a0.8.5) | `lib/wordsentences.py` `save`, `delete`, `delete_all` | **a sentence of your own in Words** · `wordsent:<pair>/<id>` | choice (the newest change wins); a change on one side beats its deletion on the other |
+| `meanings/<file>.json` (a meaning of the pack an AI assistant's review corrected or kept, or the correction taken back; a0.8.11) | `lib/wordfixes.py` `save`, `take_back` | **a corrected meaning in Words** · `wordmean:<pair>/<file>` | choice (the newest change wins); taking a correction back is a state of the file, never its deletion |
 | anything else in a pair's folder | — | — | never |
 | `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device or another computer beside the change log, as builds are ("Practice packs ride the pull", below) |
 
@@ -176,6 +177,13 @@ sentence. "On this device only" is `change_quietly`, as for a set. A word of his
 schedule. The title names the sentence: "Words, Italian–English: your sentence «Il cane dorme sul divano.»" (60
 characters at most). Tested through the real exchange in `tests/test_sync_words_sentences.py`.
 
+#### A corrected meaning (a0.8.11)
+
+docs/words.md "A meaning corrected" says what the person sees. The pack is no unit, so a correction is kept beside it,
+a file a meaning, named by the word's key and the meaning as the pack folds it: every install that has the word with
+that meaning shows the correction, whoever built its pack. The title names the word and what it says now: "Words,
+Hindi–English: the meaning of धरना (to put)". An older Parseh has no such unit: it keeps nothing of it and shows the pack's.
+
 #### A reset, a forgotten word, and bringing them back (a0.8.4)
 
 docs/words.md "Your words, forgetting a word, resetting a pair" says what the person sees; here, what travels.
@@ -198,6 +206,17 @@ Tested through the real exchange between two installs in `tests/test_sync_words_
   deletion, takes the file back as the newer version. A word that has a schedule with an answer now (studied again
   here or on a partner since) is left as it is. The placement marker comes back, and the `reset` mark goes, as a
   change of `pair.json`, unless a placement test was taken since.
+
+#### A backup put back, an export taken in (a0.8.11)
+
+docs/words-files.md. Both write the door's own files and touch them, so each is an ordinary change of its unit: a word
+the backup brings back is a change of its `wordprog`, one it has not is a deletion, and the partner takes either as it
+takes any change of a unit it has not changed since. A word answered on the partner since the two last agreed keeps
+that answer (the newest answer wins), and the page says so before the button is pressed. Two computers of one person
+that take in the same export write the same files by the same names (ids are made from what a thing is). What was there
+before a put-back, `words/saved/*.zip`, is no unit: it stays where it was made. What sync brings while a backup is
+put back waits for it, and is then judged against what the backup left. Tested in `tests/smart/fn/words-backup.py` and
+`words-restore.py`.
 
 #### On this device only, for a word or a pair (a0.8.4)
 
@@ -484,12 +503,16 @@ keep(token) -> bool                   # renew the lease (LEASE = 120 s); False: 
 close_editor(token) -> uid | None
 on_close(callback)                    # callback(uid) when the last editor lets go (lane C: a waiting change becomes a choice)
 editing(uid) -> [holders], writing(uid) -> bool, state(uid)
-with sync_write(uid): ...             # Busy when an editor holds it; for a book or a video it also holds the route's pathlock
+with sync_write(uid): ...             # Busy when an editor holds it; for a book or a video it also holds the route's pathlock,
+                                      # for a thing of the Words or a text its store's own lock (store_lock(uid), a0.8.11)
 ```
 
 The editors that take a lease are the studio editor, a transcript's editor, a
 note, an exercise's form and a deck's options. The pages and routes that open and
-renew leases are lane E's work. The locks are in-process, like `lib/pathlock.py`.
+renew leases are lane E's work. The leases are in-process, like `lib/pathlock.py`; `store_lock` is
+`lib/onewriter.py`'s, so an answer, or a backup put back, by this Parseh or another on the folder never falls between
+what sync read and what it writes. Whoever holds several units of the Words at once has them of one pair; only a
+backup takes several pairs' locks, in the order of their names.
 
 ### `lib/synckeep.py`: undo for one day, and the diff files
 
@@ -1120,8 +1143,11 @@ offers **Take <partner>'s version** (`take_version`: `Pull.take(force=True,
 why="newer")` under the partner's lock, this computer's kept for a day) or
 **Keep editing this one** (the next sync's newest change wins).
 
-The ops, on lane A's router: `rules.when {units}` → `{rows: {uid: {at, hash,
-deleted, vv}}}` (`vv` since a0.8.0), `rules.outbox {upto}`. The old ops
+The ops, on lane A's router: `rules.when {units, prefix}` → `{rows: {uid: {at, hash,
+deleted, vv}}, prefix}` (`vv` since a0.8.0; `prefix` since a0.8.11: every unit there whose
+name begins so, named or not, at most 50,000; an older Parseh ignores it and does not repeat
+it), `rules.outbox {upto}`. `newer_there(prefix)` asks every partner so, and says what each
+has newer (the Words, before a backup is put back). The old ops
 `rules.decided`, `rules.ask`, `rules.answer` and `rules.drop` still answer an
 older partner, harmlessly: nothing is recorded, nothing is asked.
 
@@ -1289,11 +1315,13 @@ that cannot says why. It asks `POST /__jobs/where {kind, args}`:
 
 ```
 {"ok", "kind", "send", "app", "here": {id: "here", name, label, can, why, has, time} | null,
- "computers": [{id, name, can: true|false|null, reachable, why, has, time}],
+ "computers": [{id, name, can: true|false|null, reachable, why, has, lacks, time}],
  "chosen": "here" | id | null, "lost": why the last choice is not taken, "kept", "off", "off_link"}
 ```
 
-`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `time` is that computer's own
+`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `lacks` (a0.8.11) the own
+dictionaries of the pair's two languages that it could have and has not (*without the Persian dictionary in Persian*), from
+its capability `own_missing`, "" where an older Parseh says nothing of them; `time` is that computer's own
 measured pace for the pair (the capability `gloss_pace`, only what was timed with the parts installed now), and *not
 timed yet on <name>* where nothing was measured: no number is made up. Other kinds have no time. Asked from another
 device's browser, `label` is the computer's name, since "this computer" would be the wrong one there. A page with
@@ -1383,7 +1411,7 @@ its transcription moves, and the chosen computer's line says so before the press
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
 | `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters; none where it is only asked which computer can: a job without one is refused); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
 | `gloss` | `surface`: book / video, or (a0.8.7, part B) text / sentences: a text's unit `text:<folder>/<id>`, or `sentences` with a `source` (`dictionary:<entry id>`) and no unit, glossed into the computer's sentence store by `texts.gloss_sentences` and back by sync as `textsent` units; `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
-| `review` | `do`: `prepare` / `take`; `surface`: book / video / text (their unit) or entry (`where`, `headword`, `sentences`: the computer reviews the entry the sender showed, told by its headword and sentences, never by its row's number, `glossreview.sent_entry`); a text's and an entry's `prepare` brings its `records`, the glosses (a0.8.8); `share` or `count`, `level` and `older` (a0.8.8), `part`, `replace` | `reviews`: 2 on every install but the app (`true` at a0.8.7, which knows the level `doubted` alone and is sent no other, nor an entry: it would take its own row of that number) | `glossreview.prepare` or `take` on that computer: the result is the folder, the request and the counts, or what was changed; the glosses go back by the exchange, a book's reader as the job's files (`docs/glossing.md`) |
+| `review` | `do`: `prepare` / `take`; `surface`: book / video / text (their unit), deck (`where`: the pair; the computer reads its own pack, and the corrections come by the exchange as `wordmean` units; a0.8.11) or entry (`where`, `headword`, `sentences`: the computer reviews the entry the sender showed, told by its headword and sentences, never by its row's number, `glossreview.sent_entry`); a text's and an entry's `prepare` brings its `records`, the glosses (a0.8.8); `share` or `count`, `level` and `older` (a0.8.8), `part`, `replace` | `reviews`: 3 on every install but the app (2 from a0.8.8 to a0.8.10, which know no deck and are sent none; `true` at a0.8.7, which knows the level `doubted` alone and is sent no other, nor an entry: it would take its own row of that number) | `glossreview.prepare` or `take` on that computer: the result is the folder, the request and the counts, or what was changed; the glosses go back by the exchange, a book's reader as the job's files (`docs/glossing.md`) |
 | `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
 
 **Who sends a `gloss` job.** The reader's sheet and the player's panel, on Parseh's way: a device in the app mode
@@ -1426,9 +1454,14 @@ handled apart from the rest:
 
 **`choose` (a0.8.7) is the other quick kind:** what Parseh itself chose for a chunk's words, or for a word tapped in a
 Words sentence (`glosspage.here`), read for a device by a computer whose capabilities say `choose` and the pair under
-`gloss`.  The door does not hand the page a job: `syncjobs.ask_now(kind, args, lacks, deadline)` asks the first
-computer that can, waits inside the page's own request, and empties the record as it returns -> `(result, None)` or
-`(None, why in words)`.
+`gloss`.  Since a0.8.11 it is a job only towards an older Parseh: `syncjobs.choose_now(q, lacks, deadline)` asks the first
+computer that can by ONE CALL, `jobs.choose`, and the next where one is silent or refuses, inside the page's own request
+-> `(result, None)` or `(None, why in words)`.  A computer whose capabilities do not say `choose_now` is asked by the quick
+job (`ask_now`), whose record is emptied as it returns.
+
+**No sentence of a quick job is ever in `jobs.json`** (a0.8.11), on either side: `_save` writes such a record without its
+text and without its answer, which are held in memory alone (`_written`). So a restart ends it: the asker's is cancelled,
+and the one working on it answers `unknown`, as for any job it lost.
 
 ### The ops (registered through `syncroutes.register`)
 
@@ -1438,6 +1471,8 @@ jobs.offer  {"job": {id, kind, title, args, unit, unit_hash, asked_by_name}}
                                             -> {"ok", "taken", "name"?, "why"?, "retry"?}
 jobs.read   {"code","text","at","len"}      -> {"ok", "reading", "why", "token", "name"}: a word read in its
                                               sentence by this computer's analyzer (docs/dictionary.md); no job
+jobs.choose {"q": glosspage.here's question} -> {"ok", "result"}: what this computer chooses for a chunk's words (a0.8.11);
+                                              no job
 jobs.state  {"id"}                          -> {"ok", "state": running|done|failed|cancelled|unknown,
                                                 "say", "reason", "result"?, "outputs"? [{inner, sha, size}]}
 jobs.blob   {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes
@@ -1463,6 +1498,8 @@ capabilities(partner_id=None) -> {"whisper": [models], "latex": bool, "aligners"
         "send_only": bool, "known": bool,
         "translate": ["it-en", ...],   # the directions a translator that runs on it reads (a0.8.3)
         "gloss": {"fa-en": ["dictionary", "analyzer"], ...},   # the pairs Parseh glosses there, with the levels (a0.8.7)
+        "own_missing": ["fa", ...],   # the languages whose own dictionary it could have and has not (a0.8.11)
+        "choose": bool, "choose_now": bool,   # says what it would choose for a word; and in the call itself (a0.8.11)
         "gloss_count": ["fa-en", ...]}   # the pairs whose meanings it can count (a0.8.7)
         # None = this computer, worked out from what Settings has installed; a partner's = what it last said
 jobs() -> [{"id", "kind", "title", "state", "asked_by", "asked_by_name", "taken_by",

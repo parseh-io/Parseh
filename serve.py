@@ -303,6 +303,10 @@ backupspage = lazymod.module("backupspage") # noqa: E402  Settings -> Backups
 devicespage = lazymod.module("devicespage") # noqa: E402  Settings -> Devices (a0.7.0, lane E)
 configbackup = lazymod.module("configbackup") # noqa: E402  the backup of config/, merged back
 wholebackup = lazymod.module("wholebackup") # noqa: E402  the backup of everything, for a new computer
+wordsbackup = lazymod.module("wordsbackup") # noqa: E402  the Words door's backup (a0.8.11, docs/words-files.md)
+otherstores = lazymod.module("otherstores") # noqa: E402  the smaller stores, in the backup of everything (a0.8.11)
+textsbackup = lazymod.module("textsbackup") # noqa: E402  the Texts shelf, in the backup of everything (a0.8.11)
+wordskeep = lazymod.module("wordskeep") # noqa: E402  the Words door's files: its backup and its export (a0.8.11)
 languagespage = lazymod.module("languagespage") # noqa: E402  Settings -> Languages
 
 
@@ -786,7 +790,10 @@ UPLOAD_ROUTES = ("/anki/sync/upload", "/books/__upload", "/exercises/api/import"
                  "/settings/api/update/upload",
                  # Settings -> Backups (§13.19): the backup of everything is
                  # every shelf at once, and the settings' one is spooled alike
-                 "/settings/api/backups/everything/load", "/settings/api/backups/settings/read")
+                 "/settings/api/backups/everything/load", "/settings/api/backups/settings/read",
+                 # a backup of the Words door, or somebody's export (a0.8.11): a person's words of years, looked at
+                 # before anything is taken from it (lib/wordskeep.py)
+                 "/words/api/file-look")
 
 # THE TEXT OF A BOOK COMES IN AS A FILE TOO (lib/making.py add_part, lib/sourcetext.py): a part for
 # the agent that makes a book, and more text onto a book that is already here -- a PDF of a whole
@@ -2311,7 +2318,7 @@ def backup_shelf(path):
     export is not the studio's backup."""
     return {"/books/__backup": "book", ytpages.BASE + "/api/backup": "video",
             STUDIO_BASE + "/api/export": "studio", DECKS_BASE + "/api/backup": "decks",
-            "/settings/api/backups/settings": "settings",
+            "/words/api/backup": "words", "/settings/api/backups/settings": "settings",
             "/settings/api/backups/everything": "everything"}.get(path)
 SKILLS_ROUTES = {
     "/settings/api/skills/state": "state",
@@ -2449,10 +2456,11 @@ def update_daily():
 #   stopped              True when the person stopped it (not a failure)
 #   queue                the language whose "get everything" it is a step of
 #   waiting              True while it waits its turn in that queue
-READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds", "own")
+READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds", "own", "cut")
 WORDS_JOBS = {}                 # a word analyzer's own models (lib/getwords.py, TO-DO §5.10)
 FREQ_JOBS = {}                  # a language's frequency list (lib/getfreq.py, a0.8.0: the Words door's ranks)
 SOUNDS_JOBS = {}                # a language's list of sounds, "fa.kaamel" (lib/soundlist.py, a0.8.5)
+CUT_JOBS = {}                   # a pair's sentences cut into words again, "ja-en" (lib/recut.py, a0.8.11)
 OWN_JOBS = {}                   # a language's dictionary in its own language, "fa.wiktionary" (lib/owndict.py, a0.8.7)
 CANCELS = {}                    # (kind, key) -> the Event its Stop button sets
 SPEECH_START_LOCKS = {}         # validated catalogue parts; one start per part
@@ -2475,7 +2483,7 @@ def reading_table(kind):
         return {"": SYN_JOB} if SYN_JOB else {}
     return {"dict": DICT_JOBS, "corpus": CORPUS_JOBS, "model": MT_JOBS,
             "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS,
-            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS, "own": OWN_JOBS}[kind]
+            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS, "own": OWN_JOBS, "cut": CUT_JOBS}[kind]
 
 
 def reading_job(kind, key):
@@ -2549,6 +2557,12 @@ def reading_check(kind, key):
             return "no such language", 404
         if not x or key != "%s.%s" % (code, x["key"]):
             return "there is no such list of sounds for %s" % languages.LANGS[code].name, 400
+    elif kind == "cut":
+        code, _, gloss = (key or "").partition("-")
+        if languages.get_or_default(code).key != code or gloss not in languages.LANGS:
+            return "no such language", 404
+        if not corpus.available(code, gloss):
+            return "there are no such sentences here", 404
     elif kind == "own":
         code, x = owndict.declared(key)
         if code not in languages.LANGS:
@@ -2587,7 +2601,8 @@ def reading_folder(kind):
     return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": translators.MT_DIR,
             "synonyms": translators.MT_DIR, "components": str(decomposition.DATA_DIR),
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
-            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR, "own": lookup.DICT_DIR}[kind]
+            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR, "own": lookup.DICT_DIR,
+            "cut": corpus.CORPUS_DIR}[kind]
 
 
 disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
@@ -2632,6 +2647,8 @@ def reading_named(kind, key):
     if kind == "sounds":
         code, x = soundlist.declared(key)
         return "%s, the sounds of %s words" % ((x or {}).get("name") or key, languages.get_or_default(code).name)
+    if kind == "cut":
+        return "the %s sentences' words" % _lang_pair(key)
     what = {"dict": "dictionary", "corpus": "translated sentences",
             "model": "translation model"}[kind]
     if kind == "model" and "~" in str(key):
@@ -2683,6 +2700,12 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
                 QUEUE.remove((kind, key))
             elif _import_cancel is None and (QUEUE_TASK["now"] or ())[:2] == (kind, key):
                 return {"ok": True, "already": True}, 200       # the queue has just taken it
+    if kind in ("corpus", "cut"):
+        # the same file: one of the two at a time
+        other = reading_job("cut" if kind == "corpus" else "corpus", key)
+        if other and other.get("running"):
+            return {"ok": False, "error": "these sentences are being %s: wait until that has ended"
+                    % ("cut into words" if kind == "corpus" else "fetched")}, 409
     if kind == "corpus":
         code = key.split("-", 1)[0]
         if not languages.LANGS[code].spaced and not lookup.available(code):
@@ -2728,7 +2751,8 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
     # record on disk names it, and a start after a kill goes on from the .part and its sidecar (lib/download.py)
     tid = tasks.start("lookup", reading_named(kind, key), lambda t: _reading_task(t, kind, key, state, cancel),
                       resume={"kind": "reading", "what": kind, "key": key}, act=None,
-                      label="Getting " + reading_named(kind, key), unit="bytes",
+                      label=("Cutting the %s sentences into words" % _lang_pair(key)) if kind == "cut" else
+                      "Getting " + reading_named(kind, key), unit="bytes",
                       shown_as=_reading_entry(kind, key, state))
     state["task"] = tid
     if wait:
@@ -2785,7 +2809,7 @@ def _reading_work(kind, key, state, cancel, heard=None):
             CANCELS.pop((kind, key), None)
         state["finished"] = time.time()
         state["running"] = False
-    if kind == "corpus" and not state.get("error") and not state.get("stopped"):
+    if kind in ("corpus", "cut") and not state.get("error") and not state.get("stopped"):
         _words_after_corpus(key, state)
 
 
@@ -3474,6 +3498,8 @@ def long_work(method, path, query, length=0):
     if method == "GET":
         if path == "/settings/api/backups/everything":
             return "backup", "Packing the backup of everything", None
+        if path == "/words/api/backup":
+            return "backup", "Packing the backup of your Words", None
         if path == "/books/__backup":
             return "backup", "Packing the backup of every book", None
         if path == yt + "/api/backup":
@@ -3561,6 +3587,7 @@ def long_work(method, path, query, length=0):
 LOOKUP_WORK = (
     ("dict", lambda: DICT_JOBS, "Getting the %s dictionary"),
     ("corpus", lambda: CORPUS_JOBS, "Getting the %s parallel sentences"),
+    ("cut", lambda: CUT_JOBS, "Cutting the %s sentences into words"),
     ("model", lambda: MT_JOBS, "Getting the %s translation model"),
     ("components", lambda: DECOMPOSITION_JOBS, "Getting the %s component pack"),
     ("synonyms", lambda: {"": SYN_JOB} if SYN_JOB else {}, "Getting the synonym table"),
@@ -4139,6 +4166,12 @@ class Handler(SimpleHTTPRequestHandler):
         return "/"
 
     def send_html(self, text, code=200):
+        if code == 200 and appmode.on():
+            # a list with things of a paired computer's: sent out of sight until it is in order (lib/appholds.py waiting)
+            import appholds
+            wait = appholds.waiting(urllib.parse.urlsplit(self.path).path)
+            if wait:
+                text = text.replace("</head>", wait + "</head>", 1)
         self.send_bytes(text.encode("utf-8"), "text/html; charset=utf-8", code)
 
     send_page = send_html                # what the player's pages call it
@@ -5155,6 +5188,8 @@ class Handler(SimpleHTTPRequestHandler):
             import namespage
             return namespage.route(self, method, path, book_dir, video_dir)
         if path == "/words" or path.startswith("/words/"):
+            if wordskeep.handles(path):         # THE DOOR'S FILES (a0.8.11): its backup, and its export for others
+                return wordskeep.route(self, method, path)
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
             return wordspage.route(self, method, path, studio_base=STUDIO_BASE, glossed=_glossed_in,
@@ -5981,6 +6016,18 @@ class Handler(SimpleHTTPRequestHandler):
         is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
         import lookupboth
+        # HOW EACH WORD IS READ HERE (lib/readhere.py), asked by a panel already drawn: nothing is looked up for it
+        if isinstance(body.get("read_here"), list):
+            import readhere
+            try:
+                V = languages.LANGS[code].with_variety(variety) if variety and code in languages.LANGS else None
+                return {"ok": True, "read": readhere.rows(
+                    V.key if V else code, str(body.get("text") or "")[:LOOKUP_TEXT],
+                    str(body.get("sentence") or "")[:1000], body["read_here"][:200],
+                    register="spoken" if body.get("register") == "spoken" else None)}
+            except Exception:                   # a reading is a help, never a fault
+                traceback.print_exc()
+                return {"ok": True, "read": []}
         # for_page: a hit's note as a page draws it (an extractor's "error-" tag out); the engine's hits stay raw
         return lookup.for_page(
             lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
@@ -6354,7 +6401,7 @@ class Handler(SimpleHTTPRequestHandler):
         if what == "corpora":
             return self.send_json({"ok": True,
                                    "corpora": lookuppage.corpora(),
-                                   "jobs": dict(CORPUS_JOBS)})
+                                   "jobs": dict(CORPUS_JOBS), "cuts": dict(CUT_JOBS)})
         if what == "syn":
             return self.send_json({"ok": True, "syn": lookuppage.synonym_table(),
                                    "job": dict(SYN_JOB)})
@@ -6402,6 +6449,7 @@ class Handler(SimpleHTTPRequestHandler):
         gloss = str(body.get("gloss") or "en").strip()
         for kind, get, drop in (("dict", "getdict", "dropdict"),
                                 ("corpus", "getcorpus", "dropcorpus"),
+                                ("cut", "getcut", None),
                                 ("model", "getmodel", "dropmodel"),
                                 ("components", "getdecomposition", "dropdecomposition"),
                                 ("synonyms", "getsyn", "dropsyn"),
@@ -8910,19 +8958,20 @@ class Handler(SimpleHTTPRequestHandler):
         import glossreview
         share, count, part, level = body.get("share"), body.get("count"), body.get("part"), body.get("level")
         older = body.get("older") is True
+        said = Handler.REVIEW_ON_A_COMPUTER.replace("the glosses", "the meanings") if surface == "deck" else Handler.REVIEW_ON_A_COMPUTER
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
                 else "text:%s" % where if surface == "text" else None)
         try:
             # an entry's jobs are found again by its content, never by its row, which another build gives another word
-            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else where)
+            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else "deck:%s" % where if surface == "deck" else where)
             code, gloss, variety = glossreview.language(surface, where)
             if what == "state":
-                st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],
+                st = {"ok": True, "device": True, "say": said, "applied": [],
                       "part": glossreview.part_said(surface, part),
                       **glossreview.offer(surface, where, share, count, part, level, older),
                       **glossreview.line_said(surface, where, part=part)}
                 who = syncjobs.who_can("review", {"surface": surface}) if syncjobs.switches()["send"] else []
-                every = {p["id"] for p in (syncjobs.who_can("review", {"level": "all"}) if who else ()) if p.get("can")}
+                every = {p["id"] for p in (syncjobs.who_can("review", {"surface": surface, "level": "all"}) if who else ()) if p.get("can")}
                 st["sends"] = [dict({"id": p["id"], "name": p["name"]}, **({} if p["id"] in every else {"doubted": True}))
                                for p in who if p.get("can") and at in (None, p["id"])]      # "doubted": an older Parseh, the lowest level alone
                 if at:
@@ -8946,15 +8995,18 @@ class Handler(SimpleHTTPRequestHandler):
                 if surface == "entry":
                     args.update(where=where, sentences=glossreview.entry_sentences(where),
                                 headword=glossreview.entry_headword(where))
+                if surface == "deck":       # the pair: the computer reads its own pack of it, the corrections come by sync
+                    args.update(where=where)
                 if surface in glossreview.STORED and what == "prepare":
                     args.update(records=glossreview.stored_records(surface, where))
                 if what == "prepare":
                     args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
-                names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
+                names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry",
+                         "deck": "the deck"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
                     names[surface], "\u201c%s\u201d" % args["headword"] if args.get("headword") else
                     os.path.basename(str(where).rstrip("/")).split(":")[-1])
-                return self._lend("review", args, Handler.REVIEW_ON_A_COMPUTER, title, unit, body)
+                return self._lend("review", args, said, title, unit, body)
         except glossreview.Refused as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)
         return self.send_json({"ok": False, "error": "This is done on the computer that prepared the review."}, 409)
@@ -10716,6 +10768,7 @@ class Handler(SimpleHTTPRequestHandler):
         """The doors the backup of everything goes through (lib/wholebackup.py): each shelf's own packer and its own
         restore, as its page's buttons use them."""
         store, decks = studio.store, studio.decks
+        dictdoor._AT["root"] = ROOT         # (a backup may be asked for before any page of the dictionary)
 
         def books_or_videos(kind):
             return lambda: shelf.pack(kind) if shelf.items(kind) else None
@@ -10760,9 +10813,12 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("%s: load the studio's own backup from its page to choose the names" % e)
         return wholebackup.Env(
             pack={"books": books_or_videos("book"), "videos": books_or_videos("video"),
-                  "studio": pack_studio, "decks": pack_decks},
+                  "studio": pack_studio, "decks": pack_decks, "words": wordsbackup.pack, "texts": textsbackup.pack,
+                  **otherstores.PACK},
             restore={"books": restore_shelf("book"), "videos": restore_shelf("video"),
-                     "studio": restore_studio, "decks": lambda path, replace: decks.restore_zip(path, replace=replace)},
+                     "studio": restore_studio, "decks": lambda path, replace: decks.restore_zip(path, replace=replace),
+                     "words": wordsbackup.restore, "texts": textsbackup.restore,
+                     **otherstores.RESTORE},
             anki=ANKI, clips=clips.DIR)
 
     def _arasaac_picture(self, pid):
@@ -12090,6 +12146,24 @@ def main():
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
             sync_shelves["exercises"] = (EXERCISES if lazymod.pending(sys.modules["decks"])
                                          else str(sys.modules["decks"].DIR))
+        # a backup of Words or Texts being put back when Parseh was stopped is undone whole, before a page or the
+        # sync's first scan can see half of it (a0.8.11, lib/storeswap.py)
+        import storeswap
+        # (the dictionary's and the reviews' too.  Each folder is looked at without loading the modules that keep it: they
+        # are loaded only where a change was cut off, for their locks, since another Parseh may be at it right now)
+        loaded = {n: sys.modules[n] for n in ("dictdoor", "glossreview") if n in sys.modules and not lazymod.pending(sys.modules[n])}
+        for what, shelf_dir in (("words", sync_shelves["words"]), ("texts", sync_shelves["texts"]),
+                                ("dictionary", (loaded["dictdoor"].STORE if "dictdoor" in loaded else None) or os.path.join(HERE, "dictionary")),
+                                ("reviews", loaded["glossreview"].STORE if "glossreview" in loaded else os.path.join(HERE, "review"))):
+            if storeswap.cut(shelf_dir):
+                try:
+                    dictdoor._AT["root"] = HERE
+                    undone = wordsbackup.recover() if what == "words" else textsbackup.recover() if what == "texts" else \
+                        otherstores.recover(what, shelf_dir)
+                    if undone:
+                        print("!! " + storeswap.said(shelf_dir, undone), flush=True)
+                except Exception as e:              # noqa: BLE001 -- the other stores are looked at all the same, and sync starts
+                    print("!! a backup cut off in %s could not be undone: %s" % (shelf_dir, e), flush=True)
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change --
         # since a0.7.5 after the bind, in sync_after_bind (AFTER_BIND); here

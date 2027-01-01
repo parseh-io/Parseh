@@ -202,7 +202,48 @@ format 2):
 English learnt is where the size goes (Tatoeba's English is huge and little of it is translated into a given
 language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
+**A Chinese character's own page is its word** (a0.8.11, `RULE_CHARACTER_PAGE`). That dictionary files most one-character
+words under "character", which the pack sets aside where another word's page claims the form. A word that names the character
+only as an alternative of its own took it: 家 "home" and 加 "to add" stood under 虼 "flea", and 你 "you" was in no deck. Now
+the character's page comes first there; a page whose simplified writing it is (傢) still comes before it. In 105,054 public
+sentences 32 forms changed, in 14,266 places (`load_words` alone, the rule off and on).
+Tests: tests/test_words_character_page.py.
+
+## How an unspaced language's sentences are cut (a0.8.11; `lib/corpus.py`, `lib/recut.py`)
+
+`corpus.words_of(code, text, cut)` cuts a sentence of Chinese or Japanese into the words its `tok`, `ptok`, `stok` and
+`xtok` rows hold. `cut=1` is the dictionary's longest match (every corpus before a0.8.11); `cut=2` is the language's
+cutter (pkuseg, SudachiPy: `lookup._segment(cutter=True, alone=True)`), its word kept where the dictionary knows it and
+the dictionary's pieces taken where it does not. Longest match made 大家都知道 into 大家|都知|道, and 都知 (a title) was then
+"found" in every 都知道.
+
+- **Which rules cut a corpus** is its meta `cut_rules` (none written: 1). `CUT_RULES_FOR` is today's number per language;
+  a computer with no cutter of the language goes by 1 (`_cut_here`).
+- **A question is cut as its index was** (`look_up`, `wordpack`): an older corpus goes on matching its own words, and an older
+  Parseh reads a newer corpus with its longest match, finding a little less.
+- **A sentence is cut by itself** (`alone`): only the names the cutter tagged in this sentence are kept whole, not those of the
+  sentences before it, so the same collection gives the same index in whatever order it is read. A word in Latin letters is
+  never cut into letters.
+- **Two cuts of Chinese made one** (`fewest_words` of `lib/lang/zh.lookup.json`, `lookup._fewest`): between two places where the
+  cutter and longest match both end a word, the cut of fewer words is taken, and the cutter's where they are equal. The
+  cutter breaks what it does not know (修洗|衣機, then 修|洗|衣|機: 修|洗衣機); longest match takes from the next word (不知|道:
+  不|知道). Measured on 1,800 sentences a language of public text, Tatoeba alone, by a reader who did not know which cut a word came from
+  (60 words of each difference), against longest match: Chinese +122 words rightly found and 116 fewer wrong ones, Japanese,
+  by the cutter alone, +525 and 770 fewer. With `fewest_words` Japanese would find about as many right ones and 150 more wrong.
+- **Cut again where they are.** `corpus.cut_older` says so of a corpus under today's number, only where a cutter is here.
+  `recut.build` (job kind `cut`, `/lookup/api/getcut`) cuts every sentence again into `corpus/<pair>.db.cut`, a thousand at
+  a time, each kept as it is done: stopped, or ended with the program, it goes on from there. Then a copy of the corpus gets
+  the new rows, `df` and `cut_rules`, and takes its place whole. Until then the old one is read. Nothing is downloaded. Sentences
+  got again meanwhile (another stamp) begin it anew. One of the two jobs, fetching and cutting, runs for a pair at a time.
+- **Where it is asked for**: Settings, Reading help (*Cut them again*, beside the pair's sentences; the app's page too) and the
+  pair's page in Words, in *What this deck needs*. A pack records the cut it was made from (meta `corpus_cut`), and is called
+  behind when its sentences were cut again; it is built again by itself after, as after a fetch.
+
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
+
+**What it was made with** (a0.8.11, meta `made_of`): the digests of the language's sounds (`ipa.json`, `romaji.json`) and
+spelling rules (`letters.json`), by what they say; either one changed gives `"rules"` below, for that language alone. See
+"What a pack was made with".
 
 **`DICT_RULES`** (a0.8.5, 1): written to the dictionary's meta as `rules` at the build; one without it counts as 1.
 It is raised by hand when a change to what `getdict` WRITES cannot be applied when the dictionary is read
@@ -286,7 +327,8 @@ known (every id with `refresh`), writes their words into a `partial` index for a
 list is not here, and marks the install `subset` in `manifest.json` (never `complete`); an update of a
 subset install is `get_pictures(every id, refresh=True)`, and a `get` of a language makes it whole.
 `start(locales, resolution, ids=[…])` runs it as the Settings job. `status()` gains `subset` and
-`partial`. Readers: `getarasaac.categories(pid=None)`, `arasaacsearch.categories(pid)`,
+`partial`. `build(locales, lists_only=True)` (a0.8.11) fetches the word lists and the records and no picture, which is
+all a pack is built from; the install then says it is not whole. Readers: `getarasaac.categories(pid=None)`, `arasaacsearch.categories(pid)`,
 `arasaacsearch.named(locale, word) -> [pid, …]` (keyword or plural, folded, exact).
 
 ## WordNet classes (`lib/getsyn.py`)
@@ -323,6 +365,11 @@ trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEG
       dict_sense INTEGER /* line of the entries' senses, -1 */, split INTEGER /* 1: own unit */)
 syn(key TEXT, other TEXT)    -- target words that share a translation: never a distractor, "another word"
 topic(key TEXT, topic TEXT, source TEXT /* wiktionary|arasaac|wordnet|book:<slug>|video:<id> */)
+leftout(form TEXT PRIMARY KEY, why TEXT)   -- a0.8.11, additive, absent before: the forms of the sentences the builder left
+     -- out ON PURPOSE, and why (wordpack.LEFT_OUT: name, grammar, interjection, affix, script, contraction).  A form that is
+     -- neither here nor in `form` is a word the pack simply does not know
+variant(key TEXT, trans TEXT, word TEXT)   -- a0.8.11, additive, absent before: the other words of the gloss language a
+     -- translation is recognised by in a sentence (wordsense.Translation.variants: its forms, a synonym that stands for it)
 sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5, 6 the word alone (not a row) */,
      src TEXT, dst TEXT, form TEXT /* the word as the sentence has it: the answer */,
      at INTEGER, len INTEGER /* where it is in src, in characters */, hit TEXT /* the gloss word matched in dst */,
@@ -353,6 +400,7 @@ span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card'
                              -- index span_ix; a0.8.1, additive (no format raise): see "A sentence goes to a
                              -- meaning only when its translation supports it" below
    -- meta gains `rules` (wordpack.PACK_RULES; a pack built before has none, read as 0)
+   -- meta gains `made_of` (a0.8.11, JSON {part: digest}; a pack built before has none): "What a pack was made with"
 reading(src_h INTEGER /* a sentence of the pack: wordgen.sentence_hash(src), 64 bits of its SHA-1 */,
         at INTEGER, len INTEGER /* a word of it the line leaves unread */,
         sound TEXT /* the analyzer's reading of it at assembly, '' where none */)
@@ -723,6 +771,13 @@ These run in `load_words`, where the words and their ranks are made, before any 
   `RULE_SPOKEN_CANDIDATE`; never for a form the door's name test takes for a name); Arabic وقد goes to قد
   (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
+- **A page that is only a form of another word is no word apart** (a0.8.11, `RULE_FORM_PAGE`, `_only_a_form`, in
+  `spelling_pages`): Japanese いた, "past tense and perfective aspect of いる", くれ, している, Turkish *dilinde*, "possessive form of
+  dil in the locative case", were cards whose meaning to type was that line. Their sentences are the word's. Only a line in
+  grammar's words alone counts, never a participle or a plural: 207 pages of the Japanese dictionary, 30 French, 20 Turkish,
+  7 Italian.
+- **A page that only names a letter heads no word that has another page** (a0.8.11, `RULE_LETTER_PAGE`): Turkish *ve*,
+  "and", was headed by "The name of the Latin script letter V/v."; Spanish *de* and Persian *بی* have such a page too.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
   word written small (Macht and machen's macht, Glaube, Tat, Sucht, Jünger), each sentence goes to one of
@@ -731,7 +786,9 @@ These run in `load_words`, where the words and their ranks are made, before any 
   sentence reads the capitalised spelling through `rejoin`, and `df` counts it apart. Each word ranks by
   its own count; the list's line goes to whichever has more of the form's sentences, and the other ranks
   by the corpus (below). Only a noun is split (Ihnen and Sie are pronouns), and only where the two are
-  different words. `has.split_by_case` counts the sentences given to the noun.
+  different words. `has.split_by_case` counts the sentences given to the noun. A noun headed as the
+  form is comes before one that only has it as a form (a0.8.11): *Scheiß* and *Scheiße* had each other's sentences, and
+  where neither is written small the build ended with an error. Tests: tests/test_words_own_verbs.py.
 - **A page that is only another word's spelling** (2.5, `spelling_pages`): an entry whose every meaning
   says "… form of X" or "… spelling of X" stands for X (Hindi जरूरत, फोन, काफी, Italian bel), so its form,
   sentences and rank are X's. Not a person's female form (German Gattin) and not a page whose X is no word
@@ -1081,7 +1138,7 @@ A thin pair (`getfreq.thin`, above) leans on the dictionary more than any other:
 glossed and given examples by it. `wordspage.dict_plan(code, gloss) -> {have, examples, fetch, again, why,
 plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the pair has sentences:
 
-- **A thin pair with no dictionary of its language** (`fetch`): the pack card says, before the button, that
+- **A thin pair with no dictionary of its language** (`fetch`): the card *What this deck needs* says that
   the build first gets the dictionary, with its download and what it keeps (Wiktionary via kaikki.org,
   CC BY-SA 4.0), and the button carries the size, summed with the frequency list's when both come
   (`data-wd-build-dict`; Persian–English: "Build the practice pack · 96 MB"). `_build_work` calls
@@ -1090,7 +1147,7 @@ plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the
   its line ends "without a dictionary" and the note says to build again once online). A device builds
   nothing, so it never fetches a dictionary for a pack.
 - **A dictionary without examples** (`again`: no `example` table, a dictionary built before a0.8.0): the
-  card *Where the levels come from* says the pack has none of the dictionary's own sentences, with **Fetch
+  card *What this deck needs* says the pack has none of the dictionary's own sentences, with **Fetch
   the dictionary again · size…** (`data-wd-dict-get`): the reading help's own sheet and door
   (`/lookup/api/plan` kind `dict`, then `/lookup/api/getdict`; its job is followed through
   `/lookup/api/dicts`), the old dictionary used until the new one is whole. The pack is then behind, as for
@@ -1262,8 +1319,31 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   - **A line that is one word alone** (`RULE_ALONE_WORD`, `alone_word`) is the dictionary's whole gloss: it names
     the word though the index counts it noise (یک *one*) and keeps it though it is one of the gloss language's
     commonest (چطور *how*, Turkish değil *not*). Never an article or a preposition alone.
+    **A verb's "to" is set aside** (a0.8.11, `RULE_ALONE_TO`, English): "to go" is one word alone, and so is the
+    first word of a line that opens with one ("to come, move closer"). Left out as common words, *go*, *know*,
+    *want* and *say* were in no deck's verbs: gitmek "to go" was taught as *lead* and *pass away*, जाना as *be lost*.
+    In the public Hindi deck 23 words change, all of them verbs that gain their first meaning.
+    An article is set aside the same way (थोड़ा "some, a little").
+  - **A gloss with its explanation after a colon** (`RULE_HEAD_EXPLAINED`, `colon_gloss`, a0.8.11) names by the gloss: हम
+    "we: first-person plural personal pronoun, plural of मैं" is *we*, and *through, via: used in indicating ...* is *through*
+    and *via*. A heading in the word's own writing is no gloss: Japanese's pages in kana ("校長: principal") name what
+    follows it, on 7,569 lines. The last of a list loses its "or" ("a means, method, or trick").
+  - **Common words say a gloss only together** (`RULE_GLOSS_WHOLE`, `first_gloss`, a0.8.11): şey is shown as "thing", not
+    as "uh, you know", whose *you* is in every other sentence.
+    *be*, *have* and *do* push no first line out (شدن "to become", never its "to be").
+    The dictionary's first line is held to it too: رجل is "man", not "to go on foot" (*go*); *bir* "one", not "briefly, for a
+    minute". Of the public decks' words 888 change in Arabic, 201 in Turkish, 194 in Persian, 45 in Hindi; 150 read blind: 88 better, 27
+    worse, the wrong ones 40 before and 10 after. A line counts by its best part, not by all its parts together (देना was "to
+    lay (eggs), give birth to"). To ask the other lines for a part whole too was read blind as well, and is worse (120: 41
+    better, 52 worse): a long line is seldom in a sentence whole.
+    The part of speech written with the word (the tapped word's panel, the word's page, which words its wrong answers come
+    from) is that meaning's entry's (`RULE_POS_OF_GLOSS`, `shown_pos`): رجل "man" is a noun, where its first entry is a verb.
+    Tests: tests/test_words_own_verbs.py.
   - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
     words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.
+  - **A particle whose first line is a note on its use** (`RULE_USAGE_FIRST`, `grammatical`, a0.8.11) is grammar unless
+    one of its meanings has three sentences or is that first line's: Turkish *mı*, "used to form interrogatives", was a
+    card, "once". Test: tests/test_words_own_verbs.py.
   - **No stray small word** (`RULE_RARE_SMALL`, `rare_small`): a small word that is not the first meaning, on fewer
     than `RARE_SMALL_N` (3) of the word's drawn sentences where the first has `RARE_SMALL_RATIO` (10) times as many,
     is no meaning; its sentences are unsorted (و *by*, the oath's line; ما *me*).
@@ -1278,6 +1358,9 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
 ### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
 
 `lib/wordalign.py`, used by `_Builder.align_pass` / `aligned_for` and `wordsense.find` / `assign`.
+A language written without spaces reads its pairs' words from `tok` 900 pairs at a time (a0.8.11): `tok` has no index by
+pair, and one reading a pair was the whole table each time (Japanese: 150,000 pairs, 2.2 million rows; the alignment took
+hours, now 75 s). Test: tests/test_words_build_reads.py.
 IBM Model 1 trained by EM in both directions over each word's best `TRAIN_PER_WORD` (8) pairs,
 seeded by the dictionary (a compound's base word's gloss seeds it too); a link both directions agree
 on, grown to neighbouring gloss words, then any word left unlinked takes its likeliest free gloss
@@ -1446,6 +1529,10 @@ the sentences are chosen; one rule for every language, nothing named for Persian
   every multi-word form row read. A find that is not one of the dictionary's spellings written together
   (`BY_KEYS`, or apart) is kept only where the translation names the expression (`expression not in the
   translation`). A separable verb whose infinitive no sentence writes is a word of its own.
+  A tense of several words whose participle the pack gives to another word (गाड़ी है, of गाड़ना "to bury", where गाड़ी is
+  "car") counts only where the translation names one of the verb's meanings (a0.8.11, `RULE_OWN_TENSE`,
+  `own_tense_unnamed`): सोच रहा हूँ "I am thinking" stays सोचना's. In the public Hindi deck 23 verbs no sentence held left,
+  and 30 changed sentences. Tests: tests/test_words_own_verbs.py.
 - Measured on the owner's pack, each kept sentence put to the rules as `keep_to_meaning` reads it (no pack
   built from the real corpus, so no sentence that would take a freed place is counted): `another word's form`
   leaves out 1,216 of the 3,572 sentences of the 363 level 1–3 words concerned (95 · 123 · 145 a level; 46
@@ -2210,6 +2297,11 @@ As built (lane D):
   left-to-right gloss, and in a right-to-left gloss (one `{rtl}` run, where bold is not read) the line becomes
   one segmented colour run, `[[before[hit]{crimson}after]]` (`_glossline`). The page's Hint offers the
   gloss word only when the line shows neither.
+- A wrong meaning is never one the asked word's own dictionary line names (a0.8.11, `_named`: Hindi मत, "not, do not", had
+  "not" among its wrong answers); and a word that is no verb and that its dictionary gives as "do not" is shown "don't",
+  never "do" (`wordpack.says_do_not`, `wordsense.shown_forms(negative=)`), on the sentences whose translation has it
+  (`assign(negative=)`: there "do" is everyone else's helper, and the sentence counted for no meaning). Tests: tests/test_words_character_page.py. Two answers that
+  differ only by the apostrophe's shape are one (`wordgen._option`).
 - Distractors (`_distractors`): similar rarity (a window of 200 ranks, widened when short), the same topic,
   the same part of speech where known. A mature word's (form 5, and form 1 with typed answers off) are
   harder: the same part of speech first, then the words that look most like it (`difflib` ratio of the
@@ -2502,6 +2594,19 @@ As built (lane D):
     (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
     device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/smart/page/dictionary-sounds.mjs,
     tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
+  - **How the tapped word is read here** (a0.8.11; `lib/readhere.py`): a tapped word's cloud, the panel of a book and a
+    video (on another device too) and a text's chunk say how each word is read IN ITS SENTENCE, for the form written
+    there (مرد: `mard` in one sentence, `mord` in another; گرفتم `gereftam`, not گرفتن), by the same reader of sounds
+    as the line (`glosssound.chunk_sounds`), so the two never differ; in the Words door the pack's own choices come
+    first. English is in IPA, for the form (lived, houses). A sound the sentence does not settle says **most likely**,
+    with up to three others, and one no source has, read by its letters, **a guess, by its letters** (a case ending more, or the article said otherwise, is no other sound); in English, where
+    no analyzer chose, a spelling said in two ways (live, read, record) does too. A language written in Latin letters
+    other than English has no such line and says nothing. It is asked after the panel is drawn and drawn by one script
+    (`ParsehChoice.readHere`, lib/glosspage.js), so the dictionary never waits for it: `read_here` in the body of the
+    readers' look-up, `/words/api/read-here`, `/texts/api/words?…&sentence=`; no answer, and the panel is as it was. A
+    row that has its sound already (the person's own word line, the list's) does not say it twice. A device with no
+    dictionary says nothing here; a computer paired with it gives the sound with what it chose. Tests:
+    tests/smart/fn/read-here.py, tests/smart/page/dictionary-read-here.mjs.
   - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
     nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
     `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
@@ -3004,6 +3109,38 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
 - Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/smart/page/words.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
+
+### What this deck needs (a0.8.11; `lib/deckneeds.py`, `needsCard` in `lib/words.js`)
+
+One card on the pair's page of a computer, in place of the lines the pack's card and *Where the levels come from* had each
+for itself. A part is a row: what it is for, whether it is here, and where it is not its own button with its size (each
+through the door it had: `/lookup/api/plan`, then `getcorpus`, `getdict`, `getfreq`, `getsounds`, or Settings' pictures).
+
+| Part (`data-need`) | Shown | *Get everything* |
+|---|---|---|
+| `dictionary` | always; *again* where it has no examples. Since a0.8.11 offered to a pair that is not thin too | gets it first: it cuts Japanese and Chinese sentences |
+| `sentences` | always; *again* where they are of an older kind, or a collection is new, older, out of use or could not be had | gets them where there are none; never again |
+| `english:<piece>` | a pair without English (`wordbridge.plan`), each piece by itself | the build gets them |
+| `freq` | where the language has a list that ranks (not Japanese or Chinese, whose list is cut another way) | yes |
+| `sounds:<key>` | where the language has a list of sounds | yes |
+| `pictures` | always | last, once the pack is built and names them |
+| `analyzer`, `model` | where the language has one: a choice, with a link to its own page | no |
+
+`state.needs` is `deckneeds.needs(state)`; every part keeps its own rule of when it is offered. **Get everything and build**
+says what it gets and how much, then starts the pack's build with `everything` (`POST /words/api/build {"everything": true}`):
+one task, one bar, one Stop, gone on with after a restart. What cannot be had is passed and said in its row; only the
+sentences are needed, and a build that cannot have them fails and says why. It is refused (409) while one of its parts is
+being fetched from its own button. The card is open by itself where there is no pack, no sentences, or something to get
+again; else folded, its heading saying what it offers. A device builds nothing and has no such card.
+
+### How long a build takes (a0.8.11; `lib/wordpace.py`)
+
+Above **Build the practice pack** and **Build it again** the card says how long it takes: as the last build of this very pack
+took on this computer, with the same parts (the sentence model, the analyzer, a dictionary), by as many more or fewer
+sentences as there are now. Where none was timed, or the sentences are over twice or under half what they were, it says
+that the time is not known yet: another pack's pace would be a guess (the public Hindi and Persian collections have 8,661
+and 8,514 usable pairs, and Persian's build takes about four times as long). Only the build is timed, not what is fetched
+first; a build that was stopped or failed leaves no time. Kept with glossing's paces in `config/glosspace.json`, never synced.
 
 ### A pair with few sentences says so (4 December 2026; brief after the second evaluation, workstream 4)
 
@@ -3530,6 +3667,34 @@ the numbers, nothing when `over` is empty:
   already draws the missed piece's own line ("The last build went without X (why). The next build tries again." /
   "…, which is here now.") or the pack is behind, the check gives its numbers alone; a device always does.
 
+### What a pack was made with (a0.8.11, `lib/madeof.py`)
+
+A pack is behind when its sentences or its dictionary are newer (their dates are in its meta), and when Parseh makes it
+otherwise now. The second was a number somebody had to raise. Now the build writes `made_of`, a short digest of each part
+of Parseh it was made with, and the pair's page names the parts that say something else today: *the tables of everyday
+speech changed in Parseh after the pack was built (Persian)*.
+
+| part | what it is |
+|---|---|
+| `lookup` | the language's `lookup`, `verbs`, `words`, `simplified` and `unihan` files of `lib/lang/` |
+| `spoken` | its `spoken.*` tables |
+| `sounds` | its `ipa` and `romaji` files |
+| `grammar` | its `chunk` and `grammar` files |
+| `letters` | its block of `lib/letters.json` |
+| `concepts` | the list of first meanings (`en.concepts.json`) |
+| `blocked` | its sentences in `lib/words-blocked.json` |
+| `rules` | the builder's switches and numbers: the constants of `wordpack.py` and `wordsense.py` |
+| `rules_written`, `rules_spoken` | those of them about written entries and everyday speech, for a pair that has them |
+
+- **By what the files say, for that language**: a note, a comment, the order of the keys change nothing (`lib/langstamp.py`),
+  and an edit for Turkish leaves the Hindi packs alone.
+- **A pack without the stamp says nothing of it**, so no pack is called behind for having been built before. It has the
+  stamp from its next build.
+- **Only on the computer that built it.** A pack that came from another computer may be older or newer than this Parseh, and
+  a digest does not say which: its own computer calls it behind, and the new one comes with the sync.
+- **`PACK_RULES` stays** for a change that is neither in a file nor a constant, and for what an older pack lacks, in words.
+- `tests/test_madeof.py` builds small packs and fails on any data file a build opens that no part counts.
+
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 
 How the builder writes the three sections above (`lib/wordpack.py`; every rule on its own constant).
@@ -3539,6 +3704,20 @@ How the builder writes the three sections above (`lib/wordpack.py`; every rule o
   are matched longest first, the pieces together preferred to the pieces apart (`MULTI_GAP` words between them at
   most, a separable verb's particle after its verb), no word in two finds (`cpd_finds`). Every spaced language reads
   the same way; an unspaced one has its compounds as one token already.
+- **As the reading finds them (a0.8.11, `cpd_read`, RULE_COMPOUNDS_AS_READ).** A sentence that holds every piece of one is
+  read by `lib/glossunits.py` (the dictionary alone, no analyzer), and its units that are words of the pack are the finds,
+  first. One the reading is sure of stands there whether or not the translation names it. A verb with its own helper
+  (दौड़ रहा है, खुल गया) is one word and no compound, and the helpers a unit carries are no pieces of the compound. What is
+  left to the search above is an expression of several words with others between, and, in a language whose verbs part (the
+  `split_verb` of its `lookup.json`: German), a verb in pieces: elsewhere a one-word headword's pieces were two words
+  (*गाड़ी चला*, "drive the car", was गाड़ना, "to bury").
+  Measured on Tatoeba, no analyzer, the finds only one side has read blind: Hindi, in 8,136 sentences, 1,300 gained and 301
+  lost (of 60 gained 55 right, none wrong, 5 a single word; of 60 lost 23, 14, 23); Turkish, in 64,811 sentences, 7,001
+  gained and 365 lost (of 240 gained 224 right, 16 wrong; of 60 lost 48, 11, 1); Persian, in 81,391 sentences (most of them its
+  outside collections'), 20,769 gained and 1,755 lost (of 60 gained 54 right, 6 wrong; of 60 lost 44, 12, 4); German, in
+  34,992 sentences of a sixth of Tatoeba, 1,442 gained and 45 lost (of 60 gained 46 right, 14 wrong; of 45 lost 12, 27, 6).
+  The wrong ones left are set phrases meant word by word (*bunun için* "for this", not "therefore"; *sehr gut* as the school
+  mark). To ask the translation to name those too would lose 85 right finds for 5 wrong ones in Turkish, 24 for 11 in German.
 - **Is it there? (`cpd_carried`)** A find is the compound only where the sentence carries it: a sentence nobody
   translated where its pieces stand together; a translated one where the translation holds a word naming one of the
   compound's meanings (its dictionary gloss, or English's tables for a pair without English: `cpd_named`), a form of
@@ -4294,6 +4473,14 @@ word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets
   sentence blocked is the one change), `tests/test_sync_words.py` (Study again between two installs),
   `tests/words_cram.mjs` (the pages) and `tests/app_words_cram.mjs` (the app, offline).
 
+## The files: a backup for oneself, an export for others (a0.8.11)
+
+docs/words-files.md: the two formats, what each holds and never holds, and how each is taken in. The card **Backup and
+export** stands on `/words/`, on a pair's page and in both Settings → Backups; `/words/<pair>/export` is where an
+export is chosen (`lib/wordskeep.py`, `.js`, `.css`). **A new store of the door gets its row in
+`wordsbackup.STORES`** (a test fails for a sync kind no row names), and a place in `lib/wordsexport.py` only if somebody
+else could use it.
+
 ## Your own sentences (a0.8.5)
 
 The owner asked to add sentences of his own to a pair, each word tied to its word or words in the translation, its
@@ -4367,14 +4554,161 @@ sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/
 - **The doors** (`lib/wordsentences.py`): `GET /words/api/own-list?code&gloss&q`, `own-get?id`, `own-count`,
   `own-delete-plan?id` or `?all=1`; `POST own-words {code, gloss, src, dst}`, `own-align`, `own-save {id?, src,
   dst, words}`, `own-delete {id, where}`, `own-delete-all {where, confirm: true}`.
-- **No export.** The brief asked for them in "the pair's export where sets are": there is none (sets are in no
-  export, and `lib/wholebackup.py` has no `words/` shelf at all). Sync carries them; a backup of the Words door is a
-  follow-up of its own.
+- **In a file** (a0.8.11, docs/words-files.md): they are in the backup of one's Words, and in an export for other
+  people with the sets. One taken in from somebody's export carries `taken: true`, and `credit` when it is a
+  collection's (Tatoeba's numbers, its licence; `of: "sentence"` when only the sentence is, the translation being a
+  person's own). Both stay through an edit while `src` stays; another sentence written in its place drops them, and a
+  changed translation makes the credit the sentence's alone. The list shows them under the sentence, and ⓘ says
+  "another person's" in place of "your own". An older Parseh ignores the two fields.
 - **Tests.** `tests/test_words_own_sentences.py` (the store, a rebuild, the proposals, the candidates, the draw),
   `tests/test_sync_words_sentences.py` (two installs), `tests/words_own_sentences.mjs` (the pages: a computer, 820
   px, 390 and 320 px, light and dark), `tests/app_words_own_sentences.mjs` (the app on a phone and a tablet, light
   and dark, Android's back; the pair's card and the study page's ⓘ and door), `tests/words_own_study.mjs` (the
   study page and the pair's page: a computer and 320 px, light and dark; his sentence in front and earlier).
+
+## Ready-made packs (`lib/packpublish.py`, `lib/packbuild.py`, a0.8.11)
+
+A practice pack built on a computer for everybody, published in a repository of its own, `parseh-io/parseh-packs`. That
+repository holds one program, `pack.py`, and the list of what is published, `packs.json`. **No page of Parseh offers such a
+pack yet**: that is a0.8.12's. What is here is what a pack built today must have, so that a0.8.12 reads it as it is. How a
+person uses `pack.py`: the guide's page *Making the ready-made packs* (`html-guide/markdown/words/ready-made-packs.md`) and
+that repository's README.
+
+Who does what: `pack.py` keeps the order of the steps, the record, the report and the publishing, and has none of Parseh's
+code; `lib/packbuild.py` is each step; `lib/packpublish.py` is the form of the published files. The pack itself is
+`lib/wordpack.py`'s, as any computer builds it, in a tree with no books, videos, words or settings.
+
+### The published form
+
+| File | What is in it | Licence |
+|---|---|---|
+| `<pair>.words.db` | every table of the pack but the next ones | CC BY-SA 4.0; each source's own, named in meta `credits` |
+| `<pair>.pict.db` | `pict`, and the topics that are ARASAAC's | CC BY-NC-SA 4.0 |
+| `<pair>.sounds.db` | `listed`, `dsound` and the sounds themselves (`said`), for a language that declares a list of sounds | the list's own: the GPL for KaamelDict |
+
+- **A table left out is dropped, not emptied** (`LEFT_TABLES`): a reader of a pack with an empty `listed` takes it that the list
+  was asked and had nothing, and would not ask the computer's own.
+- The list of sounds is **not asked during the build** (`soundlist.not_asked()`), but after it, of the finished words, by the builder's
+  own two functions (`wordpack.list_reads`, `entry_list_sound`). So no sound of it is ever in the words' file. A pack built with the
+  list on is refused by `split`.
+- Meta `published`, the same in the three: `{form, pair, build, parseh, inputs: [{id, date, licence, sha256}]}`. `build` is the
+  build's name, `<pair>-<date>` and `-2` after it for a second of the day. Meta `credits`: made from what the file holds, never from a
+  list typed by hand. Meta `has` of each file promises only what that file carries.
+- A file made twice from one pack, by one SQLite, is the same byte for byte: its tables are written anew in a fixed order.
+- `pressed(path)`: a file is sent compressed (`.gz`) where that saves a third of it or more; the list has both sha256.
+
+**What a device with no dictionary could not work out** is written into the words' file by `split`, while the dictionary and the
+analyzers are there (`MADE_HERE`; a pack built for oneself has none of these, and nothing draws from them yet but the joining):
+
+| Table | What it is for |
+|---|---|
+| `ask` (src_h, at, len, alts), `ask_entry` (key, entry) | the places of the sentences, and the dictionary's entries, a list of sounds may be asked about: the words nothing reads (`alts` empty) and those the dictionary reads by the first of several sounds (`alts`, JSON). Only for a language that declares a list |
+| `dform` (form, key) | the forms the dictionary gives the pack's words, beside those its sentences have (`form`): a sentence of somebody's own book may hold one |
+| `line` (src_h, words) | the line under each sentence in a script that needs one, `[[at, len, said], …]`, the kana for Japanese; what there is to show where `wordgen.sentence_reading` can make none |
+
+With `variant` (the builder's) and `leftout`, they are what a0.8.12's own books need of a hosted pack: a pack already published
+cannot be given them later.
+
+**The guard** (`guard(folder)`) reads the files themselves and answers in sentences, all of them: a source that is not in `SOURCES`, or
+whose licence is no longer the one somebody read for it; anything that names a source declared `"derive": false`; a book's or a
+video's sentence, a word of somebody's shelf, a machine's reading; a folder of a computer; a table, a record or a figure it does not
+know. So a table or a figure added to the builder has to be put in one of `WORDS_TABLES`, `LEFT_TABLES`, `HAS…`: a test is red until it is.
+
+**Joining** (`join(words, dest, pict, sounds, from_list)`) gives one ordinary pack, equal row by row to the one a computer with
+everything builds. A part that is missing or damaged is left out, and meta `parts` says so. Nothing calls it yet but the trial below.
+
+- **The sounds come from our file or from the list itself.** With `from_list` and no file, the list that is on this device, fetched
+  from its authors (`soundlist.build`), is asked about the places of `ask` and `ask_entry` (`sounds_from_list`, which also makes our
+  file, so the two cannot differ: the joined packs are the same row for row). No dictionary is needed. Compare rows (`rows_say`), never a
+  digest of the files: SQLite writes its version into each. Meta `parts` then says `list` for the sounds, and not a sha256 that no
+  published file has.
+- **No word is dropped in silence.** `join` returns `unsaid`: how many of the pack's words have no sound and why (`NO_SOUND`:
+  `no_list`, `not_in_list`, `two_words`, `no_entry`, `by_rule`), the commonest of them, and the same count for the words of the sentences.
+  `unsaid_said` says it in a sentence. None for a language with no list.
+
+**The trial** (`tried(folder, pair, work)`): the files joined in an empty place, opened by Parseh's own code, and exercises made of each
+kind, in both directions, with pictures and without. Where there is a file of sounds, it is joined once from the file and once from the
+list, and a difference stops the work.
+
+`PUBLISH_SOUNDS` is off: one of the dictionaries KaamelDict gathers reserves all rights. The file is built, its line in the record
+says why it is kept back (`held`). A device gets these sounds by itself, from the list's authors, and this file is kept in case that
+ever fails. Proved on 2027-01-01 in the app's own Python on an Android emulator, with a small pack: the list's rows and those of every
+table of the joined pack are a computer's. Not proved: a real ARM device, mobile data, a full-size pack. If it fails, the sounds of a
+pack **already published** can be published by themselves, with nothing built again: `python3 pack.py publish <folder> --sounds`. They
+are a release of their own, `<build>-sounds`, since a published one is never changed, and the pair's line in `packs.json` then gives
+`files.sounds` an address and no `held`. So every build's folder is kept until the person deletes it.
+
+### The steps, a contract with `pack.py`
+
+`python3 lib/packbuild.py <step> …` prints JSON objects, one a line; the module's first lines name them. `CONTRACT` is raised when
+yesterday's `pack.py` could not read them, and `pack.py` then asks for its own newest version. The steps: `pairs` (worked out: each
+language to English, English to each, and `VARIETIES`), `environment` (this tree's own `.runtime/`, never one found elsewhere), `needs`,
+`get`, `build`, `sounds`, `split` (the guard is in it), `try`, `guard`.
+
+- A piece has a `recipe`, the print of the code that makes it: another Parseh that makes it in another way fetches it again.
+- `set_aside`: the builder looks at what else is in `corpus/` and `dict/`, so another pair's files wait in `corpus-aside/` and
+  `dict-aside/`. The same pack comes out whatever was built before.
+- The order is the dictionaries, what divides Chinese into words (`cutter:zh`, pkuseg's two models), then the sentences: those of a
+  language without spaces are cut by both. A corpus that was not cut by the language's own program stops the work (`_well_cut`), where
+  a computer of somebody's goes on with the dictionary's longest match.
+- On a computer of somebody's, a collection that does not answer is left out and the page says so. Here it stops the work.
+
+### `packs.json`
+
+`{"form": 1, "packs": {"<pack format>": {"<pair>": line}}}`. A line: `build`, `date`, `parseh`, `rules`, `format`, `sentences_date`,
+`dictionary_date`, `inputs` (a print of each), `levels` (`level`, `words`, `usable`, `ready`, `sentences`, `pictures`), `words`, `sentences`,
+`pictures`, `content` (the sha256 of what the pack says, dates aside), `without`, and `files`: for `words`, `pict` and (kept back)
+`sounds`, its `bytes`, `sha256`, `licence`, `credits` and `download` (`url`, `bytes`, `sha256`, `gzip`). A format's last build stays
+in the list when a newer format comes, so an older Parseh still finds its own. Unknown keys are to be passed by.
+
+Tests: `tests/smart/fn/words-publish.py`, `tests/smart/fn/words-packbuild.py`; those of `pack.py` are in its repository.
+
+## A meaning corrected (a0.8.11; `lib/wordreview.py`, `lib/wordfixes.py`)
+
+The pack chooses each word's meanings by rules, from the dictionary's senses and from what its sentences say, and some
+are wrong: धरना was taught as "earth", लगाना as "hard". **Have an AI assistant review the meanings…**, under the pack on
+the pair's page, gives the least sure ones to an assistant of the person's by the review a book has (docs/glossing.md "The
+review by an AI assistant"): the same folder, request, dialog and list with **Take back**, as the surface `deck`.
+
+**Which meanings are doubted** (`wordreview.why_doubted`; each only where the word's own gloss does not say the same):
+
+- `few`: no sense of the dictionary has it, and three sentences at most say it;
+- `late`: a sense of the dictionary's that is not its first, and one sentence at most says it.
+
+A written entry's meaning (checked when it was written) and a name are not asked about. Two levels: the first meaning of a
+word (what a card teaches first), and every doubtful one; no level sends every meaning. Of the Hindi pack of the public
+collections (built 2027-01-01 without the analyzer: 4,534 words, 3,811 meanings) the first is 168 meanings and the second
+436. The word's gloss is in the rule because without it the first would be 1,352, three in four of them simply the
+dictionary's first sense.
+
+**A line of the folder** is the word, its part of speech, the meaning now, its other meanings, the dictionary's lines the
+pack keeps, and up to three sentences of the meaning and two of the others, the word between ⟦ and ⟧. The skill has a
+section for it ("A practice deck").
+
+**Where an answer is kept.** `words/<pair>/meanings/<file>.json`, named by `<key>|<the meaning as the pack folds it>`
+(`wordstore.file_of`):
+
+    {"key", "trans", "head", "was", "now", "outcome": "changed" | "dropped" | "kept" | "back", "by": "assistant", "level", "why", "class", "at"}
+
+Never in the pack: a pack built again, fetched or deleted leaves it, and a pack whose word no longer has that meaning leaves
+it asleep. `kept` is not offered again at that level; `back` (Take back, in the review's list, on the word's page or
+under an answered card) gives the pack's meaning again and is offered again. Forgetting a word and resetting the pair
+leave the corrections: they are about the deck, not about what the person knows. The unit's key stays the pack's, so a
+word's progress is not touched.
+
+**How it is read.** `wordstore._open_pack` opens the pack as `wordfixes.Pack`, a connection that carries the pair's
+corrections; the readers of `lib/wordgen.py` show them: the meanings (so the cards, the options, what is accepted), the
+word marked in a translation, a harder word's gloss, the dictionary's block. A correction to another meaning (no word in
+common) also takes away the old meaning's pictures, the words that shared it, and each of its sentences whose translation
+does not say the new one: such a sentence is often another word's (मान "respect" had मानो "believe it").
+
+`dropped` is the answer `{"drop": true}`, for a wrong meaning whose right one has a card already (की तरफ़ "looked" beside
+"toward"): `wordgen.trans_ok` hides the row and its sentences as it hides a vulgar one. It is refused for a word with no
+other meaning and no gloss.
+
+*Tried by an assistant* (Claude Opus 5.6, low effort, 2027-01-01): the 40 commonest first meanings of the Hindi folder,
+about 23,000 tokens by Parseh's count; all 40 answered and taken in, 21 changed. It asked what to do where the right
+meaning is already taught, and whether an inflected form is wrong: `dropped` and a line of REVIEW.md are the answers.
 
 ## Sync
 
@@ -4392,7 +4726,9 @@ As built (lane F; `lib/syncunits.py`, `lib/syncrules.py`, docs/sync.md "The Word
 | `words/<pair>/blocked.json` | `wordblock:<pair>` | `additions`, combined by union: never asked, not even a deletion |
 | `words/<pair>/sentences/<id>.json` (a0.8.5) | `wordsent:<pair>/<id>` | `choice`: the newest change wins; a change on one side beats a deletion on the other; "Words, Italian–English: your sentence «Il cane…»" |
 
-- Only these are units (with the sets of a0.8.4 and your own sentences of a0.8.5). Anything else in a pair's folder (a cache of due dates, a temporary file, a
+| `words/<pair>/meanings/<file>.json` (a0.8.11) | `wordmean:<pair>/<file>` | `choice`: the newest change wins; "Words, Hindi–English: the meaning of धरना (to put)" |
+
+- Only these are units (with the sets of a0.8.4, your own sentences of a0.8.5 and the corrected meanings of a0.8.11). Anything else in a pair's folder (a cache of due dates, a temporary file, a
   name `wordstore.file_of` never makes) is never carried; a folder that is not `<code>-<gloss>` is no pair.
   `syncunits.SHELVES["words"]` is `wordstore.WORDS_DIR` (serve.py passes it; the harnesses point it at their
   tree).
@@ -4650,7 +4986,10 @@ The block list (29) always removes.
   translation of this quotation)") is no translation, and the example is left out (`getdict.placeholder`,
   `RULE_EXAMPLE_PLACEHOLDER`; its number still counts, so every ref stays).
 - **Level 1** (9): a sentence of more than `LEVEL1_MAX_WORDS` (8) different words is ranked last
-  (`RULE_LEVEL1_LENGTH`); a dictionary example with more words harder than its word's band than `HELP_WORDS` is
+  (`RULE_LEVEL1_LENGTH`), counted from a0.8.11 as the language's sentences are (`level1_max`, `RULE_LEVEL1_OWN_LENGTH`): two
+  words above the shortest the corpus prefers (`lengths_from`), as 8 is in Italian. Japanese 11; Hindi, Persian, Chinese,
+  German, French, Spanish, Catalan 9; Turkish, Arabic 8. Japanese prefers nine words and more, so none fitted both, and each
+  of its 490 commonest words had only the three sentences of the last resort; a dictionary example with more words harder than its word's band than `HELP_WORDS` is
   ranked last at any level (`RULE_EXAMPLE_LEVEL`). A book's or a video's own chunk is not judged (`too_hard`).
 - **Expressions and names** (26): an expression that is no verb is found only where its pieces stand side by side
   (`multis`, `RULE_EXPRESSION_ADJACENT`; a verb's pieces may stand apart: "ruft dich morgen an", a Persian

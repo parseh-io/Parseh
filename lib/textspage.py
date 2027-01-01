@@ -10,7 +10,8 @@
     /texts/api/change             POST  {folder, id, text?, title?, code?, variety?, gloss?} -> {text}
     /texts/api/delete             POST  {folder, id}
     /texts/api/gloss              POST  {folder, id, again?} -> {task} here, or the gloss job (409 / 202 lent)
-    /texts/api/words              GET   ?code&variety&chunk -> {words}: a chunk's words as the look-up divides it
+    /texts/api/words              GET   ?code&variety&chunk -> {words}: a chunk's words as the look-up divides it;
+                                        with &sentence -> {read}: how each is read in that sentence
     /texts/api/task               GET   ?id -> the task glossing here
 
 One page for every way it is opened: a computer's browser, another device's browser, the app.  A device never
@@ -70,11 +71,14 @@ def text_view(folder, tid):
     c = texts.code_of(t["code"], t.get("variety"))
     levels, stamp, can = _here(t["code"], t["gloss"], t.get("variety"))
     paras, n, glossed, again = [], 0, 0, 0
-    for para in texts.split(t["text"], c):
+    shown, which = texts.shown(t["text"], c, t["gloss"])
+    today = {x for para in texts.split(t["text"], c) for x in para}
+    for para in shown:
         row = []
         for s in para:
             rec = texts.sentence(c, t["gloss"], s)
-            b = bool(texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=(levels, stamp, can)))
+            b = bool(texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=(levels, stamp, can))) \
+                or (can and which == "before" and s not in today)       # Gloss again cuts it as today
             if rec and isinstance(rec.get("made"), dict):     # the levels in the words glossjob says them in
                 rec = dict(rec, made=dict(rec["made"], said=_level_words(rec["made"].get("levels"))))
             row.append({"h": texts.sentence_hash(c, t["gloss"], s), "s": s, "record": rec, "better": b})
@@ -109,6 +113,17 @@ def chunk_words(code, chunk, variety=None):
     # the row's name is the word, without the sentence's marks around it (never a vowel sign, a letter's own)
     marks = "".join({x for x in chunk if unicodedata.category(x)[0] in "PSZ"})
     return [w for w in (w.strip(marks) for w in got) if w]
+
+
+def words_read(q):
+    """[{"sound", "likely"?, "alts"?} or None] for each of chunk_words' words of `chunk`, as its `sentence` reads them."""
+    code, variety, chunk = q.get("code") or "", q.get("variety") or None, (q.get("chunk") or "")[:400]
+    try:
+        import readhere
+        V = languages.LANGS[code].with_variety(variety) if variety and code in languages.LANGS else None
+        return readhere.rows(V.key if V else code, chunk, q["sentence"][:1000], chunk_words(code, chunk, variety))
+    except Exception:                   # noqa: BLE001 -- a reading is a help, never a fault
+        return []
 
 
 def _level_words(levels):
@@ -168,6 +183,8 @@ def route(h, method, path, lend=None):
             return h.send_json(dict(got, ok=True))
         if method == "GET" and what == "words":
             q = _q(h)
+            if q.get("sentence"):               # how each of those words is read there (lib/readhere.py), asked after them
+                return h.send_json({"ok": True, "read": words_read(q)})
             return h.send_json({"ok": True, "words": chunk_words(q.get("code") or "", q.get("chunk") or "",
                                                                  q.get("variety") or None)})
         if method == "GET" and what == "task":
@@ -218,12 +235,14 @@ def _gloss(h, body, lend):
     if t is None:
         return h.send_json({"ok": False, "error": "no such text"}, 404)
     c = texts.code_of(t["code"], t.get("variety"))
-    ss = [s for _h, s in texts.text_sentences(t)]
     again = bool(body.get("again"))
+    ss = [s for _h, s in texts.text_sentences(t, again)]
     if again:                           # Gloss again: only those this install could now do better, glossed afresh
         now = _here(t["code"], t["gloss"], t.get("variety"))
-        ss = [s for s in ss if texts.better(t["code"], t["gloss"], texts.sentence(c, t["gloss"], s), t.get("variety"),
-                                            now=now)]
+        recut = texts.shown(t["text"], c, t["gloss"])[1] == "before"        # its sentences of today have no gloss yet
+        recs = [(s, texts.sentence(c, t["gloss"], s) or {}) for s in ss]
+        ss = [s for s, rec in recs if (recut and not rec.get("chunks"))
+              or texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=now)]
     source = "text:%s/%s" % (folder, tid)
     why = ""
     args = {"surface": "text", "code": t["code"], "gloss": t["gloss"], "variety": t.get("variety")}
@@ -270,6 +289,7 @@ def page(folder=None, tid=None):
 <script src="/lib/later.js"></script>
 <script src="/lib/vocline.js"></script>
 <script src="/lib/glossreview.js"></script>
+<script src="/lib/glosspage.js"></script>
 </head><body class="tx-page">
 %(bar)s
 <main class="tx-main" id="tx">

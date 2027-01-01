@@ -49,15 +49,16 @@ class FaIt(W.Tree):
     def builder(self, english=True, model=None, again=False):
         if not again:
             self.material(english)
-        b = wordpack._Builder("fa", "it", lambda *_a: None, None, None)
-        b.missing = {} if english else {"sentences:fa-en": "no network", "sentences:en-it": "no network",
-                                        "dictionary:en": "no network"}
-        b.sm_choice = model if model is not None else False
+        # (before the builder is made: a pack writes down the rules it was made by, lib/madeof.py)
         for p in (mock.patch.object(wordpack, "ALIGN_MIN_PAIRS", 8), mock.patch.object(wordpack, "ALIGN_MIN_FREE_MB", 0),
                   mock.patch.object(wordpack, "RULE_NO_MEANING_FEW", False),
                   mock.patch.object(wordsense, "FUNCTION_WORDS", 5)):
             p.start()
             self.after(p.stop)
+        b = wordpack._Builder("fa", "it", lambda *_a: None, None, None)
+        b.missing = {} if english else {"sentences:fa-en": "no network", "sentences:en-it": "no network",
+                                        "dictionary:en": "no network"}
+        b.sm_choice = model if model is not None else False
         try:
             b.run(wordpack.path_for("fa", "it"))
         finally:

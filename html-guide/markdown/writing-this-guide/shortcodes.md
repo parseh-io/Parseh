@@ -124,6 +124,26 @@ Text for whoever edits the page, never shown:
 {{% comment %}} The screenshots are from version 3. {{% /comment %}}
 ```
 
+## written, written-word, written-table, written-chart
+
+The figures of the [written entries](../lookup-and-languages/written-entries.md).
+No such number is typed on a page: the compiler works it out from the files the
+entries are made from, so it is right again at the next compile.
+
+```markdown
+{{</* written "entries" */>}} entries in {{</* written "languages" */>}}.
+Persian has {{</* written "fa" "entries" */>}} of them.
+
+{{</* written-table "stand" */>}}
+```
+
+{{< written "entries" >}} entries in {{< written "languages" >}}.
+Persian has {{< written "fa" "entries" >}} of them.
+
+`written-word` gives a fact of one of the words that page follows, and
+`written-chart` draws its curves. What each can be asked is in
+`html-guide/engine/written.py`.
+
 ## Writing a shortcode that is not run
 
 Hugo's escape works: `{{</*` … `*/>}}` in the text of a page shows the

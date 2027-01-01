@@ -109,6 +109,11 @@ def app(s):
     import nastaliqwords
     s.note("nastaliq", [w for _k, w in nastaliqwords.WORDS])
     s.note("at", everywhere(s))
+    # the kinds of page the app may show (lib/appframe.py), those it sends to a mobile page of their own and the guide aside
+    import appframe
+    plain = lambda x: re.sub("[()]", "", x)
+    sent = [plain(rx.pattern) for rx, _to in appframe._TO_MOBILE]
+    s.note("kinds", [p for p in appframe.PAGES if plain(p) not in sent and "/guide" not in p])
     s.opens("/")
 
 
@@ -292,6 +297,24 @@ def settled(s):
 @settings.later("paired")
 def paired_now(_s):
     pair("Study desk")
+
+
+@settings.later("a draft is typed")
+def typed(_s):
+    import drafts
+    drafts.put("markdown:one", "being typed")
+
+
+@settings.later("the draft is gone")
+def untyped(_s):
+    import drafts
+    drafts.drop("markdown:one")
+
+
+@settings.later("the draft")
+def the_draft(_s):
+    import drafts
+    return (drafts.get("markdown:one") or {}).get("value")
 
 
 @scene("app/the walk of the shelves", shelf="device")

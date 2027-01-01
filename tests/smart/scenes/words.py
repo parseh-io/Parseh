@@ -6,6 +6,7 @@ modules'); the network is web.py's."""
 import json
 import os
 import shutil
+import sqlite3
 import time
 
 from scene import SCENES, scene, shelf
@@ -100,11 +101,22 @@ def stand(s, app=False, turkish=None):
     import wordpack
     import words_fixture
     import words_harness
+    import writtensource
     s.door(app=app)
     words_harness.point(s.tree)
     later("what was learnt")(lambda: {d.parent.name: {doc["head"] + ("|" + doc["trans"] if doc.get("trans") else ""): doc for doc in
                                                       (json.loads(f.read_text(encoding="utf-8")) for f in d.glob("*.json"))}
                                       for d in (s.tree / "words").glob("*/schedule")})
+
+    def written_grew(code, gloss):
+        """The written entries grew after the pack was built: it is behind them."""
+        c = sqlite3.connect(wordpack.path_for(code, gloss))
+        has = json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
+        has["written"] = dict(has["written"], digest="before")
+        c.execute("UPDATE meta SET value = ? WHERE key = 'has'", (json.dumps(has),))
+        c.commit()
+        c.close()
+    later("the Japanese written entries grew")(lambda: written_grew("ja", "en"))
 
     def build_pack(code, gloss, say=print, progress=None, cancel=None, **_k):
         for k in range(4):
@@ -118,7 +130,11 @@ def stand(s, app=False, turkish=None):
         c = {"it": words_fixture.italian, "fa": words_fixture.persian, "ca": words_fixture.italian,
              "tr": words_fixture.italian}.get(code, words_fixture.japanese)(path)
         meta = {"lang": code, "built": time.strftime("%Y-%m-%d"), "core": json.dumps(CORE), "corpus_built": (corpus.about(code, gloss) or {}).get("built", ""),
+                "corpus_cut": str(corpus.cut_rules(code, gloss)),
                 "dict_built": (lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else ""}
+        row = c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()
+        written = writtensource.stamp(code, gloss)             # as the real builder records the pair's written entries
+        meta["has"] = json.dumps(dict(json.loads(row[0]) if row else {}, **({"written": written} if written else {})))
         c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", meta.items())
         c.commit()
         c.close()
@@ -338,7 +354,6 @@ at("level 2", "/words/it-en/study?level=2", two_levels, app=True)
 
 
 def shelf_moved(s):
-    import sqlite3
     c = sqlite3.connect(str(s.tree / "corpus" / "it-en.words.db"))
     c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", (("shelf_read", '{"video:abc123": [1, "x", "Un video"]}'),
                                                                 ("shelf", '{"video:abc123": "Un video"}')))

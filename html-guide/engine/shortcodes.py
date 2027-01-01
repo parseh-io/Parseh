@@ -11,6 +11,7 @@ honour.
     {{< qr text="https://..." />}}
     {{< x user=".." id=".." >}}  {{< instagram id >}}  {{< gist user id >}}
     {{% comment %}} not shown {{% /comment %}}
+    {{< written … >}}, written-word, written-table, written-chart -- Parseh's own, not Hugo's: engine/written.py
 
 Each is drawn the way Hugo's own template draws it, with the guide's classes.
 Where Hugo would fetch something from a service at build time (a post on X,
@@ -25,7 +26,7 @@ not run, and it works here too.
 """
 import re
 
-from . import qr
+from . import qr, written
 from .studio import htmlgen, mdparser
 
 esc = htmlgen.esc
@@ -194,16 +195,19 @@ def _comment(r, pos, named, inner, line):
 
 BLOCK = {"figure": _figure, "details": _details, "highlight": _highlight,
          "youtube": _youtube, "vimeo": _vimeo, "x": _x, "twitter": _x,
-         "instagram": _instagram, "gist": _gist, "qr": _qr, "comment": _comment}
+         "instagram": _instagram, "gist": _gist, "qr": _qr, "comment": _comment,
+         "written-table": written.table, "written-chart": written.chart}
 # the ones whose answer is a piece of text, used where it is written: inside
 # a link's address, inside a sentence
-TEXT = {"ref", "relref", "param"}
+TEXT = {"ref", "relref", "param", "written", "written-word"}
 
 
 def text_value(r, name, pos, named, line):
     if name in ("ref", "relref"):
         path = _arg(pos, named, "path", 0)
         return r.ctx.ref(path, line=line)
+    if name in ("written", "written-word"):
+        return (written.number if name == "written" else written.word)(r, pos, line)
     key = _arg(pos, named, "name", 0)
     value = r.ctx.param(key)
     if value is None:

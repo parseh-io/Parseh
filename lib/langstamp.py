@@ -120,6 +120,13 @@ def _data(path, base):
     return json.dumps(got, ensure_ascii=False, sort_keys=True) if got else ""
 
 
+def says(path, base):
+    """What this file says for the language, for lib/madeof.py: _data, or a mark of its own where the file was edited
+    after this run began (its readers may hold the older one)."""
+    was, now = _START.get(path), _stat(path)
+    return _data(path, base) if was is None or was == now else "edited while running: %s, %s" % (was, now)
+
+
 def digest(code):
     """The language's digest, the same for as long as this run lasts."""
     base = (code or "").split(".")[0].split("-")[0]

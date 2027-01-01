@@ -3,6 +3,8 @@
 written-use, a0.8.7).  Read from the SHIPPED files, data/written/<code>-<gloss>.written.tsv: what a person who has only
 the release sees.  The glossing engine's own switch (lib/written.py WRITTEN_ENTRIES) is not this, and stays off."""
 import builtins
+import glob
+import json
 import os
 import shutil
 import tempfile
@@ -42,7 +44,7 @@ class TheSource(Sandbox):
         last = owndict.sources("fa", written=True)[-1]
         self.assertEqual((last["id"], last["format"], last["name"]), ("fa.written-en", "written",
                                                                      "Written entries (AI model)"))
-        self.assertEqual(last["licence"], "GPL-3.0-or-later (part of Parseh)")
+        self.assertEqual(last["licence"], "GPL-3.0-or-later (part of Parseh); also CC BY-SA 4.0")
         self.assertIn("AI model (Claude Sonnet)", last["credit"]["by"])
         self.assertIn("Not a published dictionary", last["credit"]["by"])
         self.assertEqual(last["entries"], len(writtensource.rows("fa", "en")))
@@ -51,11 +53,14 @@ class TheSource(Sandbox):
         self.assertEqual(owndict.declared("fa.written-en")[1]["format"], "written")
 
     def test_every_language_with_a_file_and_only_those(self):
-        self.assertEqual(writtensource.languages_with(), ["ar", "fa", "hi", "ja", "tr"])
+        # the files there are are the languages whose record (tools/written/state) says it has rows: none typed here
+        recs = {os.path.basename(p).split("-")[0]: json.load(open(p, encoding="utf-8")) for p in
+                glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "written", "state", "*-en.record.json"))}
+        self.assertEqual(writtensource.languages_with(), sorted(c for c in recs if recs[c]["totals"]["rows_in_data_file"]))
         for code in writtensource.languages_with():
             got = [x for x in owndict.sources(code, written=True) if x["format"] == "written"]
             self.assertEqual([x["entries"] for x in got], [len(writtensource.rows(code, "en"))], code)
-        for code in ("it", "zh", "ca", "en"):
+        for code in ("it", "fr", "en"):
             self.assertEqual([x for x in owndict.sources(code, written=True) if x["format"] == "written"], [], code)
 
     def test_a_head_only_the_written_database_has(self):
@@ -91,8 +96,8 @@ class TheSource(Sandbox):
         self.assertTrue(rows)                       # the pilot's prose, a table with no collection named
         for r in rows[:5]:
             got = [e for e in owndict.entries("fa", r["head"], written=True, via_forms=False)
-                   if e["source"] == "fa.written-en"]
-            self.assertTrue(got, r["head"])
+                   if e["source"] == "fa.written-en" and str(e["id"]).endswith(str(writtensource.entry_id(r)))]
+            self.assertTrue(got, r["head"])     # the row's own entry: the head may have another, with a credited example
             self.assertTrue(all(not s["cited"] for e in got for s in e["senses"]), r["head"])
 
     def test_a_form_says_whose(self):
@@ -174,7 +179,7 @@ class TheReadersDoor(Sandbox):
         got = h._lookup_answer("fa", {"written": ["جرئت داشتن", "تا حدی", "نیستان‌نیست"]}, "en")
         self.assertEqual(sorted(got["written"]), ["تا حدی", "جرئت داشتن"])
         self.assertEqual(got["written"]["تا حدی"][0]["meaning"], "to some extent; to a certain degree; partly")
-        self.assertEqual(got["written_source"]["licence"], "GPL-3.0-or-later (part of Parseh)")
+        self.assertEqual(got["written_source"]["licence"], "GPL-3.0-or-later (part of Parseh); also CC BY-SA 4.0")
 
 
 class TheReadersDoorWithTheDictionary(unittest.TestCase):

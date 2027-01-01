@@ -75,11 +75,13 @@
                   "paper": "Kaamel-Dict: A Comprehensive Persian G2P Dictionary, arXiv:2409.08554",
                   "home": "https://huggingface.co/datasets/MahtaFetrat/KaamelDict",
                   "licence": "GPL (the dataset card names no version)",
-                  "said": "Kaamel-Dict is distributed under the GNU General Public License, making it freely available for redistribution and modification under the same terms as its source materials. All source dictionaries are licensed for redistribution.",
+                  "said": "To the best of our knowledge, the GNU General Public License (GPL) is an appropriate license for distributing the combined dataset, considering the licensing requirements of its constituent resources. Users are encouraged to consult the original licenses of the individual resources listed in the References section for their exact licensing terms and obligations.", "read": "2027-01-01",
+                  "note": "Its sources have licences of their own, one of them reserving all rights.",
                   "sources": "Tihu, ipa-dict, Wiktionary, Zaya (peykaregan.ir), the Jame` glossary (farhang.apll.ir) and three G2P projects"}}
     ]
   },
   "ar": {
+    "verb_phrase": {"verb": "first", "item": true},
     "name": "Arabic", "native": "العربية", "folder": "arabic", "tag": "arabic",
     "iso3": "ara",
     "dir": "rtl", "script": "arabic",
@@ -209,6 +211,7 @@
     }
   },
   "ja": {
+    "verb_phrase": {"verb": "last", "item": true, "subject": ["は", "が", "も"]},
     "name": "Japanese", "native": "日本語", "folder": "japanese", "tag": "japanese",
     "iso3": "jpn",
     "dir": "ltr", "script": "japanese",
@@ -661,7 +664,14 @@
       "chapter"
     ],
     "new_lookup": false,
-    "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"]},
+    "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"],
+      "subjects": ["he", "she", "it", "they", "we", "i", "you", "one", "someone", "who"],
+      "be": ["be", "am", "is", "are", "was", "were", "been", "'m", "'re", "'s"], "ahead": ["will", "'ll", "'ve"],
+      "modals": ["can", "could", "would", "should", "may", "might", "must"], "light": ["be", "do", "have", "get", "make"],
+      "empty": ["it"], "joins": ["and", "or"], "not": ["not", "never", "don't", "doesn't", "didn't", "isn't", "aren't", "won't", "can't"],
+      "persons": ["me", "him", "us", "them", "you"], "someone": "someone",
+      "possessives": ["his", "her", "its", "their", "our", "my", "your"], "own": "one's"},
+    "meant_alone": ["also", "too", "why", "how", "who", "when", "where", "all", "some", "just", "very"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
       "dict": ["bank", "", "noun", ["an institution that keeps money", "the land along a river"]],
@@ -869,9 +879,11 @@
     }
   },
   "zh": {
+    "verb_phrase": {"verb": "first", "item": true},
     "name": "Chinese",
     "native": "中文",
     "iso3": "cmn",
+    "characters_are_words": true,
     "folder": "chinese",
     "tag": "chinese",
     "dir": "ltr",

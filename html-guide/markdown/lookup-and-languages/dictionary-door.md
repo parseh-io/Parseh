@@ -120,12 +120,13 @@ glosses back. An entry of a dictionary that may only be shown whole (the Chinese
 
 ## Written entries (AI model)
 
-For Arabic, Persian, Hindi, Japanese and Turkish, the door has one more
+For {{< written "languages" >}}, the door has one more
 section after the English Wiktionary's: **Written entries (AI model)**.
 Its entries were written for Parseh by an AI model and checked by a
 second one, for words, phrases and compound verbs whose meaning the other
 dictionaries lack. It is not a published dictionary, and its section says
-so in full.
+so in full. Which words have one, and why:
+[Written entries](written-entries.md).
 
 - **Explained in English.** Its meanings are in English, so you read them
   as written, and they are translated and glossed from English when you
@@ -143,7 +144,23 @@ page, is on unless you turn it off. Each online dictionary of the language
 is then a section of its own, after the installed ones, on a search and on
 an entry's page. Nothing is asked
 before you press **Look up … in …** (the word and the dictionary), and what came back is kept on this
-computer, with the day it was asked. Persian's
-[Dehkhoda](../videos/firefox-link.md#dehkhoda-pages-for-the-dictionary-door)
-is read in your own browser, through the Parseh link extension. Off, no
-online section is shown, and nothing leaves your computer.
+computer, with the day it was asked. Off, no online section is shown, and
+nothing leaves your computer.
+
+| Language | Dictionary | Whose it is |
+|---|---|---|
+| Turkish | Güncel Türkçe Sözlük | Türk Dil Kurumu |
+| French | Trésor de la langue française informatisé | ATILF, CNRTL |
+| Catalan | Diccionari català-valencià-balear | Institut d'Estudis Catalans and Editorial Moll |
+| Arabic | معجم الدوحة التاريخي, the Doha Historical Dictionary | Arab Center for Research and Policy Studies |
+| Persian | لغت‌نامهٔ دهخدا, Dehkhoda | University of Tehran |
+
+**Dehkhoda is read in your own browser.** Parseh never asks its site. You open
+the page there, and the Parseh link extension passes it to the door
+([how](../videos/firefox-link.md#dehkhoda-pages-for-the-dictionary-door)).
+
+**Who wrote an example** is said under it where the dictionary names them, as
+the Turkish one does for its writers.
+
+An online dictionary's text stays on the computer that fetched it: it is in no
+sync and in no backup.

@@ -63,6 +63,17 @@ gloss('what is reviewed', 'names/book', {}, async t => {
 
 /* ---------------------------------------------------------------- in the app, done by a paired computer */
 const SENT = {book: ['phone', 'phone-sideways'], video: ['phone', 'phone-sideways', 'tablet', 'tablet-sideways']};
+/* who can gloss is asked of the computers, and one that does not answer holds that back: ⚙ opened meanwhile has the row once it is known */
+for (const what of ['book', 'video']) gloss(`⚙ opened before a computer answered, ${what}`, 'sending/' + what, {form: 'phone'}, async t => {
+  const held = t.holdAnswer(/POST .*glossjob\/state/, {early: true}), R = row('gloss-stretch');
+  await t.reload(); await gear(t);
+  t.ok(held.seen > 0 && await t.see(s => !!document.querySelector(s), R), '(the answer is still to come)', held.seen);
+  await gear(t, await t.see(s => document.querySelector(s).closest('[data-pg-group]').getAttribute('data-pg-group'), R));
+  t.eq([await t.shown(R), await t.shown(row('names'))], [false, true], 'the gear stands open on the theme of it, with no such row');
+  await held.go();
+  t.eq([await t.shown(R), await t.shown(row('names'))], [true, true], 'the answer come, the row is there, the gear where it stood');
+  await t.press(R + ' button'); t.eq(await t.shown(what === 'book' ? '#rgbox' : '#rgpanel'), true, 'and it opens «Gloss a stretch»');
+});
 for (const what of ['book', 'video']) for (const form of SENT[what]) gloss(`sent to a computer, ${what}, ${form}`, 'sending/' + what, {form, dark: form === 'phone'}, async t => {
   t.ok(await high(t) <= 61, 'the header is one line', await high(t));
   await gear(t);
@@ -97,7 +108,7 @@ page('the gear in the app: the written entries, and no dictionary', {scene: 'sen
   t.has(sum, 'written entries off', 'the theme says what is off');
   t.lacks(sum, 'no dictionary', 'and no more');
   const was = await help();
-  t.has(was, 'the written entries (AI model) for this language. No dictionary is installed for it.', 'the switch says where it looks');
+  t.has(was, 'the written entries (AI model) for this language. No dictionary is installed for this language.', 'the switch says where it looks');
   t.lacks(was, 'the dictionary installed for this language', 'and names no dictionary');
   await t.later('a dictionary is there');
   await t.reload();

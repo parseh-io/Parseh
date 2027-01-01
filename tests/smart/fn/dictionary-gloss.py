@@ -14,6 +14,7 @@ import dictdoor
 import dictdoor_harness
 import draft
 from fn import test
+import glossreview
 import lookup
 import scene
 import texts
@@ -65,11 +66,11 @@ def _(t):
     look.eq(got['task'], 'task-1')
     (code, gloss, sentences, source), = me.handed
     look.eq((code, gloss, source), ('fa', 'en', 'dictionary:' + me.e['id']))
-    want = [x for s in dictdoor._sentences(me.e) for para in texts.split(s['text']) for x in para]
+    want = [x for s in dictdoor._sentences(me.e) for para in texts.split(s['text'], s['lang']) for x in para]
     t.eq(sentences, want, "not the entry's texts split by texts.split")
     for s in dictdoor._sentences(me.e):
         g = entry['kept']['gloss'][s['hash']]
-        t.eq([c['fa'] for c in g['chunks']], [x for para in texts.split(s['text']) for x in para], "the store's chunks not read")
+        t.eq([c['fa'] for c in g['chunks']], [x for para in texts.split(s['text'], s['lang']) for x in para], "the store's chunks not read")
     ix = texts._index('fa', 'en')
     t.ok('dictionary:' + me.e['id'] in ix['sources'], 'the entry does not name its sentences')
     look.said(t, "the door hands the store its sentences and cuts nothing")
@@ -120,7 +121,7 @@ def _(t):
     me = GlossThroughTheStore(t)
     look = Look()
     import glossjob
-    n = sum((len(dictdoor._parts(s['text'])) for s in dictdoor._sentences(me.e)))
+    n = sum((len(dictdoor._parts(s['text'], s['lang'])) for s in dictdoor._sentences(me.e)))
     with mock.patch.object(glossjob, 'pace_kept', lambda sig: None):
         est = dictdoor.gloss_estimate('fa', me.e['id'], 'en')
     look.eq((est['sentences'], est['seconds'], est['ask']), (n, None, True))
@@ -182,7 +183,7 @@ def _(t):
     look = Look()
     me.press()
     texts_ = dictdoor._sentences(me.e)
-    n = sum((len(dictdoor._parts(s['text'])) for s in texts_))
+    n = sum((len(dictdoor._parts(s['text'], s['lang'])) for s in texts_))
     est = dictdoor.gloss_estimate('fa', me.e['id'], 'en')
     look.eq((est['sentences'], est['already']), (0, n))
     look.said(t, "a press says what it leaves already glossed")
@@ -195,7 +196,7 @@ def _(t):
     import glossjob
     import tasks
     sig = dictdoor._sig('fa', 'en')
-    ss = [x for s_ in dictdoor._sentences(me.e) for x in dictdoor._parts(s_['text'])]
+    ss = [x for s_ in dictdoor._sentences(me.e) for x in dictdoor._parts(s_['text'], s_['lang'])]
     recs = {x: {'chunks': [{'fa': x, 'en': 'e'}], 'by': 'parseh', 'made': {'line': sig, 'levels': ['dictionary']}} for x in ss[:2]}
     with mock.patch.object(texts, 'sentence', lambda c, g, x: recs.get(x)):
         fresh, same = dictdoor._fresh('fa', 'en', ss)
@@ -222,7 +223,7 @@ def _(t):
     with mock.patch.object(dictdoor, 'GLOSS_MAX', 1):
         got, _ = me.press()
     look.eq(got['left'], 0)
-    look.eq(len(me.handed[0][2]), sum((len(dictdoor._parts(s['text'])) for s in dictdoor._sentences(me.e))))
+    look.eq(len(me.handed[0][2]), sum((len(dictdoor._parts(s['text'], s['lang'])) for s in dictdoor._sentences(me.e))))
     look.said(t, "a press on a computer glosses every text of its language")
 
 
@@ -251,7 +252,7 @@ def _(t):
     me = GlossThroughTheStore(t)
     look = Look()
     import tasks
-    ss = [x for s in dictdoor._sentences(me.e) for x in dictdoor._parts(s['text'])]
+    ss = [x for s in dictdoor._sentences(me.e) for x in dictdoor._parts(s['text'], s['lang'])]
     mine = {'source': 'dictionary:' + me.e['id'], 'gloss': 'en', 'sentences': ss[:1]}
     live = [{'id': 'T9', 'state': 'running', 'resume': mine}]
     with mock.patch.object(tasks, 'live', lambda: live):
@@ -318,8 +319,73 @@ def _(t):
     me.levels = ['dictionary', 'translator']
     me.press(now=('dictionary', 'translator'), stamp='S2', again=True)
     t.ok(me.handed and me.again is True, 'Gloss again did not reach the store with again')
-    look.eq(len(me.handed[0][2]), sum((len(dictdoor._parts(s['text'])) for s in dictdoor._sentences(me.e))))
+    look.eq(len(me.handed[0][2]), sum((len(dictdoor._parts(s['text'], s['lang'])) for s in dictdoor._sentences(me.e))))
     look.said(t, "gloss again offered where this install does better and done by the store")
+
+
+@test("dictionary: gloss: each text is split by the abbreviations of its own language")
+def _(t):
+    me = GlossThroughTheStore(t)
+    # «Hz.» is an abbreviation in Turkish alone: an Italian sentence ends at it, and with no language none does
+    said, defined = ['La rete è a 50 Hz.', 'Poi basta.'], ['Burada Hz. Ali var.', 'Son.']
+    e = {'id': 'it.own.x:1', 'headword': 'rete', 'lang': 'it', 'source': 'it.own.x', 'explained_in': 'tr',
+         'senses': [{'n': 1, 'definition': ' '.join(defined), 'cited': [{'text': ' '.join(said)}]}]}
+    one, two = dictdoor._sentences(e)
+    t.eq((one['lang'], two['lang']), ('tr', 'it'), "the texts' languages")
+    with mock.patch.object(dictdoor, 'any_entry', lambda code, eid: e), \
+            mock.patch.object(texts, 'here', lambda c, g, v=None: (['dictionary'], 'S1', True)):
+        t.eq(dictdoor._gloss_todo(e, 'it', 'en')[1], said, "the sentences a press hands to the store")
+        t.eq(glossreview.entry_sentences('it/en/' + e['id']), said, "the sentences a review reads")
+        t.eq(dictdoor._sentences_of(e, 'it'), set(said + defined + ['Burada Hz.', 'Ali var.']),
+             "the sentences a running task is known by: today's, and a0.8.10's")
+        for lang, ss in (('it', said), ('tr', defined)):
+            me.store(lang, 'en', ss, 'dictionary:' + e['id'])
+        kept = dictdoor.store_gloss('it', 'en', e)[0]
+        t.eq({h: [c['fa'] for c in g['chunks']] for h, g in kept.items()}, {one['hash']: defined, two['hash']: said},
+             "the glosses read back from the store")
+        t.eq(dictdoor._already(e, 'it', 'en', None, False, False, 'it'), 2, "the sentences counted as glossed already")
+
+
+@test("dictionary: gloss: a text glossed when its sentences were cut otherwise is still shown glossed")
+def _(t):
+    me = GlossThroughTheStore(t)
+    # a0.8.10 ended a sentence at «z.B.»; the last sentence is the same in both splits
+    text = 'Er mag Städte, z.B. Berlin. Er lacht.'
+    before, today = ['Er mag Städte, z.B.', 'Berlin.', 'Er lacht.'], ['Er mag Städte, z.B. Berlin.', 'Er lacht.']
+    e = {'id': 'de.own.x:1', 'headword': 'Stadt', 'lang': 'de', 'source': 'de.own.x', 'explained_in': 'de',
+         'senses': [{'n': 1, 'definition': text}]}
+    h = dictdoor._sentences(e)[0]['hash']
+    source = 'dictionary:' + e['id']
+    shown = lambda: [c['fa'] for c in dictdoor.store_gloss('de', 'en', e)[0][h]['chunks']]
+    better = lambda: dictdoor.store_gloss('de', 'en', e)[0][h]['better']
+    todo = lambda again: dictdoor._gloss_todo(e, 'de', 'en', again=again)[1]
+    files = lambda: {p: p.read_bytes() for p in (t.tmp / 'texts').rglob('*') if p.is_file()}
+    with mock.patch.object(dictdoor, 'any_entry', lambda code, eid: e), \
+            mock.patch.object(texts, 'here', lambda c, g, v=None: (['dictionary'], 'S1', True)):
+        me.store('de', 'en', before[:2], source)
+        t.eq((dictdoor.store_gloss('de', 'en', e)[0], todo(False)), ({}, today), "a part of the old split alone is no gloss")
+        me.store('de', 'en', before[2:], source)
+        was = files()
+        t.eq((shown(), better()), (before, [texts.RECUT]), "the gloss kept, whole, and why Gloss again would do better")
+        t.eq((todo(False), todo(True)), ([], today), "what Gloss and Gloss again hand to the store")
+        t.eq(dictdoor._already(e, 'de', 'en', None, False, False, 'de'), 3, "the sentences counted as glossed already")
+        t.eq(glossreview.entry_sentences('de/en/' + e['id']), before, "the sentences a review reads")
+        t.eq(dictdoor._sentences_of(e, 'de'), set(before + today), "the sentences a running task is known by")
+        t.eq(files(), was, "looking writes nothing")
+        with mock.patch.object(dictdoor, 'on_device', lambda: True):
+            t.eq(better(), [], "a device never offers Gloss again")
+
+        fix = lambda x: texts.keep_sentence('de', 'en', x, {'chunks': [{'fa': x, 'en': 'mine'}], 'by': 'person'}, source)
+        fix(before[2])
+        t.eq((shown(), todo(True)), (before, today), "a correction both splits have holds nothing")
+        fix(before[0])
+        t.eq((shown(), better(), todo(True)), (before, [], []), "a correction only the old split has keeps the text as it is")
+        with mock.patch.object(texts, 'here', lambda c, g, v=None: (['dictionary'], 'S2', True)):
+            t.eq(todo(True), before, "its other sentences, where a dictionary changed, are glossed again as they are cut")
+        os.remove(os.path.join(texts._pair_dir('de', 'en'), texts.sentence_hash('de', 'en', before[0]) + '.json'))
+        me.store('de', 'en', before[:1] + today[:1], source)
+        t.eq((shown(), better()), (today, []), "glossed again: today's split")
+        t.eq(dictdoor.store_gloss('de', 'en', e)[0][h]['chunks'][1]['en'], 'mine', "the correction both splits have")
 
 
 @test("dictionary: gloss: the translation above its chunks comes from the store")
@@ -332,7 +398,7 @@ def _(t):
     s = dictdoor._sentences(me.e)[0]
     it = entry['kept']['translation'][s['hash']]
     look.eq(it['by'], {'id': 'fake', 'name': 'Fake translator'})
-    look.eq(it['text'], ' '.join(('T:' + x for para in texts.split(s['text']) for x in para)))
+    look.eq(it['text'], ' '.join(('T:' + x for para in texts.split(s['text'], s['lang']) for x in para)))
     g = entry['kept']['gloss'][s['hash']]
     look.no(g['alone'])
     look.said(t, "the translation above its chunks comes from the store")

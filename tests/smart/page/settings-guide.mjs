@@ -169,3 +169,41 @@ for (const form of ['desk', 'mobile']) page(`on the web, under a folder named Pa
   await t.type('[data-guide-search]', 'nested fences'); await t.key('Enter'); await t.settle();
   t.eq(await at(), '/Parseh/site/writing-this-guide/code-blocks.html', `${form}: and what the search finds to its own`);
 });
+
+/* ================================================================ in Android's app */
+/* its clock and its notch: the app says what they take (MainActivity, deliverInsets), and a touch there is Android's, never the page's */
+const EDGES = {phone: [{top: 52, right: 0, bottom: 24, left: 0}], 'phone-sideways': [{top: 24, right: 0, bottom: 21, left: 52}, {top: 24, right: 52, bottom: 21, left: 0}], 'tablet-sideways': [{top: 24, right: 0, bottom: 21, left: 52}, {top: 24, right: 52, bottom: 21, left: 0}]};
+/* what is drawn in the edges: the bar's buttons, a list's rows, the words */
+const under = (t, e, sel) => t.see(([e, sel]) => { const out = []; let of = 0; for (const x of document.querySelectorAll(sel)) { if (!x.checkVisibility({visibilityProperty: true}) || x.closest('.g-skip')) continue;
+  const r = x.getBoundingClientRect(), stuck = x.closest('.g-top,.g-lightbox'); if (r.width < 2 || r.right <= 0) continue; of++;
+  if (r.left < e.left - .5 || r.right > innerWidth - e.right + .5 || (stuck && r.top < e.top - .5)) out.push(`${x.tagName.toLowerCase()}.${x.className} «${x.textContent.trim().slice(0, 20)}» ${Math.round(r.left)}–${Math.round(r.right)}, ${Math.round(r.top)}`); }
+  return {out: out.slice(0, 5), of: of > 0}; }, [e, sel]);
+const CLEAR = [{out: [], of: true}], BAR = '.g-top > *:not(.g-sp)', READ = '.g-article :is(p,h1,h2,h3,li), .g-sheet :is(p,h1,h2,li), .g-side a, .g-side input';
+for (const [form, edges] of Object.entries(EDGES)) for (const [name, path] of [['the front page', G], ['a page', SHOW]]) page(`in the app, clear of the clock and the notch: ${name}, ${form}`, {...at, form, open: path}, async t => {
+  const box = () => t.see(() => [...document.querySelectorAll('.g-top, .g-top > *, .g-layout, .g-side, .g-main')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, e.matches('.g-layout,.g-main') ? '' : r.height].map(x => x && Math.round(x)).join(' '); }));     // (a page grows as its pictures come)
+  const before = await box();
+  for (const e of edges) {
+    const at = e.right ? 'the notch at the right' : e.left ? 'the notch at the left' : 'upright';
+    await t.see(e => { if (window.ParsehPage) ParsehPage.setInsets(e); }, e); await t.settle();
+    t.eq([await under(t, e, BAR)], CLEAR, `${at}: the bar's buttons are under the clock, never in it`);
+    t.eq([await under(t, e, READ)], CLEAR, `${at}: no word is under the notch`);
+    await t.see(() => scrollTo({top: 900, behavior: 'instant'})); await t.settle();
+    t.eq([await under(t, e, BAR)], CLEAR, `${at}: nor once the page has gone down`);
+    await t.see(() => scrollTo({top: 0, behavior: 'instant'})); await t.settle();
+    if (form !== 'phone' && await t.see(() => innerWidth > 900)) continue;       // (the contents stand beside the text)
+    await t.press('[data-guide-side]'); await t.move(600);
+    t.eq([(await under(t, e, '.g-side a, .g-side input')), await free(t, '.g-side input')], [CLEAR[0], true], `${at}: ☰ brings the contents, clear of the notch`);
+    t.eq(await t.see(top => document.querySelector('.g-side').getBoundingClientRect().top >= top + 40, e.top), true, `${at}: under the bar`);
+    t.eq([await t.see(() => ParsehPage.onBack()), await t.see(() => document.documentElement.classList.contains('g-drawer'))], [true, false], `${at}: back puts them away`);
+    await t.move(600);
+  }
+  t.eq(await t.see(() => { ParsehPage.onResume(); return ParsehPage.onBack(); }), false, 'with nothing open, back is the app\'s own');
+  await t.see(() => ParsehPage.setInsets({top: 0, right: 0, bottom: 0, left: 0})); await t.settle();
+  t.eq(await box(), before, 'the edges gone, all is where it was');
+});
+page('in the app, a picture large', {...at, form: 'phone-sideways', open: SHOW}, async t => {
+  const e = EDGES['phone-sideways'][1]; await t.see(e => { if (window.ParsehPage) ParsehPage.setInsets(e); }, e);
+  await t.press('.g-article img[src$="flashcard.gif"]');
+  t.eq([await under(t, e, '.g-lightbox > *')], CLEAR, 'the picture and its Close are clear of the edges');
+  t.eq([await t.see(() => ParsehPage.onBack()), await t.count('.g-lightbox')], [true, 0], 'back closes it');
+});

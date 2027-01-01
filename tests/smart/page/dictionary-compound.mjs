@@ -12,7 +12,7 @@ for (const [what, at, heads] of [['book', '.p1 [data-c="0"]', ['old man', 'the',
     await t.open(t.notes.path);
     if (what === 'book') { await t.see(() => { setHover(true); if (!DICT.on) dictSwitch(DICT, dictBtn, 'dict', true); }); await t.settle(); await t.over(at); }
     else { await t.see(s => document.querySelector(s).scrollIntoView({block: 'end'}), at); await t.settle(); const {x, y} = await t.at(at); await t.page.mouse.move(x, y); await t.settle(); }
-    const drawn = await t.see(() => [...document.querySelector('#cloud .ddict').children].map(x => { const k = ['dcpd', 'dalone', 'dw'].find(c => x.classList.contains(c)); return k && [k, k === 'dalone' ? x.textContent.trim() : x.querySelector('.dwd').textContent.trim()]; }).filter(Boolean));
+    const drawn = await t.see(() => [...document.querySelector('#cloud .ddict').children].map(x => { const k = ['dcpd', 'dalone', 'dw'].find(c => x.classList.contains(c)); return k && [k, k === 'dalone' ? x.textContent.trim() : x.querySelector('.dwd').firstChild.textContent.trim()]; }).filter(Boolean));
     t.eq(drawn.slice(0, 2).map(d => d[0]), ['dcpd', 'dalone'], 'the entry of several words first, then the words one by one');
     t.eq(drawn[1][1], 'each word alone', 'said so');
     t.eq(drawn.filter(d => d[0] === 'dcpd').length, 1, 'it is there once');
@@ -47,4 +47,7 @@ page('cloud: nothing set up to look a word up', {scene: 'dictionary-compound/boo
   t.eq(await draw({}, true, {code: 'ar', name: 'Arabic'}, {mt: false}, 'twice'), {...not('Arabic'), written: 1}, 'drawn twice, it says it once');
   t.eq((await draw({}, true, {code: 'ar', name: 'Arabic'}, {mt: false}, 'inner')).says.length, 1, 'and once where a part was drawn before the whole');
   t.eq((await draw({}, true, {code: 'hi', name: 'Hindi'}, {mt: false}, 'app')).to, '/m/settings/reading/', 'in the app, where the device\'s own page is');
+  const e = (id, headword, pos, meaning) => ({id, headword, pos, meaning, explained_in: 'en'});
+  await draw({written_rows: [{word: '困る', i: 0, written: [e('a', '困る', 'verb', 'to be pressed for'), e('b', '困る', 'verb', 'to be at a loss'), e('c', '困る', 'noun', 'trouble'), e('d', '困り', 'noun', 'a worry')]}]}, true, {code: 'ja', name: 'Japanese'}, {mt: false});
+  t.eq(await t.texts('#whole [data-written-id]'), ['困る verb — to be pressed for', '— to be at a loss', 'noun — trouble', '困り noun — a worry'], 'a word\'s second entry stands under it: the word said once, and what it is only where that is another');
 });

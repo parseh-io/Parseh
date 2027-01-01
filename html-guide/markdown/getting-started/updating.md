@@ -161,6 +161,17 @@ on: it asks first, then writes each copied file back where it was. Each file
 it writes over is kept beside the copy, so putting back can be undone too,
 and a file made since the update is left as it is.
 
+**In the Android app, the books are brought up to date by themselves.** A book's
+page is built by the version that made it, so after an update of the app each
+book has to be built again for what is new to be in it. The app does it, one
+book at a time, the smallest first, when it has nothing else to do. The list of
+what Parseh is doing says *Bringing your books up to this version*, and how many
+are done.
+
+- **You do not have to wait.** A book opened before its turn opens as it was.
+- **You may close the app.** It goes on at the next start with the books that are left.
+- **A book that cannot be built** keeps its older page, which works as before. The list says which one.
+
 **On a phone that keeps books, videos or decks**, the app finds out the
 next time it reaches the computer, and says so in one line: *Parseh was
 updated to …*. Nothing reloads under your thumb, and nothing kept is lost;

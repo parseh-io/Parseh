@@ -2,6 +2,7 @@
 /* THE READING HELP REACHES A READER, in a book and in a video (scenes/core-sources.py): what the panel draws over a chunk nobody glossed; the
    sources beside the fields of the gloss editor, what a button in them puts where, and that nothing is written by it; and a note, said before it is clicked. */
 import { page } from '../stage.mjs';
+import { flip, gear, said, shut } from '../scenes/reader-hands.mjs';
 
 // what these two have none of: the book no recording, the video no film
 const refusals = [/\/timings\.json$/, /film\/wave$/];
@@ -110,4 +111,38 @@ page('the video: a verb found goes in on its word', {scene: 'core/sources, video
 page('the reading help: the synonyms already here', {scene: 'core/synonyms installed', form: 'desk', open: true}, async t => {
   const row = await t.text('[data-row="synonyms:"]');
   for (const w of ['Installed', 'Rebuild', 'Remove']) t.has(row, w, `their row says and offers: ${w}`);
+});
+
+/* WHAT THE SWITCH LOOKS IN, SAID TRULY (Parseh.lookIn, a0.8.11): the button, the row, its help and the theme's line, in a book and in a video */
+const TRUE_WORDS = [
+  [['dictionary', 'sentences', 'translator'], 'dictionary', 'Look words up in a dictionary', 'its words are looked up in the dictionary installed for this language, a sentence somebody translated is shown and the translator reads its line.', 'dictionary'],
+  [[], 'written entries', 'Look words up in the written entries', 'its words are looked up in the written entries (AI model) for this language. No dictionary is installed for this language.', 'written entries'],
+  [['sentences'], 'written entries', 'Look words up in the written entries', 'written entries (AI model) for this language and a sentence somebody translated is shown. No dictionary', 'written entries, translated sentences'],
+  [['translator'], 'written entries', 'Look words up in the written entries', 'written entries (AI model) for this language and the translator reads its line. No dictionary', 'written entries, translator']];
+for (const R of READERS) for (const form of ['desk', 'phone'])
+  page(`${R.what}: the switch names what it looks in, ${form}`, {scene: R.scene, form, open: true, refusals}, async t => {
+    const id = R.what === 'the book' ? 'dictmode' : 'dict', line = async () => (await t.see(() => { const r = document.querySelector('.pg-irow[data-pg-index="looking"]'); return r && r.textContent; })) || '';
+    for (const [kept, button, label, help, on] of TRUE_WORDS) {
+      const have = await t.later('installed: ' + (kept.join(', ') || 'nothing'));
+      t.eq(have, [kept.includes('dictionary'), kept.includes('sentences')], 'here are: ' + (kept.join(', ') || 'nothing'));
+      await t.reload();
+      t.eq(await t.see(() => document.querySelector('#dictmode').textContent), button, 'the button');
+      await gear(t);
+      if (form === 'phone') t.has(await line(), button + ' off', 'the theme says what is off');
+      await gear(t, 'looking');
+      const row = await said(t, id);
+      t.eq(row.name, label, 'the row');
+      t.has(row.help, help, 'and its help');
+      await flip(t, id);
+      if (form === 'phone') { await t.press('.pg-panel .pg-back'); t.has(await line(), on, 'the theme says what it is used for'); t.lacks(await line(), ' off', 'and not that it is off'); }
+      await flip(t, id);          // off again, as the next one finds it
+      await shut(t);
+    }
+  });
+page('the switch with one thing alone', {scene: 'core/sources, book', form: 'desk', open: true, refusals}, async t => {
+  const of = h => t.see(h => { const w = Parseh.lookIn(h); return [w.name, w.label, w.help('chunk'), w.state(true), w.state(false), w.title()]; }, h);
+  t.eq(await of({pairs: true}), ['translated sentences', 'Show translated sentences', 'Where a chunk has not been glossed, click or tap it: a sentence somebody translated is shown. No dictionary is installed for this language.',
+    'translated sentences', 'translated sentences off', 'show a sentence somebody translated — where nothing is glossed'], 'sentences alone (a language, or a language of the glosses, with no written entries)');
+  t.eq(await of({mt: true}), ['translator', 'Translate the line', 'Where a chunk has not been glossed, click or tap it: the translator reads its line. No dictionary is installed for this language.',
+    'translator', 'translator off', 'translate the line — where nothing is glossed'], 'a translator alone');
 });

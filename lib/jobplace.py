@@ -173,6 +173,18 @@ def has(kind, args, caps):
     return ""
 
 
+def lacks(kind, args, caps):
+    """The dictionaries a computer that glosses could have for the pair and has not, in words (a0.8.11): "without the
+    Persian dictionary in Persian"; "" where it has them, and where an older Parseh there does not say."""
+    gone = caps.get("own_missing") if kind == "gloss" else None
+    if not isinstance(gone, list):
+        return ""
+    import glossjob
+    pair = dict.fromkeys(str(args.get(k) or d).split("-")[0].split(".")[0] for k, d in (("code", ""), ("gloss", "en")))
+    names = [glossjob.own_name(c) for c in pair if c and c in gone]
+    return "without " + " and ".join(names) if names else ""
+
+
 def time_said(kind, args, caps, name):
     """How long, from the pace measured on that computer with what it has now; that nothing was measured, where that
     is so; "" for a kind that is never timed."""
@@ -263,7 +275,7 @@ def _ask_again():
 
 def rows(kind, args):
     """Every paired computer for this job: those that can first -> [{"id", "name", "can", "reachable", "why", "has",
-    "time"}]."""
+    "lacks", "time"}]."""
     sj = _sj()
     if kind == "latex-draw" and not args.get("blocks"):
         args = dict(args, blocks=[{"compiler": c} for c in ("xelatex", "lualatex", "pdflatex")])
@@ -272,7 +284,7 @@ def rows(kind, args):
         caps = (sj._CAPS.get(p["id"]) or {}).get("caps") or {}
         name = p["name"]
         row = {"id": p["id"], "name": name, "can": p.get("can"), "reachable": p.get("reachable") is not False,
-               "why": "", "has": "", "time": ""}
+               "why": "", "has": "", "lacks": "", "time": ""}
         if p.get("can") is None:
             row["why"] = "%s does not answer just now, so what it can do is not known" % name
         elif not p["can"]:
@@ -280,6 +292,7 @@ def rows(kind, args):
         else:
             row["has"] = has(kind, args, dict(caps, gloss={sj._gloss_pair(args): p["levels"]})
                              if p.get("levels") else caps)
+            row["lacks"] = lacks(kind, args, caps)
             row["time"] = time_said(kind, args, caps, name)
             if not row["reachable"]:
                 row["why"] = "%s does not answer just now: a job sent there waits until it does" % name

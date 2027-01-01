@@ -4779,8 +4779,8 @@ function initIndex() {
       ` · library: ${s.library}`;
   }).catch(() => {});
 
-  loadTags();
-  loadDocs();
+  // (data-drawn: lib/appholds.js, on a device, shows the list once both are in it)
+  Promise.allSettled([loadTags(), loadDocs()]).then(() => cards.setAttribute("data-drawn", ""));
 
   // a shelf left open, shown again (as decks.js's): a sync that took a document away or brought one moved the
   // library's stamp (serve.py /api/shelf-stamp), and the list is drawn again; never while cards are being picked

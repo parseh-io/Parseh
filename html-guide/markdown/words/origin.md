@@ -113,22 +113,22 @@ a slur.
 translation is that meaning's own and it is no little everyday word such
 as *be* or *the* — but for a little word's own meaning: a preposition, a
 conjunction or a pronoun is taught as the dictionary's entry for it says,
-so Persian *در* is *in* (and, apart, *door*), *و* is *and*, *به* *to*,
-*با* *with*, *یک* *one*, *من* is *I*. A little word's rare meaning, held
+so Persian در is *in* (and, apart, *door*), و is *and*, به *to*,
+با *with*, یک *one*, من is *I*. A little word's rare meaning, held
 by one or two sentences beside many under its first, is left out.
-A word that no sentence translates on its own, such as Persian *را*,
-gets no meaning. A name is taught as a name, with its capital (*جان*
+A word that no sentence translates on its own, such as Persian را,
+gets no meaning. A name is taught as a name, with its capital (جان
 *John*), apart from the word's other meanings.
 
 **A piece written apart is its word's.** Persian writes the verb's
-prefix *می* apart from its verb (*می دانم*), and endings such as *ای*
-apart from their word (*گربه ای*); a sentence with them, from a book of
-yours too, is the verb's or the word's, not *می* "wine"'s, wherever the
+prefix می apart from its verb (می دانم), and endings such as ای
+apart from their word (گربه ای); a sentence with them, from a book of
+yours too, is the verb's or the word's, not می "wine"'s, wherever the
 reading help reads the two as one word. A meaning may be the dictionary's, or one the
 translations keep giving that the dictionary does not list. Any other sentence is still used,
 with no meaning shown for it and nothing marked in its translation. A
 meaning that is a verb of several words keeps them all: a Persian
-compound verb keeps its light verb (*بالا رفتن*, not *بالا*), and *give
+compound verb keeps its light verb (بالا رفتن, not بالا), and *give
 up* stays *give up*.
 
 ## A machine's reading of a sentence nobody translated {#a-machines-reading}

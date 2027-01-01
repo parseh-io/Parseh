@@ -33,7 +33,6 @@ Keys that begin with `_` are notes and are never read.
 | key | what the code does with it |
 |---|---|
 | `analyzer` | `"sudachipy"` (Japanese) or `"spacy_pkuseg"` (Chinese). It picks the code that reads the rest |
-| `reading` | `"hiragana"` or `"pinyin"`. Says what the readings are written in. **No code reads it** |
 
 **Japanese.** SudachiPy gives very short pieces, each with a part of speech; the first keys say which to join.
 

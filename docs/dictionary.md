@@ -550,13 +550,16 @@ or `keys`), those written in the headword's language. On a computer a press take
   whole sentence now, not word by word" (the page never says "line": the word is ours, not the reader's).
 
 - **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
-  split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,
+  split into its sentences by `texts.split`, by the abbreviations of the language it is written in, and handed to `texts.gloss_sentences(code, to, sentences,
   "dictionary:<entry id>")`. The store cuts them (`texts.chunks`, the cut a book added and glossed by Parseh gets),
   glosses them one a call on the engine's own line, writes each sentence's translation where a translator is
   installed, and stamps each record with what made it (`made`: levels, line, lexicon stamp). **The door cuts nothing
   and keeps no gloss of its own.** The answer names the store's task; the page follows it at
   `GET /dictionary/api/glossed ?lang&id&to&task` and draws what `texts.sentence` holds. A sentence glossed in a text,
   in this entry or in another is glossed once, and the entry names its sentences so the store's tidy-up keeps them.
+- **A gloss kept when the sentences were cut otherwise** (up to a0.8.10) is still the text's: shown whole, with its
+  corrections, and counted as glossed (`texts.shown`, docs/texts.md). **Gloss again** is offered with the reason "its
+  sentences are cut better now", unless a sentence only the old split has was corrected.
 - **The translation above the chunks** is the record's (the translator's name shown), unless **Translate** kept one
   for that text in the door's own store, which comes first.
 - **What made it.** A sentence glossed when no translator was installed for the pair says so under its chunks

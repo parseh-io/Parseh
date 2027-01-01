@@ -52,7 +52,7 @@ or click, and all of it can be combined.
   Every word typed must be found, in any order. The comparison is the one
   every shelf of Parseh uses: case, accents and vowel marks do not matter,
   a Turkish *İ* is found by typing *i*, and a Persian or Arabic letter by
-  either of its spellings (*کتاب* finds *كتاب*).
+  either of its spellings (کتاب finds كتاب).
 - **search in text too** extends the search to the whole text of every
   document, the Markdown included.
 - **The sort menu** puts the cards in the order **Last modified** (the

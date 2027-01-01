@@ -443,6 +443,27 @@ only handler, which goes up to the parent.
 Where the WebView does not give `env()` the insets, the app gives them through the bridge
 (`ParsehPage.setInsets`, `--app-inset-*`): the kit's `--dk-safe-*` and `lib/mobile.css` take the larger of the two.
 
+**The top edge is taken once, and followed at once** (a0.8.11). The insets come a moment after the page is drawn, and go
+with a turn or a full screen, the bar's buttons as they were. So whoever measures a page's bar watches its whole box
+(`ResizeObserver` with `box: 'border-box'`): the strip is the bar's border or padding, which the content box never shows.
+One element keeps it: a page's own header, or the kit's bar where the bar is the page's (the editor's page keeps it
+itself only while its bar is folded away); the kit's row *inside* a header never does, nor does it fold away without
+that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
+cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
+
+**Held sideways, the page keeps out of the notch by one rule** (a0.8.11): `lib/devkit.css` gives `<html data-app>` the two side
+insets as its padding, so no page's column says it and a page added later has it. The bars in the page's flow run up under
+the notch again, their insides clear of it. What is fixed to the window takes `--dk-safe-l` and `--dk-safe-r` itself, the
+one pair every rule uses: never `env()` alone, which is 0 in the app (`tests/smart/fn/app-edges.py`). The player beside its
+video measures its two columns from the window's edges, so each keeps clear at its own. `tests/smart/page/app-notch.mjs`
+walks every page, and every page those lead to, with the notch at the left and at the right. The guide loads none of Parseh's
+own scripts, so `html-guide/assets/guide.js` has a small `window.ParsehPage` of its own (the edges, back, resume) and
+`guide.css` takes the edges as `--g-in-*`; until a0.8.11 its bar lay under the clock, where Android takes every touch.
+
+**What is asked and what it is asked about share a short screen** (a0.8.11): the panel of a job sent to another computer
+(`.pj-panel`, `lib/jobs.js`) takes 45 % of the height at most, 120 px held sideways, and scrolls inside; "gloss a stretch"
+ends above it (`--pj-room`) and never has less than 9rem (11 in a video held upright).
+
 Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
 own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/smart/page/app-pages.mjs` on every
 app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink
@@ -912,19 +933,42 @@ bar, built at once, the same control in the same words and place in every door t
 * **The computer away**: a door asks at once whether its computer answers (`/m/holds/api/reach`, one cheap ask, 4 s)
   and again every 20 s while it does not, and when the app comes back; while it does not, a line over the list says
   *<computer> cannot be reached now: what is on it can be taken when it answers again* with **Try again**, and every
-  card's Take waits.
+  card's Take waits. The line lies over the count, in the row of 48 px the count always has, and a card's own *<computer>
+  cannot be reached* stands beside its buttons: neither moves the list (a0.8.11). The next press on the bar gives the
+  line a row of its own, and the count is back.
 * **What is taken stays in sight**: a thing taken while **On <computer>** is the filter stays in the list, drawn as
   it is now (on this device), until the person changes a filter or the search; the filter the person chose is never
   changed for them.
 * **The list**: grouped by language in the registry's order, each group a 56 px heading (*▸ PERSIAN فارسی*, under it
   *2 here · 14 on Desk computer*) that folds it; within a language what is here first, then what is on the computer,
   and on the videos each channel's things together under its name (a link to the channel's page). A list of more
-  than 24 things starts folded; a search, a filter or a language chosen opens the groups that hold something. A
+  than 24 things starts folded, and is so from its first picture (a0.8.11: the computer's things join the device's in
+  one step, `bar.away`, and a list its page draws again is grouped at once: until then it stood open for 60 ms and closed
+  under the finger); a search, a filter or a language chosen opens the groups that hold something. A
   list where every language holds one thing (the Words pairs) stays flat. One column on a phone, two from 600 px,
   three from 1000 px.
+* **Nothing that can be pressed moves by itself** (a0.8.11). On a device with a computer paired, the six lists (books,
+  videos, a channel's, documents, decks, the Words) stood open with the device's own things from about 65 ms, and were
+  put in groups with the computer's at 200 to 400 ms: of eight books held in between, eight were gone from under the
+  finger. Now the server, which knows that a computer is paired, sends such a page with its list out of sight
+  (`lib/appholds.py waiting`, put in the head by `serve.py send_html`: `<html data-ah-wait>`, the room kept, after half a
+  second a quiet *Putting together what is here and what is on <computer>…*). `lib/appholds.js` asks its questions all at
+  once (`gather`), waits for the page's own list where the page draws it (`data-drawn`), for the styles and the letters,
+  and groups, marks and shows the list in one step (`place`, `show`), at the place it was left.
+  * **Never left hidden**: the head's own script takes the mark off after two seconds (`WAIT`), whatever became of the
+    other scripts, the questions or the computer. The list is then as the page drew it, and stays so: when the answers
+    come, a line under the list says *31 books more on <computer>* with **Show** (`later`), and only that press, or the
+    page opened again, puts the list in order. A list that had nothing to press yet is put in order as it first comes.
+  * **A finger already down** when the list appears presses nothing of it: it came down on an empty page.
+  * **As the last launch knew it** (the decks, the Words: `lib/lastknown.py`): in sight at once, faded, and not to be
+    pressed until this launch's is in its place; the Words' can be after the two seconds.
+  * **The app brought back**: what is on the computer is asked again; the same, nothing is drawn again; changed, the line
+    over the list says *What is on <computer> has changed*, with **Show**.
+  * With no computer paired, none of this is in the page. `tests/smart/page/sync-holds-steady.mjs` holds each answer back
+    in turn and looks, between any two tasks of the page, at everything that could be pressed.
 * **Kept per door on this device** (`localStorage parseh_takebar:<door>`): the search, the chips, the open groups,
   and the place -- the thing at the top of the screen and its offset, written on a scroll, a tap on a thing and
-  leaving the page. Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
+  leaving the page. The list goes back to it once, as it is shown, and not again a second later (a0.8.11). Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
 * **The items**: each line of an item set the way its own words run (a Persian title or description at the right),
   where the page gave it no direction; the shelf card's second line stands down when it only repeats the title and
   the author; a thing of the computer's shows its title in three lines at most (the whole of it in its label); a page
@@ -1097,7 +1141,7 @@ partners); the languages left out, as chips. The line *What this device made sta
 
 A device used alone is the only copy of what was made on it; the section opens by saying so in one sentence.
 
-* **Everything** (the four shelves and the settings), **Your settings**, and **each shelf** (books, videos, studio
+* **Everything** (the four shelves, the Words, the Texts and the settings), **Your settings**, **Your Words** (a0.8.11: the card of docs/words-files.md, its own two buttons), and **each shelf** (books, videos, studio
   documents, exercise decks): each with its **size said first** (*about 1.3 GB*), the day of its last backup, and
   *Save…* (`ParsehBridge.save`), *Share…* (`ParsehBridge.share`) and *Load…*.
 * **Loading** starts with `pickFile`; then a sheet says the file's name, its size and what it holds (*7 books,
@@ -3308,6 +3352,9 @@ channel pattern took `/m/videos/add/` for a channel).
 * The narration meets a missing recording at the **tap**: the reader's ▶ (or a paragraph's number) on an element
   in error never asks it to play (its seek waits for metadata), so a tap is looked at 350 ms later; `play()` of a
   missing recording is caught too. *Fetch and go on* fetches it, loads it and plays.
+  Before any tap (a0.8.11) the reader's own line about a sound that did not load (`#warn`) says where it is, with the
+  fetch there: *Its recording is on Study desk.* [*Fetch it · 3 MB*]; of a book of several, *The recording of chapter 1
+  is on …*; the computer away, *…, which cannot be reached now.*; with no computer paired, *… is not on this device.*
 * A whole thing's Fetch has no *Stop* (it is a pull of that owner; a cut pull goes on from its parts at the next
   try): *Try now* after a failure. The card's progress is the bytes arriving in `incoming/`.
 * Fetched cards become ordinary by reloading the shelf at the same scroll, not by a swap in place.

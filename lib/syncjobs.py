@@ -133,7 +133,8 @@ def _doc():
         # queue, for any computer, this one included (a0.7.5 P4.1: never dropped for
         # good).  Its input files stay here, so an offer of it again finds them and
         # nothing is sent twice (_inputs_needed, _fetch_file)
-        for jid in [j for j, r in doc["doing"].items() if r.get("state") == "taken"]:
+        # ... and a button's job in any state: its answer was never in the file
+        for jid in [j for j, r in doc["doing"].items() if r.get("state") == "taken" or r.get("kind") in QUICK]:
             doc["doing"].pop(jid)
             shutil.rmtree(_made(jid), ignore_errors=True)       # stopped as it was made ready to be fetched
         # a transcription asked by the add page of a COMPUTER lived in that page's job
@@ -144,7 +145,11 @@ def _doc():
         for r in doc["asked"].values():
             if r.get("state") not in OPEN:
                 continue
-            if r.get("kind") in ("transcribe", "word-align") and not _inputs_kept(r):
+            if r.get("kind") in QUICK:           # the page that waited for it is gone, and so is its sentence
+                r["drops"] = list(dict.fromkeys((r.get("drops") or []) + [
+                    x for x in (r.get("taken_by"), r.get("asked_of")) if x]))
+                r.update(state="cancelled", reason="Parseh was restarted", say="cancelled")
+            elif r.get("kind") in ("transcribe", "word-align") and not _inputs_kept(r):
                 r["drops"] = list(dict.fromkeys((r.get("drops") or []) + [
                     x for x in (r.get("taken_by"), r.get("asked_of")) if x]))
                 r.update(state="cancelled", reason="Parseh was restarted, so the recording is gone",
@@ -211,8 +216,20 @@ def _save():
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(_DOCS[p], fh, ensure_ascii=False, indent=1, sort_keys=True)
+        json.dump({k: {j: _written(r) for j, r in d.items()} for k, d in _DOCS[p].items()}, fh,
+                  ensure_ascii=False, indent=1, sort_keys=True)
     os.replace(tmp, p)
+
+
+QUICK_ARGS = ("from", "to", "code", "gloss")      # what a button's job says of itself: never its sentence
+
+
+def _written(rec):
+    """A job as jobs.json keeps it: a button's (QUICK) without its sentence and its answer, which are held in memory
+    alone (a0.8.11), on the computer that asks and on the one that answers."""
+    if rec.get("kind") not in QUICK:
+        return rec
+    return dict(rec, args={k: v for k, v in (rec.get("args") or {}).items() if k in QUICK_ARGS}, result=None)
 
 
 def _files_dir(jid):
@@ -308,7 +325,9 @@ def _caps_here():
     with contextlib.suppress(Exception):
         import jobplace
         caps["gloss_pace"] = jobplace.gloss_paces()      # its own measured paces, so a page can say how long there
+    caps["own_missing"] = _own_missing()
     caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
+    caps["choose_now"] = caps["choose"]           # ... in the call itself, no job (a0.8.11, op_choose)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
     caps["reviews"] = REVIEW_V if _here_review({})[0] else False
@@ -1164,17 +1183,70 @@ def _run_choose(rec, say):
     return {"result": glosspage.here(rec.get("args") or {})}
 
 
-def ask_now(kind, args, lacks, deadline=30.0):
-    """A QUICK job asked and waited for inside the page's own request -> (its result, None), or (None, why in words):
-    the first paired computer that can do it, reachable ones first; silence is given up at `deadline` seconds.  The
-    sentence and the answer leave the record at once (forget_result).  `lacks`: why_nobody's sentence."""
+CHOOSE_MAX = 4000        # code points of a question's sentence and of its text taken together
+
+
+def op_choose(partner, payload, body):
+    """What Parseh chooses here, answered in the call (a0.8.11): no job, and neither side writes the sentence down."""
+    if not switches()["accept"]:
+        return {"ok": False, "error": "%s does not accept jobs" % syncid.name()}, None
+    q = payload.get("q")
+    if not isinstance(q, dict) or len(str(q.get("sentence") or "")) + len(str(q.get("text") or "")) > CHOOSE_MAX:
+        return {"ok": False, "error": "not a chunk in its sentence"}, None
+    ok, why = can_here("choose", q)
+    if not ok:
+        return {"ok": False, "error": why}, None
+    try:
+        import glosspage
+        return {"ok": True, "result": glosspage.here(q)}, None
+    except Exception as e:                            # noqa: BLE001 -- said, never a traceback to the other side
+        traceback.print_exc()
+        return {"ok": False, "error": "%s could not do it: %s" % (syncid.name(), e)}, None
+
+
+def choose_now(q, lacks, deadline=30.0):
+    """What a paired computer chooses for `q` (glosspage.here's question), asked inside the page's own request -> (its
+    answer, None), or (None, why in words): the first that can, those that answer before those that do not; one that is
+    silent or refuses leaves the question to the next, all within `deadline` seconds.  ONE CALL AND ITS ANSWER: no job
+    is made of it, so the sentence is never in jobs.json (read_word's way).  A computer whose Parseh is older than
+    a0.8.11 knows only the quick job (ask_now).  `lacks`: why_nobody's sentence."""
     if not switches()["send"]:
-        return None, "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
-    who = who_can(kind, args)
+        return None, SEND_OFF
+    who = who_can("choose", q)
     can = asked_first([w for w in who if w["can"]])
     if not can:
         return None, why_nobody(lacks, who)["say"]
-    jid = ask(kind, args, KINDS[kind]["title"], first=can[0]["id"])["id"]
+    end, said = time.monotonic() + deadline, []
+    for w in can:
+        left = end - time.monotonic()
+        if left <= 0:
+            break
+        if not (heard_caps(w["id"]) or {}).get("choose_now"):
+            got, why = ask_now("choose", q, w, left)
+            if why is None:
+                return got, None
+            said.append(why)
+            continue
+        try:
+            ans, _ = _call(w["id"], "jobs.choose", {"q": q}, timeout=left)
+        except _transport_errors():
+            said.append("%s did not answer." % w["name"])
+            continue
+        if ans.get("ok") and isinstance(ans.get("result"), dict):
+            return dict(ans["result"], on=w["name"]), None       # and which computer answered, which the page says
+        said.append(str(ans.get("error") or "%s could not do it." % w["name"]))
+    return None, " ".join(x if x.endswith(".") else x + "." for x in dict.fromkeys(said)) or \
+        "%s did not answer in %d seconds." % (can[0]["name"], deadline)
+
+
+SEND_OFF = "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
+
+
+def ask_now(kind, args, to, deadline=30.0):
+    """A QUICK job asked of the computer `to` (who_can's row) and waited for inside the page's own request -> (its result,
+    None), or (None, why in words); silence is given up at `deadline` seconds.  The sentence and the answer leave the
+    record at once (forget_result), and were never in its file (_written)."""
+    jid = ask(kind, args, KINDS[kind]["title"], first=to["id"])["id"]
     end = time.time() + deadline
     try:
         while time.time() < end:
@@ -1185,9 +1257,9 @@ def ask_now(kind, args, lacks, deadline=30.0):
                 got = v.get("result")        # and which computer answered, which the page says
                 return (dict(got, on=v.get("taken_by_name") or "") if isinstance(got, dict) else got), None
             if v["state"] == "failed":
-                return None, v.get("reason") or "%s could not do it." % can[0]["name"]
+                return None, v.get("reason") or "%s could not do it." % to["name"]
             time.sleep(0.05)
-        return None, "%s did not answer in %d seconds." % (can[0]["name"], deadline)
+        return None, "%s did not answer in %d seconds." % (to["name"], deadline)
     finally:
         cancel(jid)                    # still open: taken back first (an ended one is left as it is)
         forget_result(jid)
@@ -1228,6 +1300,18 @@ def _gloss_pairs():
                     if got.get("can"):
                         out["%s-%s" % (L.code, g)] = list(got.get("levels") or [])
     return out
+
+
+def _own_missing():
+    """[code, ...]: the languages whose own dictionary this computer could have and has not (glossquality.own_missing):
+    with the pairs it glosses, so that another device can say what a gloss made here would go without (a0.8.11)."""
+    with contextlib.suppress(Exception):
+        import appmode
+        if not appmode.on():
+            import glossquality
+            import languages
+            return [c for c in dict.fromkeys([*languages.LANGS, *languages.GLOSS_CODES]) if glossquality.own_missing(c, c)]
+    return []
 
 
 GLOSS_SURFACES = ("book", "video", "text", "sentences")      # a0.8.7 part B: a text, and sentences with a source
@@ -1325,7 +1409,7 @@ def _run_gloss_sentences(rec, say):
         if t is None:
             raise JobFailed("the text is not on %s" % syncid.name())
         code, gloss, variety = t["code"], t["gloss"], t.get("variety")
-        sentences = [x for _h, x in texts.text_sentences(t)]
+        sentences = [x for _h, x in texts.text_sentences(t, bool(a.get("again")))]
         source = "text:%s/%s" % (folder, tid_)
         del u
     else:
@@ -1439,13 +1523,16 @@ def _run_count(rec, say):
 # a folder, so the folder is made on a computer: "prepare" makes it there and answers where it is and the request to
 # send; "take" reads its answers in, as the computer's own page does.  One kind for a book, a video, a text and an
 # entry.  The corrected glosses come back as a glossing's do: by the exchange, a book's reader as the job's files.
-REVIEW_V = 2            # what a computer says it can prepare: true, the doubtful passages alone (a0.8.7); 2, every level
+REVIEW_V = 3            # what a computer says it can prepare: true, the doubtful passages alone (a0.8.7); 2, every level;
+                        # 3, a practice deck's meanings too (a0.8.11)
 
 
 def _need_review(caps, args):
     """A level above the first is never sent to a computer that would prepare the doubtful passages in its place; nor an
     entry to one that would take the row of that number in its own dictionary for it (a0.8.7: glossreview.sent_entry)."""
     n = caps.get("reviews")
+    if args.get("surface") == "deck":           # an older Parseh knows no deck's review
+        return bool(n) and n is not True and n >= 3
     return bool(n) and ((args.get("level") in (None, "", "doubted") and args.get("surface") != "entry")
                         or (n is not True and n >= 2))
 
@@ -1462,7 +1549,7 @@ def _run_review(rec, say):
     import glossreview
     a = rec["args"]
     surface, do, part = a.get("surface"), a.get("do"), a.get("part")
-    if surface not in ("book", "video", "text", "entry") or do not in ("prepare", "take"):
+    if surface not in ("book", "video", "text", "entry", "deck") or do not in ("prepare", "take"):
         raise JobFailed("not a review")
     try:
         if surface == "entry":
@@ -1471,6 +1558,8 @@ def _run_review(rec, say):
                 where = glossreview.sent_entry(where, a.get("headword"), a["sentences"])
         elif surface == "text":
             where = rec["unit"].split(":", 1)[1]
+        elif surface == "deck":                 # the pair: the meanings are this computer's pack's, the corrections sync
+            where = str(a.get("where") or "")
         else:
             where = syncunits.locate(rec["unit"]).where
         if surface in glossreview.STORED:
@@ -1484,6 +1573,9 @@ def _run_review(rec, say):
             if surface in glossreview.STORED:
                 out["sentences"] = _sentence_units(*glossreview._store_of(surface, where),
                                                    [u["s"] for u in glossreview.units(surface, where)[0]])
+            if surface == "deck":
+                import wordreview
+                out["sentences"] = wordreview.sync_units(where)
             return out
         say("Preparing the folder…")
         if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"),
@@ -2398,7 +2490,7 @@ def _pull_inputs(rec, say):
 
 OPS = {"jobs.caps": op_caps, "jobs.offer": op_offer, "jobs.state": op_state, "jobs.put": op_put,
        "jobs.blob": op_blob, "jobs.drop": op_drop, "jobs.input": op_input,
-       "jobs.read": op_read}
+       "jobs.read": op_read, "jobs.choose": op_choose}
 
 
 def register():
@@ -2741,8 +2833,9 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 pulled = syncexchange.sync_from(pid, why="a text's glosses")
-    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry")):
-        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
+    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry"), ("review", "deck")):
+        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too (and a
+        # deck's corrected meanings are wordmean units):
         # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
         import syncexchange
         with contextlib.suppress(Exception):
@@ -2952,7 +3045,7 @@ def forget_result(job_id):
             return {"ok": False, "error": "no such job"}
         if rec["state"] in OPEN:
             return cancel(job_id)
-        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in ("from", "to", "code", "gloss")}
+        rec["args"] = _written(rec)["args"]
         rec["result"] = None
         rec["hidden"] = True
         _save()

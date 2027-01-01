@@ -84,7 +84,8 @@ AUDIO_EXTS = ("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "webm")
 # the Hugo shortcodes that need a closing tag, and the ones that never take one
 PAIRED = {"details", "highlight", "comment"}
 SINGLE = {"figure", "youtube", "vimeo", "x", "twitter", "instagram", "gist",
-          "param", "ref", "relref"}
+          "param", "ref", "relref",
+          "written", "written-word", "written-table", "written-chart"}
 
 
 def parse_attrs(s):

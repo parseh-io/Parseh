@@ -235,6 +235,10 @@ computer asleep, off, or a train away: the text, the glosses, the narration —
 and ↺ and ↻ still move it, which is the hard part. Looking a word up and the
 translation still need the computer, and say so at once rather than hanging.
 
+**Kept without a recording**, a book says where that recording is, in the place
+of the player: *The recording of chapter 1 is on Desk.* Beside it, **Fetch it**
+says its size and brings that one recording, and the book plays.
+
 **On Android, in Chrome, the phone brings the book by itself.** Press *Keep
 it* — or *Save*, or *Keep it again* — and the book comes by the phone's own
 download, **the text first, then the recordings**, with Android's notifications

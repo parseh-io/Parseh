@@ -73,13 +73,17 @@ Click a word. A small card opens by it, naming the word, with two choices:
 
 Each says how many words it moves and where (*moves the 5 words after it down
 to the start of the next line*), how the new start of the line will be found
-(*That line will begin when “چقدر” was heard*, or *…estimated from the share of
+(‘That line will begin when “چقدر” was heard’, or *…estimated from the share of
 letters*, below; a video with no word times at all says that once, above the two
 choices), and **points at them before you press it**: the
 words it would move are outlined in the line while the pointer is on the choice.
 A choice that cannot be made is greyed, and says why under its name: *this is the
 last line*, *the line already begins here*, *the line before it is not glossed*, *a
 chapter begins at the next line*.
+
+**If the new end would cut an expression or a name in two**, the card says so:
+*This parts “yardım etmek”, which belongs together.* You can still do it: it is
+a warning, not a refusal.
 
 Press one, and the two lines are drawn again as they now are, with the words that
 moved lit for a moment where they are now. Nothing else on the page moves, and the
@@ -120,9 +124,9 @@ is said. How Parseh finds that, in order:
    [speech to text](adding-a-video.md#speech-to-text) keeps the time of every word
    (`wordtimes.json`, kept through every edit on the add page). The line then
    begins at the time its new first word was heard — or at the start you set for
-   that word by ear on the add page, which wins. The dock says so: *That line now
+   that word by ear on the add page, which wins. The dock says so: ‘That line now
    begins at 0:06.8, when “چقدر” was heard (the word times kept when the video
-   was added).* It is the sound's own time, so it holds across a long pause, where an
+   was added).’ It is the sound's own time, so it holds across a long pause, where an
    estimate would not, and it is not moved again.
 2. **An estimate from the letters**, where there is no such time: a video whose
    captions came from YouTube or a file has no word times, a word typed in after

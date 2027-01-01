@@ -24,7 +24,8 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
     - `made`: seconds since 1970.
     - `changed`: the same, on each change.
     - `text`: the text exactly as pasted, with its line breaks.
-    - `paras`: a list of paragraphs, each a list of **sentence hashes** in order.
+    - `paras`: a list of paragraphs, each a list of **sentence hashes** in order, by the split of the day the file was
+      written. What the page shows is cut anew (`texts.shown`).
   - Nothing glossed is in this file: the glosses are in the sentence store. A text of 30 sentences is under 4 KB.
 - **The language** is guessed when the text is pasted (`texts.guess(text)`, below) and is always shown and
   changeable before the text is kept, and after. Changing it changes `code`/`variety`, recuts the sentences and
@@ -32,7 +33,17 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
 - **The sentences** are cut by the rule a new book's draft uses for every language of the registry
   (`lib/draft.py` `paragraphs` and `sentences`): a blank line ends a paragraph, and a run of terminators ends a
   sentence. The terminators are the full stops of each script, the full-width ones included, and a lower-case
-  letter, an initial or a known title after one keeps the sentence whole.
+  letter, an initial or an abbreviation of the text's language keeps the sentence whole.
+- **A text glossed when its sentences were cut otherwise** (`texts.shown`). A sentence is found by its words, so a
+  change in where sentences end would hide the gloss kept for it. Up to a0.8.10 a short list of titles was all the
+  abbreviations known; `texts.split_before` is that split, frozen.
+  - Where not every sentence of today's split is glossed, and every one of that split is, the text is shown by that
+    split: whole, with its corrections, counted as glossed. The two splits are never mixed in one text, and looking
+    writes nothing.
+  - *Gloss again* then glosses today's sentences, and the text changes over when all of them are glossed.
+  - **A correction holds it.** Where a person or a review corrected a sentence that only the old split has, *Gloss again*
+    glosses the text's other sentences as they are cut, and the correction stays in view. A corrected sentence that
+    both splits have stays either way.
 - **A sentence's hash** is `sha256` of `code:gloss:` plus the sentence with its spaces made single and its ends
   trimmed, cut to 20 hex characters. The hash names the pair, so the same Persian sentence glossed in English and in
   Italian is two records. A variety glossed in its own way (Egyptian Arabic) uses the variety's code.
@@ -80,7 +91,8 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
 - **Gloss again.** A record is offered *Gloss again* where this install could now do better:
   - its `made.levels` lack a level installed now (a translator added, an analyzer installed);
   - or its `made.sources` differ from the stamp now (a dictionary rebuilt, the rules raised), since a recompiled
-    word may differ.
+    word may differ;
+  - or the text is shown by the split of a0.8.10 (above), and no correction holds it there.
   The page never shows a gloss made with no translator as if it were the engine's best. Where `made.levels` has no
   `translator`, the sentence's row says so in a line (*glossed with the dictionary alone*), and a gloss again is
   offered where a translator is now there. A record with no `made`, written before it existed, counts as made by an
@@ -89,7 +101,7 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
   not there are glossed. A sentence written by a person (`by: person`) is never written over by Parseh.
 - **Kept until no source names it: one rule on every install.**
   - **Who counts:** each install counts the references on its own copy, from its texts (synced, so the same
-    everywhere) and from its own dictionary entries' sentence lists (the Dictionary door's files; an entry may exist
+    everywhere; a text names the sentences in its file, today's split's and a0.8.10's) and from its own dictionary entries' sentence lists (the Dictionary door's files; an entry may exist
     on one install only).
   - **When it goes:** a sentence that, counted there, no text and no entry has named for 30 days is removed from
     that install by its own tidy-up, once a day. The days give a text or an entry still on its way by sync time to
@@ -146,11 +158,24 @@ be done with it.
 - **Review later.** A flag of the kind `text` (`lib/later.js`, `lib/later.py`; `docs/sync.md`), kept and synced as
   every flag is. A flagged chunk wears the dotted line, and the ▶ on `/later/` opens the text on that chunk
   (`#later=<id>`), its sheet open.
-- **Add to your words.** The Words door's *Add a word* on that chunk: `/words/<code>-<gloss>/#add=<the chunk>`.
+- **Add to your words** (a0.8.11: a word's, no longer the chunk's). Each word's row has its own, beside *Open in the
+  Dictionary*: the Words door's *Add a word* on that word, `/words/<code>-<gloss>/#add=<the word>`. The word under the
+  finger (or the mouse) when the chunk was tapped is marked among them. A chunk of several words goes whole only by a
+  button of its own, *Add the whole chunk to your words*.
 - **Make it a book…** (on the text's tools). *Add a book* (`/books/add/?path=new&from=text`) with the language, the
   gloss, the title and the whole text as the first chapter, handed over once in `sessionStorage`
   (`parseh_book_from_text`); the person makes the book there with its own buttons, and the text stays on the shelf.
   On another device, *Add a book* is the same page and drafts the book there, as every device let in may.
+- **Have an AI assistant review the glosses…**, the whole text's; and **Review a part…** (a0.8.11): the first sentence of
+  the part is tapped and the last, in either order, and the review (`docs/glossing.md`, *The review by an AI assistant*)
+  opens on them with the whole text beside it. The part is `{first, last}`, sentences counted from 0 over the whole text.
+
+### A text another app shares
+
+What is shared to the app as text arrives at the door for a chatbot's answers (`docs/chatbot-round-trip.md`, section 3).
+Its page offers **Read it in Texts**: `/texts/?shared=<token>`, the paste box with the text in it and the language
+guessed, for the person to see before *Keep it and gloss it*. Kept, it is claimed, so no page offers it as an answer;
+until then it stays with what was shared.
 
 ## What the app must do itself
 
@@ -186,6 +211,8 @@ seam, agreed with the Dictionary door's lane:
 ```python
 import texts
 texts.split(text, code) -> [[sentence, ...], ...]               # paragraphs of sentences, the draft's own cut
+texts.shown(text, code, gloss) -> (the same, "" | "before" | "held")   # the split the text is shown by
+texts.to_gloss(text, code, gloss, again=False) -> [[sentence, ...], ...]   # what a press of Gloss acts on
 texts.chunks(sentences, code, variety=None) -> [[chunk, ...], ...]   # THE cut: as a book added and glossed by Parseh
 texts.sentence_hash(code, gloss, s) -> "a1b2…"            # 20 hex
 texts.sentence(code, gloss, s) -> record or None          # the store, by the hash

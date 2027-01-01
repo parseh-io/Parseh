@@ -173,7 +173,7 @@
   };
   // what the switch has behind it, filled by the question asked once at the
   // foot of this file
-  var DICT = { ready: false, asked: false, src: null, words: false, pairs: false,
+  var DICT = { ready: false, asked: false, src: null, words: false, pairs: false, written: false,
                corpus: null, cache: {}, defines: false };
   // how far ahead the preparing loop looks, in captions
   var AHEAD = 10;
@@ -377,7 +377,7 @@
     DICT.asked = true;
     if (!j || !j.help) { noHelp(); refillCloud(); return; }
     DICT.ready = true; DICT.src = j.source || {};
-    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
+    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available; DICT.written = !!j.written_available;
     DICT.corpus = j.corpus || {};
     DICT.defines = !!j.definitions;
     // THE VARIETY THE VIDEO IS WRITTEN IN (lib/parseh.js variety): a row under the dictionary block, for a
@@ -397,17 +397,13 @@
 
   /* The header button, and what it says it is for -- which depends on which
      of the three this reader has actually got. */
+  function looksIn() { return Parseh.lookIn({ words: DICT.words, written: DICT.written, pairs: DICT.pairs, mt: MT.ready }); }
   function noHelp() { if (!MT.ready) $('#dictmode').hidden = true; }      // the page was written when there was some
   function showHelp() {
     if (!(DICT.ready || MT.ready)) return;
-    var has = [];
-    if (DICT.words) has.push('look the words up');
-    if (DICT.pairs) has.push('show a sentence somebody translated');
-    if (MT.ready) has.push('translate the line');
     $('#dictmode').hidden = false;
-    $('#dictmode').title = has.length
-      ? has.join(', ') + ' — where nothing is glossed'
-      : 'reading help where nothing is glossed';
+    $('#dictmode').textContent = looksIn().name;
+    $('#dictmode').title = looksIn().title();
     paintButtons();
   }
   if (typeof ParsehMT !== 'undefined')
@@ -481,6 +477,9 @@
     document.documentElement.style.setProperty('--vidh',
       (opts.pin && !sideOn() ? $('#playerwrap').offsetHeight : 0) + 'px');
   }
+  // and when its own height changes with the window as it was: the clock's strip comes and goes as its border (a0.8.11)
+  if (window.ResizeObserver)
+    new ResizeObserver(measure).observe(document.querySelector('header'), { box: 'border-box' });
   /* ---------------- the video's own size ---------------- */
   /* The grip resizes whichever thing is resizable in the layout in force.
      Stacked, it sits under the video and drags VERTICALLY: down for
@@ -1461,7 +1460,11 @@
       // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
       // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not say
       // the compound again (as the book's cloud and the gloss sidebar)
-      var cps = cloudCompounds(words), shown = {};
+      var cps = cloudCompounds(words), shown = {}, read = [];      // (read: each row's head, for how its word is read here)
+      var headed = function (row, r) {
+        read.push(r);
+        return row.replace('<div class="dwd"', '<div data-rh="' + (read.length - 1) + '" class="dwd"');
+      };
       var DLc = window.ParsehDictLink;
       cps.forEach(function (c) {
         shown[c.key] = true;
@@ -1470,7 +1473,7 @@
         if (DLc && c.head && c.pieces.length)
           crow = crow.replace(/<\/div>$/, DLc.html({ code: L.code, word: c.head, sentence: (sg && sg.text) || '', pieces: c.pieces,
                                                           variety: (j.corpus_variety || {}).key || '' }) + '</div>');
-        h += crow;
+        h += headed(crow, { pieces: c.pieces });
       });
       if (cps.length) h += '<div class="dalone">each word alone</div>';
       // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the caption writes it, found in the
@@ -1489,11 +1492,12 @@
           w = Object.assign({}, w0, { hits: (w0.hits || []).filter(function (x) { return !shown[cpdKey(x)]; }) });
           if (w0.hits && w0.hits.length && !w.hits.length) return;   // a word that was only the compound
         }
-        var row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+        var own = pairs && typeof w.i === 'number' ? pairs[w.i] || null : null, row = dictLine(w, own);
         if (DL && written[k])
           row = row.replace(/<\/div>$/, DL.html({ code: L.code, word: written[k], sentence: sentence, at: places[k],
                                                     variety: (j.corpus_variety || {}).key || '' }) + '</div>');
-        h += row;
+        // (a word whose reading the person's own word line gives keeps that)
+        h += own && own[1] ? row : headed(row, { word: written[k], sound: (w.listed || {}).sound });
       });
       // the definitions off, their switch never touched: the one moment to
       // say there are any, since without them the entry looks as if not
@@ -1509,6 +1513,14 @@
     }
     box.innerHTML = h;
     box.removeAttribute('data-fill');
+    if (read && window.ParsehChoice && ParsehChoice.readHere) {
+      read.forEach(function (r, k) { r.el = box.querySelector('[data-rh="' + k + '"]'); });
+      ParsehChoice.readHere(read, function (list) {
+        return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '', register: 'spoken', read_here: list })
+        }).then(function (r) { return r.json(); });
+      }, function () { if (box.isConnected) settleCloud(); });
+    }
     wireDefs(box);
     defsInto(box);
     // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js): the other lookup's answer, beside or on demand
@@ -3153,10 +3165,11 @@
     // header rather than flipping below (below runs off the page's
     // bottom edge).  Flip below only when the phrase itself is hugging
     // the top of the viewport, so the cloud would otherwise bury it.
+    // -- but never under the phone's clock, its notch or its gesture bar (Parseh.insets, a0.8.11)
+    var edge = Parseh.insets ? Parseh.insets() : { top: 0, right: 0, bottom: 0, left: 0 };
     var top = r.top - chh - 10;
-    var below = r.top < chh + 18;
+    var below = r.top - edge.top < chh + 18;
     if (below) top = r.bottom + 10;
-    else if (top < 8) top = 8;
     // A CLOUD WITH THE PANEL IN IT CAN FIT NEITHER SIDE.  At 1280x800 the
     // panel (44vh of it, style.css) makes the cloud 488px, and the phrase
     // just under the pinned video, at y 430, has 412px above it: the rule
@@ -3166,17 +3179,17 @@
     // on whichever side has more of it, above when that is the larger, the
     // cloud kept whole inside the window and off the phrase.  A gloss with
     // no panel is small and always fits; this never touches it.
-    if (panel && top + chh > vh - 8) {
-      var up = r.top - 18, down = vh - r.bottom - 18;
+    if (panel && top + chh > vh - edge.bottom - 8) {
+      var up = r.top - edge.top - 18, down = vh - edge.bottom - r.bottom - 18;
       below = down > up;
       panel.style.maxHeight = Math.max(PANEL_MIN,
         panel.offsetHeight - (chh - (below ? down : up))) + 'px';
       chh = cloud.offsetHeight;
-      top = below ? r.bottom + 10 : Math.max(8, r.top - chh - 10);
+      top = below ? r.bottom + 10 : Math.max(edge.top + 8, r.top - chh - 10);
     }
     if (below) cloud.classList.add('below');
-    var left = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2),
-                        vw - cw - 8);
+    var left = Math.min(Math.max(edge.left + 8, r.left + r.width / 2 - cw / 2),
+                        vw - edge.right - cw - 8);
     cloud.style.top = top + 'px';
     cloud.style.left = left + 'px';
     var ar = cloud.querySelector('.arrow');
@@ -8767,7 +8780,8 @@
          when: function () { return !!(window.ParsehMobilePlayer && ParsehMobilePlayer.lines); },
          get: function () { return ParsehMobilePlayer.lines.get(); },
          set: function (v) { ParsehMobilePlayer.lines.set(v); },
-         watch: function (cb) { return ParsehMobilePlayer.lines.onChange(cb); }}
+         // (the gear can be opened before the layer, a script of its own, is here)
+         watch: function (cb) { return window.ParsehMobilePlayer && ParsehMobilePlayer.lines ? ParsehMobilePlayer.lines.onChange(cb) : null; }}
       ]
     };
 
@@ -8792,9 +8806,8 @@
     var looking = {
       id: 'looking', title: 'Looking a word up', caption: DEVICE,
       rows: [
-        {id: 'dict', kind: 'switch', label: 'Look words up in a dictionary', short: 'dictionary',
-         help: 'Where a phrase has not been glossed, its cloud looks its words up in the dictionary installed for this ' +
-               'language. Remembered on this device.',
+        {id: 'dict', kind: 'switch', label: function () { return looksIn().label; }, short: 'dictionary',
+         help: function () { return looksIn().help('phrase') + ' Remembered on this device.'; },
          when: function () { return !$('#dictmode').hidden; },
          get: function () { return opts.dict; },
          set: function (v) { press('#dictmode', v, function () { return opts.dict; }); }},
@@ -8826,8 +8839,8 @@
     // nothing installed ("get one"), installed and not used, or what it is used for
     looking.summary = function () {
       if ($('#dictmode').hidden) return 'get one \u2192';
-      if (!opts.dict) return 'no dictionary';
-      var out = ['dictionary'];
+      if (!opts.dict) return looksIn().state(false);
+      var out = [looksIn().state(true)];
       if (opts.defs && !$('#defmode').hidden) out.push('definitions');
       if (opts.defs && opts.defsMt && !$('#defmt').hidden) out.push('translated');
       return out.join(' \u00b7 ');

@@ -59,16 +59,20 @@ REMIND_AFTER = 14 * 86400          # decision 5
 # the backups a device takes, each: its key in lib/backupdays.py, its name, the address it downloads from, and the
 # shelf folders (lib/syncunits.py SHELVES) its size is the sum of
 BACKUPS = (("everything", "Everything", "/settings/api/backups/everything",
-            ("books", "videos", "library", "exercises", "anki", "clips")),
+            ("books", "videos", "library", "exercises", "anki", "clips", "words", "texts")),
            ("settings", "Your settings", "/settings/api/backups/settings", ()),
            ("book", "Books", "/books/__backup", ("books",)),
            ("video", "Videos", "/youtube/api/backup", ("videos",)),
            ("studio", "Studio documents", "/studio/api/export", ("library",)),
            ("decks", "Exercise decks", "/exercises/api/backup", ("exercises",)))
+# THE WORDS HAVE THEIR OWN CARD there (a0.8.11, lib/wordskeep.js: putting a backup of them back is two buttons, not a
+# Load with a switch); their sets and sentences are in the reminder below like what the other shelves hold.  A text has
+# no backup but the one of everything.
 # which backup holds a unit of each kind made here (lib/syncunits.py KINDS -> lib/backupdays.py SHELVES); what is
 # not here (a reading place, the progress of an exercise, a flag) is not "made" in the reminder's sense
 MADE = {"book": "book", "video": "video", "doc": "studio", "deck": "decks", "item": "decks", "deckfile": "decks",
-        "prompt": "settings", "language": "settings", "latextheme": "settings"}
+        "prompt": "settings", "language": "settings", "latextheme": "settings", "wordset": "words", "wordsent": "words",
+        "text": "everything"}
 KEEP_LOOKED = 3600                 # a backup looked at and not loaded is thrown away after an hour
 
 
@@ -117,7 +121,9 @@ def backup_sizes():
     a little smaller than this (most of a shelf is recordings and films, stored as they are), so it is said
     "about"."""
     shelves = _shelves()
-    sizes = {k: _tree_size(v) for k, v in shelves.items() if v and os.path.isdir(v)}
+    sizes = {k: _tree_size(v) for k, v in shelves.items() if v and os.path.isdir(v) and k != "words"}
+    import wordsbackup
+    sizes["words"] = wordsbackup.size()          # the person's files; not the copies kept of what was there before
     cfg = _config_size()
     out = {}
     for key, _name, _url, parts in BACKUPS:
@@ -489,6 +495,10 @@ def identify(path):
                     except (zipfile.BadZipFile, OSError, ValueError):
                         parts[part] = 0
                     holds.append(_plural(parts[part], one))
+            more = man.get("more") if isinstance(man.get("more"), dict) else {}
+            if "words.zip" in more:
+                holds.append("your Words")
+            holds += [LABELS[p] for p in ("texts", "dictionary", "reviews", "transcripts", "drafts") if p + ".zip" in more]
             if "settings.zip" in files:
                 holds.append("your settings")
             left = []
@@ -501,6 +511,12 @@ def identify(path):
         if "parseh-config.json" in names:
             return {"kind": "settings", "said": KINDS_SAID["settings"], "holds": "your settings", "parts": {},
                     "made": "", "left_out": []}
+        if "parseh-words-backup.json" in names:
+            raise ValueError("that is a backup of your Words: choose it with Put a backup back…, under Backup and export "
+                             "on this page")
+        if "parseh-words-export.json" in names:
+            raise ValueError("that is somebody's export of their Words: choose it with Take in someone’s export…, under "
+                             "Backup and export on this page")
         man = _shelf_manifest(zf) if "parseh-shelf.json" in names else None
         if man is not None:
             kind = "book" if man.get("kind") == "book" else "video" if man.get("kind") == "video" else None
@@ -586,7 +602,8 @@ def running_tasks():
 # while the zip is there; when it is gone, the load stops and says which parts were loaded, and the page offers
 # **Choose the backup again**, which puts back only the missing ones (load(..., again=<that task>)).
 LABELS = {"settings": "your settings", "books": "the books", "videos": "the videos", "studio": "the studio's documents",
-          "decks": "the exercise decks", "cards": "the cards", "clips": "the clips"}
+          "decks": "the exercise decks", "words": "your Words", "texts": "your Texts", "dictionary": "what you kept of dictionary entries",
+          "reviews": "the reviews by an AI assistant", "transcripts": "the transcripts waiting for a review", "drafts": "the drafts", "cards": "the cards", "clips": "the clips"}
 SHELF_PART = {"book": "books", "video": "videos", "studio": "studio", "decks": "decks", "settings": "settings"}
 
 
@@ -621,6 +638,10 @@ def _run(t, env, after):
     loaded = list(t.record.get("loaded") or [])
     if not path or not os.path.isfile(path):
         want = t.record.get("parts") or []
+        if want and all(p in loaded for p in want):      # ended in its last moment: all is in, and there is nothing to ask for
+            if after:
+                after(kind)
+            return {"line": "Loaded.", "said": {"said": "loaded before Parseh restarted"}}
         raise tasks.Stopped(_gone_line(loaded, [p for p in want if p not in loaded]), offer="choose",
                             loaded=loaded, missing=[p for p in want if p not in loaded])
     parts = _parts(kind, path)
@@ -648,9 +669,11 @@ def _run(t, env, after):
     except Exception as e:                              # noqa: BLE001 -- said on the page, in words
         _drop_file(path)
         raise RuntimeError("Not loaded: %s" % e)
-    _drop_file(path)
-    if after:
-        after(kind)
+    try:
+        if after:
+            after(kind)
+    finally:
+        _drop_file(path)                                # last: a start before this goes on from the file, with nothing left to load
     return {"line": "Loaded.", "said": _slim(out)}
 
 
@@ -835,6 +858,8 @@ TEMPLATE = """<!doctype html>
 %(lastknown)s
 <script src="/lib/mt.js"></script>
 <script src="/lib/glossladder.js"></script>
+<link rel="stylesheet" href="/words/lib/wordskeep.css">
+<script src="/words/lib/wordskeep.js"></script>
 <script src="/lib/appsettings.js"></script>
 <script src="/lib/owncopy.js" defer></script>
 </body></html>

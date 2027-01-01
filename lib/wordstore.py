@@ -71,6 +71,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
 import languages                                              # noqa: E402
+import onewriter                                              # noqa: E402
 import topicorder                                             # noqa: E402
 import wordgen                                                # noqa: E402
 import wordsense                                              # noqa: E402
@@ -349,8 +350,13 @@ _LOCKS_GUARD = threading.Lock()
 
 
 def _lock(d):
+    """The one lock of a pair's folder, of this process and of any other Parseh on it (lib/onewriter.py): a hidden
+    file beside the folder."""
     with _LOCKS_GUARD:
-        return _LOCKS.setdefault(d, threading.RLock())
+        got = _LOCKS.get(d)
+        if got is None:
+            got = _LOCKS[d] = onewriter.beside(d)
+        return got
 
 
 # THE SCHEDULES OF A PAIR, READ ONCE.  A phone's hub asks for the due count often
@@ -532,14 +538,15 @@ def _open_pack(code, gloss):
     if not os.path.isfile(path):
         return None
     try:
-        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False)
+        import wordfixes                                       # noqa: E402  (it imports this module)
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False, factory=wordfixes.Pack)
         r = c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
     except sqlite3.Error:
         return None
     if not r or str(r[0]) != str(wordpack.PACK_FORMAT):
         c.close()
         return None
-    return c
+    return wordfixes.onto(c, code, gloss)       # the meanings the person's reviews corrected (a0.8.11)
 
 
 def _no_pack(code, gloss):
@@ -2125,6 +2132,8 @@ def add_word(code, gloss, text):
             for (k2,) in c.execute("SELECT key FROM trans WHERE trans IN (?, ?) OR lower(shown) = ? "
                                    "GROUP BY key ORDER BY max(n) DESC LIMIT 12", (g, g2, text.lower())):
                 hits.append((k2, "meaning"))
+            hits += [(k2, "meaning") for k2, fx in sorted((getattr(c, "fixes", None) or {}).items())
+                     if any(d.get("now") and wordgen.fold_text(d["now"], gloss) == g for d in fx.values())]
             for k2, by in hits:
                 if k2 in seen:
                     continue
@@ -2743,7 +2752,7 @@ def _pack_words(c, code, gloss, keys):
     the door hides), kept per pack file."""
     path = wordpack.path_for(code, gloss)
     st = os.stat(path)
-    mark = (st.st_mtime_ns, st.st_size)
+    mark = (st.st_mtime_ns, st.st_size, getattr(c, "stamp", ()))
     got = _MEANINGS.get(path)
     if got is None or got[0] != mark:
         got = _MEANINGS[path] = (mark, {})
@@ -3425,6 +3434,8 @@ def word_page(code, gloss, key, now=None):
                # a0.8.5 (the meanings brief G): the dictionary's entries the pack keeps, and where each meaning
                # comes from ({"entries": [], "meanings": []} for a pack built before)
                "dictionary": wordgen.entries(c, word)}
+        # the meanings the word is not taught with any more (a0.8.11, lib/wordfixes.py), for the page's way back
+        out["dropped"] = [t for t in rows if t.get("dropped")]
         out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
         if w is not None and not wordgen.gloss_ok(w):
             out["gloss"] = ""

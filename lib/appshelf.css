@@ -56,6 +56,8 @@ html[data-app] body[data-page=index] .card .dates{font-size:13px}
 .app-else .ah-where{font-size:14px;color:var(--dk-ink,inherit)}
 .app-else .ah-cardrow{display:flex;gap:8px;justify-content:flex-end;margin-top:auto;padding-top:6px}
 .app-else .ah-cardrow[hidden]{display:none}
+.app-else .ah-gone{flex:1 1 0;min-width:0;align-self:center;max-height:48px;overflow:hidden;font-size:13px;line-height:1.2;
+  color:var(--dk-dim,#635358)}
 .app-else .ah-state{font-size:14px;color:var(--dk-dim,#635358)}
 .app-else .ah-state:empty{display:none}
 .app-else .ah-fail{display:block;color:var(--warn-ink,#8a5a12)}

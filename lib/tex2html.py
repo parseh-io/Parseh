@@ -4565,8 +4565,10 @@ function anchorAgain(ev) {
 }
 fitHeader();
 addEventListener('resize', fitHeader);
+// the header's whole box, its border too: what the phone keeps for the clock is its border, and it can come or go with the
+// window as it was and the buttons as they were (a0.8.11: the page stayed 32px too high under the bar)
 if (window.ResizeObserver)
-  new ResizeObserver(fitHeader).observe(document.querySelector('header'));
+  new ResizeObserver(fitHeader).observe(document.querySelector('header'), {box: 'border-box'});
 
 /* ---------- the header, put away by hand ----------------------------------
    THREE ROWS STAND OVER THE TEXT: play controls, the book's own tools, and
@@ -4765,7 +4767,7 @@ function fillCloud(d) {
    the chunk it was asked for and dropped if the cloud has moved on, which it
    will have. */
 const DICT = { on: localStorage.getItem(MINE('dict')) === '1', ready: false, asked: false, src: null,
-               words: false, pairs: false, corpus: null, cache: new Map(),
+               words: false, pairs: false, written: false, corpus: null, cache: new Map(),
                // English's definitions, and their translation: switches of
                // their own (see "English, explained in English" below)
                defines: false, defs: localStorage.getItem(MINE('defs')) === '1',
@@ -4972,7 +4974,7 @@ pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
     DICT.asked = true;
     if (!j || !j.help) { cloudAgain(); return; }
     DICT.ready = true; DICT.src = j.source || {};
-    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
+    DICT.words = !!j.available; DICT.pairs = !!j.corpus_available; DICT.written = !!j.written_available;
     DICT.corpus = j.corpus || {};
     DICT.defines = !!j.definitions;
     showHelp();
@@ -4988,15 +4990,12 @@ function cloudAgain() { if (cloudFor) { const sp = cloudFor; cloudFor = null; op
    the three a reader has actually got. */
 function showHelp() {
   if (!(DICT.ready || MT.ready)) return;
-  const has = [];
-  if (DICT.words) has.push('look the words up');
-  if (DICT.pairs) has.push('show a sentence somebody translated');
-  if (MT.ready) has.push('translate the line');
   dictBtn.hidden = false;
   dictBtn.classList.toggle('on', DICT.on);
-  dictBtn.title = has.length
-    ? has.join(', ') + ' — where nothing is glossed'
-    : 'reading help where nothing is glossed';
+  if (window.Parseh && Parseh.lookIn) {
+    const at = Parseh.lookIn({words: DICT.words, written: DICT.written, pairs: DICT.pairs, mt: MT.ready});
+    dictBtn.textContent = at.name; dictBtn.title = at.title();
+  }
   showDefs();
 }
 if (typeof ParsehMT !== 'undefined')
@@ -5192,9 +5191,10 @@ function dictFill(box, j) {
     // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
     // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not
     // say the compound again
-    const cps = cloudCompounds(words);
+    const cps = cloudCompounds(words), read = [];        // (read: each row's head, for how its word is read here)
     for (const c of cps) {
       const line = dictLine({word: c.written, hits: [c.hit], tried: []}, null);
+      read.push({el: line.querySelector('.dwd'), pieces: c.pieces});
       line.classList.add('dcpd');
       // OPEN IN THE DICTIONARY for the compound itself: its headword, the sentence, where its words stand there
       const DLc = window.ParsehDictLink;
@@ -5217,7 +5217,9 @@ function dictFill(box, j) {
     for (const [k, w0] of words.entries()) {
       const w = shown.size ? Object.assign({}, w0, {hits: (w0.hits || []).filter(h => !shown.has(cpdKey(h)))}) : w0;
       if (w0.hits && w0.hits.length && !w.hits.length) continue;   // a word that was only the compound
-      const row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+      const own = pairs && typeof w.i === 'number' ? pairs[w.i] || null : null, row = dictLine(w, own);
+      // (a word whose reading the person's own word line gives keeps that)
+      read.push({el: own && own[1] ? null : row.querySelector('.dwd'), word: written[k], sound: (w.listed || {}).sound});
       if (DL && written[k]) row.appendChild(DL.el({code: LANG.code, word: written[k], sentence: j.sentence || '',
                                                    at: places[k], variety: (j.corpus_variety || {}).key || ''}));
       dd.appendChild(row);
@@ -5243,6 +5245,9 @@ function dictFill(box, j) {
                                           ((mtBy() && mtBy().source) || 'a model') : '');
     dd.appendChild(src);
     box.appendChild(dd);
+    if (window.ParsehChoice && ParsehChoice.readHere) ParsehChoice.readHere(read, list => pAsk('__lookup', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: j.text, sentence: j.sentence, read_here: list})})
+      .then(r => r.json()), () => refitCloud(box));
     defsInto(dd);
   }
   // the written entries (lib/written.js), after the dictionary's credit, or alone where no dictionary answers
@@ -5784,9 +5789,18 @@ function placeCloud(target, again) {
   const vh = document.documentElement.clientHeight || innerHeight;
   const cw = cloud.offsetWidth;
   let chh = cloud.offsetHeight;
-  const up = r.top - 18, down = vh - r.bottom - 18;
+  // THE ROOM IS THE PAGE'S OWN (a0.8.11): what the top bar stands over while it is there, and what the phone keeps for its
+  // clock, its notch and its gesture bar, are none of it -- over the first line the cloud lay on the bar and the clock
+  const edge = window.Parseh && Parseh.insets ? Parseh.insets() : {top: 0, right: 0, bottom: 0, left: 0};
+  let roof = Math.max(edge.top, document.body.classList.contains('barhidden') ? 0 : document.querySelector('header').offsetHeight);
+  const floor = vh - edge.bottom;
+  let up = r.top - 18 - roof;
+  const down = floor - r.bottom - 18;
   // the least the cloud can be made, its panel cut but not below a slit
   const least = chh - (panel ? Math.max(0, panel.offsetHeight - PANEL_LEAST) : 0);
+  // but where all there is under the bar is less than the cloud -- at 200 % the bar is 219 of a window's 400px, and the
+  // cloud's foot went out of the window -- it lies over the bar rather than out of reach
+  if (least + 16 > floor - roof) { roof = edge.top; up = r.top - 18 - roof; }
   // open towards the top of the page, and below only when the chunk hugs
   // the top of the viewport so that the cloud would bury it; placed again,
   // it stays on the side it is on
@@ -5815,10 +5829,10 @@ function placeCloud(target, again) {
   }
   // a window too short for it on either side: inside the window, over the
   // chunk, rather than beside the chunk and out of reach
-  const top = Math.max(8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, vh - chh - 8));
+  const top = Math.max(roof + 8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, floor - chh - 8));
   if (below) cloud.classList.add('below');
-  const left = Math.min(Math.max(8, r.left + r.width / 2 - cw / 2),
-                        vw - cw - 8);
+  const left = Math.min(Math.max(8 + edge.left, r.left + r.width / 2 - cw / 2),
+                        vw - edge.right - cw - 8);
   cloud.style.top = top + 'px';
   cloud.style.left = left + 'px';
   const ar = cloud.querySelector('.arrow');
@@ -11726,7 +11740,7 @@ __BY__
   <a id="lookupset" href="__HUB__settings/reading-help/" title="get a dictionary for this language, to look words up where nothing is glossed">reading help</a>
   <span class="sp"></span>
   <span id="warn" style="display:none;font-size:12px;color:var(--danger)">
-    audio not seekable — <label style="text-decoration:underline;cursor:pointer">
+    the recording did not load — <label style="text-decoration:underline;cursor:pointer">
     pick the file<input id="pick" type="file" accept="audio/*" hidden></label></span>
   <span id="pos">0:00 / 0:00</span>
   <span id="build" style="font-size:11px;color:var(--faint)" title="build id"></span>

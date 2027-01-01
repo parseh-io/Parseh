@@ -24,6 +24,7 @@ def point(tree):
     import getsyn
     import glosscorpus
     import glosslexicon
+    import glossreview
     import latexdraw
     import latexthemes
     import lookup
@@ -56,6 +57,7 @@ def point(tree):
     glosscorpus.CORPUS_DIR = corpus.CORPUS_DIR = wordpack.CORPUS_DIR = at("corpus")
     glosscorpus.LEXICON_DIR = glosslexicon.LEXICON_DIR = os.environ["PARSEH_LEXICON_DIR"] = at("lexicon")
     texts.STORE = at("texts")
+    glossreview.STORE = at("review")
     wordstore.WORDS_DIR = at("words")
     lookup.DICT_DIR = at("dict")
     getarasaac.ARASAAC_DIR = at("arasaac")

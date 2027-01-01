@@ -102,6 +102,9 @@ beside the button.
 
 ## A review of Parseh's glosses
 
+The same review reads the least sure **meanings of a practice pack** in Words; what is different there is in
+[Having the meanings reviewed](../words/practice-pack.md#meanings-reviewed).
+
 Wherever Parseh glossed a book, a video, a short text or a dictionary entry itself,
 an AI assistant that works in a folder (Claude Code, Cowork or another) can read its
 glosses and correct them. You choose how much it reads:

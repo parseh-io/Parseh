@@ -90,6 +90,71 @@ def both(s):
     device(s)
 
 
+def many(tree):
+    """A computer with a shelf too long to stand open: thirty Italian books more."""
+    far(tree)
+    books = tree / "root/books"
+    for i in range(1, 31):
+        b = books / "italian" / ("far-%02d" % i)
+        shutil.copytree(books / "english/mini-en", b, ignore=shutil.ignore_patterns("audio", "reader"))
+        m = json.loads((b / "book.json").read_text())
+        m.update(title="Libro %d" % i, title_latin="Libro %d" % i, slug=b.name, lang="it")
+        m.pop("audio", None)
+        m.pop("narrations", None)
+        (b / "book.json").write_text(json.dumps(m))
+
+
+@scene("holds/a computer with a long shelf", shelf="device")
+def long(s):
+    """A few books here, many there, and nothing of them taken."""
+    LOADED["app"].phone(s)
+    LOADED["app"].here(s.tree)
+    s.desk = s.partner("Study desk", many, shelf="device")
+    s.doors.post("/m/holds/api/mode", {"mode": "chosen"})
+    s.sync()
+    s.opens("/m/books/")
+
+
+def lots(tree):
+    """A computer whose every shelf is a long one: to the thirty books, as many videos, documents and decks."""
+    many(tree)
+    videos, decks = tree / "root/youtube/videos", tree / "exercises"
+    doc = sorted((tree / "library/persian").iterdir())[0]
+    for i in range(1, 27):
+        v, d, k = videos / "italian" / ("far-%02d-c0ffee" % i), tree / "library/italian" / ("far-%02d-c0ffee" % i), decks / "italian" / ("far-%02d" % i)
+        shutil.copytree(videos / "english/far-other-c0ffee", v)
+        shutil.copytree(doc, d)
+        shutil.copytree(decks / "english/everyday-english", k)
+        for f, m in ((v / "video.json", {"id": v.name, "title": "Film %d" % i, "lang": "it"}), (d / "meta.json", {"id": d.name, "uid": "fa%010d" % i, "title": "Carta %d" % i, "target": "it"}),
+                     (k / "deck.json", {"id": "fa%010d" % i, "name": "Mazzo %d" % i, "lang": "it"})):
+            f.write_text(json.dumps({**json.loads(f.read_text()), **m}))
+
+
+@scene("holds/a computer with long shelves", shelf="device")
+def shelves(s):
+    LOADED["app"].phone(s)
+    LOADED["app"].here(s.tree)
+    s.desk = s.partner("Study desk", lots, shelf="device")
+    s.doors.post("/m/holds/api/mode", {"mode": "chosen"})
+    s.sync()
+    s.opens("/m/books/")
+
+
+def another(s):
+    import shutil as sh
+    far = s.tree / "root/books/italian/far-01"
+    sh.copytree(far, far.with_name("far-99"))
+    m = json.loads((far / "book.json").read_text())
+    (far.with_name("far-99") / "book.json").write_text(json.dumps({**m, "title": "Libro 99", "title_latin": "Libro 99", "slug": "far-99"}))
+
+
+@shelves.later("the computer has a book more")
+def more(s):
+    s.desk.do(another)
+    s.desk.sync()
+    s.sync()
+
+
 @scene("holds/its computer builds readers", shelf="device")
 def able(s):
     device(s, builds)
@@ -124,6 +189,7 @@ def syncs(s):
 
 
 @both.later("the computer goes silent")
+@shelves.later("the computer goes silent")
 def silent(s):
     s.desk.silent()
 

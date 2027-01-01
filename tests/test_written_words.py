@@ -36,6 +36,7 @@ KAR_DICT = [(50, "کار", "noun", "work; labour", []),
             (52, "خانه", "noun", "house; home", [])]
 HEADER = ["head", "kind", "parts", "pos", "form_of", "meanings", "when", "own_sense", "proof", "tag", "teach",
           "example", "rank", "batch"]
+HEADER_ROW = {k: k for k in HEADER}
 PROOF = json.dumps({"ref": "written:test", "check": "kept", "checker": "claude-opus-5-5"})
 KAR_WRITTEN = {"head": "کار", "kind": "word", "parts": "کار", "pos": "NOUN", "meanings": "job ; task",
                "when": "a paid position", "proof": PROOF, "teach": "job",
@@ -111,6 +112,34 @@ class WrittenInThePack(Tree):
         self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)
         self.assertNotIn("written", json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"]))
 
+    def test_a_chinese_word_finds_its_entry_by_either_script(self):
+        """The sentences write 網絡, the entry is filed under 网络 and its proof names both (writtensource.other_spellings)."""
+        two = json.dumps(dict(json.loads(PROOF), scripts={"traditional": "網絡", "simplified": "网络"}), ensure_ascii=False)
+        row = {"head": "网络", "kind": "word", "parts": "网络", "pos": "NOUN", "meanings": "the internet ; online",
+               "proof": two, "teach": "the internet"}
+        with open(os.path.join(self.dirs["written"], "zh-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("\t".join(HEADER) + "\n" + "\t".join(row.get(k, "") for k in HEADER) + "\n")
+        self.dictionary("zh", [(1, "網絡", "noun", "network; net", ["网络"]), (2, "朋友", "noun", "friend", []),
+                               (3, "今天", "noun", "today", []), (4, "老師", "noun", "teacher", [])])   # first: it cuts the sentences
+        self.corpus("zh", "en", [("他每天晚上都用網絡和朋友說話。", "He talks with his friends on the internet every evening."),
+                                 ("我的哥哥想在網絡上買一輛新車。", "My brother wants to buy a new car on the internet."),
+                                 ("這個城市的網絡今天非常慢。", "The internet in this city is very slow today."),
+                                 ("老師在網絡上找到了這些照片。", "The teacher found these pictures on the internet.")])
+        c = self.build("zh", "en", sentence_model=False)
+        self.assertEqual([tuple(r) for r in c.execute("SELECT key, head, meaning FROM wentry WHERE key = '網絡'")],
+                         [("網絡", "网络", "the internet; online")])
+
+    def test_a_simplified_character_is_its_traditional_word_in_a_pack(self):
+        """后 has a page of its own ("queen"), and the sentences mean 後 "after" (lookup.twin_entries)."""
+        self.dictionary("zh", [(1, "后", "character", "queen; empress", []), (2, "後", "character", "later; after", []),
+                               (3, "朋友", "noun", "friend", []), (4, "今天", "noun", "today", [])])
+        self.corpus("zh", "en", [("三年后，他的朋友来了。", "Three years later his friend came."),
+                                 ("两天后，我们去看你的朋友。", "Two days later we went to see your friend."),
+                                 ("今天下课后我去找朋友。", "Today after class I am going to see a friend."),
+                                 ("吃饭后，他们去看电影了。", "After dinner they went to see a film.")])
+        c = self.build("zh", "en", sentence_model=False)
+        self.assertEqual([r[0] for r in c.execute("SELECT key FROM form WHERE form = '后'")], ["後"])
+
     def test_without_a_file_the_pack_is_as_before(self):
         c = self.built()
         self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)
@@ -164,6 +193,22 @@ class WrittenInThePack(Tree):
         self.assertIn("Not a published dictionary", h)
         # the dictionary's own entries come before the written block
         self.assertLess(h.index("data-wd-dent="), h.index("data-wd-written"))
+
+    def test_a_word_s_two_entries_are_both_there_under_the_word_said_once(self):
+        # a head asked once more keeps its first entry (tools/written/bands.py --again); both name "job"
+        import wordgen
+        import wordspage
+        self.written([dict(KAR_WRITTEN, batch="fa-b01", rank="9"),
+                      dict(KAR_WRITTEN, meanings="job ; affair", when="a matter", batch="fa-b06", rank="9")])
+        self.assertEqual(writtensource.dropped("fa", "en"), [])
+        c = self.built()
+        w = c.execute("SELECT wid, meaning FROM wentry WHERE key = 'کار'").fetchall()
+        self.assertEqual((len({r[0] for r in w}), sorted(r[1] for r in w)), (2, ["job; affair", "job; task"]))
+        self.assertEqual([r[0] for r in c.execute("SELECT trans FROM wmeaning WHERE key = 'کار'")], ["job"])        # taught once
+        self.assertEqual(len(wordgen.entries(c, "کار")["written"]), 2)
+        h = wordspage.dictionary_html(wordspage.dictionary_view("fa", "en", "کار", card="job", c=c), "fa", "en", page=True)
+        block = h[h.index("data-wd-written>"):]
+        self.assertEqual((block.count("data-wd-went>"), block.count('class="wd-dent-word"')), (2, 1))
 
     def test_an_older_pack_shows_no_written_block(self):
         import wordgen
@@ -319,6 +364,7 @@ class WrittenInThePack(Tree):
         p = wordpack.path_for("fa", "en")
         w = sqlite3.connect(p)
         w.execute("UPDATE meta SET value = '6' WHERE key = 'rules'")    # as a0.8.6 built it
+        w.execute("DELETE FROM meta WHERE key = 'made_of'")
         w.commit()
         w.close()
         # (rules 8, a0.8.8, are another matter, asked in tests/test_words_function_words.py: off here)
@@ -360,6 +406,110 @@ class WrittenInThePack(Tree):
     def test_the_pack_has_rules_seven(self):
         self.assertGreaterEqual(wordpack.PACK_RULES, 7)
         self.assertIn(7, wordpack.RULES_LACKED)
+
+
+def written_row(head, kind, pos, meanings, **proof):
+    return {"head": head, "kind": kind, "parts": head, "pos": pos, "meanings": meanings, "teach": meanings.split(" ; ")[0],
+            "proof": json.dumps(dict(json.loads(PROOF), **proof), ensure_ascii=False)}
+
+
+class WrittenWithoutSpaces(Tree):
+    """a0.8.11, RULE_WRITTEN_PHRASES: in a language written without spaces a written head of several words is found in the
+    sentence by the builder, on the boundaries of the sentence's own cut; the collection and its cut stay as they are."""
+
+    ZH = [("这个房间里没有人。", "There is nobody in this room."),
+          ("昨天没有人去学校。", "Nobody went to school yesterday."),
+          ("没有人喜欢他的房间。", "Nobody likes his room."),
+          ("今天没有人在学校吃饭。", "Nobody eats at school today."),
+          ("我今天没有书和朋友。", "I do not have a book or a friend today."),
+          ("他在学校没有朋友。", "He does not have a friend at school."),
+          ("我们今天没有书。", "We do not have a book today."),
+          ("那个人是我的朋友。", "That person is my friend."),
+          ("这个人喜欢书。", "This person likes books."),
+          ("他是好人。", "He is a good person.")]
+    # 没有人民币: the letters of 没有人 with the cut's 人民币 "renminbi" across its end
+    ACROSS = [("我今天没有人民币。", "I have no renminbi today."), ("他没有人民币。", "He has no renminbi.")]
+    ZH_DICT = [(i, h, p, s, []) for i, (h, p, s) in enumerate((
+        ("没有", "verb", "to not have; there is not"), ("人", "noun", "person"), ("人民币", "noun", "renminbi"),
+        ("房间", "noun", "room"), ("学校", "noun", "school"), ("喜欢", "verb", "to like"), ("今天", "noun", "today"),
+        ("昨天", "noun", "yesterday"), ("朋友", "noun", "friend"), ("书", "noun", "book"), ("吃饭", "verb", "to eat"),
+        ("这个", "pron", "this"), ("那个", "pron", "that"), ("我们", "pron", "we")), 1)]
+    JA = [("彼は嘘をつく。", "He tells a lie."), ("友達は毎日嘘をつく。", "My friend tells a lie every day."),
+          ("子供は先生に嘘をつく。", "The child tells a lie to the teacher."), ("彼女も時々嘘をつく。", "She tells a lie too sometimes."),
+          ("それは嘘だ。", "That is a lie."), ("先生は嘘が嫌いだ。", "The teacher hates a lie."), ("彼の話は嘘だ。", "His story is a lie.")]
+    JA_DICT = [(i, h, p, s, []) for i, (h, p, s) in enumerate((
+        ("嘘", "noun", "lie"), ("つく", "verb", "to attach"), ("を", "particle", "object marker"), ("友達", "noun", "friend"),
+        ("毎日", "noun", "every day"), ("子供", "noun", "child"), ("先生", "noun", "teacher"), ("彼女", "pron", "she"),
+        ("時々", "adv", "sometimes"), ("嫌い", "adj", "hated"), ("話", "noun", "story"), ("彼", "pron", "he")), 1)]
+
+    def pack(self, code, rows, entries, written, on=True):
+        shutil.copy(SHIPPED_RECORD, os.path.join(self.dirs["written"], "source.json"))
+        with open(os.path.join(self.dirs["written"], code + "-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("\n".join("\t".join(r.get(k, "") for k in HEADER) for r in [HEADER_ROW] + written) + "\n")
+        self.dictionary(code, entries)          # first: it cuts the sentences
+        self.corpus(code, "en", rows)
+        with patch.object(wordpack, "RULE_WRITTEN_PHRASES", on):
+            return self.build(code, "en", sentence_model=False)
+
+    def said(self, c, key):
+        return {r[0] for r in c.execute("SELECT src FROM sent WHERE key = ?", (key,))}
+
+    def found(self, c, key, rows):
+        """Three sentences at least (the pack's own choice among them), all of them from `rows`."""
+        got = self.said(c, key)
+        self.assertGreaterEqual(len(got), 3, got)
+        self.assertLessEqual(got, {s for s, _d in rows})
+
+    def test_a_chinese_phrase_becomes_a_word_with_its_meaning_earned(self):
+        c = self.pack("zh", self.ZH, self.ZH_DICT, [written_row("没有人", "phrase", "PRON", "nobody ; no one")])
+        w = c.execute("SELECT gloss, pos, nsent FROM word WHERE key = '没有人'").fetchone()
+        self.assertEqual(w and tuple(w)[:2], ("nobody", "phrase"))
+        self.found(c, "没有人", self.ZH[:4])
+        self.assertEqual([tuple(r) for r in c.execute("SELECT DISTINCT substr(src, at + 1, len), trans FROM sent "
+                                                      "WHERE key = '没有人'")], [("没有人", "nobodi")])
+        self.assertEqual(json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])["written"]["units"],
+                         {"phrase": 1})
+
+    def test_the_words_inside_it_keep_their_sentences_and_cards(self):
+        def cards(c):
+            return {k: (self.said(c, k), c.execute("SELECT gloss, level FROM word WHERE key = ?", (k,)).fetchone()[:])
+                    for k in ("没有", "人")}
+        row = [written_row("没有人", "phrase", "PRON", "nobody ; no one")]
+        without = cards(self.pack("zh", self.ZH, self.ZH_DICT, row, on=False))
+        for f in os.listdir(self.dirs["corpus"]) + os.listdir(self.dirs["dict"]):
+            for d in ("corpus", "dict"):
+                if os.path.isfile(os.path.join(self.dirs[d], f)):
+                    os.remove(os.path.join(self.dirs[d], f))
+        with_it = self.pack("zh", self.ZH, self.ZH_DICT, row)
+        self.found(with_it, "没有人", self.ZH[:4])
+        self.assertEqual(cards(with_it), without)
+        self.assertTrue(all(len(said) >= 3 for said, _w in without.values()), without)
+
+    def test_letters_across_another_word_s_edge_are_not_the_phrase(self):
+        c = self.pack("zh", self.ZH + self.ACROSS, self.ZH_DICT,
+                      [written_row("没有人", "phrase", "PRON", "nobody ; no one")])
+        self.found(c, "没有人", self.ZH[:4])
+
+    def test_a_phrase_written_in_the_other_script_is_the_same_word(self):
+        rows = [(s.replace("没", "沒"), d) for s, d in self.ZH]
+        entries = [(i, h.replace("没", "沒"), p, s, f) for i, h, p, s, f in self.ZH_DICT]
+        c = self.pack("zh", rows, entries, [written_row("没有人", "phrase", "PRON", "nobody ; no one",
+                                                        scripts={"traditional": "沒有人", "simplified": "没有人"})])
+        got = c.execute("SELECT w.head, w.gloss, w.nsent FROM form f JOIN word w ON w.key = f.key "
+                        "WHERE f.form = '沒有人'").fetchone()
+        self.assertEqual(got and tuple(got)[:2], ("没有人", "nobody"))
+        self.assertGreaterEqual(got[2], 3)
+
+    def test_a_japanese_phrase_of_three_words(self):
+        c = self.pack("ja", self.JA, self.JA_DICT, [written_row("嘘をつく", "phrase", "VERB", "to tell a lie")])
+        w = c.execute("SELECT gloss, pos, nsent FROM word WHERE key = '嘘をつく'").fetchone()
+        self.assertEqual(w and tuple(w)[:2], ("to tell a lie", "phrase"))
+        self.found(c, "嘘をつく", self.JA[:4])
+        self.assertGreaterEqual(len(self.said(c, "嘘")), 3)
+
+    def test_with_the_rule_off_no_phrase_enters(self):
+        c = self.pack("zh", self.ZH, self.ZH_DICT, [written_row("没有人", "phrase", "PRON", "nobody ; no one")], on=False)
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = '没有人'").fetchone())
 
 
 class ALanguageWithoutAFileToday(WrittenInThePack):

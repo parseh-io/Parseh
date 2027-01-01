@@ -63,6 +63,7 @@ import translit                # noqa: E402  which reading, and how it is writte
 import lookup                                                  # noqa: E402
 import download       # noqa: E402  resumable, stoppable, and says how far
 import owndict                                                 # noqa: E402  unpoint: the pointer to the parts
+import madeof                                                  # noqa: E402
 import glossline                                               # noqa: E402  the marks of gender and number a table row keeps
 
 # Wiktionary's text is CC BY-SA 4.0; the extraction is Tatu Ylönen's
@@ -1744,6 +1745,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)), ("home", home_for(L)),
         ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
+        (madeof.KEY, json.dumps(madeof.dictionary(L.key), sort_keys=True)),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)), ("spelling_rows", str(spelled)),
         ("pointer_senses", str(pointed)),

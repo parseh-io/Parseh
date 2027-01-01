@@ -3,7 +3,6 @@
   "analyzer": "spacy_pkuseg",
   "model": "spacy_ontonotes",
   "_analyzer": "spacy-pkuseg DROPS WHITESPACE from what it cuts -- 我 爱 北京 comes back 我|爱|北京 and no longer rejoins the text -- so lib/words.py hands it only the runs between whitespace and never the whitespace itself.",
-  "reading": "pinyin",
   "_reading": "Tone marks, the syllables of one word written together (běijīng), as docs/lang/zh.md writes tr. pypinyin is asked for the whole word list of a chunk in one call, so its phrase dictionary reads 银行 yínháng and 还给 huángěi where a character at a time would not.",
   "tone_change": [
     "一",

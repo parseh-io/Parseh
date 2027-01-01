@@ -1,0 +1,92 @@
+[
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: cancelled before anything had come",
+  "file": "lib/sw.js",
+  "from": "(nothing ? ' — nothing of it had come yet'",
+  "to": "(!nothing ? ' — nothing of it had come yet'",
+  "why": "a keep cancelled before a byte says that something came",
+  "reddens": [
+   "the line says so"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: cancelled after its text had come",
+  "file": "lib/sw.js",
+  "from": "(nothing ? ' — nothing of it had come yet'",
+  "to": "(!nothing ? ' — nothing of it had come yet'",
+  "why": "a keep cancelled with its text here says that nothing came",
+  "reddens": [
+   "the line says so"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: a recording the computer no longer has",
+  "file": "lib/sw.js",
+  "from": "      if (res.status === 404 || res.status === 410) out.gone.push(url);",
+  "to": "      if (res.status === 410) out.gone.push(url);",
+  "why": "a file the computer no longer has is an ordinary failure",
+  "reddens": [
+   "said as that"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: no room for a recording",
+  "file": "lib/sw.js",
+  "from": "e.registration.failureReason === 'quota-exceeded'",
+  "to": "e.registration.failureReason === 'quota'",
+  "why": "no room is an ordinary failure",
+  "reddens": [
+   "said in its own words"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: little room, said before it starts",
+  "file": "lib/sw.js",
+  "from": "    if (full) { out.failed.push(url); out.noRoom.push(url); continue; }",
+  "to": "    if (!full) { out.failed.push(url); out.noRoom.push(url); continue; }",
+  "why": "pressed anyway, what comes is thrown away as if there were no room",
+  "reddens": [
+   "pressed anyway, it goes ahead and arrives"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: the browser refuses",
+  "file": "lib/keep.js",
+  "from": "  var REFUSED = 'Chrome will not download for Parseh in the background — turn on Automatic ' +",
+  "to": "  var REFUSED = 'Chrome will not download for Parseh in the background' || '' +",
+  "why": "a refusal that does not say where to allow it",
+  "reddens": [
+   "said plainly, with where to allow it",
+   "a Save refused says the same"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: two tabs, one book",
+  "file": "lib/keep.js",
+  "from": "        if (h && !h.removed) { already = h; return null; }",
+  "to": "        if (h && !h.removed) { already = null; }",
+  "why": "a second tab starts a keep of its own over the one coming",
+  "reddens": [
+   "the second tab takes up the keep already coming, and says so"
+  ]
+ },
+ {
+  "in": "page/offline-kept.mjs",
+  "test": "kept: Parseh updated on the computer since",
+  "file": "lib/sw.js",
+  "from": "        .put(new Request(url), stamped(res, ((head.want || {})[url] || {}).digest));",
+  "to": "        .put(new Request(url), stamped(res, ''));",
+  "why": "a file fetched again is kept without the computer's digest",
+  "reddens": [
+   "each copy carries the digest the computer gave it, and is that file",
+   "Save fetches it again, whole, with its digest"
+  ]
+ }
+]

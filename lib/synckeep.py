@@ -217,21 +217,22 @@ def put_back(entry_id):
     if u.key is not None:
         _set_key(u.where, u.key, e["value"])
     else:
-        now = syncunits.files_of(u)
-        keep_names = set(e.get("files") or [])
-        for inner in keep_names:
-            src = os.path.join(d, "files", *inner.split("/"))
-            dst = syncunits.path_of(u, inner)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            tmp = "%s.%s.tmp" % (dst, secrets.token_hex(4))
-            shutil.copy2(src, tmp)
-            os.replace(tmp, dst)
-        for inner, p in now.items():
-            if inner not in keep_names:
-                try:
-                    os.unlink(p)
-                except OSError:
-                    pass
+        with synclock.store_lock(u.id):                 # (a word's: never while it is answered, or a backup put back)
+            now = syncunits.files_of(u)
+            keep_names = set(e.get("files") or [])
+            for inner in keep_names:
+                src = os.path.join(d, "files", *inner.split("/"))
+                dst = syncunits.path_of(u, inner)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                tmp = "%s.%s.tmp" % (dst, secrets.token_hex(4))
+                shutil.copy2(src, tmp)
+                os.replace(tmp, dst)
+            for inner, p in now.items():
+                if inner not in keep_names:
+                    try:
+                        os.unlink(p)
+                    except OSError:
+                        pass
         if u.kind in syncunits._FOLDER_KINDS:           # a0.7.1, 4A: the record as it was, minus what is back
             import syncheavy
             syncheavy.write_record(u, {k: v for k, v in (e.get("absent") or {}).items() if k not in keep_names})

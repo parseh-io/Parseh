@@ -488,8 +488,8 @@ html.m-reader[data-mode=mobile]:not(.m-gloss-own) :is(#rgbox,#rgback){display:no
    header's foot, and covered a two-line title's second line; the contents, the sections and the downloads sheets
    start at --headh (the header as measured) the same way */
 html.m-reader[data-mode=mobile].m-gloss-own #rgbox{top:calc(var(--headh, 57px) + 8px);transform:translateX(-50%);
-  max-height:calc(100vh - var(--headh, 57px) - 16px - var(--foot-room));
-  max-height:calc(100dvh - var(--headh, 57px) - 16px - var(--foot-room))}
+  max-height:max(9rem,calc(100vh - var(--headh, 57px) - 16px - var(--foot-room)));
+  max-height:max(9rem,calc(100dvh - var(--headh, 57px) - 16px - var(--foot-room)))}
 /* what a sent job's panel (lib/jobs.js) and the activity pill (lib/activity.js) take at the foot while they show: the
    sheet ends above them, so neither covers its buttons, and the pill has no need to climb over the bar */
 html.m-reader[data-mode=mobile]{--foot-room:max(var(--pj-room,0px),var(--pa-room,0px))}
@@ -910,7 +910,7 @@ html.m-player.m-vfullon[data-kind=audio][data-mode=mobile] body #vid{width:min(9
 @media (orientation:landscape) and (min-width:600px){
   html.m-player[data-mode=mobile] body.sbs #playerwrap{position:fixed;top:var(--headh,52px);
     left:0;bottom:0;width:var(--sidew,46%);z-index:40;display:flex;align-items:center;
-    justify-content:center;padding:8px 10px;background:var(--bg);
+    justify-content:center;padding:8px 10px 8px calc(10px + var(--dk-safe-l,0px));background:var(--bg);
     border-bottom:none;border-right:1px solid var(--rule);box-shadow:none}
   html.m-player[data-mode=mobile] body.sbs #vid{width:100%;max-width:none;
     max-height:calc(100vh - var(--headh,52px) - 24px);margin:0}
@@ -923,20 +923,22 @@ html.m-player.m-vfullon[data-kind=audio][data-mode=mobile] body #vid{width:min(9
     transform:translate(-50%,-50%);width:4px;height:30px;
     background:radial-gradient(circle,var(--dim) 1.6px,transparent 2.1px) 50% 0 / 4px 10px repeat-y}
   html.m-player[data-mode=mobile] body.sbs main{margin-left:var(--sidew,46%);max-width:none;
-    padding:10px 14px calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
+    padding:10px calc(14px + var(--dk-safe-r,0px)) calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
+  /* the two columns are measured from the window's edges (--sidew): each keeps out of the notch at its own, not the page */
+  html.m-player[data-mode=mobile][data-app]:has(> body.sbs){--dk-page-l:0px;--dk-page-r:0px}
   html.m-player[data-mode=mobile] body.sbs main #segs{max-width:none}
   /* "gloss a stretch" over the video's half: the stretch is picked on the captions, and on the right, where a
      computer has it, the panel covered every one of them */
-  html.m-player[data-mode=mobile] body.sbs #rgpanel{left:8px;right:auto;top:calc(var(--headh,52px) + 8px);
+  html.m-player[data-mode=mobile] body.sbs #rgpanel{--edge:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));left:calc(8px + var(--edge));right:auto;top:calc(var(--headh,52px) + 8px);
     bottom:calc(max(8px,env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)) + var(--pj-room,0px));
-    width:calc(var(--sidew,46%) - 16px);max-height:none}
+    width:calc(var(--sidew,46%) - 16px - var(--edge));max-height:none;min-height:9rem}
 }
 /* the app's floating ✎ (the bar gone up) lay on the panel's own words */
 html.m-player[data-mode=mobile] body.rgpicking #am-edit-float{display:none!important}
 /* upright, a tablet's too: across the foot, the captions above it whole (at its right it lay on a right-to-left line) */
 @media not all and (orientation:landscape) and (min-width:600px){
   html.m-player[data-mode=mobile] #rgpanel{left:8px;right:8px;width:auto;bottom:calc(14px + var(--foot-room));
-    max-height:calc(45vh - var(--foot-room))}   /* it gives way in height: its top never goes up */
+    max-height:max(11rem,calc(45vh - var(--foot-room)))}   /* it gives way in height, and keeps enough to be used: its top goes up only for that */
   /* and room to bring the last captions above it */
   html.m-player[data-mode=mobile] body.rgpicking main{padding-bottom:calc(45vh + 40px)}
 }
@@ -1127,8 +1129,8 @@ html.m-reader[data-mode=mobile][data-app] #tocpanel:focus{outline:none}
 /* review mend (LT5, T8): on every form but narrow the contents is as wide as the kit's side sheets (part one, §2:
    400-480 px; half the width, at least 340, on a phone sideways), and the reading column narrows beside it (it
    carries data-dk-side-sheet: lib/mobilereader.js, lib/devkit.js), so a right-to-left line's start is not under it */
-html.m-reader[data-mode=mobile][data-app]:not([data-form=narrow]) #tocpanel{width:min(480px,max(400px,40vw));max-width:100vw;left:auto}
-html.m-reader[data-mode=mobile][data-app][data-form=short] #tocpanel{width:min(50vw,480px);min-width:min(340px,100vw)}
+html.m-reader[data-mode=mobile][data-app]:not([data-form=narrow]) #tocpanel{width:calc(min(480px,max(400px,40vw)) - var(--dk-safe-r,0px));padding-right:var(--dk-safe-r,0px);max-width:100vw;left:auto}
+html.m-reader[data-mode=mobile][data-app][data-form=short] #tocpanel{width:calc(min(50vw,480px) - var(--dk-safe-r,0px));min-width:min(340px,100vw)}
 html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar{align-items:center;gap:8px}
 html.m-reader[data-mode=mobile][data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
 html.m-reader[data-mode=mobile][data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}

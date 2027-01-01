@@ -66,7 +66,7 @@ door shows the choice with a line saying why, and nothing of it is kept.
 
 ## What a pair's page holds
 
-![A pair's page, Italian glossed in English: Study and + Add a word with the day's counts first, then Your words and Your sets, the practice pack saying what it offers, and the levels](shots/words-pair.png){width=80 align=center}
+![A pair's page, Italian glossed in English: Study and + Add a word with the day's counts first, then Your words, Your sets and Your sentences, the practice pack, the card What this deck needs, folded, and the levels](shots/words-pair.png){width=80 align=center}
 
 From the top:
 
@@ -81,6 +81,10 @@ From the top:
   behind, sentences to get again, a build running. Otherwise it comes
   further down, after the pair's name with **Change the pair**
   ([The sentences and the practice pack](practice-pack.md)).
+- **What this deck needs**: every part the pack is made with, here or not,
+  each with its button and its size, and **Get everything and build**
+  ([What this deck needs](practice-pack.md#what-this-deck-needs)). It stands here while the pack, the
+  sentences or the pictures are missing, and further down otherwise.
 - **Levels** and **Topics**: what there is to learn, and how much of it
   you know ([Levels and topics](levels-and-topics.md)).
 - **Your books and videos**: which of your glossed books and videos the
@@ -90,7 +94,7 @@ From the top:
   you already know ([The placement test](placement.md)).
 - **Where the levels come from** and **A machine's reading** say what
   ranks the words and what reads a sentence nobody translated. They are
-  folded, their heading naming what they offer, and a tap opens them.
+  folded, and a tap opens them.
 - **Settings of this pair** ([Settings](settings.md)).
 
 ## What it needs
@@ -110,14 +114,17 @@ is there, and nothing breaks when it is not:
 ## Where to start
 
 1. [The sentences and the practice pack](practice-pack.md): get the
-   sentences, then build the pack. A few minutes, once per pair.
+   sentences, then build the pack. Once per pair, and it goes on by itself.
 2. [Studying](studying.md): press **Study**.
 3. [The placement test](placement.md), if you already know some of the
    language.
 
 The rest can wait: [where an exercise came from](origin.md),
 [adding a word by hand](adding-a-word.md), [a word's page](word-page.md),
-[the settings](settings.md) and [Words on another device](other-devices.md).
+[the settings](settings.md), [Words on another device](other-devices.md), and
+[a backup, or a file for somebody else](backup-and-export.md).
+Whoever makes packs for everybody to download has a page too:
+[Making the ready-made packs](ready-made-packs.md).
 
 {{< details summary="How is Words different from Exercises?" >}}
 A deck of the **Exercises** door holds exercises you wrote or copied, and

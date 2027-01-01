@@ -44,7 +44,6 @@ import json
 import os
 import re
 import sys
-import threading
 import time
 import unicodedata
 
@@ -52,6 +51,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import languages                                               # noqa: E402
+import onewriter                                               # noqa: E402
 
 BASE = "/dictionary"
 STORE = None            # where the kept translations and glosses are: <the server's root>/dictionary, unless set
@@ -67,7 +67,8 @@ ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 600         # the longer entries a word belongs to: the page shows the first few, then all on a press
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
-_LOCK = threading.RLock()
+# one writer at a time of what is kept with the entries, of this process and of any other Parseh on the folder
+_LOCK = onewriter.At(lambda: os.path.join(os.path.dirname(_kept_dir("x")), ".dictionary.lock"))
 
 
 class DoorError(Exception):
@@ -267,6 +268,16 @@ def _variants(code, word):
         return [(v, why) for v, why in letters.variants(code, word) if v != word]
     except Exception:                   # noqa: BLE001  no lib/letters.py, or nothing for this language
         return []
+
+
+TRADITIONAL = "script: the traditional spelling"
+
+
+def _traditional(code, word):
+    with contextlib.suppress(Exception):
+        import lookup
+        return lookup.traditional(code, word)
+    return (), False
 
 
 def _has_rules(code):
@@ -547,6 +558,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
             routes[name] = [g if len(g) == 3 else tuple(g) + (0,) for g in get()]
         return routes[name]
 
+    twins, twins_first = _traditional(code, q)
     found = {}                                   # entries by form, asked once, shared out to the dictionaries
 
     def entries_of(form):
@@ -582,7 +594,15 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                     b["via"], b["how"] = via, how or b["how"]
                 g["entries"].append(b)
 
+        # A SIMPLIFIED CHINESE WORD'S TRADITIONAL PAGES ARE ITS OWN (lookup.RULE_ZH_TWINS: 后 is 後 "after" too, 仅 is 僅
+        # "only"): before its own page where the common word is there, and before a page only a form row leads to
+        pages = [dict(e, via="lemma") for w in twins for e in entries_of(w)
+                 if _src_of(e) == sid and not e.get("via") and e["headword"] == w]
+        own_page = any(_src_of(e) == sid and not e.get("via") for e in as_written)
+        if twins_first or not own_page:
+            add(pages, via="lemma", how=TRADITIONAL)
         add(as_written)
+        add(pages, via="lemma", how=TRADITIONAL)
         if not g["entries"] and resolved:
             # under the new lookup each of these ways is a step of the one resolver, under its guards (variants,
             # form rows and the bilingual dictionary's, the analyzer's lemma, the endings, the spoken pass): the
@@ -613,7 +633,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                     break
         # several lemmas for the one written word: the commoner first, by what is installed (می‌روم: رفتن, to go,
         # before رُفتن, to sweep); the page's order alone, what the engine reads is as it was
-        if len({e["headword"] for e in g["entries"]}) > 1:
+        if len({e["headword"] for e in g["entries"]}) > 1 and not pages:
             import resolve
             said = said or resolve.witnesses(code, q)
             g["entries"] = resolve.commoner_first(code, q, g["entries"], said)
@@ -957,11 +977,20 @@ def on_device():
 # cuts them, by texts.chunks, glosses them one a call and stamps each record with what made it), and read back by
 # texts.sentence.
 
-def _parts(text):
-    """A text of an entry as the store's sentences."""
+def _parts(text, lang):
+    """A text of an entry as the store's sentences, by the abbreviations of the language it is written in (_sentences'
+    `lang`: a bilingual dictionary's definition is English)."""
     import texts
-    got = [x for para in texts.split(text) for x in para]
+    got = [x for para in texts.split(text, lang) for x in para]
     return got or [re.sub(r"\s+", " ", text or "").strip()]
+
+
+def _shown(text, lang, to, again=False):
+    """A text of an entry as the store's sentences it is shown by (texts.shown: a gloss kept by a0.8.10's split is still
+    the text's); `again`, those Gloss again glosses."""
+    import texts
+    got = [x for para in texts.to_gloss(text, texts.code_of(lang), to, again) for x in para]
+    return got or _parts(text, lang)
 
 
 def _source(eid):
@@ -988,7 +1017,7 @@ def store_gloss(code, to, e):
         if lang == to:
             continue
         c = texts.code_of(lang)
-        recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
+        recs = [texts.sentence(c, to, x) for x in _shown(s["text"], lang, to)]
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
@@ -1002,6 +1031,9 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
+            if lang == base_code(code) and now[lang][2] and not on_device() and \
+                    texts.shown(s["text"], c, to)[1] == "before":
+                better.append(texts.RECUT)
             if lang == base_code(code) and not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
@@ -1107,7 +1139,7 @@ def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
     else:
         todo = [s for s in _work(e, code, to, keys, cites) if s["hash"] not in have]
     first = todo[:cap] if cap else todo
-    return code, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
+    return code, [x for s in first for x in _shown(s["text"], s["lang"], to, again)], len(todo) - len(first)
 
 
 def _already(e, code, to, keys, again, cites, lang):
@@ -1118,7 +1150,7 @@ def _already(e, code, to, keys, again, cites, lang):
     for s_ in _work(e, code, to, keys, cites):
         g = have.get(s_["hash"])
         if s_["lang"] == lang and g and not (again and g.get("better")):
-            n += len(_parts(s_["text"]))
+            n += len(_shown(s_["text"], s_["lang"], to))
     return n
 
 
@@ -1357,7 +1389,10 @@ def _flat(x):
 
 
 def _sentences_of(e, code):
-    return {_flat(x) for s_ in _sentences(e, code) for x in _parts(s_["text"])}
+    """An entry's sentences by today's split and by a0.8.10's: a task may have been handed either."""
+    import texts
+    return {_flat(x) for s_ in _sentences(e, code)
+            for x in _parts(s_["text"], s_["lang"]) + [y for para in texts.split_before(s_["text"]) for y in para]}
 
 
 def _running(e, code, eid, to):

@@ -25,7 +25,6 @@ It is not the learner's own list. A learner who presses *Bad sentence* hides tha
 
 | key | what it is |
 |---|---|
-| `format` | 1; read by no code |
 | `about` | a note, read by no code |
 | `sentences` | the rows |
 

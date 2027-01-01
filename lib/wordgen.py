@@ -974,12 +974,17 @@ def _trans(pack, key):
     # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
     # `register` (fixes.md 29): the gloss language's dictionary's tags of the row's word, and whether every sense has
     reg = _register_shares(pack, key)
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None, 0))[:2],
-                 tagged_share=reg.get(r[0], ("", 0, None, 0))[2], own_sense=reg.get(r[0], ("", 0, None, 0))[3])
-            for r in pack.execute(
-                "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
+    got = [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None, 0))[:2],
+                tagged_share=reg.get(r[0], ("", 0, None, 0))[2], own_sense=reg.get(r[0], ("", 0, None, 0))[3])
+           for r in pack.execute(
+               "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
+    return _fixes().rows(pack, key, got)
 
 
+def _fixes():
+    """The person's corrected meanings (a0.8.11, lib/wordfixes.py), which an open pack carries."""
+    import wordfixes                                           # noqa: E402
+    return wordfixes
 
 
 def unit_map(pack, key):
@@ -1065,6 +1070,9 @@ def entries(pack, key):
             continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
         out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
                                 "unit": unit, "kind": kind, "n": t["n"], "pictures": pics.get(trans, [])})
+        if t.get("fixed"):
+            # CORRECTED (a0.8.11): no line of the dictionary's is this meaning's source any more, the correction is
+            out["meanings"][-1].update(entry=-1, line=-1, fixed=t["fixed"])
     # THE WRITTEN ENTRIES (a0.8.7, lane written-use; wordpack RULE_WRITTEN_SENSES): an AI model's, checked, kept
     # apart from the dictionary's -- {"written": [{"wid", "head", "pos", "meaning", "note", "labels", "example"}]},
     # and each meaning one of them named carries its "written" wid.  [] for a pack built before (no table)
@@ -1118,6 +1126,8 @@ def gap_others(pack, key, trans, answer, code):
         return []
     mine = [t for t in _trans(pack, key) if trans_ok(t)]
     want = {trans} if trans else {t["trans"] for t in mine}
+    # a word that shares a meaning corrected since (a0.8.11) shares it no more
+    want -= {t["trans"] for t in mine if t.get("fixed") and _fixes().moved(t["fixed"])}
     asked = fold(answer or "", code)
     me = _word(pack, key)
     head_asked = fold(me["head"], code) if me else ""
@@ -1127,7 +1137,8 @@ def gap_others(pack, key, trans, answer, code):
         w2 = _word(pack, k)
         if not w2 or not gloss_ok(w2):
             continue
-        shared = [t for t in _trans(pack, k) if t["trans"] in want and trans_ok(t)]
+        shared = [t for t in _trans(pack, k) if t["trans"] in want and trans_ok(t)
+                  and not (t.get("fixed") and _fixes().moved(t["fixed"]))]
         if not shared:
             continue
         forms = _forms(pack, k)
@@ -1186,6 +1197,9 @@ def _pictures(pack, key, here=None, head=None, code="", unit=None):
                         % "".join(", " + c for c in cols), (key,)).fetchall()
     rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)
             and not sensitive_category(r[0], r[2])]
+    gone = {t for t, f in _fixes().of(pack, key).items() if _fixes().moved(f)}      # (a meaning corrected: its pictures go)
+    if gone and "meant" in cols:
+        rows = [r for r in rows if r[3 + cols.index("meant")] not in gone]
     if RULE_PICTURE_BY_MEANING and "agree" in cols:
         ia, im = 3 + cols.index("agree"), 3 + cols.index("meant")
         um = unit_map(pack, key)
@@ -1227,9 +1241,10 @@ def picture_meanings(pack, key, here=None):
     if "agree" not in cols:
         return {}
     out = {}
+    gone = {t for t, f in _fixes().of(pack, key).items() if _fixes().moved(f)}
     for pid, flags, meant in pack.execute("SELECT pid, flags, meant FROM pict WHERE key = ? AND agree > 0 "
                                           "AND meant != '' ORDER BY agree = 1, agree, names, pid", (key,)):
-        if (flags or 0) & SENSITIVE or (here is not None and pid not in here) or sensitive_category(pid, flags):
+        if meant in gone or (flags or 0) & SENSITIVE or (here is not None and pid not in here) or sensitive_category(pid, flags):
             continue
         out.setdefault(meant, []).append(pid)
     return out
@@ -1366,8 +1381,8 @@ def _sentences(pack, key):
     # `help` came after the format: a pack built before it reads as one without help
     cols = _SENT_COLS + (("help",) if any(r[1] == "help" for r in pack.execute(
         "PRAGMA table_info(sent)")) else ())
-    return [dict(zip(cols, r)) for r in pack.execute(
-        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))]
+    return _fixes().sentences(pack, key, [dict(zip(cols, r)) for r in pack.execute(
+        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))])
 
 
 def help_of(s, pieces=()):
@@ -1562,6 +1577,17 @@ def form_tag(text):
     return "base"
 
 
+def _named(line):
+    """The meanings a dictionary's line lists, folded: "not, do not; prohibitive particle" -> not, do not, ..."""
+    bare = re.sub(r"\([^()]*\)", " ", line or "")
+    return {m for m in (re.sub(r"^(?:to|an?|the) ", "", " ".join(x.split()).casefold()) for x in re.split("[,;/\n]", bare.replace("\u2019", "'"))) if m}
+
+
+def _option(v):
+    """An answer as it is compared with another: "don\u2019t" and "don't" are one answer (two of the four were both, a0.8.11)."""
+    return v.casefold().replace("\u2019", "'") if isinstance(v, str) else v
+
+
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
                  here=None, code="", like=None, right_meant=""):
     """`n` other words for a bank or a choice: of similar rarity, of the same topic
@@ -1584,7 +1610,10 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     syn = _syn(pack, key) | set(avoid_keys) | {key}
     forms = _forms(pack, key) | {key}
     topics = _topics(pack, key)
-    right = {r.casefold() if isinstance(r, str) else r for r in right if r}
+    right = {_option(r) for r in right if r}
+    if want == "gloss":
+        # nor one the word's own line of the dictionary names (Hindi मत, "not, do not": "not" was a wrong answer, a0.8.11)
+        right |= _named(word.get("gloss") if hasattr(word, "get") else "")
     # A MATURE WORD'S DISTRACTORS ARE HARDER (the specification's "Which form a word gets": "5
     # Meaning choice, harder distractors").  Its rules for every distractor still hold -- similar
     # rarity, the same topic, the same part of speech where known -- and on top of them, a word
@@ -1619,11 +1648,11 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 val = t[0]["shown"] if t else ""
                 if want_tag:
                     alike = next((x["shown"] for x in t if form_tag(x["shown"]) == want_tag and x["shown"]
-                                  and x["shown"].casefold() not in right and x["trans"] not in avoid_trans
+                                  and _option(x["shown"]) not in right and x["trans"] not in avoid_trans
                                   and trans_ok(x)), "")
                     if alike:
                         alike_of[k] = alike
-                if not val or val.casefold() in right or t[0]["trans"] in avoid_trans:
+                if not val or _option(val) in right or t[0]["trans"] in avoid_trans:
                     continue
             elif want == "pict":
                 p = _pictures(pack, k, here, head, code)
@@ -1636,7 +1665,7 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                     continue
             else:
                 val = head
-                if not val or val.casefold() in right:
+                if not val or _option(val) in right:
                     continue
             same_topic = bool(topics & _topics(pack, k)) if topics else False
             same_pos = bool(word.get("pos")) and pos == word["pos"]
@@ -1655,13 +1684,13 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     got.sort()
     if want_tag:
         alike = [g[:4] + (alike_of[g[5]], g[5]) for g in got if g[5] in alike_of]
-        if len({g[4].casefold() for g in alike}) >= n:
+        if len({_option(g[4]) for g in alike}) >= n:
             got = alike
     out, vals = [], set()
     meants = {right_meant} if right_meant else set()
     for g in got:
         v = g[4]
-        fv = v.casefold() if isinstance(v, str) else v
+        fv = _option(v)
         if fv in vals:
             continue
         if want == "pict" and RULE_PICTURE_BY_MEANING:
@@ -1815,6 +1844,8 @@ def trans_ok(t):
     share (a pack built before it, or 0 beside such tags) is hidden, whatever the threshold.  The
     sentences filed under a hidden row go with it (make, wordstore.word_page)."""
     t = t or {}
+    if t.get("dropped"):                # an assistant's review: the word is not taught with it (a0.8.11, lib/wordfixes.py)
+        return False
     if not RULE_BLOCK_TAGGED_GLOSS:
         return True
     ds = t.get("dict_sense")
@@ -2007,13 +2038,26 @@ def origin_of(s, added=None, own=False):
             o["licence"] = LICENCES[src]
         if src == "added" and own:
             o["says"] = "A sentence and its meaning, both typed by you."
+        # TAKEN IN FROM ANOTHER PERSON'S EXPORT (a0.8.11, lib/wordsexport.py): theirs, never said to be the learner's;
+        # a collection's sentence keeps the collection's credit and licence
+        if src == "mine" and raw.get("taken") is True:
+            o["says"] = "A sentence from another person's Words, with their translation and the meaning they gave."
+        if src == "added" and (added or {}).get("taken"):
+            o["says"] = "A sentence and its meaning from another person's Words."
+        if src in ("mine", "added") and raw.get("licence"):
+            o["licence"] = raw["licence"]
     elif added and own:
         o = {"source": "added", "says": "The word and its meaning, both typed by you."}
     else:
         o = {"source": "dictionary", "says": "The word alone, with its meaning from the dictionary."}
     if added:
         o["added"] = (added.get("at") or "")[:10]
-        o["says"] = "Added by you on %s. %s" % (o["added"], o["says"])
+        if added.get("taken"):
+            if s is None and own:
+                o["says"] = "The word and its meaning, from another person's Words."
+            o["says"] = "Taken in by you on %s. %s" % (o["added"], o["says"])
+        else:
+            o["says"] = "Added by you on %s. %s" % (o["added"], o["says"])
     return o
 
 
@@ -4540,7 +4584,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
                       "form": own[at:at + len(word["head"])], "at": at, "len": len(word["head"]),
                       "hit": "", "level": word["level"], "words": len(own.split()), "whole": 0,
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
-                      "origin": "{}", "others": "[]"}]
+                      "origin": json.dumps(added.get("credit") or {}), "others": "[]"}]
     keep = None
     if keep_meaning_of and cands:
         # THE MEANING OF THE SENTENCE IN FRONT ("Another sentence"): what that sentence carries, as the meaning
@@ -5044,7 +5088,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             and _clean(added["meaning"]) in ex["markdown"]:
         # a door's sentence, and the meaning the learner typed shown with it (a meaning choice,
         # say): the sentence is the door's, the meaning theirs, and the sheet says which is which
-        ex["origin"]["says"] += " The meaning \u201c%s\u201d is the one you typed." % _clean(added["meaning"])
+        ex["origin"]["says"] += " The meaning \u201c%s\u201d %s." % (
+            _clean(added["meaning"]), "came with the word" if added.get("taken") else "is the one you typed")
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     # the line under the exercise before the answer (fixes.md 18): `footnotes` once it is given.  A picture held for

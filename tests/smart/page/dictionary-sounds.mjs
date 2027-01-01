@@ -9,7 +9,7 @@ import { film, PLAYER, point, pointFilm } from './dictionary-kit.mjs';
 const SCENE = {scene: 'dictionary-sounds', refusals: PLAYER.refusals, storage: PLAYER.storage}, MARK = 'sound from KaamelDict';
 /* a word's row in the open panel, as it is drawn */
 const row = (t, where, word) => t.see(([where, word]) => {
-  const n = s => (s || '').replace(/[‌‍]/g, '').replace(/\s+/g, ' ').trim(), d = [...document.querySelectorAll(where + ' .dw')].find(d => n((d.querySelector('.dwd') || {}).textContent) === n(word)); if (!d) return null;
+  const n = s => (s || '').replace(/[‌‍]/g, '').replace(/\s+/g, ' ').trim(), d = [...document.querySelectorAll(where + ' .dw')].find(d => n(((d.querySelector('.dwd') || {}).firstChild || {}).textContent) === n(word)); if (!d) return null;
   const m = d.querySelector('.p-src'), s = m && getComputedStyle(m), r = m && m.getBoundingClientRect();
   return {text: n(d.textContent), mark: m && n(m.textContent), style: s && s.fontStyle, px: s && parseFloat(s.fontSize), inside: !!r && r.left >= -.5 && r.right <= innerWidth + .5, bdi: !!d.querySelector('.dnomean bdi'), hits: d.querySelectorAll('.dhit').length};
 }, [where, word]);
@@ -72,6 +72,6 @@ page('sounds: the list taken away', SCENE, async t => {
   const said = await find(t);
   t.has(said, 'Get it', 'Remove, once asked: it is offered again'); t.lacks(said, 'Installed', 'and no longer said to be here');
   await point(t, t.notes.sentence, CLOUD + ' .dw', t.notes.reader);
-  const e = await row(t, CLOUD, 'ادوارد');
-  t.eq(e.mark, null, 'and a book\'s panel marks nothing'); t.lacks(e.text, 'edvārd', 'and has no such sound');
+  const e = await row(t, CLOUD, 'حیفا');
+  t.eq(e.mark, null, 'and a book\'s panel marks nothing'); t.lacks(e.text, 'hayfā', 'and has no such sound');
 });
