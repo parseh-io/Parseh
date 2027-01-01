@@ -39,8 +39,8 @@
    "heads": 300,
    "own_definitions_given": 218,
    "written": 223,
-   "kept": 128,
-   "mended": 15,
+   "kept": 111,
+   "mended": 14,
    "kept_share": 0.477,
    "thrown": {
     "adds nothing": 76,
@@ -68,7 +68,8 @@
     "writers": 470323,
     "checkers": 401612,
     "total": 871935
-   }
+   },
+   "taken_out_since": 18
   },
   {
    "band": 2,
@@ -80,7 +81,7 @@
    "heads": 300,
    "own_definitions_given": 193,
    "written": 280,
-   "kept": 118,
+   "kept": 116,
    "mended": 17,
    "kept_share": 0.45,
    "thrown": {
@@ -108,7 +109,8 @@
     "writers": 438087,
     "checkers": 451493,
     "total": 889580
-   }
+   },
+   "taken_out_since": 2
   },
   {
    "band": 3,
@@ -120,7 +122,7 @@
    "heads": 300,
    "own_definitions_given": 180,
    "written": 258,
-   "kept": 97,
+   "kept": 93,
    "mended": 26,
    "kept_share": 0.41,
    "thrown": {
@@ -148,7 +150,8 @@
     "writers": 429047,
     "checkers": 420310,
     "total": 849357
-   }
+   },
+   "taken_out_since": 4
   },
   {
    "band": 4,
@@ -160,7 +163,7 @@
    "heads": 300,
    "own_definitions_given": 178,
    "written": 216,
-   "kept": 94,
+   "kept": 89,
    "mended": 12,
    "kept_share": 0.353,
    "thrown": {
@@ -188,7 +191,8 @@
     "writers": 429288,
     "checkers": 358389,
     "total": 787677
-   }
+   },
+   "taken_out_since": 5
   },
   {
    "band": 5,
@@ -241,7 +245,7 @@
    "heads": 300,
    "own_definitions_given": 150,
    "written": 217,
-   "kept": 86,
+   "kept": 81,
    "mended": 22,
    "kept_share": 0.36,
    "thrown": {
@@ -269,7 +273,8 @@
     "writers": 409272,
     "checkers": 349963,
     "total": 759235
-   }
+   },
+   "taken_out_since": 5
   },
   {
    "band": 7,
@@ -324,12 +329,12 @@
   "heads_considered": 1835,
   "bands": 7,
   "ruler_on_newest_count": {
-   "count": "zh-20270101-1158",
+   "count": "zh-20270101-1256",
    "ruler": 0.05,
    "bands": 6
   },
-  "frontier_heads_above_the_ruler": 0,
-  "finished_on_newest_count": true,
+  "frontier_heads_above_the_ruler": 4,
+  "finished_on_newest_count": false,
   "note": "Finished at the ruler: no head of the newest count with 0.05 gaps or more per 1,000 pairs is left. Band 7 is shorter than a band for that."
  },
  "status": {
@@ -340,19 +345,20 @@
   "zh-20261225-0941",
   "zh-20270101-1124",
   "zh-20270101-1134",
-  "zh-20270101-1158"
+  "zh-20270101-1158",
+  "zh-20270101-1256"
  ],
  "totals": {
-  "kept_or_mended": 760,
-  "rows_in_data_file": 760,
-  "kept_share": 0.414,
+  "kept_or_mended": 726,
+  "rows_in_data_file": 726,
+  "kept_share": 0.396,
   "tokens": 5123896,
-  "tokens_per_kept_entry": 6742
+  "tokens_per_kept_entry": 7058
  },
  "files": {
   "data": {
    "name": "data/written/zh-en.written.tsv",
-   "sha256": "996a11f09e63525494a2c41eda56a1e376dbb8494178cdcafb51feb0ea8f869f"
+   "sha256": "c7977c0a9f58b8c3dfb8749c2d0309089516b2e2d6b7b0e4dbe732bd368f634d"
   },
   "ledger": "tools/written/state/zh-en.ledger.tsv",
   "frontier": "tools/written/state/zh-en.frontier.tsv",

@@ -405,6 +405,130 @@
    "list_file": "not kept in the repository; the frontier holds what a band needs",
    "engine_note": "the key every language is counted with since a0.8.11 (keys.py ekeys) in place of this lane's second key, and the cuts set aside as in zh-20270101-1134. zh.moe was not in the folder.",
    "against_the_count_before": "1,725 heads over the ruler, 1,701 before; 1,690 of them were in the six bands already written, 35 were not met: they are band 7."
+  },
+  {
+   "id": "zh-20270101-1256",
+   "made": "2027-01-01T12:56+01:00",
+   "engine_commit": "13171c54fd2828839953aee93a2ab40adb2b1266",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-22",
+     "pairs_in_corpus": 224
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-zhs.xml.gz",
+     "fetched": "2026-12-22",
+     "pairs_in_corpus": 11262
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-22",
+     "pairs_in_corpus": 78106
+    }
+   ],
+   "left_out": [],
+   "pairs": 89592,
+   "heads": 3355,
+   "list_sha256": "40f019455fbcb8ba4266d1035b5ba7af82bf90b2277a3fb9a240343cdc52a3fe",
+   "dictionaries": [
+    {
+     "name": "zh.db",
+     "bytes": 67276800,
+     "sha256": "68d279c499ace17504bd12ff2bc9830589bc55ba778e5191cec808a41a591f34",
+     "modified": "2027-01-01T12:07+01:00"
+    },
+    {
+     "name": "en.db",
+     "bytes": 436654080,
+     "sha256": "2b125a036fb10d14fde14db365acec445f18922e01369d6a4a6bc3ebc38b6d15",
+     "modified": "2026-12-22T13:51+01:00"
+    },
+    {
+     "name": "zh.own.wiktionary.db",
+     "bytes": 52625408,
+     "sha256": "010e1e97c041eb6ec3b157384e3e170e1869d583b516311b698856aee329d381",
+     "modified": "2027-01-01T12:07+01:00"
+    }
+   ],
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "English words met by the English dictionary's forms (keys.ekeys)"
+    },
+    {
+     "step": "a headword that is another word's form tested against both, counted where its sentences mean it",
+     "changed": 0
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 168
+    },
+    {
+     "step": "expressions",
+     "named by a dictionary": 11162,
+     "met in the sentences": 134,
+     "with English already": 13,
+     "with a gap": 61,
+     "with a grammar word, their English scattered": 0,
+     "occurrences that say a meaning known": 64,
+     "occurrences that say what the words say": 115,
+     "added": 5,
+     "gaps taken from single words": 9,
+     "single words that leave the list": 0,
+     "gaps of single words an expression with English answers": 28,
+     "single words that leave the list by it": 0
+    },
+    {
+     "step": "grammar",
+     "removed": 196
+    },
+    {
+     "step": "joined",
+     "removed": 35
+    },
+    {
+     "step": "a cut, not a word: a grammar word and another word side by side, half the gaps or more the other word's meaning, the head's own in under a fifth of its uses",
+     "removed": 156
+    },
+    {
+     "step": "twins",
+     "merged": 307,
+     "scripts": {
+      "met in both": 307,
+      "paired": 1374,
+      "a guess": 256,
+      "the same in both, or none known": 1418
+     }
+    }
+   ],
+   "band_end_gaps": [
+    19,
+    11,
+    8,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ]
   }
  ]
 }

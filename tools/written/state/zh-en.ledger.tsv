@@ -2,8 +2,8 @@ count	rank	head	gaps	occ	band	fate	entry_head
 zh-20270101-1134	1	人	565	1586	1	kept	没有人
 zh-20270101-1134	2	找	348	457	1	thrown: adds nothing	找到
 zh-20270101-1134	3	道	300	303	1	thrown: adds nothing	知道
-zh-20270101-1134	4	听	246	246	1	kept	听
-zh-20270101-1134	5	后	225	226	1	mended	后
+zh-20270101-1134	4	听	246	246	1	taken out: the mended look-up (2027-01-01) shows what the entry said	听
+zh-20270101-1134	5	后	225	226	1	taken out: the mended look-up (2027-01-01) shows what the entry said	后
 zh-20270101-1134	6	该	208	228	1	skipped: dictionary has it	
 zh-20270101-1134	7	时	172	176	1	kept	时
 zh-20270101-1134	8	年	170	537	1	skipped: dictionary has it	
@@ -34,7 +34,7 @@ zh-20270101-1134	32	一个人	91	173	1	kept	一个人
 zh-20270101-1134	33	是我	91	91	1	thrown: adds nothing	我的
 zh-20270101-1134	34	并	88	89	1	kept	并
 zh-20270101-1134	35	點	87	96	1	kept	點
-zh-20270101-1134	36	场	85	92	1	kept	场
+zh-20270101-1134	36	场	85	92	1	taken out: the mended look-up (2027-01-01) shows what the entry said	场
 zh-20270101-1134	37	地方	82	222	1	kept	什么地方
 zh-20270101-1134	38	政府	82	380	1	thrown: adds nothing	政府
 zh-20270101-1134	39	许多	81	392	1	skipped: dictionary has it	
@@ -59,13 +59,13 @@ zh-20270101-1134	57	表示	67	88	1	thrown: adds nothing	表示
 zh-20270101-1134	58	也不	66	109	1	kept	连…也不
 zh-20270101-1134	59	打	66	245	1	kept	打给
 zh-20270101-1134	60	是誰	66	303	1	kept	谁的
-zh-20270101-1134	61	坏	63	63	1	kept	坏
-zh-20270101-1134	62	远	63	63	1	kept	远
+zh-20270101-1134	61	坏	63	63	1	taken out: the mended look-up (2027-01-01) shows what the entry said	坏
+zh-20270101-1134	62	远	63	63	1	taken out: the mended look-up (2027-01-01) shows what the entry said	远
 zh-20270101-1134	63	出	62	100	1	kept	出车祸
 zh-20270101-1134	64	活动	62	159	1	skipped: dictionary has it	
 zh-20270101-1134	65	问	60	246	1	kept	问
 zh-20270101-1134	66	下	59	277	1	thrown: adds nothing	下决心
-zh-20270101-1134	67	数	59	68	1	kept	数
+zh-20270101-1134	67	数	59	68	1	taken out: the mended look-up (2027-01-01) shows what the entry said	数
 zh-20270101-1134	68	继续	59	118	1	skipped: dictionary has it	
 zh-20270101-1134	69	來看	58	59	1	kept	來看
 zh-20270101-1134	70	個人	58	78	1	kept	每個人
@@ -84,7 +84,7 @@ zh-20270101-1134	82	目前	50	109	1	kept	目前
 zh-20270101-1134	83	要求	50	151	1	skipped: dictionary has it	
 zh-20270101-1134	84	出现	49	91	1	thrown: adds nothing	出现
 zh-20270101-1134	85	真	49	159	1	kept	真
-zh-20270101-1134	86	万	48	48	1	kept	万
+zh-20270101-1134	86	万	48	48	1	taken out: the mended look-up (2027-01-01) shows what the entry said	万
 zh-20270101-1134	87	发生	48	216	1	skipped: dictionary has it	
 zh-20270101-1134	88	都会	48	48	1	kept	都会
 zh-20270101-1134	89	来的	47	47	1	skipped: not a word	
@@ -97,7 +97,7 @@ zh-20270101-1134	95	网站	45	213	1	skipped: dictionary has it
 zh-20270101-1134	96	说法	45	51	1	skipped: not a word	
 zh-20270101-1134	97	一小	44	46	1	skipped: not a word	
 zh-20270101-1134	98	到底	44	69	1	skipped: dictionary has it	
-zh-20270101-1134	99	周	44	44	1	kept	周
+zh-20270101-1134	99	周	44	44	1	taken out: the mended look-up (2027-01-01) shows what the entry said	周
 zh-20270101-1134	100	地区	44	110	1	skipped: dictionary has it	
 zh-20270101-1134	101	建立	44	49	1	thrown: adds nothing	建立
 zh-20270101-1134	102	国	43	65	1	skipped: dictionary has it	
@@ -118,7 +118,7 @@ zh-20270101-1134	116	造成	41	57	1	skipped: dictionary has it
 zh-20270101-1134	117	不好	40	111	1	mended	不好
 zh-20270101-1134	118	以下	40	100	1	skipped: dictionary has it	
 zh-20270101-1134	119	意	40	45	1	thrown: adds nothing	同意
-zh-20270101-1134	120	面包	40	40	1	kept	面包
+zh-20270101-1134	120	面包	40	40	1	taken out: the mended look-up (2027-01-01) shows what the entry said	面包
 zh-20270101-1134	121	人士	39	40	1	skipped: dictionary has it	
 zh-20270101-1134	122	裡	39	44	1	skipped: dictionary has it	
 zh-20270101-1134	123	受到	38	40	1	kept	受到
@@ -152,7 +152,7 @@ zh-20270101-1134	150	越来越	34	47	1	skipped: dictionary has it
 zh-20270101-1134	151	電腦	34	90	1	thrown: adds nothing	電腦
 zh-20270101-1134	152	反对	33	129	1	kept	反对
 zh-20270101-1134	153	各地	33	41	1	thrown: adds nothing	各地
-zh-20270101-1134	154	周末	33	33	1	kept	周末
+zh-20270101-1134	154	周末	33	33	1	taken out: the mended look-up (2027-01-01) shows what the entry said	周末
 zh-20270101-1134	155	影响	33	108	1	thrown: adds nothing	影响
 zh-20270101-1134	156	很少	33	94	1	kept	很少
 zh-20270101-1134	157	才能	33	34	1	mended	才能
@@ -160,7 +160,7 @@ zh-20270101-1134	158	段	33	50	1	kept	段
 zh-20270101-1134	159	一分	32	32	1	kept	一分钟
 zh-20270101-1134	160	不到	32	43	1	kept	不到
 zh-20270101-1134	161	喝茶	32	32	1	kept	喝茶
-zh-20270101-1134	162	困	32	42	1	kept	困
+zh-20270101-1134	162	困	32	42	1	taken out: the mended look-up (2027-01-01) shows what the entry said	困
 zh-20270101-1134	163	开	32	90	1	kept	开
 zh-20270101-1134	164	旁边	32	48	1	kept	旁边
 zh-20270101-1134	165	行动	32	97	1	mended	行动分子
@@ -168,7 +168,7 @@ zh-20270101-1134	166	这次	32	59	1	kept	这次
 zh-20270101-1134	167	人民	31	94	1	thrown: adds nothing	人民
 zh-20270101-1134	168	参与	31	84	1	thrown: adds nothing	参与
 zh-20270101-1134	169	尽管	31	70	1	thrown: adds nothing	尽管
-zh-20270101-1134	170	旧	31	31	1	kept	旧
+zh-20270101-1134	170	旧	31	31	1	taken out: the mended look-up (2027-01-01) shows what the entry said	旧
 zh-20270101-1134	171	能够	31	54	1	thrown: adds nothing	能够
 zh-20270101-1134	172	获得	31	36	1	thrown: adds nothing	获得
 zh-20270101-1134	173	进行	31	38	1	mended	进行
@@ -188,7 +188,7 @@ zh-20270101-1134	186	差	29	38	1	thrown: adds nothing	差
 zh-20270101-1134	187	并不	29	38	1	mended	并不
 zh-20270101-1134	188	持续	29	59	1	thrown: adds nothing	持续
 zh-20270101-1134	189	来自	29	53	1	thrown: adds nothing	来自
-zh-20270101-1134	190	灯	29	30	1	kept	灯
+zh-20270101-1134	190	灯	29	30	1	taken out: the mended look-up (2027-01-01) shows what the entry said	灯
 zh-20270101-1134	191	開	29	49	1	kept	開
 zh-20270101-1134	192	得到	28	87	1	thrown: too free	得到
 zh-20270101-1134	193	美	28	79	1	skipped: name	
@@ -225,7 +225,7 @@ zh-20270101-1134	223	成为	25	106	1	thrown: adds nothing	成为
 zh-20270101-1134	224	早點	25	25	1	kept	早點
 zh-20270101-1134	225	类	25	25	1	thrown: adds nothing	类
 zh-20270101-1134	226	人物	24	29	1	kept	政治人物
-zh-20270101-1134	227	亿	24	24	1	kept	亿
+zh-20270101-1134	227	亿	24	24	1	taken out: the mended look-up (2027-01-01) shows what the entry said	亿
 zh-20270101-1134	228	再来	24	44	1	kept	再来
 zh-20270101-1134	229	十分	24	122	1	thrown: adds nothing	十分
 zh-20270101-1134	230	天早	24	24	1	skipped: not a word	
@@ -235,7 +235,7 @@ zh-20270101-1134	233	感到	24	76	1	thrown: too free	感到
 zh-20270101-1134	234	文	24	25	1	kept	文
 zh-20270101-1134	235	相当	24	36	1	thrown: adds nothing	相当
 zh-20270101-1134	236	美好	24	35	1	kept	美好
-zh-20270101-1134	237	表	24	25	1	kept	表
+zh-20270101-1134	237	表	24	25	1	taken out: the mended look-up (2027-01-01) shows what the entry said	表
 zh-20270101-1134	238	部	24	65	1	thrown: adds nothing	部
 zh-20270101-1134	239	举办	23	31	1	thrown: adds nothing	举办
 zh-20270101-1134	240	二	23	60	1	mended	二
@@ -262,13 +262,13 @@ zh-20270101-1134	260	体重	22	22	1	thrown: adds nothing	体重
 zh-20270101-1134	261	带	22	119	1	mended	带给
 zh-20270101-1134	262	清楚	22	57	1	mended	清楚
 zh-20270101-1134	263	代表	21	56	1	kept	代表
-zh-20270101-1134	264	党	21	21	1	kept	党
+zh-20270101-1134	264	党	21	21	1	taken out: the mended look-up (2027-01-01) shows what the entry said	党
 zh-20270101-1134	265	关注	21	39	1	thrown: adds nothing	关注
 zh-20270101-1134	266	勝過	21	21	1	kept	勝過
 zh-20270101-1134	267	发现	21	106	1	kept	发现
 zh-20270101-1134	268	吃饭	21	107	1	thrown: adds nothing	吃饭
 zh-20270101-1134	269	家公	21	21	1	skipped: not a word	
-zh-20270101-1134	270	干	21	22	1	kept	干
+zh-20270101-1134	270	干	21	22	1	taken out: the mended look-up (2027-01-01) shows what the entry said	干
 zh-20270101-1134	271	怀疑	21	66	1	kept	怀疑
 zh-20270101-1134	272	愉快	21	31	1	kept	愉快
 zh-20270101-1134	273	掉	21	68	1	kept	掉
@@ -277,7 +277,7 @@ zh-20270101-1134	275	满	21	31	1	kept	满
 zh-20270101-1134	276	艾	21	21	1	skipped: name	
 zh-20270101-1134	277	较	21	21	1	thrown: invented	较
 zh-20270101-1134	278	關係	21	55	1	kept	關係
-zh-20270101-1134	279	面	21	32	1	kept	面
+zh-20270101-1134	279	面	21	32	1	taken out: the mended look-up (2027-01-01) shows what the entry said	面
 zh-20270101-1134	280	不断	20	22	1	kept	不断
 zh-20270101-1134	281	不满	20	24	1	thrown: adds nothing	不满
 zh-20270101-1134	282	乘	20	30	1	thrown: adds nothing	乘
@@ -324,7 +324,7 @@ zh-20270101-1134	322	輕鬆	19	24	2	kept	輕鬆
 zh-20270101-1134	323	里面	19	36	2	thrown: adds nothing	里面
 zh-20270101-1134	324	一边	18	22	2	kept	一边
 zh-20270101-1134	325	主要	18	92	2	thrown: adds nothing	主要
-zh-20270101-1134	326	云	18	18	2	kept	云
+zh-20270101-1134	326	云	18	18	2	taken out: the mended look-up (2027-01-01) shows what the entry said	云
 zh-20270101-1134	327	从早	18	18	2	kept	从早到晚
 zh-20270101-1134	328	先	18	72	2	thrown: adds nothing	先
 zh-20270101-1134	329	光	18	35	2	thrown: adds nothing	光
@@ -593,7 +593,7 @@ zh-20270101-1134	591	列	11	11	2	mended	列
 zh-20270101-1134	592	初	11	21	2	kept	初
 zh-20270101-1134	593	制作	11	18	2	thrown: adds nothing	制作
 zh-20270101-1134	594	去世	11	69	2	kept	去世
-zh-20270101-1134	595	吓	11	11	2	kept	吓
+zh-20270101-1134	595	吓	11	11	2	taken out: the mended look-up (2027-01-01) shows what the entry said	吓
 zh-20270101-1134	596	圈	11	14	2	kept	圈
 zh-20270101-1134	597	在讀	11	15	2	kept	在读
 zh-20270101-1134	598	外国	11	52	2	kept	外国
@@ -644,7 +644,7 @@ zh-20270101-1134	642	違法	11	18	3	kept	違法
 zh-20270101-1134	643	邮件	11	14	3	kept	邮件
 zh-20270101-1134	644	采取	11	12	3	thrown: adds nothing	采取
 zh-20270101-1134	645	隨意	11	11	3	kept	隨意
-zh-20270101-1134	646	饭	11	20	3	kept	饭
+zh-20270101-1134	646	饭	11	20	3	taken out: the mended look-up (2027-01-01) shows what the entry said	饭
 zh-20270101-1134	647	一群	10	32	3	mended	一群
 zh-20270101-1134	648	不已	10	10	3	thrown: adds nothing	不已
 zh-20270101-1134	649	事物	10	14	3	thrown: adds nothing	事物
@@ -773,7 +773,7 @@ zh-20270101-1134	771	害死	9	9	3	thrown: adds nothing	害死
 zh-20270101-1134	772	展开	9	9	3	kept	展开
 zh-20270101-1134	773	属于	9	27	3	thrown: adds nothing	属于
 zh-20270101-1134	774	年代	9	10	3	thrown: adds nothing	年代
-zh-20270101-1134	775	广	9	9	3	kept	广
+zh-20270101-1134	775	广	9	9	3	taken out: the mended look-up (2027-01-01) shows what the entry said	广
 zh-20270101-1134	776	建设	9	15	3	mended	基础建设
 zh-20270101-1134	777	往前	9	12	3	thrown: adds nothing	往前
 zh-20270101-1134	778	怒火	9	9	3	thrown: adds nothing	怒火
@@ -810,7 +810,7 @@ zh-20270101-1134	808	突显	9	10	3	kept	突显
 zh-20270101-1134	809	第二天	9	18	3	thrown: adds nothing	第二天
 zh-20270101-1134	810	系	9	13	3	kept	系
 zh-20270101-1134	811	绑架	9	15	3	thrown: adds nothing	绑架
-zh-20270101-1134	812	绿	9	9	3	kept	绿
+zh-20270101-1134	812	绿	9	9	3	taken out: the mended look-up (2027-01-01) shows what the entry said	绿
 zh-20270101-1134	813	考虑	9	49	3	thrown: adds nothing	考虑
 zh-20270101-1134	814	莎	9	9	3	skipped: name	
 zh-20270101-1134	815	認可	9	9	3	kept	认可
@@ -855,7 +855,7 @@ zh-20270101-1134	853	剩下	8	40	3	kept	剩下
 zh-20270101-1134	854	办法	8	26	3	kept	办法
 zh-20270101-1134	855	包含	8	23	3	skipped: dictionary has it	
 zh-20270101-1134	856	北	8	13	3	skipped: dictionary has it	
-zh-20270101-1134	857	卷	8	11	3	kept	卷
+zh-20270101-1134	857	卷	8	11	3	taken out: the mended look-up (2027-01-01) shows what the entry said	卷
 zh-20270101-1134	858	厌恶	8	9	3	thrown: adds nothing	厌恶
 zh-20270101-1134	859	反	8	51	3	kept	反
 zh-20270101-1134	860	发动	8	10	3	thrown: adds nothing	发动
@@ -1072,14 +1072,14 @@ zh-20270101-1134	1070	正好	7	9	4	thrown: adds nothing	正好
 zh-20270101-1134	1071	气氛	7	13	4	thrown: adds nothing	气氛
 zh-20270101-1134	1072	求	7	15	4	kept	难求
 zh-20270101-1134	1073	没想到	7	12	4	thrown: adds nothing	没想到
-zh-20270101-1134	1074	注	7	8	4	kept	注
+zh-20270101-1134	1074	注	7	8	4	taken out: the mended look-up (2027-01-01) shows what the entry said	注
 zh-20270101-1134	1075	派	7	25	4	kept	派
 zh-20270101-1134	1076	涌	7	7	4	kept	涌
 zh-20270101-1134	1077	深	7	39	4	mended	深
 zh-20270101-1134	1078	焦点	7	7	4	mended	焦点
 zh-20270101-1134	1079	牺牲	7	14	4	mended	以牺牲…为代价
 zh-20270101-1134	1080	现今	7	9	4	thrown: adds nothing	现今
-zh-20270101-1134	1081	画	7	27	4	kept	画
+zh-20270101-1134	1081	画	7	27	4	taken out: the mended look-up (2027-01-01) shows what the entry said	画
 zh-20270101-1134	1082	發	7	7	4	kept	發
 zh-20270101-1134	1083	相较	7	7	4	kept	相较于
 zh-20270101-1134	1084	眼中	7	11	4	thrown: adds nothing	眼中
@@ -1155,7 +1155,7 @@ zh-20270101-1134	1153	享	6	6	4	thrown: adds nothing	分享
 zh-20270101-1134	1154	亲自	6	18	4	thrown: adds nothing	亲自
 zh-20270101-1134	1155	他妈	6	6	4	kept	他妈
 zh-20270101-1134	1156	以上	6	26	4	thrown: adds nothing	以上
-zh-20270101-1134	1157	价	6	6	4	kept	价
+zh-20270101-1134	1157	价	6	6	4	taken out: the mended look-up (2027-01-01) shows what the entry said	价
 zh-20270101-1134	1158	价钱	6	19	4	thrown: adds nothing	价钱
 zh-20270101-1134	1159	休假	6	16	4	kept	休假
 zh-20270101-1134	1160	众	6	6	4	thrown: adds nothing	民众
@@ -1176,7 +1176,7 @@ zh-20270101-1134	1174	刊登	6	7	4	kept	刊登
 zh-20270101-1134	1175	划	6	6	4	kept	划
 zh-20270101-1134	1176	创造	6	22	4	thrown: adds nothing	创造
 zh-20270101-1134	1177	判	6	6	4	mended	判
-zh-20270101-1134	1178	刮	6	14	4	kept	刮
+zh-20270101-1134	1178	刮	6	14	4	taken out: the mended look-up (2027-01-01) shows what the entry said	刮
 zh-20270101-1134	1179	制定	6	7	4	thrown: adds nothing	制定
 zh-20270101-1134	1180	功能	6	9	4	thrown: adds nothing	功能
 zh-20270101-1134	1181	动员	6	9	4	thrown: too free	动员
@@ -1192,7 +1192,7 @@ zh-20270101-1134	1190	四十五	6	6	4	thrown: adds nothing	四十五
 zh-20270101-1134	1191	因素	6	16	4	thrown: adds nothing	因素
 zh-20270101-1134	1192	团队	6	28	4	thrown: adds nothing	团队
 zh-20270101-1134	1193	图像	6	8	4	thrown: adds nothing	图像
-zh-20270101-1134	1194	圣	6	6	4	kept	圣
+zh-20270101-1134	1194	圣	6	6	4	taken out: the mended look-up (2027-01-01) shows what the entry said	圣
 zh-20270101-1134	1195	在本	6	7	4	skipped: not a word	
 zh-20270101-1134	1196	地学	6	6	4	skipped: not a word	
 zh-20270101-1134	1197	培养	6	6	4	thrown: adds nothing	培养
@@ -1565,7 +1565,7 @@ zh-20270101-1134	1563	期盼	5	7	6	mended	期盼
 zh-20270101-1134	1564	朵雲	5	5	6	skipped: not a word	
 zh-20270101-1134	1565	条件	5	15	6	skipped: dictionary has it	
 zh-20270101-1134	1566	来源	5	30	6	skipped: dictionary has it	
-zh-20270101-1134	1567	极	5	5	6	kept	极
+zh-20270101-1134	1567	极	5	5	6	taken out: the mended look-up (2027-01-01) shows what the entry said	极
 zh-20270101-1134	1568	柳丁	5	5	6	skipped: dictionary has it	
 zh-20270101-1134	1569	标志	5	10	6	skipped: dictionary has it	
 zh-20270101-1134	1570	标签	5	8	6	kept	标签
@@ -1594,7 +1594,7 @@ zh-20270101-1134	1592	满意	5	30	6	skipped: dictionary has it
 zh-20270101-1134	1593	满足	5	9	6	thrown: adds nothing	满足
 zh-20270101-1134	1594	灑	5	5	6	kept	灑
 zh-20270101-1134	1595	烂	5	8	6	kept	烂醉
-zh-20270101-1134	1596	烟	5	5	6	kept	烟
+zh-20270101-1134	1596	烟	5	5	6	taken out: the mended look-up (2027-01-01) shows what the entry said	烟
 zh-20270101-1134	1597	照看	5	5	6	skipped: dictionary has it	
 zh-20270101-1134	1598	熄	5	6	6	skipped: dictionary has it	
 zh-20270101-1134	1599	爆	5	6	6	skipped: dictionary has it	
@@ -1617,7 +1617,7 @@ zh-20270101-1134	1615	相符	5	5	6	thrown: adds nothing	相符
 zh-20270101-1134	1616	眼	5	18	6	kept	眼盲
 zh-20270101-1134	1617	矯健	5	5	6	kept	矯健
 zh-20270101-1134	1618	研讨会	5	6	6	skipped: dictionary has it	
-zh-20270101-1134	1619	确	5	5	6	kept	确
+zh-20270101-1134	1619	确	5	5	6	taken out: the mended look-up (2027-01-01) shows what the entry said	确
 zh-20270101-1134	1620	碰	5	29	6	skipped: dictionary has it	
 zh-20270101-1134	1621	神职人员	5	5	6	kept	神职人员
 zh-20270101-1134	1622	移居	5	5	6	kept	移居者
@@ -1636,7 +1636,7 @@ zh-20270101-1134	1634	维护	5	6	6	thrown: adds nothing	维护
 zh-20270101-1134	1635	缺	5	15	6	thrown: adds nothing	缺
 zh-20270101-1134	1636	美金	5	9	6	skipped: dictionary has it	
 zh-20270101-1134	1637	耽误	5	6	6	kept	耽误
-zh-20270101-1134	1638	胜	5	5	6	kept	胜
+zh-20270101-1134	1638	胜	5	5	6	taken out: the mended look-up (2027-01-01) shows what the entry said	胜
 zh-20270101-1134	1639	胡	5	6	6	kept	胡
 zh-20270101-1134	1640	脚步	5	6	6	kept	停下脚步
 zh-20270101-1134	1641	舒服	5	23	6	thrown: adds nothing	舒服
@@ -1736,7 +1736,7 @@ zh-20270101-1134	1734	中指	4	4	6	skipped: dictionary has it
 zh-20270101-1134	1735	中流	4	4	6	skipped: not a word	
 zh-20270101-1134	1736	临近	4	5	6	thrown: adds nothing	临近
 zh-20270101-1134	1737	乌	4	4	6	skipped: name	
-zh-20270101-1134	1738	乐	4	4	6	kept	乐
+zh-20270101-1134	1738	乐	4	4	6	taken out: the mended look-up (2027-01-01) shows what the entry said	乐
 zh-20270101-1134	1739	乐意	4	15	6	thrown: adds nothing	乐意
 zh-20270101-1134	1740	乘船	4	4	6	thrown: adds nothing	乘船
 zh-20270101-1134	1741	书写	4	5	6	thrown: adds nothing	书写
