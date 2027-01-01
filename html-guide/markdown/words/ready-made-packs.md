@@ -31,7 +31,7 @@ and a computer needs hours for some pairs. So a pack is built once, on one compu
 downloads only the result, some tens of megabytes.
 
 It holds what any computer's pack holds: every sentence collection Parseh offers, both dictionaries, Parseh's
-written entries, the topics, ARASAAC's picture choices, and what the analyzers and the
+written entries, the topics, ARASAAC's picture choices, and what the [analyzers](../lookup-and-languages/linguistic-analysis.md) and the
 [sentence model](sentence-model.md) said of each sentence. It does **not** hold:
 
 - **Anything of yours.** It is built where there are no books, videos, words or settings, and
@@ -53,20 +53,21 @@ and Egyptian Arabic explained in English. Any other pair is built on its own com
 - **Memory:** 4 GB free, for the sentence model. The most it was seen to use is 3.2 GB.
 - **Time.** Hours. Two pairs were built to measure it, on a fast desktop computer that was busy with other work too: Japanese took 2 hours,
   Turkish 4 and a half, and the first downloads some 15 minutes more. [The times of each step](#time) are below. A slower computer takes longer; how
-  much was not measured.
+  much was not measured. Persian was not built whole yet: its sentences are a larger download (314 MB, and Turkish's are 80), so give it a whole night.
 - **The internet**, for the first part only. The first pair downloads about 7 GB: half of it is the English dictionary,
   a third the sentence model. The next pairs use both again.
 - **For Turkish**, a C compiler, because its analyzer is compiled on the spot: `sudo apt install build-essential` on Debian and
-  Ubuntu, `xcode-select --install` on a Mac.
+  Ubuntu, `xcode-select --install` on a Mac, Microsoft's free *C++ Build Tools* on Windows. Only Linux was tried. Without one, `--without analyzer`.
 - **To publish, and only for that:** GitHub's own program, `gh`, from [cli.github.com](https://cli.github.com), signed in
   once with `gh auth login` to an account that may write in the packs' repository. The program never asks for a
   password and never sees one.
 
-A computer that **goes to sleep** by itself stops working in the middle: for the night, turn the automatic suspend off, and plug a laptop
-in.
+A computer that **goes to sleep** by itself stops working in the middle: for the night, turn the automatic suspend off in the system's power
+settings, and plug a laptop in.
 
-**Getting the folder**, once: `git clone https://github.com/parseh-io/parseh-packs`, or on that page **Code → Download ZIP**. Later,
-`git pull` in it brings the newest `pack.py`. Keep it anywhere but inside Parseh.
+**Getting the folder**, once: `git clone https://github.com/parseh-io/parseh-packs`, or, without git, on that page **Code → Download ZIP**.
+Later, `git pull` in it brings the newest `pack.py`; whoever took the ZIP takes it again and puts the new `pack.py` in the place of the old one. Keep
+the folder anywhere but inside Parseh.
 
 ## The commands
 
@@ -80,6 +81,7 @@ A pair is two codes: the language that is learnt, then the language that explain
 | `python3 pack.py tr en` | builds the pair, tries it, shows the report, asks whether to publish it |
 | `python3 pack.py publish <folder>` | publishes a pack that is already built, here or by somebody else |
 | `python3 pack.py publish <folder> --sounds` | publishes the kept-back sounds of a pack that is published already: Persian only, and only if it is ever needed ([below](#sounds)) |
+| `python3 pack.py withdraw tr-en` | takes a pair out of the list: for a bad pack with no earlier build ([below](#undoing)) |
 | `python3 pack.py list` | the 23 pairs: what is published, from when, by which Parseh, and which are of older rules |
 | `python3 pack.py --clean` | deletes the downloads and the programs. The packs built stay |
 | `python3 pack.py` | explains itself |
@@ -153,7 +155,7 @@ Building
     ended 21:21, after 11 s, 211 MB of memory
 ```
 
-While a step works, the line under it moves, so you see that it is alive: `24 s   44%  1338 MB of 3431 MB`.
+While a step works, the line under it moves, with the time passed and what it is doing, so you see that it is alive.
 
 What the steps are:
 
@@ -166,8 +168,8 @@ What the steps are:
 5. **The files to publish, and the guard.** The pack is divided by licence into its files. Then the *guard* reads them, and stops
    everything if they hold a source nobody has read the licence of, a source that changed its licence, a folder of this computer, or a
    sentence of somebody's book.
-6. **The pack tried.** The files are put together in an empty place, as on a device that has just downloaded them, and some hundreds of
-   exercises are made from them, of every kind. One fault, and the pack is not offered for publishing.
+6. **The pack tried.** The files are put together in an empty place, as on a device that has just downloaded them, and hundreds of
+   exercises are made from them, of every kind (1,182 for Japanese). One fault, and the pack is not offered for publishing.
 
 ### How long each step takes {#time}
 
@@ -188,7 +190,8 @@ same computer left alone was not measured.
 | the files to publish, and the guard | 21 s | 53 s |
 | the pack tried | 10 s | 11 s |
 
-Inside the long step, the sentence model took 1 h 53 min of Turkish and 33 min of Japanese, for nearly as many sentences (156,000 and 151,000):
+Inside the long step, the sentence model took 1 h 53 min of Turkish and 33 min of Japanese, for nearly as many sentences (156,000 and 151,000; it reads
+more than the pack keeps):
 most of the difference is how busy the computer was. Choosing each word's sentences took 2 h 14 min and 1 h 23 min. So for a night's work close what else is
 running. The Turkish one was built with the Parseh of that morning (commit `d033e0349e`), the Japanese one with that of the evening (`c917110767`), both
 before a0.8.11 was released.
@@ -214,7 +217,8 @@ Building
 ```
 
 The steps that had ended are not done again, and a download cut in the middle goes on from where it was. Only the long step begins again from its
-start, and quicker: what the sentence model had said is kept. A run that was begun with one Parseh ends with it, even if a newer one came out.
+start, but what the sentence model had said until then is kept, and is not asked again. Choosing the sentences is done anew.
+A run that was begun with one Parseh ends with it, even if a newer one came out.
 
 ## Reading the report
 
@@ -259,23 +263,23 @@ Japanese to English, ja-en-2027-01-01
   …
 
   Time and memory of each step:
-    environment                               0 s  53 MB
-    sentences:ja-en                         3 min  1.24 GB
-    build                              1 h 58 min  3.07 GB
-    sounds                                    0 s  29 MB
-    split                                    53 s  813 MB
-    try                                      11 s  211 MB
+    Parseh's own programs                         0 s  53 MB
+    sentences:ja-en                             3 min  1.24 GB
+    the pack itself                        1 h 58 min  3.07 GB
+    the list of sounds                            0 s  29 MB
+    the files to publish, and the guard          53 s  813 MB
+    the pack tried                               11 s  211 MB
 ```
 
 - **The levels.** *ready: yes* is a level with enough words that can be practised. A thin pair may have only one or two ready; that is
   what there is, and it may be published all the same.
 - **Beside the one published.** How many words, sentences and pictures more or fewer than the one people have now. A few fewer is
-  ordinary: the sources change. Many fewer is not.
+  ordinary: the sources change. A tenth fewer is not.
 - **The ten exercises.** Read them. They are the best check there is: does the sentence say what its translation says, is the answer right, are
-  the other choices wrong? One odd sentence in ten is ordinary; three are a reason to answer no.
+  the other choices wrong? One or two odd sentences in ten are ordinary; three are a reason to answer no.
 - **The words' sounds**, for Persian only: how many words have no sound, and why, first as the pack is published and then with KaamelDict's
   sounds joined. No word is left out in silence: a word with no sound is still taught.
-- **LOOK AT THIS**, the last line, is there only when something is unusual, and then the program asks a second time: no level ready, more than a
+- **LOOK AT THIS** is there, as the very last line, only when something is unusual, and then the program asks a second time: no level ready, more than a
   tenth of the words lost, a build without the model, a Parseh that is not a release.
 - *It says the same, word for word*: nothing changed since the published one, and nothing is offered.
 
@@ -283,8 +287,8 @@ The report is also in the folder of the pack, as `report.txt`.
 
 ## Publishing
 
-At the end it asks *Publish it on GitHub? yes/no*. Nobody has to be there when it asks: it waits. **No** loses nothing: the pack stays in
-`built/`, and the line to publish it later is on the screen:
+At the end it asks *Publish it on GitHub? yes/no*. Nobody has to be there when it asks: it waits. **No** loses nothing, nor does a power cut while it
+waits: the pack is whole in `built/`, in a folder named by the pair and the day its building ended, and this line publishes it whenever you like:
 
 ```bash
 python3 pack.py publish built/tr-en-2027-01-01
@@ -294,8 +298,8 @@ With **yes**, the files are sent as a draft nobody sees, downloaded again and co
 pair's line in the list changes, and no other line does. So the list never names a file that is not there. Cut in the middle, the list is as it was, and
 `publish` with the same folder finishes the work.
 
-**Every build keeps its folder in `built/` until you delete it yourself.** Keep that of the pack that is published, above all a Persian one:
-its sounds are only there.
+**Every build keeps its folder in `built/` until you delete it yourself.** Keep that of the Persian pack that is published: its sounds are only
+there. Of any other pair, everything that was published is on GitHub too.
 
 ### Persian's sounds, by themselves {#sounds}
 
@@ -329,15 +333,20 @@ A published build is never changed or deleted, so the one before is still there.
 It says which build the list names now, and asks. The bad one stays on the releases page, and nobody is offered it any more. Whoever
 already got it keeps it until a newer one is published: so build a good one soon.
 
-If there is **no build before**, take the pair out of the list by hand: on GitHub open `packs.json`, press the pencil, delete the pair's part, and
-**Commit changes**. The pair is then simply not offered.
+If there is **no build before**, take the pair out of the list. It is then simply not offered, and the other pairs are not touched:
+
+```bash
+python3 pack.py withdraw tr-en
+```
 
 ## Somebody else doing it
 
 - **Somebody who only builds** follows this page on their computer. At the end the program tells them it cannot be published from there, and where the
-  folder is. They send you that folder, whole. You run `python3 pack.py publish <the folder>`: the guard reads it again, the pack is tried again on
+  folder is. They send you that folder, whole. You put it in your `built/`, or anywhere, and run
+  `python3 pack.py publish <the folder>`. It fetches Parseh if it is not there (some 30 MB, and none of the large downloads), and takes a minute or two: the guard
+  reads it again, the pack is tried again on
   your computer, a file that was changed on the way is refused, and you see the report before you answer.
-- **Somebody who also publishes** needs the right to write in the packs' repository: there, **Settings → Collaborators** → **Add people**, with the role
+- **Somebody who also publishes** needs the right to write in the packs' repository: there, **Settings → Collaborators and teams** → **Add people**, with the role
   **Write**. The repository's [README](https://github.com/parseh-io/parseh-packs#readme) has this step by step, and what that right also allows.
 
 ## When to rebuild one
@@ -359,7 +368,7 @@ Learners lose nothing when a pack is replaced: what they know is kept by word an
 | `fa-en.sounds.db` | Persian only: sounds from KaamelDict | GPL. **Built, and not published** |
 | `credits.txt` | every source, its licence and its authors; the text of the release's page | |
 | `report.txt`, `record.json` | the report; and the record: what was downloaded and when, each step's time and memory | |
-| `pack.json` | the pair's line for the list, with the size and the sha256 of each file | |
+| `pack.json` | the pair's line for the list, with the size of each file and its fingerprint (sha256), by which a changed file is known | |
 
 The pictures have a file of their own because their licence forbids commercial use, and the words' licence does not. A large file is sent compressed
 (`.gz`).
@@ -372,7 +381,7 @@ no sound, until the device has fetched KaamelDict ([Reading help](../lookup-and-
 | Where | What |
 |---|---|
 | `built/` | the packs this computer built, a folder each, kept until you delete it by hand |
-| `work/` | Parseh, its programs and the downloads. Safe to delete: `python3 pack.py --clean` |
+| `work/` | Parseh, its programs and the downloads. Safe to delete when no build is half done: `python3 pack.py --clean` |
 | `work/logs/` | what each step said, in full; the first place to look when something went wrong |
 | [the releases](https://github.com/parseh-io/parseh-packs/releases) | the published packs |
 | [`packs.json`](https://github.com/parseh-io/parseh-packs/blob/main/packs.json) | the list Parseh reads |
