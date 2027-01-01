@@ -60,6 +60,7 @@ def _(t):
     listed = ["happen", "to be situated", "to be located"]
     m = lambda w: glossing._voc_meaning("en", w, "happened", [], listed, en_lemma=lambda x: x)      # noqa: E731
     t.eq(m(w), "to happen", "a verb's own meaning the translation says")
+    t.eq(m(dict(w, equivalent="would rather")), "to be situated", "never \"to would rather\"")
     t.eq(m({"unit": {"kind": "compound-verb"}, "upos": "VERB", "equivalent": "wrong"}), "to be situated",
          "a word of the phrase that is no verb: the dictionary's infinitive, as before")
     dicts(t, (('افتاد', 'verb', 'to fall'), ('سیب', 'noun', 'apple')), ())

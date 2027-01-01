@@ -929,7 +929,7 @@ again when sentences are added. A word taken as a name so is a name in every sen
 translation, and a capitalised word there is a name of the learner's dictionary with the word's own consonants, the
 word is that name. Never a verb or a pronoun (کن is no Ken), nor a capital that only opens the sentence, unless the
 word written small is a mere noun or verb (Tom). Over public pairs' own translations it makes about 86 words of 15,000
-Persian ones names, 82 of them rightly, and 238 of 14,100 Arabic ones, 237 rightly. Fresh sentences that hold such a word: 49 passages better, 0 worse, wrong 49 to 3 (one translator).
+Persian ones names, 82 of them rightly, and 238 of 14,100 Arabic ones, 237 rightly. Fresh sentences that hold such a word: 49 passages better, 0 worse, wrong 49 to 3 with one translator; 48 and 0, wrong 48 to 4 with two.
 
 **A capital with a common meaning is a word (S-day-names).** A capitalised word whose dictionary entry, spelled so,
 gives first a day, a month, a language, a people or a festival (January, June, English, French, Christmas; Natale,
@@ -1111,7 +1111,7 @@ past subjunctive; بودن names nothing. A participle before شدن is `passive
 شد "will be killed", می‌تواند خورده شود "can be eaten"; until then they were "is killed became". A noun and شدن that only شدن's future parts are still one verb (انتخاب خواهیم شد "we will be
 chosen"). The participle's own «not» was lost in every perfect (ندیده بودم: "had seen", its opposite), and a present whose form the dictionary gives without a person
 was always «they» (می‌تواند). Fresh Persian sentences, blind readers, passages changed: the future and the passive
-with no translator 83 better, 0 worse, wrong 69 to 16, with one 65 and 1, wrong 25 to 10; the negative participles and the persons with none 74 and 1, wrong 75 to 23, with one 97 and 1, wrong 96 to 14.
+with no translator 83 better, 0 worse, wrong 69 to 16, with one 65 and 1, wrong 25 to 10, with two 76 and 2, wrong 34 to 9; the negative participles and the persons with none 74 and 1, wrong 75 to 23, with one 97 and 1, wrong 96 to 14, with two 95 and 2, wrong 95 to 14.
 
 **Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
 of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written

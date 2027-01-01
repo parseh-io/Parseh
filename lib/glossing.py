@@ -2987,8 +2987,9 @@ def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
             return "to " + eq
         if base in cl:
             return base
-        if w.get("verb_said"):          # the chosen meaning is a verb's own and the translation says it (واقع شد
-            return base                 # "happened": to happen, never the entry's other meaning, "to be situated")
+        if w.get("verb_said") and first not in _AUX_EN:
+            return base                 # the chosen meaning is a verb's own and the translation says it (واقع شد
+            #                             "happened": to happen, never the entry's other meaning, "to be situated")
         to = next((x for x in cl if x.startswith("to ")), None)
         if to:
             return to
