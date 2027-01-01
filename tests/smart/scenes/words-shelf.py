@@ -39,13 +39,9 @@ def stand(s, app=False):
 
 
 def read(s):
-    """The titles read as the page asks for them, to the end."""
-    import time
-    for _ in range(600):
-        if not s.doors.get("/words/api/shelf?code=it&gloss=en").json["busy"]:
-            return
-        time.sleep(0.05)
-    raise AssertionError("the titles are never read")
+    """The titles read, as the server's background does (lib/wordown.py)."""
+    import wordown
+    wordown.refresh("it", "en")
 
 
 def changed(books_dir):
