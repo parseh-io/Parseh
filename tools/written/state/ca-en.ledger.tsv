@@ -1486,3 +1486,19 @@ ca-20270101-1304	1454	vigilància	8	22	5	kept	vigilància
 ca-20270101-1304	1455	visualització	8	14	5	kept	visualització
 ca-20270101-1304	1456	wi	8	8	5	kept	wi-fi
 ca-20270101-1304	1457	wicket	8	8	5	kept	wicket
+ca-20270101-1304	19	posar	242	478	6	kept	posar
+ca-20270101-1304	30	manera	190	522	6	kept	d'aquesta manera
+ca-20270101-1304	35	quedar	169	363	6	kept	quedar-se alguna cosa
+ca-20270101-1304	41	donar	154	534	6	kept	donar de menjar
+ca-20270101-1304	49	mantenir	132	477	6	thrown: adds nothing	mantenir-se
+ca-20270101-1304	58	formar	124	470	6	kept	estar format per
+ca-20270101-1304	67	arribar	115	690	6	kept	arribar a ser
+ca-20270101-1304	69	tractar	111	275	6	thrown: adds nothing	tractar
+ca-20270101-1304	81	acabar	101	625	6	kept	acabar fent alguna cosa
+ca-20270101-1304	111	sortir	81	270	6	kept	sortir
+ca-20270101-1304	131	disposar	68	104	6	kept	disposat
+ca-20270101-1304	145	prendre	63	286	6	kept	pres
+ca-20270101-1304	148	buscar	61	239	6	thrown: too free	buscar
+ca-20270101-1304	158	llista	58	382	6	kept	llista
+ca-20270101-1304	163	mal	57	275	6	thrown: adds nothing	fer mal
+ca-20270101-1304	171	ocupar	56	281	6	kept	ocupar

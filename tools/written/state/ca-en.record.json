@@ -230,6 +230,57 @@
     "checkers": 384536,
     "total": 783346
    }
+  },
+  {
+   "band": 6,
+   "count": "ca-20270101-1304",
+   "ranks": [
+    19,
+    171
+   ],
+   "heads": 16,
+   "own_definitions_given": 16,
+   "written": 16,
+   "kept": 12,
+   "mended": 0,
+   "kept_share": 0.75,
+   "thrown": {
+    "adds nothing": 3,
+    "too free": 1
+   },
+   "skipped": {},
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ca-b06.c0.txt": "83a4234dd7cf4fa2",
+    "ca-b06.w0.txt": "1e100b76193310e3"
+   },
+   "asked_again": [
+    "posar",
+    "manera",
+    "quedar",
+    "donar",
+    "mantenir",
+    "formar",
+    "arribar",
+    "tractar",
+    "acabar",
+    "sortir",
+    "disposar",
+    "prendre",
+    "buscar",
+    "llista",
+    "mal",
+    "ocupar"
+   ],
+   "models": {
+    "writer": "claude-sonnet-5-6",
+    "checker": "claude-opus-5-6"
+   },
+   "tokens": {
+    "writers": 80975,
+    "checkers": 82153,
+    "total": 163128
+   }
   }
  ],
  "differs_from_the_method": [
@@ -238,8 +289,8 @@
   "The lexicon compiled at count time was not kept."
  ],
  "stopped": {
-  "heads_considered": 1487,
-  "bands": 5,
+  "heads_considered": 1503,
+  "bands": 6,
   "ruler_on_newest_count": {
    "count": "ca-20270101-1304",
    "ruler": 0.05,
@@ -260,16 +311,16 @@
   "ca-20270101-1304"
  ],
  "totals": {
-  "kept_or_mended": 1041,
-  "rows_in_data_file": 1041,
-  "kept_share": 0.7,
-  "tokens": 4610549,
-  "tokens_per_kept_entry": 4429
+  "kept_or_mended": 1053,
+  "rows_in_data_file": 1053,
+  "kept_share": 0.701,
+  "tokens": 4773677,
+  "tokens_per_kept_entry": 4533
  },
  "files": {
   "data": {
    "name": "data/written/ca-en.written.tsv",
-   "sha256": "2501c493c1bb274e0da3f719a4f4bb8288244ffcfb1a6323443c21e3b57f1c97"
+   "sha256": "1007e5d780f43ec8d913ed40b10f037033655e27d76517ea5dff43fac2e5189f"
   },
   "ledger": "tools/written/state/ca-en.ledger.tsv",
   "frontier": "tools/written/state/ca-en.frontier.tsv",
