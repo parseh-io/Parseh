@@ -267,10 +267,18 @@ the translation.
 | ja-en | one translator, reader 1 | 120 | 14 | 11 / 2 / 1 | 8 → 8 | 2 | on |
 | ja-en | one translator, reader 2 | 120 | 14 | 10 / 2 / 2 | 8 → 8 | 2 | on |
 | ca-en | one translator | 150 | 16 | 12 / 4 / 0 | 8 → 0 | 0 | on |
+| fa-en, its 7,293 entries | one translator | 400 | 56 | 40 / 7 / 9 | 23 → 10 | 3 | on |
+| fa-en, its 7,293 entries | two translators | 160 | 28 | 20 / 3 / 5 | 10 → 5 | 2 | on |
+| zh-en | one translator | 460 | 49 | 33 / 8 / 8 | 21 → 9 | 1 | on |
+| zh-en | two translators | 380 | 41 | 29 / 4 / 8 | 17 → 8 | 1 | on |
 
 Where it rose: مدام "unending" became "keep" (the entry says only the light-verb use; a matter for the entry),
 به خوبی "goodness" became "well" where it was "as good as", پیشخدمت "waiter" became "waitress", as the translation said;
-昔 "once" became "used to", twice (the entry again). The Turkish, Hindi, Japanese and Catalan sentences were drawn among those that
+昔 "once" became "used to", twice (the entry again; mended since, and read again: 11 better, 2 worse, wrong 4 → 4). With
+Persian's 7,293 entries: سکان "rudder" became "wheel", as both translations said (both readings), رضایت "consent" became
+"satisfaction", حضرت "honorific" became "Highness", and اینکه had an ezafe named that is not there. Chinese: 幾乎 "almost"
+became "barely" beside 無法 "unable to". Its sentences are two draws put together: the first
+(160, one translator) changed only 14 passages, 7 better and 4 worse, too few to judge, so 300 more were drawn (26 / 4). The Turkish, Hindi, Japanese, Catalan and Chinese sentences were drawn among those that
 hold a word with a written entry, or almost nothing would have changed; the others were drawn by chance. Hindi,
 Japanese and Catalan were not read with two translators.
 90 of the Persian sentences read with two translators are a development set.

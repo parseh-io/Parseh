@@ -44,6 +44,7 @@
    "pair": "zh-en",
    "joint": true,
    "similar": false,
+   "written": true,
    "why": "measured with both translators; the new line measured better",
    "measured": "the coordinator's rows, 2026-12-25"
   },
