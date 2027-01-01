@@ -4,13 +4,14 @@ import importlib.util
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
 
 TOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "written")
-MODS = ("common", "ledger")
-KEYS = ("STATE", "DATA", "WORK")
+MODS = ("common", "ledger", "keys")
+KEYS = ("STATE", "DATA", "WORK", "DICT")
 
 
 class Coverage(unittest.TestCase):
@@ -32,22 +33,31 @@ class Coverage(unittest.TestCase):
         # expression counted beside the words
         gap = {"a": 40, "b": 30, "c": 20, "d": 10, "g": 7, "the": 5, "few": 2, "low": 4, "Nm": 6}
         occ = {"a": 50, "b": 40, "c": 30, "d": 20, "g": 9, "the": 9, "few": 2, "low": 100, "Nm": 6}
+        self.english = {"a": {"used": 25, "even so": 15}, "b": {"cities": 20, "the city": 4, "village": 6}, "c": {"x": 20}}
         heads = [{"head": h, "gaps": gap[h], "source": "alignment"} for h in "abcdg"] + [{"head": "x y", "gaps": 8, "source": "expression"}]
         w = os.path.join(self.tmp, "WORK", "xx")
         os.makedirs(w)
         self.count = {"id": "xx-2", "pairs": 2000, "heads": 5, "band_end_gaps": []}
         for name, v in (("count-xx.json", {"pairs": 2000, "closed_noise": ["the"], "heads": heads}),
-                        ("count-xx.stats.json", {"gap_by_head": gap, "occ_by_head": occ, "listed": list("abcdg")}),
+                        ("count-xx.stats.json", {"gap_by_head": gap, "occ_by_head": occ, "listed": list("abcdg"), "english_by_head": self.english}),
                         ("count-xx-2.json", {"id": "xx-2", "heads": [h for h in heads if h["head"] != "g"]})):
             with open(os.path.join(w, name), "w", encoding="utf-8") as f:
                 json.dump(v, f)
         ledger.add_count("xx", {"id": "xx-1", "pairs": 1000, "heads": 9, "band_end_gaps": []})
         ledger.add_count("xx", self.count)
         # band 1 of the OLD count: a kept (40 now, 99 then), old kept but no gap any more, c thrown; band 2 of the new: b
-        L = [("xx-1", 1, "a", 99, 1, "kept"), ("xx-1", 2, "old", 50, 1, "mended"), ("xx-1", 3, "c", 30, 1, "thrown: adds nothing"),
-             ("xx-2", 2, "b", 30, 2, "kept")]
+        L = [("xx-1", 1, "a", 99, 1, "kept", "a b"), ("xx-1", 2, "old", 50, 1, "mended", "old"),
+             ("xx-1", 3, "c", 30, 1, "thrown: adds nothing", "c"), ("xx-2", 2, "b", 30, 2, "kept", "b")]
+        with open(os.path.join(self.tmp, "DATA", "xx-en.written.tsv"), "w", encoding="utf-8") as f:
+            f.write("head\tmeanings\tbatch\na b\tto use ; to employ\txx-b01\nold\tvillage\txx-b01\nb\ttown ; city\txx-b02\n")
+        en = sqlite3.connect(os.path.join(self.tmp, "DICT", "en.db"))
+        en.executescript("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT); CREATE TABLE form (entry_id INTEGER, form TEXT,"
+                         " note TEXT); INSERT INTO entry VALUES (1, 'use'), (2, 'city'); INSERT INTO form VALUES (1, 'used', 'past'),"
+                         " (2, 'cities', 'plural');")
+        en.commit()
+        en.close()
         ledger.write_tsv(ledger.path("xx", "ledger.tsv"), ledger.LEDGER_COLS,
-                         [dict(zip(("count", "rank", "head", "gaps", "band", "fate"), r)) for r in L])
+                         [dict(zip(("count", "rank", "head", "gaps", "band", "fate", "entry_head"), r)) for r in L])
         ledger.write_tsv(ledger.path("xx", "frontier.tsv"), ledger.FRONTIER_COLS,
                          [{"rank": 4, "head": "d", "gaps": 10, "source": "alignment"}, {"rank": 5, "head": "x y", "gaps": 8, "source": "expression"}])
 
@@ -61,7 +71,8 @@ class Coverage(unittest.TestCase):
 
     def figures(self):
         self.cov.keep("xx")
-        shutil.rmtree(os.path.join(self.tmp, "WORK"))        # from here on the state files alone
+        for k in ("WORK", "DICT"):
+            shutil.rmtree(os.path.join(self.tmp, k))        # from here on the state files alone
         return self.cov.figures("xx")
 
     def test_each_rule_says_what_it_left_out(self):
@@ -81,12 +92,25 @@ class Coverage(unittest.TestCase):
         self.assertEqual(x["no_longer_a_gap"], {"heads": 1, "with_an_entry": 1})
         self.assertEqual((x["considered"], x["rank_reached"]), (4, 3))
 
+    def test_explained_is_the_entrys_own_meaning_met(self):
+        """a: "used" 25 of 40 by "to use"; b: "cities" and "the city" 24 of 30; the thrown c and the gone `old` nothing"""
+        self.assertEqual(self.figures()["explained"]["gaps"], 49)
+
+    def test_an_entry_taken_in_after_the_figures_is_not_passed_over(self):
+        self.cov.keep("xx")
+        rows = self.led.ledger("xx")
+        rows[2]["fate"] = "kept"
+        self.led.write_tsv(self.led.path("xx", "ledger.tsv"), self.led.LEDGER_COLS, rows)
+        with self.assertRaises(SystemExit):
+            self.cov.figures("xx")
+
     def test_what_comes_next_is_at_its_own_kept_share(self):
         x = self.figures()
         self.assertEqual(len(x["ahead"]), 1, "the list ends within five bands: no second row says the same again")
         a = x["ahead"][0]
         self.assertEqual((a["heads"], a["through_rank"], a["entries"]), (2, 5, 2))      # 2 heads at 3 kept of 4
         self.assertEqual((a["adds"]["gaps"], a["covered_then"]["gaps"]), (14, 84))      # 0.75 x 18 = 13.5
+        self.assertEqual(a["explained_then"]["gaps"], 58)                                # 49 x (1 + 13.5 / 70) = 58.45
         self.assertIn("5 bands more (2 heads, to rank 5): about 2 entries", self.cov.text(x))
 
     def test_a_newer_count_without_its_figures_says_nothing(self):
