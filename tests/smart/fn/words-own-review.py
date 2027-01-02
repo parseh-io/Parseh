@@ -201,6 +201,16 @@ def _(t, me):
     t.eq({said[r] for r in now if r in said}, {first, second, SF.GOOD_CHUNKS[0][0]}, "two reports of one place are two")
 
 
+@test("2: a sentence put away is not counted among those of its title the deck can ask")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    wordown.refresh("it", "en")
+    was = {k: x["asked"] for k, x in me.rows().items()}
+    wordstore.block("it", "en", "chunk:%s:1" % SF.BOOK[0], "", T0)
+    t.eq({k: x["asked"] for k, x in me.rows().items()}, dict(was, **{BOOK: was[BOOK] - 1}), "one fewer in the book, and the same in the videos")
+
+
 @test("4: a word that opens a line of dialogue or a quotation is listed among those the deck does not have")
 @on(Deck)
 def _(t, me):

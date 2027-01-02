@@ -428,5 +428,15 @@
   "reddens": [
    "with all that its readers ask of the file"
   ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "2: a sentence put away is not counted among those of its title the deck can ask",
+  "file": "lib/wordown.py",
+  "from": "FROM sent\")} - away:",
+  "to": "FROM sent\")}:",
+  "reddens": [
+   "one fewer in the book, and the same in the videos"
+  ]
  }
 ]

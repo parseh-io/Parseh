@@ -1658,11 +1658,11 @@ def _open(code, gloss):
 
 def state(code, gloss):
     """{"titles": [{"topic", "kind", "title", "chunks", "asked", "missing", "on", "state", "why"}], "busy", "why",
-    "cannot_tell"}: every glossed book and video of the pair, books first.  `asked`: its sentences the deck can ask;
-    `missing`: how many words the deck
-    has not; `state`: "ready", "waiting" (its text is newer than what was read, or the pair has no pack), "reading", or
-    "failed" with `why`.  The pair's own `why`: what stopped its last reading where it was no one title's fault (a full
+    "cannot_tell"}: every glossed book and video of the pair, books first.  `asked`: its sentences the deck can ask,
+    those put away not counted; `missing`: how many words the deck has not; `state`: "ready", "waiting" (its text is newer
+    than what was read, or the pair has no pack), "reading", or "failed" with `why`.  The pair's own `why`: what stopped its last reading where it was no one title's fault (a full
     disk), else "".  `cannot_tell`: the words the deck has not cannot be told here (Deck.tells)."""
+    import wordstore
     code, gloss = _pair(code, gloss)
     choice = _choice(code, gloss)
     read, asked, lacking, tells = {}, {}, {}, True
@@ -1671,7 +1671,8 @@ def state(code, gloss):
         try:
             read = {r[0]: r[1:] for r in c.execute("SELECT topic, chunks, stamp, why, title FROM title")}
             tells = _meta(c).get("tells") != "0"
-            for (ref,) in c.execute("SELECT DISTINCT ref FROM sent"):
+            away = wordstore._blocked_now(c, wordstore.pair_dir(code, gloss))
+            for ref in {r for (r,) in c.execute("SELECT DISTINCT ref FROM sent")} - away:
                 n = ref[6:].rpartition(":")[0]
                 asked[n] = asked.get(n, 0) + 1
             lacking = {t: len(x) for t, x in _lacking(c, code, gloss).items()}
