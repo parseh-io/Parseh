@@ -8,7 +8,9 @@
      2  a meaning saved in the player's page on the device: asked in the next session by the new meaning, its ⓘ names the
         video, and the pack was not touched;
      3  the sync takes the video to the computer: in the computer's deck too, with nothing pressed there;
-     4  the video taken off the shelf on the device: its sentences are gone from the deck.
+     4  the video taken off the shelf on the device: its sentences are gone from the deck;
+     5  twelve long videos: their reading is work in /__work; the server killed in the middle of it and started again reads
+        what was left.
 
      deno run --allow-all tests/app_words_own.mjs */
 import { syncNow } from './lib/kitrest.mjs';
@@ -115,6 +117,30 @@ try {
   console.log('  ', JSON.stringify(gone).slice(0, 200));
   await until(async () => !of(await own(DT), 'vnew').length, 'its sentences are gone from the device\'s deck', {ms: 30000});
   eq([await stamp(DT), await stamp(PT)], packs, 'no pack was built or changed by any of it');
+
+  console.log('5 the app ended by the system while it reads many videos');
+  await open('/words/it-en/');
+  await py('many', DT + '/root/youtube/videos', '12', '1500');
+  const work = () => page.evaluate(async () => (await (await fetch('/__work')).text()));
+  await dev.killBySystem();
+  await open('/words/it-en/');
+  await until(async () => /Reading your books and videos for the Italian deck/.test(await work()), 'the reading is work the shell sees (/__work)', {ms: 30000, every: 50});
+  const taps = [], codes = [];
+  for (let n = 0; n < 8; n++) {
+    const t = Date.now();
+    codes.push(await page.evaluate(async () => { const r = await fetch('/words/it-en/study'); await r.text(); return r.status; }));
+    taps.push(Date.now() - t);
+  }
+  eq([...new Set(codes)], [200], 'the study page is answered meanwhile');
+  console.log('  in ms:', taps.join(' '), '; still reading:', /Reading your books/.test(await work()));
+  await dev.killBySystem();
+  t0 = Date.now();
+  await open('/words/it-en/');
+  await until(async () => { const r = await own(DT); return Array.from({length: 12}, (_, n) => 'many' + n).every(v => of(r, v).length || r.titles.includes('video:' + v)); },
+    'started again, it reads what was left, with nothing pressed', {ms: 120000});
+  await until(async () => !/Reading your books/.test(await work()), 'and then shows no work', {ms: 60000});
+  console.log('  after', Date.now() - t0, 'ms');
+  eq([...Deno.readDirSync(DT + '/corpus')].map(f => f.name).filter(f => /chunks\.db\.part/.test(f)), [], 'and nothing unfinished is left beside');
 } finally {
   await dev.close();
 }

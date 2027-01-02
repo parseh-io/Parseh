@@ -3987,14 +3987,30 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   replaced. Under these, a pair being studied is compared with its shelf every 20 s (`LOOK_EVERY`). Only a title whose
   files changed is read, and only the words of its chunks that changed are chosen again; the new file takes the old one's place whole. Two
   Parseh on one folder take turns (`lib/onewriter.py`).
+- **In the app** (Android keeps it alive only for work it can see, and may end it at any moment). While titles are read
+  there is a record of `lib/workstate.py` (GET `/__work`), and none where nothing is behind. What is behind is known by
+  the files' times alone (`wordown.behind`; the file says which pack it was made for by its time and size, meta
+  `pack_at`): 200 titles and two packs are looked at in 4 to 10 ms, after the first page. The reading is put in place
+  every `STEP` = 10 s of work, each title with the stamp of what was read, so a stop loses the last step only; the next
+  look reads the rest, and clears an unfinished file (`.<pair>.chunks.db.part`, its journal too). It runs in the app's
+  second process (`lib/inproc.py`; `python3 lib/wordown.py`) where there is one, else in the server's own.
+- **No package is asked for** by the reading: the same chunks give the same rows with numpy, spacy-pkuseg and pypinyin
+  alone as with everything a computer has (tr-en, ja-en). What differs is a dictionary of the language, which a device
+  may not have.
 - **Nothing learned goes with a pack** (`wordown.keep_words`): when a pack takes another's place (a build,
   `wordjobs.install`), a word being studied, or with a sentence of a book, that the new one lacks is copied into it with
-  its meanings and sentences (meta `kept`), and so is a meaning studied by itself. A ready-made pack is therefore put in
+  its meanings, pictures and sentences, and how each of these is read aloud (meta `kept`), and so is a meaning studied by
+  itself. They go into the pack, and not into the file beside it, because that file is made again from the shelf whenever
+  need be and they could not be; a pack that came from a computer is known by `fetched_from_id`, `made_at` and
+  `source_sha`, and a published one by meta `published`, never by its bytes, so neither is fetched again for it. They are
+  copied before the new pack takes the old one's place: a stop leaves the old one. A ready-made pack is therefore put in
   place by `wordjobs.install`, never by copying the file over. A pack *deleted* and built anew has nothing to take from:
   the schedule of such a word stays, and it is asked again when a pack has it.
 - **A deck already there** gains the file at the first start; no build is asked, and the "your books and videos changed"
   reason of a pack behind is gone (`wordjobs._behind`). An older Parseh given a new pack finds no sentence of a book in it
   until it builds its own.
+- **The words the deck does not have** (`lacks`, `wordown.missing`) are written as they stand inside a sentence; one met
+  only at the start of a sentence, as this computer's dictionary writes it, else with its capital.
 - **The glosses** (`lib/glosslexicon.py`) hear the person's books as they did when the chunks were inside the pack:
   `vote` counts the glossed chunks that give a word each of the pack's meanings, and `wordown.said_of` adds them to the
   pack's own counts (from `VOTES_FROM` = 30 on). A word is compiled again when the votes have grown or shrunk by about
@@ -4022,11 +4038,18 @@ hi-en 28 → 17, zh-en 29 → 24, en-hi 15 → 9, en-zh 12 → 6, en-ja 18 → 1
 The glosses, on sentences the book does not hold (746, 1,017, 710 and 739 pieces), the pack with the book inside against
 the pack and this file, blind where they differ: wrong hi-en 9 → 4, zh-en 42 → 2, en-hi 2 → 6, en-zh 1 → 3; better 56,
 worse 20 in all.
-@@TIME@@
+Time, on a busy computer, a title of 600 and of 6,000 chunks as the first one of a pair, with a dictionary: hi-en 4 s and
+9 s, en-hi 3 s and 11 s, zh-en 11 s and 27 s, en-zh 52 s and 115 s (the first title of a pair also pays, once, for
+cutting the pack's own sentences; a second one of 600 takes 1 s in hi-en, 3 s in zh-en, 14 s in en-zh). One meaning changed
+in the large one: 1.5 to 2 s; nothing changed: some milliseconds; the large one removed: about 1 s. Meanwhile an exercise
+comes in 57 ms instead of 38.
+As a device has it (published packs, no dictionary), a title of 3,000 chunks: tr-en 16 s, ja-en 50 to 90 s, and the first
+of 600, 8 s and 31 s. An exercise asked meanwhile, in the server's process: median 146 and 125 ms, at most 294 and 252 ms;
+with the second process: 64 and 90 ms, at most 207 and 209 ms (with nothing going on: 34 and 86 ms, at most 52 and 146).
 Tests: `tests/smart/fn/words-own-file.py`, `tests/test_words_own_first.py`, `tests/test_wordshelf.py`,
 `tests/test_words_no_dictionary_shelf.py`, `tests/smart/page/words-shelf.mjs`, `tests/smart/page/words-titles.mjs`, and
 `tests/app_words_own.mjs` (a device with no dictionary and a computer, paired: a video read by itself, a meaning changed
-and asked, a word added from the list, the sync, the video removed; no pack built).
+and asked, a word added from the list, the sync, the video removed, the server killed while it reads; no pack built).
 
 ## The types of exercise (a0.8.1, lane D: workstream 6)
 

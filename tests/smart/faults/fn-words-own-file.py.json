@@ -3,8 +3,8 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a book added is in the deck with no build, its meaning sorted, and its words the pack lacks are listed",
   "file": "lib/wordown.py",
-  "from": "            if was is None or topic in again or was[2] != t[\"stamp\"] or was[5] != (t[\"title\"] or t[\"name\"]):\n                todo.append(topic)",
-  "to": "            if was is None and whole or was and (topic in again or was[2] != t[\"stamp\"]):\n                todo.append(topic)",
+  "from": "        if was is None or topic in again or was[2] != t[\"stamp\"] or was[5] != (t[\"title\"] or t[\"name\"]):\n            todo.append(topic)",
+  "to": "        if was is None and whole or was and (topic in again or was[2] != t[\"stamp\"]):\n            todo.append(topic)",
   "reddens": [
    "and its sentence can be asked",
    "the new book alone is read"
@@ -35,7 +35,7 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a book removed takes its sentences and its topic, and nothing of the progress",
   "file": "lib/wordown.py",
-  "from": "        gone = [t for t in have if t not in titles]",
+  "from": "    gone = [t for t in have if t not in titles]",
   "to": "        gone = []",
   "reddens": [
    "no sentence of it is left",
@@ -172,6 +172,87 @@
   "to": "",
   "reddens": [
    "and it alone is cut again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordown.py",
+  "from": "                put(t, copy(t, \"src_h = ?\", (h,)))",
+  "to": "                pass",
+  "reddens": [
+   "the kept word's sentence is read aloud as before"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordjobs.py",
+  "from": "(\"source_sha\", str(source_sha or \"\")),",
+  "to": "(\"source_sha\", \"\"),",
+  "reddens": [
+   "and the page offers nothing to take"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordjobs.py",
+  "from": "(\"made_at\", str(made_at or \"\")),",
+  "to": "(\"made_at\", \"\"),",
+  "reddens": [
+   "the next sync takes this pack for the one it came as"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a word the pack lacks is written as it stands inside a sentence, not with a sentence's capital",
+  "file": "lib/wordown.py",
+  "from": "if r[1] is None or (inner and not r[3]):",
+  "to": "if r[1] is None:",
+  "reddens": [
+   "met inside a sentence, it is written so"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a word the pack lacks is written as it stands inside a sentence, not with a sentence's capital",
+  "file": "lib/wordown.py",
+  "from": "            word = next((h for h in deck.written(f) if h[:1] != word[:1] and h.lower() == word.lower()), word)",
+  "to": "            pass",
+  "reddens": [
+   "only ever at the start, it is written as the dictionary has it"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "            if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:",
+  "to": "            if False:",
+  "reddens": [
+   "the titles read are in the deck",
+   "and two are known to be left"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "    return bool(m.get(\"pack\")) and (m.get(\"pack_at\") == _at(path) or m.get(\"pack\") == pack_print(c, path))",
+  "to": "    return bool(m.get(\"pack\")) and m.get(\"pack\") == pack_print(c, path)",
+  "reddens": [
+   "with nothing behind, no book is read and no pack gone through to know it"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "    for n in (tmp, tmp + \"-journal\"):                       # what a stop in the middle of a reading left",
+  "to": "    for n in ():",
+  "reddens": [
+   "nor is one left where there is nothing to read"
   ]
  }
 ]

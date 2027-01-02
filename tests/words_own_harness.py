@@ -6,6 +6,7 @@ videos.
 
     python3 tests/words_own_harness.py pack <dest>               the joined pack, at <dest>
     python3 tests/words_own_harness.py video <videos> <id> <title>   a glossed video on a shelf
+    python3 tests/words_own_harness.py many <videos> <n> <chunks>    n of them, long: many0, many1 ...
     python3 tests/words_own_harness.py refs <corpus>             what the own file there holds, as JSON"""
 import json
 import os
@@ -59,10 +60,10 @@ def pack(dest):
 def refs(folder):
     path = os.path.join(folder, "it-en.chunks.db")
     if not os.path.isfile(path):
-        return {"there": False, "sents": [], "lacks": []}
+        return {"there": False, "sents": [], "lacks": [], "titles": []}
     c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
     try:
-        return {"there": True, "sents": sorted([k, r, t, tgt] for k, r, t, tgt in c.execute("SELECT key, ref, trans, dst FROM sent")),
+        return {"there": True, "titles": [t for (t,) in c.execute("SELECT topic FROM title")], "sents": sorted([k, r, t, tgt] for k, r, t, tgt in c.execute("SELECT key, ref, trans, dst FROM sent")),
                 "lacks": sorted({w for (w,) in c.execute("SELECT word FROM lacks")})}
     finally:
         c.close()
@@ -74,6 +75,12 @@ if __name__ == "__main__":
         out = pack(*args)
     elif what == "refs":
         out = refs(*args)
+    elif what == "many":
+        for i in range(int(args[1])):
+            SF.video(args[0], "many%d" % i, "Un film lungo %d" % i, [
+                ("Il gatto %d del film %d guarda il cane numero %d nel parco." % (n, i, n * 7),
+                 "Cat %d of film %d watches dog number %d in the park." % (n, i, n * 7)) for n in range(int(args[2]))])
+        out = {}
     else:
         SF.video(args[0], args[1], args[2], NEW)
         out = {}
