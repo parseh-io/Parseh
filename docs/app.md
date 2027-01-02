@@ -83,9 +83,10 @@ computer's pages and start are as they were):
   version put back over a book has its reader made again too (`behind`). The shelf says *being prepared* meanwhile, and
   asks for it itself if nothing did. Stopped, it goes on at the next start, where the books an older Parseh left without
   a reader are found as well. One that this version cannot make says so, and its card offers another computer. A Books
-  page left open follows it (`lib/shelfcounts.js` `follow`): every 3 s, while it is looked at and no book is being
+  page left open follows it (`lib/shelfcounts.js` `follow`): while it is looked at and no book is being
   picked, it asks `/books/__glossing?made=<book>` for the cards still *being prepared*, and each that is over gives way to
-  its new card, where it stands. On a computer nothing of this happens: a book's card has its **build** button, as
+  its new card, where it stands. It asks after 3 s, then less often, and stops after ten minutes in which nothing
+  changed; shown again, it begins anew. On a computer nothing of this happens: a book's card has its **build** button, as
   before.
 - **An add that Android ended is cleared up after** (a0.8.8). A book added on a device lands with a note that its reader
   is owed (`lib/readerpass.py` `owe`, in `.reader-tried.json`); the add makes the reader last and takes the note away.
