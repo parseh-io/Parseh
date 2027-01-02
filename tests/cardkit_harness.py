@@ -142,7 +142,7 @@ def point_mt(tmp):
 # the stores a caller of serve_it pointed itself ('corpus', 'lexicon', 'texts'): left where it pointed them
 KEEP = set()
 
-def serve_it(tmp, port, no_ffmpeg, tray):
+def serve_it(tmp, port, no_ffmpeg, tray, words_own=False):
     import audiofile
     import clips
     import decks
@@ -249,6 +249,8 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     # the sync wizard's inbox is worked out from the real anki/ when ytpages
     # is imported: an .apkg dropped on /anki/sync/ lands in the tree too
     ytpages.INBOX = str(tmp / "anki" / "inbox")
+    if words_own:                       # the Words decks follow the shelf, as in a Parseh that is running: only once everything is pointed
+        serve.words_own_start()
     sys.argv = ["serve.py", "--http", "--local", str(port)]
     serve.main()
 

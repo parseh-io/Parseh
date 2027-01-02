@@ -171,7 +171,7 @@ def build(tmp):
                       "decks": out, "video": made["video"]}, ensure_ascii=False))
 
 
-def serve_it(tmp, port):
+def serve_it(tmp, port, words_own=False):
     # A PARSEH OF ANOTHER VERSION, for an update (tests/smart/journey/
     # offline-update.mjs): PARSEH_TEST_VERSION is the version this hub says it is --
     # in its Server header and in the worker it serves -- set before serve is
@@ -281,7 +281,7 @@ def serve_it(tmp, port):
         return get(h)
     serve.Handler.do_GET = slow_script
     import cardkit_harness
-    cardkit_harness.serve_it(tmp, port, False, "tray")
+    cardkit_harness.serve_it(tmp, port, False, "tray", words_own=words_own)
 
 
 if __name__ == "__main__":

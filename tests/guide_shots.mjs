@@ -215,9 +215,7 @@ if not tag:
     if not (tmp / 'corpus' / 'it-en.words.db').exists():
         words_fixture.italian(str(tmp / 'corpus' / 'it-en.words.db')).close()
 import mobile_harness
-import serve
-serve.words_own_start()                 # the decks follow the shelf, as in a Parseh that is running
-mobile_harness.serve_it(tmp, port)
+mobile_harness.serve_it(tmp, port, words_own=True)      # the decks follow the shelf, as in a Parseh that is running
 `;
 // a hub whose own process binds its port first and keeps it (tests/lib/bindfree.py, THE PORT HELD) -> {proc, port}
 async function hubOf(tree, ...more) {

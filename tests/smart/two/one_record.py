@@ -59,9 +59,11 @@ def idle_for(rec, seconds, since):
 
 
 def contiguous(lines):
-    """-> the ids that went and came back (a record whose id changed is one that went and another that came)."""
+    """-> the ids that went and came back (a record whose id changed is one that went and another that came).  An answer
+    older than one already written down is left out, as in analyse(): of two asked at once the older may come last, and
+    it then shows a record that has ended."""
     seen, gone, back = set(), set(), set()
-    for x in sorted((x for x in lines if "error" not in x), key=lambda x: x["t"]):
+    for x in work_record.current(lines):
         now = {w.get("id") for w in x["work"] if w.get("what") == "sync"}
         back |= now & gone
         gone |= seen - now
