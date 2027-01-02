@@ -195,8 +195,13 @@ The pair's page has a folded card, **Your books and videos**, with a line for ea
 - **How many of its sentences the deck can ask.** Fewer than its glossed chunks: a chunk is asked for the words the deck
   has, and for each word only the best few are kept.
 - ***Being read into the deck…*** while a title is being read. You can go on studying. If it could not be read, the line
-  says why, with **Read it again**.
+  says why, with **Read it again**. If the whole reading stopped, for want of room on the disk for instance, the card says
+  so once, with **Read them again**.
 - ***12 words the deck does not have***: see below.
+
+After a new pack, your titles are read once more, which can take a minute or two when they are many. If you study one of
+them in the meantime, **Study** says *Your books and videos are being read into the deck*, and goes on by itself when they
+are.
 
 A chunk whose meaning is none of those the deck gives its word still reviews the word, but is never the first sentence
 you meet the word in.
@@ -209,7 +214,8 @@ sentence left*.
 
 The deck's words come from its sentence collections, and a book has words of its own. Press the number under a title
 to see them, the most frequent first, each with how often the title uses it and a chunk it is in. Some are names: a
-deck cannot always tell.
+deck cannot always tell. Where a language is written without spaces and its dictionary is not on the device, Parseh cannot
+tell which words the deck lacks, and the card says so.
 
 **Add this word** opens [Add a word](adding-a-word.md) already filled in, with the chunk as the sentence of your own. Choose
 or type its meaning, press **Add**, and you are back in the list, which no longer has the word. To have the chunk ask several
