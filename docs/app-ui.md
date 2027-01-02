@@ -449,7 +449,8 @@ with a turn or a full screen, the bar's buttons as they were. So whoever measure
 One element keeps it: a page's own header, or the kit's bar where the bar is the page's (the editor's page keeps it
 itself only while its bar is folded away); the kit's row *inside* a header never does, nor does it fold away without
 that header. What a script places by hand asks `Parseh.insets()` ({top, right, bottom, left}, in pixels now): the gloss
-cloud stays below the top bar while it is shown, and inside the insets everywhere. `tests/smart/page/app-top.mjs`.
+cloud stays below the top bar while it is shown, and inside the insets everywhere, at every zoom: its last step, a book's and
+a video's, is `Parseh.holdIn(top, height, roof, floor)`. `tests/smart/page/app-top.mjs`.
 
 **Held sideways, the page keeps out of the notch by one rule** (a0.8.11): `lib/devkit.css` gives `<html data-app>` the two side
 insets as its padding, so no page's column says it and a page added later has it. The bars in the page's flow run up under
@@ -3962,7 +3963,8 @@ choices. After shots: `.claude/a071-build/ux-review/after/<lane>/<item>--<form>.
   the page's; ✱ n only on a video with notes. **This reverses kit item 5** (✓ Done at the start).
 * **C4.** The reader's contents: every row and button 48 px, the play dock hidden while it is open, back closes it,
   the focus on the panel; a subparagraph's number is 48 px while reading too.
-* **C5.** A book without its reader is a button opening a sheet: *Have <computer> build it* (a `book-build` job,
+* **C5.** A book without its reader (since a0.8.11: one whose reader this device could not make; every other gets one
+  here, docs/app.md) is a button opening a sheet: *Have <computer> build it* (a `book-build` job,
   `what: html`, its waiting state on the card, followed again after a reload) and *Remove from this device*; with no
   capable computer it says why, with none paired it says so.
 * **D2 (decision 3).** `/m/videos/` shows the videos by language, each channel a 48-px heading linking to its page

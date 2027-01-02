@@ -85,6 +85,16 @@ def _(t, me):
         me.look.eq(me.ask("GET", bad)[0], 404, bad)
 
 
+@test("the Words door: what follows a download is in the page before what draws it")
+@on(Served)
+def _(t, me):
+    # words.js may draw the moment it runs (the last launch's answer, or a quick one of this one): without lib/tasklist.js
+    # there, a pack being fetched was never followed, and the page said "get it here" with the pack here
+    for where in ("/words/", "/words/it-en/"):
+        body = me.ask("GET", where)[1]
+        t.ok(0 < body.find('src="/lib/tasklist.js"') < body.find('src="/lib/words.js"'), where)
+
+
 @test("the Words door: a word's page says its senses and its sentences and where each came from")
 @on(Served)
 def _(t, me):

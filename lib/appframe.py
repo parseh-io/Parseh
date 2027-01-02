@@ -134,7 +134,6 @@ far = partner
 
 CANNOT = {
     "latex": "needs LaTeX, which this device does not have",
-    "build": "a book is built with LaTeX, which this device does not have",
     "pdf": "a PDF is made with LaTeX, which this device does not have",
     "whisper": "needs speech to text (Whisper), which this device does not have",
     "ffmpeg": "needs ffmpeg, which this device does not have",

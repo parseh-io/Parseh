@@ -269,11 +269,11 @@ class ThePass(unittest.TestCase):
         self.add("small", by=None, size=5)          # built before a reader said who built it
         self.add("middle", size=50)
         self.add("current", by=version.VERSION, size=1)
-        self.add("unbuilt", reader=False)
+        self.add("unbuilt", size=100, reader=False)     # a device makes every book's (a0.8.11)
         self.run_pass()
-        self.assertEqual(self.calls, ["small", "middle", "big"])
+        self.assertEqual(self.calls, ["small", "middle", "unbuilt", "big"])
         self.run_pass()
-        self.assertEqual(self.calls, ["small", "middle", "big"], "the next start has nothing to do")
+        self.assertEqual(self.calls, ["small", "middle", "unbuilt", "big"], "the next start has nothing to do")
 
     def test_closed_halfway_the_next_start_goes_on(self):
         self.add("a", size=1), self.add("b", size=2), self.add("c", size=3)

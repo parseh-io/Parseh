@@ -137,12 +137,12 @@ class VideosShelf(unittest.TestCase):
 
 
 class UnbuiltBook(unittest.TestCase):
-    def card(self, app):
+    def card(self, app, owed=False):
         import books
         import mobile
         b = books.all_books(str(ROOT / "tests" / "fixtures" / "books"))
         b = [x for x in b if x.slug == "mini-it"][0]
-        with patch.object(mobile, "_app", lambda: app), patch.object(mobile.make_index, "known_stats", lambda b: {"built": False}), \
+        with patch.object(mobile, "_app", lambda: app), patch.object(mobile.readerpass, "owed", lambda d: owed), patch.object(mobile.make_index, "known_stats", lambda b: {"built": False}), \
                 patch.object(books, "BOOKS_DIR", str(ROOT / "tests" / "fixtures" / "books")):
             import appframe
             with patch.object(appframe, "partner", lambda: "Desk computer"):
@@ -152,6 +152,13 @@ class UnbuiltBook(unittest.TestCase):
         c = self.card(True)
         self.assertIn('data-unbuilt role="button" tabindex="0"', c)
         self.assertIn('data-book="italian/mini-it"', c)
+        self.assertIn("This device could not make its reader. Desk computer may", c)
+
+    def test_while_its_reader_is_made_it_says_so_and_can_be_chosen(self):
+        c = self.card(True, owed=True)
+        self.assertIn("being prepared", c)
+        self.assertIn('data-book="italian/mini-it"', c)     # deleted, or looked for, as any other
+        self.assertNotIn("data-unbuilt", c)
 
     def test_on_a_computer_it_is_no_button(self):
         c = self.card(False)

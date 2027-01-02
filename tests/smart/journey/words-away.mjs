@@ -238,9 +238,13 @@ journey('words: what a word means in its sentence, chosen by the paired computer
   };
   await list();
   t.has(await ask(), /^\[.+\]/, 'the computer\'s choice is under its word');
-  let doc;
-  await t.until('the device forgets', async () => Object.values((doc = JSON.parse(await Deno.readTextFile(dev.tree + '/config/sync/jobs.json'))).asked).every(r => r.kind !== 'choose' || (!r.args.sentence && !r.args.text && !r.result)));
-  t.ok(Object.values(doc.asked).some(r => r.kind === 'choose'), 'it was asked as a job, whose record keeps neither the sentence nor the answer');
+  // one call and its answer (syncjobs.choose_now): no job is made of it, on the device or on the computer, so nothing of
+  // it is ever in a record
+  for (const [who, tree] of [['the device', dev.tree], ['the computer', dev.run + '/partner']]) {
+    const kept = await Deno.readTextFile(tree + '/config/sync/jobs.json').catch(e => { if (e instanceof Deno.errors.NotFound) return '{}'; throw e; });
+    const doc = JSON.parse(kept);
+    t.eq([...Object.values(doc.asked || {}), ...Object.values(doc.doing || {})].filter(r => r.kind === 'choose').length, 0, who + ' keeps no record of the question');
+  }
   await list();
   await dev.partnerPost('/settings/api/devices/switches', {accept: false});
   t.has(await ask(), 'not accept jobs', 'jobs switched off on the computer: said in words');

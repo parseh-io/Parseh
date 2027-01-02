@@ -50,6 +50,7 @@ import books as booklib                                      # noqa: E402
 import languages                                             # noqa: E402
 import make_index                                            # noqa: E402
 import project                                               # noqa: E402  where Parseh lives: the phone app's icons
+import readerpass                                            # noqa: E402  a device makes the readers its books lack
 import shelffind                                             # noqa: E402  the find bar every shelf carries (a0.7.3)
 
 APP_NAME = "Parseh"
@@ -960,7 +961,8 @@ def book_card(b, places=None, built=None):
         tags.append('<span data-reader-tags="%s" data-narrated="%d">%s</span>'
                     % (esc(b.rel_from_books()), b.has_audio, placeholders))
     else:
-        tags.append('<span class="tag no">not built yet</span>')
+        making = _app() and readerpass.owed(b.dir)
+        tags.append('<span class="tag no">%s</span>' % ("being prepared" if making else "no reader" if _app() else "not built yet"))
     title = ('<div class="m-btitle"%s>%s</div>' % (attrs, esc(b.title))) if b.title else ""
     author = ('<div class="m-bby"%s>%s</div>' % (attrs, esc(b.author))) if b.author else ""
     latin = esc(b.title_latin or b.slug)
@@ -981,20 +983,19 @@ def book_card(b, places=None, built=None):
         # nothing to open: a phone does not build a book (docs/mobile.md)
         note = ("Its reader has not been built yet: that is done in the browser interface, "
                 "from the book&rsquo;s card in the library.")
-        import readerpass
-        making = _app() and readerpass.owed(b.dir)
-        if making:                                      # an add that Parseh's end cut short: made at this start (a0.8.8)
+        if making:                                      # whatever brought it here (a0.8.11), and if nothing asked: this does
+            readerpass.soon()
             note = "Its reader is being made on this device. Open the shelf again in a moment to read it."
         elif _app():                                    # the far end named (lib/appframe.py)
             import appframe
             p = appframe.partner()
-            note = ("Its reader has not been built yet: a book is built on %s." % esc(p) if p else
-                    "Its reader has not been built yet: %s." % esc(appframe.cannot("build")))
+            note = "This device could not make its reader." + (" %s may: tap the book." % esc(p) if p else "")
         # review lane F1 (C5): in the app mode such a card is a button opening a sheet -- "Have <partner> build it"
         # (the book-build job) and "Remove from this device" (lib/appshelf.js) -- and says which book it is
-        app = (' data-book="%s" data-unbuilt role="button" tabindex="0" aria-haspopup="dialog" aria-label="%s'
-               ', its reader not built yet"' % (esc(b.rel_from_books()), esc(b.title_latin or b.title or b.slug))
-               if _app() and not making else "")
+        app = (' data-book="%s" data-making' % esc(b.rel_from_books()) if making else
+               ' data-book="%s" data-unbuilt role="button" tabindex="0" aria-haspopup="dialog" aria-label="%s'
+               ', no reader"' % (esc(b.rel_from_books()), esc(b.title_latin or b.title or b.slug))
+               if _app() else "")
         return ('<div class="m-book m-off" data-lang="%s"%s%s>\n%s\n'
                 '  <div class="m-bnote">%s</div>\n'
                 '</div>' % (esc(L.code), app, find, inner, note))

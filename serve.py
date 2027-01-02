@@ -5378,6 +5378,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/books/__glossing":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
+            if "made" in self.query:                # the cards "being prepared" on an open shelf: those that no longer are
+                asked, cards = set(self.query["made"]), {}
+                for b in booklib.all_books():
+                    if b.rel_from_books() in asked:
+                        if readerpass.owed(b.dir):
+                            readerpass.soon()
+                        else:
+                            cards[b.rel_from_books()] = mobile.book_card(b, prefs.places())
+                return self.send_json({"ok": True, "cards": cards})
             got, readers = {}, {}
             for b in booklib.all_books():
                 st = make_index.stats(b)
@@ -7707,9 +7716,11 @@ class Handler(SimpleHTTPRequestHandler):
                                    "the backup zip as the body"}, 400)
         replace = (self.query.get("replace", ["0"])[0] or "") in ("1", "true", "yes")
         try:
-            out = shelf.restore(kind, body, replace=replace)
+            out = shelf.restore(kind, body, replace=replace, mark=readerpass.mark())
         except shelf.ShelfError as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
+        finally:
+            readerpass.soon()
         for d in out.pop("dirs", []):
             notes_came_back(os.path.join(ROOT, d))
         # the shelf page is a file this writes: once at the end, not once a
@@ -7779,7 +7790,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(
                     {"ok": False, "error": "that is a %s bundle; this is where a %s "
                                            "goes" % (what.get("kind"), want)}, 400)
-            r = bundle.install(body, replace=replace)
+            r = bundle.install(body, replace=replace, mark=readerpass.mark())
+            readerpass.soon()
             if r.get("ok") and r.get("dir"):
                 notes_came_back(os.path.join(ROOT, r["dir"]))
             # A BOOK IS ON THE SHELF THE MOMENT IT IS INSTALLED.  The library
@@ -10802,7 +10814,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         def restore_shelf(kind):
             def put(path, replace):
-                out = shelf.restore(kind, path, replace=replace)
+                try:
+                    out = shelf.restore(kind, path, replace=replace, mark=readerpass.mark())
+                finally:
+                    readerpass.soon()       # (they wait until the load is over)
                 for d in out.pop("dirs", []):
                     notes_came_back(os.path.join(ROOT, d))
                 if kind == "book" and out["restored"]:
@@ -11836,10 +11851,49 @@ def _readers_wait():
     return ""
 
 
+def _readers_hold(sync):
+    """What a book with no reader waits for -> a word for it, or "": a load or an add that is putting books on the shelf
+    (it makes its own, or replaces the book under a build), and with `sync` a sync, which may be bringing the reader."""
+    import workstate
+    for w in workstate.snapshot()["work"]:
+        if not w.get("waiting") and (w.get("kind") in ("restore", "shelf", "book") or sync and w.get("what") == "sync"):
+            return w.get("kind") or w["what"]
+    return ""
+
+
 def readers_owed():
-    """The readers of the books added on this device when Parseh ended before it had made them (a0.8.8)."""
+    """The readers of the books added or put back on this device when Parseh ended before it had made them (a0.8.8); then
+    those of every other book that has none (a0.8.11), on a thread of their own."""
     if appmode.on():
-        readers_up_to_date(owed=True)
+        readers_up_to_date(readerpass.noted)
+        readerpass.soon()
+
+
+_READERS = {"lock": threading.Lock(), "on": False, "again": False}
+
+
+def readers_soon():
+    """A device's books with no reader get theirs, in the background and once: asked again meanwhile, it looks again
+    (lib/readerpass.py SOON)."""
+    def work():
+        background.lower_this_thread()
+        while True:
+            with _READERS["lock"]:
+                _READERS["again"] = False
+            if readers_up_to_date(readerpass.noted) + readers_up_to_date(readerpass.owed):
+                books_page_soon(0.5, "readers")
+            with _READERS["lock"]:
+                if not _READERS["again"]:
+                    _READERS["on"] = False
+                    return
+    if not appmode.on():
+        return
+    with _READERS["lock"]:
+        _READERS["again"] = True
+        if _READERS["on"]:
+            return
+        _READERS["on"] = True
+    threading.Thread(target=work, daemon=True, name="readers").start()
 
 
 def _sweep_adds():
@@ -11850,18 +11904,23 @@ def _sweep_adds():
         print("!! could not clear what an earlier add left: %s" % e, flush=True)
 
 
-def readers_up_to_date(owed=False):
-    """The books whose reader an older Parseh built, built again (a0.8.7, lib/readerpass.py): a device's only."""
+def readers_up_to_date(which=readerpass.due):
+    """The books whose reader an older Parseh built, built again (a0.8.7, lib/readerpass.py), or only those with none: a
+    device's only -> how many."""
     def build(book):
         # half an hour: far beyond the longest book measured (300 chapters, a minute; docs/responsive.md)
         r = inproc.run_python(os.path.join(LIB, "tex2html.py"), ["--book", book], text=True, timeout=1800)
         return r.returncode, r.stderr or r.stdout
     try:
-        n = readerpass.run(make_index.shelf_dir(), build, (lambda: "") if owed else _readers_wait, only_owed=owed)
+        again = which is readerpass.due
+        n = readerpass.run(make_index.shelf_dir(), build, _readers_wait if again else lambda: _readers_hold(which is readerpass.owed),
+                           which=which)
         if n:
-            print("readers: %d built %sby %s %s" % (n, "" if owed else "again ", NAME, version.VERSION), flush=True)
+            print("readers: %d built %sby %s %s" % (n, "again " if again else "", NAME, version.VERSION), flush=True)
+        return n
     except Exception as e:                          # noqa: BLE001 -- never stops Parseh
         print("!! the readers' pass: %s" % e, flush=True)
+    return 0
 
 
 HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
@@ -12208,6 +12267,8 @@ def main():
         syncexchange.ON_REMOVED.append(books_after_sync)
         syncexchange.AFTER_PULL.append(lambda *_: books_page_soon(0.5, "sync"))
         syncexchange.AFTER_PULL.append(lambda *_: __import__("wordown").shelf_changed())
+        # a0.8.11: a book that came from a partner with no reader of it gets one here, on a device
+        syncexchange.AFTER_PULL.append(lambda *_: readerpass.soon())
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
@@ -12237,6 +12298,7 @@ def main():
     # THE DRAWINGS NOTHING HAS ASKED FOR IN 30 DAYS, let go (the owner,
     # 2026-09-25) -- off the way in; and a drawing being made when the server
     # stops is stopped with it, whatever stops it
+    readerpass.SOON = readers_soon
     threading.Thread(target=shelf_housekeeping, args=(app, _check_books), daemon=True).start()
     # WHAT A SERVER THAT WAS KILLED LEFT: the temporary audio and the program
     # half installed in stt/ (getstt.sweep, which sttjobs.startup calls first),

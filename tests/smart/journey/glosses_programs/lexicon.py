@@ -136,6 +136,7 @@ for w in ("شیر", "الان", "چطوره", "شیرها"):
     LX._compile("fa", "en", w)
     LX._compile("fa", "it", w)
 counted = {os.path.realpath(p) for c in ("fa", "en", "it") for p in langstamp.files(c)}
+counted.add(os.path.realpath(os.path.join(langstamp.LIB, "glosspairs.json")))     # by written.stamp_part: a pair's written entries on or off
 counted |= {p for p in seen for c in ("fa", "en", "it") if langstamp.counts(os.path.basename(p), c)}   # one asked for, not there
 root = os.path.dirname(os.path.realpath(langstamp.LIB))
 mine = {p for p in seen if p.startswith((os.path.join(root, "lib"), os.path.join(root, "docs"))) and not p.endswith((".py", ".pyc"))}

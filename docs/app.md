@@ -75,6 +75,18 @@ computer's pages and start are as they were):
   when the book's text changes. A build in which the app ended three times counts as failed. A reader whose build the
   app's end cut, after an edit, is made again here too (a0.8.9; the build says in that file that it has begun). One sync is asked for
   when the pass is over. A book opened before its turn opens at once, with the reader it has.
+- **Every book on a device has a reader** (a0.8.11, `lib/readerpass.py` `owed`). A backup, a bundle, a sync from a
+  computer that holds no reader of the book, a version or the bin put back: none of these brings one. On a device a book
+  with no reader is owed it, whoever brought it. The doors say so (`readerpass.soon()`), and `serve.py` `readers_soon`
+  makes them in the background: first those noted in `.reader-tried.json` (a backup, a bundle, an add cut short), once no
+  load or add is running; then any other, once no sync is running either, since that may be bringing the reader. A
+  version put back over a book has its reader made again too (`behind`). The shelf says *being prepared* meanwhile, and
+  asks for it itself if nothing did. Stopped, it goes on at the next start, where the books an older Parseh left without
+  a reader are found as well. One that this version cannot make says so, and its card offers another computer. A Books
+  page left open follows it (`lib/shelfcounts.js` `follow`): every 3 s, while it is looked at and no book is being
+  picked, it asks `/books/__glossing?made=<book>` for the cards still *being prepared*, and each that is over gives way to
+  its new card, where it stands. On a computer nothing of this happens: a book's card has its **build** button, as
+  before.
 - **An add that Android ended is cleared up after** (a0.8.8). A book added on a device lands with a note that its reader
   is owed (`lib/readerpass.py` `owe`, in `.reader-tried.json`); the add makes the reader last and takes the note away.
   Ended before that, the next start makes the reader (`serve.py` `readers_owed`), and until then the add page and the
