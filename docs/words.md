@@ -3992,8 +3992,10 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   the files' times alone (`wordown.behind`; the file says which pack it was made for by its time and size, meta
   `pack_at`): 200 titles and two packs are looked at in 4 to 10 ms, after the first page. The reading is put in place
   every `STEP` = 10 s of work, each title with the stamp of what was read; in the app (`appmode.on`) also after every
-  title, its words written down as still to be chosen (`tochoose`, meta `choosing`), and chosen in the next step. So a
-  stop loses the title being read, or a step of the choosing; the next
+  title, its words written down as still to be chosen (`tochoose`, meta `choosing`), and every `STEP_APP` = 2 s of the
+  choosing. So a stop loses the title being read, or two seconds of the choosing, and stops that come often do not begin
+  it again (ja-en, titles of 28, 579, 581 and 2,929 chunks: 23 s in one go, 42 s and 11 starts when stopped every 4 s, the
+  same rows); the next
   look reads the rest, and clears an unfinished file (`.<pair>.chunks.db.part`, its journal too). It runs in the app's
   second process (`lib/inproc.py`; `python3 lib/wordown.py`) where there is one, else in the server's own.
 - **Nobody waits for it** (`wordown.still`): a pack about to be deleted or replaced raises a flag

@@ -168,7 +168,7 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a text written without spaces is cut once, whatever changes after",
   "file": "lib/wordown.py",
-  "from": "        keep_cuts()\n",
+  "from": "            keep_cuts()\n",
   "to": "",
   "reddens": [
    "and it alone is cut again"

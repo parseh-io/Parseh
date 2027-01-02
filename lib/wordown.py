@@ -844,7 +844,10 @@ def _cuts(deck, old, o):
             if not was.get(k):
                 o.execute("DELETE FROM cut WHERE side = ?", (k[4:],))
                 there[k] = set()
-            o.executemany("INSERT INTO cut VALUES (?,?,?)", ((k[4:], t, g) for t, g in memo[k].items() if t not in there[k]))
+            new = [(k[4:], t, g) for t, g in memo[k].items() if t not in there[k]]
+            o.executemany("INSERT INTO cut VALUES (?,?,?)", new)
+            there[k].update(t for _k, t, _g in new)
+            was[k] = len(memo[k])
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, mark))
     return put
 
@@ -975,6 +978,7 @@ def _pair(code, gloss):
 
 
 STEP = 10.0                     # seconds of work after which what was read is put in place, and the rest goes on
+STEP_APP = 2.0                  # and in the app, where the system ends the process when it likes, this much of the choosing
 _A_WORD = [0.001]               # seconds one word's sentences take to choose, as this computer last did it
 
 
@@ -1132,6 +1136,19 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             o.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)", (
                 ("left", "1" if (more or touched) and (whole or d["left"]) else "0"),
                 ("choosing", "1" if touched else "0"), ("tells", "1" if deck.tells else "0")))
+            _say_shelf(o, choice)
+            keep_cuts()
+            o.execute("INSERT OR REPLACE INTO meta VALUES ('votes', (SELECT TOTAL(n) FROM vote))")
+            o.commit()
+
+        def as_it_is(more):
+            """What is done put in place, and the work goes on."""
+            so_far(more)
+            shutil.copyfile(tmp, tmp + ".now")
+            _put(tmp + ".now", path)
+        each = _every_title()
+        if whole:
+            o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
         for topic in todo:
             # (what choosing the sentences of the words touched so far will take is counted in: it is most of the work)
             if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:
@@ -1171,11 +1188,8 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                 o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,?,?,?,'',?)",
                           (topic, t["kind"], t["name"], name, n, fp, t["stamp"], used))
             o.execute("RELEASE a_title")
-            if _every_title():
-                so_far(topic != todo[-1])
-                o.commit()
-                shutil.copyfile(tmp, tmp + ".now")
-                _put(tmp + ".now", path)
+            if each:
+                as_it_is(topic != todo[-1])
         for topic, used in o.execute("SELECT topic, used FROM title").fetchall():
             now = 0 if wordpack.shelf_left_out(choice, topic) else 1
             if now != used or (have.get(topic) and have[topic][4] != now):
@@ -1185,17 +1199,16 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                 if topic not in changed:
                     changed.append(topic)
         began = time.monotonic()
-        rest = _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")}, began + STEP)
-        if len(touched) - len(rest) >= 200:
-            _A_WORD[0] = (time.monotonic() - began) / (len(touched) - len(rest))
-        touched, left = rest, left or bool(rest)
-        _say_shelf(o, choice)
-        if whole:
-            o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
+        names, asked, end = {t: r for t, r in o.execute("SELECT topic, title FROM title")}, len(touched), began + STEP
+        while True:
+            touched = _choose_again(deck, o, touched, names, min(end, time.monotonic() + STEP_APP) if each else end)
+            if not each or not touched or time.monotonic() > end:
+                break
+            as_it_is(left)
+        if asked - len(touched) >= 200:
+            _A_WORD[0] = (time.monotonic() - began) / (asked - len(touched))
+        left = left or bool(touched)
         so_far(left)
-        keep_cuts()
-        o.execute("INSERT OR REPLACE INTO meta VALUES ('votes', (SELECT TOTAL(n) FROM vote))")
-        o.commit()
         o.close()
         o = None
         _put(tmp, path)

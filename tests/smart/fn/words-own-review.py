@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """WHAT A REVIEW OF THE MODULAR DECKS FOUND (2027-01-02; lib/wordown.py, a0.8.11), each fault by the number it has there.
 The deck is fn/words-own-file.py's: Italian glossed in English, a book and two videos on its shelf."""
+import contextlib
 import errno
 import json
 import os
@@ -384,6 +385,34 @@ def _(t, me):
     many = keys | {"zz%d" % n for n in range(120)}
     rest = wordown._choose_again(deck, o, many, {}, time.monotonic() - 1)
     t.eq(len(rest), len(many) - 50, "past its time it stops, and says what is left")
+
+
+@test("8: in the app what was chosen is put in place every two seconds of it, so stops that come often never begin it again")
+@on(Deck)
+def _(t, me):
+    import appmode
+    me.build().close()
+    real, calls = wordown._choose_again, []
+
+    def one(deck, o, keys, titles, until=None):
+        calls.append((len(keys), until - time.monotonic()))
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        some = set(sorted(keys)[:1])
+        real(deck, o, some, titles)
+        return set(keys) - some
+    with patch.object(appmode, "on", lambda: True), patch.object(wordown, "_choose_again", one), me.look.raises(KeyboardInterrupt, ""):
+        wordown.refresh("it", "en")
+    t.ok(0 < calls[0][1] <= 2, "two seconds at a time", calls)
+    got = me.own()
+    t.ok(got, "the sentences of the first word are in the deck")
+    with contextlib.closing(wordown._open("it", "en")) as c:
+        m = dict(c.execute("SELECT key, value FROM meta"))
+    t.ok({"inside", "votes", "shelf"} <= set(m), "with all that its readers ask of the file", sorted(m))
+    del calls[:]
+    with patch.object(wordown, "_choose_again", lambda *a: calls.append(len(a[2])) or real(*a)):
+        wordown.refresh("it", "en")
+    t.ok(calls and got < me.own(), "and the next start goes on from there")
 
 
 @test("8: the app's second process is told that it works for the app")

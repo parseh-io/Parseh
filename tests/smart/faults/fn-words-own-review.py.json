@@ -223,8 +223,8 @@
   "in": "fn/words-own-review.py",
   "test": "8: in the app each title is put in place as it is read, so a stop costs one",
   "file": "lib/wordown.py",
-  "from": "            if _every_title():\n                so_far",
-  "to": "            if False:\n                so_far",
+  "from": "            if each:\n                as_it_is(",
+  "to": "            if False:\n                as_it_is(",
   "reddens": [
    "the two read are kept"
   ]
@@ -397,6 +397,36 @@
   "to": "",
   "reddens": [
    "it puts each title in place"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: in the app what was chosen is put in place every two seconds of it, so stops that come often never begin it again",
+  "file": "lib/wordown.py",
+  "from": "min(end, time.monotonic() + STEP_APP) if each else end)",
+  "to": "end)",
+  "reddens": [
+   "two seconds at a time"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: in the app what was chosen is put in place every two seconds of it, so stops that come often never begin it again",
+  "file": "lib/wordown.py",
+  "from": "            as_it_is(left)\n",
+  "to": "            pass\n",
+  "reddens": [
+   "the sentences of the first word are in the deck"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: in the app what was chosen is put in place every two seconds of it, so stops that come often never begin it again",
+  "file": "lib/wordown.py",
+  "from": "        if whole:\n            o.execute(\"INSERT OR REPLACE INTO meta VALUES ('inside', ?)\", (str(sum(deck.inside.values())),))\n",
+  "to": "",
+  "reddens": [
+   "with all that its readers ask of the file"
   ]
  }
 ]
