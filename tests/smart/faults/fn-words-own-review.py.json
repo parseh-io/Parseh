@@ -667,5 +667,16 @@
   "reddens": [
    "a pack that comes goes on"
   ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: stopped again and again, each time sooner than one title takes, the reading comes to its end, the same as unbroken",
+  "file": "lib/wordown.py",
+  "from": "wordgen._script(x) == wordgen._script(src[at]) and ",
+  "to": "",
+  "reddens": [
+   "and the small title is asked while the long one is still being read",
+   "there are sentences to compare"
+  ]
  }
 ]

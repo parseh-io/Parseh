@@ -3978,6 +3978,21 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   (`wordsense.assign`, as in the builder). Where no meaning is named, the sentence is kept and says no meaning. For a
   gloss language written without spaces (Chinese, Japanese) and no dictionary here, the pack's own translations are
   looked for inside the gloss, the longest first (`_meaning_uncut`); two words that both fit leave it without one.
+  Three things keep a wrong one out. **A meaning with too little behind it is not said** (`Deck.given`, `WEAK_MEANING` =
+  5): one that no line of the word's dictionary names, that five of the pack's sentences or fewer give, and that fewer
+  than half of the word's sentences hold; the sentence is kept and says no meaning. An entry written for the word is
+  enough, and a pack whose dictionary names few meanings is not judged so. The pack keeps the meaning and its own
+  sentences (this is not `wordsense.RULE_SORT_DICTIONARY_ONLY`, which stays off), and the votes the glosser hears are as
+  before. **A form two words share** is not asked as the word whose meaning only the sentences gave, where the dictionary
+  gives that meaning to the other (`named_for_another`). **One character beside one the pack does not know**, in a
+  language without spaces and with no dictionary here, is not asked (`torn`: 風 in
+  兜風), unless the script changes there (猫が).
+  *The measure* (2027-01-02: made books of 700 public pairs, Hindi, Chinese and Japanese with English; no sentence model,
+  no analyzer; three sets, every row where the two differ read blind). Wrong rows with the book inside the pack, as before
+  a0.8.11, and now, with a dictionary / without, on the third set, which no rule was made from: zh-en 37 to 29 / 42 to 28,
+  en-hi 27 to 12 / 27 to 7, en-zh 17 to 17 / 19 to 22, en-ja 38 to 32 / 42 to 21, **hi-en 13 to 25 / 13 to 26**. Hindi's
+  are grammar words (कितना "how" where it is "how many", नहीं, कोई, को, से, a helping verb) whose meaning has much behind
+  it in the pack: open. The rules cost three to five right meanings for each wrong row they take.
 - **Two tables every base carries for it** (`_Builder.beside_rows`, a0.8.11): `also(form, word)`, another word the
   dictionary gives for a form, and `phrase(form, keys)`, the set phrases of the dictionary and what they mean: the
   words inside one ("at once", "black sheep") are not asked there as themselves. A pack without them is read all the

@@ -85,6 +85,113 @@ def _(t, me):
     t.eq(row["missing"], len(lacks), "and the row counts them")
 
 
+@test("your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is")
+@on(Deck)
+def _(t, me):
+    c = me.joined()
+    at, key = "chunk:%s:1" % SF.BOOK[0], "gatto"
+    cols = [r[1] for r in c.execute("PRAGMA main.table_info(sent)")]
+    base, made = open(wordpack.path_for("it", "en"), "rb").read(), []
+
+    def said(n, holds, of, sql=(), dictionary=-1):
+        """What the book's sentence says "gatto" is, where `n` of the pack's sentences give "cat", and `holds` of the `of`
+        it kept."""
+        with open(wordpack.path_for("it", "en"), "wb") as f:
+            f.write(base)
+        with sqlite3.connect(wordpack.path_for("it", "en")) as p:
+            p.execute("UPDATE trans SET n = ?, dict_sense = ? WHERE key = ? AND trans = 'cat'", (n, dictionary, key))
+            one = p.execute("SELECT * FROM sent WHERE source != 3 LIMIT 1").fetchone()
+            p.execute("DELETE FROM sent WHERE key = ?", (key,))
+            for i in range(of):
+                row = dict(zip(cols, one), id=900000 + i, key=key, trans="cat" if i < holds else "", source=1,
+                           src="Frase numero %d." % i, dst="Sentence number %d." % i, ref="made:%d" % i)
+                p.execute("INSERT INTO sent (%s) VALUES (%s)" % (", ".join(row), ", ".join("?" * len(row))), tuple(row.values()))
+            for q in sql:
+                p.execute(q)
+            made.append(1)              # (a pack is another by the time it was built, not by what its rows say)
+            p.execute("INSERT OR REPLACE INTO meta VALUES ('built', ?)", ("2027-01-01 00:%02d" % len(made),))
+        p.close()
+        wordown.refresh("it", "en")
+        c = me.open()
+        r = c.execute("SELECT trans, hit FROM sent WHERE key = ? AND ref = ?", (key, at)).fetchone()
+        return tuple(r or ("gone", "")), dict(c.execute("SELECT trans, n FROM own.vote WHERE key = ?", (key,)))
+
+    some = wordown.WEAK_MEANING
+    got, votes = said(some, 2, 5)
+    t.eq(got, ("", ""), "no dictionary names it, five sentences give it, two of the word's five hold it: the sentence is kept and says no meaning")
+    t.ok(votes.get("cat", 0) >= 1, "what the book's gloss says is still counted")
+    t.eq(said(some, 2, 5, dictionary=0)[0][0], "cat", "the dictionary names it: said, with the same sentences")
+    t.eq(said(some + 1, 2, 5)[0][0], "cat", "one sentence more gives it: said")
+    t.eq(said(some, 3, 6)[0][0], "cat", "half of the word's sentences hold it: said")
+    t.eq(said(some, 2, 5, ["UPDATE meaning SET kind = 'written' WHERE key = 'gatto' AND trans = 'cat'"])[0][0], "cat",
+         "an entry written for the word names it: said")
+    t.eq(said(some, 2, 5, ["UPDATE trans SET dict_sense = -1"])[0][0], "cat", "a dictionary that names no meaning in the pack has nothing against it: said")
+    with patch.object(wordown, "WEAK_MEANING", 0):
+        t.eq(said(1, 0, 5)[0][0], "cat", "and with the rule off, whatever is behind it")
+
+
+@test("your books beside a pack: a form two words share is not asked as the one whose meaning only the sentences gave")
+@on(Deck)
+def _(t, me):
+    me.joined()
+    at, path = "chunk:%s:1" % SF.BOOK[0], wordpack.path_for("it", "en")
+    base, made = open(path, "rb").read(), []
+
+    def there(mine, other, shared=True):
+        """Has "gatto" the book's sentence, whose gloss says "cat": `mine` and `other` are the dictionary's line that names
+        "cat" for it and for "cane", of which "gatto" is made a form too (-1: none, the sentences alone gave it)."""
+        with open(path, "wb") as f:
+            f.write(base)
+        with sqlite3.connect(path) as p:
+            p.execute("UPDATE trans SET n = 50, dict_sense = ? WHERE key = 'gatto' AND trans = 'cat'", (mine,))
+            p.execute("UPDATE trans SET trans = 'cat', shown = 'cat', dict_sense = ? WHERE key = 'cane' AND trans = 'dog'", (other,))
+            p.execute("DELETE FROM also WHERE form = 'gatto'")
+            if shared:
+                p.execute("INSERT INTO also VALUES ('gatto', 'cane')")
+            made.append(1)
+            p.execute("INSERT OR REPLACE INTO meta VALUES ('built', ?)", ("2027-01-02 00:%02d" % len(made),))
+        p.close()
+        wordown.refresh("it", "en")
+        return me.open().execute("SELECT 1 FROM sent WHERE key = 'gatto' AND ref = ?", (at,)).fetchone() is not None
+
+    t.ok(not there(-1, 0), "the dictionary gives the meaning to the other word alone: the sentence is the other's")
+    t.ok(there(0, 0), "it gives it to this word too: the sentence stays")
+    t.ok(there(-1, -1), "it gives it to neither: the sentence stays")
+    t.ok(there(-1, 0, shared=False), "the form is this word's alone: the sentence stays")
+
+
+@test("your books beside a pack: with no dictionary to cut a text without spaces, one character beside an unknown one is no word")
+@on(Deck)
+def _(t, me):
+    me.corpus("zh", "en", [("%s%s的风很%s。" % (w, p, a), "%s the wind %s is very %s." % (d, q, x)) for w, d in (("今天", "Today"), ("昨天", "Yesterday"), ("晚上", "At night"))
+                           for p, q in (("外面", "outside"), ("这里", "here"), ("山上", "on the hill"), ("海边", "by the sea"))
+                           for a, x in (("大", "strong"), ("冷", "cold"), ("小", "light"), ("热", "hot"), ("好", "nice"))])
+    me.dictionary("zh", [(i, w, pos, g, []) for i, (w, pos, g) in enumerate((
+        ("风", "noun", "wind"), ("大", "adj", "strong"), ("冷", "adj", "cold"), ("小", "adj", "light"), ("热", "adj", "hot"), ("好", "adj", "nice"),
+        ("今天", "noun", "today"), ("昨天", "noun", "yesterday"), ("晚上", "noun", "night"), ("外面", "noun", "outside"), ("这里", "noun", "here"),
+        ("山上", "noun", "hill"), ("海边", "noun", "seaside"), ("很", "adv", "very"), ("的", "particle", "of", )), 1)])
+    wordpack.build("zh", "en", say=lambda *_a: None, sentence_model=False)
+    with sqlite3.connect(wordpack.path_for("zh", "en")) as p:       # (a pack so small names few of its sentences' words)
+        have = {f for (f,) in p.execute("SELECT form FROM form UNION SELECT form FROM leftout")}
+        p.executemany("INSERT INTO leftout (form, why) VALUES (?, 'rare')", [(f,) for f in ("今天", "很", "的", "大", "好") if f not in have])
+    p.close()
+    d = SF.video(me.dirs["videos"], "cinese", "Un film", [("今天这里兜风很好。", "Going for a drive here is very nice today."), ("今天这里的风大。", "The wind here is strong today.")])
+    p = Path(d) / "video.json"
+    p.write_text(json.dumps(dict(json.loads(p.read_text(encoding="utf-8")), language="zh")), encoding="utf-8")
+
+    def rows():
+        wordown.refresh("zh", "en")
+        with sqlite3.connect(wordown.path_for("zh", "en")) as o:
+            got = {(k, src) for k, src in o.execute("SELECT key, src FROM sent WHERE source = 3")}
+        o.close()
+        return got
+    me.put(patch.object(lookup, "DICT_DIR", os.path.join(me.tmp, "none")))
+    got = rows()
+    t.ok(("风", "今天这里的风大。") in got, "风 beside characters the pack knows is asked", got)
+    t.ok(("风", "今天这里兜风很好。") not in got, "风 in 兜风, \"a drive\", is not: nothing here knows 兜", got)
+    t.ok(("这里", "今天这里兜风很好。") in got, "a word of two characters beside it is", got)
+
+
 @test("your books beside a pack: a meaning changed is read again alone, and the sentence follows it")
 @on(Deck)
 def _(t, me):

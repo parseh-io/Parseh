@@ -254,5 +254,145 @@
   "reddens": [
    "nor is one left where there is nothing to read"
   ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "            s[\"trans\"], s[\"hit\"] = self.given(w.key, s[\"dst\"])",
+  "to": "            s[\"trans\"], s[\"hit\"] = self.meaning(w.key, s[\"dst\"])",
+  "reddens": [
+   "no dictionary names it, five sentences give it, two of the word's five hold it: the sentence is kept and says no meaning"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "for t in self.translations(key) if t.dict_sense < 0 and t.n <= WEAK_MEANING}",
+  "to": "for t in self.translations(key) if t.n <= WEAK_MEANING}",
+  "reddens": [
+   "the dictionary names it: said, with the same sentences"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "t.dict_sense < 0 and t.n <= WEAK_MEANING}",
+  "to": "t.dict_sense < 0}",
+  "reddens": [
+   "one sentence more gives it: said"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "if of.get(t, 0) * 2 < sum(of.values())}",
+  "to": "if of.get(t, 0) * 2 <= sum(of.values())}",
+  "reddens": [
+   "half of the word's sentences hold it: said"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "AND kind IN ('written', 'name')",
+  "to": "AND kind IN ('name')",
+  "reddens": [
+   "an entry written for the word names it: said"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "if trans and self.dict_names and trans in self.weak(key):",
+  "to": "if trans and trans in self.weak(key):",
+  "reddens": [
+   "a dictionary that names no meaning in the pack has nothing against it: said"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning with too little behind it is not said of a book's sentence, and one with enough is",
+  "file": "lib/wordown.py",
+  "from": "for t in (self.meaning(w.key, s[\"dst\"])[0] for s in chunks) if t)",
+  "to": "for t in (self.given(w.key, s[\"dst\"])[0] for s in chunks) if t)",
+  "reddens": [
+   "what the book's gloss says is still counted"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a form two words share is not asked as the one whose meaning only the sentences gave",
+  "file": "lib/wordown.py",
+  "from": "return \"another word's form\" if not sure and self.named_for_another(key, form, trans) else \"\"",
+  "to": "return \"\"",
+  "reddens": [
+   "the dictionary gives the meaning to the other word alone: the sentence is the other's"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a form two words share is not asked as the one whose meaning only the sentences gave",
+  "file": "lib/wordown.py",
+  "from": "if \"also\" not in self.tables or named(key):",
+  "to": "if \"also\" not in self.tables:",
+  "reddens": [
+   "it gives it to this word too: the sentence stays"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a form two words share is not asked as the one whose meaning only the sentences gave",
+  "file": "lib/wordown.py",
+  "from": "return any(t.trans == trans and t.dict_sense >= 0 for t in self.translations(k))",
+  "to": "return any(t.trans == trans and (t.dict_sense >= 0 or k != key) for t in self.translations(k))",
+  "reddens": [
+   "it gives it to neither: the sentence stays"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a form two words share is not asked as the one whose meaning only the sentences gave",
+  "file": "lib/wordown.py",
+  "from": "if not sure and self.named_for_another(key, form, trans) else \"\"",
+  "to": "if any(k != key and any(t.trans == trans and t.dict_sense >= 0 for t in self.translations(k)) for (k,) in self.c.execute(\"SELECT key FROM main.word\")) and not any(t.trans == trans and t.dict_sense >= 0 for t in self.translations(key)) else \"\"",
+  "reddens": [
+   "the form is this word's alone: the sentence stays"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: with no dictionary to cut a text without spaces, one character beside an unknown one is no word",
+  "file": "lib/wordown.py",
+  "from": "or self.torn(s[\"src\"], s[\"at\"], s[\"len\"]):",
+  "to": "or False:",
+  "reddens": [
+   "风 in 兜风, \"a drive\", is not: nothing here knows 兜"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: with no dictionary to cut a text without spaces, one character beside an unknown one is no word",
+  "file": "lib/wordown.py",
+  "from": "if n != 1 or self.L.spaced or self.dict_here:\n            return False",
+  "to": "if n != 1 or self.L.spaced or self.dict_here:\n            return n != 1",
+  "reddens": [
+   "a word of two characters beside it is"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: with no dictionary to cut a text without spaces, one character beside an unknown one is no word",
+  "file": "lib/wordown.py",
+  "from": "and not self._letters.issuperset(self.fold(x))\n",
+  "to": "\n",
+  "reddens": [
+   "风 beside characters the pack knows is asked"
+  ]
  }
 ]
