@@ -26,8 +26,10 @@ journey('books: each gets its reader on a device, after an older Parseh and afte
   await t.until('after a stop, every book has one again', () => !without().length && all.every(b => when(dev.tree, b) > before));
   await t.open('/m/books/');
   t.eq(await t.page.evaluate(() => [...document.querySelectorAll('.m-book.m-off')].map(c => c.textContent)), [], 'the shelf has none that cannot be opened');
-  // (this tree lies outside the checkout, so a reader built in it climbs to the checkout's lib/ as no installed one does: tests/mobile_harness.py built_reader)
-  const two = [all[0], 'italian/mini-it'], climb = new RegExp('(?:\\.\\./)+' + ROOT.replace(/^\/|\/$/g, '') + '/', 'g');
+  // (this tree lies outside the checkout, so a reader built in it climbs to the checkout's lib/ as no installed one does: tests/mobile_harness.py
+  // built_reader; the climb stops at the first folder the two share, so only the end of the checkout's address is sure to be in it)
+  const end = ROOT.split('/').filter(Boolean).reduce((s, part) => (s && `(?:${s})?`) + part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/', '');
+  const two = [all[0], 'italian/mini-it'], climb = new RegExp('(?:\\.\\./)+' + end, 'g');
   for (const b of two) { const p = `${dev.tree}/root/books/${b}/reader/index.html`; await Deno.writeTextFile(p, (await Deno.readTextFile(p)).replace(climb, '/')); }
   for (const b of two) {
     await t.open(`/books/${b}/reader/`);

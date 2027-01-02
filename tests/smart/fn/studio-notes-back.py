@@ -17,7 +17,7 @@ def into(root):
     """A bundle goes into this shelf: the one it would go into by itself was fixed when bundle.py was read."""
     import bundle
     install, inspect = bundle.install, bundle.inspect
-    return mock.patch.multiple(bundle, install=lambda data, replace=False, root=str(root), as_name=None: install(data, replace, root, as_name),
+    return mock.patch.multiple(bundle, install=lambda data, replace=False, root=str(root), as_name=None, **kw: install(data, replace, root, as_name, **kw),
                                inspect=lambda data, root=str(root): inspect(data, root))
 
 

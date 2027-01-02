@@ -217,7 +217,7 @@ TABLE = {
     'test_words_machine.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_meanings.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_no_dictionary_shelf.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
-    'test_words_own_first.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
+    'test_words_own_first.py': ('full', 'starts three Parseh of its own on one folder'),
     'test_words_own_sentences.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_pictures.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_words_pieces_page.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),

@@ -70,8 +70,8 @@ try {
   const way = page.locator('#study-stage .ex-option:visible, #btn-show:visible').first();
   await way.waitFor({timeout: 15000});
   await way.tap();
-  const check = page.locator('#btn-check:visible:enabled');
-  if (await check.count() || !await page.locator('#btn-origin:enabled').count()) await check.tap({timeout: 15000});
+  const checkButton = page.locator('#btn-check:visible:enabled');
+  if (await checkButton.count() || !await page.locator('#btn-origin:enabled').count()) await checkButton.tap({timeout: 15000});
   await page.waitForSelector('#btn-origin:enabled', {timeout: 15000});
   await page.locator('#btn-origin').tap();
   await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog],.wd-sheet,.dk-sheet')].some(x => x.offsetParent && /Un film nuovo/.test(x.textContent)), null, {timeout: 10000});

@@ -93,7 +93,7 @@ for st in {serve.studio.store}:
     st.LIB = tmp / "library"
 serve.studio.decks.set_dir(tmp / "exercises")
 _install, _inspect = bundle.install, bundle.inspect
-bundle.install = lambda data, replace=False, root=str(SHELF): _install(data, replace, root)
+bundle.install = lambda data, replace=False, root=str(SHELF), **kw: _install(data, replace, root, **kw)
 bundle.inspect = lambda data, root=str(SHELF): _inspect(data, root)
 serve.Handler._write_library = lambda self: {"ok": True}
 serve.Handler.log_request = lambda self, *a, **k: None
