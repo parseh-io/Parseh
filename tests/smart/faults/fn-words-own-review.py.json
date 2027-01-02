@@ -469,5 +469,25 @@
   "reddens": [
    "the forty cut before the stop are not cut again"
   ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: stopped again and again, each time sooner than one title takes, the reading comes to its end, the same as unbroken",
+  "file": "lib/wordown.py",
+  "from": "                if each and anew and not deck.L.spaced:\n                    cut_ahead(items)\n",
+  "to": "",
+  "reddens": [
+   "it comes to its end, in more than a few starts"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: stopped again and again, each time sooner than one title takes, the reading comes to its end, the same as unbroken",
+  "file": "lib/wordown.py",
+  "from": "        later = len(todo) if touched and not whole else 0\n",
+  "to": "        later = 0\n",
+  "reddens": [
+   "and the small title is asked while the long one is still being read"
+  ]
  }
 ]

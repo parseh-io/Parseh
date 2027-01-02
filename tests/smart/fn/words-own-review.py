@@ -90,17 +90,31 @@ class Deck(W.Tree):
             return "%s: %s" % (type(e).__name__, e)
 
     def japanese(self, n):
-        """A Japanese pack, and a video of `n` chunks; no dictionary."""
+        """A Japanese pack built with a dictionary, which is then not here any more, and a video of `n` chunks."""
         import test_wordpack as TP
         import corpus
-        TP.make_corpus(corpus.path_for("ja", "en"), "ja", [("猫が庭で寝ている。", "The cat is sleeping in the garden."), ("犬が庭を走る。", "The dog runs in the garden.")] * 6)
-        d = Path(self.dirs["videos"], "japanese", "vja")
-        d.mkdir(parents=True)
-        (d / "video.json").write_text(json.dumps({"id": "vja", "title": "Ja", "language": "ja", "gloss": "en"}), encoding="utf-8")
-        (d / "annotations.json").write_text(json.dumps({"video": "vja", "segments": [{"start": i, "chunks": [
-            {"fa": "猫と犬が庭に%d匹いる。" % i, "en": "%d cats and dogs are in the garden." % i}]} for i in range(n)]}), encoding="utf-8")
+        what = [("本", "book"), ("水", "water"), ("花", "flower"), ("木", "tree"), ("魚", "fish"), ("鳥", "bird")]
+        where = [("庭", "garden"), ("家", "house"), ("町", "town"), ("駅", "station")]
+        self.words = [("猫", "cat"), ("犬", "dog")] + what + where
+        self.dictionary("ja", [(i, w, "noun", en, []) for i, (w, en) in enumerate(self.words, 1)])
+        TP.make_corpus(corpus.path_for("ja", "en"), "ja", [
+            ("%sと%sが%sにある。" % (a, b, p), "A %s and a %s are in the %s." % (x, y, q))
+            for a, x in what + [("猫", "cat"), ("犬", "dog")] for b, y in what if a != b for p, q in where])
         self.build("ja", "en").close()
         self.put(patch.object(lookup, "DICT_DIR", os.path.join(self.tmp, "none")))
+        with sqlite3.connect(wordpack.path_for("ja", "en")) as c:
+            have = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.t.ok({"猫", "犬", "庭"} <= have, "(the pack made for the test has its words)", sorted(have))
+        both = [(a, b, p) for a in self.words[:2] + what for p in where for b in what if a != b]
+        self.japanese_video("vja", [("%sと%sが%sに%d匹いる。" % (a[0], b[0], p[0], i), "There are %d: a %s and a %s, in the %s." % (i, a[1], b[1], p[1]))
+                                    for i, (a, b, p) in ((i, both[i % len(both)]) for i in range(n))])
+
+    def japanese_video(self, vid, rows):
+        d = Path(self.dirs["videos"], "japanese", vid)
+        d.mkdir(parents=True)
+        (d / "video.json").write_text(json.dumps({"id": vid, "title": vid, "language": "ja", "gloss": "en"}), encoding="utf-8")
+        (d / "annotations.json").write_text(json.dumps({"video": vid, "segments": [
+            {"start": i, "chunks": [{"fa": a, "en": b}]} for i, (a, b) in enumerate(rows)]}), encoding="utf-8")
 
     def rows(self):
         return {x["topic"]: x for x in wordown.state("it", "en")["titles"]}
@@ -474,7 +488,7 @@ def _(t, me):
     real, cut, stop = wordgen.build_pieces, [], [45]
 
     def piece(c, code, text, **kw):
-        if text.startswith("猫と犬"):
+        if "匹いる" in text:
             cut.append(text)
             if len(cut) == stop[0]:
                 raise KeyboardInterrupt
@@ -494,6 +508,52 @@ def _(t, me):
     wordown.refresh("ja", "en")
     with contextlib.closing(wordown._open("ja", "en")) as c:
         t.eq(c.execute("SELECT topic, place, src, words FROM chunk ORDER BY id").fetchall(), got, "as it is when read in one go")
+
+
+@test("8: stopped again and again, each time sooner than one title takes, the reading comes to its end, the same as unbroken")
+@on(Deck)
+def _(t, me):
+    import appmode
+    me.japanese(200)
+    me.japanese_video("va", [("猫が家に一匹いる。", "There is a cat in the house.")])
+    real, choose, work = wordgen.build_pieces, wordown._choose_again, [0]
+
+    def spend():
+        """A text cut, or a word's sentences chosen: a start is ended by the system after 30 of them."""
+        work[0] += 1
+        if work[0] > 30:
+            raise KeyboardInterrupt
+
+    def one(deck, o, keys, titles, until=None):
+        spend()
+        some = set(sorted(keys)[:1])
+        choose(deck, o, some, titles)
+        return set(keys) - some
+
+    def everything():
+        with contextlib.closing(wordown._open("ja", "en")) as c:
+            return [c.execute(q).fetchall() for q in (
+                "SELECT topic, chunks, print, why, used FROM title ORDER BY topic", "SELECT topic, place, src, words FROM chunk ORDER BY topic, id",
+                "SELECT key, ref, trans, src, dst, form, at FROM sent ORDER BY key, ref", "SELECT * FROM vote ORDER BY key, trans",
+                "SELECT * FROM topic ORDER BY key, topic", "SELECT * FROM more ORDER BY key", "SELECT COUNT(*) FROM tochoose")]
+    starts, asked = 0, []
+    with patch.object(appmode, "on", lambda: True), patch.object(wordown, "STEP_APP", -1), patch.object(
+            wordgen, "build_pieces", lambda *a, **k: spend() or real(*a, **k)), patch.object(wordown, "_choose_again", one):
+        while starts < 40:
+            starts, work[0] = starts + 1, 0
+            try:
+                wordown.refresh("ja", "en")
+                break
+            except KeyboardInterrupt:
+                with contextlib.closing(wordown._open("ja", "en")) as c:
+                    asked.append([c.execute("SELECT COUNT(*) FROM sent WHERE ref LIKE ?", ("chunk:%s:%%" % v,)).fetchone()[0] for v in ("va", "vja")])
+    t.ok(6 < starts < 40, "it comes to its end, in more than a few starts", starts)
+    t.ok([1 for small, big in asked if small and not big], "and the small title is asked while the long one is still being read", asked)
+    got = everything()
+    os.remove(wordown.path_for("ja", "en"))
+    wordown.refresh("ja", "en")
+    t.ok(len(got[2]) > 20, "there are sentences to compare", len(got[2]))
+    t.eq(got, everything(), "with the same rows as in one go")
 
 
 @test("8: the app's second process is told that it works for the app")
