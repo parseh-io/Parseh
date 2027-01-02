@@ -762,6 +762,34 @@ def _may_peel(form, affixes):
     return [affixes[i] for i in sorted(at)]
 
 
+_MOST_OFF = {}
+
+
+def _most_off(affixes, steps):
+    """{an ending: the most of a word's own letters that the routes beginning with it take off in `steps` steps}, or None
+    where a rule touches the word's beginning, and for a long list (each rule is held against every other; Turkish, which is
+    written with spaces, has six thousand): what is before those letters is left as it was in every form they try
+    (_greedy).  An ending taken off after another counts only what it takes beyond the letters the first one put on."""
+    got = _MOST_OFF.get(id(affixes))
+    if got is None or got[0] is not affixes or got[1:3] != (len(affixes), steps):
+        def after(put, left):
+            most = 0
+            for r in affixes if left else ():
+                off, add = r.get("suffix") or "", r.get("add") or ""
+                if off and (off.endswith(put) or put.endswith(off)):
+                    beyond = max(0, len(off) - len(put))
+                    most = max(most, beyond + after(put[:max(0, len(put) - len(off))] + add, left - 1))
+            return most
+        out = None if len(affixes) > 200 or any(r.get("prefix") or r.get("front") for r in affixes) else {}
+        for r in affixes if out is not None and steps else ():
+            off = r.get("suffix") or ""
+            out[off] = max(out.get(off, 0), len(off) + after(r.get("add") or "", steps - 1))
+        if len(_MOST_OFF) > 64:
+            _MOST_OFF.clear()
+        got = _MOST_OFF[id(affixes)] = (affixes, len(affixes), steps, out)
+    return got[3]
+
+
 def _letters(stem):
     """How long a stem is for a rule's `min_stem_length`: as the TEXT wrote it.  The nuqta the dictionary's spelling
     adds (_folded_variants: जातें tried as ज़ातें) is not counted, so ज़ात keeps the three letters of जात and is no
@@ -795,6 +823,11 @@ def _took(path, why):
     said = ", then ".join(p or "an ending taken off" for p in path) \
         or "an ending taken off"
     return said if why == "as written" else "%s (%s)" % (said, why)
+
+
+def _peels(L):
+    """How many affixes a route of this language may take off."""
+    return min(3, int(rules(L).get("max_peel") or MAX_PEEL))
 
 
 Route = collections.namedtuple("Route", "form how kind rule base")
@@ -852,7 +885,7 @@ def _routes(word, L, depths=None):
     # its spelling, and the affixes taken off since, in order
     frontier = [(f, w, [], 0, None) for f, w, _k in base]
     # a variety's rules may ask for one step more (ar.mor: ما + ك… + ش), never more than three
-    for _step in range(min(3, int(rules(L).get("max_peel") or MAX_PEEL))):
+    for _step in range(_peels(L)):
         if not affixes or len(out) >= MAX_ROUTES:
             break
         nxt = []
@@ -1097,6 +1130,29 @@ def twin_entries(c, form):
         return {}
     return {r[0]: r[1] for r in c.execute("SELECT id, headword FROM entry WHERE headword IN (%s) ORDER BY id"
                                           % ",".join("?" * len(tries)), tries)}
+
+
+@functools.lru_cache(maxsize=16384)
+def _twin_char(ch):
+    """(the spellings of a character where the word it is in writes no traditional one, and where it does, whether it is
+    itself a traditional one): what _twin_spellings asks of each."""
+    import words
+    both = (ch,) + tuple(words.zh_back_chars().get(ch, ()))
+    return both, both if words.zh_simple_only(ch) else (ch,), words.zh_twin(ch) != ch
+
+
+def _twin_lengths(c, run):
+    """The lengths of the pieces at the start of `run` that are the simplified spelling of a headword: twin_entries asked
+    once for all of them, each piece's spellings made from those of the piece before it (_twin_spellings)."""
+    tries, simple, some, mixed = [], [""], [""], False
+    for j, ch in enumerate(run, 1):
+        every, only, trad = _twin_char(ch)
+        mixed = mixed or trad
+        simple = [] if mixed else [o + x for o in simple for x in every][:TWIN_TRIES]
+        some = [o + x for o in some for x in only][:TWIN_TRIES]
+        tries += [o for o in (some if mixed else simple) if o != run[:j]]
+    return {len(h) for (h,) in c.execute("SELECT headword FROM entry WHERE headword IN (%s)"
+                                         % ",".join("?" * len(tries)), tries)} if tries else ()
 
 
 def traditional(code, word):
@@ -1694,10 +1750,31 @@ def _sound_code(c):
     return _KEY_OF.get(id(c)) or _code_of(c)
 
 
-def _known(c, form):
-    """Is this string in the dictionary at all?  One indexed row, no columns."""
-    return c.execute("SELECT 1 FROM form WHERE form = ? LIMIT 1",
-                     (form,)).fetchone() is not None or bool(twin_entries(c, form))
+def _listed(c, form, none=""):
+    """Is this string a form of the dictionary, as it is written?  One indexed row, no columns -- and not asked where
+    `none` (_no_form) begins it."""
+    return not (none and form.startswith(none)) and \
+        c.execute("SELECT 1 FROM form WHERE form = ? LIMIT 1", (form,)).fetchone() is not None
+
+
+def _known(c, form, none=""):
+    """Is this string in the dictionary at all, by its traditional spelling too?"""
+    return _listed(c, form, none) or bool(twin_entries(c, form))
+
+
+def _no_form(c, run):
+    """The shortest beginning of `run` that no form of the dictionary begins with, "" where one begins with all of it.
+
+    TWO ROWS ANSWER FOR EVERY PIECE OF A RUN.  In the order of the index the forms that share the most with `run` stand
+    right beside where it would be, so what its two neighbours share with it is the most that any form does; and a form
+    that begins with what is given back is in no dictionary, however it was made (a piece of the run, or one with an ending
+    taken off and another put on).  Cutting a text asked each of them by itself, a hundred questions a sentence, nearly all
+    for pieces far longer than any word there (a0.8.11: 3.6 million for a book of 3,000 chunks)."""
+    k = 0
+    for near in c.execute("SELECT (SELECT form FROM form WHERE form >= ? ORDER BY form LIMIT 1), "
+                          "(SELECT form FROM form WHERE form < ? ORDER BY form DESC LIMIT 1)", (run, run)).fetchone():
+        k = max(k, len(os.path.commonprefix((run, near or ""))))
+    return run[:k + 1] if k < len(run) else ""
 
 
 def known(code, form):
@@ -1716,7 +1793,7 @@ def _only_name(c, form):
     return bool(pos) and all(p == "name" for p in pos)
 
 
-def _is_word(c, piece, L):
+def _is_word(c, piece, L, none=""):
     """Could this run of characters be a word?
 
     Not merely "is it a headword": a word the reader meets is usually
@@ -1728,11 +1805,11 @@ def _is_word(c, piece, L):
 
     Every route is an indexed lookup on one column, and the rules are a few
     dozen, so a chunk costs a few thousand of them -- milliseconds, once,
-    behind a click.
+    behind a click.  `none`: what no form of the dictionary begins with (_no_form), where the caller knows it.
     """
     for form, _why, _kind, rule, _base in _routes(piece, L):
         if (_route_hits(c, form, rule) if (rule or {}).get("pos")
-                else _known(c, form)):
+                else _known(c, form, none)):
             return True
     return False
 
@@ -1945,6 +2022,15 @@ def cut_name(word):
 def _greedy(c, text, L, longest=None, most=MAX_PIECES):
     """Longest match, left to right (above), of at most `longest` characters a piece."""
     out, i, n = [], 0, len(text)
+    R = rules(L)
+    affixes = R.get("affixes") or []
+    # where the text is written as the dictionary writes (no case, no mark, no other script to turn: _folded_variants), a
+    # piece with none of the language's endings on it has one route, itself; and one with an ending is no word where what
+    # every route leaves of it (_most_off) already begins like no form of the dictionary
+    plain = not R.get("fold") and L.script != "devanagari" and not _has_seats(L) and _fold(text, L) == text
+    off = _most_off(affixes, _peels(L)) if plain else None
+    ends = tuple(off or ())
+    twins = _twin_first(_code_of(c)) is not None        # (a simplified word may be in there by its traditional spelling only)
     while i < n and len(out) < most:
         # punctuation is passed over, not emitted: a chunk's text is verbatim
         # and carries the source's own stops, and `、` reported as a word
@@ -1953,9 +2039,22 @@ def _greedy(c, text, L, longest=None, most=MAX_PIECES):
             i += 1
             continue
         hit = ""
-        for j in range(min(MAX_TOKEN, n - i, longest or MAX_TOKEN), 0, -1):
-            piece = text[i:i + j]
-            if _is_word(c, piece, L):
+        run = text[i:i + min(MAX_TOKEN, longest or MAX_TOKEN)]
+        none = _no_form(c, run)
+        twin = _twin_lengths(c, run) if twins and off is not None else ()
+        for j in range(len(run), 0, -1):
+            piece = run[:j]
+            if off is None:
+                found = _is_word(c, piece, L, none)
+            elif j in twin:
+                found = True
+            elif piece.endswith(ends):
+                # (the traditional spellings of what an ending leaves are asked for by themselves)
+                found = (twins or not none or any(j - off[e] < len(none) for e in ends if piece.endswith(e))) and \
+                    _is_word(c, piece, L, none)
+            else:
+                found = _listed(c, piece, none)
+            if found:
                 hit = piece
                 break
         if hit:
