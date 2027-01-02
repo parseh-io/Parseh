@@ -77,3 +77,13 @@ page('shelf: on a narrow screen', at('pair', 'mobile'), async t => {
   await read(t);
   t.eq([await t.sideways(), (await rows(t)).length], [0, 3], 'the card fits');
 });
+page('shelf: a video that cannot be read says why, on the card and in Study', at('pair', 'mobile'), async t => {
+  await t.resize(320, 700);
+  await t.later('one more video is glossed');
+  await t.later('the video loses its text');
+  await read(t);
+  const why = 'ts file annotations.json is missing. Put it back, or bring the video here again from a good copy.';
+  t.eq([(await t.text(`[data-shelf-topic="${LATER}"] [data-shelf-failed]`)).trim(), await t.sideways()], ['It could not be read into the deck: i' + why, 0], 'the card, in plain words, inside the screen');
+  await t.open('/words/it-en/study?topic=video%3Avlater&only=1');
+  t.eq([(await t.text('#study-next-due')).trim(), await t.sideways()], ['I' + why + ' Once that is mended, Study goes on by itself.', 0], 'and Study');
+});

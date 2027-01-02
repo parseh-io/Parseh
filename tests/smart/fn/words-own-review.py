@@ -295,7 +295,7 @@ def _(t, me):
     t.eq(me.own(), was, "what was read of them stays in the deck")
     rows = me.rows()
     t.eq([rows.get(k, {}).get("state") for k in files], ["failed", "failed"], "their rows are there")
-    t.eq(["cannot be read" in rows.get(k, {}).get("why", "") for k in files], [True, True], "and say why")
+    t.eq([rows.get(k, {}).get("why") for k in files], ["its file %s is damaged. Put back a good copy of it" % p.name for p in files.values()], "and say why")
     t.eq(rows.get(BOOK, {}).get("title"), SF.BOOK[1], "under the title it had")
     t.eq(wordown.behind("it", "en"), 0, "it is not read over and over")
     for k, p in files.items():
@@ -581,7 +581,7 @@ def _(t, me):
     import types
     said = []
     with patch.object(appmode, "on", lambda: True), patch.object(inproc, "way", lambda: "apart"), patch.object(
-            inproc, "run_python", lambda _p, argv, **_k: said.append(json.loads(argv[2])) or types.SimpleNamespace(returncode=0, stderr="")):
+            inproc, "run_python", lambda _p, argv, **_k: said.append(json.loads(argv[2])) or types.SimpleNamespace(returncode=0, stdout="", stderr="")):
         wordown._read_apart(("it", "en"), ())
     me.put(patch.object(wordown, "_EACH", [False]))
     with patch.object(wordown, "refresh", lambda *_a, **_k: said.append(wordown._every_title()) or []):
@@ -925,8 +925,8 @@ def _(t, me):
     odd.write_text(json.dumps(dict(json.loads(odd.read_text(encoding="utf-8")), language=5)), encoding="utf-8")
     for when in ("at once", "after it is looked at"):
         rows = me.rows()
-        t.eq([(rows.get("video:" + k, {}).get("state"), "its video.json cannot be read" in rows.get("video:" + k, {}).get("why", "")) for k in ("vnew", "vodd")],
-             [("failed", True)] * 2, "%s: one cut short, and one that names no language, are said" % when)
+        t.eq([(rows.get("video:" + k, {}).get("state"), rows.get("video:" + k, {}).get("why")) for k in ("vnew", "vodd")],
+             [("failed", "its file video.json is damaged. Put back a good copy of it"), ("failed", "its file video.json names a language Parseh does not know")], "%s: one cut short, and one that names no language, are said" % when)
         wordown.refresh("it", "en")
     t.eq(wordown.behind("it", "en"), 0, "and not read over and over")
     t.eq([x["topic"] for x in wordown.state("ja", "en")["titles"]], [], "not in a pair of another language")

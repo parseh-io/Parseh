@@ -156,3 +156,33 @@ page('titles: a session whose books could not be read', {scene: 'words-titles/a 
   await t.settle();
   t.eq([await t.shown('#study-done'), await t.count('#study-stage .exercise')], [false, 1], 'and goes on by itself');
 });
+/* A REASON THAT NAMES A FILE, ON A SCREEN 320 px WIDE: a file's name is one long word.  `letters`: text-size-adjust widens every word and leaves what is
+   measured in rem, as Android's larger letters do in the app */
+const LONG = 'italian_text/capitolo_primo_il_cane_del_pastore_guarda_le_pecore_nel_prato.tex is missing. Put it back, or bring the book here again from a good copy.';
+const letters = (t, k) => t.see(k => { document.head.insertAdjacentHTML('beforeend', `<style>html{-webkit-text-size-adjust:${k * 100}%!important}</style>`); }, k);
+const fits = (t, css) => t.see(css => { const e = document.querySelector(css), r = document.createRange(), W = document.documentElement.clientWidth; r.selectNodeContents(e); const b = r.getBoundingClientRect();
+  return [document.scrollingElement.scrollWidth - W, b.width > 0 && b.left >= 0 && b.right <= W]; }, css);
+for (const [scene, form] of [['two titles', 'mobile'], ['in the app', 'phone']]) page('titles: a file of a long name, ' + form, at(scene, form), async t => {
+  await t.resize(320, 700);
+  await t.later('a file of a long name is missing');
+  await t.later('the pair stops at a long name');
+  await open(t);
+  t.eq([await text(t, BOOK + ' [data-shelf-failed]'), await text(t, '[data-wd-shelf-why]')], ['It could not be read into the deck: its file ' + LONG, 'Your books and videos could not be read into the deck: its file ' + LONG], 'both lines say the whole of it');
+  for (const k of [1, 2]) {
+    await letters(t, k);
+    await t.settle();
+    for (const css of [BOOK + ' [data-shelf-failed]', '[data-wd-shelf-why]']) t.eq(await fits(t, css), [0, true], `letters ${k} times as large: ${css} is inside the screen`);
+  }
+});
+page('titles: a file of a long name, in Study', {scene: 'words-titles/a session', form: 'mobile', open: true}, async t => {
+  await t.resize(320, 700);
+  await t.later('a file of a long name is missing');
+  await t.move(3000);
+  await t.settle();
+  t.eq(await text(t, '#study-next-due'), 'Its file ' + LONG + ' Once that is mended, Study goes on by itself.', 'the line says the whole of it');
+  for (const k of [1, 2]) {
+    await letters(t, k);
+    await t.settle();
+    t.eq(await fits(t, '#study-next-due'), [0, true], `letters ${k} times as large: it is inside the screen`);
+  }
+});

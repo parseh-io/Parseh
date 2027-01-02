@@ -1306,8 +1306,10 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             name = t["title"]
             used = 0 if wordpack.shelf_left_out(choice, topic) else 1
             bad = items = None
+            why = cause = ""
             try:
                 if t.get("error"):
+                    why, cause = t["error"], t.get("cause") or ""
                     raise ValueError(t["error"])
                 items = list(wordpack.shelf_read(t))
                 n, fp = wordpack.shelf_print(items)
@@ -1336,10 +1338,14 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                 raise
             except Exception as e:                            # noqa: BLE001
                 o.execute("ROLLBACK TO a_title")
-                say("    (%s not read: %s)" % (name, e))
+                # the page says it in a person's words, the log in Python's
+                why = _said(why or _why_title(e, t, items is None))
+                cause = _said(cause or "%s: %s" % (type(e).__name__, e))
+                say("    (%s not read: %s)" % (name, cause))
+                print("%s %s was not read: %s" % (_LOG, _said(topic), cause), flush=True)
                 o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,COALESCE((SELECT chunks FROM title WHERE topic = ?), "
                           "0),?,?,?,?)", (topic, t["kind"], t["name"], name, topic, was[1] if was else "", t["stamp"],
-                                          _said(e)[:300] or type(e).__name__, used))
+                                          why, used))
                 changed.append(topic)
             else:
                 o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,?,?,?,'',?)",
@@ -1692,6 +1698,19 @@ def _read_or_say(pair, again=(), titles=None):
         print("words: the books of %s-%s were not read: %s: %s" % (pair + (type(e).__name__, _said(e))), flush=True)
 
 
+_LOG = "words: the title"         # how a line of the log begins that says why one was not read
+
+
+def _why_title(e, t, reading):
+    """Why one title is not in the deck, as a person reads it.  `reading`: its files were being read, not yet its text taken
+    into the deck."""
+    if reading:
+        return wordpack.unread_why(e, t["kind"], t["folder"], "annotations.json" if t["kind"] == "video" else None)
+    if isinstance(e, UnicodeEncodeError) and t["kind"] == "video":          # (half a character: only JSON can hold one)
+        return wordpack.unread_why(e, "video", t["folder"], "annotations.json")
+    return "something in it is not as Parseh expects it"
+
+
 def _why(e):
     """What stopped a pair's reading, as a person reads it."""
     import errno
@@ -1702,7 +1721,9 @@ def _why(e):
         return "Parseh may not write into its folder corpus/"
     if "malformed" in said or "not a database" in said:           # (the books' own file was made again: heal)
         return "the practice pack is damaged: delete it, then build it or fetch it again"
-    return "%s (%s)" % (said or "no reason was given", type(e).__name__)
+    if isinstance(e, MemoryError):
+        return "there was not enough memory free"
+    return "something went wrong in Parseh that it did not expect"          # (what, the log says: _read_or_say)
 
 
 def _by_pair():
@@ -1751,6 +1772,9 @@ def _read_apart(pair, again):
                               [pair[0], pair[1], json.dumps(where), json.dumps(sorted(again))], cwd=LIB, text=True)
     finally:
         _APART.discard(pair)
+    for line in (r.stdout or "").splitlines():                # (what it said of a title goes into this process's log)
+        if line.startswith(_LOG):
+            print(line, flush=True)
     if r.returncode:
         print("words: read in this process instead: %s" % (r.stderr or "").strip()[-400:], flush=True)
     return not r.returncode
@@ -1914,7 +1938,7 @@ def _state(code, gloss):
         if apart and now is None and stamp != here:
             now = topic                             # (they are read in this order)
         if t.get("error") and topic not in read:
-            stamp, why = here, t["error"]           # (of no file yet, and nothing more will be known of it)
+            stamp, why = here, _said(t["error"])           # (of no file yet, and nothing more will be known of it)
         st = "reading" if topic == now else "waiting" if stamp != here else "failed" if why else "ready"
         if st == "ready" and topic in unchosen:
             st = "reading" if busy else "waiting"   # (its text is read, its sentences are still being chosen)

@@ -15,6 +15,8 @@ docs/words.md is the contract: SCHEMA below is it, word for word.
 import bisect
 import builtins
 import collections
+import contextlib
+import errno
 import hashlib
 import heapq
 import io
@@ -905,11 +907,96 @@ def shelf_left_out(choice, topic):
     return topic in (choice.get("off") or ())
 
 
+def unread_why(e, kind, folder, file=None):
+    """Why a book or a video could not be read, `e`, as a person reads it: what is wrong with which file, named as it is in
+    its folder, and what to do about it.  Never the exception's own words nor a path of this computer: those are the log's.
+    `file`: the one being read, where the caller knows."""
+    it = "video" if kind == "video" else "book"
+    if getattr(e, "errno", None) in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+        return "there is no room left on the disk"
+    at = None
+    if isinstance(e, OSError):
+        at = e.filename if isinstance(e.filename, str) else None
+    elif isinstance(e, (UnicodeDecodeError, json.JSONDecodeError)):
+        at = None if file else _file_of(e, folder)          # (neither says which file it was)
+    elif kind != "video" and file is None:
+        at, line = _bad_chapter(folder)
+        if at:
+            return "its file %s has something Parseh cannot read%s. Mend it there" % (
+                _name_in(folder, at), " at line %d" % line if line else "")
+    name = _name_in(folder, at) if at else file
+    said = "its file " + name if name else "one of its files"
+    if isinstance(e, FileNotFoundError):
+        return "%s is missing. Put it back, or bring the %s here again from a good copy" % (said, it)
+    if isinstance(e, PermissionError):
+        return "Parseh is not allowed to read %s. Let it read that file" % said
+    if isinstance(e, OSError):
+        return "%s could not be read from the disk" % said
+    if isinstance(e, UnicodeDecodeError):
+        return "%s is not readable text. Save it again as UTF-8 text, or put back a good copy of it" % said
+    if name in ("book.json", "video.json") and isinstance(e, (KeyError, AttributeError, TypeError)) and _holds_names(folder, name):
+        return "%s names a language Parseh does not know" % said
+    if name:
+        return "%s is damaged. Put back a good copy of it" % said
+    return "something in it is not as Parseh expects it"
+
+
+def _name_in(folder, path):
+    """A file's name inside a title's folder; its bare name where it is elsewhere."""
+    r = os.path.relpath(os.path.realpath(path), os.path.realpath(folder)).replace("\\", "/")
+    return os.path.basename(path) if r.startswith("..") or os.path.isabs(r) else r
+
+
+def _file_of(e, folder):
+    """The file of a book whose text is the one that could not be read, or None."""
+    was, end = (bytes(e.object), ".tex") if isinstance(e, UnicodeDecodeError) else (e.doc.encode("utf-8", "replace"), ".json")
+    for d, dirs, files in os.walk(folder):
+        dirs.sort()
+        for p in (os.path.join(d, f) for f in sorted(files) if f.endswith(end)):
+            with contextlib.suppress(OSError):
+                with builtins.open(p, "rb") as fh:
+                    if fh.read() == was:
+                        return p
+    return None
+
+
+def _bad_chapter(folder):
+    """(the first chapter of a book that cannot be parsed, the line where, or None), (None, None) where each can."""
+    import books                                          # noqa: E402
+    import texparse                                       # noqa: E402
+    with contextlib.suppress(Exception):
+        book = books.Book(folder)
+        with builtins.open(book.main, encoding="utf-8") as fh:
+            lines = [x for x in fh.read().split("\n") if not x.lstrip().startswith("%")]
+        for name in re.findall(r"\\input\{([^}]+)\}", "\n".join(lines)):
+            p = os.path.join(os.path.dirname(os.path.abspath(book.main)), name)
+            if not os.path.isfile(p):
+                continue
+            with builtins.open(p, encoding="utf-8") as fh:
+                text = fh.read()
+            if "\\begin{frank}" not in text:              # (texparse.parse_book's own sign of a chapter)
+                continue
+            try:
+                texparse.parse_chapter(p, book.lang)
+            except Exception as e:                        # noqa: BLE001
+                line, place = re.search(r" line (\d+):", str(e)), re.search(r" (?:from|at) (\d+)\b", str(e))
+                return p, int(line[1]) if line else text.count("\n", 0, int(place[1])) + 1 if place else None
+    return None, None
+
+
+def _holds_names(folder, name):
+    """Is a title's own file whole, whatever it says?"""
+    with contextlib.suppress(OSError, ValueError):
+        with builtins.open(os.path.join(folder, name), encoding="utf-8") as fh:
+            return isinstance(json.load(fh), dict)
+    return False
+
+
 def shelf_titles(lcode=None, gcode=None, say=None, errors=False):
     """The books and videos on the shelf, their text not read: yields {"kind", "name", "title", "lang", "gloss", "folder"},
     books first; only those of this language and gloss language where they are named.  `errors`: one whose book.json or
     video.json cannot be read is given too, whatever the languages asked (nobody knows its own), by its folder's name and
-    with `error`, why."""
+    with `error`, why, in a person's words (unread_why), and `cause`, in Python's."""
     say = say or (lambda *_a: None)
     try:
         import books as booklib                           # noqa: E402
@@ -923,9 +1010,8 @@ def shelf_titles(lcode=None, gcode=None, say=None, errors=False):
     def odd(kind, d, name, shelf, e, file):
         """One that says nothing of itself: by its folder's name, and `shelf`, the language's folder it is in, or None."""
         say("    (%s %s skipped: %s)" % (kind, name, e))
-        said = "it names a language Parseh does not know" if isinstance(e, KeyError) else e
         return {"kind": kind, "name": name, "title": name, "lang": None, "gloss": None, "folder": d, "shelf": shelf,
-                "error": "its %s cannot be read: %s" % (file, said)}
+                "error": unread_why(e, kind, d, file), "cause": "%s: %s" % (type(e).__name__, e)}
     for d in dirs:
         try:
             b = booklib.Book(d)

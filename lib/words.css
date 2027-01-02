@@ -13,7 +13,9 @@
 .wd-main h1.idx a.wd-up{color:inherit}
 .wd-line{color:var(--dim,#6b5f65);margin:-4px 0 14px}
 .wd-dim{color:var(--dim,#6b5f65)}
-.wd-warn{color:var(--danger,#a32a3c)}
+/* (what went wrong may name a file, a collection: one long word) */
+.wd-warn{color:var(--danger,#a32a3c);overflow-wrap:anywhere}
+#study-next-due{overflow-wrap:anywhere}
 /* a machine's reading that failed: the translator's own reason runs on from "could not be made:", its next step
    (a smaller translator, the link to Settings -> Reading help) on a line of its own (a0.8.4, lib/mt.js failNode) */
 .wd-mt-failed{display:inline}

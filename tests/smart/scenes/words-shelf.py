@@ -41,6 +41,7 @@ def stand(s, app=False):
     sc.LOADED["words"].later("one more video is glossed")(lambda: SF.video(videos_dir, "vlater", "Un film nuovo", LATER) and None)
     sc.LOADED["words"].later("the video is removed")(lambda: shutil.rmtree(os.path.join(videos_dir, "italian", "vlater")))
     sc.LOADED["words"].later("the book is changed")(lambda: changed(books_dir))
+    sc.LOADED["words"].later("the video loses its text")(lambda: os.remove(os.path.join(videos_dir, "italian", "vlater", "annotations.json")))
     sc.LOADED["words"].later("the pack's file")(lambda: (s.tree / "corpus" / "it-en.words.db").stat().st_mtime_ns)
     return W
 

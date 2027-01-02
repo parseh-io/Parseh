@@ -8,6 +8,8 @@ import scene as sc
 from scene import scene
 
 BOOK, VIDEO = "book:cane-gatto", "video:vgood"
+# what lib/wordown.py says of a file whose name no line can break at a space
+LONG = "its file italian_text/capitolo_primo_il_cane_del_pastore_guarda_le_pecore_nel_prato.tex is missing. Put it back, or bring the book here again from a good copy"
 
 
 class Own:
@@ -73,6 +75,8 @@ def at(name, path="/words/it-en/", app=False, **kw):
         W.later("the book is being read")(lambda: reading(True, state="reading"))
         W.later("the book has been read")(lambda: reading(False, state="ready", chunks=13, asked=8))
         W.later("the book cannot be read")(lambda: reading(False, state="failed", why="its chapter 2 is damaged"))
+        W.later("a file of a long name is missing")(lambda: reading(False, state="failed", why=LONG))
+        W.later("the pair stops at a long name")(lambda: own.pair.update(why=LONG))
         def stopped():
             own.pair["why"] = "there is no room left on the disk"
             own.busy = False
@@ -106,6 +110,7 @@ def studied(s):
     wordstore.next = next_
     W.later("the books have been read")(lambda: now.update(reading=False))
     W.later("the reading stopped")(lambda: now.update(why="there is no room left on the disk"))
+    W.later("a file of a long name is missing")(lambda: now.update(why=LONG))
     W.later("the reading goes on")(lambda: now.pop("why"))
     W.later("how often")(lambda: now["asks"])
     s.opens("/words/it-en/study")
