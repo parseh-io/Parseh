@@ -2,6 +2,7 @@
 ### Added
 - Written entries (AI model): Chinese and Catalan too, Persian's nearly three times as many, Japanese nearly twice; the guide says how far each goes
 - Words: a backup for yourself, an export for other people; Words, Texts and the rest in the backup of everything
+- Words: a book or a video joins a deck by itself, and leaves it, without building the deck again
 - Words: one card says what a deck needs, with "Get everything", and how long a build takes before it starts
 - Words: an AI assistant reviews the meanings a deck is least sure of, and its corrections stay
 - A tapped word says how it is read in its sentence, and when that is only the most likely
@@ -17,6 +18,9 @@
 - Words: a German deck whose build ended with an error is built; a Japanese or Chinese one no longer takes hours to align
 - App and phone: held sideways, no text lies under the camera's notch; the guide's top buttons can be pressed
 - App and phone: a long shelf does not move under your finger as it opens
+- App: after loading a backup of everything, every book opens (the device makes the readers that are missing)
+- App: a practice pack that arrives while its page is opening is shown at once
+- Books and videos sideways: with large letters, the gloss cloud stays above Android's bar
 - Two Parseh open on one folder no longer undo each other's answers in Words
 
 ## [a0.8.10] - 2027-01-01
