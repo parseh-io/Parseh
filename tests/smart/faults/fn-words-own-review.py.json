@@ -403,7 +403,7 @@
   "in": "fn/words-own-review.py",
   "test": "8: in the app what was chosen is put in place every two seconds of it, so stops that come often never begin it again",
   "file": "lib/wordown.py",
-  "from": "min(end, time.monotonic() + STEP_APP) if each else end)",
+  "from": "min(end, pause()) if each else end)",
   "to": "end)",
   "reddens": [
    "two seconds at a time"
@@ -437,6 +437,37 @@
   "to": "FROM sent\")}:",
   "reddens": [
    "one fewer in the book, and the same in the videos"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: what was read before a stop can be asked before the next title is read, however long that one is",
+  "file": "lib/wordown.py",
+  "from": "        later = len(todo) if touched and not whole else 0\n",
+  "to": "        later = 0\n",
+  "reddens": [
+   "the second chooses before it reads",
+   "so the titles that were read can be asked"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: a long title in a language without spaces gets further at every start: what was cut is not cut again",
+  "file": "lib/wordown.py",
+  "from": "                if each and anew and not deck.L.spaced:\n                    cut_ahead(items)\n",
+  "to": "",
+  "reddens": [
+   "the forty cut before the stop are not cut again"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: a long title in a language without spaces gets further at every start: what was cut is not cut again",
+  "file": "lib/wordown.py",
+  "from": " if deck.dict_here else \"pack \" + pack),",
+  "to": " if deck.dict_here else \"pack \" + str(time.time_ns())),",
+  "reddens": [
+   "the forty cut before the stop are not cut again"
   ]
  }
 ]

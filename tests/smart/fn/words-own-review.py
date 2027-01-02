@@ -89,6 +89,19 @@ class Deck(W.Tree):
         except Exception as e:                                # noqa: BLE001
             return "%s: %s" % (type(e).__name__, e)
 
+    def japanese(self, n):
+        """A Japanese pack, and a video of `n` chunks; no dictionary."""
+        import test_wordpack as TP
+        import corpus
+        TP.make_corpus(corpus.path_for("ja", "en"), "ja", [("猫が庭で寝ている。", "The cat is sleeping in the garden."), ("犬が庭を走る。", "The dog runs in the garden.")] * 6)
+        d = Path(self.dirs["videos"], "japanese", "vja")
+        d.mkdir(parents=True)
+        (d / "video.json").write_text(json.dumps({"id": "vja", "title": "Ja", "language": "ja", "gloss": "en"}), encoding="utf-8")
+        (d / "annotations.json").write_text(json.dumps({"video": "vja", "segments": [{"start": i, "chunks": [
+            {"fa": "猫と犬が庭に%d匹いる。" % i, "en": "%d cats and dogs are in the garden." % i}]} for i in range(n)]}), encoding="utf-8")
+        self.build("ja", "en").close()
+        self.put(patch.object(lookup, "DICT_DIR", os.path.join(self.tmp, "none")))
+
     def rows(self):
         return {x["topic"]: x for x in wordown.state("it", "en")["titles"]}
 
@@ -423,6 +436,64 @@ def _(t, me):
     with patch.object(wordown, "_choose_again", lambda *a: calls.append(len(a[2])) or real(*a)):
         wordown.refresh("it", "en")
     t.ok(calls and got < me.own(), "and the next start goes on from there")
+
+
+@test("8: what was read before a stop can be asked before the next title is read, however long that one is")
+@on(Deck)
+def _(t, me):
+    import appmode
+    me.build().close()
+    read, choose, did = wordown._read_title, wordown._choose_again, []
+
+    def never_done(deck, o, topic, items):
+        did.append(topic)
+        if topic == GOOD:
+            raise KeyboardInterrupt
+        return read(deck, o, topic, items)
+
+    def chosen(*a):
+        did.append("choose")
+        return choose(*a)
+    with patch.object(appmode, "on", lambda: True), patch.object(wordown, "_read_title", never_done), patch.object(
+            wordown, "_choose_again", chosen):
+        for _i in range(2):
+            with me.look.raises(KeyboardInterrupt, ""):
+                wordown.refresh("it", "en")
+    at = did.index(GOOD)
+    t.ok(at and "choose" not in did[:at], "the first start reads, and is stopped in the long title", did)
+    t.eq(did[at + 1], "choose", "the second chooses before it reads")
+    t.ok(me.own() and not [r for _k, r in me.own() if SF.GOOD[0] in r], "so the titles that were read can be asked")
+    t.eq(me.rows()[GOOD]["state"], "waiting", "and the long one is still to be read")
+
+
+@test("8: a long title in a language without spaces gets further at every start: what was cut is not cut again")
+@on(Deck)
+def _(t, me):
+    import appmode
+    me.japanese(60)
+    real, cut, stop = wordgen.build_pieces, [], [45]
+
+    def piece(c, code, text, **kw):
+        if text.startswith("猫と犬"):
+            cut.append(text)
+            if len(cut) == stop[0]:
+                raise KeyboardInterrupt
+        return real(c, code, text, **kw)
+    with patch.object(appmode, "on", lambda: True), patch.object(wordown, "STEP_APP", -1), patch.object(wordgen, "build_pieces", piece):
+        with me.look.raises(KeyboardInterrupt, ""):
+            wordown.refresh("ja", "en")
+        t.eq(wordown.behind("ja", "en"), 1, "the title is still to be read")
+        del cut[:]
+        stop[0] = 0
+        wordown.refresh("ja", "en")
+    t.eq(len(cut), 20, "the forty cut before the stop are not cut again")
+    with contextlib.closing(wordown._open("ja", "en")) as c:
+        got = c.execute("SELECT topic, place, src, words FROM chunk ORDER BY id").fetchall()
+    t.eq(len(got), 60, "the whole title is there")
+    os.remove(wordown.path_for("ja", "en"))
+    wordown.refresh("ja", "en")
+    with contextlib.closing(wordown._open("ja", "en")) as c:
+        t.eq(c.execute("SELECT topic, place, src, words FROM chunk ORDER BY id").fetchall(), got, "as it is when read in one go")
 
 
 @test("8: the app's second process is told that it works for the app")

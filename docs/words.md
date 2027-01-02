@@ -3967,7 +3967,7 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   files, why it could not be read, and whether the choice uses it), `chunk` (its glossed chunks), `has` (which words a
   chunk holds), and, shaped as the pack's own tables, `sent` (source 3), `topic` and `compound`, and `lacks` (the words
   of each title the pack does not have), `vote` (below), and `cut`: a text in a language written without spaces, cut into
-  words once, good while the dictionary that cut it is the same.
+  words once, good while what cut it, the dictionary or else the pack, is the same.
 - **Joined in one place** (`wordown.onto(c, code, gloss)`, called by `wordstore._open_pack`): the file is attached read
   only to the pack's connection, and temporary views named `sent`, `topic`, `word`, `meta` and `compound` stand over
   the pack's, so every reader of the deck sees both and none knows of it. `main.sent` is the pack alone. Sentences of
@@ -3993,9 +3993,11 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   `pack_at`): 200 titles and two packs are looked at in 4 to 10 ms, after the first page. The reading is put in place
   every `STEP` = 10 s of work, each title with the stamp of what was read; in the app (`appmode.on`) also after every
   title, its words written down as still to be chosen (`tochoose`, meta `choosing`), and every `STEP_APP` = 2 s of the
-  choosing. So a stop loses the title being read, or two seconds of the choosing, and stops that come often do not begin
-  it again (ja-en, titles of 28, 579, 581 and 2,929 chunks: 23 s in one go, 42 s and 11 starts when stopped every 4 s, the
-  same rows); the next
+  choosing and of the cutting of a text without spaces (nine tenths of the work of reading it; kept in `cut`), the first
+  times sooner. What waits to be chosen is chosen before another title is read, so what was read can be asked whatever
+  comes after it. So a stop loses two seconds of work, and stops that come often only make it longer (ja-en, titles of
+  28, 579, 581 and 2,929 chunks: 19 s in one go; stopped every 4 s, 7 starts and 25 s; every 1.5 s, 39 starts and 59 s;
+  the same rows). The cuts take 6 MB there, beside a pack of 120; the next
   look reads the rest, and clears an unfinished file (`.<pair>.chunks.db.part`, its journal too). It runs in the app's
   second process (`lib/inproc.py`; `python3 lib/wordown.py`) where there is one, else in the server's own.
 - **Nobody waits for it** (`wordown.still`): a pack about to be deleted or replaced raises a flag

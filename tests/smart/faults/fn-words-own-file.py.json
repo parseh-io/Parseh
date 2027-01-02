@@ -24,8 +24,8 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a meaning changed is read again alone, and the sentence follows it",
   "file": "lib/wordown.py",
-  "from": "            if was is None or topic in again or was[1] != fp or was[3]:",
-  "to": "            if was is None or topic in again or was[3]:",
+  "from": "                anew = was is None or topic in again or was[1] != fp or was[3]",
+  "to": "                anew = was is None or topic in again or was[3]",
   "reddens": [
    "the new gloss names no cat: the sentence is kept and says no meaning",
    "only that video is read"

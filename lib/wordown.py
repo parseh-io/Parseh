@@ -382,14 +382,16 @@ class Deck(wordpack._Placing):
         import corpus
         if self.L.spaced:
             return corpus.words_of(self.L.code, text, cut=self.cut)
-        if self.dict_here:
-            got = self.cuts.get(text)
-            if got is None:
-                got = self.cuts[text] = "\x1f".join(corpus.words_of(self.L.code, text, cut=self.cut))
-            return got.split("\x1f") if got else []
-        import wordgen
-        got = (self.fold(p) for p in wordgen.build_pieces(self.c, self.L.code, text, known=self._known_piece))
-        return list(dict.fromkeys(f for f in got if f))
+        got = self.cuts.get(text)
+        if got is None:
+            if self.dict_here:
+                ws = corpus.words_of(self.L.code, text, cut=self.cut)
+            else:
+                import wordgen
+                ws = (self.fold(p) for p in wordgen.build_pieces(self.c, self.L.code, text, known=self._known_piece))
+                ws = list(dict.fromkeys(f for f in ws if f))
+            got = self.cuts[text] = "\x1f".join(ws)
+        return got.split("\x1f") if got else []
 
     def tokens(self, src):
         """A sentence's words, folded, in order and as often as they stand there (a language with spaces)."""
@@ -817,12 +819,13 @@ def _read_title(deck, o, topic, items):
     return set().union(*(ks for x, ks in were.items() if x not in now), *(ks for x, ks in now.items() if x not in were))
 
 
-def _cuts(deck, old, o):
-    """What was cut before, given back: cutting a text without spaces by a dictionary is most of the work of reading it, and
-    a title is read whole again for one meaning changed.  Good while the dictionary that cut it is the same.  -> a
-    function that writes into `o` what was cut since."""
+def _cuts(deck, old, o, pack):
+    """What was cut before, given back: cutting a text without spaces is most of the work of reading it, and a title is read
+    whole again for one meaning changed.  Good while what cut it is the same: the dictionary, else the pack (`pack`, its
+    print).  -> a function that writes into `o` what was cut since."""
     import lookup
-    marks = {"cut_src": "%s %s" % (deck.cut, _stat(lookup.path_for(deck.L.code))) if not deck.L.spaced and deck.dict_here else "",
+    marks = {"cut_src": "" if deck.L.spaced else "%s %s" % (
+                 deck.cut, _stat(lookup.path_for(deck.L.code)) if deck.dict_here else "pack " + pack),
              "cut_dst": str(_stat(lookup.path_for(deck.G.code))) if not deck.G.spaced and deck.gloss_cut else ""}
     memo = {"cut_src": deck.cuts, "cut_dst": deck.gx.__dict__.setdefault("_cut", {})}
     was = {}
@@ -978,7 +981,8 @@ def _pair(code, gloss):
 
 
 STEP = 10.0                     # seconds of work after which what was read is put in place, and the rest goes on
-STEP_APP = 2.0                  # and in the app, where the system ends the process when it likes, this much of the choosing
+STEP_APP = 2.0                  # and in the app, where the system ends the process when it likes, this much of the cutting of
+                                # a long title and of the choosing (the first times less, `pause`: a start may be a short one)
 _A_WORD = [0.001]               # seconds one word's sentences take to choose, as this computer last did it
 
 
@@ -1119,14 +1123,19 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             if _asked_to_stop(path) or not os.path.isfile(pack):
                 raise _Stopped
         deck.go_on = go_on
-        keep_cuts = _cuts(deck, path if os.path.isfile(path) else None, o)
+        keep_cuts = _cuts(deck, path if os.path.isfile(path) else None, o, want["pack"])
         deck.inside = dict(c.execute("SELECT key, COUNT(*) FROM main.sent WHERE source = 3 GROUP BY key"))
         touched = set(deck.inside) if whole else {k for (k,) in o.execute("SELECT key FROM tochoose")}
+        # WHAT WAS READ BEFORE A STOP CAN BE ASKED BEFORE ANYTHING ELSE IS READ: a long title that no start comes to the end
+        # of would keep the others out of the deck for ever
+        later = len(todo) if touched and not whole else 0
+        if later:
+            todo = []
         changed = list(gone)
         for topic in gone:
             touched |= _forget(o, topic)
             o.execute("DELETE FROM title WHERE topic = ?", (topic,))
-        began, left = time.monotonic(), False
+        began, left, waits = time.monotonic(), bool(later), [STEP_APP / 4]
 
         def so_far(more):
             """What the next look needs to know of a reading that is not at its end."""
@@ -1147,8 +1156,31 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             shutil.copyfile(tmp, tmp + ".now")
             _put(tmp + ".now", path)
         each = _every_title()
+
+        def pause():
+            waits.append(min(STEP_APP, waits[-1] * 2))
+            return time.monotonic() + waits[-2]
+
+        def cut_ahead(items):
+            """The texts of a title cut, and put in place as they are: a stop in a long one loses what was cut last."""
+            until = pause()
+            for i, x in enumerate(items):
+                if i % 20 == 0:
+                    go_on()
+                    if time.monotonic() > until:
+                        as_it_is(True)
+                        until = pause()
+                deck.words_of((x[1] or "").strip())
         if whole:
             o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
+        for topic, used in o.execute("SELECT topic, used FROM title").fetchall():
+            now = 0 if wordpack.shelf_left_out(choice, topic) else 1
+            if now != used:
+                o.execute("UPDATE title SET used = ? WHERE topic = ?", (now, topic))
+                touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
+                                                    "WHERE c.topic = ?", (topic,))}
+                if topic not in changed:
+                    changed.append(topic)
         for topic in todo:
             # (what choosing the sentences of the words touched so far will take is counted in: it is most of the work)
             if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:
@@ -1159,15 +1191,26 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             go_on()
             name = t["title"]
             used = 0 if wordpack.shelf_left_out(choice, topic) else 1
-            o.execute("SAVEPOINT a_title")
+            bad = items = None
             try:
-                # ONE TITLE THAT CANNOT BE READ, whatever is wrong in it, is that title's: it says why, what was read of it
-                # before stays, and the others are read
                 if t.get("error"):
                     raise ValueError(t["error"])
                 items = list(wordpack.shelf_read(t))
                 n, fp = wordpack.shelf_print(items)
-                if was is None or topic in again or was[1] != fp or was[3]:
+                anew = was is None or topic in again or was[1] != fp or was[3]
+                if each and anew and not deck.L.spaced:
+                    cut_ahead(items)
+            except (_Stopped, sqlite3.DatabaseError, MemoryError):          # (not the title's: a full disk, a stop)
+                raise
+            except Exception as e:                            # noqa: BLE001
+                bad = e
+            o.execute("SAVEPOINT a_title")
+            try:
+                # ONE TITLE THAT CANNOT BE READ, whatever is wrong in it, is that title's: it says why, what was read of it
+                # before stays, and the others are read
+                if bad is not None:
+                    raise bad
+                if anew:
                     say("    %s (%d chunks)" % (name, n))
                     touched |= _read_title(deck, o, topic, items)
                     changed.append(topic)
@@ -1175,7 +1218,7 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                     touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
                                                         "WHERE c.topic = ?", (topic,))}
                     changed.append(topic)
-            except (_Stopped, sqlite3.DatabaseError, MemoryError):          # (not the title's: a full disk, a stop)
+            except (_Stopped, sqlite3.DatabaseError, MemoryError):
                 raise
             except Exception as e:                            # noqa: BLE001
                 o.execute("ROLLBACK TO a_title")
@@ -1190,18 +1233,10 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             o.execute("RELEASE a_title")
             if each:
                 as_it_is(topic != todo[-1])
-        for topic, used in o.execute("SELECT topic, used FROM title").fetchall():
-            now = 0 if wordpack.shelf_left_out(choice, topic) else 1
-            if now != used or (have.get(topic) and have[topic][4] != now):
-                o.execute("UPDATE title SET used = ? WHERE topic = ?", (now, topic))
-                touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
-                                                    "WHERE c.topic = ?", (topic,))}
-                if topic not in changed:
-                    changed.append(topic)
         began = time.monotonic()
         names, asked, end = {t: r for t, r in o.execute("SELECT topic, title FROM title")}, len(touched), began + STEP
         while True:
-            touched = _choose_again(deck, o, touched, names, min(end, time.monotonic() + STEP_APP) if each else end)
+            touched = _choose_again(deck, o, touched, names, min(end, pause()) if each else end)
             if not each or not touched or time.monotonic() > end:
                 break
             as_it_is(left)
