@@ -2933,7 +2933,7 @@ returns `{judge, compare, hint, exercises, chains}`:
 ```
 words/<key>-<gloss>/
     pair.json            {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
-    blocked.json         {"refs": {ref: {"at": iso, "src": "…"}}}
+    blocked.json         {"refs": {ref: {"at": iso, "src": "…", "said"?: the text of a book's chunk}}}
     sentences/<id>.json  your own sentences (a0.8.5; "Your own sentences", below)
     schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
                           "added": {"at", "meaning", "sentence", "own"?}?, "split": "pack"|"evidence"?,
@@ -3991,16 +3991,33 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   there is a record of `lib/workstate.py` (GET `/__work`), and none where nothing is behind. What is behind is known by
   the files' times alone (`wordown.behind`; the file says which pack it was made for by its time and size, meta
   `pack_at`): 200 titles and two packs are looked at in 4 to 10 ms, after the first page. The reading is put in place
-  every `STEP` = 10 s of work, each title with the stamp of what was read, so a stop loses the last step only; the next
+  every `STEP` = 10 s of work, each title with the stamp of what was read; in the app (`appmode.on`) also after every
+  title, its words written down as still to be chosen (`tochoose`, meta `choosing`), and chosen in the next step. So a
+  stop loses the title being read, or a step of the choosing; the next
   look reads the rest, and clears an unfinished file (`.<pair>.chunks.db.part`, its journal too). It runs in the app's
   second process (`lib/inproc.py`; `python3 lib/wordown.py`) where there is one, else in the server's own.
+- **Nobody waits for it** (`wordown.still`): a pack about to be deleted or replaced raises a flag
+  (`corpus/.<pair>.chunks.db.stop`), and whoever reads for it, in this process or another, stops within a moment, closes
+  the pack and begins again after. So a deletion takes no time, and on Windows, where an open file can be neither deleted
+  nor replaced, nothing has it open.
+- **One title that cannot be read is that title's** (`title.why`, its row "failed"): the others are read, and what was
+  read of it before stays, also when its own `book.json` or `video.json` is the file that is broken. What is no one
+  title's (a full disk, a folder that cannot be written) stops the pair: `state` gives `why`, in words, until a reading
+  comes to its end, and nothing is then said to be going on.
+- **A sentence put away is known by what it says.** A chunk's `ref` is its place (`chunk:<title>:<place>`), and a place
+  moves when a chunk is put before it. A report of one (`blocked.json`) keeps the chunk's text as `said`, and stands under
+  the ref, which an older Parseh reads, and under the ref with a print of the text, so that two reports of one place are
+  two; `wordstore._blocked_now` follows the text. A report made before is given its text by `settle_reports`, before the
+  places move.
 - **No package is asked for** by the reading: the same chunks give the same rows with numpy, spacy-pkuseg and pypinyin
   alone as with everything a computer has (tr-en, ja-en). What differs is a dictionary of the language, which a device
   may not have.
 - **Nothing learned goes with a pack** (`wordown.keep_words`): when a pack takes another's place (a build,
-  `wordjobs.install`), a word being studied, or with a sentence of a book, that the new one lacks is copied into it with
-  its meanings, pictures and sentences, and how each of these is read aloud (meta `kept`), and so is a meaning studied by
-  itself. They go into the pack, and not into the file beside it, because that file is made again from the shelf whenever
+  `wordjobs.install`), a word being studied, or in a set of the learner's own though not studied yet, or with a sentence
+  of a book, that the new one lacks, or names and has no sentence of, is copied into it with its meanings, pictures and
+  sentences, and how each of these is read aloud (meta `kept`), and so is a meaning studied by itself. Either pack may be
+  an older Parseh's, with fewer tables. Where the copying fails the new pack does not take the old one's place, and the
+  person reads why (`wordown.NOT_KEPT`). They go into the pack, and not into the file beside it, because that file is made again from the shelf whenever
   need be and they could not be; a pack that came from a computer is known by `fetched_from_id`, `made_at` and
   `source_sha`, and a published one by meta `published`, never by its bytes, so neither is fetched again for it. They are
   copied before the new pack takes the old one's place: a stop leaves the old one. A ready-made pack is therefore put in
@@ -4010,7 +4027,10 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   reason of a pack behind is gone (`wordjobs._behind`). An older Parseh given a new pack finds no sentence of a book in it
   until it builds its own.
 - **The words the deck does not have** (`lacks`, `wordown.missing`) are written as they stand inside a sentence; one met
-  only at the start of a sentence, as this computer's dictionary writes it, else with its capital.
+  only at the start of a sentence, as this computer's dictionary writes it, else with its capital. A sentence begins also
+  after an opening quotation mark, a dash, a bracket or a colon; a capital inside one is a name, and is not listed. Where
+  a text is written without spaces and there is neither a dictionary nor a `phrase` table to cut it by, `state` says
+  `cannot_tell`, and no count.
 - **The glosses** (`lib/glosslexicon.py`) hear the person's books as they did when the chunks were inside the pack:
   `vote` counts the glossed chunks that give a word each of the pack's meanings, and `wordown.said_of` adds them to the
   pack's own counts (from `VOTES_FROM` = 30 on). A word is compiled again when the votes have grown or shrunk by about
@@ -4027,8 +4047,11 @@ all of it returns. A word left with no sentence is asked alone where the pair al
 (`wordstore.shelf_gone`).
 
 **The page** (`words.js shelfCard` over `wordown.state`, `missing`, `wanted` and `choose`; `/words/api/shelf`,
-`shelf-words`, `shelf-read`, `shelf-choice`): one row a title with what the deck can ask of it, whether it is being read,
+`shelf-words`, `shelf-read`, `shelf-choice`; `state` -> `{titles, busy, why, cannot_tell}`): one row a title with what the deck can ask of it, whether it is being read,
 and the words the deck does not have, each added from its own button with the title's line as its sentence.
+`wordstore.next` at the end of a session says `reading: true` while the pair's books are out of the deck only because they
+are being read (a new pack), so that Study waits for them; one changed title read again does not count. A book or video
+chosen for study that left the shelf is chosen no more.
 
 **Measured** (2027-01-01; made books of public sentences, about 700 chunks a pair; packs built with and without them).
 Words a pack had only because of a book: 1 to 4 of 3,576 to 12,504 (hi-en 3, en-hi 3, zh-en 4, en-zh 1, en-ja 3).
@@ -4046,7 +4069,8 @@ comes in 57 ms instead of 38.
 As a device has it (published packs, no dictionary), a title of 3,000 chunks: tr-en 16 s, ja-en 50 to 90 s, and the first
 of 600, 8 s and 31 s. An exercise asked meanwhile, in the server's process: median 146 and 125 ms, at most 294 and 252 ms;
 with the second process: 64 and 90 ms, at most 207 and 209 ms (with nothing going on: 34 and 86 ms, at most 52 and 146).
-Tests: `tests/smart/fn/words-own-file.py`, `tests/test_words_own_first.py`, `tests/test_wordshelf.py`,
+Tests: `tests/smart/fn/words-own-file.py`, `tests/smart/fn/words-own-review.py`, `tests/smart/journey/words-older_pack.mjs`
+(a deck built and studied by a0.8.10's own code), `tests/test_words_own_first.py`, `tests/test_wordshelf.py`,
 `tests/test_words_no_dictionary_shelf.py`, `tests/smart/page/words-shelf.mjs`, `tests/smart/page/words-titles.mjs`, and
 `tests/app_words_own.mjs` (a device with no dictionary and a computer, paired: a video read by itself, a meaning changed
 and asked, a word added from the list, the sync, the video removed, the server killed while it reads; no pack built).
@@ -4923,7 +4947,8 @@ and the page offers no button (nothing on the device can do it).
 
 **Progress across a new pack.** Nothing of the study is keyed on what the rules change. A schedule is keyed by the
 folded headword, or `headword|translation` after a split ("Units and keys"); a history row and "Bad sentence"
-(`blocked.json`) by the sentence's `ref`, which no rule of the build changes (a sentence moved out of a meaning, ranked
+(`blocked.json`) by the sentence's `ref` (a chunk of a book by its text, a0.8.11: "Your books and videos beside a
+pack"), which no rule of the build changes (a sentence moved out of a meaning, ranked
 lower or left out keeps its ref, or is gone with it). So: a split the new pack no longer marks is merged back and
 the whole word takes the newest state (`wordstore._reconcile`); a sentence no longer filed under a meaning is still
 offered, unsorted; a blocked ref is never offered whether the new pack holds it or not; a word that loses its

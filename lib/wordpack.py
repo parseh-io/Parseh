@@ -905,9 +905,11 @@ def shelf_left_out(choice, topic):
     return topic in (choice.get("off") or ())
 
 
-def shelf_titles(lcode=None, gcode=None, say=None):
+def shelf_titles(lcode=None, gcode=None, say=None, errors=False):
     """The books and videos on the shelf, their text not read: yields {"kind", "name", "title", "lang", "gloss", "folder"},
-    books first; only those of this language and gloss language where they are named."""
+    books first; only those of this language and gloss language where they are named.  `errors`: one whose book.json or
+    video.json cannot be read is given too, whatever the languages asked (nobody knows its own), by its folder's name and
+    with `error`, why."""
     say = say or (lambda *_a: None)
     try:
         import books as booklib                           # noqa: E402
@@ -921,6 +923,9 @@ def shelf_titles(lcode=None, gcode=None, say=None):
                  "gloss": b.gloss, "folder": d}
         except Exception as e:                            # a book that cannot be read
             say("    (book %s skipped: %s)" % (os.path.basename(d), e))
+            if errors:
+                yield {"kind": "book", "name": os.path.basename(d), "title": os.path.basename(d), "lang": None, "gloss": None,
+                       "folder": d, "error": "its book.json cannot be read: %s" % e}
             continue
         if lcode in (None, t["lang"]) and gcode in (None, t["gloss"]):
             yield t
@@ -940,23 +945,32 @@ def shelf_titles(lcode=None, gcode=None, say=None):
                  "lang": meta.get("language"), "gloss": meta.get("gloss") or "en", "folder": path}
         except (OSError, ValueError, AttributeError) as e:
             say("    (video %s skipped: %s)" % (vid, e))
+            if errors:
+                yield {"kind": "video", "name": vid, "title": vid, "lang": None, "gloss": None, "folder": path,
+                       "error": "its video.json cannot be read: %s" % e}
             continue
         if t["lang"] and lcode in (None, t["lang"]) and gcode in (None, t["gloss"]):
             yield t
 
 
 def shelf_read(t):
-    """The glossed text of one of shelf_titles: [(place, src, dst, first)].  Raises what reading it raises."""
+    """The glossed text of one of shelf_titles: [(place, src, dst, first)].  Raises what reading it raises.  `first`: the
+    chunk begins a sentence by where it stands; None where text with no gloss goes before it and its sentence goes on."""
     items = []
     if t["kind"] == "book":
         import texesc                                     # noqa: E402
         import vocab                                      # noqa: E402
-        last_sub = None
+        last_sub, unglossed = None, None         # the text with no gloss just before, where there is some
         for n, _ci, _ch, s, c in vocab.book_chunks(t["folder"]):
             first = s is not last_sub
             last_sub = s
             if getattr(c, "glossed", True):
+                if unglossed and not first:
+                    first = True if _SENT_END.search(unglossed) else None
                 items.append((n, texesc.unescape(c.fa or ""), texesc.unescape(c.en or ""), first))
+                unglossed = None
+            else:
+                unglossed = (texesc.unescape(c.fa or "")).strip() or unglossed
         return items
     with builtins.open(os.path.join(t["folder"], "annotations.json"), encoding="utf-8") as fh:
         ann = json.load(fh)
@@ -1838,7 +1852,12 @@ class _Builder(_Placing):
             self.out.execute("VACUUM")
             self.out.close()
             self.keep_words(part, out_path)
-            os.replace(part, out_path)
+            if self.is_the_pairs(out_path):
+                import wordown                                # noqa: E402  (it imports this module)
+                with wordown.still(self.L.key, self.G.code):
+                    os.replace(part, out_path)
+            else:
+                os.replace(part, out_path)
         except BaseException:
             try:
                 self.out.close()
@@ -1859,16 +1878,19 @@ class _Builder(_Placing):
         self.meter.end()
         return out_path
 
+    def is_the_pairs(self, out_path):
+        return os.path.abspath(out_path) == os.path.abspath(path_for(self.L.key, self.G.code))
+
     def keep_words(self, part, out_path):
-        """The words studied, and those a book holds, that this pack left out and the one it replaces has (lib/wordown.py)."""
-        if os.path.abspath(out_path) != os.path.abspath(path_for(self.L.key, self.G.code)):
+        """The words studied, and those a book holds, that this pack left out and the one it replaces has (lib/wordown.py).
+        Where they cannot be copied the new pack is not put in place: RuntimeError, and the one before stays."""
+        if not self.is_the_pairs(out_path):
             return
         try:
             import wordown                                    # noqa: E402  (it imports this module)
             n = wordown.keep_words(part, self.L.key, self.G.code)
-        except Exception as e:                                # noqa: BLE001 -- said, and the pack is whole without them
-            self.say("  (the words of the pack before this one were not compared: %s: %s)" % (type(e).__name__, e))
-            return
+        except Exception as e:
+            raise RuntimeError(wordown.NOT_KEPT % (type(e).__name__, e)) from e
         if n:
             self.say("  %d words or meanings you study, or a book of yours has, kept from the pack before" % n)
 

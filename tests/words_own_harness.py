@@ -60,10 +60,11 @@ def pack(dest):
 def refs(folder):
     path = os.path.join(folder, "it-en.chunks.db")
     if not os.path.isfile(path):
-        return {"there": False, "sents": [], "lacks": [], "titles": []}
+        return {"there": False, "sents": [], "lacks": [], "titles": [], "whole": False}
     c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
     try:
-        return {"there": True, "titles": [t for (t,) in c.execute("SELECT topic FROM title")], "sents": sorted([k, r, t, tgt] for k, r, t, tgt in c.execute("SELECT key, ref, trans, dst FROM sent")),
+        m = dict(c.execute("SELECT key, value FROM meta"))
+        return {"there": True, "whole": m.get("left", "0") == "0" == m.get("choosing", "0"), "titles": [t for (t,) in c.execute("SELECT topic FROM title")], "sents": sorted([k, r, t, tgt] for k, r, t, tgt in c.execute("SELECT key, ref, trans, dst FROM sent")),
                 "lacks": sorted({w for (w,) in c.execute("SELECT word FROM lacks")})}
     finally:
         c.close()

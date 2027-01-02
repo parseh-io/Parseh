@@ -136,7 +136,7 @@ try {
   await dev.killBySystem();
   t0 = Date.now();
   await open('/words/it-en/');
-  await until(async () => { const r = await own(DT); return Array.from({length: 12}, (_, n) => 'many' + n).every(v => of(r, v).length || r.titles.includes('video:' + v)); },
+  await until(async () => { const r = await own(DT); return r.whole && Array.from({length: 12}, (_, n) => 'many' + n).every(v => r.titles.includes('video:' + v)) && of(r, 'many0').length + of(r, 'many11').length > 0; },
     'started again, it reads what was left, with nothing pressed', {ms: 120000});
   await until(async () => !/Reading your books/.test(await work()), 'and then shows no work', {ms: 60000});
   console.log('  after', Date.now() - t0, 'ms');

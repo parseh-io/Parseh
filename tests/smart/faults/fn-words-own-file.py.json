@@ -3,7 +3,7 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a book added is in the deck with no build, its meaning sorted, and its words the pack lacks are listed",
   "file": "lib/wordown.py",
-  "from": "        if was is None or topic in again or was[2] != t[\"stamp\"] or was[5] != (t[\"title\"] or t[\"name\"]):\n            todo.append(topic)",
+  "from": "        if was is None or topic in again or was[2] != t[\"stamp\"] or was[5] != t[\"title\"]:\n            todo.append(topic)",
   "to": "        if was is None and whole or was and (topic in again or was[2] != t[\"stamp\"]):\n            todo.append(topic)",
   "reddens": [
    "and its sentence can be asked",
@@ -47,8 +47,8 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a pack built with the chunks inside gains the file by itself, and asks for no build",
   "file": "lib/wordown.py",
-  "from": "WHERE source != 3",
-  "to": "WHERE source != 9",
+  "from": "main.sent WHERE source != 3 UNION",
+  "to": "main.sent WHERE source != 9 UNION",
   "reddens": [
    "the chunks inside it are not asked any more"
   ]
@@ -249,7 +249,7 @@
   "in": "fn/words-own-file.py",
   "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
   "file": "lib/wordown.py",
-  "from": "    for n in (tmp, tmp + \"-journal\"):                       # what a stop in the middle of a reading left",
+  "from": "    for n in (tmp, tmp + \"-journal\", tmp + \".now\"):       # what a stop in the middle of a reading left",
   "to": "    for n in ():",
   "reddens": [
    "nor is one left where there is nothing to read"

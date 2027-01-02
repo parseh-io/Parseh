@@ -23,6 +23,7 @@ never introduces it.
 
 Standard library only."""
 import bisect
+import builtins
 import collections
 import contextlib
 import hashlib
@@ -47,11 +48,11 @@ import onewriter                                              # noqa: E402
 import wordpack                                               # noqa: E402
 import words                                                  # noqa: E402
 
-FORMAT = 1
+FORMAT = 2
 # YOUR OWN BOOKS FIRST (a0.8.5): a word's chunks have places of their own, beside its collections' sentences: up to this
 OWN_KEEP = 5
 # how a chunk is read: raised when the reading changes, and every file is then made again by itself
-RULES = 1
+RULES = 2
 FIRST_ID = 1 << 40              # the ids of these sentences, far from any pack's
 _KINDS = ("book", "video")
 _LETTER = re.compile(r"[^\W\d_]")
@@ -86,6 +87,8 @@ CREATE TABLE more (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE vote (key TEXT NOT NULL, trans TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (key, trans));
 -- a text in a language written without spaces, cut into words once: side 'src' (corpus.words_of) or 'dst' (GlossIndex)
 CREATE TABLE cut (side TEXT NOT NULL, text TEXT NOT NULL, got TEXT NOT NULL, PRIMARY KEY (side, text)) WITHOUT ROWID;
+-- the words whose sentences are still to be chosen among the titles read (meta `choosing` 1 while there are any)
+CREATE TABLE tochoose (key TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE INDEX chunk_ix ON chunk(topic);
 CREATE INDEX has_ix ON has(key);
 CREATE INDEX has_chunk_ix ON has(chunk);
@@ -113,7 +116,7 @@ def _meta(c, schema="main"):
 
 
 # ------------------------------------------------------------------ which pack a file was made for
-_PRINTS = {}                    # a pack's path -> (its time and size, its print)
+_PRINTS = {}                    # a pack's path -> (its time and size and its meta, its print)
 # what is written into a pack after it is made, and changes no word of it
 _CARRIED = ("assembled_at", "fetched_from", "fetched_from_id", "fetched_at", "made_at", "source_sha")
 
@@ -129,12 +132,14 @@ def _stat(path):
 def pack_print(c, path):
     """WHICH PACK THIS IS, whatever its file's time: machine readings written into it (lib/wordmachine.py) or the name of
     the computer it came from change the file and no word, and its books stay as they are."""
-    mark = _stat(path)
+    meta = sorted(_meta(c).items())
+    # (the pack at `path` may have been replaced since `c` was opened: what `c` says of itself is in the mark too)
+    mark = _stat(path), hashlib.sha1(repr(meta).encode("utf-8", "replace")).hexdigest()
     got = _PRINTS.get(path)
     if got and got[0] == mark:
         return got[1]
     h = hashlib.sha1()
-    for k, v in sorted(_meta(c).items()):
+    for k, v in meta:
         if k not in _CARRIED and not k.startswith("machine"):
             h.update(("%s\t%s\n" % (k, v)).encode("utf-8"))
     for q in ("SELECT COUNT(*), TOTAL(rank * length(key)), TOTAL(level) FROM main.word",
@@ -158,10 +163,13 @@ def _made_for(m, c, path):
     return bool(m.get("pack")) and (m.get("pack_at") == _at(path) or m.get("pack") == pack_print(c, path))
 
 
-def _with(code):
-    """What else a chunk is read with: this version's rules, and this computer's dictionary of the language."""
+def _with(code, gloss):
+    """What else a chunk is read with: this version's rules, this computer's dictionary of the language, and that of the
+    gloss language where it is written without spaces (it cuts the glosses into words)."""
     import lookup
-    return "%d.%d|%s" % (FORMAT, RULES, _stat(lookup.path_for(languages.get_or_default(code).code)))
+    G = languages.get_or_default(gloss)
+    return "%d.%d|%s|%s" % (FORMAT, RULES, _stat(lookup.path_for(languages.get_or_default(code).code)),
+                            "" if G.spaced else _stat(lookup.path_for(G.code)))
 
 
 # ------------------------------------------------------------------ the two files read as one
@@ -178,8 +186,7 @@ def onto(c, code, gloss):
     path = path_for(code, gloss)
     mark = _stat(path)
     if mark is None:
-        if any_title(code, gloss):
-            wanted(code, gloss)
+        _look(code, gloss)                      # (whether the pair has a book at all is the background's to find out)
         return c
     try:
         c.execute("ATTACH DATABASE ? AS own", ("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path)),))
@@ -279,6 +286,10 @@ class Deck(wordpack._Placing):
         self.names = _Names(self)
         self._left, self._looked, self._trs, self._said, self._phr, self._apart = {}, {}, {}, {}, {}, {}
         self._written = {}
+        self.go_on = lambda: None               # raises _Stopped where the reading must end (_refresh)
+        # can a word the pack does not have be told here?  (a text without spaces, with nothing to cut it by, cannot be)
+        self.tells = bool(self.L.spaced or self.dict_here or "phrase" in self.tables and c.execute(
+            "SELECT 1 FROM main.phrase LIMIT 1").fetchone())
         self.multi_first = {}                   # the first word of each expression's forms -> its longest form's words
         for (f,) in c.execute("SELECT f.form FROM main.form f JOIN main.word w ON w.key = f.key "
                               "WHERE w.multi = 1 AND f.form LIKE '% %'"):
@@ -682,15 +693,56 @@ def _choice(code, gloss):
     return choice_of(wordstore.settings(code, gloss))
 
 
+_ANY = {}                       # (code, gloss) -> (when it was looked at, whether there is one)
+
+
 def any_title(code, gloss):
-    """Is there a book or a video of this pair here?  (Names and languages only: nothing is read.)"""
+    """Is there a book or a video of this pair here?  (Names and languages only: nothing is read.  The whole shelf is walked
+    for it: remembered LOOK_EVERY seconds, or until something on the shelf changes.)"""
+    pair = _pair(code, gloss)
+    got = _ANY.get(pair)
+    if got is None or time.monotonic() - got[0] > LOOK_EVERY:
+        L, G = languages.get_or_default(code), languages.get_or_default(gloss)
+        got = _ANY[pair] = (time.monotonic(), next(iter(wordpack.shelf_titles(L.code, G.code)), None) is not None)
+    return got[1]
+
+
+def being_read(c, code, gloss, topic=""):
+    """ARE THE PAIR'S BOOKS OUT OF THE DECK `c` ONLY BECAUSE THEY ARE BEING READ (a new pack, a first start)?  Not while one
+    title that changed is read and the rest is there, and not where the reading stopped.  `topic`: the one asked for."""
+    pair = _pair(code, gloss)
+    if not _STATE["on"] or pair in _FAILED:
+        return False
+    if getattr(c, "own", None) is None:
+        return any_title(code, gloss)
+    m = dict(c.execute("SELECT key, value FROM own.meta WHERE key IN ('left', 'choosing')"))
+    if m.get("left", "0") != "0":
+        return True
+    return bool(topic) and (m.get("choosing", "0") != "0" or not c.execute(
+        "SELECT 1 FROM own.title WHERE topic = ?", (topic,)).fetchone() and on_shelf(code, gloss, topic))
+
+
+def on_shelf(code, gloss, topic):
+    """Is this book or video (`book:<slug>`, `video:<id>`) on the shelf, in this pair?"""
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
-    return next(iter(wordpack.shelf_titles(L.code, G.code)), None) is not None
+    return any("%s:%s" % (t["kind"], t["name"]) == topic for t in wordpack.shelf_titles(L.code, G.code))
 
 
 # ------------------------------------------------------------------ one title read
 def _ref(topic, place):
     return "chunk:%s:%s" % (topic.partition(":")[2], place)
+
+
+# what opens a quotation, a line of dialogue or a bracket: the word after it begins a sentence of its own
+_OPENING = re.compile(r"(?:(?:^|\s)[\"'“”„«»‚‘’(\[{¿¡–—-]+|[¿¡:«“„(\[])\s*$")
+
+
+def _inside_a_sentence(before, opens):
+    """Does a word stand inside a sentence, `before` it in its chunk?  `opens`: the chunk itself begins one."""
+    before = before.strip()
+    if not before:
+        return not opens
+    return not wordpack._SENT_END.search(before) and not _OPENING.search(before)
 
 
 def _read_title(deck, o, topic, items):
@@ -702,14 +754,17 @@ def _read_title(deck, o, topic, items):
     lens, L = deck.lens, deck.L
     cased = not L.noun_capitals
     # (a text without spaces with nothing here to cut it by: what stands between two words of the pack is no word)
-    cuts = L.spaced or deck.dict_here or "phrase" in deck.tables and bool(
-        deck.c.execute("SELECT 1 FROM main.phrase LIMIT 1").fetchone())
-    for place, src, dst, first in items:
+    cuts = deck.tells
+    for i, (place, src, dst, first) in enumerate(items):
+        if i % 20 == 0:
+            deck.go_on()
         src = (src or "").strip()
         raw = deck.words_of(src) if src else []
         ws = deck.joined(src, raw) if raw else []
         ends = bool(wordpack._SENT_END.search(src))
-        opens, whole = prev_end or first, (prev_end or first) and ends
+        # (`first` None: text with no gloss stands before it and ends in the middle of a sentence: wordpack.shelf_read)
+        opens = first is not None and bool(prev_end or first)
+        whole = opens and ends
         prev_end = ends
         dst = wordpack._TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
         here = []
@@ -726,8 +781,7 @@ def _read_title(deck, o, topic, items):
                 if at is None:
                     continue
                 word = src[at[0]:at[0] + at[1]]
-                before = src[:at[0]].strip()
-                inner = not wordpack._SENT_END.search(before) if before else not opens
+                inner = _inside_a_sentence(src[:at[0]], opens)
                 # (a name, in a script with capitals: written with one in the middle of a sentence, and never small)
                 if cased and word[:1] != word[:1].lower():
                     r[2] |= inner
@@ -816,11 +870,15 @@ def _forget(o, topic):
     return touched
 
 
-def _choose_again(deck, o, keys, titles):
-    """The sentences of these words chosen again among every title in use."""
+def _choose_again(deck, o, keys, titles, until=None):
+    """The sentences of these words chosen again among every title in use -> the words not come to by `until`."""
     old = {k: n for k, n in o.execute("SELECT key, n FROM main.more")}
-    for n, key in enumerate(sorted(keys)):
+    keys = sorted(keys)
+    for n, key in enumerate(keys):
         if n % 50 == 0:
+            deck.go_on()
+            if until is not None and n and time.monotonic() > until:
+                return set(keys[n:])
             time.sleep(0.001)               # (a server answers meanwhile)
         ids = [i for (i,) in o.execute("SELECT id FROM sent WHERE key = ?", (key,))]
         for i in ids:
@@ -858,6 +916,7 @@ def _choose_again(deck, o, keys, titles):
             o.execute("DELETE FROM more WHERE key = ?", (key,))
             if len(kept) != inside:
                 o.execute("INSERT INTO more VALUES (?,?)", (key, len(kept) - inside))
+    return set()
 
 
 # ------------------------------------------------------------------ the file brought to what the shelf holds
@@ -868,8 +927,44 @@ def _lock_of(path):
     return onewriter.of(os.path.join(os.path.dirname(path), ".%s.lock" % os.path.basename(path)))
 
 
+class _Stopped(Exception):
+    """The reading was asked to end (still)."""
+
+
+def _flag(path):
+    return os.path.join(os.path.dirname(path), ".%s.stop" % os.path.basename(path))
+
+
+def _asked_to_stop(path):
+    try:
+        return time.time() - os.stat(_flag(path)).st_mtime < 60     # (one left by a program that was killed holds nobody)
+    except OSError:
+        return False
+
+
+@contextlib.contextmanager
+def still(code, gloss):
+    """THE PAIR'S PACK ABOUT TO BE REPLACED OR DELETED: whoever reads books for it, in this process or another, stops within a
+    moment and lets go of it, and none begins again until this is over.  Nobody waits for a shelf to be read, and on
+    Windows, where an open file is neither replaced nor deleted, the pack is closed.  What was read and put in place stays,
+    and the background then goes on."""
+    path = path_for(code, gloss)
+    with contextlib.suppress(OSError):
+        builtins.open(_flag(path), "w").close()
+    try:
+        with _lock_of(path):
+            with contextlib.suppress(OSError):
+                os.remove(_flag(path))
+            yield
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(_flag(path))
+        if _STATE["on"]:
+            wanted(code, gloss)
+
+
 def forget(code, gloss):
-    """The file taken away with its pack (wordjobs.delete)."""
+    """The file taken away with its pack (wordjobs.delete, inside `still`)."""
     path = path_for(code, gloss)
     with _lock_of(path), contextlib.suppress(OSError):
         os.remove(path)
@@ -883,21 +978,36 @@ STEP = 10.0                     # seconds of work after which what was read is p
 _A_WORD = [0.001]               # seconds one word's sentences take to choose, as this computer last did it
 
 
+def _every_title():
+    """In the app, where the system ends the process when it likes, each title is put in place as soon as it is read, its
+    words still to be chosen.  (The app's second process is started without its mode: _read_apart says it.)"""
+    import appmode
+    return _EACH[0] or appmode.on()
+
+
+_EACH = [False]
+
+
 def refresh(code, gloss, again=(), say=None, titles=None):
     """The file made to say what the shelf holds: each title whose text is not the one last read, read again alone, one that
     is gone taken out, the pair's choice followed; the whole file where the pack is another.  Written beside the old one and
-    put in place at once, and after every STEP seconds of it, so that a stop (Android ends a process when it likes) loses
-    the title being read and no other: each says in the same file what it was read from, and the next look goes on from
-    there.  `again`: titles read whatever their files say.  `titles`: shelf_titles' of the pair, where they are at hand.  ->
+    put in place at once, and after every STEP seconds of it (in the app, after every title too), so that a stop loses the
+    title being read, or a step of the choosing, and no more: each says in the same file what it was read from, and the
+    next look goes on from there.  `again`: titles read whatever their files say.  `titles`: shelf_titles' of the pair, where they are at hand.  ->
     the topics that changed.  One writer at a time, of every Parseh on this folder (lib/onewriter.py)."""
     code, gloss = _pair(code, gloss)
     say = say or (lambda *_a: None)
     path, pack = path_for(code, gloss), wordpack.path_for(code, gloss)
     again, changed, more = set(again), [], True
+    if behind(code, gloss, again, titles):
+        import wordstore
+        wordstore.settle_reports(code, gloss)   # (sentences put away are known by their text before their places move)
     while more:
         with _lock_of(path):
             try:
                 got, more = _refresh(code, gloss, path, pack, again, say, titles)
+            except _Stopped:
+                break
             finally:
                 _NOW.pop((code, gloss), None)
         again -= set(got)
@@ -907,33 +1017,48 @@ def refresh(code, gloss, again=(), say=None, titles=None):
 
 def _compare(c, code, gloss, path, pack, again, titles=None):
     """WHAT IS BEHIND, by the files' times alone: no book is read, and no pack gone through -> None where there is nothing to
-    do, else {"want", "have", "whole", "choice", "was", "titles", "todo", "gone"}."""
-    want, have, whole, choice_was = {"format": str(FORMAT), "with": _with(code)}, {}, True, None
+    do, else {"want", "have", "whole", "left", "choice", "titles", "todo", "gone"}."""
+    want, have, whole, choice_was = {"format": str(FORMAT), "with": _with(code, gloss)}, {}, True, None
+    known, left, choosing = {}, False, False    # every title the file had, whatever pack it was made for
     if os.path.isfile(path):
         with contextlib.suppress(sqlite3.Error):
             r = _ro(path)
             try:
                 m = _meta(r)
+                known = {t[0]: t for t in r.execute("SELECT topic, print, stamp, why, used, title FROM title")}
                 if {k: m.get(k) for k in want} == want and _made_for(m, c, pack):
-                    have = {t[0]: t for t in r.execute("SELECT topic, print, stamp, why, used, title FROM title")}
+                    have, whole, left = known, False, m.get("left", "0") != "0"
+                    choosing = m.get("choosing", "0") != "0"
                     choice_was = json.loads(m.get("choice") or "null")
-                    whole = False
             finally:
                 r.close()
     choice = _choice(code, gloss)
     if titles is None:
-        titles = wordpack.shelf_titles(languages.get_or_default(code).code, gloss)
+        titles = wordpack.shelf_titles(languages.get_or_default(code).code, gloss, errors=True)
     titles, todo = {"%s:%s" % (t["kind"], t["name"]): dict(t) for t in titles}, []
-    for topic, t in titles.items():
+    for topic, t in list(titles.items()):
+        if t.get("error"):
+            # its book.json or video.json cannot be read, and nothing says its languages: it is of the pair it was of
+            if topic not in known:
+                del titles[topic]
+                continue
+            t["title"] = known[topic][5]
+        t["title"] = _said(t["title"] or t["name"])
         t["stamp"] = _files_stamp(t["folder"])
         was = have.get(topic)
-        if was is None or topic in again or was[2] != t["stamp"] or was[5] != (t["title"] or t["name"]):
+        if was is None or topic in again or was[2] != t["stamp"] or was[5] != t["title"]:
             todo.append(topic)
     gone = [t for t in have if t not in titles]
     if (whole and not titles and not os.path.isfile(path)) or (
-            not whole and not todo and not gone and choice == choice_was):
+            not whole and not todo and not gone and choice == choice_was and not left and not choosing):
         return None
-    return {"want": want, "have": have, "whole": whole, "choice": choice, "titles": titles, "todo": todo, "gone": gone}
+    return {"want": want, "have": have, "whole": whole, "left": left, "choice": choice, "titles": titles, "todo": todo,
+            "gone": gone}
+
+
+def _said(text):
+    """A text that can be written down, whatever is in it."""
+    return str(text).encode("utf-8", "replace").decode("utf-8")
 
 
 def behind(code, gloss, again=(), titles=None):
@@ -952,13 +1077,14 @@ def behind(code, gloss, again=(), titles=None):
 def _refresh(code, gloss, path, pack, again, say, titles):
     """One step of `refresh` -> (the topics that changed, whether something is left)."""
     tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".part")
-    for n in (tmp, tmp + "-journal"):                       # what a stop in the middle of a reading left
+    for n in (tmp, tmp + "-journal", tmp + ".now"):       # what a stop in the middle of a reading left
         with contextlib.suppress(OSError):
             os.remove(n)
     if not os.path.isfile(pack):
         with contextlib.suppress(OSError):
             os.remove(path)
         return [], False
+    at = _at(pack)                                          # (before it is opened: another may take its place)
     c = _ro(pack)
     o = None
     try:
@@ -973,7 +1099,8 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             with contextlib.suppress(OSError):
                 os.remove(path)
             return [], False
-        want.update(pack=pack_print(c, pack), pack_at=_at(pack))
+        want.update(pack=pack_print(c, pack))
+        want.update(pack_at=at if at == _at(pack) else "")
         if whole:
             o = sqlite3.connect(tmp)
             o.executescript(SCHEMA)
@@ -983,13 +1110,28 @@ def _refresh(code, gloss, path, pack, again, say, titles):
             o = sqlite3.connect(tmp)
             o.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)", sorted(want.items()))
         deck = Deck(c, code, gloss)
+
+        def go_on():
+            if _asked_to_stop(path) or not os.path.isfile(pack):
+                raise _Stopped
+        deck.go_on = go_on
         keep_cuts = _cuts(deck, path if os.path.isfile(path) else None, o)
         deck.inside = dict(c.execute("SELECT key, COUNT(*) FROM main.sent WHERE source = 3 GROUP BY key"))
-        touched, changed = set(deck.inside) if whole else set(), list(gone)
+        touched = set(deck.inside) if whole else {k for (k,) in o.execute("SELECT key FROM tochoose")}
+        changed = list(gone)
         for topic in gone:
             touched |= _forget(o, topic)
             o.execute("DELETE FROM title WHERE topic = ?", (topic,))
         began, left = time.monotonic(), False
+
+        def so_far(more):
+            """What the next look needs to know of a reading that is not at its end."""
+            o.execute("DELETE FROM tochoose")
+            o.executemany("INSERT INTO tochoose VALUES (?)", ((k,) for k in sorted(touched)))
+            # `left`: of this file's first reading something is still to come (being_read); `tells`: Deck
+            o.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)", (
+                ("left", "1" if (more or touched) and (whole or d["left"]) else "0"),
+                ("choosing", "1" if touched else "0"), ("tells", "1" if deck.tells else "0")))
         for topic in todo:
             # (what choosing the sentences of the words touched so far will take is counted in: it is most of the work)
             if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:
@@ -997,28 +1139,43 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                 break
             t, was = titles[topic], have.get(topic)
             _NOW[(code, gloss)] = topic
-            name = t["title"] or t["name"]
+            go_on()
+            name = t["title"]
             used = 0 if wordpack.shelf_left_out(choice, topic) else 1
+            o.execute("SAVEPOINT a_title")
             try:
-                items = [x for x in wordpack.shelf_read(t)]
-            except Exception as e:                            # noqa: BLE001 -- said on the title's row; what was read stays
+                # ONE TITLE THAT CANNOT BE READ, whatever is wrong in it, is that title's: it says why, what was read of it
+                # before stays, and the others are read
+                if t.get("error"):
+                    raise ValueError(t["error"])
+                items = list(wordpack.shelf_read(t))
+                n, fp = wordpack.shelf_print(items)
+                if was is None or topic in again or was[1] != fp or was[3]:
+                    say("    %s (%d chunks)" % (name, n))
+                    touched |= _read_title(deck, o, topic, items)
+                    changed.append(topic)
+                elif was[5] != name:
+                    touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
+                                                        "WHERE c.topic = ?", (topic,))}
+                    changed.append(topic)
+            except (_Stopped, sqlite3.DatabaseError, MemoryError):          # (not the title's: a full disk, a stop)
+                raise
+            except Exception as e:                            # noqa: BLE001
+                o.execute("ROLLBACK TO a_title")
                 say("    (%s not read: %s)" % (name, e))
                 o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,COALESCE((SELECT chunks FROM title WHERE topic = ?), "
                           "0),?,?,?,?)", (topic, t["kind"], t["name"], name, topic, was[1] if was else "", t["stamp"],
-                                          str(e)[:300] or type(e).__name__, used))
+                                          _said(e)[:300] or type(e).__name__, used))
                 changed.append(topic)
-                continue
-            n, fp = wordpack.shelf_print(items)
-            if was is None or topic in again or was[1] != fp or was[3]:
-                say("    %s (%d chunks)" % (name, n))
-                touched |= _read_title(deck, o, topic, items)
-                changed.append(topic)
-            elif was[5] != name:
-                touched |= {k for (k,) in o.execute("SELECT DISTINCT h.key FROM has h JOIN chunk c ON c.id = h.chunk "
-                                                    "WHERE c.topic = ?", (topic,))}
-                changed.append(topic)
-            o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,?,?,?,'',?)",
-                      (topic, t["kind"], t["name"], name, n, fp, t["stamp"], used))
+            else:
+                o.execute("INSERT OR REPLACE INTO title VALUES (?,?,?,?,?,?,?,'',?)",
+                          (topic, t["kind"], t["name"], name, n, fp, t["stamp"], used))
+            o.execute("RELEASE a_title")
+            if _every_title():
+                so_far(topic != todo[-1])
+                o.commit()
+                shutil.copyfile(tmp, tmp + ".now")
+                _put(tmp + ".now", path)
         for topic, used in o.execute("SELECT topic, used FROM title").fetchall():
             now = 0 if wordpack.shelf_left_out(choice, topic) else 1
             if now != used or (have.get(topic) and have[topic][4] != now):
@@ -1027,13 +1184,15 @@ def _refresh(code, gloss, path, pack, again, say, titles):
                                                     "WHERE c.topic = ?", (topic,))}
                 if topic not in changed:
                     changed.append(topic)
-        at = time.monotonic()
-        _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")})
-        if len(touched) >= 200:
-            _A_WORD[0] = (time.monotonic() - at) / len(touched)
+        began = time.monotonic()
+        rest = _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")}, began + STEP)
+        if len(touched) - len(rest) >= 200:
+            _A_WORD[0] = (time.monotonic() - began) / (len(touched) - len(rest))
+        touched, left = rest, left or bool(rest)
         _say_shelf(o, choice)
         if whole:
             o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
+        so_far(left)
         keep_cuts()
         o.execute("INSERT OR REPLACE INTO meta VALUES ('votes', (SELECT TOTAL(n) FROM vote))")
         o.commit()
@@ -1045,8 +1204,9 @@ def _refresh(code, gloss, path, pack, again, say, titles):
         if o is not None:
             o.close()
         c.close()
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
+        for n in (tmp, tmp + ".now"):
+            with contextlib.suppress(OSError):
+                os.remove(n)
 
 
 def _say_shelf(o, choice):
@@ -1118,23 +1278,26 @@ def said_of(code, gloss, key):
 
 
 # ------------------------------------------------------------------ a word studied outlives the pack it was in
+NOT_KEPT = ("The words you study could not be copied from the pack you have into the new one (%s: %s), so the new one was not "
+            "put in its place. The pack you have stays as it was.")
 _BY_LINE = ("reading", "ezafe", "listed", "choice", "role")
 
 
 def keep_words(new, code, gloss):
     """NOTHING LEARNED GOES WITH A PACK.  `new` is a pack about to take the place of the pair's (built here, come from another
-    computer, or a ready-made one): a word that is being studied, and a word a book gave a sentence of, that it does not
-    have are copied into it from the pack it replaces, with their meanings, entries and sentences, and so is a meaning
-    studied as a unit of its own.  A word is not copied for a book alone where the new pack has its form under another
-    word.  -> how many words and meanings (meta `kept`)."""
-    import wordgen
-    import wordstore
+    computer, or a ready-made one): a word that is being studied or is in a set of the learner's own, and a word a book gave
+    a sentence of, that it does not have, or has with no sentence to ask it by, are copied into it from the pack it
+    replaces, with their meanings, entries and sentences, and so is a meaning studied as a unit of its own.  Either pack
+    may be an older Parseh's and lack tables.  What cannot be copied raises: the one who asked leaves the old pack there.
+    A word is not copied for a book alone where the new pack has its form under another word.  -> how many words and meanings (meta `kept`)."""
     path = wordpack.path_for(code, gloss)
     if not os.path.isfile(path):
         return 0
     with contextlib.suppress(OSError):
         if os.path.samefile(path, new):
             return 0
+    import wordgen
+    import wordstore
     c = wordstore._open_pack(code, gloss)
     if c is None:
         return 0
@@ -1143,12 +1306,26 @@ def keep_words(new, code, gloss):
         d = wordstore.pair_dir(code, gloss)
         with wordstore._lock(d):
             units = [k for k, s in wordstore._active(wordstore._schedules(d)).items() if not wordstore._choice_only(s)]
-        studied = {wordstore._base(k) for k in units}
+            # a set of the learner's own is theirs, its words answered or not
+            in_sets = {m["key"] for sid in wordstore._set_ids(d) for m in wordstore._set_members(d, sid)}
+        studied = {wordstore._base(k) for k in units} | in_sets
         have = {k for (k,) in o.execute("SELECT key FROM word")}
         forms = {f for (f,) in o.execute("SELECT form FROM form")}
         old = {k for (k,) in c.execute("SELECT key FROM main.word")}
-        held = {k for (k,) in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3") if k not in forms}
-        words = sorted((studied | held) & old - have)
+        held = {k for (k,) in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3")}
+        if getattr(c, "own", None) is None or c.execute("SELECT 1 FROM own.meta WHERE key = 'left' AND value != '0'").fetchone():
+            # the books are not read for that pack yet: the words they hold are those of the file as it was, and those the
+            # pack itself was given for them
+            own = _open(code, gloss)
+            if own is not None:
+                with contextlib.closing(own):
+                    held |= {k for (k,) in own.execute("SELECT DISTINCT key FROM sent")}
+            held |= set(json.loads((c.execute("SELECT value FROM main.meta WHERE key = 'kept'").fetchone() or ["[]"])[0]))
+        held -= forms
+        # one the new pack names and has no sentence of could not be asked either: it is taken whole from the old one
+        bare = ((studied | held) & old & have) - {k for (k,) in o.execute("SELECT DISTINCT key FROM sent")}
+        bare &= {k for (k,) in c.execute("SELECT DISTINCT key FROM main.sent WHERE source != 3")}
+        words = sorted((studied | held) & old - have | bare)
         cols = {}
         for t in ("word", "form", "trans", "variant", "meaning", "dentry", "dsound", "wentry", "wmeaning", "register", "pict",
                   "syn", "topic", "sent", "reading", "ezafe", "listed", "choice", "role"):
@@ -1164,11 +1341,18 @@ def keep_words(new, code, gloss):
             return c.execute("SELECT %s FROM main.%s WHERE %s ORDER BY rowid" % (", ".join(cols[t]), t, where), args).fetchall()
 
         def put(t, rows):
+            if not rows or not cols[t]:         # (a pack of an older Parseh has not every table)
+                return
             o.executemany("INSERT OR IGNORE INTO %s (%s) VALUES (%s)" % (t, ", ".join(cols[t]), marks(len(cols[t]))), rows)
+        lists_left_out = o.execute("SELECT 1 FROM sqlite_master WHERE name = 'leftout'").fetchone()
         sid, lines = o.execute("SELECT COALESCE(MAX(id), 0) FROM sent").fetchone()[0], set()
         at_src = 1 + cols["sent"].index("src")
+        by_key = ("word", "trans", "variant", "meaning", "dentry", "dsound", "wentry", "wmeaning", "register", "pict", "syn")
         for key in words:
-            for t in ("word", "trans", "variant", "meaning", "dentry", "dsound", "wentry", "wmeaning", "register", "pict", "syn"):
+            for t in by_key + ("topic",) if key in bare else ():
+                if cols[t]:
+                    o.execute("DELETE FROM %s WHERE key = ?" % t, (key,))
+            for t in by_key:
                 put(t, copy(t, "key = ?", (key,)))
             put("topic", copy("topic", "key = ? AND topic NOT GLOB 'book:*' AND topic NOT GLOB 'video:*'", (key,)))
             o.executemany("INSERT INTO form (form, key) VALUES (?,?)", (
@@ -1186,11 +1370,12 @@ def keep_words(new, code, gloss):
                                       (sid,) + tuple(x))
                 lines.add(wordgen.sentence_hash(r[at_src]))
             o.execute("UPDATE word SET nsent = ? WHERE key = ?", (n, key))
-            o.execute("DELETE FROM leftout WHERE form IN (SELECT form FROM form WHERE key = ?)", (key,))
+            if lists_left_out:
+                o.execute("DELETE FROM leftout WHERE form IN (SELECT form FROM form WHERE key = ?)", (key,))
         # how a sentence is read aloud, and what its words are in it, are kept by the sentence and not by the word: a line the
         # new pack has nothing about is given what the old one had
         for h in sorted(lines):
-            if any(o.execute("SELECT 1 FROM %s WHERE src_h = ? LIMIT 1" % t, (h,)).fetchone() for t in _BY_LINE):
+            if any(o.execute("SELECT 1 FROM %s WHERE src_h = ? LIMIT 1" % t, (h,)).fetchone() for t in _BY_LINE if cols[t]):
                 continue
             for t in _BY_LINE:
                 put(t, copy(t, "src_h = ?", (h,)))
@@ -1198,7 +1383,7 @@ def keep_words(new, code, gloss):
         meanings = []
         for k in units:
             key, _sep, trans = k.partition("|")
-            if trans and key in have and not o.execute("SELECT 1 FROM trans WHERE key = ? AND trans = ?",
+            if trans and key in have - bare and not o.execute("SELECT 1 FROM trans WHERE key = ? AND trans = ?",
                                                        (key, trans)).fetchone():
                 rows = copy("trans", "key = ? AND trans = ?", (key, trans))
                 if rows:
@@ -1221,6 +1406,7 @@ _CV = threading.Condition()
 _ASKED = {}                     # (code, gloss) -> the titles to read whatever their files say
 _LOOK = [0.0, False]            # when to look at the whole shelf; whether that is asked
 _STATE = {"on": False, "busy": None}
+_FAILED = {}                    # (code, gloss) -> why its last reading stopped, in words, until one comes to its end
 SETTLE = 1.0                    # seconds of quiet before the shelf is looked at: a save writes several files
 
 
@@ -1238,6 +1424,7 @@ def start():
 def shelf_changed():
     """SOMETHING ON THE SHELF MAY HAVE CHANGED: every pair with a pack is compared with it shortly, and what moved is read
     again.  Costs the caller nothing."""
+    _ANY.clear()
     with _CV:
         _LOOK[:] = [time.monotonic() + SETTLE, True]
         _CV.notify_all()
@@ -1276,10 +1463,34 @@ def packs():
     return out
 
 
+def _read_or_say(pair, again=(), titles=None):
+    """One pair read; what stopped it is kept for its page (state's `why`) and asked again by the next event or page."""
+    try:
+        _read_shown(pair, again, titles)
+        _FAILED.pop(pair, None)
+    except Exception as e:                                    # noqa: BLE001
+        _FAILED[pair] = _why(e)
+        print("words: the books of %s-%s were not read: %s: %s" % (pair + (type(e).__name__, _said(e))), flush=True)
+
+
+def _why(e):
+    """What stopped a pair's reading, as a person reads it."""
+    import errno
+    said = _said(e)
+    if getattr(e, "errno", None) in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)) or "disk is full" in said:
+        return "there is no room left on the disk"
+    if isinstance(e, PermissionError) or "readonly database" in said:
+        return "Parseh may not write into its folder corpus/"
+    return "%s (%s)" % (said or "no reason was given", type(e).__name__)
+
+
 def _by_pair():
     """{(code, gloss): its titles}: the whole shelf listed once, however many packs there are."""
     out = {}
-    for t in wordpack.shelf_titles():
+    for t in wordpack.shelf_titles(errors=True):
+        if t.get("error"):
+            out.setdefault(None, []).append(t)          # (of which pair, its file says: _compare)
+            continue
         with contextlib.suppress(KeyError, TypeError):
             out.setdefault((languages.get(t["lang"]).key, languages.get(t["gloss"]).code), []).append(t)
     return out
@@ -1312,7 +1523,7 @@ def _read_apart(pair, again):
     import wordstore
     import ytpages
     where = {"corpus": wordpack.CORPUS_DIR, "dict": lookup.DICT_DIR, "books": books.BOOKS_DIR, "videos": ytpages.VIDEOS,
-             "words": wordstore.WORDS_DIR}
+             "words": wordstore.WORDS_DIR, "each": _every_title()}
     _APART.add(pair)
     try:
         r = inproc.run_python(os.path.join(LIB, "wordown.py"),
@@ -1337,6 +1548,7 @@ def _main(argv):
         sys.path.insert(0, ylib)
     import ytpages
     where = json.loads(argv[2])
+    _EACH[0] = bool(where.get("each"))
     wordpack.CORPUS_DIR = corpus.CORPUS_DIR = where["corpus"]
     lookup.DICT_DIR, books.BOOKS_DIR, ytpages.VIDEOS, wordstore.WORDS_DIR = (where[k] for k in ("dict", "books", "videos", "words"))
     print(json.dumps(refresh(argv[0], argv[1], json.loads(argv[3]))))
@@ -1358,10 +1570,7 @@ def _work():
             _STATE["busy"] = {p for p, _t in todo}
         shelf = _by_pair() if len(todo) > 1 else {}
         for pair, again in todo:
-            try:
-                _read_shown(pair, again, shelf.get(pair, []) if len(todo) > 1 else None)
-            except Exception as e:                            # noqa: BLE001 -- asked again by the next event or page
-                print("words: the books of %s-%s were not read: %s: %s" % (pair + (type(e).__name__, e)), flush=True)
+            _read_or_say(pair, again, shelf.get(pair, []) + shelf.get(None, []) if len(todo) > 1 else None)
         with _CV:
             _STATE["busy"] = None
             _CV.notify_all()
@@ -1435,17 +1644,20 @@ def _open(code, gloss):
 
 
 def state(code, gloss):
-    """{"titles": [{"topic", "kind", "title", "chunks", "asked", "missing", "on", "state", "why"}], "busy"}: every glossed
-    book and video of the pair, books first.  `asked`: its sentences the deck can ask; `missing`: how many words the deck
+    """{"titles": [{"topic", "kind", "title", "chunks", "asked", "missing", "on", "state", "why"}], "busy", "why",
+    "cannot_tell"}: every glossed book and video of the pair, books first.  `asked`: its sentences the deck can ask;
+    `missing`: how many words the deck
     has not; `state`: "ready", "waiting" (its text is newer than what was read, or the pair has no pack), "reading", or
-    "failed" with `why`."""
+    "failed" with `why`.  The pair's own `why`: what stopped its last reading where it was no one title's fault (a full
+    disk), else "".  `cannot_tell`: the words the deck has not cannot be told here (Deck.tells)."""
     code, gloss = _pair(code, gloss)
     choice = _choice(code, gloss)
-    read, asked, lacking = {}, {}, {}
+    read, asked, lacking, tells = {}, {}, {}, True
     c = _open(code, gloss) if os.path.isfile(wordpack.path_for(code, gloss)) else None
     if c is not None:
         try:
-            read = {r[0]: r[1:] for r in c.execute("SELECT topic, chunks, stamp, why FROM title")}
+            read = {r[0]: r[1:] for r in c.execute("SELECT topic, chunks, stamp, why, title FROM title")}
+            tells = _meta(c).get("tells") != "0"
             for (ref,) in c.execute("SELECT DISTINCT ref FROM sent"):
                 n = ref[6:].rpartition(":")[0]
                 asked[n] = asked.get(n, 0) + 1
@@ -1454,21 +1666,24 @@ def state(code, gloss):
             c.close()
     now, apart = _NOW.get((code, gloss)), (code, gloss) in _APART
     rows = []
-    for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss):
+    for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss, errors=True):
         topic = "%s:%s" % (t["kind"], t["name"])
-        chunks, stamp, why = read.get(topic, (0, None, ""))
+        if t.get("error") and topic not in read:
+            continue
+        chunks, stamp, why, was = read.get(topic, (0, None, "", ""))
         if apart and now is None and stamp != _files_stamp(t["folder"]):
             now = topic                             # (they are read in this order)
         st = "reading" if topic == now else "waiting" if stamp != _files_stamp(t["folder"]) else "failed" if why else "ready"
         on = not wordpack.shelf_left_out(choice, topic)
-        rows.append({"topic": topic, "kind": t["kind"], "title": t["title"] or t["name"], "chunks": chunks,
+        name = _said((was if t.get("error") else t["title"]) or t["name"])
+        rows.append({"topic": topic, "kind": t["kind"], "title": name, "chunks": chunks,
                      "asked": asked.get(t["name"], 0) if on else 0, "missing": lacking.get(topic, 0), "on": on,
                      "state": st, "why": why if st == "failed" else ""})
     rows = [r for r in rows if r["chunks"] or r["state"] != "ready"]         # (nothing glossed yet: not a title to study)
     rows.sort(key=lambda r: (r["kind"] != "book", r["title"].casefold()))
     with _CV:
         busy = now is not None or (code, gloss) in _ASKED or (code, gloss) in (_STATE["busy"] or ())
-    return {"titles": rows, "busy": busy}
+    return {"titles": rows, "busy": busy, "why": "" if busy else _FAILED.get((code, gloss), ""), "cannot_tell": not tells}
 
 
 def missing(code, gloss, topic):

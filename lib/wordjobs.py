@@ -346,13 +346,14 @@ def delete(code, gloss):
         size = os.path.getsize(path)
     except OSError:
         return 0
-    try:
-        os.remove(path)
-    except OSError as e:
-        raise WordsJobError("the pack could not be deleted (%s): close what studies it and try again"
-                            % (e.strerror or e))
     import wordown
-    wordown.forget(code, gloss)                 # what was read of the books for it; the books themselves are not touched
+    with wordown.still(code, gloss):            # (whoever reads a book for it stops: nobody waits for a shelf to be read)
+        try:
+            os.remove(path)
+        except OSError as e:
+            raise WordsJobError("the pack could not be deleted (%s): close what studies it and try again"
+                                % (e.strerror or e))
+        wordown.forget(code, gloss)             # what was read of the books for it; the books themselves are not touched
     syncpacks.forget_held(code, gloss)
     return size
 
@@ -397,10 +398,14 @@ def install(src, code, gloss, built_on="", built_by="", made_at=0, source_sha=""
         finally:
             c.close()
         import wordown
-        wordown.keep_words(tmp, code, gloss)    # the words studied here that it does not have
+        try:
+            wordown.keep_words(tmp, code, gloss)    # the words studied here that it does not have
+        except Exception as e:
+            raise WordsJobError(wordown.NOT_KEPT % (type(e).__name__, e)) from e
         with open(tmp, "rb+") as fh:
             os.fsync(fh.fileno())
-        os.replace(tmp, dest)
+        with wordown.still(code, gloss):
+            os.replace(tmp, dest)
         wordown.wanted(code, gloss)             # this install's own books, read for it
     finally:
         if os.path.exists(tmp):

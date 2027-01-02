@@ -4,7 +4,7 @@
 
     words/<code>-<gloss>/
         pair.json              {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
-        blocked.json           {"refs": {ref: {"at": iso, "src": "..."}}}
+        blocked.json           {"refs": {ref: {"at": iso, "src": "...", "said"?: a chunk's own text}}}
         schedule/<file>.json   one word or one sense of it (docs/words.md "The store")
         undo/<id>.json         a0.8.4: what a reset or a forgetting deleted, kept UNDO_DAYS here (never synced)
         here.json              a0.8.4: {"reset_at": iso} after a reset on this device only (never synced)
@@ -55,6 +55,7 @@ else left, learning steps ahead of time.  A filter holds for all but the first:
 the reviews, the new words, the words ahead and the counts are the filter's.
 """
 import bisect
+import hashlib
 import json
 import os
 import collections
@@ -749,8 +750,8 @@ def shelf_of(flt):
 def shelf_keys(c, name):
     """The words that have a sentence of this book or video among their sentences in the pack (its chunks:
     ref `chunk:<slug|id>:<place>`)."""
-    like = "chunk:%s:%%" % name.replace("%", "").replace("_", "")
-    return {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3 AND ref LIKE ?", (like,))}
+    at = "chunk:%s:" % name                     # (not LIKE: a video's id may hold an underscore)
+    return {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3 AND substr(ref, 1, ?) = ?", (len(at), at))}
 
 
 def shelf_held(c):
@@ -1692,6 +1693,70 @@ def _blocked_refs(d):
     return refs if isinstance(refs, dict) else {}
 
 
+# A CHUNK OF A BOOK IS NAMED BY ITS PLACE, AND ITS PLACE MOVES (a0.8.11): one chunk added before it, and the sentence put away
+# came back under another number while a good one was silenced under its own.  So a report of a chunk keeps the chunk's own
+# text ("said"; `src` is what the page showed), and is followed by the text.  Its entry stands under the place, which an
+# older Parseh reads, and under the place and the text, so that two reports of one place, here or on two devices, are two.
+def _report_key(ref, said):
+    return "%s#%s" % (ref, hashlib.sha1(said.encode("utf-8", "replace")).hexdigest()[:8])
+
+
+def _chunk_text(c, ref):
+    """What the chunk `ref` says in the deck `c`, whether or not it is among the sentences chosen for a word; "" when it is not
+    there."""
+    r = c.execute("SELECT src FROM sent WHERE ref = ? AND source = 3", (ref,)).fetchone()
+    if r is None and getattr(c, "own", None):
+        name, _sep, place = ref[6:].rpartition(":")
+        r = c.execute("SELECT src FROM own.chunk WHERE place = ? AND topic IN (?, ?)",
+                      (place, "book:" + name, "video:" + name)).fetchone()
+    return r[0] if r else ""
+
+
+def reports(refs):
+    """How many sentences a blocked.json's refs are: a chunk's two entries are one report."""
+    return sum(1 for r in refs if not (r.startswith("chunk:") and "#" in r))
+
+
+def _blocked_now(c, d):
+    """The refs never to offer, as the deck `c` numbers its sentences today."""
+    refs = _blocked_refs(d)
+    out, said = set(), set()
+    for ref, e in refs.items():
+        if ref.startswith("chunk:") and isinstance(e, dict) and e.get("said"):
+            said.add(e["said"])
+        else:
+            out.add(ref)
+    if said:
+        out |= {ref for ref, src in c.execute("SELECT ref, src FROM sent WHERE source = 3") if src in said}
+    return out
+
+
+def settle_reports(code, gloss):
+    """The reports of chunks made before they kept the chunk's text are given it, by the deck as it is numbered now: called
+    before a book or a video is read again (lib/wordown.py), while the places are still those reported."""
+    d = pair_dir(code, gloss)
+    old = [r for r, e in _blocked_refs(d).items() if r.startswith("chunk:") and not (isinstance(e, dict) and e.get("said"))]
+    if not old:
+        return 0
+    c = _open_pack(code, gloss)
+    if c is None:
+        return 0
+    try:
+        texts = {r: x for r, x in ((r, _chunk_text(c, r)) for r in old) if x}
+    finally:
+        c.close()
+    if not texts:
+        return 0
+    with _lock(d):
+        refs = dict(_blocked_refs(d))
+        for ref, said in texts.items():
+            if isinstance(refs.get(ref), dict) and not refs[ref].get("said"):
+                refs[ref] = dict(refs[ref], said=said)
+                refs[_report_key(ref, said)] = refs[ref]
+        _write_json(os.path.join(d, "blocked.json"), {"refs": refs})
+    return len(texts)
+
+
 def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (the door's own word)
     """What to study now.
 
@@ -1723,6 +1788,12 @@ def _study_filter(c, code, gloss, filter):
         # a book or a video switched off has no topic: a filter that still names it studies everything
         flt.pop("topic", None)
         flt.pop("only", None)
+    elif shelf_of(flt) and flt["topic"] not in shelf_held(c):
+        # nor has one that is no longer on the shelf (one still to be read is waited for: _next_once)
+        import wordown
+        if not wordown.on_shelf(code, gloss, flt["topic"]):
+            flt.pop("topic", None)
+            flt.pop("only", None)
     return flt
 
 
@@ -1852,6 +1923,10 @@ def _next_once(c, code, gloss, flt, now, skip):
             if pick is None:
                 out = {"state": "done", "counts": counts, "next_due": q["next_due"],
                        "filter": _said_with_count(info, c, flt, scheds, now, placement, scfg)}
+                import wordown
+                if wordown.being_read(c, code, gloss, (shelf_of(flt) or {}).get("topic") or ""):
+                    # not the end: the person's books are being read into the deck (a new pack), and will have more
+                    out["reading"] = True
                 # A CROSSING THAT RUNS OUT (a0.8.5, point 5) says so and offers the nearest widenings that hold
                 # something; nothing changes until one is chosen
                 wid = _widen(info, c, flt, scheds, now, placement, room, scfg)
@@ -1906,7 +1981,7 @@ def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None
         seed = "%s|%s|%d" % (pick, now.date().isoformat(), len((sched or {}).get("history") or []))
         if turn is not None:
             seed += "|cram%d" % turn
-        avoid = set(_blocked_refs(d))
+        avoid = _blocked_now(c, d)
         if shown is not None:
             seed += "|another%d" % len(shown)
             avoid |= set(shown)
@@ -2559,12 +2634,23 @@ def block(code, gloss, ref, src="", now=None):
     if not isinstance(ref, str) or not ref or len(ref) > 200:
         raise WordsError("which sentence?")
     d = pair_dir(code, gloss)
+    entry, said = {"at": _stamp(now), "src": (src or "")[:400]}, ""
+    if ref.startswith("chunk:"):
+        c = _open_pack(code, gloss)
+        if c is not None:
+            try:
+                said = _chunk_text(c, ref)
+            finally:
+                c.close()
     with _lock(d):
         data = _read_json(os.path.join(d, "blocked.json")) or {}
         refs = data.get("refs") if isinstance(data.get("refs"), dict) else {}
-        refs[ref] = {"at": _stamp(now), "src": (src or "")[:400]}
+        if said:
+            entry["said"] = said
+            refs[_report_key(ref, said)] = entry
+        refs[ref] = entry
         _write_json(os.path.join(d, "blocked.json"), {"refs": refs})
-    return {"state": "ok", "blocked": len(refs)}
+    return {"state": "ok", "blocked": reports(refs)}
 
 
 def blocked(code, gloss):
@@ -3416,7 +3502,7 @@ def word_page(code, gloss, key, now=None):
         w = wordgen._word(c, word)
         if w is None and not units:
             return {"state": "unknown", "key": word, "units": []}
-        bl = _blocked_refs(d)
+        bl = _blocked_now(c, d)
         held = shelf_held(c)
         off = {t.partition(":")[2]: held[t] for t in shelf_off(c, settings(code, gloss))}
         active = {u["key"] for u in units if not u["retired"]}
