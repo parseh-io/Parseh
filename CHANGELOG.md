@@ -22,6 +22,7 @@
 - App: a practice pack that arrives while its page is opening is shown at once
 - Books and videos sideways: with large letters, the gloss cloud stays above Android's bar
 - App: a book without its reader opens in seconds also when the paired computer is off (it took nearly four minutes)
+- App: with a Japanese dictionary on the device, a book joins a Japanese deck in seconds, not minutes
 - App: an update starts even where one of Parseh's files had changed on the device
 - App: when Parseh cannot start, the screen says what to do, and a touch really tries again
 - Two Parseh open on one folder no longer undo each other's answers in Words

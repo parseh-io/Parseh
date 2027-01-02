@@ -314,3 +314,32 @@ def _(t):
         look.eq(segmenter.why_not('ja'), '')
     look.eq(segmenter.why_not('fa'), '')
     look.said(t, "with them or another language")
+
+
+@test("languages: what the pages say: an analyzer that is not here is looked for again on a computer, never in the app")
+def _(t):
+    import importlib
+    import os
+    import tempfile
+    forgot = []
+    real = importlib.invalidate_caches
+
+    def forget():
+        forgot.append(1)
+        real()
+    with tempfile.TemporaryDirectory() as d:
+        backend = {"xx": {"analyzer": "x", "modules": ("parseh_no_such_analyzer",), "packages": "x"}}
+        with patch.object(segmenter, 'BACKENDS', backend), patch.object(sys, 'path', sys.path + [d]), \
+                patch.object(importlib, 'invalidate_caches', forget):
+            with patch.object(segmenter.appmode, 'on', return_value=True):
+                t.eq([segmenter.installed('xx') for _n in range(3)], [False] * 3, 'the app has none')
+                t.eq(len(forgot), 0, 'the app reads none of its libraries again to say so')
+            t.ok(not segmenter.installed('xx'), 'a computer has none either')
+            was = os.stat(d)
+            with open(os.path.join(d, 'parseh_no_such_analyzer.py'), 'w') as f:
+                f.write('')
+            os.utime(d, ns=(was.st_atime_ns, was.st_mtime_ns))      # as when both fall in one tick of the disk's clock
+            t.ok(segmenter.installed('xx'), 'a package that arrived since is seen at once')
+            n = len(forgot)
+            t.ok(segmenter.installed('xx'), 'and stays')
+            t.eq(len(forgot), n, 'what is here is found without forgetting anything')

@@ -94,13 +94,20 @@ def installed(code):
     b = BACKENDS.get(code)
     if not b:
         return False
+    def found():
+        try:
+            return all(importlib.util.find_spec(m) is not None for m in b["modules"])
+        except (ImportError, ValueError):
+            return False
+    if found():
+        return True
+    if appmode.on():
+        return False                     # no package joins an app that runs, and forgetting what was read makes the
+        #                                  device read the app's own libraries again: a deck asks this at every sentence
     # find_spec remembers a miss; a package installed after startup must be
     # seen, which is the bug lib/lookup.py's connection cache once had
     importlib.invalidate_caches()
-    try:
-        return all(importlib.util.find_spec(m) is not None for m in b["modules"])
-    except (ImportError, ValueError):
-        return False
+    return found()
 
 
 def why_not(code, name=None):
