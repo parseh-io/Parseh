@@ -285,3 +285,18 @@ def _(t):
         threading.Thread(target=serve.readers_up_to_date, name="readers").start()       # the pass after an update, at the same time
         gate.set()
         t.eq(sorted(d.over()), sorted([DE, FR]), "each once, whoever asks")
+
+
+@test("readers: the door an open shelf asks gives the cards that are over, and sees to those that are not")
+def _(t):
+    d = start(t, "door")
+    d.book(DE), d.book(FR, reader=False)
+    h, got = serve.Handler.__new__(serve.Handler), []
+    h.query, h.command, h._spool, h._raw = {"made": [DE, FR, "no/book"]}, "GET", None, b""
+    h.send_json = lambda doc, code=200, *a: got.append(doc)
+    whole = books.all_books
+    with d.on(), mock.patch.object(books, "all_books", lambda: whole(str(d.top / "books"))):
+        h._route("GET", "/books/__glossing")
+        t.eq(list(got[0]["cards"]), [DE], "the one that can be opened, and no other")
+        t.has(got[0]["cards"][DE], '<a class="m-book"', "as the shelf draws it")
+        t.eq(d.over(), [FR], "the one still without a reader is made")
