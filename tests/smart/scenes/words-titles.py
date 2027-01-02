@@ -16,7 +16,7 @@ class Own:
     def __init__(self, words=3):
         self.busy, self.asks, self.calls = False, 0, []
         self.choice = {"off": [], "videos": True}
-        self.added = set()
+        self.pair = {}                  # what is true of the whole pair: why its reading stopped, whether it can tell a deck's words
         self.rows = [dict(topic=BOOK, kind="book", title="Il cane e il gatto", chunks=12, asked=7, state="ready", why=""),
                      dict(topic=VIDEO, kind="video", title="Un buon film", chunks=4, asked=2, state="ready", why="")]
         self.words = [{"word": "parola%03d" % n, "times": max(1, words - n),
@@ -35,13 +35,14 @@ class Own:
 
     def state(self, code, gloss):
         self.asks += 1
-        return {"busy": self.busy, "titles": [dict(r, on=self.on(r["topic"]), asked=r["asked"] if self.on(r["topic"]) else 0,
+        return {**self.pair, "busy": self.busy, "titles": [dict(r, on=self.on(r["topic"]), asked=r["asked"] if self.on(r["topic"]) else 0,
                                                    missing=len(self.missing(code, gloss, r["topic"]))) for r in self.rows]}
 
     def wanted(self, code, gloss, topic=None):
         self.calls.append(["wanted", topic])
+        self.pair.pop("why", None)
         for r in self.rows:
-            if r["topic"] == topic:
+            if topic in (None, r["topic"]):
                 r.update(state="reading", why="")
         self.busy = True
 
@@ -72,6 +73,14 @@ def at(name, path="/words/it-en/", app=False, **kw):
         W.later("the book is being read")(lambda: reading(True, state="reading"))
         W.later("the book has been read")(lambda: reading(False, state="ready", chunks=13, asked=8))
         W.later("the book cannot be read")(lambda: reading(False, state="failed", why="its chapter 2 is damaged"))
+        def stopped():
+            own.pair["why"] = "there is no room left on the disk"
+            own.busy = False
+            for r in own.rows:
+                r.update(state="waiting", chunks=0, asked=0)
+        W.later("no title can be read")(stopped)
+        W.later("the book waits")(lambda: reading(False, state="waiting"))
+        W.later("nobody can tell")(lambda: own.pair.update(cannot_tell=True) or own.words.clear())
         W.later("the book is gone")(lambda: own.rows.pop(0) and None)
         W.later("what was asked of it")(lambda: own.calls)
         W.later("how often")(lambda: own.asks)
@@ -82,3 +91,22 @@ def at(name, path="/words/it-en/", app=False, **kw):
 at("two titles")
 at("many words", words=250)
 at("in the app", app=True)
+
+
+def studied(s):
+    """A session whose books are being read into the deck again: lib/wordstore.py's answer as it is then, until they are read."""
+    import wordstore
+    W, real, now = sc.LOADED["words"], wordstore.next, {"reading": True, "asks": 0}
+    W.stand(s, False)
+
+    def next_(*a, **k):
+        now["asks"] += 1
+        return {"state": "done", "counts": {}, "next_due": None, "filter": {"topic": BOOK, "levels": []}, "reading": True,
+                "widen": [{"topic": "", "levels": [], "count": {"words": 3}}]} if now["reading"] else real(*a, **k)
+    wordstore.next = next_
+    W.later("the books have been read")(lambda: now.update(reading=False))
+    W.later("how often")(lambda: now["asks"])
+    s.opens("/words/it-en/study")
+
+
+scene("words-titles/a session", shelf="words")(studied)

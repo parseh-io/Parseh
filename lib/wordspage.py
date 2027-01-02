@@ -1341,12 +1341,14 @@ def types_left_out(code, gloss, off):
 def shelf_view(code, gloss):
     """What the pair's card "Your books and videos" draws (docs/words.md "Your books and videos beside the deck"):
     {"ok", "pack": a deck is here, "choice": {"off", "videos"}, "gone": the words the choice leaves with no sentence,
-     "titles", "busy"} -- `titles` and `busy` as lib/wordown.py `state` gives them."""
+     "titles", "busy", "why", "cannot_tell"} -- the last four as lib/wordown.py `state` gives them: `why` the pair's
+     reading stopped, `cannot_tell` which words the deck lacks."""
     import wordown
     cfg = wordstore.settings(code, gloss)
     st = wordown.state(code, gloss)
     out = {"ok": True, "pack": False, "choice": cfg["shelf_study"], "gone": 0,
-           "titles": st.get("titles") or [], "busy": bool(st.get("busy"))}
+           "titles": st.get("titles") or [], "busy": bool(st.get("busy")),
+           "why": str(st.get("why") or ""), "cannot_tell": bool(st.get("cannot_tell"))}
     c = wordstore._open_pack(code, gloss)
     if c is not None:
         try:
@@ -3127,7 +3129,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
     if what == "shelf-read":
         # a title that could not be read, asked for again
         import wordown
-        wordown.wanted(code, gloss, _shelf_topic(body.get("topic")))
+        # (no title named: the whole pair, after a reading that stopped)
+        wordown.wanted(code, gloss, _shelf_topic(body["topic"]) if body.get("topic") else None)
         return h.send_json({"ok": True})
     if what == "placement":
         return h.send_json(dict(wordstore.placement_items(code, gloss, seed=str(body.get("seed") or "")), ok=True))

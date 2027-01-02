@@ -95,3 +95,45 @@ page('titles: a chunk made a sentence of their own', {scene: 'words-titles/two t
   await t.settle();
   t.eq([await t.see(() => document.querySelector('[data-ws-src]').value), await t.see(() => document.querySelector('[data-ws-dst]').value), await t.shown('[data-ws-src-row]')], ['Il cane dorme.', 'The dog sleeps.', true], 'both sides filled in, and its words shown');
 });
+page('titles: nothing could be read', at('two titles'), async t => {
+  await t.later('no title can be read');
+  await open(t);
+  t.eq([await text(t, '[data-wd-shelf-why]'), await t.texts('[data-shelf-reading]')],
+    ['Your books and videos could not be read into the deck: there is no room left on the disk.', ['Not read into the deck yet.', 'Not read into the deck yet.']], 'why, once, and no title says that it is about to be read');
+  const asked = await t.later('how often');
+  await t.move(15000);
+  t.eq(await t.later('how often'), asked, 'and the page does not go on asking');
+  await t.press('[data-wd-shelf-again]');
+  t.eq([(await t.later('what was asked of it')).at(-1), await t.count('[data-wd-shelf-why]'), await t.texts('[data-shelf-reading]')],
+    [['wanted', null], 0, ['Being read into the deck…', 'Being read into the deck…']], 'Read them again asks for all of them');
+});
+page('titles: one that waits and is never read', at('two titles'), async t => {
+  await t.later('the book waits');
+  await open(t);
+  await t.move(9000);
+  const soon = await t.later('how often');
+  await t.move(60000);
+  const late = await t.later('how often');
+  await t.move(18000);
+  t.eq([await text(t, BOOK + ' [data-shelf-reading]'), soon >= 3, await t.later('how often') - late <= 1], ['Waiting to be read into the deck…', true, true], 'asked often at first, and not for ever');
+});
+page('titles: where the words of a deck cannot be told', at('two titles'), async t => {
+  await t.later('nobody can tell');
+  await open(t);
+  t.eq([await t.count('[data-shelf-missing]'), await text(t, '[data-wd-shelf-cannot-tell]')],
+    [0, 'Parseh cannot tell which words of these titles the deck does not have: this language is written without spaces, and its dictionary, which shows where a word ends, is not on this computer.'], 'it is said, and not left to be taken for none');
+});
+page('titles: a session while the books are being read', {scene: 'words-titles/a session', open: true}, async t => {
+  t.eq([await text(t, '#study-done h2'), await text(t, '#study-next-due'), await t.count('[data-wd-widen]')],
+    ['Your books and videos are being read into the deck', 'Study goes on by itself as soon as they are.', 0], 'it is not called the end, and nothing else is offered in their place');
+  t.lacks(await t.text('body'), 'cane-gatto', 'a title that is not here is not named by its key');
+  await t.move(3000);
+  t.ok(await t.shown('#study-done'), 'it waits');
+  await t.later('the books have been read');
+  await t.move(3000);
+  await t.settle();
+  t.eq([await t.shown('#study-done'), await t.count('#study-stage .exercise')], [false, 1], 'and goes on by itself');
+  const asked = await t.later('how often');
+  await t.move(12000);
+  t.eq(await t.later('how often'), asked, 'then it asks for nothing more');
+});
