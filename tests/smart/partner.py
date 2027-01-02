@@ -307,6 +307,7 @@ def become(stand, name):
         syncexchange.ON_TAKEN.append(serve.books_after_sync)
         syncexchange.ON_MOVED.append(serve.books_after_sync)
         syncexchange.ON_REMOVED.append(serve.books_after_sync)
+        serve.readers_with_sync()
 
 
 _SET = []

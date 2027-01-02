@@ -3768,6 +3768,13 @@ def books_after_sync(uid, *_):
         books_page_soon(3.0, "sync")
 
 
+def book_text_came(uid, *_):
+    """The same, for the reader a device has just made itself (lib/readerpass.py text_came)."""
+    if str(uid or "").startswith("book:"):
+        import syncunits
+        readerpass.text_came(syncunits.locate(uid).where)
+
+
 def builds_arrived(uids):
     """A partner's reader or PDF written here (lib/syncbuilds.py): a book's
     card must open it, so the library page is written again."""
@@ -11851,14 +11858,29 @@ def _readers_wait():
     return ""
 
 
-def _readers_hold(sync):
+def readers_with_sync():
+    """a0.8.11: a book that came from a partner with no reader of it gets one here, on a device (lib/readerpass.py)."""
+    import syncexchange
+    syncexchange.ON_TAKEN.append(book_text_came)
+    syncexchange.AFTER_PULL.append(lambda *_: readerpass.sync_over())
+
+
+def _readers_hold():
     """What a book with no reader waits for -> a word for it, or "": a load or an add that is putting books on the shelf
-    (it makes its own, or replaces the book under a build), and with `sync` a sync, which may be bringing the reader."""
+    (it makes its own, or replaces the book under a build).  Not a sync: a book it is bringing waits, alone
+    (_readers_coming)."""
     import workstate
     for w in workstate.snapshot()["work"]:
-        if not w.get("waiting") and (w.get("kind") in ("restore", "shelf", "book") or sync and w.get("what") == "sync"):
-            return w.get("kind") or w["what"]
+        if not w.get("waiting") and w.get("what") != "sync" and w.get("kind") in ("restore", "shelf", "book"):
+            return w["kind"]
     return ""
+
+
+def _readers_coming():
+    """The folders of the books whose text or reader a computer that has answered is bringing now."""
+    import syncexchange
+    import syncunits
+    return {os.path.realpath(syncunits.locate(uid).where) for uid in syncexchange.bringing()}
 
 
 def readers_owed():
@@ -11913,8 +11935,8 @@ def readers_up_to_date(which=readerpass.due):
         return r.returncode, r.stderr or r.stdout
     try:
         again = which is readerpass.due
-        n = readerpass.run(make_index.shelf_dir(), build, _readers_wait if again else lambda: _readers_hold(which is readerpass.owed),
-                           which=which)
+        n = readerpass.run(make_index.shelf_dir(), build, _readers_wait if again else _readers_hold, which=which,
+                           coming=_readers_coming if which is readerpass.owed else None)
         if n:
             print("readers: %d built %sby %s %s" % (n, "again " if again else "", NAME, version.VERSION), flush=True)
         return n
@@ -12267,8 +12289,7 @@ def main():
         syncexchange.ON_REMOVED.append(books_after_sync)
         syncexchange.AFTER_PULL.append(lambda *_: books_page_soon(0.5, "sync"))
         syncexchange.AFTER_PULL.append(lambda *_: __import__("wordown").shelf_changed())
-        # a0.8.11: a book that came from a partner with no reader of it gets one here, on a device
-        syncexchange.AFTER_PULL.append(lambda *_: readerpass.soon())
+        readers_with_sync()
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)

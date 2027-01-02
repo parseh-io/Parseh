@@ -475,6 +475,13 @@ def after_pull(pull, got, holds, only=None):
 
 
 # ------------------------------------------------------------------ out of date
+def reader_behind(book):
+    """Was the reader in this book's folder built from another text than the one there now?  (No, where none says.)"""
+    u = unit_of_dir(book)
+    r = read_record(u).get("reader") if u is not None else None
+    return r is not None and r.get("source") != source_hash(u)
+
+
 def stale_parts(uid):
     """The parts of this computer's build of uid made from another source than
     the current one, that no partner is known to hold a build of the current

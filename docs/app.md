@@ -79,7 +79,10 @@ computer's pages and start are as they were):
   computer that holds no reader of the book, a version or the bin put back: none of these brings one. On a device a book
   with no reader is owed it, whoever brought it. The doors say so (`readerpass.soon()`), and `serve.py` `readers_soon`
   makes them in the background: first those noted in `.reader-tried.json` (a backup, a bundle, an add cut short), once no
-  load or add is running; then any other, once no sync is running either, since that may be bringing the reader. A
+  load or add is running; then any other. A book waits for a sync only while a computer that has answered is bringing its
+  text or its reader (`syncexchange.bringing`), and the others go first; a computer that is only being asked, or that has
+  left a question without an answer, holds nothing. Should the two meet, the reader that was begun last stands, and one
+  made from a text that the sync has just replaced is made again. A
   version put back over a book has its reader made again too (`behind`). The shelf says *being prepared* meanwhile, and
   asks for it itself if nothing did. Stopped, it goes on at the next start, where the books an older Parseh left without
   a reader are found as well. One that this version cannot make says so, and its card offers another computer. A Books

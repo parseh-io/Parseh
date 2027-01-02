@@ -989,7 +989,7 @@ def book_card(b, places=None, built=None):
         elif _app():                                    # the far end named (lib/appframe.py)
             import appframe
             p = appframe.partner()
-            note = "This device could not make its reader." + (" %s may: tap the book." % esc(p) if p else "")
+            note = "This device could not make its reader." + (" %s may: tap the book." % esc(p if p != appframe.SEVERAL else p.capitalize()) if p else "")
         # review lane F1 (C5): in the app mode such a card is a button opening a sheet -- "Have <partner> build it"
         # (the book-build job) and "Remove from this device" (lib/appshelf.js) -- and says which book it is
         app = (' data-book="%s" data-making' % esc(b.rel_from_books()) if making else

@@ -122,12 +122,15 @@ def _computers():
     return list(_FAR["names"])
 
 
+SEVERAL = "a paired computer"
+
+
 def partner():
     """The paired computer's name; "a paired computer" when there are several; "" with none (or mode off)."""
     if not appmode.on():
         return ""
     names = _computers()
-    return names[0] if len(names) == 1 else ("a paired computer" if names else "")
+    return names[0] if len(names) == 1 else (SEVERAL if names else "")
 
 
 far = partner
