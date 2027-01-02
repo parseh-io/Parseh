@@ -76,8 +76,8 @@ def at(name, path="/words/it-en/", app=False, **kw):
         def stopped():
             own.pair["why"] = "there is no room left on the disk"
             own.busy = False
-            for r in own.rows:
-                r.update(state="waiting", chunks=0, asked=0)
+            own.rows[0].update(state="waiting")                     # its last change
+            own.rows[1].update(state="waiting", chunks=0, asked=0)  # never read
         W.later("no title can be read")(stopped)
         W.later("the book waits")(lambda: reading(False, state="waiting"))
         W.later("nobody can tell")(lambda: own.pair.update(cannot_tell=True) or own.words.clear())
@@ -101,7 +101,7 @@ def studied(s):
 
     def next_(*a, **k):
         now["asks"] += 1
-        return {"state": "done", "counts": {}, "next_due": None, "filter": {"topic": BOOK, "levels": []}, "reading": True,
+        return {"state": "done", "counts": {}, "next_due": None, "filter": {"topic": BOOK, "name": BOOK, "levels": [], "count": {"words": 0}}, "reading": True,
                 "widen": [{"topic": "", "levels": [], "count": {"words": 3}}]} if now["reading"] else real(*a, **k)
     wordstore.next = next_
     W.later("the books have been read")(lambda: now.update(reading=False))

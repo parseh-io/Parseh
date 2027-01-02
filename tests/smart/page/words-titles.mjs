@@ -99,7 +99,7 @@ page('titles: nothing could be read', at('two titles'), async t => {
   await t.later('no title can be read');
   await open(t);
   t.eq([await text(t, '[data-wd-shelf-why]'), await t.texts('[data-shelf-reading]')],
-    ['Your books and videos could not be read into the deck: there is no room left on the disk.', ['Not read into the deck yet.', 'Not read into the deck yet.']], 'why, once, and no title says that it is about to be read');
+    ['Your books and videos could not be read into the deck: there is no room left on the disk.', ['Its last change is not in the deck yet.', 'Not read into the deck yet.']], 'why, once, and no title says that it is about to be read');
   const asked = await t.later('how often');
   await t.move(15000);
   t.eq(await t.later('how often'), asked, 'and the page does not go on asking');
@@ -126,7 +126,8 @@ page('titles: where the words of a deck cannot be told', at('two titles'), async
 page('titles: a session while the books are being read', {scene: 'words-titles/a session', open: true}, async t => {
   t.eq([await text(t, '#study-done h2'), await text(t, '#study-next-due'), await t.count('[data-wd-widen]')],
     ['Your books and videos are being read into the deck', 'Study goes on by itself as soon as they are.', 0], 'it is not called the end, and nothing else is offered in their place');
-  t.lacks(await t.text('body'), 'cane-gatto', 'a title that is not here is not named by its key');
+  t.has(await text(t, '#study-filter'), /^Studying: one of your books, every level\. /, 'a title not read yet is not named by its key, nor said to have no words');
+  t.eq(await text(t, '#study-counts'), '', 'nor is it said that nothing waits');
   await t.move(3000);
   t.ok(await t.shown('#study-done'), 'it waits');
   await t.later('the books have been read');
