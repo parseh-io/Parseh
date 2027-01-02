@@ -249,6 +249,17 @@ More in [Names and links](../studio/names-and-links.md),
 More in [Studying](../exercises/studying.md) and [Export, import and
 backup](../exercises/export-import-backup.md).
 
+## Words
+
+| What you see | What it means, and what to do |
+|---|---|
+| A book I glossed is not in the deck. | Open **Your books and videos** on the pair's page. The book must be glossed in the language of that pair's meanings, and ticked. A line under it says whether it is waiting, being read, or could not be read. No build is needed. |
+| *It could not be read into the deck*, under a book or a video. | The line says why: most often a file of that title is damaged. The other titles are in. Once it is mended, press **Read it again**. |
+| *Your books and videos could not be read into the deck*, on the pair's page or in Study. | It is no single title's fault, and the line says what it is: no room left on the disk, for instance. Mend it, then press **Read them again** on the pair's page; Study goes on by itself. |
+| *The practice pack you have is damaged…* | The file of the pack is broken, and a new one was not put in its place. Delete the pack with **Delete the practice pack…**, then build it or get it again. What you learned is kept apart from it, and stays. |
+
+More in [Your books and videos in the deck](../words/practice-pack.md#choosing-your-books-and-videos).
+
 ## Working…, and the Browser | Mobile switch
 
 ![The Working… pill, opened into its list](shots/working-pill.png){width=70 align=center}

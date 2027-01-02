@@ -261,7 +261,7 @@ what no card needs any more.
 | Path | What it is |
 |---|---|
 | `dict/<code>.db` | A dictionary, from Wiktionary. |
-| `corpus/` | Sentences somebody translated, from Tatoeba: `<code>-<gloss>.db`, one a pair of languages. |
+| `corpus/` | Sentences somebody translated, from Tatoeba: `<code>-<gloss>.db`, one a pair of languages. With them, the Words practice packs, `<code>-<gloss>.words.db`, and what your own books and videos give each, `<code>-<gloss>.chunks.db`, which Parseh makes again by itself. |
 | `mt/` | The first translator's engine, `mt/engine/`, and one folder of model per pair, `mt/<from>-<to>/`; a translator added later keeps its own in `mt/<its name>/`, and `mt/translators.json` which one reads a pair, where it is not the first installed. |
 | `mt/synonyms.en.json` | The WordNet synonyms the machine's reading uses. |
 | `components/` | The Kanji and Hanzi component packs, `<source>.db`. |

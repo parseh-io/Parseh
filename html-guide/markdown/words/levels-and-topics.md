@@ -162,8 +162,8 @@ door gathers topics from what is installed:
 - **Wiktionary's topic labels** on the dictionary's senses;
 - **ARASAAC's categories**, where the pictograms are installed with them,
   mostly for things you can see and touch;
-- **each book and video on your shelf** in the pair: its words are a topic,
-  so you can learn them before you read or watch it;
+- **each book and video you glossed** in the pair: the deck's words in it are a topic,
+  so you can learn them before you read or watch it. It comes [by itself](practice-pack.md#choosing-your-books-and-videos);
 - **Added by me**: the words you added by hand ([Adding a word](adding-a-word.md)).
 
 A topic is offered when it has at least twenty words with sentences in the

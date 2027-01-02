@@ -49,8 +49,9 @@ the sync keeps it up to date.
   pack follows the computer it came from; another computer's pack, when
   it has one, is offered on the page as **Take … 's pack instead**, and
   replaces it only when you tap it.
-- **Your books and videos are put in here.** The device reads the ones it has into the pack by itself, also after a new
-  pack has come, and the words the deck does not have are listed there too
+- **Your books and videos are put in here.** The device reads the ones it has into the deck by itself, also after a new
+  pack has come, and the words the deck does not have are listed there too. If the app is closed meanwhile, it goes on
+  at the next start
   ([Your books and videos in the deck](practice-pack.md#choosing-your-books-and-videos)).
 - **When it cannot come.** The sync follows its rules for large things:
   not on mobile data unless **Settings → Network** lets large downloads
@@ -111,19 +112,19 @@ door's progress goes everywhere you study:
 |---|---|---|
 | **Each word you have answered**, its schedule and every answer | words studied on different devices add up; the same word studied on both keeps the version with the newest answer | never |
 | **A pair's settings**, and your [placement](placement.md) start | changed on one device, it goes to the other; changed on both, the newer change wins everywhere, and the older is kept for a day (**Settings → Devices**, *Settled by sync*) | never |
-| **The bad sentences** you marked | joined: a sentence marked on one device is marked on all | never, not even to take one off |
+| **The bad sentences** you marked, each with its text | joined: a sentence marked on one device is marked on all | never, not even to take one off |
 
 Sync names each one as a word, not as a file: *Words, Italian–English:
 cane (dog)*, *…: the settings*, *…: the sentences flagged as bad*.
 
 **What does not travel** as such: the sentences. Each device fetches its
-own, at its own date, as it fetches its own dictionaries. A computer
+own, at its own date, as it fetches its own dictionaries, and reads the books and videos it has into its deck itself. A computer
 builds its own pack from its sentences, or takes another computer's
 (above); a device gets a computer's pack, never the other way. Two computers may therefore hold slightly different
 sentences, counts and senses. That is why a word is known by the word
 itself, not by anything in the pack, why a word keeps the level it had
 when you first met it, and why a bad sentence is marked by its Tatoeba
-numbers: your progress means the same on every device.
+numbers, or by its text where it is from a book or a video of yours: your progress means the same on every device.
 
 A word split into senses on one device and whole on another is handed
 back and forth as each studies it, and loses no answer.

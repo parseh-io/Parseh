@@ -89,9 +89,11 @@ has is left out, and said: Parseh's own is the one read.
 **Back up my Words**, on the Words page, on a language's page there and in
 **Settings → Backups**, downloads one file with every language you study: how
 far you have learned each word, your sets, your sentences, the words you
-forgot and can bring back, and your settings there. The practice packs, the
+forgot and can bring back, the sentences you marked bad, each with its text, and
+your settings there. The practice packs, the
 dictionaries, the sounds and the models are not in it: they are built or
-fetched again, and the page says which packs were there.
+fetched again, and the page says which packs were there. Your books and videos have
+backups of their own, and join a deck again by themselves.
 
 **Put a backup back…** reads the file and says what is in it. Then there are
 two buttons:
@@ -164,7 +166,8 @@ too: every recording in its `audio/` folder, its timings, its alignment
 review. A narration is hundreds of megabytes, so a shelf of narrated books
 makes a large backup. A book that came back is built from its card on the
 library page — **build** — like any book put back; the recording then plays,
-aligned as before.
+aligned as before. In the app there is nothing to build: the device makes the readers
+that are missing by itself, and the shelf says *being prepared* until a book is ready.
 
 **Parseh packs a backup inside its own folder**, in `.tmp/`, and never in
 the computer's temporary folder, which on many computers is small and held

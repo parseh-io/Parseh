@@ -118,7 +118,8 @@ doors, the certificate, the job switches, what it holds and its partners.
 Caches, downloaded models, dictionaries and sentences never sync either:
 each computer fetches its own. A computer builds its own Words practice
 packs or takes one another computer built; a device in the app gets a
-paired computer's; either way the sync keeps it up to date
+paired computer's; either way the sync keeps it up to date. What your own books and videos give a deck is
+made on each of them, and does not sync
 ([Words on another device](../words/other-devices.md)).
 
 **Pictures, recordings and built pages** are copied whole; they never

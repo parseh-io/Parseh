@@ -173,16 +173,20 @@ progress is untouched by a new build: it is kept by the word, not by the
 pack.
 
 Packs built once for everybody, to be downloaded ready, are being prepared; Parseh's
-pages will offer them from the next version. How they are made and published is on a page of
-its own: [Making the ready-made packs](ready-made-packs.md).
+pages will offer them from the next version. Such a pack holds nothing of yours, and takes in your own books and
+videos by itself, as any pack does. How they are made and published is on a page of its own: [Making the ready-made packs](ready-made-packs.md).
 
 ## Your books and videos in the deck {#choosing-your-books-and-videos}
 
-The sentences of the books and videos you glossed are asked before all others, and each title is a topic. They are kept
-beside the pack, one part for each title, so **a book comes into the deck by itself**: gloss it, change a meaning, add
-chunks, rename it or remove it, and the deck follows in a moment, in the background. Nothing is built again, and there is no
-button to press. The same holds for a title another computer sends with the sync, and on a phone or a tablet, with its own
-books and videos. A pack that came from another computer takes your titles in too.
+The sentences of the books and videos you glossed come first among a word's sentences, and each title with at least twenty
+of the deck's words is a topic. They are kept beside the pack, one part for each title, so **a book comes into the deck by
+itself**: gloss it, change a meaning, add chunks, rename it or remove it, and the deck follows shortly after, in the
+background. Nothing is built again, and there is no button to press. The same holds for a title another computer sends with
+the sync, for a pack that came from another computer, and in the app, with the books and videos that are on the device.
+
+**This part is made on each device**, from the books and videos there. It is in no sync, no backup, no export and no
+published pack, and you lose nothing with it: Parseh makes it again. What still needs a build is the pack itself, when
+[its sentences, its dictionary or another of its parts](#when-the-pack-is-out-of-date) changed.
 
 The pair's page has a folded card, **Your books and videos**, with a line for each title:
 
@@ -192,16 +196,18 @@ The pair's page has a folded card, **Your books and videos**, with a line for ea
   is ticked until you untick it; then its sentences are neither asked nor shown, and its topic goes. Tick it again to
   have them back. **Books only: leave out every video** unticks them all, a video you gloss later too; **Use every
   video** brings them back. The choice is the pair's, on every device you sync.
-- **How many of its sentences the deck can ask.** Fewer than its glossed chunks: a chunk is asked for the words the deck
+- **How many of its sentences the deck can ask.** Often fewer than its glossed chunks: a chunk is asked for the words the deck
   has, and for each word only the best few are kept.
-- ***Being read into the deck…*** while a title is being read. You can go on studying. If it could not be read, the line
-  says why, with **Read it again**. If the whole reading stopped, for want of room on the disk for instance, the card says
-  so once, with **Read them again**.
-- ***12 words the deck does not have***: see below.
+- **While it is being read.** The line says *Waiting to be read into the deck…*, then *Being read into the deck…*, until
+  the title is in. You can go on studying. If it could not be read, the line says *It could not be read into the deck*, and why, with **Read it again**;
+  the other titles are read all the same. If the whole reading stopped, for want of room on the disk for instance, the
+  card says once *Your books and videos could not be read into the deck*, and why, with **Read them again**.
+- **The words the deck does not have.** The button counts them (*12 words the deck does not have*), and opens
+  [their list](#words-the-deck-does-not-have).
 
-After a new pack, your titles are read once more, which can take a minute or two when they are many. If you study one of
-them in the meantime, **Study** says *Your books and videos are being read into the deck*, and goes on by itself when they
-are.
+After a new pack, your titles are read once more, which can take some minutes when they are many or long. If **Study** has
+nothing else to ask in the meantime, it says *Your books and videos are being read into the deck*, and goes on by itself as
+soon as they are. If they could not be read, it says so and why, and goes on by itself once that is mended.
 
 A chunk whose meaning is none of those the deck gives its word still reviews the word, but is never the first sentence
 you meet the word in.
@@ -214,8 +220,8 @@ sentence left*.
 
 The deck's words come from its sentence collections, and a book has words of its own. Press the number under a title
 to see them, the most frequent first, each with how often the title uses it and a chunk it is in. Some are names: a
-deck cannot always tell. Where a language is written without spaces and its dictionary is not on the device, Parseh cannot
-tell which words the deck lacks, and the card says so.
+deck cannot always tell. In a language written without spaces, Parseh may need the language's dictionary to tell which words
+the deck lacks; where it is not on the device, the card says so.
 
 **Add this word** opens [Add a word](adding-a-word.md) already filled in, with the chunk as the sentence of your own. Choose
 or type its meaning, press **Add**, and you are back in the list, which no longer has the word. To have the chunk ask several
@@ -259,7 +265,8 @@ from must build it again, after which the sync brings the new one
 across the new pack: a word keeps its schedule and its answers when a
 sentence of it moves, is ranked lower or goes, when a meaning is added or
 taken away, or when the word loses its picture, and a sentence you marked
-bad stays bad.
+bad stays bad. A word you study, or have in a set of yours, that the new pack does not have is carried
+over into it, with its meanings and its sentences.
 
 **A pack made before Parseh changed.** A pack built since a0.8.11 remembers what it was made with. When a new
 version of Parseh has other tables for the language, other rules, or other lists of everyday speech, the card says

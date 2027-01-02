@@ -86,5 +86,5 @@ word typed, then the whole sentence) and your choice here waits for when
 you go back to the door's way.
 
 A pair's settings travel to your other devices. If you change the same
-pair's settings on two devices before they sync, sync asks which to keep
+pair's settings on two devices before they sync, the newer change wins on both
 ([Words on another device](other-devices.md)).

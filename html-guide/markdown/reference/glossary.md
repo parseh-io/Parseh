@@ -326,7 +326,8 @@ Practice pack
 : The small file the Words door studies from, one per pair of languages
   (`corpus/it-en.words.db`): each word's forms, level, topics,
   translations and best sentences. Built on a computer from its own
-  sentences; a device in the app gets a paired computer's with the sync
+  sentences; a device in the app gets a paired computer's with the sync. The
+  books and videos you glossed join it by themselves, with no build
   ([The practice pack](../words/practice-pack.md)).
 
 Ready-made pack

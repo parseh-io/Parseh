@@ -227,7 +227,8 @@ yours, and a word you added by hand says *Added by you on* the day.
 A sentence that is wrong, odd or misleading: press **Bad sentence**. The
 door never uses it again, in any exercise of any word, and a new exercise
 takes its place at once. The mark travels to your other devices, so the
-sentence is gone from all of them.
+sentence is gone from all of them. The sentence's text is kept with the mark, so it goes to your other
+devices with the sync and is in your [backup](../getting-started/backups.md#your-words), also when it is from a book of yours.
 
 A word's page lists its sentences, the bad ones too, marked *Marked as a
 bad sentence: never used*.
