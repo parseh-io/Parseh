@@ -199,8 +199,8 @@ The pair's page has a folded card, **Your books and videos**, with a line for ea
 - **How many of its sentences the deck can ask.** Often fewer than its glossed chunks: a chunk is asked for the words the deck
   has, and for each word only the best few are kept.
 - **While it is being read.** The line says *Waiting to be read into the deck…*, then *Being read into the deck…*, until
-  the title is in. You can go on studying. If it could not be read, the line says *It could not be read into the deck*, and why, with **Read it again**;
-  the other titles are read all the same. If the whole reading stopped, for want of room on the disk for instance, the
+  the title is in. You can go on studying. If it could not be read, the line says *It could not be read into the deck*, then which of its files is wrong and what
+  to do, where Parseh can tell, with **Read it again**; the other titles are read all the same. If the whole reading stopped, for want of room on the disk for instance, the
   card says once *Your books and videos could not be read into the deck*, and why, with **Read them again**.
 - **The words the deck does not have.** The button counts them (*12 words the deck does not have*), and opens
   [their list](#words-the-deck-does-not-have).
@@ -209,8 +209,8 @@ After a new pack, your titles are read once more, which can take some minutes wh
 nothing else to ask in the meantime, it says *Your books and videos are being read into the deck*, and goes on by itself as
 soon as they are. If they could not be read, it says so and why, and goes on by itself once that is mended.
 
-A chunk whose meaning is none of those the deck gives its word still reviews the word, but is never the first sentence
-you meet the word in.
+Where a chunk's gloss has none of the meanings the deck gives the word, or has one that too little speaks for, the deck
+does not say what the word means there: the chunk still reviews the word, but is never the first sentence you meet it in.
 
 A word whose every sentence came from what you left out falls back on its other sentences; with none left it is asked
 without a sentence where the pair allows the word alone, else not at all. The card counts these words: *1 word has no
