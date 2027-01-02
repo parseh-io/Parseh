@@ -3166,10 +3166,11 @@
     // bottom edge).  Flip below only when the phrase itself is hugging
     // the top of the viewport, so the cloud would otherwise bury it.
     // -- but never under the phone's clock, its notch or its gesture bar (Parseh.insets, a0.8.11)
-    var edge = Parseh.insets ? Parseh.insets() : { top: 0, right: 0, bottom: 0, left: 0 };
-    var top = r.top - chh - 10;
-    var below = r.top - edge.top < chh + 18;
-    if (below) top = r.bottom + 10;
+    // -- and where neither side holds it, on the larger, and held whole between the two (Parseh.holdIn, as a book's): a
+    // gloss without a panel is small, but a phone held sideways at 150 % leaves 215px, and it ran 50px over the gesture bar
+    var edge = Parseh.insets ? Parseh.insets() : { top: 0, right: 0, bottom: 0, left: 0 }, floor = vh - edge.bottom;
+    var up = r.top - edge.top - 18, down = floor - r.bottom - 18;
+    var below = up < chh && (chh <= down || down > up);
     // A CLOUD WITH THE PANEL IN IT CAN FIT NEITHER SIDE.  At 1280x800 the
     // panel (44vh of it, style.css) makes the cloud 488px, and the phrase
     // just under the pinned video, at y 430, has 412px above it: the rule
@@ -3177,16 +3178,14 @@
     // window.  The panel scrolls and the cloud must not (style.css: its arrow
     // is set against it), so the panel is what gives way -- cut to the room
     // on whichever side has more of it, above when that is the larger, the
-    // cloud kept whole inside the window and off the phrase.  A gloss with
-    // no panel is small and always fits; this never touches it.
-    if (panel && top + chh > vh - edge.bottom - 8) {
-      var up = r.top - edge.top - 18, down = vh - edge.bottom - r.bottom - 18;
-      below = down > up;
+    // cloud kept whole inside the window and off the phrase.
+    if (panel && chh > (below ? down : up)) {
       panel.style.maxHeight = Math.max(PANEL_MIN,
         panel.offsetHeight - (chh - (below ? down : up))) + 'px';
       chh = cloud.offsetHeight;
-      top = below ? r.bottom + 10 : Math.max(edge.top + 8, r.top - chh - 10);
     }
+    var top = below ? r.bottom + 10 : r.top - chh - 10;
+    top = Parseh.holdIn ? Parseh.holdIn(top, chh, edge.top, floor) : Math.max(edge.top + 8, Math.min(top, floor - chh - 8));
     if (below) cloud.classList.add('below');
     var left = Math.min(Math.max(edge.left + 8, r.left + r.width / 2 - cw / 2),
                         vw - edge.right - cw - 8);
