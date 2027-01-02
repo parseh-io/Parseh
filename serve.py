@@ -5374,6 +5374,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/books/__glossing":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
+            if "made" in self.query:                # the cards "being prepared" on an open shelf: those that no longer are
+                asked, cards = set(self.query["made"]), {}
+                for b in booklib.all_books():
+                    if b.rel_from_books() in asked:
+                        if readerpass.owed(b.dir):
+                            readerpass.soon()
+                        else:
+                            cards[b.rel_from_books()] = mobile.book_card(b, prefs.places())
+                return self.send_json({"ok": True, "cards": cards})
             got, readers = {}, {}
             for b in booklib.all_books():
                 st = make_index.stats(b)
