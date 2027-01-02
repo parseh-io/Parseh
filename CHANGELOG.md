@@ -1,4 +1,4 @@
-## [a0.8.11] - unreleased
+## [a0.8.11] - 2027-01-02
 ### Added
 - Written entries (AI model): Chinese and Catalan too, Persian's nearly three times as many, Japanese nearly twice; the guide says how far each goes
 - Words: a backup for yourself, an export for other people; Words, Texts and the rest in the backup of everything

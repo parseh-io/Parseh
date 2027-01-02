@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.11 — not yet released
+## a0.8.11 — 2 January 2027
 
 - **Written entries (AI model), for more words and two more languages.** For words the dictionaries lack, an AI model writes an entry and a second one checks it. Persian has 7,126 of them (2,574 before), Japanese 653 (355 before), and Chinese (729) and Catalan (1,042) have their first. They now also correct a wrong meaning of the dictionary in the glosses, in all seven languages that have them. A new page says how the words were ranked, how far down each language goes, how much that explains, and what going on would add: [Written entries](../lookup-and-languages/written-entries.md).
 - **Words: a backup, and an export for other people.** The backup holds everything you did, how well you know each word included. The export holds what you choose to give away, your sentences, sets, added words and corrected meanings, and nothing of how you study. Both work between a computer and another device. [Backing up and exporting your Words](../words/backup-and-export.md). The backup of everything now has Words, Texts and the rest in it too: [Backups at a glance](../getting-started/backups.md#everything-for-a-new-computer).
