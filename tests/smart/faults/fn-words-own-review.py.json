@@ -83,7 +83,7 @@
   "in": "fn/words-own-review.py",
   "test": "2: a sentence put away is known by what it says: it stays away when a chunk comes before it, and no other is silenced",
   "file": "lib/wordstore.py",
-  "from": "            entry[\"said\"] = said\n            refs[_report_key(ref, said)] = entry\n",
+  "from": "            _report(refs, ref, entry, said)\n",
   "to": "            pass\n",
   "reddens": [
    "a report keeps the sentence itself, whatever the page showed of it"
@@ -93,8 +93,8 @@
   "in": "fn/words-own-review.py",
   "test": "2: a sentence put away is known by what it says: it stays away when a chunk comes before it, and no other is silenced",
   "file": "lib/wordstore.py",
-  "from": "            refs[_report_key(ref, said)] = entry\n        refs[ref] = entry",
-  "to": "        refs[ref] = entry",
+  "from": "    key = _report_key(ref, said)\n",
+  "to": "    key = ref + \"#\"\n",
   "reddens": [
    "two reports of one place are two"
   ]
@@ -153,8 +153,8 @@
   "in": "fn/words-own-review.py",
   "test": "5: a book or a video whose own file cannot be read keeps its sentences, and its row says why",
   "file": "lib/wordown.py",
-  "from": "            t[\"title\"] = known[topic][5]\n",
-  "to": "",
+  "from": "            t[\"title\"], t[\"name\"] = known[topic][-1], topic.partition(\":\")[2]\n",
+  "to": "            t[\"name\"] = topic.partition(\":\")[2]\n",
   "reddens": [
    "under the title it had"
   ]
@@ -203,8 +203,8 @@
   "in": "fn/words-own-review.py",
   "test": "7: after a new pack Study says that the books are being read, and not that it is over",
   "file": "lib/wordown.py",
-  "from": "    if not _STATE[\"on\"] or pair in _FAILED:\n        return False\n",
-  "to": "",
+  "from": " and _pair(code, gloss) not in _FAILED and _out(",
+  "to": " and _out(",
   "reddens": [
    "where the reading stopped, nothing is promised"
   ]
@@ -343,7 +343,7 @@
   "in": "fn/words-own-review.py",
   "test": "minor: a word only a book holds is kept through a second pack too, its books not read in between",
   "file": "lib/wordown.py",
-  "from": "            held |= set(json.loads((c.execute(\"SELECT value FROM main.meta WHERE key = 'kept'\").fetchone() or [\"[]\"])[0]))\n",
+  "from": "            held |= set(json.loads((ask(\"SELECT value FROM main.meta WHERE key = 'kept'\") or [[\"[]\"]])[0][0]))\n",
   "to": "",
   "reddens": [
    "and the second"
@@ -488,6 +488,184 @@
   "to": "        later = 0\n",
   "reddens": [
    "and the small title is asked while the long one is still being read"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N1: a title ticked or unticked is followed whenever the reading is stopped",
+  "file": "lib/wordown.py",
+  "from": "            if now != used:\n",
+  "to": "            if now != used and not each:\n",
+  "reddens": [
+   "unticked, its sentences are out"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N2: an old report goes to the chunk its card showed, and to none where no chunk is that",
+  "file": "lib/wordstore.py",
+  "from": "    if not card:\n        return here\n",
+  "to": "    return here\n",
+  "reddens": [
+   "the book has changed since: the report is of the chunk the card showed",
+   "one that no chunk is stays as it was",
+   "the good sentence at the reported place is asked"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N4: a dictionary that changes takes no sentence away while the books are read again with it, in the app and on a computer",
+  "file": "lib/wordown.py",
+  "from": "                    work, served = _next_for(path), tuple(rows)\n",
+  "to": "                    pass\n",
+  "reddens": [
+   "in the app: stopped in the middle, the deck has all it had",
+   "on a computer: stopped in the middle, the deck has all it had",
+   "in the app: nor has it less at any step"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N4: a dictionary that changes takes no sentence away while the books are read again with it, in the app and on a computer",
+  "file": "lib/wordown.py",
+  "from": "        ready = not left or not touched and {t for t in d[\"served\"] if t in titles} <= here\n",
+  "to": "        ready = True\n",
+  "reddens": [
+   "on a computer: stopped in the middle, the deck has all it had"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: a damaged file of the books is made again, and stops no pack, no study and no page",
+  "file": "lib/wordown.py",
+  "from": "    _remove(*bad)\n",
+  "to": "    bad = []\n",
+  "reddens": [
+   "Study goes on"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: of a damaged pack what can be read of the words studied is kept, and where nothing can it is said what to do",
+  "file": "lib/wordown.py",
+  "from": "        return _keep_words(new, code, gloss, say or print)\n",
+  "to": "        raise\n",
+  "reddens": [
+   "a part of it damaged: the new pack is made"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: of a damaged pack what can be read of the words studied is kept, and where nothing can it is said what to do",
+  "file": "lib/wordown.py",
+  "from": "                raise PackDamaged\n",
+  "to": "                pass\n",
+  "reddens": [
+   "all of it damaged: the new pack is not put in place, and it is said what to do"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "5: a title broken before it was ever read is said, in the pairs it can be of, until it is mended",
+  "file": "lib/wordown.py",
+  "from": "            if at in others:\n                continue\n",
+  "to": "",
+  "reddens": [
+   "broken again, it is not said where it never was"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "5: a title broken before it was ever read is said, in the pairs it can be of, until it is mended",
+  "file": "lib/wordpack.py",
+  "from": "            if t[\"lang\"]:\n                known(t[\"lang\"], t[\"gloss\"])\n",
+  "to": "",
+  "reddens": [
+   "at once: one cut short, and one that names no language, are said"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "5: a book whose slug is not its folder's name keeps its sentences when its book.json breaks",
+  "file": "lib/wordown.py",
+  "from": "if f == at and k in known)",
+  "to": "if f == at and k in ())",
+  "reddens": [
+   "they are in the deck",
+   "and its one row says why"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N7: nothing on the shelf ends the background's work",
+  "file": "lib/wordpack.py",
+  "from": "            if t[\"lang\"]:\n                known(t[\"lang\"], t[\"gloss\"])\n",
+  "to": "",
+  "reddens": [
+   "a video whose language is a number is listed",
+   "among those that cannot be read"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "what is put in place is on the disk before it has its name",
+  "file": "lib/wordown.py",
+  "from": "        os.fsync(fh.fileno())\n",
+  "to": "        pass\n",
+  "reddens": [
+   "the power may go between the two"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "7: a title that was never read says why to the Study that asks for it",
+  "file": "lib/wordown.py",
+  "from": "        if r and r[0]:\n            return r[0]\n",
+  "to": "",
+  "reddens": [
+   "the reason its row gives",
+   "which is one"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "8: in the app each title is put in place as it is read, so a stop costs one",
+  "file": "lib/wordown.py",
+  "from": "        if st == \"ready\" and topic in unchosen:\n",
+  "to": "        if False:\n",
+  "reddens": [
+   "and not called ready: none of their sentences is chosen yet",
+   "nor while the rest is being done"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: a damaged file of the books is made again, and stops no pack, no study and no page",
+  "file": "lib/wordown.py",
+  "from": "        if not heal(code, gloss):\n            raise\n        return _state(",
+  "to": "        if True:\n            raise\n        return _state(",
+  "reddens": [
+   "the page goes on"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: a damaged file of the books is made again, and stops no pack, no study and no page",
+  "file": "lib/wordown.py",
+  "from": "                if healed or not heal(code, gloss):\n",
+  "to": "                if True:\n",
+  "reddens": [
+   "the reading goes on"
+  ]
+ },
+ {
+  "in": "fn/words-own-review.py",
+  "test": "N3: a damaged file of the books is made again, and stops no pack, no study and no page",
+  "file": "lib/wordown.py",
+  "from": "        if heal(code, gloss):\n            with contextlib.suppress(sqlite3.DatabaseError):\n",
+  "to": "        if False:\n            with contextlib.suppress(sqlite3.DatabaseError):\n",
+  "reddens": [
+   "a pack that comes goes on"
   ]
  }
 ]

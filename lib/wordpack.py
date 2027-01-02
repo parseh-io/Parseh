@@ -916,16 +916,28 @@ def shelf_titles(lcode=None, gcode=None, say=None, errors=False):
         dirs = booklib.book_dirs(booklib.BOOKS_DIR)
     except Exception:
         dirs = []
+    def known(lang, gloss):
+        for x in (lang, gloss):                           # (`"language": 5`: whoever asked for it would fail on it)
+            languages.get(x)
+
+    def odd(kind, d, name, shelf, e, file):
+        """One that says nothing of itself: by its folder's name, and `shelf`, the language's folder it is in, or None."""
+        say("    (%s %s skipped: %s)" % (kind, name, e))
+        said = "it names a language Parseh does not know" if isinstance(e, KeyError) else e
+        return {"kind": kind, "name": name, "title": name, "lang": None, "gloss": None, "folder": d, "shelf": shelf,
+                "error": "its %s cannot be read: %s" % (file, said)}
     for d in dirs:
         try:
             b = booklib.Book(d)
-            t = {"kind": "book", "name": b.slug, "title": b.meta.get("title") or b.slug, "lang": b.language,
+            t = {"kind": "book", "name": str(b.slug), "title": b.meta.get("title") or b.slug, "lang": b.language,
                  "gloss": b.gloss, "folder": d}
+            known(t["lang"], t["gloss"])
         except Exception as e:                            # a book that cannot be read
-            say("    (book %s skipped: %s)" % (os.path.basename(d), e))
+            up = os.path.dirname(os.path.abspath(d))
+            t = odd("book", d, os.path.basename(d), None if os.path.realpath(up) == os.path.realpath(booklib.BOOKS_DIR)
+                    else os.path.basename(up), e, "book.json")
             if errors:
-                yield {"kind": "book", "name": os.path.basename(d), "title": os.path.basename(d), "lang": None, "gloss": None,
-                       "folder": d, "error": "its book.json cannot be read: %s" % e}
+                yield t
             continue
         if lcode in (None, t["lang"]) and gcode in (None, t["gloss"]):
             yield t
@@ -937,17 +949,18 @@ def shelf_titles(lcode=None, gcode=None, say=None, errors=False):
         vids = list(ytpages.video_dirs() or ())
     except Exception:
         vids = []
-    for _folder, vid, path in vids:
+    for folder, vid, path in vids:
         try:
             with builtins.open(os.path.join(path, "video.json"), encoding="utf-8") as fh:
                 meta = json.load(fh)
-            t = {"kind": "video", "name": meta.get("id") or vid, "title": meta.get("title") or vid,
+            t = {"kind": "video", "name": str(meta.get("id") or vid), "title": meta.get("title") or vid,
                  "lang": meta.get("language"), "gloss": meta.get("gloss") or "en", "folder": path}
-        except (OSError, ValueError, AttributeError) as e:
-            say("    (video %s skipped: %s)" % (vid, e))
+            if t["lang"]:
+                known(t["lang"], t["gloss"])
+        except Exception as e:                            # noqa: BLE001  (whatever is wrong in it is that video's)
+            t = odd("video", path, vid, folder, e, "video.json")
             if errors:
-                yield {"kind": "video", "name": vid, "title": vid, "lang": None, "gloss": None, "folder": path,
-                       "error": "its video.json cannot be read: %s" % e}
+                yield t
             continue
         if t["lang"] and lcode in (None, t["lang"]) and gcode in (None, t["gloss"]):
             yield t
@@ -1888,7 +1901,9 @@ class _Builder(_Placing):
             return
         try:
             import wordown                                    # noqa: E402  (it imports this module)
-            n = wordown.keep_words(part, self.L.key, self.G.code)
+            n = wordown.keep_words(part, self.L.key, self.G.code, self.say)
+        except wordown.PackDamaged:
+            raise
         except Exception as e:
             raise RuntimeError(wordown.NOT_KEPT % (type(e).__name__, e)) from e
         if n:

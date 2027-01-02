@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import time
@@ -76,6 +77,22 @@ class Units(SyncTree):
         self.w("words/it-en/schedule/notes.txt", "x")
         self.w("words/Not A Pair/pair.json", "{}")
         self.w("words/README.md", "x")
+
+    def test_a_report_settled_in_another_process_is_found_by_the_scan(self):
+        """The app reads books in a second process (lib/wordown.py), which may give an old report its chunk's text: no
+        hint of it reaches this one (synctouch), and each sync begins with a scan."""
+        path, ref = self.p("words/it-en/blocked.json"), "chunk:libro:0"
+        self.w("words/it-en/blocked.json", json.dumps({"refs": {ref: {"at": "2026-12-01T10:00:00+00:00", "src": "x"}}}))
+        synclog.scan()
+        was = synclog.get("wordblock:it-en")["hash"]
+        code = ("import json, sys; sys.path.insert(0, sys.argv[1]); import wordstore as W; p = sys.argv[2]; "
+                "refs = json.load(open(p, encoding='utf-8'))['refs']; W._report(refs, sys.argv[3], refs[sys.argv[3]], 'Il cane dorme.'); "
+                "W._write_json(p, {'refs': refs})")
+        subprocess.run([sys.executable, "-c", code, os.path.dirname(wordstore.__file__), path, ref], check=True, timeout=60)
+        synclog.flush()
+        self.assertEqual(synclog.get("wordblock:it-en")["hash"], was, "no hint of it came")
+        synclog.scan()
+        self.assertNotEqual(synclog.get("wordblock:it-en")["hash"], was)
 
     def test_every_unit_found_by_its_id_and_nothing_else(self):
         self.assertEqual([i for i in self.ids() if i.startswith("word")], sorted([

@@ -2933,7 +2933,7 @@ returns `{judge, compare, hint, exercises, chains}`:
 ```
 words/<key>-<gloss>/
     pair.json            {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
-    blocked.json         {"refs": {ref: {"at": iso, "src": "…", "said"?: the text of a book's chunk}}}
+    blocked.json         {"refs": {ref: {"at": iso, "src": "…", "key"?: the ref its text is under}, "<ref>#<print>": {"at", "said": a book's chunk}}}
     sentences/<id>.json  your own sentences (a0.8.5; "Your own sentences", below)
     schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
                           "added": {"at", "meaning", "sentence", "own"?}?, "split": "pack"|"evidence"?,
@@ -3964,7 +3964,8 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   videos on its own shelf, and it can be deleted at any time (it is made again). `packpublish` refuses a pack that holds
   anything of a book (source 3, or meta `kept`).
 - **The file** (`wordown.SCHEMA`): `title` (one row a title: its glossed chunks, a print of their text, a stamp of its
-  files, why it could not be read, and whether the choice uses it), `chunk` (its glossed chunks), `has` (which words a
+  files, why it could not be read, and whether the choice uses it; meta `folders` says where each stands, since a slug need
+  not be its folder's name), `chunk` (its glossed chunks), `has` (which words a
   chunk holds), and, shaped as the pack's own tables, `sent` (source 3), `topic` and `compound`, and `lacks` (the words
   of each title the pack does not have), `vote` (below), and `cut`: a text in a language written without spaces, cut into
   words once, good while what cut it, the dictionary or else the pack, is the same.
@@ -3996,23 +3997,39 @@ the deck shortly after, by itself: no build, no button. Everywhere: on a compute
   choosing and of the cutting of a text without spaces (nine tenths of the work of reading it; kept in `cut`), the first
   times sooner. What waits to be chosen is chosen before another title is read, so what was read can be asked whatever
   comes after it. So a stop loses two seconds of work, and stops that come often only make it longer (ja-en, titles of
-  28, 579, 581 and 2,929 chunks: 19 s in one go; stopped every 4 s, 7 starts and 25 s; every 1.5 s, 39 starts and 59 s;
-  the same rows). The cuts take 6 MB there, beside a pack of 120; the next
+  28, 579, 581 and 2,929 chunks, on a disk: 23 s in one go; stopped every 5 s, 6 starts and 29 s; every 1.5 s, 37 starts
+  and 56 s; the same rows). The unfinished file is written without flushing (`synchronous` off; flushed at each save it
+  took 53 s), and flushed once when it is put in place. The cuts take 6 MB there, beside a pack of 120; the next
   look reads the rest, and clears an unfinished file (`.<pair>.chunks.db.part`, its journal too). It runs in the app's
   second process (`lib/inproc.py`; `python3 lib/wordown.py`) where there is one, else in the server's own.
+- **A file that can be studied with is not taken away for one that holds less.** Where only the dictionary here or this
+  version's rules changed, the file there is still good for its pack: the new one is made beside it
+  (`.<pair>.chunks.db.next`, put in place in the same steps, so a stop costs as little), and takes its place when it has
+  every title the old one has and the shelf still has, their sentences chosen. Until then a title ticked or unticked
+  meanwhile waits. Where there is none, or it was made for another pack, the parts go in place as they come.
+- **A torn file** (a page overwritten, a copy cut short). Everything put in place is flushed to the disk before it has its
+  name (150 ms for 16 MB). A books' file that cannot be read is removed and made again (`wordown.heal`), and what asked,
+  Study, the page, a build or a pack that comes, goes on with the pack alone. Of a damaged *pack* the words studied that
+  can be read are copied into the new one, and it is said how many could not; where none can, the new one is refused and
+  the person reads what to do (`wordown.PACK_DAMAGED`): delete the pack and build it or fetch it again.
 - **Nobody waits for it** (`wordown.still`): a pack about to be deleted or replaced raises a flag
   (`corpus/.<pair>.chunks.db.stop`), and whoever reads for it, in this process or another, stops within a moment, closes
   the pack and begins again after. So a deletion takes no time, and on Windows, where an open file can be neither deleted
   nor replaced, nothing has it open.
 - **One title that cannot be read is that title's** (`title.why`, its row "failed"): the others are read, and what was
-  read of it before stays, also when its own `book.json` or `video.json` is the file that is broken. What is no one
+  read of it before stays, also when its own `book.json` or `video.json` is the file that is broken. One broken before it was
+  ever read, or that names no language Parseh knows, is said too: nobody knows its pair, so in every pair of the language
+  whose folder it is in, unless another pair's file knows it (`wordown._of_pair`). Nothing on the shelf ends the
+  background's thread. A title is not "ready" while sentences of its words are still to be chosen. What is no one
   title's (a full disk, a folder that cannot be written) stops the pair: `state` gives `why`, in words, until a reading
   comes to its end, and nothing is then said to be going on.
 - **A sentence put away is known by what it says.** A chunk's `ref` is its place (`chunk:<title>:<place>`), and a place
-  moves when a chunk is put before it. A report of one (`blocked.json`) keeps the chunk's text as `said`, and stands under
-  the ref, which an older Parseh reads, and under the ref with a print of the text, so that two reports of one place are
-  two; `wordstore._blocked_now` follows the text. A report made before is given its text by `settle_reports`, before the
-  places move.
+  moves when a chunk is put before it. A report of one (`blocked.json`) keeps the chunk's text as `said`, once, under the ref with a print of the text, so
+  that two reports of one place are two; the ref itself, which an older Parseh reads, names that entry (`key`).
+  `wordstore._blocked_now` follows the text. A report made before is given its text by `settle_reports`, before the
+  places move: the text of the chunk its card showed (`src`; `_said_by`: whole, without the word asked for, in another
+  order, or its translation), which need not be the one now at its place; where no chunk of the title is that, it stays as
+  it was. The app's second process may write it: the sync finds it in the scan each sync begins with.
 - **No package is asked for** by the reading: the same chunks give the same rows with numpy, spacy-pkuseg and pypinyin
   alone as with everything a computer has (tr-en, ja-en). What differs is a dictionary of the language, which a device
   may not have.
@@ -4054,7 +4071,9 @@ all of it returns. A word left with no sentence is asked alone where the pair al
 `shelf-words`, `shelf-read`, `shelf-choice`; `state` -> `{titles, busy, why, cannot_tell}`): one row a title with what the deck can ask of it, whether it is being read,
 and the words the deck does not have, each added from its own button with the title's line as its sentence.
 `wordstore.next` at the end of a session says `reading: true` while the pair's books are out of the deck only because they
-are being read (a new pack), so that Study waits for them; one changed title read again does not count. A book or video
+are being read (a new pack), so that Study waits for them; one changed title read again does not count. Where that reading
+stopped, or the title asked for could not be read, it gives `why`, and Study says that instead of its end, and looks
+again every 3 s. A book or video
 chosen for study that left the shelf is chosen no more.
 
 **Measured** (2027-01-01; made books of public sentences, about 700 chunks a pair; packs built with and without them).

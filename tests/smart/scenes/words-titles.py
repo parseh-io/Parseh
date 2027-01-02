@@ -101,10 +101,12 @@ def studied(s):
 
     def next_(*a, **k):
         now["asks"] += 1
-        return {"state": "done", "counts": {}, "next_due": None, "filter": {"topic": BOOK, "name": BOOK, "levels": [], "count": {"words": 0}}, "reading": True,
+        return {"state": "done", "counts": {}, "next_due": None, "filter": {"topic": BOOK, "name": BOOK, "levels": [], "count": {"words": 0}}, **({"why": now["why"]} if now.get("why") else {"reading": True}),
                 "widen": [{"topic": "", "levels": [], "count": {"words": 3}}]} if now["reading"] else real(*a, **k)
     wordstore.next = next_
     W.later("the books have been read")(lambda: now.update(reading=False))
+    W.later("the reading stopped")(lambda: now.update(why="there is no room left on the disk"))
+    W.later("the reading goes on")(lambda: now.pop("why"))
     W.later("how often")(lambda: now["asks"])
     s.opens("/words/it-en/study")
 

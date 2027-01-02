@@ -400,6 +400,8 @@ def install(src, code, gloss, built_on="", built_by="", made_at=0, source_sha=""
         import wordown
         try:
             wordown.keep_words(tmp, code, gloss)    # the words studied here that it does not have
+        except wordown.PackDamaged as e:
+            raise WordsJobError(str(e)) from e
         except Exception as e:
             raise WordsJobError(wordown.NOT_KEPT % (type(e).__name__, e)) from e
         with open(tmp, "rb+") as fh:

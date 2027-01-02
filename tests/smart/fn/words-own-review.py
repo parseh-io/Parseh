@@ -116,6 +116,16 @@ class Deck(W.Tree):
         (d / "annotations.json").write_text(json.dumps({"video": vid, "segments": [
             {"start": i, "chunks": [{"fa": a, "en": b}]} for i, (a, b) in enumerate(rows)]}), encoding="utf-8")
 
+    def damage(self, path, pages=None):
+        """A file with these of its pages overwritten (all but the first, where none is named)."""
+        with sqlite3.connect(path) as c:
+            size = c.execute("PRAGMA page_size").fetchone()[0]
+        c.close()
+        data = bytearray(Path(path).read_bytes())
+        for n in pages or range(2, len(data) // size + 1):
+            data[(n - 1) * size:n * size] = b"\x5a" * size
+        Path(path).write_bytes(data)
+
     def rows(self):
         return {x["topic"]: x for x in wordown.state("it", "en")["titles"]}
 
@@ -205,8 +215,9 @@ def _(t, me):
     wordstore.block("it", "en", ref, "Il ____ della nonna dorme vicino al fuoco. cane gatto", T0)
     film = "chunk:%s:0.0" % SF.GOOD[0]
     data = json.loads(Path(d, "blocked.json").read_text(encoding="utf-8"))
-    t.eq(data["refs"][ref].get("said"), second, "a report keeps the sentence itself, whatever the page showed of it")
-    data["refs"][film] = {"at": "2026-12-01T10:00:00+00:00", "src": "Il ____ del film"}
+    t.eq(data["refs"].get(data["refs"][ref].get("key"), {}).get("said"), second, "a report keeps the sentence itself, whatever the page showed of it")
+    t.eq(json.dumps(data, ensure_ascii=False).count(second), 1, "once")
+    data["refs"][film] = {"at": "2026-12-01T10:00:00+00:00", "src": "Completa Il ____ del film salta sopra il muro alto. cane gatto"}
     Path(d, "blocked.json").write_text(json.dumps(data), encoding="utf-8")
     shutil.rmtree(os.path.join(me.dirs["books"], "italian", SF.BOOK[0]))
     SF.book(me.dirs["books"], rows=[("Il gatto nero entra dalla porta di casa.", "The black cat comes in by the front door.")] + SF.BOOK_CHUNKS)
@@ -340,7 +351,9 @@ def _(t, me):
     r = wordstore.next("it", "en", ask, T0)
     t.eq((r["state"], r.get("reading")), ("done", True), "the book chosen is not in the deck yet")
     with patch.dict(wordown._FAILED, {("it", "en"): "no room"}):
-        t.ok(not wordstore.next("it", "en", ask, T0).get("reading"), "where the reading stopped, nothing is promised")
+        r = wordstore.next("it", "en", ask, T0)
+        t.ok(not r.get("reading"), "where the reading stopped, nothing is promised")
+        t.eq(r.get("why"), "no room", "and it says why the book is not there")
     wordown.refresh("it", "en")
     t.eq(wordstore.next("it", "en", ask, T0)["state"], "ok", "read, it is asked")
     r = wordstore.next("it", "en", {"topic": BOOK, "only": "1"}, T0, skip=["cane", "gatto"])
@@ -372,7 +385,11 @@ def _(t, me):
         return real(deck, o, topic, items)
     with patch.object(appmode, "on", lambda: True), patch.object(wordown, "_read_title", one), me.look.raises(KeyboardInterrupt, ""):
         wordown.refresh("it", "en")
-    t.eq(sorted(k for k, x in me.rows().items() if x["state"] == "ready"), sorted(read), "the two read are kept")
+    rows = me.rows()
+    t.eq(sorted(k for k, x in rows.items() if x["chunks"]), sorted(read), "the two read are kept")
+    t.eq({x["state"] for x in rows.values()}, {"waiting"}, "and not called ready: none of their sentences is chosen yet")
+    with patch.dict(wordown._STATE, {"on": True, "busy": {("it", "en")}}):
+        t.eq({me.rows()[k]["state"] for k in read}, {"reading"}, "nor while the rest is being done")
     me.background()
     c = me.open()
     t.ok(wordown.being_read(c, "it", "en", read[0]), "and known to be still without their sentences")
@@ -743,3 +760,245 @@ def _(t, me):
     os.remove(wordown.path_for("it", "en"))             # (as where the books began to be read again and were stopped)
     wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=2)
     t.ok(me.has("gatto"), "and the second")
+
+
+# ------------------------------------------------------------------ the second reading
+def stopped(n=1):
+    """wordown._put, and a stop right after the n-th file is in place."""
+    real, left = wordown._put, [n]
+
+    def put(tmp, path):
+        real(tmp, path)
+        left[0] -= 1
+        if not left[0]:
+            raise KeyboardInterrupt
+    return patch.object(wordown, "_put", put)
+
+
+@test("N1: a title ticked or unticked is followed whenever the reading is stopped")
+@on(Deck)
+def _(t, me):
+    import appmode
+    me.build().close()
+    wordown.refresh("it", "en")
+    for off, want in (([BOOK], False), ([], True)):
+        wordstore.set_settings("it", "en", {"shelf_study": {"off": off}})
+        # (something else is looked at too, a video saved again with nothing changed: that is put in place before the end)
+        os.utime(Path(me.dirs["videos"], "italian", SF.GOOD[0], "annotations.json"), (2000 + len(off), 2000 + len(off)))
+        with patch.object(appmode, "on", lambda: True), stopped(), me.look.raises(KeyboardInterrupt, ""):
+            wordown.refresh("it", "en")
+        with patch.object(appmode, "on", lambda: True):
+            wordown.refresh("it", "en")
+        t.eq(any(ref.startswith("chunk:%s:" % SF.BOOK[0]) for _k, ref in me.own()), want,
+             "ticked again, its sentences are back" if want else "unticked, its sentences are out")
+        t.eq(wordown.behind("it", "en"), 0, "nothing is left to follow")
+
+
+@test("N2: an old report goes to the chunk its card showed, and to none where no chunk is that")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    wordown.refresh("it", "en")
+    d = wordstore.pair_dir("it", "en")
+    first, second = (x[0] for x in SF.BOOK_CHUNKS)
+    at = {k: "chunk:%s:%d" % (SF.BOOK[0], k) for k in (0, 1)}
+    lost = {"at": "2026-12-01T10:00:00+00:00", "src": "Traduci Una volpe ____ attraversa la strada di notte. rossa"}
+    os.makedirs(d, exist_ok=True)
+    Path(d, "blocked.json").write_text(json.dumps({"refs": {
+        at[0]: {"at": "2026-12-01T10:00:00+00:00", "src": "Completa Il ____ della nonna dorme vicino al fuoco. cane gatto"}, at[1]: lost}}), encoding="utf-8")
+    wordstore.settle_reports("it", "en")
+    refs = json.loads(Path(d, "blocked.json").read_text(encoding="utf-8"))["refs"]
+    t.eq(refs.get(refs[at[0]].get("key"), {}).get("said"), second, "the book has changed since: the report is of the chunk the card showed")
+    t.eq(refs[at[1]], lost, "one that no chunk is stays as it was")
+    now = {s for ref, s in me.open().execute("SELECT ref, src FROM sent WHERE source = 3") if ref in wordstore._blocked_now(me.open(), d)}
+    t.ok(first not in now, "the good sentence at the reported place is asked", sorted(now))
+    shows = [
+        ("Persian", "می‌خواهم ____ بخرم. کتاب نان", "می‌خواهم کتاب بخرم.", "", True), ("Japanese", "猫と＿＿が庭にいる。犬", "猫と犬が庭にいる。", "", True),
+        ("Chinese", "我喜欢喝茶。", "我喜欢喝茶。", "", True), ("Hindi", "मैं ____ पीता हूँ।", "मैं पानी पीता हूँ।", "", True),
+        ("its words in another order", "fuoco al vicino", "vicino al fuoco", "", True), ("one word of it another", "Completa: Il cane dorme nel prato.", "Il gatto dorme nel prato.", "", False), ("its translation", "Scrivi: The cat sleeps.", "Il gatto dorme.", "The cat sleeps.", True),
+        ("another sentence", "Il cane corre nel prato.", "Il gatto dorme nel letto.", "", False), ("Japanese, another", "鳥が空を飛ぶ。", "猫と犬が庭にいる。", "", False)]
+    t.eq([(n, bool(wordstore._shows(wordstore._letters(card), src, dst))) for n, card, src, dst, _w in shows], [(x[0], x[4]) for x in shows], "what a card shows of a chunk")
+
+
+@test("N4: a dictionary that changes takes no sentence away while the books are read again with it, in the app and on a computer")
+@on(Deck)
+def _(t, me):
+    import appmode
+    rows, entries = SF.corpus_and_dict()
+    me.build().close()
+    wordown.refresh("it", "en")
+    was, real = me.own(), wordown._put
+    for n, app in enumerate((True, False)):
+        me.dictionary("it", entries + [(40 + n, "volpe", "noun", "fox", ["volpi"] * (n + 1))])
+        os.utime(lookup.path_for("it"), (1000 + n, 1000 + n))
+        seen = []
+
+        def put(tmp, path):
+            real(tmp, path)
+            seen.append(len(me.own()))
+        where = "in the app" if app else "on a computer"
+        with patch.object(appmode, "on", lambda app=app: app), patch.object(wordown, "STEP", -1):
+            with stopped(2), me.look.raises(KeyboardInterrupt, ""):
+                wordown.refresh("it", "en")
+            t.eq(me.own(), was, "%s: stopped in the middle, the deck has all it had" % where)
+            t.ok(wordown.behind("it", "en") > 0, "%s: and the rest is known to be to do" % where)
+            read = []
+            with patch.object(wordown, "_put", put), patch.object(wordown, "_read_title", lambda deck, o, topic, items, f=wordown._read_title: read.append(topic) or f(deck, o, topic, items)):
+                wordown.refresh("it", "en")
+        t.ok(len(read) < 3, "%s: what was read before the stop is not read again" % where, read)
+        t.ok(seen and min(seen) == len(was), "%s: nor has it less at any step" % where, seen)
+        t.eq((me.own() == was, wordown.behind("it", "en")), (True, 0), "%s: at the end all is read" % where)
+        t.eq([x for x in os.listdir(me.dirs["corpus"]) if "chunks" in x and not x.endswith(".lock")], ["it-en.chunks.db"], "%s: and one file is there" % where)
+
+
+@test("N3: a damaged file of the books is made again, and stops no pack, no study and no page")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    me.study("gatto")
+    other = me.without_gatto()
+    wordown.refresh("it", "en")
+    was, path = me.own(), wordown.path_for("it", "en")
+    for name, go in (("Study", lambda: wordstore.next("it", "en", {"word": "cane"}, T0)["state"]),
+                     ("the page", lambda: bool(wordown.state("it", "en")["titles"])),
+                     ("the reading", lambda: bool(wordown.refresh("it", "en", again=[BOOK]))),
+                     ("a pack that comes", lambda: wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=1) and me.has("gatto") > 0)):
+        # (its first tables can be read, as after a page or two was overwritten: nothing says so until a sentence is asked)
+        with sqlite3.connect(path) as c:
+            roots = [n for (n,) in c.execute("SELECT rootpage FROM sqlite_master WHERE tbl_name IN ('sent', 'chunk', 'has')")]
+        c.close()
+        me.damage(path, roots)
+        got = []
+        t.eq(me.went(lambda go=go: got.append(go())), "", "%s goes on" % name)
+        t.ok(got and got[0], "%s: as it should" % name, got)
+        wordown.refresh("it", "en")
+        t.eq(me.own() >= was if name != "a pack that comes" else bool(me.own()), True, "%s: and the books are in the deck again" % name)
+
+
+@test("N3: of a damaged pack what can be read of the words studied is kept, and where nothing can it is said what to do")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    me.study("gatto")
+    me.study("cane")
+    path, other = wordpack.path_for("it", "en"), me.without_gatto()
+    with sqlite3.connect(other) as c:
+        for x in ("word", "sent", "form"):
+            c.execute("DELETE FROM %s WHERE key = 'cane'" % x)
+    c.close()
+    with sqlite3.connect(path) as c:
+        c.execute("DELETE FROM word WHERE key = 'cane'")
+        root = c.execute("SELECT rootpage FROM sqlite_master WHERE name = 'dentry'").fetchone()[0]
+    c.close()
+    me.damage(path, [root])
+    part, told = os.path.join(me.tmp, "part.db"), []
+    shutil.copy(other, part)
+    t.eq(me.went(wordown.keep_words, part, "it", "en", told.append), "", "a part of it damaged: the new pack is made")
+    with sqlite3.connect(part) as c:
+        t.ok(c.execute("SELECT COUNT(*) FROM sent WHERE key = 'gatto'").fetchone()[0], "with the word that can be read")
+        t.eq(json.loads(c.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone()[0]), ["gatto"], "which it names")
+    c.close()
+    t.ok(len(told) == 1 and "1 of the words you study could not be read" in told[0], "and the one that cannot is counted", told)
+    for pages, name in ((None, "all of it"), ("head", "its first page too")):
+        me.damage(path)
+        if pages:
+            Path(path).write_bytes(b"\x5a" * 9000)
+        was = Path(path).read_bytes()
+        with me.look.raises(wordjobs.WordsJobError, "is damaged.*Delete the pack you have, then build it or fetch it again"):
+            wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=1)
+        t.eq(Path(path).read_bytes(), was, "%s damaged: the new pack is not put in place, and it is said what to do" % name)
+    wordjobs.delete("it", "en")
+    wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=1)
+    t.eq(sorted(k for k in wordstore._schedules(wordstore.pair_dir("it", "en"))), ["cane", "gatto"], "deleted and fetched again, what was learned is there")
+
+
+@test("5: a title broken before it was ever read is said, in the pairs it can be of, until it is mended")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    wordown.refresh("it", "en")
+    d = SF.video(me.dirs["videos"], "vnew", "Un film nuovo", [("Il gatto del film dorme tutto il giorno.", "The cat in the film sleeps all day.")])
+    p = Path(d, "video.json")
+    whole = p.read_bytes()
+    p.write_bytes(whole[:15])
+    odd = Path(SF.video(me.dirs["videos"], "vodd", "Un film strano", SF.GOOD_CHUNKS), "video.json")
+    odd.write_text(json.dumps(dict(json.loads(odd.read_text(encoding="utf-8")), language=5)), encoding="utf-8")
+    for when in ("at once", "after it is looked at"):
+        rows = me.rows()
+        t.eq([(rows.get("video:" + k, {}).get("state"), "its video.json cannot be read" in rows.get("video:" + k, {}).get("why", "")) for k in ("vnew", "vodd")],
+             [("failed", True)] * 2, "%s: one cut short, and one that names no language, are said" % when)
+        wordown.refresh("it", "en")
+    t.eq(wordown.behind("it", "en"), 0, "and not read over and over")
+    t.eq([x["topic"] for x in wordown.state("ja", "en")["titles"]], [], "not in a pair of another language")
+    p.write_bytes(whole)
+    wordown.refresh("it", "en")
+    t.eq((me.rows()["video:vnew"]["state"], me.rows()["video:vnew"]["title"]), ("ready", "Un film nuovo"), "mended, it is read")
+    # one another pair has read is that pair's
+    shutil.copy(wordpack.path_for("it", "en"), wordpack.path_for("it", "de"))
+    p.write_bytes(whole[:15])
+    t.ok("video:vnew" not in {x["topic"] for x in wordown.state("it", "de")["titles"]}, "broken again, it is not said where it never was")
+    t.eq(me.rows()["video:vnew"]["title"], "Un film nuovo", "and where it was, it has its title")
+
+
+@test("5: a book whose slug is not its folder's name keeps its sentences when its book.json breaks")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    d = Path(me.dirs["books"], "italian", SF.BOOK[0])
+    d.rename(d.with_name("another-name"))
+    wordown.refresh("it", "en")
+    was, p = me.own(), d.with_name("another-name") / "book.json"
+    p.write_bytes(p.read_bytes()[:20])
+    wordown.refresh("it", "en")
+    t.eq(me.own(), was, "they are in the deck")
+    t.eq({k: (x["state"], x["title"]) for k, x in me.rows().items() if x["kind"] == "book"}, {BOOK: ("failed", SF.BOOK[1])}, "and its one row says why")
+
+
+@test("N7: nothing on the shelf ends the background's work")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    did = []
+
+    def broken():
+        raise AttributeError("an odd file")
+
+    def read(pair, again=(), titles=None):
+        did.append(pair)
+        if len(did) == 2:
+            raise KeyboardInterrupt                     # (the thread's only end)
+        wordown.wanted(*pair)
+    me.background()
+    shutil.copy(wordpack.path_for("it", "en"), wordpack.path_for("it", "de"))
+    with patch.object(wordown, "_by_pair", broken), patch.object(wordown, "_read_or_say", read), patch.object(
+            wordown, "_LOOK", [0.0, True]), me.look.raises(KeyboardInterrupt, ""):
+        wordown._work()
+    t.eq(len(did), 2, "the shelf could not be listed, and each pair is still looked at")
+    odd = Path(SF.video(me.dirs["videos"], "vodd", "Un film strano", SF.GOOD_CHUNKS), "video.json")
+    odd.write_text(json.dumps(dict(json.loads(odd.read_text(encoding="utf-8")), language=5)), encoding="utf-8")
+    got = []
+    t.eq(me.went(lambda: got.append(wordown._by_pair())), "", "a video whose language is a number is listed")
+    t.eq([x["name"] for x in (got or [{}])[0].get(None, [])], ["vodd"], "among those that cannot be read")
+
+
+@test("what is put in place is on the disk before it has its name")
+@on(Deck)
+def _(t, me):
+    did = []
+    for n in ("a", "b"):
+        Path(me.tmp, n).write_text(n, encoding="utf-8")
+    with patch.object(os, "fsync", lambda _n: did.append("flushed")), patch.object(os, "replace", lambda *_a: did.append("named")):
+        wordown._put(os.path.join(me.tmp, "a"), os.path.join(me.tmp, "b"))
+    t.eq(did, ["flushed", "named"], "the power may go between the two")
+
+
+@test("7: a title that was never read says why to the Study that asks for it")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    SF.video(me.dirs["videos"], "rotto", "Un film rotto", [("Il cane dorme nel prato verde.", "The dog sleeps in the meadow.")])
+    Path(me.dirs["videos"], "italian", "rotto", "annotations.json").write_text('{"segments": [', encoding="utf-8")
+    wordown.refresh("it", "en")
+    r = wordstore.next("it", "en", {"topic": "video:rotto", "only": "1"}, T0)
+    t.eq((r["state"], r.get("why")), ("done", me.rows()["video:rotto"]["why"]), "the reason its row gives")
+    t.ok(r.get("why"), "which is one")

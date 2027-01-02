@@ -138,3 +138,21 @@ page('titles: a session while the books are being read', {scene: 'words-titles/a
   await t.move(12000);
   t.eq(await t.later('how often'), asked, 'then it asks for nothing more');
 });
+page('titles: a session whose books could not be read', {scene: 'words-titles/a session', open: true}, async t => {
+  const says = async () => [await text(t, '#study-done h2'), await text(t, '#study-next-due'), await t.count('[data-wd-widen]')];
+  await t.later('the reading stopped');
+  await t.move(3000);
+  await t.settle();
+  t.eq(await says(), ['Your books and videos could not be read into the deck', 'There is no room left on the disk. Once that is mended, Study goes on by itself.', 0],
+    'it is not called the end: it says why, and what follows');
+  await t.later('the reading goes on');
+  await t.move(3000);
+  await t.settle();
+  t.eq((await says())[0], 'Your books and videos are being read into the deck', 'read again, it says that');
+  await t.later('the reading stopped');
+  await t.move(3000);
+  await t.later('the books have been read');
+  await t.move(3000);
+  await t.settle();
+  t.eq([await t.shown('#study-done'), await t.count('#study-stage .exercise')], [false, 1], 'and goes on by itself');
+});
