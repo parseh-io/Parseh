@@ -166,6 +166,50 @@ class Background(Shelf):
         self.assertNotIn(("cane", "nuovo"), self.own())
 
 
+    def test_it_is_work_the_server_shows_and_in_the_app_a_second_process_does_it(self):
+        import appmode
+        import inproc
+        import workstate
+        self.shelf(dog_book=False)
+        self.build().close()
+        for p in (mock.patch.dict(wordown._STATE, {"on": False}), mock.patch.object(wordown, "SETTLE", 0.05)):
+            p.start()
+            self.addCleanup(p.stop)
+        seen, real, run = [], wordown._read_title, inproc.run_python
+
+        def shown():
+            return [f["title"] for _h, f in workstate._active.values()]
+
+        def read(*a):
+            seen.append(shown())
+            return real(*a)
+        with mock.patch.object(wordown, "_read_title", read):
+            wordown.start()
+            self.assertTrue(wordown.settle(30))
+        self.assertEqual(seen, [["Reading your books and videos for the Italian deck"]] * len(seen))
+        self.assertTrue(seen)
+        self.assertEqual(shown(), [], "over, nothing is shown")
+        with mock.patch.object(workstate, "working", wraps=workstate.working) as shown_as_work:
+            wordown.shelf_changed()
+            self.assertTrue(wordown.settle(30))
+            self.assertIn(("gatto", SF.BOOK[0]), self.own())
+        self.assertEqual(shown_as_work.call_count, 0, "nothing behind, nothing shown")
+        # in the app: read by the second process, in this tree, while the page is told which title it is at
+        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo", DOG_CHUNKS)
+        states = []
+
+        def apart(*a, **k):
+            states.append((shown(), {r["topic"]: r["state"] for r in wordown.state("it", "en")["titles"]}["book:nuovo"]))
+            return run(*a, **k)
+        with mock.patch.object(appmode, "on", lambda: True), mock.patch.object(inproc, "way", lambda: "process"), \
+                mock.patch.object(inproc, "run_python", apart), \
+                mock.patch.object(wordown, "refresh", side_effect=AssertionError("read in the server's process")):
+            wordown.shelf_changed()
+            self.assertTrue(wordown.settle(60))
+        self.assertEqual(states, [(["Reading your books and videos for the Italian deck"], "reading")])
+        self.assertIn(("cane", "nuovo"), self.own())
+
+
 class TwoParseh(Shelf):
     def test_two_on_one_folder_at_once_leave_one_whole_file(self):
         self.shelf(dog_book=False)

@@ -147,6 +147,17 @@ def pack_print(c, path):
     return out
 
 
+def _at(path):
+    """A pack's time and size in words: kept in the file made for it (meta `pack_at`), so that a start knows the pack without
+    reading through it (pack_print)."""
+    return "%d %d" % _stat(path) if _stat(path) else ""
+
+
+def _made_for(m, c, path):
+    """Was a file with the meta `m` made for the pack at `path`, open as `c`?"""
+    return bool(m.get("pack")) and (m.get("pack_at") == _at(path) or m.get("pack") == pack_print(c, path))
+
+
 def _with(code):
     """What else a chunk is read with: this version's rules, and this computer's dictionary of the language."""
     import lookup
@@ -179,7 +190,7 @@ def onto(c, code, gloss):
         wanted(code, gloss)
         return c
     _look(code, gloss)
-    if m.get("format") != str(FORMAT) or m.get("pack") != pack_print(c, wordpack.path_for(code, gloss)):
+    if m.get("format") != str(FORMAT) or not _made_for(m, c, wordpack.path_for(code, gloss)):
         c.execute("DETACH DATABASE own")
         wanted(code, gloss)
         return c
@@ -267,6 +278,7 @@ class Deck(wordpack._Placing):
                          self.words[self.form_key[f]].rank if self.form_key[f] is not None else None)
         self.names = _Names(self)
         self._left, self._looked, self._trs, self._said, self._phr, self._apart = {}, {}, {}, {}, {}, {}
+        self._written = {}
         self.multi_first = {}                   # the first word of each expression's forms -> its longest form's words
         for (f,) in c.execute("SELECT f.form FROM main.form f JOIN main.word w ON w.key = f.key "
                               "WHERE w.multi = 1 AND f.form LIKE '% %'"):
@@ -338,8 +350,15 @@ class Deck(wordpack._Placing):
                     k = self.fold_head(h.get("headword") or "")
                     if k:
                         out[k] = out.get(k, True) and h.get("pos") == "name"
+                        if h.get("pos") != "name":
+                            self._written.setdefault(f, []).append((h.get("headword") or "").strip())
             self._looked[f] = list(out.items())
         return self._looked[f]
+
+    def written(self, f):
+        """The headwords of `heads` as the dictionary writes them, a name's left out."""
+        self.heads(f)
+        return self._written.get(f, ())
 
     def _known_piece(self, piece):
         f = self.fold(piece)
@@ -701,20 +720,22 @@ def _read_title(deck, o, topic, items):
             elif cuts and dst and _LETTER.search(f) and not deck.left_out(f):
                 r = lacks.get(f)
                 if r is None:
-                    r = lacks[f] = [0, None, 0]
+                    r = lacks[f] = [0, None, 0, False]
                 r[0] += 1
                 at = deck.locate(src, f, ws)
                 if at is None:
                     continue
                 word = src[at[0]:at[0] + at[1]]
+                before = src[:at[0]].strip()
+                inner = not wordpack._SENT_END.search(before) if before else not opens
                 # (a name, in a script with capitals: written with one in the middle of a sentence, and never small)
                 if cased and word[:1] != word[:1].lower():
-                    before = src[:at[0]].strip()
-                    r[2] |= not wordpack._SENT_END.search(before) if before else not opens
+                    r[2] |= inner
                 else:
                     r[2] |= 2
-                if r[1] is None:
-                    r[1] = (word, src, dst, _ref(topic, place)) + tuple(at)
+                # written as it is met away from the start of a sentence, where it is: there its capital is its own
+                if r[1] is None or (inner and not r[3]):
+                    r[1], r[3] = (word, src, dst, _ref(topic, place)) + tuple(at), inner
         here += [(k, "", True) for k, _places in deck.expressions(src)]
         for k, _f, _s in here:
             seen.add(k)
@@ -726,14 +747,17 @@ def _read_title(deck, o, topic, items):
         for k, f, sure in here:
             if f:
                 o.execute("INSERT INTO has VALUES (?,?,?,?)", (cid, k, f, 1 if sure else 0))
-    for f, (times, where, name) in lacks.items():
+    for f, (times, where, name, inner) in lacks.items():
         if where is None or name == 1:
             continue
         heads = deck.heads(f)
         if heads and all(only_name for _h, only_name in heads):
             continue
+        word = where[0]
+        if not inner and word[:1] != word[:1].lower():      # only ever at a start: as the dictionary here writes it
+            word = next((h for h in deck.written(f) if h[:1] != word[:1] and h.lower() == word.lower()), word)
         o.execute("INSERT INTO lacks VALUES (?,?,?,?,?,?,?,?,?,?)",
-                  (topic, f, where[0], times, json.dumps([h for h, n in heads if not n], ensure_ascii=False)) + where[1:])
+                  (topic, f, word, times, json.dumps([h for h, n in heads if not n], ensure_ascii=False)) + where[1:])
     o.executemany("INSERT INTO topic VALUES (?,?,?)", ((k, topic, topic) for k in sorted(seen)))
     now = _chunks_of(o, topic)
     return set().union(*(ks for x, ks in were.items() if x not in now), *(ks for x, ks in now.items() if x not in were))
@@ -855,61 +879,101 @@ def _pair(code, gloss):
     return languages.get_or_default(code).key, languages.get_or_default(gloss).code
 
 
-def refresh(code, gloss, again=(), say=None):
+STEP = 10.0                     # seconds of work after which what was read is put in place, and the rest goes on
+_A_WORD = [0.001]               # seconds one word's sentences take to choose, as this computer last did it
+
+
+def refresh(code, gloss, again=(), say=None, titles=None):
     """The file made to say what the shelf holds: each title whose text is not the one last read, read again alone, one that
     is gone taken out, the pair's choice followed; the whole file where the pack is another.  Written beside the old one and
-    put in place at once.  `again`: titles read whatever their files say.  -> the topics that changed.  One writer at a
-    time, of every Parseh on this folder (lib/onewriter.py)."""
+    put in place at once, and after every STEP seconds of it, so that a stop (Android ends a process when it likes) loses
+    the title being read and no other: each says in the same file what it was read from, and the next look goes on from
+    there.  `again`: titles read whatever their files say.  `titles`: shelf_titles' of the pair, where they are at hand.  ->
+    the topics that changed.  One writer at a time, of every Parseh on this folder (lib/onewriter.py)."""
     code, gloss = _pair(code, gloss)
     say = say or (lambda *_a: None)
     path, pack = path_for(code, gloss), wordpack.path_for(code, gloss)
-    with _lock_of(path):
-        try:
-            return _refresh(code, gloss, path, pack, set(again), say)
-        finally:
-            _NOW.pop((code, gloss), None)
+    again, changed, more = set(again), [], True
+    while more:
+        with _lock_of(path):
+            try:
+                got, more = _refresh(code, gloss, path, pack, again, say, titles)
+            finally:
+                _NOW.pop((code, gloss), None)
+        again -= set(got)
+        changed += [t for t in got if t not in changed]
+    return changed
 
 
-def _refresh(code, gloss, path, pack, again, say):
+def _compare(c, code, gloss, path, pack, again, titles=None):
+    """WHAT IS BEHIND, by the files' times alone: no book is read, and no pack gone through -> None where there is nothing to
+    do, else {"want", "have", "whole", "choice", "was", "titles", "todo", "gone"}."""
+    want, have, whole, choice_was = {"format": str(FORMAT), "with": _with(code)}, {}, True, None
+    if os.path.isfile(path):
+        with contextlib.suppress(sqlite3.Error):
+            r = _ro(path)
+            try:
+                m = _meta(r)
+                if {k: m.get(k) for k in want} == want and _made_for(m, c, pack):
+                    have = {t[0]: t for t in r.execute("SELECT topic, print, stamp, why, used, title FROM title")}
+                    choice_was = json.loads(m.get("choice") or "null")
+                    whole = False
+            finally:
+                r.close()
+    choice = _choice(code, gloss)
+    if titles is None:
+        titles = wordpack.shelf_titles(languages.get_or_default(code).code, gloss)
+    titles, todo = {"%s:%s" % (t["kind"], t["name"]): dict(t) for t in titles}, []
+    for topic, t in titles.items():
+        t["stamp"] = _files_stamp(t["folder"])
+        was = have.get(topic)
+        if was is None or topic in again or was[2] != t["stamp"] or was[5] != (t["title"] or t["name"]):
+            todo.append(topic)
+    gone = [t for t in have if t not in titles]
+    if (whole and not titles and not os.path.isfile(path)) or (
+            not whole and not todo and not gone and choice == choice_was):
+        return None
+    return {"want": want, "have": have, "whole": whole, "choice": choice, "titles": titles, "todo": todo, "gone": gone}
+
+
+def behind(code, gloss, again=(), titles=None):
+    """How many titles of the pair a `refresh` would read or take out now; 0 when everything here is as the shelf is."""
+    code, gloss = _pair(code, gloss)
+    path, pack = path_for(code, gloss), wordpack.path_for(code, gloss)
+    if not os.path.isfile(pack):
+        return 1 if os.path.isfile(path) else 0
+    with contextlib.closing(_ro(pack)) as c:
+        if _meta(c).get("format") != str(wordpack.PACK_FORMAT):
+            return 0
+        d = _compare(c, code, gloss, path, pack, set(again), titles)
+    return max(1, len(d["todo"]) + len(d["gone"])) if d else 0
+
+
+def _refresh(code, gloss, path, pack, again, say, titles):
+    """One step of `refresh` -> (the topics that changed, whether something is left)."""
+    tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".part")
+    for n in (tmp, tmp + "-journal"):                       # what a stop in the middle of a reading left
+        with contextlib.suppress(OSError):
+            os.remove(n)
     if not os.path.isfile(pack):
         with contextlib.suppress(OSError):
             os.remove(path)
-        return []
+        return [], False
     c = _ro(pack)
-    tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".part")
     o = None
     try:
         if _meta(c).get("format") != str(wordpack.PACK_FORMAT):
-            return []
-        want = {"format": str(FORMAT), "pack": pack_print(c, pack), "with": _with(code)}
-        have, whole, choice_was = {}, True, None
-        if os.path.isfile(path):
-            with contextlib.suppress(sqlite3.Error):
-                r = _ro(path)
-                try:
-                    if {k: v for k, v in _meta(r).items() if k in want} == want:
-                        have = {t[0]: t for t in r.execute("SELECT topic, print, stamp, why, used, title FROM title")}
-                        choice_was = json.loads(_meta(r).get("choice") or "null")
-                        whole = False
-                finally:
-                    r.close()
-        choice = _choice(code, gloss)
-        titles = {"%s:%s" % (t["kind"], t["name"]): t for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss)}
-        todo = []
-        for topic, t in titles.items():
-            t["stamp"] = _files_stamp(t["folder"])
-            was = have.get(topic)
-            if was is None or topic in again or was[2] != t["stamp"] or was[5] != (t["title"] or t["name"]):
-                todo.append(topic)
-        gone = [t for t in have if t not in titles]
-        if not whole and not todo and not gone and choice == choice_was:
-            return []
+            return [], False
+        d = _compare(c, code, gloss, path, pack, again, titles)
+        if d is None:
+            return [], False
+        want, have, whole, choice, titles, todo, gone = (
+            d[k] for k in ("want", "have", "whole", "choice", "titles", "todo", "gone"))
         if whole and not titles:
             with contextlib.suppress(OSError):
                 os.remove(path)
-            return []
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
+            return [], False
+        want.update(pack=pack_print(c, pack), pack_at=_at(pack))
         if whole:
             o = sqlite3.connect(tmp)
             o.executescript(SCHEMA)
@@ -917,6 +981,7 @@ def _refresh(code, gloss, path, pack, again, say):
         else:
             shutil.copyfile(path, tmp)
             o = sqlite3.connect(tmp)
+            o.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)", sorted(want.items()))
         deck = Deck(c, code, gloss)
         keep_cuts = _cuts(deck, path if os.path.isfile(path) else None, o)
         deck.inside = dict(c.execute("SELECT key, COUNT(*) FROM main.sent WHERE source = 3 GROUP BY key"))
@@ -924,7 +989,12 @@ def _refresh(code, gloss, path, pack, again, say):
         for topic in gone:
             touched |= _forget(o, topic)
             o.execute("DELETE FROM title WHERE topic = ?", (topic,))
+        began, left = time.monotonic(), False
         for topic in todo:
+            # (what choosing the sentences of the words touched so far will take is counted in: it is most of the work)
+            if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:
+                left = True
+                break
             t, was = titles[topic], have.get(topic)
             _NOW[(code, gloss)] = topic
             name = t["title"] or t["name"]
@@ -957,7 +1027,10 @@ def _refresh(code, gloss, path, pack, again, say):
                                                     "WHERE c.topic = ?", (topic,))}
                 if topic not in changed:
                     changed.append(topic)
+        at = time.monotonic()
         _choose_again(deck, o, touched, {t: r for t, r in o.execute("SELECT topic, title FROM title")})
+        if len(touched) >= 200:
+            _A_WORD[0] = (time.monotonic() - at) / len(touched)
         _say_shelf(o, choice)
         if whole:
             o.execute("INSERT OR REPLACE INTO meta VALUES ('inside', ?)", (str(sum(deck.inside.values())),))
@@ -967,7 +1040,7 @@ def _refresh(code, gloss, path, pack, again, say):
         o.close()
         o = None
         _put(tmp, path)
-        return changed
+        return changed, left
     finally:
         if o is not None:
             o.close()
@@ -1045,12 +1118,16 @@ def said_of(code, gloss, key):
 
 
 # ------------------------------------------------------------------ a word studied outlives the pack it was in
+_BY_LINE = ("reading", "ezafe", "listed", "choice", "role")
+
+
 def keep_words(new, code, gloss):
     """NOTHING LEARNED GOES WITH A PACK.  `new` is a pack about to take the place of the pair's (built here, come from another
     computer, or a ready-made one): a word that is being studied, and a word a book gave a sentence of, that it does not
     have are copied into it from the pack it replaces, with their meanings, entries and sentences, and so is a meaning
     studied as a unit of its own.  A word is not copied for a book alone where the new pack has its form under another
     word.  -> how many words and meanings (meta `kept`)."""
+    import wordgen
     import wordstore
     path = wordpack.path_for(code, gloss)
     if not os.path.isfile(path):
@@ -1073,8 +1150,8 @@ def keep_words(new, code, gloss):
         held = {k for (k,) in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3") if k not in forms}
         words = sorted((studied | held) & old - have)
         cols = {}
-        for t in ("word", "form", "trans", "variant", "meaning", "dentry", "wentry", "wmeaning", "register", "pict", "topic",
-                  "sent"):
+        for t in ("word", "form", "trans", "variant", "meaning", "dentry", "dsound", "wentry", "wmeaning", "register", "pict",
+                  "syn", "topic", "sent", "reading", "ezafe", "listed", "choice", "role"):
             a, b = ([r[1] for r in x.execute("PRAGMA %s.table_info(%s)" % ("main", t))] for x in (c, o))
             cols[t] = [x for x in b if x in a and not (t == "sent" and x == "id")]
 
@@ -1088,9 +1165,10 @@ def keep_words(new, code, gloss):
 
         def put(t, rows):
             o.executemany("INSERT OR IGNORE INTO %s (%s) VALUES (%s)" % (t, ", ".join(cols[t]), marks(len(cols[t]))), rows)
-        sid = o.execute("SELECT COALESCE(MAX(id), 0) FROM sent").fetchone()[0]
+        sid, lines = o.execute("SELECT COALESCE(MAX(id), 0) FROM sent").fetchone()[0], set()
+        at_src = 1 + cols["sent"].index("src")
         for key in words:
-            for t in ("word", "trans", "variant", "meaning", "dentry", "wentry", "wmeaning", "register", "pict"):
+            for t in ("word", "trans", "variant", "meaning", "dentry", "dsound", "wentry", "wmeaning", "register", "pict", "syn"):
                 put(t, copy(t, "key = ?", (key,)))
             put("topic", copy("topic", "key = ? AND topic NOT GLOB 'book:*' AND topic NOT GLOB 'video:*'", (key,)))
             o.executemany("INSERT INTO form (form, key) VALUES (?,?)", (
@@ -1106,8 +1184,16 @@ def keep_words(new, code, gloss):
                         for x in c.execute("SELECT %s FROM main.%s WHERE sent = ?" % (more, t), (r[0],)).fetchall():
                             o.execute("INSERT INTO %s (sent, %s) VALUES (%s)" % (t, more, ",".join("?" * (1 + len(x)))),
                                       (sid,) + tuple(x))
+                lines.add(wordgen.sentence_hash(r[at_src]))
             o.execute("UPDATE word SET nsent = ? WHERE key = ?", (n, key))
             o.execute("DELETE FROM leftout WHERE form IN (SELECT form FROM form WHERE key = ?)", (key,))
+        # how a sentence is read aloud, and what its words are in it, are kept by the sentence and not by the word: a line the
+        # new pack has nothing about is given what the old one had
+        for h in sorted(lines):
+            if any(o.execute("SELECT 1 FROM %s WHERE src_h = ? LIMIT 1" % t, (h,)).fetchone() for t in _BY_LINE):
+                continue
+            for t in _BY_LINE:
+                put(t, copy(t, "src_h = ?", (h,)))
         # a meaning studied as its own unit, of a word the new pack has without it
         meanings = []
         for k in units:
@@ -1190,6 +1276,72 @@ def packs():
     return out
 
 
+def _by_pair():
+    """{(code, gloss): its titles}: the whole shelf listed once, however many packs there are."""
+    out = {}
+    for t in wordpack.shelf_titles():
+        with contextlib.suppress(KeyError, TypeError):
+            out.setdefault((languages.get(t["lang"]).key, languages.get(t["gloss"]).code), []).append(t)
+    return out
+
+
+def _read_shown(pair, again, titles):
+    """WHAT IS BEHIND, READ AS WORK THE SERVER SHOWS: a record of lib/workstate.py while it lasts (GET /__work: the Android
+    shell keeps the app alive for it, and its notification says it), and none where nothing is behind.  In the app it is
+    read in the app's second process where there is one (lib/inproc.py), so that no tap waits for it."""
+    if not behind(pair[0], pair[1], again, titles):
+        return
+    import workstate
+    with workstate.working("job", "", phase="here", partner_name=workstate.HERE, kind="start", stage="",
+                           title="Reading your books and videos for the %s deck" % languages.get(pair[0]).name):
+        if not _read_apart(pair, again):
+            refresh(pair[0], pair[1], again, titles=titles)
+
+
+_APART = set()                  # the pairs a second process is reading now
+
+
+def _read_apart(pair, again):
+    """The same in the app's second process -> whether it was done there."""
+    import appmode
+    import inproc
+    if not appmode.on() or inproc.way() == "here":
+        return False
+    import books
+    import lookup
+    import wordstore
+    import ytpages
+    where = {"corpus": wordpack.CORPUS_DIR, "dict": lookup.DICT_DIR, "books": books.BOOKS_DIR, "videos": ytpages.VIDEOS,
+             "words": wordstore.WORDS_DIR}
+    _APART.add(pair)
+    try:
+        r = inproc.run_python(os.path.join(LIB, "wordown.py"),
+                              [pair[0], pair[1], json.dumps(where), json.dumps(sorted(again))], cwd=LIB, text=True)
+    finally:
+        _APART.discard(pair)
+    if r.returncode:
+        print("words: read in this process instead: %s" % (r.stderr or "").strip()[-400:], flush=True)
+    return not r.returncode
+
+
+def _main(argv):
+    """python3 lib/wordown.py <code> <gloss> <folders, JSON> <titles to read anyway, JSON>: _read_apart's other end."""
+    import background
+    import books
+    import corpus
+    import lookup
+    import wordstore
+    background.lower_this_thread()
+    ylib = os.path.join(wordpack.ROOT, "youtube", "lib")
+    if ylib not in sys.path:
+        sys.path.insert(0, ylib)
+    import ytpages
+    where = json.loads(argv[2])
+    wordpack.CORPUS_DIR = corpus.CORPUS_DIR = where["corpus"]
+    lookup.DICT_DIR, books.BOOKS_DIR, ytpages.VIDEOS, wordstore.WORDS_DIR = (where[k] for k in ("dict", "books", "videos", "words"))
+    print(json.dumps(refresh(argv[0], argv[1], json.loads(argv[3]))))
+
+
 def _work():
     import background
     background.lower_this_thread()
@@ -1204,9 +1356,10 @@ def _work():
                 _LOOK[1] = False
                 todo = [(p, set()) for p in packs()]
             _STATE["busy"] = {p for p, _t in todo}
+        shelf = _by_pair() if len(todo) > 1 else {}
         for pair, again in todo:
             try:
-                refresh(pair[0], pair[1], again)
+                _read_shown(pair, again, shelf.get(pair, []) if len(todo) > 1 else None)
             except Exception as e:                            # noqa: BLE001 -- asked again by the next event or page
                 print("words: the books of %s-%s were not read: %s: %s" % (pair + (type(e).__name__, e)), flush=True)
         with _CV:
@@ -1299,11 +1452,13 @@ def state(code, gloss):
             lacking = {t: len(x) for t, x in _lacking(c, code, gloss).items()}
         finally:
             c.close()
-    now = _NOW.get((code, gloss))
+    now, apart = _NOW.get((code, gloss)), (code, gloss) in _APART
     rows = []
     for t in wordpack.shelf_titles(languages.get_or_default(code).code, gloss):
         topic = "%s:%s" % (t["kind"], t["name"])
         chunks, stamp, why = read.get(topic, (0, None, ""))
+        if apart and now is None and stamp != _files_stamp(t["folder"]):
+            now = topic                             # (they are read in this order)
         st = "reading" if topic == now else "waiting" if stamp != _files_stamp(t["folder"]) else "failed" if why else "ready"
         on = not wordpack.shelf_left_out(choice, topic)
         rows.append({"topic": topic, "kind": t["kind"], "title": t["title"] or t["name"], "chunks": chunks,
@@ -1337,3 +1492,7 @@ def choose(code, gloss, choice):
     wordstore.set_settings(code, gloss, {"shelf_study": choice})      # (into both: set_settings)
     wanted(code, gloss)
     return choice
+
+
+if __name__ == "__main__":
+    _main(sys.argv[1:])

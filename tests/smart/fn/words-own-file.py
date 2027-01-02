@@ -14,6 +14,8 @@ from fn import test
 import lookup
 import packpublish as pp
 import scene
+import syncpacks
+import syncpeer
 import test_wordpack as TP
 import wordgen
 import wordjobs
@@ -360,3 +362,100 @@ def _(t, me):
         p.write_text(p.read_text(encoding="utf-8").replace("第7只猫", "第7只白猫"), encoding="utf-8")
         t.eq(wordown.refresh("it", "zh"), ["video:cinese"], "one gloss changed")
         t.eq(cut, ["第7只白猫睡在沙发上。"], "and it alone is cut again")
+
+
+@test("nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    path = wordpack.path_for("it", "en")
+    r = wordstore.next("it", "en", {"word": "gatto"}, W.T0)
+    wordstore.answer("it", "en", "gatto", {"form": r["post"]["form"], "result": "right", "ref": r["post"]["ref"], "trans": r["post"]["trans"]}, W.T0,
+                     reps=r["post"]["reps"])
+    # what a pack keeps by the sentence: how its words sound there, and what they are
+    c = sqlite3.connect(path)
+    h = wordgen.sentence_hash(c.execute("SELECT src FROM sent WHERE key = 'gatto' ORDER BY id").fetchone()[0])
+    c.execute("INSERT INTO reading VALUES (?, 3, 5, 'GAT-to')", (h,))
+    c.execute("INSERT INTO ezafe VALUES (?, 3)", (h,))
+    c.execute("INSERT INTO role (src_h, at, len, key, pos) VALUES (?, 3, 5, 'gatto', 'noun')", (h,))
+    c.execute("INSERT INTO pict (key, pid, names) VALUES ('gatto', 2406, 1)")
+    c.commit()
+    c.close()
+    rows, entries = SF.corpus_and_dict()
+    me.corpus("it", "en", [x for x in rows if "gatt" not in x[0].lower()])
+    other = os.path.join(me.tmp, "other.db")
+    shutil.copy(path, other + ".old")
+    with patch.object(wordown, "keep_words", lambda *_a: 0):
+        me.build().close()
+    shutil.move(path, other)
+    shutil.copy(other + ".old", path)
+    mine = Path(path).read_bytes()
+
+    def stop(*_a):
+        raise KeyboardInterrupt
+    with patch.object(wordgen, "sentence_hash", stop), me.look.raises(KeyboardInterrupt, ""):
+        wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=5, source_sha="a" * 64)
+    t.eq(Path(path).read_bytes(), mine, "stopped while the words were copied, the old pack is as it was")
+    wordjobs.install(other, "it", "en", built_on="another", built_by="x", made_at=5, source_sha="a" * 64)
+    c = me.open()
+    t.eq([c.execute("SELECT COUNT(*) FROM %s WHERE src_h = ?" % x, (h,)).fetchone()[0] for x in ("reading", "ezafe", "role")], [1, 1, 1],
+         "the kept word's sentence is read aloud as before")
+    t.eq(c.execute("SELECT COUNT(*) FROM pict WHERE key = 'gatto' AND pid = 2406").fetchone()[0], 1, "and it has its picture")
+    t.ok(c.execute("SELECT COUNT(*) FROM trans WHERE key = 'gatto' AND trans = 'cat'").fetchone()[0], "and its meaning")
+    # the computer it came from offers the same pack at every sync
+    asked = []
+    pull = type("Pull", (), {"partner": "x", "work": None, "_call": None})()
+    row = {"sha": "b" * 64, "origin_sha": "a" * 64, "size": 10, "made_at": 5, "format": wordpack.PACK_FORMAT, "lang": "it", "gloss": "en"}
+    me.put(patch.object(syncpeer, "partners", lambda: [{"id": "x", "name": "another"}]), patch.object(syncpacks, "_home", lambda: me.tmp), patch.object(syncpacks, "_fetch", lambda *a, **k: asked.append(a) or other),
+           patch.object(syncpacks, "_arrived", lambda *a, **k: None), patch.object(syncpacks, "refusal", lambda *a, **k: ""))
+    t.eq((syncpacks.after_pull(pull, {"word_packs": {"it-en": row}}), asked), ([], []), "the next sync takes this pack for the one it came as")
+    t.eq(syncpacks.offers("it", "en"), [], "and the page offers nothing to take")
+    got = syncpacks.after_pull(pull, {"word_packs": {"it-en": dict(row, made_at=6)}})
+    t.eq([x["what"] for x in got], ["replaced"], "a newer one is fetched")
+
+
+@test("your books beside a pack: a word the pack lacks is written as it stands inside a sentence, not with a sentence's capital")
+@on(Deck)
+def _(t, me):
+    rows, entries = SF.corpus_and_dict()
+    me.dictionary("it", entries + [(30, "il", "article", "the", ["la", "lo"]), (31, "una", "article", "a", ["un"]), (50, "purtroppo", "adv", "unfortunately", [])])
+    me.build().close()
+    SF.book(me.dirs["books"], "nuovo", "Un libro nuovo", [("Volpe e gatto dormono sempre insieme.", "Fox and cat always sleep together."),
+            ("Il gatto guarda la volpe da lontano.", "The cat watches the fox from afar."), ("Purtroppo il gatto dorme in giardino.", "Unfortunately the cat sleeps in the garden.")])
+    wordown.refresh("it", "en")
+    got = {x["word"]: x for x in wordown.missing("it", "en", "book:nuovo")}
+    t.ok("volpe" in got and "Volpe" not in got, "met inside a sentence, it is written so", sorted(got))
+    x = got.get("volpe") or {"chunk": {"src": "", "start": 0, "end": 0}, "times": 0}
+    t.eq((x["chunk"]["src"][x["chunk"]["start"]:x["chunk"]["end"]], x["times"]), ("volpe", 2), "with the sentence it stands in, and both times counted")
+    t.ok("purtroppo" in got and "Purtroppo" not in got, "only ever at the start, it is written as the dictionary has it", sorted(got))
+
+
+@test("your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone")
+@on(Deck)
+def _(t, me):
+    me.build().close()
+    SF.book(me.dirs["books"], "nuovo", "Un libro nuovo", NEW)
+    real, done = wordown._read_title, []
+
+    def second(deck, o, topic, items):
+        if len(done) == 2:
+            raise KeyboardInterrupt
+        done.append(topic)
+        return real(deck, o, topic, items)
+    with patch.object(wordown, "STEP", 0), patch.object(wordown, "_read_title", second), me.look.raises(KeyboardInterrupt, ""):
+        wordown.refresh("it", "en")
+    left = os.path.join(me.dirs["corpus"], ".it-en.chunks.db.part")
+    for name in (left, left + "-journal"):
+        Path(name).write_bytes(b"half a file")
+    t.eq(sorted(x["topic"] for x in wordown.state("it", "en")["titles"] if x["state"] == "ready"), sorted(done), "the titles read are in the deck")
+    t.eq(wordown.behind("it", "en"), 2, "and two are known to be left")
+    t.eq(len(wordown.refresh("it", "en")), 2, "which the next look reads, and no other")
+    t.ok(not (os.path.exists(left) or os.path.exists(left + "-journal")), "the unfinished file is gone")
+    gone_through = []
+    with patch.object(wordown, "pack_print", lambda *a: gone_through.append("the pack") or "another"), \
+            patch.object(wordpack, "shelf_read", lambda *a: gone_through.append("a book") or []):
+        t.eq((wordown.behind("it", "en"), gone_through), (0, []), "with nothing behind, no book is read and no pack gone through to know it")
+    for name in (left, left + "-journal"):
+        Path(name).write_bytes(b"half a file")
+    wordown.refresh("it", "en")
+    t.ok(not (os.path.exists(left) or os.path.exists(left + "-journal")), "nor is one left where there is nothing to read")
