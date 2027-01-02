@@ -51,8 +51,13 @@ import words                                                  # noqa: E402
 FORMAT = 2
 # YOUR OWN BOOKS FIRST (a0.8.5): a word's chunks have places of their own, beside its collections' sentences: up to this
 OWN_KEEP = 5
+# TOO LITTLE BEHIND A MEANING: one that no line of the word's dictionary names, that so few of the pack's own sentences give,
+# and that fewer than half of the word's sentences hold (a right meaning comes back in most of them: "carrots" in 3 of 3; a
+# word that only stands beside it in some: "meal" as 吃飯 in 5 of 10).  A chunk whose gloss holds it is asked without a
+# meaning (Deck.given).  0: never.  (The measure: docs/words.md, "Which word, which meaning")
+WEAK_MEANING = 5
 # how a chunk is read: raised when the reading changes, and every file is then made again by itself
-RULES = 2
+RULES = 3
 FIRST_ID = 1 << 40              # the ids of these sentences, far from any pack's
 _KINDS = ("book", "video")
 _LETTER = re.compile(r"[^\W\d_]")
@@ -291,7 +296,10 @@ class Deck(wordpack._Placing):
                          self.words[self.form_key[f]].rank if self.form_key[f] is not None else None)
         self.names = _Names(self)
         self._left, self._looked, self._trs, self._said, self._phr, self._apart = {}, {}, {}, {}, {}, {}
-        self._written = {}
+        self._written, self._weak, self._letters = {}, {}, None
+        # does the pack's dictionary speak of what its words mean in the gloss language?  (where it does not, a meaning it
+        # does not name has nothing against it)
+        self.dict_names = bool((c.execute("SELECT AVG(dict_sense >= 0) FROM main.trans").fetchone()[0] or 0) >= 0.5)
         self.go_on = lambda: None               # raises _Stopped where the reading must end (_refresh)
         # can a word the pack does not have be told here?  (a text without spaces, with nothing to cut it by, cannot be)
         self.tells = bool(self.L.spaced or self.dict_here or "phrase" in self.tables and c.execute(
@@ -556,6 +564,31 @@ class Deck(wordpack._Placing):
         # (the sorter's rule A: the word marked in the gloss is the meaning's own)
         return (t, hit) if t and self.ws.own_hit(t, hit, self.gx) else ("", "")
 
+    def given(self, key, dst):
+        """What `meaning` finds, where there is enough behind it to say so to who studies; else ('', ''): a wrong meaning
+        teaches, none does not.  A dictionary's line is enough, and so is an entry written for the word; a meaning only the
+        sentences gave needs more than WEAK_MEANING of them, or half of the word's.  (Not rule B of the builder's sorter, wordsense
+        RULE_SORT_DICTIONARY_ONLY, which the owner has off: the pack keeps the meaning and its own sentences.)"""
+        trans, hit = self.meaning(key, dst)
+        if trans and self.dict_names and trans in self.weak(key):
+            return "", ""
+        return trans, hit
+
+    def weak(self, key):
+        """The word's meanings with too little behind them."""
+        got = self._weak.get(key)
+        if got is None:
+            got = {t.trans for t in self.translations(key) if t.dict_sense < 0 and t.n <= WEAK_MEANING}
+            if got:
+                of = dict(self.c.execute("SELECT trans, COUNT(*) FROM main.sent WHERE key = ? AND source != 3 GROUP BY trans",
+                                         (key,)))
+                got = {t for t in got if of.get(t, 0) * 2 < sum(of.values())}
+            if got and "meaning" in self.tables:
+                got -= {t for (t,) in self.c.execute(
+                    "SELECT trans FROM main.meaning WHERE key = ? AND kind IN ('written', 'name')", (key,))}
+            self._weak[key] = got
+        return got
+
     def _meaning_uncut(self, trs, dst):
         """A GLOSS WRITTEN WITHOUT SPACES AND NO DICTIONARY TO CUT IT (Japanese, Chinese): the word's own translations
         looked for in it, the longest first, in the traditional and the simplified characters alike.  Another word the pack
@@ -593,13 +626,37 @@ class Deck(wordpack._Placing):
                 if not trans or trans in {t.trans for t in self.translations(ek)}:
                     return "inside an expression"
         if trans:
-            return ""
+            # (the dictionary gives this meaning to the other word the form is, and not to this one: Hindi खेल रहा है, "is
+            # playing", is the verb खेलना, though the noun's own sentences say "play" too)
+            return "another word's form" if not sure and self.named_for_another(key, form, trans) else ""
         helpers = self.ws.helper_keys(dst, self.gx)
         if ({t.trans for t in self.translations(key)} | self.said(key)) & helpers:
             return "a helper of another verb"
         if not sure and not self.said(key) & (self.gx.keys(dst) - helpers):
             return "another word's form"
         return ""
+
+    def named_for_another(self, key, form, trans):
+        """Is this meaning a line of the dictionary's for another word of the pack this form is, and only the sentences' here?"""
+        def named(k):
+            return any(t.trans == trans and t.dict_sense >= 0 for t in self.translations(k))
+        if "also" not in self.tables or named(key):
+            return False
+        return any(k != key and self.words[k] is not None and named(k)
+                   for (k,) in self.c.execute("SELECT word FROM main.also WHERE form = ?", (form,)))
+
+    def torn(self, src, at, n):
+        """ONE CHARACTER BESIDE ONE THE PACK DOES NOT KNOW, in a language written without spaces and with no dictionary here
+        to cut it: nothing tells that the word ends there (兜風 is no 風 "wind", 彗星 no 星 "star").  Within one script: where it
+        changes a word ends (Japanese 猫が), as the cutting has it (wordgen.build_pieces)."""
+        if n != 1 or self.L.spaced or self.dict_here:
+            return False
+        import wordgen
+        if self._letters is None:
+            self._letters = set("".join(f for t in ("form", "leftout", "phrase", "dform") if t in self.tables
+                                        for (f,) in self.c.execute("SELECT form FROM main.%s" % t)))
+        return any(x.isalpha() and wordgen._script(x) == wordgen._script(src[at]) and not self._letters.issuperset(self.fold(x))
+                   for x in (src[max(0, at - 1):at], src[at + 1:at + 2]))
 
     # -- a word's chunks
     def place(self, s, w):
@@ -612,12 +669,12 @@ class Deck(wordpack._Placing):
                     inside.setdefault(self.fold(s["src"][at:at + n]), []).append(ek)
         if self.no_sentence(w.key, s["form_f"], s["sure"], s["src"], s["dst"], s["trans"], inside):
             return False
-        if not super().place(s, w):
+        if not super().place(s, w) or self.torn(s["src"], s["at"], s["len"]):
             return False
         s["compounds"] = ex
         helps = []
         for h in s["help"]:             # a harder word is glossed with what this chunk says it is, or not at all
-            t, _hit = self.meaning(h["key"], s["dst"])
+            t, _hit = self.given(h["key"], s["dst"])
             shown = next((x.shown or x.trans for x in self.translations(h["key"]) if x.trans == t), "") if t else ""
             if shown:
                 helps.append(dict(h, gloss=shown))
@@ -650,9 +707,10 @@ class Deck(wordpack._Placing):
         mn = self.lens["min"]
         dups, srcs = {k["dup"] for k in kept}, {k["src"] for k in kept}
         bags = [b for b in (frozenset(k["words"]) for k in kept) if b]
+        # (the votes are of what the glosses say, however little is behind it: who hears them weighs them)
+        self.votes = collections.Counter(t for t in (self.meaning(w.key, s["dst"])[0] for s in chunks) if t)
         for s in chunks:
-            s["trans"], s["hit"] = self.meaning(w.key, s["dst"])
-        self.votes = collections.Counter(s["trans"] for s in chunks if s["trans"])
+            s["trans"], s["hit"] = self.given(w.key, s["dst"])
 
         def order(s):
             return not s["trans"], not s["whole"], s["n"] < mn, s["score"], s["ref"]
