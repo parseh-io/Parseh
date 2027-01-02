@@ -219,6 +219,15 @@ class Report(unittest.TestCase):
         # strict since stage 3 (a0.8.7): every suite is moved, or named in tests/lib/lint-left.json with its reason
         self.assertEqual([str(f) for f in findings], [])
 
+    def test_every_suite_is_in_the_whole_check(self):
+        # a0.8.11: app_words_own was in no list, so the one check before a release never ran it, and said nothing
+        no_suite = {"app_doors_measure": "measures, checks nothing", "app_launch_measure": "measures, checks nothing",
+                    "nastaliq_words_shape": "a step of lib/nastaliqwords.py", "smart_tests": "starts tests/smart/run.py itself"}
+        said = {line.split("#")[0].split()[0] for line in (HERE / "smart" / "carries.txt").read_text(encoding="utf-8").splitlines()
+                if line.split("#")[0].split()}
+        here = {f.stem for f in HERE.glob("*.mjs")} - set(no_suite) - set(browserlint.load_tools(HERE.parent))
+        self.assertEqual(sorted(here - said), [], "in no line of tests/smart/carries.txt: real, on the tests' clock, or never and why")
+
 
 if __name__ == "__main__":
     unittest.main()

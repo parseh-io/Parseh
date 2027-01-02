@@ -27,6 +27,7 @@ app_sync_record
 app_takebar
 app_video_language
 app_words_list
+app_words_own real
 app_words_pack
 app_words_sets
 backups_door
