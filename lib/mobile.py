@@ -985,7 +985,7 @@ def book_card(b, places=None, built=None):
                 "from the book&rsquo;s card in the library.")
         if making:                                      # whatever brought it here (a0.8.11), and if nothing asked: this does
             readerpass.soon()
-            note = "Its reader is being made on this device. Open the shelf again in a moment to read it."
+            note = "Its reader is being made on this device. It can be opened here in a moment."
         elif _app():                                    # the far end named (lib/appframe.py)
             import appframe
             p = appframe.partner()
