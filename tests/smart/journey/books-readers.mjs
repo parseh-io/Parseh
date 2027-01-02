@@ -51,3 +51,24 @@ journey('books: one the sync brings from a computer that holds no reader of it',
   await t.open('/m/books/');
   t.ok(await t.page.evaluate(() => !!document.querySelector('a.m-book[href*="da-lontano"]')), 'the shelf opens it');
 });
+
+journey('books: a reader is made while the paired computer, switched off, is still being asked', {install: 'app', form: 'phone', device: () => ({partner: true, limits: true})}, async t => {
+  const {dev} = t, rel = 'italian/mini-it', peers = dev.tree + '/config/peers.json';
+  const paired = await dev.pair();
+  t.eq([paired.status, paired.body.error || ''], [200, ''], 'the two are paired');
+  const work = async () => { const r = await fetch(dev.base + '/__work', {headers: {Cookie: 'parseh_app_key=' + dev.key}}); return (await r.json()).work.filter(w => w.what === 'sync').map(w => w.phase); };
+  await t.until('their first sync is over, and every book here has a reader', async () => !(await work()).length && books(dev.tree).every(b => when(dev.tree, b)));
+  dev.partnerAway();
+  // nine addresses, each of which takes the call and says nothing
+  const deaf = Array.from({length: 9}, () => Deno.listen({hostname: '127.0.0.1', port: 0}));
+  try {
+    await dev.server.stop('SIGKILL');
+    const doc = JSON.parse(await Deno.readTextFile(peers));
+    for (const p of Object.values(doc.partners)) { p.addresses = deaf.map(l => '127.0.0.1:' + l.addr.port); p.last_ok = p.addresses[0]; }
+    await Deno.writeTextFile(peers, JSON.stringify(doc));
+    await Deno.remove(`${dev.tree}/root/books/${rel}/reader`, {recursive: true});
+    await dev.server.start();
+    await t.until('the book has its reader', () => !!when(dev.tree, rel));
+    t.eq(await work(), ['asking'], 'made while the computer is still being asked');
+  } finally { for (const l of deaf) l.close(); dev.partnerBack(); }
+});

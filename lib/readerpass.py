@@ -27,9 +27,17 @@ EVERY BOOK HERE HAS A READER (a0.8.11).  A backup put back, a book the sync brou
 reader of it, one out of the bin: none of these brings a reader, and only an add made one.  Loading the backup of
 everything left a whole shelf that could not be opened.  So on a device a book with no reader IS owed one, whoever
 brought it and whether NOTE says so or not (`owed`), until this version has given it up.  What brings a book says so
-(`soon`: serve.py makes them in the background once the load or the sync is over), a shelf that shows one says so too,
+(`soon`: serve.py makes them in the background once the load is over), a shelf that shows one says so too,
 and a start finds what an earlier version left.  A kept version put back over a book leaves its reader behind the text
 (`behind`): that one is made again as well.
+
+WHAT A SYNC IS BRINGING IS LEFT TO IT, AND NOTHING ELSE WAITS (a0.8.11).  A paired computer may have the reader: a book
+waits while a computer THAT HAS ANSWERED is bringing its text or its reader (`coming`: syncexchange.bringing), and the
+others go first.  A computer only asked holds nothing: switched off, with nine addresses, it was waited for nearly four
+minutes at every start.  So it may answer once a build here has begun.  The reader that began last stands
+(readerfiles.turn), the other build ends well; a text that came during the build, or after a build that did not wait for
+it, leaves the reader just made `behind` (text_came), and it is made again; and a build that failed while the text
+changed under it is no failure of the book's.
 
 A BUILD THAT WAS CUT (a0.8.9).  An edit on a device is kept first and its reader built after.  Android ending the app
 between the two left a reader behind its own text (from the app's build 14 the build process ends with the engine that
@@ -57,6 +65,7 @@ STARTS = 3                      # builds of one book that ended with the app, be
 LONG = 3.0                      # seconds of building before the activity list says it
 SOON = None                     # serve.py's maker in the background, set once a server runs: () -> None
 _TURN = threading.Lock()        # one book at a time, whichever pass asks
+_MADE = set()                   # the books with no reader that got one here since the last sync went through
 
 
 def _texts(book):
@@ -113,6 +122,22 @@ def behind(book):
     """The text of this book was just put back to another version: on a device the reader it has is made again."""
     if appmode.on() and _reader(book) is not None:
         _write_note(book, {"by": version.VERSION, "behind": True})
+
+
+def text_came(book):
+    """A sync has just written another text of this book (syncexchange.ON_TAKEN): a reader made here while the computer was
+    only being asked is behind it.  (Any other reader stays until the computer's comes, as ever.)"""
+    if os.path.realpath(book) in _MADE and syncbuilds.reader_behind(book):
+        behind(book)
+
+
+def sync_over():
+    """A sync went through (AFTER_PULL): where it brought the reader of the new text too, nothing is behind."""
+    for book in list(_MADE):
+        if _note(book).get("behind") and not syncbuilds.reader_behind(book):
+            paid(book)
+    _MADE.clear()
+    soon()
 
 
 def _reader(book):
@@ -174,8 +199,9 @@ def due(book):
     return not n.get("why") and n.get("starts", 0) < STARTS
 
 
-def run(root, build, busy, tick=2.0, long_after=None, which=due):
-    """The pass over the shelf `root`.  build(book) -> (exit code, what it said); busy() -> what to wait for, or "".
+def run(root, build, busy, tick=2.0, long_after=None, which=due, coming=None):
+    """The pass over the shelf `root`.  build(book) -> (exit code, what it said); busy() -> what to wait for, or "";
+    coming() -> the folders of the books that are not to be made yet, the others first.
     `which`: due, every one this version is to make; owed, those with none; noted."""
     todo = []
     for book in books.book_dirs(root):
@@ -189,11 +215,19 @@ def run(root, build, busy, tick=2.0, long_after=None, which=due):
     todo.sort()
     built, wait = 0, threading.Event()
     with syncbuilds.quiet() as asked:
-        for i, (_size, book) in enumerate(todo, 1):
-            while busy():
+        many = len(todo)
+        while todo:
+            if busy():
                 wait.wait(tick)
+                continue
+            later = coming() if coming else ()
+            at = next((k for k, (_size, b) in enumerate(todo) if os.path.realpath(b) not in later), None)
+            if at is None:
+                wait.wait(tick)
+                continue
+            book = todo.pop(at)[1]
             try:
-                stage = "%d of %d: %s" % (i, len(todo), _title(book))
+                stage = "%d of %d: %s" % (many - len(todo), many, _title(book))
                 with _TURN:
                     if not which(book):
                         continue                        # built by an edit, brought by the sync, or gone
@@ -233,9 +267,18 @@ def _one(book, build, stage, long_after):
             activity.end(said["tok"])
     if code == 0 and _reader(book) is None:
         code, out = 1, "it ended without a page"
-    if code == 0:
+    if none:
+        _MADE.add(os.path.realpath(book))               # before the look at the text: one that comes after it is seen (text_came)
+    moved = _texts(book) != texts                       # a sync's text, or an edit's, came while it was being read
+    if code == 0 or none and _reader(book) is not None:                 # made, or come meanwhile from the computer
         paid(book)
-        return 1
+        if moved and syncbuilds.reader_behind(book):
+            behind(book)
+            soon()
+        return int(code == 0)
+    if moved:                                           # no fault of the book's: it is to be made from the new text
+        _write_note(book, dict({k: True for k in ("owed", "behind") if old.get(k)}, by=version.VERSION))
+        return 0
     why = ((out or "").strip().splitlines() or ["it ended with %s" % code])[-1][-300:]
     print("!! the reader of %s could not be built by this version: %s" % (book, why), flush=True)
     if code > 0 or starts + 1 >= STARTS:                # below 0 the build process was stopped, not the book at fault

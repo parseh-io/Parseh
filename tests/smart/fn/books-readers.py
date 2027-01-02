@@ -9,6 +9,7 @@ import types
 from pathlib import Path
 from unittest import mock
 
+import appframe
 import appmode
 import books
 import make_index
@@ -17,6 +18,8 @@ import readerpass
 import serve
 import shelf
 import syncbuilds
+import syncexchange
+import syncunits
 import version
 import workstate
 from fn import ROOT, test
@@ -29,7 +32,7 @@ class Device:
     """A tree of books on a device (or a computer), and the builds asked for: a stand-in writes the page."""
 
     def __init__(self, tree, app=True):
-        self.top, self.app, self.made, self.works, self.fails, self.looks = tree, app, [], [], {}, 0
+        self.top, self.app, self.made, self.works, self.fails, self.looks, self.brings = tree, app, [], [], {}, 0, set()
 
     def book(self, rel, reader=True):
         d = self.top / "books" / rel
@@ -59,11 +62,11 @@ class Device:
             th.join(20)
         return self.made
 
-    def waits(self):
-        """Until the background work has made one, or has seen twice that it is to wait."""
+    def waits(self, n=1):
+        """Until the background work has made `n`, or has seen twice that it is to wait."""
         was = self.looks
         for _i in range(500):
-            if self.made or self.looks > was + 1:
+            if len(self.made) >= n or self.looks > was + 2:
                 return
             threading.Event().wait(0.02)
 
@@ -82,7 +85,8 @@ class Device:
                 mock.patch.object(readerpass, "SOON", serve.readers_soon), mock.patch.object(serve, "books_page_soon", lambda *a: None), \
                 mock.patch.object(serve, "notes_came_back", lambda d: None), mock.patch.object(serve, "ROOT", str(self.top)), \
                 mock.patch.object(serve.Handler, "_write_library", lambda s: {"ok": True}), mock.patch.object(syncbuilds, "_ask_sync", lambda: None), \
-                mock.patch.multiple(serve.bundle, ROOT=str(self.top)), \
+                mock.patch.multiple(serve.bundle, ROOT=str(self.top)), mock.patch.object(syncexchange, "bringing", lambda: {"book:" + b for b in self.brings}), \
+                mock.patch.dict(syncunits.SHELVES, books=str(self.top / "books")), \
                 mock.patch.object(shelf.bundle.install, "__defaults__", (False, str(self.top), None)), mock.patch.object(shelf.bundle.inspect, "__defaults__", (str(self.top),)):
             yield self
             self.over()
@@ -134,17 +138,39 @@ def _(t):
             t.eq([p.name for p in d.top.glob("books/*/*/" + readerpass.NOTE)], [], name + ": and none is owed any more")
 
 
-@test("readers: what a backup brought waits for no sync")
+@test("readers: a book waits while a computer is bringing its text or its reader, and it alone; what a backup brought waits for none")
 def _(t):
     d = start(t, "syncing")
     with d.on():
-        d.book(FR, reader=False)                                        # one the sync is bringing
-        d.works.append({"what": "sync", "kind": ""})                    # a shelf put back is news: the sync begins at once, and is long
+        d.book(FR, reader=False), d.book(DE, reader=False)
+        d.brings = {DE}
+        d.works.append({"what": "sync", "phase": "receiving", "kind": "book"})      # (what it is at now: no load of books here)
+        readerpass.soon()
+        d.waits(), d.waits(2)
+        t.eq(d.made, [FR], "the other is made meanwhile")
+        d.brings = set()
+        t.eq(d.over(), [FR, DE], "and this one once the sync brings it no more")
+    d = start(t, "syncing, loaded")
+    with d.on():
+        d.brings = {DE, FR}
+        d.works.append({"what": "sync", "phase": "receiving", "kind": "book"})
         serve._backup_env()[0].restore["books"](packed(t), False)
-        d.waits()
-        t.eq(d.made, [DE], "its readers are made meanwhile")
-        d.works.clear()
-        t.eq(d.over(), [DE, FR], "and the sync's own after it")
+        t.eq(sorted(d.over()), sorted([DE, FR]), "a backup's own are made at once")
+
+
+@test("readers: a computer that is only asked holds nothing up")
+def _(t):
+    d = start(t, "asked")
+    with d.on():
+        d.book(DE, reader=False)
+        for phase in ("starting", "scanning", "asking", "waiting for the other computer", "sending"):
+            d.made.clear(), shutil.rmtree(d.top / "books" / DE / "reader", ignore_errors=True)
+            d.works[:] = [{"what": "sync", "phase": phase, "kind": ""}]
+            serve.readers_owed()
+            d.waits()
+            t.eq(d.made, [DE], phase + ": its reader is made")
+            d.works.clear()
+            d.over()
 
 
 @test("readers: a load or a making that Android ends goes on at the next start")
@@ -174,12 +200,8 @@ def _(t):
     for rel in (DE, FR):
         d.book(rel, reader=False)
     with d.on():
-        d.works.append({"what": "sync", "kind": ""})                    # perhaps it is bringing them
         serve.readers_owed()
-        d.waits()
-        t.eq(d.made, [], "a sync that runs may be bringing them")
-        d.works.clear()
-        t.eq((sorted(d.over()), d.without()), (sorted([DE, FR]), []), "after it they are made")
+        t.eq((sorted(d.over()), d.without()), (sorted([DE, FR]), []), "they are made")
         serve.readers_owed()
         t.eq(len(d.over()), 2, "once")
 
@@ -188,7 +210,6 @@ def _(t):
 def _(t):
     import appholds
     import bundle
-    import syncexchange
     import syncrules
     packed_ = None
 
@@ -253,6 +274,9 @@ def _(t):
         t.eq(d.made, [DE], "tried once")
         t.has(c, "This device could not make its reader", "the shelf says what is so")
         t.has(c, "data-unbuilt", "and opens what another computer can do")
+        for names, said in ((["desk"], "reader. desk may: tap the book."), (["desk", "attic"], "reader. A paired computer may: tap the book.")):
+            with mock.patch.object(appframe, "_computers", lambda: names):
+                t.has(d.card(DE), said, "one paired is named as it is called, several in words that begin a sentence")
         d.fails.clear()
         with mock.patch.object(d, "page", lambda *a, **k: None):        # a build that ends well and leaves no page
             (d.top / "books" / DE / "ch1.tex").write_text("changed")

@@ -1433,6 +1433,8 @@ class Pull:
         self.staged = {}
         self.batch = transport is None             # a0.8.0: many at once, until the partner says it cannot
         self.calls = collections.Counter()         # the calls this pull made, by op (the tests count them)
+        self.heard = 0.0                           # when the partner last answered (time.monotonic)
+        self.texts, self.readers = set(), set()    # the books whose text, whose built reader, it is bringing (bringing())
         self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [], "moved": [], "back": [],
                     "elsewhere": [], "failed": {}, "complete": False, "error": None,
                     "blobs": {"chunks": 0, "bytes": 0, "local": 0}}
@@ -1440,12 +1442,16 @@ class Pull:
     def _call(self, op, payload):
         self.calls[op] += 1
         if self.transport is not None:
-            return self.transport(op, payload)
+            got = self.transport(op, payload)
+            self.heard = time.monotonic()
+            return got
         if self.work and self.peer_progress and op in ("sync.unit", "sync.blob", "sync.units", "sync.blobs") \
                 and self.work.fields["title"]:
             payload["item"] = {k: self.work.fields[k] for k in ("kind", "title", "done", "total")}
             self.sent_progress = True
-        return _call(self.partner, op, payload)
+        got = _call(self.partner, op, payload)
+        self.heard = time.monotonic()
+        return got
 
     # -- the partner's version of a unit
     def info(self, uid):
@@ -1692,6 +1698,17 @@ class Pull:
                 print("!! sync: a listener failed on %s: %s" % (uid, e), flush=True)
         return "taken"
 
+    def _will_bring(self, todo, mine, theirs, builds, holds, only):
+        """Said as soon as it is known (a0.8.11): the books whose text this pull takes, and those whose reader the
+        partner has built from the very text this install will then have (syncbuilds.take)."""
+        self.texts = {u for u in todo if u.startswith("book:") and not theirs[u].get("deleted")}
+        for uid, parts in (builds if isinstance(builds, dict) else {}).items():
+            b = parts.get("reader") if isinstance(parts, dict) and uid.startswith("book:") else None
+            text = theirs.get(uid) if uid in self.texts else mine.get(uid)
+            if isinstance(b, dict) and b.get("files") and text and b.get("source") == text.get("hash") and holds(uid) \
+                    and (not only or owner_of(uid) == only):
+                self.readers.add(uid)
+
     # -- the whole exchange
     def run(self, only=None):
         recover(self.work)
@@ -1811,6 +1828,7 @@ class Pull:
         self.out["elsewhere"] = sorted(there)
         owners = sorted(set(map(owner_of, todo)))
         positions = {owner: i for i, owner in enumerate(owners, 1)}
+        self._will_bring(todo, mine, theirs, got.get("builds"), holds, only)
         if self.work and self.work.fields.get("first"):
             counts = collections.Counter(r["kind"] for uid, r in theirs.items() if holds(uid) and
                                          not r.get("deleted") and r["kind"] in ("book", "video", "doc", "deck"))
@@ -1835,6 +1853,8 @@ class Pull:
                     raise
                 self.out["failed"][uid] = str(e)
                 continue
+            finally:
+                self.texts.discard(uid)
             if r == "taken":
                 if uid in forced and _tomb(mine.get(uid)):
                     # taken BACK over this install's own deletion: the version it had would carry no more than the
@@ -1866,6 +1886,7 @@ class Pull:
             self.out["failed"]["builds"] = str(e)
         except Exception as e:                      # noqa: BLE001 -- builds never stop sync
             self.out["failed"]["builds"] = "%s" % e
+        self.readers = set()                        # come, or not coming any more
         # a0.8.0: on a device, the computer's newer practice packs of the pairs it came from (lib/syncpacks.py)
         if only is None and self.transport is None:
             try:
@@ -1891,6 +1912,22 @@ class Pull:
         self.out["complete"] = True
         _hooks(AFTER_PULL, self.partner, theirs, self.out)   # lane C
         return self.out
+
+
+_PULLS = weakref.WeakSet()          # those running (_run)
+
+
+def bringing():
+    """The books a sync is bringing now, their text or their built reader -> {uid} (a0.8.11, lib/readerpass.py): of a
+    partner that has answered, and was heard no longer ago than one call may take.  One that is only asked, or has gone
+    silent in the middle, brings nothing."""
+    now, out = time.monotonic(), set()
+    with _LOCK:
+        pulls = list(_PULLS)
+    for p in pulls:
+        if p.heard and now - p.heard <= TIMEOUT + 2:
+            out |= set(p.texts) | set(p.readers)
+    return out
 
 
 def _pull_agreed(self, theirs, only):
@@ -2813,6 +2850,8 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
             if sid:
                 workstate.forget_remote(sid)
         _note(partner, state="running", why=why or None, started=time.time())
+        with _LOCK:
+            _PULLS.add(p)
         try:
             # synclog's writes from this thread are this install's; the sqlite
             # connection is shared, so the lock keeps them in one order
@@ -2823,6 +2862,8 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
         except Failed as e:
             p.out["error"] = str(e)
     finally:
+        with _LOCK:
+            _PULLS.discard(p)
         try:
             p.out["at"] = time.time()
             if p.work:
