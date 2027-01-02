@@ -237,6 +237,7 @@ dict/*.part
 # under somebody else's licence.  A pair without one simply offers nothing.
 corpus/*.db
 corpus/*.db.part
+corpus/.*.lock
 corpus/_dl/
 
 # The translators' engines and models (lib/translators.py): megabytes of

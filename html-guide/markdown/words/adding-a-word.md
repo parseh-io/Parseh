@@ -24,6 +24,10 @@ writing an exercise.
 
 Press **Done** when you have added them all.
 
+**From a book or a video of yours**, there is a shorter way: the pair's card **Your books and videos** lists, under each
+title, the words the deck does not have, and **Add this word** opens this window filled in, the chunk as your sentence
+([Words the deck does not have](practice-pack.md#words-the-deck-does-not-have)).
+
 ## What happens to it
 
 - **It comes first.** An added word is the first thing of the next

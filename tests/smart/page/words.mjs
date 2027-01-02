@@ -72,7 +72,7 @@ page('words: a pair with its pack', at('it-en'), async t => {
   t.has(await t.text('[data-hidden]'), '3 smaller topics not shown', 'topics too small to offer are counted, not shown');
   const said = await t.text('[data-status] p');
   t.has(said, /^Ready/, 'the pack is ready');
-  for (const [name, x] of [['the senses', /senses split by translation with the dictionary.s help/], ['the topics', 'topics from WordNet'], ['the third language', 'sentences through a third language'], ['your chunks', 'your own glossed chunks']])
+  for (const [name, x] of [['the senses', /senses split by translation with the dictionary.s help/], ['the topics', 'topics from WordNet'], ['the third language', 'sentences through a third language']])
     t.has(said, x, `and says which sources and helps its words have: ${name}`);
   t.lacks(said, 'Wiktionary', 'and says which sources and helps its words have: none it did not use');
 });
@@ -129,11 +129,10 @@ page('words: the sentences fetched again', at('it-en'), async t => {
   t.lacks(core, /Basic concepts|1 more are/, 'in plain words: no "Basic concepts", no "1 more are"');
   t.eq(await t.count('[data-core] li'), 2, 'each meaning without a word is listed');
 });
-page('words: a pack behind its shelf', at('it-en, shelf moved'), async t => {
-  t.eq(await t.text('[data-pack-state="behind"]'), 'The pack is behind: your books and videos changed after the pack was built (\u2068Un video\u2069). It still works; build it again to bring it up to date.',
-    'a pack whose shelf moved is behind and names the video');
-  t.ok(await t.shown('[data-wd-build]'), 'Build it again is offered');
-  t.has(await t.text('[data-wd-build]'), /^Build it again/, 'and says so');
+page('words: an older pack whose books changed since', at('it-en, shelf moved'), async t => {
+  // (the books follow by themselves since a0.8.11, lib/wordown.py: nothing to build for them)
+  t.eq(await t.count('[data-pack-state="behind"]'), 0, 'an older pack whose books changed since is not behind');
+  t.lacks(await t.text('body'), 'your books and videos changed', 'and nothing asks for a build because of them');
 });
 
 /* ---------------- the dictionary, fetched again, fetched first, refused */

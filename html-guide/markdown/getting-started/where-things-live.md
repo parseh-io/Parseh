@@ -67,7 +67,8 @@ Parseh/
   file for each word you have answered, with every answer), `pair.json`
   (the pair's settings and your placement start) and `blocked.json` (the
   sentences you marked bad). Its practice pack is `corpus/<code>-<gloss>.words.db`,
-  made again at will ([Words](../words/_index.md)), beside the language's
+  made again at will ([Words](../words/_index.md)), with the sentences of your own books and videos beside it in
+  `corpus/<code>-<gloss>.chunks.db`, which Parseh makes by itself and never syncs; then the language's
   frequency list (`corpus/<code>.freq.txt`) and the CEFR list you imported
   for it (`corpus/<code>.cefr.txt`), neither of them synced.
 - `clips/` — **the clip tray**: the recordings and frames cut for cards.

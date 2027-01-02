@@ -130,8 +130,8 @@ senses split by translation *with the dictionary's help* or *from the
 sentences alone*, how many words and expressions the
 [written entries](../lookup-and-languages/dictionaries.md#written-entries)
 brought, topics and where they come from (Wiktionary's labels,
-WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
-through a third language, your own glossed chunks, sentences with no
+WordNet, ARASAAC), ARASAAC's pictograms, sentences
+through a third language, sentences with no
 translation and how many words had too few translated ones — so you can
 see what this pair offers. A source that is installed but gave the pair nothing is
 not named.
@@ -160,8 +160,6 @@ not named.
   pack's words name, or **Settings → Pictograms** for every one. When a
   pack built again names words whose pictures are not here yet, the card
   says how many and offers **Get the missing pictures · *size*…**;
-- **your books and videos** of the pair give sentences of your own and a
-  topic each (which of them, you choose: below);
 - **the sentence model**, optional, on a computer: it leaves out the few
   sentences joined through English whose two sides say different things,
   draws faithful translations first and matches each word with its
@@ -169,7 +167,8 @@ not named.
   **Build with the sentence model**
   ([The sentence model](sentence-model.md#on-a-pairs-page)).
 
-Install one afterwards and press **Build it again** to use it. Your
+Install one afterwards and press **Build it again** to use it. **Your own books and videos need no build**: they come into
+the deck by themselves ([below](#choosing-your-books-and-videos)). Your
 progress is untouched by a new build: it is kept by the word, not by the
 pack.
 
@@ -177,35 +176,51 @@ Packs built once for everybody, to be downloaded ready, are being prepared; Pars
 pages will offer them from the next version. How they are made and published is on a page of
 its own: [Making the ready-made packs](ready-made-packs.md).
 
-## Choosing your books and videos
+## Your books and videos in the deck {#choosing-your-books-and-videos}
 
-A book or video glossed badly teaches wrong meanings, and videos are often
-glossed in a hurry. The pair's page has a folded card, **Your books and
-videos**, with two lists. Every glossed book and video is ticked until you
-untick it.
+The sentences of the books and videos you glossed are asked before all others, and each title is a topic. They are kept
+beside the pack, one part for each title, so **a book comes into the deck by itself**: gloss it, change a meaning, add
+chunks, rename it or remove it, and the deck follows in a moment, in the background. Nothing is built again, and there is no
+button to press. The same holds for a title another computer sends with the sync, and on a phone or a tablet, with its own
+books and videos. A pack that came from another computer takes your titles in too.
 
-- **In the pack now.** The books and videos the pack holds, each with the
-  sentences it gives. Untick one and its sentences are never asked nor
-  shown as an example from the next exercise on, and its topic goes: no new
-  build. Tick it again to have them back.
-- **At the next build** (on a computer). The glossed books and videos of
-  the pair, each with its glossed chunks. Untick one and the next build
-  leaves it out whole: no sentence, no topic. Every later build keeps to
-  it, the one after the sentences are fetched again too. While the pack
-  does not follow the choice yet, the card offers **Build it again**.
+The pair's page has a folded card, **Your books and videos**, with a line for each title:
 
-Each list has its own **Books only** button (**Books only: leave out every
-video now**, **… at the next build**), and its opposite, **Use every
-video**. With Books only on, a video you gloss later is left
-out too.
+![The card Your books and videos of an Italian pair: two books and a video, each ticked, with its glossed chunks and the sentences the deck can ask, and under each a button that counts the words the deck does not have](shots/words-your-books.png){width=80 align=center}
 
-A word whose every sentence came from what you left out falls back on its
-other sentences; with none left it is asked without a sentence where the
-pair allows the word alone, else not at all. The card counts these words:
-*1 word has no sentence left*.
+- **The tick.** A book or video glossed badly teaches wrong meanings, and videos are often glossed in a hurry. Every title
+  is ticked until you untick it; then its sentences are neither asked nor shown, and its topic goes. Tick it again to
+  have them back. **Books only: leave out every video** unticks them all, a video you gloss later too; **Use every
+  video** brings them back. The choice is the pair's, on every device you sync.
+- **How many of its sentences the deck can ask.** Fewer than its glossed chunks: a chunk is asked for the words the deck
+  has, and for each word only the best few are kept.
+- ***Being read into the deck…*** while a title is being read. You can go on studying. If it could not be read, the line
+  says why, with **Read it again**. If the whole reading stopped, for want of room on the disk for instance, the card says
+  so once, with **Read them again**.
+- ***12 words the deck does not have***: see below.
 
-Both lists are the pair's settings: they reach your other computers and
-devices with the sync.
+After a new pack, your titles are read once more, which can take a minute or two when they are many. If you study one of
+them in the meantime, **Study** says *Your books and videos are being read into the deck*, and goes on by itself when they
+are.
+
+A chunk whose meaning is none of those the deck gives its word still reviews the word, but is never the first sentence
+you meet the word in.
+
+A word whose every sentence came from what you left out falls back on its other sentences; with none left it is asked
+without a sentence where the pair allows the word alone, else not at all. The card counts these words: *1 word has no
+sentence left*.
+
+### Words the deck does not have {#words-the-deck-does-not-have}
+
+The deck's words come from its sentence collections, and a book has words of its own. Press the number under a title
+to see them, the most frequent first, each with how often the title uses it and a chunk it is in. Some are names: a
+deck cannot always tell. Where a language is written without spaces and its dictionary is not on the device, Parseh cannot
+tell which words the deck lacks, and the card says so.
+
+**Add this word** opens [Add a word](adding-a-word.md) already filled in, with the chunk as the sentence of your own. Choose
+or type its meaning, press **Add**, and you are back in the list, which no longer has the word. To have the chunk ask several
+words, follow **make this chunk a sentence of your own…** there
+([Sentences of your own](your-sentences.md)).
 
 ## When the pack is out of date
 

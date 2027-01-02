@@ -102,7 +102,8 @@ TOOLS = ("analyzer", "model")
 
 # the tables of lib/wordpack.py's SCHEMA, each put in one of the two: test words-publish is red when one is in neither
 WORDS_TABLES = ("meta", "word", "form", "trans", "syn", "topic", "sent", "alt", "span", "register", "reading", "ezafe",
-                "choice", "compound", "role", "meaning", "dentry", "wentry", "wmeaning", "leftout", "variant")
+                "choice", "compound", "role", "meaning", "dentry", "wentry", "wmeaning", "leftout", "variant",
+                "also", "phrase")
 MADE_HERE = ("ask", "ask_entry", "dform", "line")    # made by split, not by the builder (ASK, FORMS and LINE, below)
 LEFT_TABLES = {"pict": "the pictograms belong in the file of pictures",
                "listed": "the sounds of a list belong in the file of sounds",
@@ -111,7 +112,7 @@ LEFT_TABLES = {"pict": "the pictograms belong in the file of pictures",
 META = ("format", "rules", "lang", "gloss", "built", "corpus_built", "dict_built", "bands", "lengths", "has", "core",
         "check", "model", "bridge", "line_words", "published", "credits", "made_of", "corpus_cut")
 # what the builder writes of the person's own shelf, and what Parseh writes into a pack it fetched or read by machine
-LEFT_META = ("shelf", "shelf_off", "shelf_read", "shelf_kept", "fetched_from", "fetched_from_id", "fetched_at",
+LEFT_META = ("kept", "shelf", "shelf_off", "shelf_read", "shelf_kept", "fetched_from", "fetched_from_id", "fetched_at",
              "made_at", "source_sha", "assembled_at", "machine", "parts", "built_by", "built_on")
 # the figures of meta `has`: of the words' file, and of the pictures' (they go there, and come back at the join)
 HAS = ("aligned", "aligned_pivots", "aligned_through", "alternatives", "backward", "backward_glosses", "bridge_seeded",
@@ -295,6 +296,9 @@ def split(pack, folder, build, parseh="", inputs=(), tools=(), sounds=True, say=
         pair = pair_name(code, gloss)
         have = set(_tables(c))
         has = _json(meta.get("has"), {})
+        if _json(meta.get("kept")) or c.execute("SELECT 1 FROM sent WHERE source = 3 LIMIT 1").fetchone():
+            raise PublishError("This pack holds words or sentences of somebody's own study or books. Build it again with "
+                               "pack.py, which keeps none.")
         if has.get("sound_lists") or ("dsound" in have and c.execute("SELECT 1 FROM dsound LIMIT 1").fetchone()):
             raise PublishError("This pack was built with a list of sounds on. Build it again with pack.py: the sounds "
                                "of a list are added afterwards, in a file of their own.")

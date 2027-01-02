@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""WHICH BOOKS AND VIDEOS A PACK USES (a0.8.3, item 8; docs/words.md "Which books and videos a pack uses").
+"""WHICH BOOKS AND VIDEOS A PACK USES (a0.8.3, item 8; docs/words.md "Your books and videos beside a pack").
 
   * the choice: {"off": [topics], "videos": bool}; Books only leaves out every video, one added later too;
-  * at the build (`shelf_build`): a book or video left out gives the pack no sentence and no topic, and the pack says
-    what it left out (meta shelf_off); every build reads it;
-  * afterwards (`shelf_study`): its sentences are never asked, its topic goes, the word's page says so, at once and
+  * one choice since a0.8.11, under the two names an older Parseh reads (`shelf_build`, `shelf_study`): a book or video
+    left out gives the deck no sentence and no topic, and the file beside the pack says what was left out (meta
+    shelf_off): its sentences are never asked, its topic goes, the word's page says so, at once and
     with no rebuild; switched back on, they return; the words left with no sentence are counted, and not brought in
     where the word alone is not allowed;
   * the choice is the pair's settings: it reaches a paired computer and a device with the sync, and each studies by it.
@@ -55,6 +55,10 @@ class Base(TWP.Tree):
         self.corpus("it", "en", rows)
         self.dictionary("it", entries)
 
+    def build(self, *a, **k):
+        super().build(*a, **k).close()
+        return self.joined(build=False)
+
     def chunk_refs(self, c):
         return {r[0].rpartition(":")[0] for r in c.execute("SELECT ref FROM sent WHERE ref LIKE 'chunk:%'")}
 
@@ -96,13 +100,11 @@ class Build(Base):
         self.assertEqual(self.chunk_refs(c), {"chunk:" + SF.BOOK[0]})
         c.close()
         SF.video(self.dirs["videos"], "vlater", "Un film nuovo", SF.GOOD_CHUNKS)
-        rows = {r["topic"]: r for r in wordspage.shelf_view("it", "en")["shelf"]}
+        rows = {r["topic"]: r for r in wordspage.shelf_view("it", "en")["titles"]}
         self.assertFalse(rows["video:vlater"]["on"], "a video glossed later follows Books only")
-        self.assertTrue(wordspage.shelf_view("it", "en")["rebuild"] is False)
         # its opposite: every video, the one unticked by itself too
         wordstore.set_settings("it", "en", {"shelf_build": {"off": [], "videos": True}})
-        self.assertTrue(wordspage.shelf_view("it", "en")["rebuild"], "built with another choice: Build again")
-        c = self.build()
+        c = self.joined(build=False)                 # (and no build)
         self.assertEqual(self.topics(c), {BOOK, GOOD, BAD, "video:vlater"})
 
 
@@ -133,12 +135,12 @@ class Study(Base):
         c = self.build()
         c.close()
         v = wordspage.shelf_view("it", "en")
-        self.assertEqual([(r["topic"], r["on"]) for r in v["held"]], [(BOOK, True), (GOOD, True), (BAD, True)])
+        self.assertEqual([(r["topic"], r["on"]) for r in v["titles"]], [(BOOK, True), (GOOD, True), (BAD, True)])
         self.assertEqual(v["gone"], 0)
         wordstore.set_settings("it", "en", {"shelf_study": {"off": [], "videos": False}})
         v = wordspage.shelf_view("it", "en")
         self.assertEqual(v["gone"], 1, "pesce: every sentence of it was the bad video's")
-        self.assertEqual([r["on"] for r in v["held"]], [True, False, False])
+        self.assertEqual([r["on"] for r in v["titles"]], [True, False, False])
         # with the word alone allowed (the default) it is asked alone; with the lowest source a sentence, not at all
         alone = dict(self.asked())
         self.assertEqual(alone.get("pesce"), "")

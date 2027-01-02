@@ -257,5 +257,17 @@ class Tree(Case):
         self.after(c.close)
         return c
 
+    def joined(self, code="it", gloss="en", build=True, **kw):
+        """The pack (built, unless told not to) with the shelf's books and videos read beside it (lib/wordown.py), as every
+        reader of a pack has it."""
+        import wordown
+        if build:
+            self.build(code, gloss, **kw)
+        wordown.refresh(code, gloss)
+        c = wordstore._open_pack(code, gloss)
+        c.row_factory = sqlite3.Row
+        self.after(c.close)
+        return c
+
     def sents(self, c, key):
         return [dict(r) for r in c.execute("SELECT * FROM sent WHERE key = ? ORDER BY id", (key,))]

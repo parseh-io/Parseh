@@ -4587,6 +4587,10 @@ class Handler(SimpleHTTPRequestHandler):
             if self._act:
                 activity.end(self._act, ok=0 < self._status < 400 and not self._failed)
                 self._act = None
+            if method not in crosssite.SAFE and 0 < self._status < 400 and not self.path.startswith("/words/"):
+                # something was written: a meaning, a book, a video.  The Words decks look at the shelf shortly (a0.8.11)
+                import wordown
+                wordown.shelf_changed()
             if 0 < self._status:
                 FIRST_ANSWER.set()                 # the start's steps after the bind may begin (_after_bind)
             if method == "GET" and 0 < self._status < 300 and not self._failed:
@@ -11978,12 +11982,21 @@ def _sweep_scratch():
 # /__ready and the first page first -- on a lowered thread, each step a record of work while it runs (lib/
 # workstate.py: /__work shows it, and a device's shell keeps its service for it).  (label, function, after the
 # first page?)  They run one after another in one thread, AFTER_BIND's "start-steps" entry below.
+def words_own_start():
+    """The Words decks follow the shelf from here on (lib/wordown.py): looked at once now, then after whatever may have
+    changed a book or a video."""
+    import wordown
+    wordown.start()
+    tasks.AFTER_END.append(wordown.shelf_changed)
+
+
 START_AFTER_BIND = [
     ("Clearing what an earlier start left half done", _sweep_scratch, False),
     ("Clearing what an earlier add left half done", _sweep_adds, False),
     ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
     ("Clearing files no fetch will go on with", _sweep_heavy_parts, False),
     ("Getting the studio ready", lambda: studio_started(), True),
+    ("Reading your books and videos for the Words decks", lambda: words_own_start(), True),
     ("Making the readers of books added last", readers_owed, True),       # the last: a long one keeps nothing waiting
 ]
 START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
@@ -12253,6 +12266,7 @@ def main():
         syncexchange.ON_MOVED.append(books_after_sync)
         syncexchange.ON_REMOVED.append(books_after_sync)
         syncexchange.AFTER_PULL.append(lambda *_: books_page_soon(0.5, "sync"))
+        syncexchange.AFTER_PULL.append(lambda *_: __import__("wordown").shelf_changed())
         # a0.8.11: a book that came from a partner with no reader of it gets one here, on a device
         syncexchange.AFTER_PULL.append(lambda *_: readerpass.soon())
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost

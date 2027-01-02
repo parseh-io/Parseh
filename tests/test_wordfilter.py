@@ -95,7 +95,7 @@ class Shelf(Base):
         self.assertEqual(set(_got), {w for w in WITH_CHUNK if LEVEL[w] == 1})
 
 
-# THE BUILDER: a video on the shelf whose chunks hold words Tatoeba already fills (cane: seven pairs, all "dog") and
+# THE DECK (lib/wordown.py since a0.8.11, the builder before): a video on the shelf whose chunks hold words Tatoeba already fills (cane: seven pairs, all "dog") and
 # words it does not (gatto: two pairs).  Before, a chunk took a place only where Tatoeba left one
 CANE = [("Il cane di mio fratello dorme sempre in giardino.", "My brother's dog always sleeps in the garden."),
         ("Il nostro cane abbaia ogni sera alla luna.", "Our dog barks at the moon every evening."),
@@ -122,7 +122,7 @@ class Builder(TWP.Tree):
             json.dump({"id": "v1", "title": "Un film", "language": "it", "gloss": "en"}, f)
         with open(os.path.join(d, "annotations.json"), "w", encoding="utf-8") as f:
             json.dump({"video": "v1", "segments": SEGMENTS}, f)
-        return self.build("it", "en")
+        return self.joined("it", "en")
 
     def test_a_chunk_of_the_shelf_is_kept_where_it_holds_the_word(self):
         c = self.build_with_video()

@@ -77,5 +77,6 @@ def corpus_and_dict():
     # pesce is in the corpus only in sentences too short to teach it: a word of the pack whose sentences come from
     # the shelf alone
     rows = TF.CANE + TF.GATTO + TWP.FILLER_IT + [("Pesce fresco!", "Fresh fish!"), ("Il pesce.", "The fish.")]
-    entries = TWP.ITALIAN_DICT + [(20, "gatto", "noun", "cat", ["gatti"]), (21, "pesce", "noun", "fish", ["pesci"])]
+    entries = TWP.ITALIAN_DICT + [(20, "gatto", "noun", "cat", ["gatti"]), (21, "pesce", "noun", "fish", ["pesci"]),
+                                  (22, "dalla", "prep", "from the", [])]
     return rows, entries

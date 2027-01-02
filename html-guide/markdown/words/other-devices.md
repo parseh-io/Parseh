@@ -49,6 +49,9 @@ the sync keeps it up to date.
   pack follows the computer it came from; another computer's pack, when
   it has one, is offered on the page as **Take … 's pack instead**, and
   replaces it only when you tap it.
+- **Your books and videos are put in here.** The device reads the ones it has into the pack by itself, also after a new
+  pack has come, and the words the deck does not have are listed there too
+  ([Your books and videos in the deck](practice-pack.md#choosing-your-books-and-videos)).
 - **When it cannot come.** The sync follows its rules for large things:
   not on mobile data unless **Settings → Network** lets large downloads
   resume there, not with too little room, not for a language the device

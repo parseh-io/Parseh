@@ -87,9 +87,9 @@ From the top:
   sentences or the pictures are missing, and further down otherwise.
 - **Levels** and **Topics**: what there is to learn, and how much of it
   you know ([Levels and topics](levels-and-topics.md)).
-- **Your books and videos**: which of your glossed books and videos the
-  pack uses, now and at the next build
-  ([Choosing your books and videos](practice-pack.md#choosing-your-books-and-videos)).
+- **Your books and videos**: which of the ones you glossed the deck asks, and the
+  words of theirs it does not have. They come in by themselves, with no build
+  ([Your books and videos in the deck](practice-pack.md#choosing-your-books-and-videos)).
 - **The placement test**: a short test, so you do not begin with words
   you already know ([The placement test](placement.md)).
 - **Where the levels come from** and **A machine's reading** say what
@@ -109,7 +109,7 @@ is there, and nothing breaks when it is not:
   wrong answers;
 - **ARASAAC's pictograms** give pictures, as hints and as cards of their
   own;
-- **your own glossed books and videos** give sentences, and a topic each.
+- **your own glossed books and videos** give sentences, and a topic each, as soon as you gloss them.
 
 ## Where to start
 

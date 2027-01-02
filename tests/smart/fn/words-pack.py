@@ -1420,7 +1420,7 @@ def _(t, me):
 @test("the pack: the learner's own chunks and the video as a topic")
 @on(Helps)
 def _(t, me):
-    me.corpus("it", "en", PIANO_PLAN[:2] + FILLER_IT)
+    me.corpus("it", "en", PIANO_PLAN + FILLER_IT)
     d = os.path.join(me.dirs["videos"], "italian", "abc123")
     os.makedirs(d)
     with open(os.path.join(d, "video.json"), "w", encoding="utf-8") as f:
@@ -1432,14 +1432,15 @@ def _(t, me):
                 {"fa": "che nessuno capisce.", "en": "that nobody understands."}]}]
     with open(os.path.join(d, "annotations.json"), "w", encoding="utf-8") as f:
         json.dump({"video": "abc123", "segments": segs}, f)
-    c = me.build()
+    c = me.joined()
     own = [s for s in me.sents(c, "piano") if s["source"] == 3]
     me.look.eq({(s["ref"], s["whole"]) for s in own}, {("chunk:abc123:0.0", 1), ("chunk:abc123:1.0", 0)})
     o = json.loads(own[0]["origin"])
     me.look.eq((o["source"], o["kind"], o["book"]), ("chunk", "video", "Un video"))
     me.look.has(("video:abc123",), [tuple(r) for r in c.execute(
         "SELECT topic FROM topic WHERE key='piano'")])
-    me.look.eq(wordpack.about("it", "en")["has"]["chunks"], 3)
+    # the pack itself has nothing of them: they are in the file beside it (lib/wordown.py)
+    me.look.eq(c.execute("SELECT COUNT(*) FROM main.sent WHERE source = 3").fetchone()[0], 0)
     # the page names the topic by the video's title, not by its address
     shelf = json.loads(c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone()[0])
     me.look.eq(shelf, {"video:abc123": "Un video"})

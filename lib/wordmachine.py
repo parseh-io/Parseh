@@ -468,7 +468,11 @@ def _write(path, rows, credit, meta):
             c.close()
         with io.open(tmp, "rb+") as fh:
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        import wordown
+        # (whoever reads a book for this pack lets go of it: on Windows an open file is not replaced)
+        key, _sep, gloss = os.path.basename(path)[:-len(".words.db")].rpartition("-")
+        with wordown.still(key, gloss):
+            os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """YOUR OWN BOOKS FIRST, AND THE SENTENCE AND THE WORD DRAWN (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md).
 
-  A  the builder keeps up to OWN_KEEP of a word's chunks beside its capped sentences, one of each book or video
-     before a second of any, none of a book left out; the word's collection sentences are the same with or without a
-     shelf; the pack records what it read of the shelf, and a pack whose shelf moved is behind, naming the book;
+  A  the file beside a pack (lib/wordown.py, a0.8.11) keeps up to OWN_KEEP of a word's chunks beside its capped
+     sentences, one of each book or video before a second of any, none of a book left out; the word's collection
+     sentences are the same with or without a shelf; the server's background follows the shelf with no build, and two
+     Parseh on one folder leave one whole file;
   B  the sentence is drawn along one list (not shown lately first; his books, then the collections, Wiktionary,
      pivots, solos), PICK_FALL ** place; seeded; a book's sentence at every "lowest source";
   C  the next new word is drawn among the lowest level, 1 / (place + NEW_SPREAD); a review is drawn among those due,
@@ -14,10 +15,14 @@
 import json
 import os
 import random
+import shutil
+import sqlite3
+import subprocess
 import sys
 import unittest
 from collections import Counter
 from datetime import timedelta
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import test_wordpack as TWP                                     # noqa: E402
@@ -26,6 +31,7 @@ import words_shelf_fixture as SF                                # noqa: E402
 import srs                                                      # noqa: E402
 import wordgen                                                  # noqa: E402
 import wordjobs                                                 # noqa: E402
+import wordown                                                  # noqa: E402
 import wordpack                                                 # noqa: E402
 import wordstore                                                # noqa: E402
 
@@ -61,75 +67,169 @@ class Shelf(TWP.Tree):
 
 class OwnAllowance(Shelf):
     def test_chunks_kept_beside_the_capped_sentences_one_of_each_book_first(self):
-        plain = self.build()
+        plain = self.joined()
         without = [x for x in self.kept(plain, "cane") if not x[0].startswith("chunk:")]
         plain.close()
         self.shelf()
-        c = self.build()
+        c = self.joined()
         got = self.kept(c, "cane")
         chunks = [ref for ref, _s in got if ref.startswith("chunk:")]
         others = [x for x in got if not x[0].startswith("chunk:")]
         self.assertEqual(others, without, "the word's collection sentences are the same with or without a shelf")
-        self.assertEqual(len(chunks), wordpack.OWN_KEEP)
+        self.assertEqual(len(chunks), wordown.OWN_KEEP)
         books = Counter(ref.split(":")[1] for ref in chunks)
         # one of each book or video that holds cane before a second of any
         for name in (SF.BOOK[0], SF.GOOD[0], SF.BAD[0]):
             self.assertEqual(books[name], 1, books)
-        self.assertEqual(books[DOG_BOOK[0]], wordpack.OWN_KEEP - 3)
+        self.assertEqual(books[DOG_BOOK[0]], wordown.OWN_KEEP - 3)
 
     def test_a_book_left_out_gives_none(self):
         self.shelf()
         wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:" + DOG_BOOK[0]]}})
-        c = self.build()
+        c = self.joined()
         chunks = [ref for ref, _s in self.kept(c, "cane") if ref.startswith("chunk:")]
         self.assertFalse([r for r in chunks if r.startswith("chunk:%s:" % DOG_BOOK[0])])
         self.assertEqual(len(chunks), 3)
 
     def test_the_pack_says_what_it_read_and_kept(self):
         self.shelf()
-        c = self.build()
+        c = self.joined()
         meta = dict(c.execute("SELECT key, value FROM meta"))
         read = json.loads(meta["shelf_read"])
         self.assertEqual(read["book:" + DOG_BOOK[0]][0], len(DOG_CHUNKS))
         kept = json.loads(meta["shelf_kept"])
-        self.assertGreaterEqual(kept["book:" + DOG_BOOK[0]], wordpack.OWN_KEEP - 3)
+        self.assertGreaterEqual(kept["book:" + DOG_BOOK[0]], wordown.OWN_KEEP - 3)
 
 
 class Behind(Shelf):
-    def test_a_shelf_as_built_is_not_behind_and_a_gloss_added_is(self):
+    """A book or a video is never a reason to build a pack again (a0.8.11): the file beside it follows the shelf."""
+
+    def refs(self):
+        c = wordstore._open_pack("it", "en")
+        try:
+            return {r[0].split(":")[1] for r in c.execute("SELECT ref FROM sent WHERE source = 3")}
+        finally:
+            c.close()
+
+    def test_a_gloss_added_is_in_the_deck_and_asks_for_no_build(self):
         self.shelf()
-        self.build().close()
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "current", st)
+        self.joined().close()
+        pack = os.stat(wordpack.path_for("it", "en")).st_mtime_ns
         SF.book(self.dirs["books"], "nuovo", "Un libro nuovo",
                 [("Il cane mangia la pasta con il formaggio.", "The dog eats the pasta with cheese.")])
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "behind", st)
-        self.assertIn("Un libro nuovo", st["why"])
-        # each title isolated (U+2068 .. U+2069): a Persian title's commas and brackets do not turn the list around
-        # on the pair's page (a0.8.5's look-and-use review)
-        self.assertIn("(\u2068Un libro nuovo\u2069)", st["why"])
-
-    def test_the_choice_changed_alone_is_not_the_shelf_moving(self):
-        # a0.8.3: the pair's page says "The pack does not follow this choice yet"; the shelf itself did not move
-        self.shelf()
-        self.build().close()
-        wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:" + DOG_BOOK[0]]}})
         self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
-        with open(os.path.join(self.dirs["books"], "italian", DOG_BOOK[0], "ch1.tex"), "a", encoding="utf-8") as f:
-            f.write("")
+        self.assertNotIn("nuovo", self.refs())
+        self.assertEqual(wordown.refresh("it", "en"), ["book:nuovo"])
+        self.assertIn("nuovo", self.refs())
         os.remove(os.path.join(self.dirs["books"], "italian", SF.BOOK[0], "ch1.tex"))
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual(st["state"], "behind", "a book the pack read lost its chunks")
-        self.assertIn(SF.BOOK[1], st["why"])
-
-    def test_a_book_left_out_for_the_build_does_not_count(self):
-        self.shelf()
-        wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:nuovo"]}})
-        self.build().close()
-        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo",
-                [("Il cane mangia la pasta con il formaggio.", "The dog eats the pasta with cheese.")])
+        self.assertEqual(wordown.refresh("it", "en"), ["book:" + SF.BOOK[0]])
+        self.assertNotIn(SF.BOOK[0], self.refs())
         self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+        self.assertEqual(os.stat(wordpack.path_for("it", "en")).st_mtime_ns, pack, "the pack itself was not touched")
+
+
+class Background(Shelf):
+    """What a server does by itself: nothing is pressed for a book to be in a deck."""
+
+    def own(self):
+        c = wordstore._open_pack("it", "en")
+        try:
+            return {(k, r.split(":")[1]) for k, r in c.execute("SELECT key, ref FROM sent WHERE source = 3")}
+        finally:
+            c.close()
+
+    def test_the_background_follows_the_shelf(self):
+        self.shelf(dog_book=False)
+        self.build().close()
+        for p in (mock.patch.dict(wordown._STATE, {"on": False}), mock.patch.object(wordown, "SETTLE", 0.05)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.assertNotIn(("gatto", SF.BOOK[0]), self.own())
+        wordown.start()
+        self.assertTrue(wordown.settle(30))
+        self.assertIn(("gatto", SF.BOOK[0]), self.own(), "started, it reads what is on the shelf")
+        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo", DOG_CHUNKS)
+        wordown.shelf_changed()
+        self.assertTrue(wordown.settle(30))
+        self.assertIn(("cane", "nuovo"), self.own(), "a book added is in the deck")
+        with open(os.path.join(self.dirs["videos"], "italian", SF.GOOD[0], "video.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": SF.GOOD[0], "title": "Un altro titolo", "language": "it", "gloss": "en"}, f)
+        wordown.wanted("it", "en", "video:" + SF.GOOD[0])
+        self.assertTrue(wordown.settle(30))
+        rows = {r["topic"]: r for r in wordown.state("it", "en")["titles"]}
+        self.assertEqual((rows["video:" + SF.GOOD[0]]["title"], rows["video:" + SF.GOOD[0]]["state"]), ("Un altro titolo", "ready"))
+        # a deck opened now and then is compared with the shelf too, whatever wrote the book and told nobody
+        shutil.rmtree(os.path.join(self.dirs["books"], "italian", "nuovo"))
+        wordown._LOOKED.clear()
+        self.own()
+        self.assertTrue(wordown.settle(30))
+        self.assertNotIn(("cane", "nuovo"), self.own())
+
+
+    def test_it_is_work_the_server_shows_and_in_the_app_a_second_process_does_it(self):
+        import appmode
+        import inproc
+        import workstate
+        self.shelf(dog_book=False)
+        self.build().close()
+        for p in (mock.patch.dict(wordown._STATE, {"on": False}), mock.patch.object(wordown, "SETTLE", 0.05)):
+            p.start()
+            self.addCleanup(p.stop)
+        seen, real, run = [], wordown._read_title, inproc.run_python
+
+        def shown():
+            return [f["title"] for _h, f in workstate._active.values()]
+
+        def read(*a):
+            seen.append(shown())
+            return real(*a)
+        with mock.patch.object(wordown, "_read_title", read):
+            wordown.start()
+            self.assertTrue(wordown.settle(30))
+        self.assertEqual(seen, [["Reading your books and videos for the Italian deck"]] * len(seen))
+        self.assertTrue(seen)
+        self.assertEqual(shown(), [], "over, nothing is shown")
+        with mock.patch.object(workstate, "working", wraps=workstate.working) as shown_as_work:
+            wordown.shelf_changed()
+            self.assertTrue(wordown.settle(30))
+            self.assertIn(("gatto", SF.BOOK[0]), self.own())
+        self.assertEqual(shown_as_work.call_count, 0, "nothing behind, nothing shown")
+        # in the app: read by the second process, in this tree, while the page is told which title it is at
+        SF.book(self.dirs["books"], "nuovo", "Un libro nuovo", DOG_CHUNKS)
+        states = []
+
+        def apart(*a, **k):
+            states.append((shown(), {r["topic"]: r["state"] for r in wordown.state("it", "en")["titles"]}["book:nuovo"]))
+            return run(*a, **k)
+        with mock.patch.object(appmode, "on", lambda: True), mock.patch.object(inproc, "way", lambda: "process"), \
+                mock.patch.object(inproc, "run_python", apart), \
+                mock.patch.object(wordown, "refresh", side_effect=AssertionError("read in the server's process")):
+            wordown.shelf_changed()
+            self.assertTrue(wordown.settle(60))
+        self.assertEqual(states, [(["Reading your books and videos for the Italian deck"], "reading")])
+        self.assertIn(("cane", "nuovo"), self.own())
+
+
+class TwoParseh(Shelf):
+    def test_two_on_one_folder_at_once_leave_one_whole_file(self):
+        self.shelf(dog_book=False)
+        self.build().close()
+        SF.book(self.dirs["books"], "lungo", "Un libro lungo",
+                [("Il cane numero %d corre nel parco." % i, "Dog number %d runs in the park." % i) for i in range(300)])
+        root = os.path.dirname(HERE)
+        say = ("import sys; sys.path[:0] = [%r, %r]; import corpus, wordpack, lookup, books, ytpages, wordstore, wordown; "
+               "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = %r; lookup.DICT_DIR = %r; books.BOOKS_DIR = %r; "
+               "ytpages.VIDEOS = %r; wordstore.WORDS_DIR = %r; print(len(wordown.refresh('it', 'en')))" % (
+                   os.path.join(root, "lib"), os.path.join(root, "youtube", "lib"), self.dirs["corpus"], self.dirs["dict"],
+                   self.dirs["books"], self.dirs["videos"], self.dirs["words"]))
+        ps = [subprocess.Popen([sys.executable, "-c", say], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(3)]
+        out = [p.communicate(timeout=120) for p in ps]
+        self.assertEqual(sorted(o.strip() for o, _e in out), [b"0", b"0", b"4"], [e[-400:] for _o, e in out])
+        c = sqlite3.connect(wordown.path_for("it", "en"))
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM chunk WHERE topic = 'book:lungo'").fetchone()[0], 300)
+        self.assertEqual([f for f in os.listdir(self.dirs["corpus"]) if f.endswith(".part")], [])
 
 
 def sent(ref, source, words=8, group=1, trans="dog"):
@@ -142,7 +242,7 @@ class WordPageTopics(Shelf):
         # a0.8.5's look-and-use review: the word's page said "book:tanti-cani", the pair's topics "Tanti cani"
         import wordspage
         self.shelf()
-        self.build().close()
+        self.joined().close()
         w = wordstore.word_page("it", "en", "cane")
         self.assertTrue(any(t.startswith("book:") for t in w["topics"]), w["topics"])
         html = wordspage.word_page("it", "en", "cane")

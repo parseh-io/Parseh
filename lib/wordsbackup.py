@@ -473,7 +473,7 @@ def _add_pair(here, theirs, now):
         new = {k: v for k, v in (theirs["blocked.json"][1].get("refs") or {}).items() if k not in refs}
         if new and not ("blocked.json" in here and here["blocked.json"][1] is None):
             w["blocked.json"] = _dump({"refs": dict(refs, **new)})
-            n["blocked"] = len(new)
+            n["blocked"] = wordstore.reports(new)
     if "pair.json" in theirs:
         raw, d = theirs["pair.json"]
         mine_raw, cur = here.get("pair.json") or (None, {})

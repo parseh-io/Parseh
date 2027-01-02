@@ -1,0 +1,258 @@
+[
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a book added is in the deck with no build, its meaning sorted, and its words the pack lacks are listed",
+  "file": "lib/wordown.py",
+  "from": "        if was is None or topic in again or was[2] != t[\"stamp\"] or was[5] != t[\"title\"]:\n            todo.append(topic)",
+  "to": "        if was is None and whole or was and (topic in again or was[2] != t[\"stamp\"]):\n            todo.append(topic)",
+  "reddens": [
+   "and its sentence can be asked",
+   "the new book alone is read"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a book added is in the deck with no build, its meaning sorted, and its words the pack lacks are listed",
+  "file": "lib/wordown.py",
+  "from": "                        key=lambda r: (-r[\"times\"], r[\"word\"]))",
+  "to": "                        key=lambda r: (r[\"times\"], r[\"word\"]))",
+  "reddens": [
+   "the word it says most often that the pack has not comes first"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a meaning changed is read again alone, and the sentence follows it",
+  "file": "lib/wordown.py",
+  "from": "                anew = was is None or topic in again or was[1] != fp or was[3]",
+  "to": "                anew = was is None or topic in again or was[3]",
+  "reddens": [
+   "the new gloss names no cat: the sentence is kept and says no meaning",
+   "only that video is read"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a book removed takes its sentences and its topic, and nothing of the progress",
+  "file": "lib/wordown.py",
+  "from": "    gone = [t for t in have if t not in titles]",
+  "to": "        gone = []",
+  "reddens": [
+   "no sentence of it is left",
+   "nor its topic",
+   "the book gone is what changed"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a pack built with the chunks inside gains the file by itself, and asks for no build",
+  "file": "lib/wordown.py",
+  "from": "main.sent WHERE source != 3 UNION",
+  "to": "main.sent WHERE source != 9 UNION",
+  "reddens": [
+   "the chunks inside it are not asked any more"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: with no dictionary here the book is read by the pack's own tables",
+  "file": "lib/wordpack.py",
+  "from": "\n        self.beside_rows()\n",
+  "to": "\n",
+  "reddens": [
+   "a word inside a set phrase of the dictionary is not asked there, the dictionary here or not"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word studied that the next one lacks is kept, built here or come from elsewhere",
+  "file": "lib/wordpack.py",
+  "from": "            self.keep_words(part, out_path)",
+  "to": "            pass",
+  "reddens": [
+   "a build: the word is there with its sentences"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word studied that the next one lacks is kept, built here or come from elsewhere",
+  "file": "lib/wordjobs.py",
+  "from": "        wordown.keep_words(tmp, code, gloss)",
+  "to": "        pass",
+  "reddens": [
+   "a pack from elsewhere: the word is there with its sentences"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: one choice where there were two, and an older Parseh reads it in both",
+  "file": "lib/wordstore.py",
+  "from": "    out[\"shelf_study\"] = wordown.choice_of(out)",
+  "to": "    pass",
+  "reddens": [
+   "what either left out stays out"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a pack deleted takes the file with it",
+  "file": "lib/wordjobs.py",
+  "from": "    wordown.forget(code, gloss) ",
+  "to": "    pass ",
+  "reddens": [
+   "the pack deleted, both are gone"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a pack published, joined where there is no dictionary, and a book added to it",
+  "file": "lib/wordstore.py",
+  "from": "    return wordown.onto(wordfixes.onto(c, code, gloss), code, gloss)",
+  "to": "    return wordfixes.onto(c, code, gloss)",
+  "reddens": [
+   "the book's sentences are in it",
+   "and one is asked"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: the file is no sentence collection and no dictionary of the other builds",
+  "file": "lib/wordpack.py",
+  "from": "name.endswith((\".words.db\", \".chunks.db\"))",
+  "to": "name.endswith(\".words.db\")",
+  "reddens": [
+   "a build never opens it"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: changed a step at a time, the file is the one made whole",
+  "file": "lib/wordown.py",
+  "from": "*(ks for x, ks in now.items() if x not in were))",
+  "to": "*())",
+  "reddens": [
+   "the rows of sent"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/glosslexicon.py",
+  "from": "                n += votes.get(trans, 0)\n",
+  "to": "",
+  "reddens": [
+   "its meaning has the pack's sentences and the person's"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/glosslexicon.py",
+  "from": "parts += [\"own=%d\" % step] if step else []",
+  "to": "pass",
+  "reddens": [
+   "and the word is compiled again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: what the person's own glosses say of a word is counted for the glosser, as when they were inside it",
+  "file": "lib/wordown.py",
+  "from": "    return int(math.log(n / VOTES_FROM, 1.5)) + 1 if n >= VOTES_FROM else 0",
+  "to": "    return n if n >= VOTES_FROM else 0",
+  "reddens": [
+   "one more chunk compiles nothing again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a text written without spaces is cut once, whatever changes after",
+  "file": "lib/wordown.py",
+  "from": "            keep_cuts()\n",
+  "to": "",
+  "reddens": [
+   "and it alone is cut again"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordown.py",
+  "from": "                put(t, copy(t, \"src_h = ?\", (h,)))",
+  "to": "                pass",
+  "reddens": [
+   "the kept word's sentence is read aloud as before"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordjobs.py",
+  "from": "(\"source_sha\", str(source_sha or \"\")),",
+  "to": "(\"source_sha\", \"\"),",
+  "reddens": [
+   "and the page offers nothing to take"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "nothing learned goes with a pack: a word kept is read aloud as before, the next sync fetches nothing, and a stop in the copying leaves the old pack",
+  "file": "lib/wordjobs.py",
+  "from": "(\"made_at\", str(made_at or \"\")),",
+  "to": "(\"made_at\", \"\"),",
+  "reddens": [
+   "the next sync takes this pack for the one it came as"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a word the pack lacks is written as it stands inside a sentence, not with a sentence's capital",
+  "file": "lib/wordown.py",
+  "from": "if r[1] is None or (inner and not r[3]):",
+  "to": "if r[1] is None:",
+  "reddens": [
+   "met inside a sentence, it is written so"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a word the pack lacks is written as it stands inside a sentence, not with a sentence's capital",
+  "file": "lib/wordown.py",
+  "from": "            word = next((h for h in deck.written(f) if h[:1] != word[:1] and h.lower() == word.lower()), word)",
+  "to": "            pass",
+  "reddens": [
+   "only ever at the start, it is written as the dictionary has it"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "            if topic != todo[0] and time.monotonic() - began + len(touched) * _A_WORD[0] > STEP:",
+  "to": "            if False:",
+  "reddens": [
+   "the titles read are in the deck",
+   "and two are known to be left"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "    return bool(m.get(\"pack\")) and (m.get(\"pack_at\") == _at(path) or m.get(\"pack\") == pack_print(c, path))",
+  "to": "    return bool(m.get(\"pack\")) and m.get(\"pack\") == pack_print(c, path)",
+  "reddens": [
+   "with nothing behind, no book is read and no pack gone through to know it"
+  ]
+ },
+ {
+  "in": "fn/words-own-file.py",
+  "test": "your books beside a pack: a stop in the middle of a shelf keeps every title read before it, and the next look reads the rest alone",
+  "file": "lib/wordown.py",
+  "from": "    for n in (tmp, tmp + \"-journal\", tmp + \".now\"):       # what a stop in the middle of a reading left",
+  "to": "    for n in ():",
+  "reddens": [
+   "nor is one left where there is nothing to read"
+  ]
+ }
+]
