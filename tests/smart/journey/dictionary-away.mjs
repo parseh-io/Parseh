@@ -9,7 +9,7 @@ async function py(...args) {
   const r = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'null', stderr: 'piped'}).output();
   if (!r.success) throw Error(new TextDecoder().decode(r.stderr));
 }
-const folder = () => `${Deno.env.get('TMPDIR')}/dj-${crypto.randomUUID().slice(0, 8)}`;
+const folder = () => `${Deno.env.get('TMPDIR') || '/tmp'}/dj-${crypto.randomUUID().slice(0, 8)}`;
 const names = d => [...Deno.readDirSync(d)].map(e => e.name).filter(n => n.endsWith('.db'));
 async function same(a, b) {
   const [x, y] = [await Deno.readFile(a), await Deno.readFile(b)];

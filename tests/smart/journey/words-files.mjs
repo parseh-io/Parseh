@@ -17,7 +17,7 @@ const hand = t => ({press: t.press, see: async (f, a) => { await t.rest(); retur
 const SHEET = '.wk-sheet', CARD = '[data-wk]';
 
 journey('words: a backup and an export, from a computer to a device and back', {install: 'app', form: 'phone', device: async () => {
-  const run = `${Deno.env.get('TMPDIR')}/wf-${crypto.randomUUID().slice(0, 8)}`;
+  const run = `${Deno.env.get('TMPDIR') || '/tmp'}/wf-${crypto.randomUUID().slice(0, 8)}`;
   await py('tests/words_list_harness.py', 'pack', run + '/device/corpus/it-en.words.db');
   return {tree: 'empty', limits: true, run};
 }}, async t => {

@@ -12,7 +12,7 @@ async function py(...args) {
   if (!r.success) throw Error(new TextDecoder().decode(r.stderr));
   return new TextDecoder().decode(r.stdout);
 }
-const folder = () => `${Deno.env.get('TMPDIR')}/wj-${crypto.randomUUID().slice(0, 8)}`;
+const folder = () => `${Deno.env.get('TMPDIR') || '/tmp'}/wj-${crypto.randomUUID().slice(0, 8)}`;
 const there = f => Deno.stat(f).then(() => true, () => false);
 const seen = (t, what, fn) => t.until(what, async () => await t.page.evaluate(fn));                // so in the page
 const words = async (t, sel) => ((await t.page.locator(sel).first().innerText())).replace(/\s+/g, ' ');
