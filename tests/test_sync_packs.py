@@ -230,7 +230,8 @@ class Packs(unittest.TestCase):
             self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
             self.assertEqual(X.pending(), [], "nothing asked")
             self.assertEqual(self.B.read("words/it-en/schedule/cane.json").decode(), SCHED, "progress untouched")
-            self.assertEqual([n for n in os.listdir(self.B.p("corpus")) if n.startswith(".")], [])
+            # (the lock whoever reads the person's books for the pack takes turns by stays there, empty: lib/onewriter.py)
+            self.assertEqual([n for n in os.listdir(self.B.p("corpus")) if n.startswith(".") and n != ".it-en.chunks.db.lock"], [])
             self.assertEqual(os.listdir(os.path.join(X._home(), syncpacks.PARTS)), [], "no part left behind")
         self.assertIn(("pack", os.path.getsize(made), None), self.lines(self.B))
         # the same again: nothing to do
