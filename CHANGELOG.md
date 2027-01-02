@@ -21,6 +21,8 @@
 - App: after loading a backup of everything, every book opens (the device makes the readers that are missing)
 - App: a practice pack that arrives while its page is opening is shown at once
 - Books and videos sideways: with large letters, the gloss cloud stays above Android's bar
+- App: an update starts even where one of Parseh's files had changed on the device
+- App: when Parseh cannot start, the screen says what to do, and a touch really tries again
 - Two Parseh open on one folder no longer undo each other's answers in Words
 
 ## [a0.8.10] - 2027-01-01
