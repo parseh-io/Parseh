@@ -1229,14 +1229,20 @@ def choose_now(q, lacks, deadline=30.0):
             continue
         try:
             ans, _ = _call(w["id"], "jobs.choose", {"q": q}, timeout=left)
-        except _transport_errors():
-            said.append("%s did not answer." % w["name"])
+        except _transport_errors() as e:
+            said.append(no_answer(e, w["name"]))
             continue
         if ans.get("ok") and isinstance(ans.get("result"), dict):
             return dict(ans["result"], on=w["name"]), None       # and which computer answered, which the page says
         said.append(str(ans.get("error") or "%s could not do it." % w["name"]))
     return None, " ".join(x if x.endswith(".") else x + "." for x in dict.fromkeys(said)) or \
         "%s did not answer in %d seconds." % (can[0]["name"], deadline)
+
+
+def no_answer(e, name):
+    """What a call to the computer `name` that gave none of what was asked ended with, in words: its silence, or the "no" it
+    said (an op's {"ok": False, "error"} comes as syncpeer.Refused, the error its reason)."""
+    return str(getattr(e, "reason", "") or "") if isinstance(e, _transport_errors()[1]) else "%s did not answer" % name
 
 
 SEND_OFF = "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
@@ -1724,14 +1730,17 @@ def read_word(code, sent):
     rows = asked_first(who_can("read-word", {"code": code}))
     for r in rows:
         heard_caps(r["id"])                       # an analyzer it got since: known at the next word
-    silent = []
+    silent, refused = [], []
     for r in rows:
         if not r.get("can") or r.get("reachable") is False:
             continue
         try:
             ans, _ = _call(r["id"], "jobs.read", {"code": code, "text": sent["text"], "at": sent["at"],
                                                   "len": sent["len"]}, timeout=READ_TIMEOUT)
-        except _transport_errors():
+        except _transport_errors() as e:
+            if isinstance(e, _transport_errors()[1]):
+                refused.append(no_answer(e, r["name"]))
+                continue
             ans = {}
         if not ans.get("ok"):
             silent.append(r["name"])
@@ -1749,11 +1758,12 @@ def read_word(code, sent):
             _READ.pop(next(iter(_READ)), None)
         _READ[key] = got
         return got
-    if not silent:
+    if not silent and not refused:
         silent = [r["name"] for r in rows if r.get("can")]
-    if silent:
-        return None, {"what": "away", "why": "The sentence was not used: %s did not answer, so the word is answered "
-                      "as typed alone." % " and ".join(silent)}, None
+    if silent or refused:
+        said = (["%s did not answer" % " and ".join(silent)] if silent else []) + [x.rstrip(".") for x in refused]
+        return None, {"what": "away", "why": "The sentence was not used: %s, so the word is answered "
+                      "as typed alone." % "; ".join(said)}, None
     no = why_nobody("%%s has no linguistic analyzer for %s." % name, rows)
     return None, {"what": no["why"], "why": "The sentence was not used: a computer with a linguistic analyzer for %s "
                   "reads it. %s" % (name, no["say"])}, None

@@ -108,6 +108,23 @@ def _(t):
     look.said(t, "a computer that does not answer is said and the word answered")
 
 
+@test("dictionary: a sentence lent: a computer that says no is said in its own words")
+def _(t):
+    me = SentenceLent(t)
+    look = Look()
+    import syncpeer
+    def no(*_a, **_k):
+        raise syncpeer.Refused('Study does not accept jobs')
+    r, _ = me.device([ROW], no)
+    look.has('Study does not accept jobs, so the word is answered', r['sentence']['why'])
+    look.no('did not answer' in r['sentence']['why'])
+    # the question of a chunk or of a word of Words, the same
+    with mock.patch.object(syncjobs, 'switches', lambda: {'send': True, 'accept': True}), mock.patch.object(syncjobs, 'who_can', lambda kind, args: [ROW]), \
+            mock.patch.object(syncjobs, 'heard_caps', lambda pid: {'choose_now': True}), mock.patch.object(syncjobs, '_call', no):
+        look.eq(syncjobs.choose_now({'text': 'parti'}, '%s cannot'), (None, 'Study does not accept jobs.'))
+    look.said(t, "a computer that says no is said in its own words")
+
+
 @test("dictionary: a sentence lent: the computer answers only where it accepts")
 def _(t):
     me = SentenceLent(t)
