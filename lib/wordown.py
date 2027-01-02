@@ -57,7 +57,7 @@ OWN_KEEP = 5
 # meaning (Deck.given).  0: never.  (The measure: docs/words.md, "Which word, which meaning")
 WEAK_MEANING = 5
 # how a chunk is read: raised when the reading changes, and every file is then made again by itself
-RULES = 3
+RULES = 4
 FIRST_ID = 1 << 40              # the ids of these sentences, far from any pack's
 _KINDS = ("book", "video")
 _LETTER = re.compile(r"[^\W\d_]")
@@ -296,7 +296,7 @@ class Deck(wordpack._Placing):
                          self.words[self.form_key[f]].rank if self.form_key[f] is not None else None)
         self.names = _Names(self)
         self._left, self._looked, self._trs, self._said, self._phr, self._apart = {}, {}, {}, {}, {}, {}
-        self._written, self._weak, self._letters = {}, {}, None
+        self._written, self._weak, self._long, self._letters = {}, {}, {}, None
         # does the pack's dictionary speak of what its words mean in the gloss language?  (where it does not, a meaning it
         # does not name has nothing against it)
         self.dict_names = bool((c.execute("SELECT AVG(dict_sense >= 0) FROM main.trans").fetchone()[0] or 0) >= 0.5)
@@ -524,13 +524,17 @@ class Deck(wordpack._Placing):
         """The gloss keys of everything the pack's dictionary lines say of a word, and its gloss."""
         got = self._said.get(key)
         if got is None:
-            text = [self.words[key].gloss or ""]
-            if "dentry" in self.tables:
-                for (lines,) in self.c.execute("SELECT lines FROM main.dentry WHERE key = ?", (key,)):
-                    with contextlib.suppress(ValueError, TypeError, AttributeError):
-                        text += [x.get("t") or "" for x in json.loads(lines or "[]")]
-            got = self._said[key] = self.gx.keys(wordpack._PAREN_RE.sub(" ", " ; ".join(text))) - self.gx.noise()
+            got = self._said[key] = self.gx.keys(" ; ".join([self.words[key].gloss or ""] + self.lines(key))) - self.gx.noise()
         return got
+
+    def lines(self, key):
+        """The pack's dictionary lines of a word, without what stands in brackets."""
+        out = []
+        if "dentry" in self.tables:
+            for (ls,) in self.c.execute("SELECT lines FROM main.dentry WHERE key = ?", (key,)):
+                with contextlib.suppress(ValueError, TypeError, AttributeError):
+                    out += [wordpack._PAREN_RE.sub(" ", x.get("t") or "") for x in json.loads(ls or "[]")]
+        return out
 
     # -- the meanings
     def translations(self, key):
@@ -564,15 +568,50 @@ class Deck(wordpack._Placing):
         # (the sorter's rule A: the word marked in the gloss is the meaning's own)
         return (t, hit) if t and self.ws.own_hit(t, hit, self.gx) else ("", "")
 
-    def given(self, key, dst):
+    def given(self, key, dst, among=()):
         """What `meaning` finds, where there is enough behind it to say so to who studies; else ('', ''): a wrong meaning
-        teaches, none does not.  A dictionary's line is enough, and so is an entry written for the word; a meaning only the
+        teaches, none does not.  `among`: the folded words of the chunk, this one with them (claimed, longer).  A dictionary's line is enough, and so is an entry written for the word; a meaning only the
         sentences gave needs more than WEAK_MEANING of them, or half of the word's.  (Not rule B of the builder's sorter, wordsense
         RULE_SORT_DICTIONARY_ONLY, which the owner has off: the pack keeps the meaning and its own sentences.)"""
         trans, hit = self.meaning(key, dst)
-        if trans and self.dict_names and trans in self.weak(key):
+        if trans and (self.dict_names and trans in self.weak(key) or self.claimed(key, trans, hit, dst, among)
+                      or self.longer(key, trans, dst)):
             return "", ""
         return trans, hit
+
+    # THE GLOSS'S WORD MAY BE ANOTHER'S.  The builder has the aligner say which word of a sentence each word of its translation
+    # belongs to; nothing says it here, and a small word of the gloss language ("to", "no") was found for any word that can
+    # mean it (Hindi को for the "to" of "to lose Tom").  Two signs of it can be read without one.
+    def claimed(self, key, trans, hit, dst, among):
+        """Does the dictionary give this meaning to another word of the chunk too, and the gloss hold it once?"""
+        for f in among:
+            for k in self.keys[f][0]:
+                if k != key and any(t.trans == trans and t.dict_sense >= 0 for t in self.translations(k)):
+                    if self.gloss_cut:
+                        return [x for _s, x in self.gx.tokens(dst)].count(trans) < 2
+                    return dst.count(hit) < 2
+        return False
+
+    def longer(self, key, trans, dst):
+        """For a grammar word: does the gloss hold a longer phrase of the word's own dictionary lines, of which this meaning
+        is a part (Hindi कितना, "how much, how many", taken as "how")?"""
+        if not self.gloss_cut or (self.words[key].pos or "") not in wordpack._PICT_FUNCTION:
+            return False
+        got = self._long.get(key)
+        if got is None:
+            noise, got = self.gx.noise(), set()
+            for line in self.lines(key):
+                for part in re.split(r"[,;:/]", line):
+                    ks = [k for _s, k in self.gx.tokens(part)]
+                    while ks and ks[0] in noise:            # ("to", "the", before the phrase)
+                        ks = ks[1:]
+                    if 2 <= len(ks) <= 4:
+                        got.add(tuple(ks))
+            self._long[key] = got
+        if not any(trans in ks for ks in got):
+            return False
+        at = [k for _s, k in self.gx.tokens(dst)]
+        return any(trans in ks and trans != " ".join(ks) and any(tuple(at[i:i + len(ks)]) == ks for i in range(len(at))) for ks in got)
 
     def weak(self, key):
         """The word's meanings with too little behind them."""
@@ -674,7 +713,7 @@ class Deck(wordpack._Placing):
         s["compounds"] = ex
         helps = []
         for h in s["help"]:             # a harder word is glossed with what this chunk says it is, or not at all
-            t, _hit = self.given(h["key"], s["dst"])
+            t, _hit = self.given(h["key"], s["dst"], s["words"])
             shown = next((x.shown or x.trans for x in self.translations(h["key"]) if x.trans == t), "") if t else ""
             if shown:
                 helps.append(dict(h, gloss=shown))
@@ -710,7 +749,7 @@ class Deck(wordpack._Placing):
         # (the votes are of what the glosses say, however little is behind it: who hears them weighs them)
         self.votes = collections.Counter(t for t in (self.meaning(w.key, s["dst"])[0] for s in chunks) if t)
         for s in chunks:
-            s["trans"], s["hit"] = self.given(w.key, s["dst"])
+            s["trans"], s["hit"] = self.given(w.key, s["dst"], s["words"])
 
         def order(s):
             return not s["trans"], not s["whole"], s["n"] < mn, s["score"], s["ref"]

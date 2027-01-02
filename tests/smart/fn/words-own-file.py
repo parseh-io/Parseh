@@ -192,6 +192,51 @@ def _(t, me):
     t.ok(("这里", "今天这里兜风很好。") in got, "a word of two characters beside it is", got)
 
 
+@test("your books beside a pack: the gloss's word is not said of a word where another of the sentence, or a longer phrase, may have it")
+@on(Deck)
+def _(t, me):
+    me.joined()
+    path, lines = wordpack.path_for("it", "en"), json.dumps([{"t": "cat; (rare) black cat"}])
+    base, made = open(path, "rb").read(), []
+    me.video([("Il gatto con il cane dorme vicino al fuoco.", "The cat sleeps near the fire with the other one."),
+              ("Un gatto vede il cane e un altro gatto nel prato.", "A cat sees the animal and another cat in the meadow."),
+              ("Il gatto nero guarda la pioggia dalla finestra.", "The black cat watches the rain from the window."),
+              ("La nonna ama il gatto della figlia.", "Grandmother loves her daughter's cat, a black one.")])
+
+    def said(sql=()):
+        """What the video's four sentences say "gatto" is."""
+        with open(path, "wb") as f:
+            f.write(base)
+        with sqlite3.connect(path) as p:
+            p.execute("UPDATE trans SET n = 50, dict_sense = 0 WHERE key = 'gatto' AND trans = 'cat'")
+            p.execute("UPDATE dentry SET lines = ? WHERE key = 'gatto'", (lines,))
+            for q in sql:
+                p.execute(q)
+            made.append(1)
+            p.execute("INSERT OR REPLACE INTO meta VALUES ('built', ?)", ("2027-01-03 00:%02d" % len(made),))
+        p.close()
+        with patch.object(wordown, "OWN_KEEP", 20):
+            wordown.refresh("it", "en")
+        got = dict(me.open().execute("SELECT substr(ref, -3), trans FROM sent WHERE key = 'gatto' AND ref LIKE ?", ("chunk:%s:%%" % SF.GOOD[0],)))
+        return [got.get("%d.0" % i) for i in range(4)]
+
+    dog = "UPDATE trans SET trans = 'cat', shown = 'cat', dict_sense = %d WHERE key = 'cane' AND trans = 'dog'"
+    small = "UPDATE word SET pos = 'adv' WHERE key = 'gatto'"
+    def votes():
+        return me.open().execute("SELECT n FROM own.vote WHERE key = 'gatto' AND trans = 'cat'").fetchone()
+    t.eq(said(), ["cat"] * 4, "nothing else may have it: said in each")
+    before = votes()
+    got = said([dog % 0])
+    t.eq(got[0], "", "the dictionary says it of another word of the sentence too, and the gloss holds it once: not said")
+    t.eq(got[1], "cat", "the gloss holds it twice: said")
+    t.eq(got[2:], ["cat", "cat"], "the other word is not in the sentence: said")
+    t.eq(said([dog % -1])[0], "cat", "only the sentences gave it to the other word: said")
+    got = said([small])
+    t.eq(got[2], "", "a grammar word, and the gloss holds a longer phrase of its dictionary line: not said")
+    t.eq(got[3], "cat", "the gloss holds the phrase's words apart: said")
+    t.ok(before and votes() == before, "what the glosses say is still counted", (before, votes()))
+
+
 @test("your books beside a pack: a meaning changed is read again alone, and the sentence follows it")
 @on(Deck)
 def _(t, me):
